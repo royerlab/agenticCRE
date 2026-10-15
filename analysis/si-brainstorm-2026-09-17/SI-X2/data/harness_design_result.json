@@ -1,0 +1,22 @@
+{
+  "designed_sequence": "CTCTGTCAGAATGAAACAGTAGTGGTCAGGGTCTTACAATACGATAGTCACTGGTCTCTATTTTTAGGTTCTAATCCTCTACAGCAAACAAAATGGGAAGCATGTGCGGGAGCAGCTGTCCTGTCTTAGCGCAAGTGGTGTCACGTTGCGTCAGAGGAATAATACTGGCTCTCTAAGCCCCATAACAGCCTCCCCCGTCG",
+  "target_celltype": "myotome",
+  "timepoint": "16hpf",
+  "scores": {
+    "specificity": 1.7005673969947956,
+    "target_mean": 2.4142675,
+    "background_mean": 0.3590547,
+    "improvement": 1.5311113622395387,
+    "start_score": 0.16945603475525695
+  },
+  "metadata": {
+    "num_iterations": 20,
+    "optimization_method": "decima_optimize_seeds(log_gap)",
+    "harvested_from_csv_after_timeout": true,
+    "best_seed_source": "ism_ws_myog_distal_22611.csv",
+    "agent_completed_synthesis": false,
+    "note": "agent TIMEOUT at 6h wall before report synthesis; quality harvested from round-20 ISM trajectory CSVs"
+  },
+  "success": false,
+  "completed_full_run": false
+}

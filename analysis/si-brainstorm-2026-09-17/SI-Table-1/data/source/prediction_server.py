@@ -1,0 +1,551 @@
+"""
+MCP server for prediction and lookup tools.
+
+Wraps Decima (zebrafish) and gReLU (human + mouse) prediction/lookup functions
+as MCP tools for the Claude Agent SDK.
+
+Active dispatcher tools (D-1 in role-based-agent-refactor-DECISIONS.md):
+- predict_activity:  model-agnostic prediction (decima | daniodecima | grelu-*)
+- filter_celltypes:  model-agnostic celltype filtering
+- list_celltypes:    model-agnostic celltype listing
+
+Native tools retained for fine-grained control:
+- decima_predict / decima_filter_tasks / decima_list_celltypes
+  (also surface as deprecation aliases — see commit
+  ``deprecation aliases for decima_*``).
+- grelu_predict / grelu_list_celltypes (kept under their model-aware
+  names; D-1 exempts gReLU because it is a *family* of models).
+
+CODA/Malinois tools are deprecated as of 2026-04-23 — superseded by
+``grelu_predict`` / ``grelu_optimize`` with model='mpra-gosai'.
+"""
+
+import asyncio
+import json
+import warnings
+from typing import Any, Dict
+
+from claude_agent_sdk import tool, create_sdk_mcp_server
+
+from agenticcre.mcp.schema_utils import enrich_description
+
+# Lazy imports to avoid loading heavy dependencies at module level
+_decima = None
+_grelu = None
+
+
+def _get_decima():
+    global _decima
+    if _decima is None:
+        from agenticcre.sdk.tools import decima_tools as _decima
+    return _decima
+
+
+def _get_grelu():
+    global _grelu
+    if _grelu is None:
+        from agenticcre.sdk.tools import grelu_tools as _grelu
+    return _grelu
+
+
+# ---------------------------------------------------------------------------
+# Decima tools (zebrafish)
+# ---------------------------------------------------------------------------
+
+@tool(
+    "decima_predict",
+    enrich_description(
+        "Predict regulatory activity of a DNA sequence across 304 zebrafish "
+        "cell types at various developmental timepoints. Returns summary "
+        "statistics (mean, max, min, std) of the predicted activity",
+        "decima_predict",
+        when_to_use="Use FIRST to assess baseline before optimization",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "sequence": {
+                "type": "string",
+                "description": "DNA sequence to predict (e.g., 200bp enhancer). Must contain only A, T, C, G characters.",
+            },
+            "cargo_seq": {
+                "type": "string",
+                "description": "Cargo sequence appended after element. Defaults to EBFP (717bp) to match training constructs. Pass empty string for no cargo.",
+            },
+        },
+        "required": ["sequence"],
+    },
+)
+async def decima_predict_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Deprecated alias (D-1): forwards to predict_activity(model='decima').
+
+    Native tool name kept registered for backward-compat. Emits a
+    ``DeprecationWarning`` so callers know to migrate to the dispatcher.
+    """
+    warnings.warn(
+        "decima_predict is deprecated; use predict_activity(model='decima') "
+        "instead (D-1 in role-based-agent-refactor-DECISIONS.md).",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    mod = _get_decima()
+    result = await asyncio.to_thread(mod.decima_predict, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+@tool(
+    "decima_filter_tasks",
+    enrich_description(
+        "Filter Decima prediction tasks by cell type and timepoint. "
+        "Returns indices of target cell type tasks and background (all other) tasks. "
+        "Use this before optimization to identify which tasks to optimize for",
+        "decima_filter_tasks",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "target_celltype": {
+                "type": "string",
+                "description": "Target cell type name (e.g., 'myotome', 'neural_crest', 'notochord')",
+            },
+            "timepoint": {
+                "type": "string",
+                "description": "Developmental timepoint (e.g., '16hpf', '24hpf')",
+                "default": "16hpf",
+            },
+        },
+        "required": ["target_celltype"],
+    },
+)
+async def decima_filter_tasks_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Deprecated alias (D-1): forwards to filter_celltypes(model='decima')."""
+    warnings.warn(
+        "decima_filter_tasks is deprecated; use "
+        "filter_celltypes(model='decima') instead (D-1).",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    mod = _get_decima()
+    result = await asyncio.to_thread(mod.decima_filter_tasks, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+@tool(
+    "decima_list_celltypes",
+    enrich_description(
+        "List all available cell types at a given developmental timepoint. "
+        "Use this to discover what cell types can be targeted for optimization",
+        "decima_list_celltypes",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "timepoint": {
+                "type": "string",
+                "description": "Developmental timepoint (e.g., '16hpf')",
+                "default": "16hpf",
+            },
+        },
+        "required": [],
+    },
+)
+async def decima_list_celltypes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Deprecated alias (D-1): forwards to list_celltypes(model='decima')."""
+    warnings.warn(
+        "decima_list_celltypes is deprecated; use "
+        "list_celltypes(model='decima') instead (D-1).",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    mod = _get_decima()
+    result = await asyncio.to_thread(mod.decima_list_celltypes, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+# ---------------------------------------------------------------------------
+# gReLU tools (human + mouse via Borzoi, ATAC-CATlas, MPRA-Gosai)
+# ---------------------------------------------------------------------------
+
+@tool(
+    "grelu_predict",
+    enrich_description(
+        "Predict regulatory activity for a DNA sequence using a gReLU model. "
+        "Supports Borzoi (human/mouse, 524kb, 7,611/2,608 tracks), "
+        "ATAC-CATlas (human, 204 cell types, binary accessibility), and "
+        "MPRA-Gosai (human, K562/HepG2/SKNSH log2FC). For Borzoi, the input "
+        "sequence must already be 524kb — use the construct registry to wrap "
+        "a 200bp element in AAVS1/Rosa26 flanks first",
+        "grelu_predict",
+        when_to_use="Use for human OR mouse sequence evaluation",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "sequence": {
+                "type": "string",
+                "description": (
+                    "DNA sequence. For mpra-gosai/catlas, the element itself (~200bp). "
+                    "For borzoi, the full 524kb context around the element."
+                ),
+            },
+            "organism": {
+                "type": "string",
+                "enum": ["human", "mouse"],
+                "default": "human",
+            },
+            "model": {
+                "type": "string",
+                "enum": ["borzoi", "catlas", "mpra-gosai"],
+                "default": "mpra-gosai",
+                "description": (
+                    "catlas and mpra-gosai are human-only; borzoi supports both species."
+                ),
+            },
+            "celltypes": {
+                "type": "array",
+                "items": {"type": ["string", "integer"]},
+                "description": (
+                    "Celltype name queries (substring matched) or integer track indices. "
+                    "Omit for summary stats only."
+                ),
+            },
+            "aggregate_length": {
+                "type": "string",
+                "enum": ["sum", "mean", "max"],
+                "default": "sum",
+            },
+        },
+        "required": ["sequence"],
+    },
+)
+async def grelu_predict_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_grelu()
+    result = await asyncio.to_thread(mod.grelu_predict, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+@tool(
+    "grelu_list_celltypes",
+    enrich_description(
+        "List / filter available tracks (celltypes, assays) in a gReLU model. "
+        "Use this BEFORE grelu_optimize to discover exact celltype names — the "
+        "model's tasks metadata is authoritative. Supports substring search",
+        "grelu_list_celltypes",
+        when_to_use="Use first to discover valid target_celltype values",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "organism": {
+                "type": "string",
+                "enum": ["human", "mouse"],
+                "default": "human",
+            },
+            "model": {
+                "type": "string",
+                "enum": ["borzoi", "catlas", "mpra-gosai"],
+                "default": "mpra-gosai",
+            },
+            "contains": {
+                "type": "string",
+                "description": (
+                    "Case-insensitive substring matched across all string columns "
+                    "(e.g., 'hepato', 'T cell', 'muscle')."
+                ),
+            },
+            "assay": {
+                "type": "string",
+                "description": (
+                    "Optional filter on the 'assay' column (e.g., 'RNA', 'ATAC', "
+                    "'CAGE'). Only meaningful for Borzoi."
+                ),
+            },
+            "max_rows": {
+                "type": "integer",
+                "default": 200,
+            },
+        },
+        "required": [],
+    },
+)
+async def grelu_list_celltypes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_grelu()
+    result = await asyncio.to_thread(mod.grelu_list_celltypes, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+# ---------------------------------------------------------------------------
+# Role-agnostic dispatchers (D-1: predict_activity, filter_celltypes,
+# list_celltypes)
+# ---------------------------------------------------------------------------
+#
+# These are thin dispatchers over Decima (zebrafish) and gReLU (human/mouse).
+# The ``model`` arg picks the underlying function. They reuse the existing
+# implementation modules — no duplicated logic.
+
+
+_GRELU_MODELS = {
+    "grelu-borzoi": "borzoi",
+    "grelu-catlas": "catlas",
+    "grelu-mpra-gosai": "mpra-gosai",
+}
+
+
+def _dispatch_predict(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Core dispatch for predict_activity (sync, called via to_thread)."""
+    model = args.get("model", "decima")
+    payload = {k: v for k, v in args.items() if k != "model"}
+
+    if model in ("decima", "daniodecima"):
+        # daniodecima is the zebrafish checkpoint name; decima_predict
+        # already loads the appropriate weights based on environment.
+        return _get_decima().decima_predict(**payload)
+    if model in _GRELU_MODELS:
+        payload["model"] = _GRELU_MODELS[model]
+        return _get_grelu().grelu_predict(**payload)
+    raise ValueError(
+        f"Unknown model={model!r}. Choices: 'decima', 'daniodecima', "
+        f"'grelu-borzoi', 'grelu-catlas', 'grelu-mpra-gosai'."
+    )
+
+
+def _dispatch_filter_celltypes(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Core dispatch for filter_celltypes."""
+    model = args.get("model", "decima")
+    payload = {k: v for k, v in args.items() if k != "model"}
+
+    if model in ("decima", "daniodecima"):
+        return _get_decima().decima_filter_tasks(**payload)
+    if model in _GRELU_MODELS:
+        # gReLU surfaces filtering through list_celltypes(contains=...)
+        # which returns the filtered tracks subset. Map there.
+        payload["model"] = _GRELU_MODELS[model]
+        return _get_grelu().grelu_list_celltypes(**payload)
+    raise ValueError(
+        f"Unknown model={model!r}. Choices: 'decima', 'daniodecima', "
+        f"'grelu-borzoi', 'grelu-catlas', 'grelu-mpra-gosai'."
+    )
+
+
+def _dispatch_list_celltypes(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Core dispatch for list_celltypes."""
+    model = args.get("model", "decima")
+    payload = {k: v for k, v in args.items() if k != "model"}
+
+    if model in ("decima", "daniodecima"):
+        return _get_decima().decima_list_celltypes(**payload)
+    if model in _GRELU_MODELS:
+        payload["model"] = _GRELU_MODELS[model]
+        return _get_grelu().grelu_list_celltypes(**payload)
+    raise ValueError(
+        f"Unknown model={model!r}. Choices: 'decima', 'daniodecima', "
+        f"'grelu-borzoi', 'grelu-catlas', 'grelu-mpra-gosai'."
+    )
+
+
+@tool(
+    "predict_activity",
+    enrich_description(
+        "Predict regulatory activity for a DNA sequence using the "
+        "selected oracle model. Dispatches to Decima for zebrafish "
+        "(``model='decima'`` or ``'daniodecima'``) or to gReLU for "
+        "human/mouse (``model='grelu-borzoi' | 'grelu-catlas' | "
+        "'grelu-mpra-gosai'``). Returns summary statistics plus model-"
+        "specific output keys",
+        "predict_activity",
+        when_to_use="Use as the default predictor; pick the right model via the model= kwarg",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "sequence": {
+                "type": "string",
+                "description": "DNA sequence (ATCG only).",
+            },
+            "model": {
+                "type": "string",
+                "enum": [
+                    "decima", "daniodecima",
+                    "grelu-borzoi", "grelu-catlas", "grelu-mpra-gosai",
+                ],
+                "default": "decima",
+                "description": (
+                    "Which oracle to call. ``decima``/``daniodecima`` -> "
+                    "Decima (zebrafish, 304 tracks). ``grelu-*`` -> "
+                    "gReLU human/mouse zoo. Borzoi requires 524kb input; "
+                    "catlas/mpra-gosai work on 200bp directly."
+                ),
+            },
+            "cargo_seq": {
+                "type": "string",
+                "description": (
+                    "Decima only: cargo sequence appended after element. "
+                    "Defaults to EBFP (717bp). Pass empty string for no cargo."
+                ),
+            },
+            "organism": {
+                "type": "string",
+                "enum": ["human", "mouse"],
+                "default": "human",
+                "description": "gReLU only: pick organism for borzoi.",
+            },
+            "celltypes": {
+                "type": "array",
+                "items": {"type": ["string", "integer"]},
+                "description": (
+                    "gReLU only: celltype name queries (substring) or "
+                    "integer track indices."
+                ),
+            },
+            "aggregate_length": {
+                "type": "string",
+                "enum": ["sum", "mean", "max"],
+                "default": "sum",
+                "description": "gReLU only: how to aggregate over the prediction window.",
+            },
+        },
+        "required": ["sequence"],
+    },
+)
+async def predict_activity_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    result = await asyncio.to_thread(_dispatch_predict, args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+@tool(
+    "filter_celltypes",
+    enrich_description(
+        "Filter / discover celltypes for the selected oracle. For Decima, "
+        "returns target/background task index splits (proxy for Decima's "
+        "decima_filter_tasks). For gReLU, returns matching tracks from "
+        "the model's tasks metadata",
+        "filter_celltypes",
+        when_to_use="Use BEFORE optimization to verify celltype names exist in the chosen model",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "model": {
+                "type": "string",
+                "enum": [
+                    "decima", "daniodecima",
+                    "grelu-borzoi", "grelu-catlas", "grelu-mpra-gosai",
+                ],
+                "default": "decima",
+            },
+            "target_celltype": {
+                "type": "string",
+                "description": "Decima only: target celltype name.",
+            },
+            "timepoint": {
+                "type": "string",
+                "default": "16hpf",
+                "description": "Decima only: developmental timepoint.",
+            },
+            "organism": {
+                "type": "string",
+                "enum": ["human", "mouse"],
+                "default": "human",
+                "description": "gReLU only: organism.",
+            },
+            "contains": {
+                "type": "string",
+                "description": "gReLU only: substring filter across track metadata columns.",
+            },
+            "assay": {
+                "type": "string",
+                "description": "gReLU only: 'RNA' / 'ATAC' / 'CAGE' filter (Borzoi).",
+            },
+            "max_rows": {
+                "type": "integer",
+                "default": 200,
+                "description": "gReLU only: cap returned rows.",
+            },
+        },
+        "required": [],
+    },
+)
+async def filter_celltypes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    result = await asyncio.to_thread(_dispatch_filter_celltypes, args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+@tool(
+    "list_celltypes",
+    enrich_description(
+        "List available celltypes for the selected oracle. Dispatches to "
+        "Decima or gReLU based on the ``model`` kwarg. Use to discover "
+        "valid celltype names before optimization or filtering",
+        "list_celltypes",
+        when_to_use="Use FIRST to confirm a celltype exists in the chosen model",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "model": {
+                "type": "string",
+                "enum": [
+                    "decima", "daniodecima",
+                    "grelu-borzoi", "grelu-catlas", "grelu-mpra-gosai",
+                ],
+                "default": "decima",
+            },
+            "timepoint": {
+                "type": "string",
+                "default": "16hpf",
+                "description": "Decima only: developmental timepoint.",
+            },
+            "organism": {
+                "type": "string",
+                "enum": ["human", "mouse"],
+                "default": "human",
+                "description": "gReLU only: organism.",
+            },
+            "contains": {
+                "type": "string",
+                "description": "gReLU only: substring filter across track metadata columns.",
+            },
+            "assay": {
+                "type": "string",
+                "description": "gReLU only: 'RNA' / 'ATAC' / 'CAGE' filter (Borzoi).",
+            },
+            "max_rows": {
+                "type": "integer",
+                "default": 200,
+                "description": "gReLU only: cap returned rows.",
+            },
+        },
+        "required": [],
+    },
+)
+async def list_celltypes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    result = await asyncio.to_thread(_dispatch_list_celltypes, args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+# ---------------------------------------------------------------------------
+# Server factory
+# ---------------------------------------------------------------------------
+
+def create_prediction_server():
+    """Create the prediction MCP server.
+
+    Tools (8): 3 Decima (zebrafish) + 2 gReLU (human + mouse) +
+    3 role-agnostic dispatchers (predict_activity / filter_celltypes /
+    list_celltypes) per D-1. CODA/Malinois is deprecated — use
+    grelu_predict(model='mpra-gosai') instead.
+    """
+    return create_sdk_mcp_server(
+        "prediction",
+        version="1.0.0",
+        tools=[
+            decima_predict_mcp,
+            decima_filter_tasks_mcp,
+            decima_list_celltypes_mcp,
+            grelu_predict_mcp,
+            grelu_list_celltypes_mcp,
+            predict_activity_mcp,
+            filter_celltypes_mcp,
+            list_celltypes_mcp,
+        ],
+    )

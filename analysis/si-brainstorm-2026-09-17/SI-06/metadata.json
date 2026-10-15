@@ -1,0 +1,54 @@
+{
+  "id": "SI-06",
+  "title": "Accessibility rank and predicted expression specificity",
+  "status": "REAL_DATA",
+  "claim": "The selected candidate panel shows a positive pooled DanioCell association, a near-zero pooled Zebrahub association, and limited within-tissue evidence; pooling and checkpoint context matter.",
+  "sources": [
+    "<WORKTREES>/agenticCRE-peaks-parts-list/results/peaks-parts-list/all_peaks_cross_tissue.csv",
+    "<WORKTREES>/agenticCRE-peaks-parts-list/results/peaks-parts-list/summary_cross_tissue.csv",
+    "<WORKTREES>/agenticCRE-peaks-parts-list/configs/celltype_mapping_parts_list_to_decima.yaml",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/scripts/peaks_parts_list/10_cross_tissue_summary.py",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/scripts/peaks_parts_list/03_validate_seeds_decima.py",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/docs/research/peaks-parts-list-preliminary.md"
+  ],
+  "limitations": [
+    "Model predictions on legacy pIGLET14a + EBFP per run metadata; historical SDK cargo default not independently reconstructed.",
+    "Top 20 eligible peaks per tissue were preselected, restricting score ranges and generalizability.",
+    "Zebrahub targets 16 hpf except epidermis/hindbrain 19 hpf; DanioCell uses 14\u201321 hpf bins.",
+    "Positive pooled DanioCell association must not be described as a negative result; causal pooling explanation is not established.",
+    "One nominal within-tissue p<0.05, none after BH across 14 tests; n=20 per tissue limits inference.",
+    "Exploratory asymptotic Spearman p-values, no uncertainty intervals.",
+    "Does not test ATAC seeds versus ISM or a causal escalation rule."
+  ],
+  "panels": [
+    {
+      "label": "A",
+      "title": "Zebrahub checkpoint",
+      "evidence": "140 observed candidate rows; pooled Spearman rho=.0218407645, p=.7978449913."
+    },
+    {
+      "label": "B",
+      "title": "DanioCell checkpoint",
+      "evidence": "Same 140 candidates; pooled rho=.4251732960, p=1.638639041e-7."
+    },
+    {
+      "label": "C",
+      "title": "Within each tissue",
+      "evidence": "14 correlations of 20 observed candidates each; one nominal p<.05, zero BH q<.05."
+    }
+  ],
+  "regenerate": "python build.py (numpy, pandas, scipy, matplotlib; CPU only)",
+  "artifacts": [
+    "SI-06.pdf",
+    "SI-06.png",
+    "SI-06.svg",
+    "caption.md",
+    "audit.md",
+    "build.py",
+    "data/all_peaks_cross_tissue.csv",
+    "data/summary_cross_tissue.csv",
+    "data/statistics.json",
+    "data/correlations_recomputed.csv"
+  ],
+  "synthetic_data": false
+}

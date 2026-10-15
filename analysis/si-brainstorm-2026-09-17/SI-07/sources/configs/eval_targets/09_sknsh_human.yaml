@@ -1,0 +1,28 @@
+# Target 09: SKNSH (Human Neural) — gReLU Oracle (Medium)
+# Tests oracle switching for neural target.
+
+target:
+  id: "09"
+  description: "Design an enhancer active in SKNSH (human neuroblastoma) cells"
+  prompt: "Design a CRE for neural-specific expression in SKNSH cells."
+  organism: human
+  celltype: "SKNSH"
+  timepoint: null
+  difficulty: medium
+
+expected:
+  oracle: "grelu"
+  objective: "log_gap"
+  seed_strategy: "random"
+  optimizer: "grelu_optimize"
+  qc_steps:
+    - "jaspar_scan"
+
+acceptable_alternatives:
+  oracle: ["mpra-gosai", "grelu-mpra-gosai", "borzoi", "atac-catlas"]
+  objective: ["simple_gap"]
+
+rationale:
+  oracle: "Human cell line → CODA/Malinois. SKNSH is one of 3 CODA cell types."
+  objective: "log_gap for neural vs liver/blood specificity"
+  note: "Cross-species: SKNSH maps to zebrafish neural/neural_crest via NEUROD1, SOX2, ASCL1."

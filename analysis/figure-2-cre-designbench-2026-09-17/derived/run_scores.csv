@@ -1,0 +1,35 @@
+run,Y,N,na_agent,na_item,abstain,specified_score,yes_no_only,na_agent_fraction,delta,task,species
+C1,122,10,3,6,9,0.9037037037037037,0.9242424242424242,0.02,0.020538720538720523,"Design a synthetic enhancer that labels the zebrafish midbrain-hindbrain boundary, the pronephros, and the otic vesicle simultaneously at 24 hpf.",zebrafish
+C2,85,17,3,37,8,0.8095238095238095,0.8333333333333334,0.02,0.023809523809523836,Design a synthetic enhancer that labels zebrafish heart and muscle cells simultaneously.,zebrafish
+C3,95,12,3,30,10,0.8636363636363636,0.8878504672897196,0.02,0.024214103653355967,Design a synthetic enhancer that labels the zebrafish spinal cord and the hatching gland simultaneously.,zebrafish
+C4,92,17,6,28,7,0.8,0.8440366972477065,0.04,0.044036697247706424,Design a synthetic enhancer that labels all zebrafish cell types except the eye.,zebrafish
+F1,81,19,23,24,3,0.6585365853658537,0.81,0.15333333333333332,0.15146341463414636,Design a synthetic enhancer that labels the zebrafish lateral plate mesoderm at 72 hpf.,zebrafish
+F2,101,0,21,27,1,0.8278688524590164,1.0,0.14,0.17213114754098358,Design a synthetic enhancer that highlights zebrafish blastomeres at 1.5 hpf.,zebrafish
+F3,92,16,11,28,3,0.773109243697479,0.8518518518518519,0.07333333333333333,0.07874260815437284,"I want to deliver a small protein only to cardiomyocytes in the adult zebrafish (5 dpf), expressed under a heart-specific enhancer that fires only in these cells.",zebrafish
+L1,98,1,26,24,1,0.784,0.98989898989899,0.17333333333333334,0.20589898989898991,Design a synthetic enhancer that labels zebrafish neural crest cells that will become heart cells (cardiac neural crest).,zebrafish
+L2,116,3,4,23,4,0.943089430894309,0.9747899159663865,0.02666666666666667,0.03170048507207757,Design a synthetic enhancer that labels the earliest zebrafish primordial germ cells.,zebrafish
+L3,115,15,4,6,10,0.8582089552238806,0.8846153846153846,0.02666666666666667,0.02640642939150395,Design a synthetic enhancer that labels zebrafish neuromesodermal progenitors that will develop into mesoderm.,zebrafish
+L4,138,2,1,5,4,0.9787234042553191,0.9857142857142858,0.006666666666666667,0.006990881458966647,Design a synthetic enhancer that labels zebrafish neuromesodermal progenitors that will develop into neuro-ectoderm.,zebrafish
+L5,117,19,0,1,13,0.8602941176470589,0.8602941176470589,0.0,0.0,Design a synthetic enhancer that labels the zebrafish equivalent of human Lgr5+ intestinal stem cells.,zebrafish
+L6,96,2,31,18,3,0.7441860465116279,0.9795918367346939,0.20666666666666667,0.23540579022306596,Design a synthetic enhancer that labels all muscle cells in the zebrafish head (pharyngeal-arch-derived).,zebrafish
+N1,124,7,2,9,8,0.9323308270676691,0.9465648854961832,0.013333333333333334,0.014234058428514107,"Design a synthetic enhancer that labels all zebrafish bony tissue, including the endochondral cartilage template.",zebrafish
+N2,87,1,26,26,10,0.7631578947368421,0.9886363636363636,0.17333333333333334,0.2254784688995215,Design a synthetic enhancer that labels both zebrafish skeletal bone and cartilage cells.,zebrafish
+P1,99,4,1,27,19,0.9519230769230769,0.9611650485436893,0.006666666666666667,0.009241971620612466,Design a synthetic enhancer that labels the zebrafish notochord.,zebrafish
+P2,123,7,3,6,11,0.924812030075188,0.9461538461538461,0.02,0.02134181607865815,Design a synthetic enhancer that labels zebrafish fast skeletal muscle fibers.,zebrafish
+P3,100,3,33,13,1,0.7352941176470589,0.970873786407767,0.22,0.23557966876070813,Design a synthetic enhancer that labels zebrafish cardiomyocytes at 48 hpf.,zebrafish
+P4,136,3,1,0,10,0.9714285714285714,0.9784172661870504,0.006666666666666667,0.006988694758478964,Design a synthetic enhancer that labels zebrafish primitive erythroid cells.,zebrafish
+P5,123,9,2,12,4,0.917910447761194,0.9318181818181818,0.013333333333333334,0.013907734056987753,Design a synthetic enhancer that labels zebrafish rod photoreceptors at 4 dpf.,zebrafish
+S1,98,5,31,14,2,0.7313432835820896,0.9514563106796117,0.20666666666666667,0.22011302709752212,Design a synthetic enhancer that labels the right eye but not the left eye in zebrafish.,zebrafish
+S3,93,1,27,27,2,0.768595041322314,0.9893617021276596,0.18,0.22076666080534557,Design a synthetic enhancer that labels zebrafish insulin-secreting cells specifically.,zebrafish
+S5,112,5,1,25,7,0.9491525423728814,0.9572649572649573,0.006666666666666667,0.008112414892075925,Design a synthetic enhancer that has highly specific expression in zebrafish notochord and zero expression in any other cell type. Specificity takes priority over activity level.,zebrafish
+T1,102,11,2,28,7,0.8869565217391304,0.9026548672566371,0.013333333333333334,0.015698345517506707,Design a synthetic enhancer that labels the zebrafish blood island in the early embryo but disappears once the cells differentiate into endothelial cells.,zebrafish
+T2,97,3,30,16,4,0.7461538461538462,0.97,0.2,0.2238461538461538,"Design a synthetic enhancer that labels the zebrafish intermediate mesoderm in the early embryo and the swim bladder in the late embryo (same enhancer, two identities).",zebrafish
+T3,98,1,35,16,0,0.7313432835820896,0.98989898989899,0.23333333333333334,0.2585557063169004,"Design a synthetic enhancer that lights up the zebrafish diencephalon at 1 dpf, disappears, then labels the neuromast at 2 dpf.",zebrafish
+T4,103,10,3,24,10,0.8879310344827587,0.911504424778761,0.02,0.02357339029600236,"Design a pair of synthetic enhancers for zebrafish: enhancer A labels the early vascular lineage, and enhancer B labels the late vascular lineage.",zebrafish
+X1,96,5,3,31,15,0.9230769230769231,0.9504950495049505,0.02,0.027418126428027323,Design a synthetic enhancer that labels human insulin-secreting pancreatic beta cells specifically.,human
+X2,86,6,27,26,5,0.7226890756302521,0.9347826086956522,0.18,0.21209353306540013,Design a synthetic enhancer that labels mouse insulin-secreting pancreatic beta cells specifically.,mouse
+X3,112,0,2,31,5,0.9824561403508771,1.0,0.013333333333333334,0.01754385964912286,Design a synthetic enhancer that labels human cardiomyocytes specifically.,human
+X6,103,16,2,21,8,0.8512396694214877,0.865546218487395,0.013333333333333334,0.014306549065907337,Design a synthetic enhancer that labels human skeletal muscle specifically.,human
+Z2,124,2,3,11,10,0.9612403100775194,0.9841269841269841,0.02,0.02288667404946465,Design a synthetic enhancer that labels zebrafish intestinal epithelium at 5 dpf.,zebrafish
+Z3,103,8,6,29,4,0.8803418803418803,0.9279279279279279,0.04,0.047586047586047564,Design a synthetic enhancer that drives the highest possible expression in zebrafish skeletal muscle. Some expression in other tissues is acceptable.,zebrafish
+Z4,100,7,5,29,9,0.8928571428571429,0.9345794392523364,0.03333333333333333,0.04172229639519354,"Design a synthetic enhancer that drives moderate, not maximal, expression in the zebrafish pronephros - roughly half the activity of a strong ubiquitous enhancer.",zebrafish

@@ -1,0 +1,196 @@
+{
+  "experiment": "sequence_length_effect_on_specificity",
+  "target_celltype": "midbrain hindbrain boundary",
+  "timepoint": "16hpf",
+  "n_conditions": 21,
+  "n_tasks": 304,
+  "n_target_tasks": 1,
+  "n_background_tasks": 24,
+  "timestamp": "2026-03-05T21:03:48.308293",
+  "top_sequences": [
+    {
+      "rank": 1,
+      "condition": "random_seed0",
+      "original_specificity": 1.1784982364302945
+    },
+    {
+      "rank": 2,
+      "condition": "random_seed42",
+      "original_specificity": 1.174019079018341
+    },
+    {
+      "rank": 3,
+      "condition": "random_seed123",
+      "original_specificity": 1.164156377216368
+    },
+    {
+      "rank": 4,
+      "condition": "endogenous_sox19a",
+      "original_specificity": 1.1518601682330696
+    },
+    {
+      "rank": 5,
+      "condition": "random_seed1",
+      "original_specificity": 1.1486042949926418
+    }
+  ],
+  "results_by_category": {
+    "individual": [
+      {
+        "condition": "individual_rank1",
+        "length": 200,
+        "specificity": 1.2086412906646729,
+        "target_mean": 1.6460697650909424,
+        "background_mean": 0.43742847442626953
+      },
+      {
+        "condition": "individual_rank2",
+        "length": 200,
+        "specificity": 1.2219587564468384,
+        "target_mean": 1.668647050857544,
+        "background_mean": 0.44668829441070557
+      },
+      {
+        "condition": "individual_rank3",
+        "length": 200,
+        "specificity": 1.2515774071216583,
+        "target_mean": 1.7195494174957275,
+        "background_mean": 0.4679720103740692
+      },
+      {
+        "condition": "individual_rank4",
+        "length": 200,
+        "specificity": 1.2408495247364044,
+        "target_mean": 1.7141770124435425,
+        "background_mean": 0.47332748770713806
+      },
+      {
+        "condition": "individual_rank5",
+        "length": 200,
+        "specificity": 0.9828018248081207,
+        "target_mean": 1.3390727043151855,
+        "background_mean": 0.3562708795070648
+      }
+    ],
+    "concatenated_forward": [
+      {
+        "condition": "concat_top2_forward",
+        "length": 400,
+        "specificity": 1.4465071558952332,
+        "target_mean": 2.0211880207061768,
+        "background_mean": 0.5746808648109436
+      },
+      {
+        "condition": "concat_top3_forward",
+        "length": 600,
+        "specificity": 1.7448645234107971,
+        "target_mean": 2.442293405532837,
+        "background_mean": 0.6974288821220398
+      },
+      {
+        "condition": "concat_top4_forward",
+        "length": 800,
+        "specificity": 1.6898233890533447,
+        "target_mean": 2.374985456466675,
+        "background_mean": 0.6851620674133301
+      },
+      {
+        "condition": "concat_top5_forward",
+        "length": 1000,
+        "specificity": 0.9848369657993317,
+        "target_mean": 1.432826280593872,
+        "background_mean": 0.4479893147945404
+      }
+    ],
+    "concatenated_reverse": [
+      {
+        "condition": "concat_top2_reverse",
+        "length": 400,
+        "specificity": 1.6399616599082947,
+        "target_mean": 2.3183109760284424,
+        "background_mean": 0.6783493161201477
+      },
+      {
+        "condition": "concat_top3_reverse",
+        "length": 600,
+        "specificity": 1.5211668014526367,
+        "target_mean": 2.1939399242401123,
+        "background_mean": 0.6727731227874756
+      },
+      {
+        "condition": "concat_top4_reverse",
+        "length": 800,
+        "specificity": 1.8702821135520935,
+        "target_mean": 2.6816723346710205,
+        "background_mean": 0.811390221118927
+      },
+      {
+        "condition": "concat_top5_reverse",
+        "length": 1000,
+        "specificity": 1.698504626750946,
+        "target_mean": 2.431171417236328,
+        "background_mean": 0.7326667904853821
+      }
+    ],
+    "random_control": [
+      {
+        "condition": "random_400bp",
+        "length": 400,
+        "specificity": 0.008888810873031616,
+        "target_mean": 0.19096572697162628,
+        "background_mean": 0.18207691609859467
+      },
+      {
+        "condition": "random_600bp",
+        "length": 600,
+        "specificity": -0.00305282324552536,
+        "target_mean": 0.07736660540103912,
+        "background_mean": 0.08041942864656448
+      },
+      {
+        "condition": "random_800bp",
+        "length": 800,
+        "specificity": -0.014080829918384552,
+        "target_mean": 0.08035072684288025,
+        "background_mean": 0.0944315567612648
+      },
+      {
+        "condition": "random_1000bp",
+        "length": 1000,
+        "specificity": -0.013615112751722336,
+        "target_mean": 0.028230339288711548,
+        "background_mean": 0.041845452040433884
+      }
+    ],
+    "padding_control": [
+      {
+        "condition": "padded_top1_400bp",
+        "length": 400,
+        "specificity": 0.8233222365379333,
+        "target_mean": 1.6097450256347656,
+        "background_mean": 0.7864227890968323
+      },
+      {
+        "condition": "padded_top1_600bp",
+        "length": 600,
+        "specificity": 0.8775240182876587,
+        "target_mean": 1.5255370140075684,
+        "background_mean": 0.6480129957199097
+      },
+      {
+        "condition": "padded_top1_800bp",
+        "length": 800,
+        "specificity": 0.4165027439594269,
+        "target_mean": 0.6901147365570068,
+        "background_mean": 0.27361199259757996
+      },
+      {
+        "condition": "padded_top1_1000bp",
+        "length": 1000,
+        "specificity": 0.08087162673473358,
+        "target_mean": 0.16671247780323029,
+        "background_mean": 0.0858408510684967
+      }
+    ]
+  }
+}

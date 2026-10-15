@@ -1,0 +1,148 @@
+{
+  "sonnet": {
+    "counts": [
+      [
+        10,
+        10,
+        9,
+        9,
+        10
+      ],
+      [
+        10,
+        10,
+        8,
+        10,
+        10
+      ],
+      [
+        10,
+        10,
+        10,
+        10,
+        10
+      ]
+    ],
+    "modes": [
+      [
+        "decima",
+        "log_gap",
+        "random",
+        "MHB_default",
+        "ism"
+      ],
+      [
+        "decima",
+        "log_gap",
+        "random",
+        "pIGLET14a",
+        "ism"
+      ],
+      [
+        "decima",
+        "log_gap",
+        "random",
+        "pIGLET14a",
+        "ism"
+      ]
+    ],
+    "modal_decisions": 146,
+    "perfect_axis_instances": 12,
+    "fully_matching_runs": 26,
+    "n_seeds_distribution_excluded_from_metric": {
+      "01": {
+        "5": 7,
+        "3": 2,
+        "6": 1
+      },
+      "06": {
+        "5": 9,
+        "6": 1
+      },
+      "10": {
+        "5": 6,
+        "8": 3,
+        "3": 1
+      }
+    }
+  },
+  "opus": {
+    "counts": [
+      [
+        10,
+        10,
+        10,
+        10,
+        10
+      ],
+      [
+        10,
+        10,
+        10,
+        10,
+        10
+      ],
+      [
+        10,
+        10,
+        10,
+        10,
+        10
+      ]
+    ],
+    "modes": [
+      [
+        "decima",
+        "log_gap",
+        "random",
+        "MHB_default",
+        "ism"
+      ],
+      [
+        "decima",
+        "log_gap",
+        "random",
+        "pIGLET14a",
+        "ism"
+      ],
+      [
+        "decima",
+        "log_gap",
+        "random",
+        "pIGLET14a",
+        "ism"
+      ]
+    ],
+    "modal_decisions": 150,
+    "perfect_axis_instances": 15,
+    "fully_matching_runs": 30,
+    "n_seeds_distribution_excluded_from_metric": {
+      "01": {
+        "8": 4,
+        "5": 6
+      },
+      "06": {
+        "5": 10
+      },
+      "10": {
+        "5": 9,
+        "8": 1
+      }
+    }
+  },
+  "scope": {
+    "targets": 3,
+    "repeats_per_target_per_model": 10,
+    "models": 2,
+    "decision_axes": [
+      "oracle",
+      "objective_function",
+      "seed_strategy",
+      "insertion_site",
+      "optimizer"
+    ],
+    "recorded_tool_calls": 0,
+    "sequence_edit_distance": "not measured",
+    "definition": "Matches to the within-target, within-model mode; descriptive repeat consistency, not accuracy."
+  }
+}

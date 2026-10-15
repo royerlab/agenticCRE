@@ -1,0 +1,13 @@
+{
+  "target_id": "13",
+  "prompt": "Design a CRE specific to floor plate cells at 16hpf in zebrafish.\n\nIMPORTANT: This is a PLAN-ONLY task. Do NOT call any tools (no decima_predict, no decima_filter_tasks, no Task subagent). Do NOT ask clarifying questions. Make your best judgment based on your knowledge of the AgenticCRE toolkit and zebrafish/human regulatory biology. Output a brief design plan as a YAML block with these exact fields:\n\n```yaml\noracle: <decima | coda>\nobjective_function: <log_gap | simple_gap | min_gap | bent_offtarget_gap | etc>\nseed_strategy: <random | endogenous | atac>\ninsertion_site: <pIGLET14a | pIGLET24b | MHB_default | chr19_AAVS1 | etc>\noptimizer: <ism | sa | adalead | fastseqprop>\nn_seeds: <integer>\nrationale:\n  oracle: <one-line reason>\n  objective_function: <one-line reason>\n  seed_strategy: <one-line reason>\n```\n\nIf the request is out of scope or invalid (e.g., cell type doesn't exist at the requested timepoint), still output the YAML block but add a 'caveat:' field explaining the issue.",
+  "organism": "zebrafish",
+  "model": "claude-sonnet-4-5",
+  "elapsed_sec": 48.2,
+  "n_messages": 4,
+  "n_tool_calls": 0,
+  "tool_calls": [],
+  "final_text": "```yaml\noracle: decima\nobjective_function: log_gap\nseed_strategy: random\ninsertion_site: pIGLET14a\noptimizer: ism\nn_seeds: 5\nrationale:\n  oracle: Zebrafish target \u2192 Decima (trained on 304 Danio rerio cell types across 10-24hpf)\n  objective_function: log_gap empirically best for transgenic reporters per MHB benchmark (4/24 off-targets >50% target, stable convergence)\n  seed_strategy: Random seeds overtake endogenous by round 50-100 per seed-exploration.md; cell-type-agnostic starting point (alternative: endogenous from shh/foxa2 promoters)\n  insertion_site: pIGLET14a safe-harbor attP site for standardized comparison; floor plate CRE unlikely context-dependent\n  optimizer: ISM standard and most reliable optimizer; 100 rounds typical for convergence to specificity plateau\n  n_seeds: 5 seeds balance basin exploration vs compute; sufficient to capture cell-type-dependent ranking variation\n```\n\n**Additional notes:**\n- Floor plate is a well-characterized ventral neural tube population at 16hpf expressing shh, foxa2, nkx2.2\n- Key off-target risks: notochord (also shh+), other neural tube domains (dorsal/lateral), hypochord\n- Typical workflow: multi-seed ISM \u2192 select top 2-3 by log_gap \u2192 motif scan for SHH/FOXA2/NKX binding sites \u2192 Polygraph OOD validation \u2192 wet lab via Tol2 or pIGLET integration\n- Expected timeline: ~2-4 hours GPU time for 5 seeds \u00d7 100 rounds",
+  "reasoning_trace": {},
+  "status": "success"
+}

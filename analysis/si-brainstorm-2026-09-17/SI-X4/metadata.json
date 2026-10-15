@@ -1,0 +1,43 @@
+{
+  "id": "SI-X4",
+  "title": "Polygraph OOD validation",
+  "status": "EXISTING_PANELS",
+  "claim": "The k-mer score separates gross low-complexity negatives, but pooled discrimination is below the study criterion.",
+  "sources": [
+    "analysis/polygraph-validation/ood_discrimination_validation.pdf",
+    "analysis/polygraph-validation/ood_discrimination_validation.png",
+    "analysis/polygraph-validation/README.md",
+    "analysis/polygraph-validation/run_validation.py"
+  ],
+  "limitations": [
+    "Optional promotion candidate; no existing SI number assigned.",
+    "Original panel curves and distributions are preserved, not independently recomputed from per-sequence scores.",
+    "Both pooled AUROCs are below the stated 0.8 threshold; this is mixed validation, not a blanket affirmative result.",
+    "Designed sequences are unlabelled query samples and do not validate biological naturalness or enhancer function.",
+    "Original generator requires biological reference files, genome access and project dependencies; no fresh scoring was run.",
+    "The PDF retains original vector content. The SVG is a raster-backed preview with editable framing, not a fully vector replot."
+  ],
+  "panels": [
+    {
+      "label": "A",
+      "title": "Catalog-reference ROC",
+      "evidence": "Original rendered validation curves."
+    },
+    {
+      "label": "B",
+      "title": "Catalog score distribution",
+      "evidence": "Original rendered distributions."
+    },
+    {
+      "label": "C",
+      "title": "Full-window-reference ROC",
+      "evidence": "Original rendered validation curves."
+    },
+    {
+      "label": "D",
+      "title": "Full-window score distribution",
+      "evidence": "Original rendered distributions."
+    }
+  ],
+  "regenerate": "python build.py"
+}

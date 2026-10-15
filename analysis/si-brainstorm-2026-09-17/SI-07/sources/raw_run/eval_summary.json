@@ -1,0 +1,113 @@
+{
+  "n_targets": 15,
+  "n_success": 15,
+  "n_error": 0,
+  "model": "claude-sonnet-4-5",
+  "results": [
+    {
+      "target_id": "01",
+      "status": "success",
+      "n_tool_calls": 0,
+      "elapsed_sec": 52.9,
+      "tools_used": []
+    },
+    {
+      "target_id": "02",
+      "status": "success",
+      "n_tool_calls": 0,
+      "elapsed_sec": 51.0,
+      "tools_used": []
+    },
+    {
+      "target_id": "03",
+      "status": "success",
+      "n_tool_calls": 0,
+      "elapsed_sec": 47.9,
+      "tools_used": []
+    },
+    {
+      "target_id": "04",
+      "status": "success",
+      "n_tool_calls": 0,
+      "elapsed_sec": 44.0,
+      "tools_used": []
+    },
+    {
+      "target_id": "05",
+      "status": "success",
+      "n_tool_calls": 0,
+      "elapsed_sec": 48.9,
+      "tools_used": []
+    },
+    {
+      "target_id": "06",
+      "status": "success",
+      "n_tool_calls": 0,
+      "elapsed_sec": 38.9,
+      "tools_used": []
+    },
+    {
+      "target_id": "07",
+      "status": "success",
+      "n_tool_calls": 0,
+      "elapsed_sec": 69.8,
+      "tools_used": []
+    },
+    {
+      "target_id": "08",
+      "status": "success",
+      "n_tool_calls": 0,
+      "elapsed_sec": 74.5,
+      "tools_used": []
+    },
+    {
+      "target_id": "09",
+      "status": "success",
+      "n_tool_calls": 0,
+      "elapsed_sec": 53.5,
+      "tools_used": []
+    },
+    {
+      "target_id": "10",
+      "status": "success",
+      "n_tool_calls": 0,
+      "elapsed_sec": 43.7,
+      "tools_used": []
+    },
+    {
+      "target_id": "11",
+      "status": "success",
+      "n_tool_calls": 0,
+      "elapsed_sec": 55.4,
+      "tools_used": []
+    },
+    {
+      "target_id": "12",
+      "status": "success",
+      "n_tool_calls": 0,
+      "elapsed_sec": 52.1,
+      "tools_used": []
+    },
+    {
+      "target_id": "13",
+      "status": "success",
+      "n_tool_calls": 0,
+      "elapsed_sec": 48.2,
+      "tools_used": []
+    },
+    {
+      "target_id": "14",
+      "status": "success",
+      "n_tool_calls": 0,
+      "elapsed_sec": 61.7,
+      "tools_used": []
+    },
+    {
+      "target_id": "15",
+      "status": "success",
+      "n_tool_calls": 0,
+      "elapsed_sec": 55.7,
+      "tools_used": []
+    }
+  ]
+}

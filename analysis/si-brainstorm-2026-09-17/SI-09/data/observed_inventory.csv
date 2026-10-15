@@ -1,0 +1,9 @@
+mode,cell,n_final_text,evidence
+fetch_all,beta_cell_pancreas,15,OBSERVED_FILE_INVENTORY
+fetch_all,cardiomyocyte_heart,15,OBSERVED_FILE_INVENTORY
+fetch_all,pneumocyte_lung,15,OBSERVED_FILE_INVENTORY
+fetch_all,tuft_small_intestine,15,OBSERVED_FILE_INVENTORY
+substring,beta_cell_pancreas,15,OBSERVED_FILE_INVENTORY
+substring,cardiomyocyte_heart,15,OBSERVED_FILE_INVENTORY
+substring,pneumocyte_lung,15,OBSERVED_FILE_INVENTORY
+substring,tuft_small_intestine,15,OBSERVED_FILE_INVENTORY

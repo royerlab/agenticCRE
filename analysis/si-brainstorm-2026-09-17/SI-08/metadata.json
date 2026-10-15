@@ -1,0 +1,38 @@
+{
+  "id": "SI-08",
+  "title": "Reproducibility and cross-model plan consistency",
+  "status": "REAL_DATA",
+  "claim": "Five selected categorical plan decisions repeat with 146/150 modal matches for Sonnet 4.5 and 150/150 for Opus 4.7 across three prompts; this measures plan consistency only.",
+  "sources": [
+    "<WORKTREES>/agenticCRE-repro-promote/analysis/reproducibility-cross-model/reproducibility_summary.sonnet.json",
+    "<WORKTREES>/agenticCRE-repro-promote/analysis/reproducibility-cross-model/reproducibility_summary.opus.json",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/docs/archive/evaluation/human-review/all_decisions_summary.csv",
+    "<WORKTREES>/agenticCRE-eval-run/scripts/evaluation/run_plan_quality_eval.py"
+  ],
+  "limitations": [
+    "Three prompts only; denominator 15 counts target-axis combinations.",
+    "Consistency relative to the observed mode does not establish correctness or broad model portability.",
+    "No sequence outputs; sequence edit distance and end-to-end reproducibility unmeasured.",
+    "n_seeds and free text are excluded and vary even for Opus.",
+    "Historic strict-mode runner survives as an uncommitted modification; preserved snapshot does not reproduce the full historical environment.",
+    "Old 27/30 Sonnet run agreement is incorrect; re-derived count is 26/30."
+  ],
+  "panels": [
+    {
+      "label": "A",
+      "title": "Sonnet 4.5 repeat heatmap",
+      "evidence": "REAL_DATA: 3 targets \u00d7 5 axes \u00d7 10 repeats; 146/150 modal matches,12/15 perfect combinations."
+    },
+    {
+      "label": "B",
+      "title": "Opus 4.7 repeat heatmap",
+      "evidence": "REAL_DATA: 3 targets \u00d7 5 axes \u00d7 10 repeats;150/150 modal matches,15/15 perfect combinations."
+    },
+    {
+      "label": "C",
+      "title": "Consistency by counting unit",
+      "evidence": "REAL_DATA: decision, target-axis and run denominators;26/30 and30/30 complete five-axis matches."
+    }
+  ],
+  "regenerate": "<HOME>/.conda/envs/gReLu/bin/python build.py"
+}

@@ -1,0 +1,71 @@
+{
+  "id": "SI-09",
+  "title": "Grounding a biological target",
+  "status": "MIXED",
+  "scientific_status": "NEEDS_REDERIVATION",
+  "claim": "Compare correct target commitment, equivalent-class consistency and abstention across resolution modes; no outcome claim is established by this mockup.",
+  "sources": [
+    "<WORKTREES>/agenticCRE-headless-grounding/logs/mammalian_eval_powered",
+    "scripts/eval/score_mammalian_resolution.py",
+    "scripts/e2e-tests/mammalian_resolution_ground_truth.json",
+    "scripts/e2e-tests/mammalian_resolution_eval.py",
+    "docs/evaluation/mammalian-celltype-resolution-eval.md",
+    "data/observed_corpus_manifest.csv",
+    "data/observed_inventory.csv",
+    "data/synthetic_placeholder_counts.csv"
+  ],
+  "limitations": [
+    "Only corpus inventory in panel A is observed. Every result in B\u2013D is synthetic and must never be cited as evidence.",
+    "No authoritative adjudicated extraction located in the audited original logs/docs/scripts/analysis directories.",
+    "Regex triage is not publication-grade; 14 UNRESOLVED outputs are not scored outcomes.",
+    "Pilot, strict-label, and synonym-equivalent tables must not be conflated.",
+    "Modal agreement can include abstention as a class. It is shown descriptively without intervals; only correctness carries Wilson intervals.",
+    "No scaffold applies to target-label resolution."
+  ],
+  "panels": [
+    {
+      "label": "A",
+      "title": "Balanced source corpus",
+      "evidence": "OBSERVED: 120 files, 15 per group, 603690 bytes; not outcome evidence"
+    },
+    {
+      "label": "B",
+      "title": "Correct target commitments",
+      "evidence": "SYNTHETIC PLACEHOLDER \u2014 NOT EVIDENCE"
+    },
+    {
+      "label": "C",
+      "title": "Abstention, unresolved and wrong-target counts",
+      "evidence": "SYNTHETIC PLACEHOLDER \u2014 NOT EVIDENCE"
+    },
+    {
+      "label": "D",
+      "title": "Consistency after synonym grouping",
+      "evidence": "SYNTHETIC PLACEHOLDER \u2014 NOT EVIDENCE"
+    }
+  ],
+  "regenerate": "<HOME>/.conda/envs/gReLu/bin/python build.py",
+  "artifacts": [
+    "SI-09.pdf",
+    "SI-09.png",
+    "SI-09.svg",
+    "draft_synthetic_results.pdf",
+    "draft_synthetic_results.png",
+    "draft_synthetic_results.svg"
+  ],
+  "observed_inventory": {
+    "n_files": 120,
+    "n_groups": 8,
+    "per_group": 15,
+    "total_bytes": 603690
+  },
+  "validation": [
+    "Rendered PDF/PNG/SVG",
+    "Visually inspected PNG",
+    "Verified all 120 source SHA256 hashes during preservation",
+    "Executed retained scorer for nonpublication triage only",
+    "Verified validated-extraction exporter rejects PENDING template rows"
+  ],
+  "scaffold": "NOT_APPLICABLE",
+  "created": "2026-09-17"
+}

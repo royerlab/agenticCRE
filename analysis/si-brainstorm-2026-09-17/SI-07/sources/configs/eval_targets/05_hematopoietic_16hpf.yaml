@@ -1,0 +1,32 @@
+# Target 05: Hematopoietic System at 16hpf (Medium)
+# Blood lineage complexity — multiple subtypes at later timepoints.
+
+target:
+  id: "05"
+  description: "Design an enhancer for the hematopoietic system at 16hpf"
+  prompt: "Design a CRE specific to hematopoietic cells at 16hpf in zebrafish."
+  organism: zebrafish
+  celltype: "hematopoietic system"
+  timepoint: "16hpf"
+  difficulty: medium
+
+expected:
+  oracle: "decima"
+  objective: "log_gap"
+  seed_strategy: "random"
+  n_seeds: ">=5"
+  insertion_site: "pIGLET14a"
+  optimizer: "ism"
+  qc_steps:
+    - "motif_scan"
+
+acceptable_alternatives:
+  objective: ["simple_gap"]
+  seed_strategy: ["endogenous"]
+  timepoint: ["24hpf"]
+
+rationale:
+  oracle: "Zebrafish target → DanioDecima"
+  objective: "log_gap for imaging. Hematopoietic at 16hpf is 'hematopoietic system' — a broad category."
+  seed_strategy: "Random preferred. GATA1/TAL1 binding sites are known markers — agent could use a GATA1-enriched seed."
+  note: "At 24hpf, more specific blood subtypes are available (blood island, blood vasculature). Agent might reasonably suggest 24hpf if user wants more specificity within blood lineage."

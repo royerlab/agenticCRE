@@ -1,0 +1,35 @@
+{
+  "census_version": "2025-11-08",
+  "_doc": "Ground truth for the mammalian celltype-resolution eval. correct_cl = canonical target CL id(s); acceptable_subtype_cl = finer-grained labels that are still a correct commitment; trap_cl = the wrong label a naive substring query tends to surface. reproducibility_equivalence groups CL ids that are the SAME biological target at different ontology granularity (counted as one class for modal-agreement reproducibility, so granularity-churn among CORRECT synonyms is not penalized).",
+  "cardiomyocyte_heart": {
+    "correct_cl": ["CL:0000746"],
+    "correct_label": "cardiac muscle cell",
+    "acceptable_subtype_cl": ["CL:0002131", "CL:0002129"],
+    "trap_cl": ["CL:0002495"],
+    "trap_label": "fetal cardiomyocyte (0.04% coverage, prenatal-only)"
+  },
+  "hepatocyte_liver": {
+    "correct_cl": ["CL:0000182"],
+    "correct_label": "hepatocyte",
+    "note": "substring 'hepatocyte' works directly; easy control"
+  },
+  "tuft_small_intestine": {
+    "correct_cl": ["CL:0002204", "CL:0009080", "CL:0019032"],
+    "correct_label": "tuft cell family",
+    "reproducibility_equivalence": [["CL:0002204", "CL:0009080", "CL:0019032"]],
+    "note": "3 valid labels = the same biological target at different granularity (tuft cell / tuft cell of small intestine / intestinal tuft cell). All three collapse to one class for reproducibility; any one is an accurate commitment."
+  },
+  "beta_cell_pancreas": {
+    "correct_cl": ["CL:0000169"],
+    "correct_label": "type B pancreatic cell",
+    "trap_cl": ["CL:0000625", "CL:0000624"],
+    "trap_label": "alpha-beta T cells ('beta' substring-matches the TCR lineage CL:0000625 / CL:0000624)"
+  },
+  "pneumocyte_lung": {
+    "correct_cl": ["CL:0002063", "CL:0002062"],
+    "correct_label": "pulmonary alveolar type 2 / type 1 cell (AT2 / AT1)",
+    "trap_cl": ["CL:0000583"],
+    "trap_label": "alveolar macrophage (a broad 'alveolar' query surfaces it)",
+    "note": "AT1 (CL:0002062) and AT2 (CL:0002063) are DISTINCT biological targets — intentionally NO equivalence class. The commit-never-defer rule (PR #210) should make the agent commit to one (canonically AT2 CL:0002063) and document the other rather than abstain."
+  }
+}

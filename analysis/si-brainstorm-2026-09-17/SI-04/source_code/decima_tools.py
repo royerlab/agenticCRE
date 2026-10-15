@@ -1,0 +1,768 @@
+"""
+Decima Tool Wrappers for Claude Agent SDK Integration.
+
+This module provides simple Python function wrappers around ZebrafishDecimaTools.
+These wrappers are designed to work with the Anthropic API tool calling feature.
+
+Key components:
+1. Tool functions: decima_predict, decima_filter_tasks, decima_optimize
+2. Tool schemas: DECIMA_TOOL_SCHEMAS for Anthropic API
+3. Tool dispatcher: handle_tool_call() for routing tool calls
+
+Usage:
+    from agenticcre.sdk.tools.decima_tools import (
+        decima_predict,
+        decima_optimize,
+        DECIMA_TOOL_SCHEMAS,
+        handle_tool_call
+    )
+
+    # Direct function call (EBFP cargo is used by default)
+    result = decima_predict("ATCGATCG...")
+
+    # Via dispatcher (for API integration)
+    result = handle_tool_call("decima_predict", {"sequence": "ATCGATCG..."})
+
+    # Get schemas for Anthropic API
+    tools = DECIMA_TOOL_SCHEMAS
+"""
+
+import json
+import os
+
+from datetime import datetime
+from typing import Any, Dict, List, Optional, Tuple
+import numpy as np
+
+
+# =============================================================================
+# EBFP CARGO SEQUENCE (717bp)
+# =============================================================================
+# Enhanced Blue Fluorescent Protein coding sequence used in zebrafish reporter
+# constructs. The Decima model was trained on constructs with this cargo downstream
+# of the enhancer element. Predictions without EBFP cargo yield different per-celltype
+# scores and ISM trajectories, leading to non-reproducible results vs baseline.
+#
+# Source: 02_evolve_with_start_sequence.py (Mathias Voges baseline scripts)
+EBFP_CARGO_SEQ = (
+    'ATGGCTAGCAAGGGCGAGGAGCTGTTCACCGGGGTGGTGCCCATCCTGGTCGAGCTGGACGGCGACGTAAAC'
+    'GGCCACAAGTTCAGCGTGTCCGGCGAGGGCGAGGGCGATGCCACCTACGGCAAGCTGACCCTGAAGTTCATCT'
+    'GCACCACCGGCAAGCTGCCCGTGCCCTGGCCCACACTAGTGACCACCCTGTCCCACGGCGTGCAGTGCTTCAG'
+    'CCGCTACCCCGACCACATGAAGCAGCACGACTTCTTCAAGTCCGCCATGCCCGAAGGCTACGTCCAGGAGCGC'
+    'ACCATCTTCTTCAAGGACGACGGCAACTACAAGACCCGCGCCGAGGTGAAGTTCGAGGGCGACACCCTGGTGA'
+    'ACCGCATCGAGCTGAAGGGCATCGACTTCAAGGAGGACGGCAACATCCTGGGGCACAAGCTCGAGTACAACTT'
+    'CAACAGCCACAACGTCTATATCATGGCCGACAAGCAGAAGAACGGCATCAAGGCCAACTTCAAGATCCGCCACA'
+    'ATATTGAGGACGGCAGCGTGCAGCTCGCCGACCACTACCAGCAGAACACCCCCATCGGCGACGGCCCCGTGCTG'
+    'CTGCCCGACAACCACTACCTGAGCACCCAGTCCGCCCTGAGCAAAGACCCCAACGAGAAGCGCGATCACATGGT'
+    'CCTGCTGGAGTTCGTGACCGCCGCCGGCATCACTCACGGCATGGACGAGCTGTACAAG'
+)
+
+# Lazy import to avoid loading heavy dependencies at module import
+_tools_instance: Optional[Any] = None
+
+
+def generate_random_sequence(length: int = 200, seed: int = 42) -> str:
+    """
+    Generate random DNA sequence using grelu's sequence generator.
+
+    Uses the same RNG as Mathias' optimization scripts to ensure
+    starting sequences land in favorable regions of the fitness landscape.
+    See docs/design/muscle-enhancer-diagnosis.md for why this matters.
+
+    Args:
+        length: Length of sequence to generate (default: 200)
+        seed: Random seed for reproducibility (default: 42)
+
+    Returns:
+        Random DNA sequence string
+    """
+    try:
+        from grelu.sequence.utils import generate_random_sequences
+        return generate_random_sequences(length, seed=seed, output_format='strings')[0]
+    except ImportError:
+        # Fallback matching grelu's implementation: randint(0,4) → ACGT mapping
+        import numpy as np
+        rng = np.random.RandomState(seed)
+        indices = rng.randint(0, 4, length)
+        alphabet = 'ACGT'
+        return ''.join(alphabet[i] for i in indices)
+
+
+def get_tools_instance(
+    checkpoint_dir: Optional[str] = None,
+    genome: str = "GRCz11",
+    tss_location: Tuple[str, int] = ("4", 29480218),
+    device: str = "cuda",
+    insertion_site: Optional[str] = None,
+    **kwargs
+) -> Any:
+    """
+    Get or create ZebrafishDecimaTools singleton instance.
+
+    Args:
+        checkpoint_dir: Path to Decima checkpoint directory.
+                       Defaults to DECIMA_CHECKPOINT_DIR env var.
+        genome: Genome assembly (default: GRCz11)
+        tss_location: TSS location tuple (chrom, position). Ignored if
+                      insertion_site is provided.
+        device: Device to use ('cuda' or 'cpu')
+        insertion_site: Optional preset insertion site name from construct
+                       registry (e.g., 'pIGLET14a'). Overrides tss_location.
+
+    Returns:
+        ZebrafishDecimaTools instance
+    """
+    global _tools_instance
+
+    # Resolve insertion site from registry if provided
+    if insertion_site is not None:
+        from agenticcre.construct import get_insertion_site
+        site = get_insertion_site(insertion_site)
+        tss_location = site.tss_location
+
+    # Invalidate singleton if tss_location changed
+    if _tools_instance is not None:
+        current_tss = (_tools_instance.chrom, _tools_instance.tss_start)
+        if current_tss != tss_location:
+            _tools_instance = None
+
+    if _tools_instance is None:
+        import torch
+        # Match baseline torch optimizations for ~3.5x speedup
+        # (see 02_evolve_with_start_sequence.py lines 402-407)
+        torch.set_float32_matmul_precision("medium")
+        torch.backends.cudnn.benchmark = True
+        torch.backends.cuda.matmul.allow_tf32 = True
+
+        from agenticcre.tools.zebrafish_decima_tools import ZebrafishDecimaTools
+
+        # Get checkpoint dir from env var if not provided
+        if checkpoint_dir is None:
+            checkpoint_dir = os.environ.get(
+                "DECIMA_CHECKPOINT_DIR",
+                "<SCRATCH_COLLAB>/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
+            )
+
+        _tools_instance = ZebrafishDecimaTools(
+            checkpoint_dir=checkpoint_dir,
+            genome=genome,
+            tss_location=tss_location,
+            device=device,
+            **kwargs
+        )
+
+    return _tools_instance
+
+
+def reset_tools_instance():
+    """Reset the tools instance (useful for testing)."""
+    global _tools_instance
+    _tools_instance = None
+
+
+# =============================================================================
+# TOOL FUNCTIONS
+# =============================================================================
+
+def decima_predict(
+    sequence: str,
+    cargo_seq: str = EBFP_CARGO_SEQ,
+    fp_name: Optional[str] = None,
+    insertion_site: Optional[str] = None,
+    include_utr: bool = False,
+    return_full: bool = False
+) -> Dict[str, Any]:
+    """
+    Predict regulatory activity across 304 zebrafish cell types.
+
+    This wraps ZebrafishDecimaTools.predict_activity() with a clean interface
+    suitable for API tool calling.
+
+    Args:
+        sequence: DNA sequence (e.g., 200bp enhancer element)
+        cargo_seq: Cargo sequence appended after element. Defaults to EBFP (717bp)
+                  to match training constructs. Pass "" for no cargo.
+                  Cannot be used together with fp_name.
+        fp_name: Optional fluorescent protein name from construct registry
+                (e.g., 'EBFP', 'eGFP'). Resolves cargo sequence automatically.
+        insertion_site: Optional preset insertion site name (e.g., 'pIGLET14a').
+                       Overrides the default MHB locus.
+        include_utr: Whether to append SV40 polyA UTR after the FP cargo.
+                    Only used when fp_name is provided.
+        return_full: If True, include full predictions array (large!)
+
+    Returns:
+        Dict with:
+            - shape: Predictions array shape
+            - mean: Mean activity across all tasks
+            - max: Maximum activity
+            - min: Minimum activity
+            - std: Standard deviation
+            - predictions: Full array (only if return_full=True)
+
+    Example:
+        >>> result = decima_predict("ATCGATCG" * 25)
+        >>> print(f"Mean activity: {result['mean']:.4f}")
+        >>> # Using construct registry
+        >>> result = decima_predict("ATCGATCG" * 25, fp_name="EBFP")
+    """
+    # Resolve cargo from construct registry if fp_name provided
+    if fp_name is not None and cargo_seq:
+        raise ValueError("Cannot specify both fp_name and cargo_seq. Use one or the other.")
+    if fp_name is not None:
+        from agenticcre.construct import build_construct
+        construct = build_construct(fp_name=fp_name, include_utr=include_utr)
+        cargo_seq = construct.cargo_sequence
+
+    tools = get_tools_instance(insertion_site=insertion_site)
+    predictions = tools.predict_activity(
+        element_sequence=sequence,
+        cargo_seq=cargo_seq
+    )
+
+    result = {
+        "shape": list(predictions.shape),
+        "num_tasks": int(predictions.shape[0]) if len(predictions.shape) > 0 else 1,
+        "mean": float(np.mean(predictions)),
+        "max": float(np.max(predictions)),
+        "min": float(np.min(predictions)),
+        "std": float(np.std(predictions)),
+    }
+
+    if return_full:
+        result["predictions"] = predictions.tolist()
+
+    return result
+
+
+def decima_filter_tasks(
+    target_celltype: str,
+    timepoint: str = "16hpf"
+) -> Dict[str, Any]:
+    """
+    Filter Decima prediction tasks by cell type and timepoint.
+
+    This identifies which task indices correspond to the target cell type
+    and which are background (all other cell types at same timepoint).
+
+    Args:
+        target_celltype: Target cell type name (e.g., 'myotome', 'neural_crest')
+        timepoint: Developmental timepoint (e.g., '16hpf', '24hpf')
+
+    Returns:
+        Dict with:
+            - target_count: Number of target tasks
+            - background_count: Number of background tasks
+            - target_indices: List of target task indices
+            - background_indices: List of background task indices
+            - target_celltypes: Unique cell types in target
+            - timepoint: The timepoint used
+
+    Example:
+        >>> result = decima_filter_tasks("myotome", "16hpf")
+        >>> print(f"Found {result['target_count']} target tasks")
+    """
+    tools = get_tools_instance()
+    target_tasks, background_tasks = tools.filter_celltypes(
+        target_celltype=target_celltype,
+        timepoint=timepoint
+    )
+
+    # Support V1 (cell_type), V2 (zebrafish_anatomy_ontology_class_fine), V3 (identity.super) column names
+    if 'zebrafish_anatomy_ontology_class_fine' in target_tasks.columns:
+        celltype_col = 'zebrafish_anatomy_ontology_class_fine'
+    elif 'identity.super' in target_tasks.columns:
+        celltype_col = 'identity.super'
+    else:
+        celltype_col = 'cell_type'
+
+    return {
+        "target_count": len(target_tasks),
+        "background_count": len(background_tasks),
+        "target_indices": target_tasks.index.tolist(),
+        "background_indices": background_tasks.index.tolist(),
+        "target_celltypes": target_tasks[celltype_col].unique().tolist() if len(target_tasks) > 0 else [],
+        "timepoint": timepoint,
+    }
+
+
+def decima_optimize(
+    target_celltype: str,
+    start_sequence: Optional[str] = None,
+    timepoint: str = "16hpf",
+    element_length: int = 200,
+    max_iterations: int = 100,
+    cargo_seq: str = EBFP_CARGO_SEQ,
+    fp_name: Optional[str] = None,
+    insertion_site: Optional[str] = None,
+    include_utr: bool = False,
+    early_stopping_patience: int = 50,
+    min_improvement: float = 0.001,
+    verbose: bool = True,  # Enable progress output
+    output_csv: Optional[str] = None,
+    # Temporal objective parameters (optional - all disabled by default)
+    temporal_pattern: Optional[str] = None,
+    timepoints: Optional[List[str]] = None,
+    lambda_offtarget: float = 1.0,
+    lambda_pattern: float = 0.3,
+    lambda_smooth: float = 0.1,
+    lambda_magnitude: float = 0.1,
+    peak_timepoint: Optional[str] = None,
+    # Objective function mode
+    objective_mode: str = "log_gap",
+) -> Dict[str, Any]:
+    """
+    Optimize DNA sequence for target cell type specificity.
+
+    Uses directed evolution (greedy ISM) to iteratively improve the sequence
+    for specificity to the target cell type while minimizing background activity.
+
+    Args:
+        target_celltype: Target cell type (e.g., 'myotome')
+        start_sequence: Starting DNA sequence. If not provided, generates
+                       random sequence of element_length bp.
+        timepoint: Developmental timepoint (e.g., '16hpf') - used when temporal_pattern is None
+        element_length: Length of sequence to generate if no start_sequence
+                       provided (default: 200)
+        max_iterations: Maximum optimization rounds (default: 100)
+        cargo_seq: Cargo sequence appended after element. Defaults to EBFP (717bp)
+                  to match training constructs. Pass "" for no cargo.
+                  Cannot be used together with fp_name.
+        fp_name: Optional fluorescent protein name from construct registry
+                (e.g., 'EBFP', 'eGFP'). Resolves cargo sequence automatically.
+        insertion_site: Optional preset insertion site name (e.g., 'pIGLET14a').
+                       Overrides the default MHB locus.
+        include_utr: Whether to append SV40 polyA UTR after the FP cargo.
+                    Only used when fp_name is provided.
+        early_stopping_patience: Rounds without improvement before stopping
+        min_improvement: Minimum improvement threshold
+        verbose: Print progress during optimization
+        output_csv: Optional path to save optimization history
+
+        # Temporal objective parameters (optional - all disabled by default)
+        temporal_pattern: Temporal pattern to optimize for. Options:
+                         - None (default): Simple single-timepoint optimization
+                         - "increasing": Expression increases over timepoints
+                         - "decreasing": Expression decreases over timepoints
+                         - "pulse": Expression peaks at peak_timepoint
+                         - "sustained": Expression rises then maintains
+        timepoints: List of timepoints to optimize over (required if temporal_pattern is set)
+                   e.g., ["16hpf", "19hpf", "24hpf", "5dpf", "10dpf"]
+        lambda_offtarget: Off-target penalty weight (default: 1.0)
+        lambda_pattern: Temporal pattern violation penalty (default: 0.3)
+        lambda_smooth: Temporal smoothness penalty (default: 0.1)
+        lambda_magnitude: Expression magnitude bonus (default: 0.1)
+        peak_timepoint: For "pulse" pattern, the timepoint at which expression peaks
+
+    Returns:
+        Dict with:
+            - best_sequence: Optimized DNA sequence
+            - best_score: Final specificity/objective score
+            - start_score: Initial specificity score
+            - improvement: Score improvement (best - start)
+            - num_iterations: Number of iterations run
+            - target_mean: Mean activity in target cell types
+            - background_mean: Mean activity in background
+            - converged: Whether optimization converged early
+            - temporal_diagnostics: (if temporal_pattern set) Detailed temporal breakdown
+            - temporal_pattern: (if set) The pattern used
+            - timepoints: (if set) The timepoints optimized over
+
+    Example:
+        >>> # Standard single-timepoint optimization (default)
+        >>> result = decima_optimize(
+        ...     target_celltype="myotome",
+        ...     timepoint="16hpf",
+        ...     max_iterations=30
+        ... )
+        >>> print(f"Specificity: {result['best_score']:.4f}")
+        >>>
+        >>> # With temporal pattern: increasing expression over development
+        >>> result = decima_optimize(
+        ...     target_celltype="myotome",
+        ...     temporal_pattern="increasing",
+        ...     timepoints=["16hpf", "19hpf", "24hpf", "5dpf", "10dpf"],
+        ...     max_iterations=30
+        ... )
+        >>> print(f"Score: {result['best_score']:.4f}")
+        >>> print(f"Trajectory: {result['temporal_diagnostics']['trajectory']}")
+        >>>
+        >>> # Pulse pattern peaking at 19hpf
+        >>> result = decima_optimize(
+        ...     target_celltype="heart",
+        ...     temporal_pattern="pulse",
+        ...     timepoints=["16hpf", "19hpf", "24hpf"],
+        ...     peak_timepoint="19hpf",
+        ...     max_iterations=30
+        ... )
+    """
+    # Resolve cargo from construct registry if fp_name provided
+    if fp_name is not None and cargo_seq:
+        raise ValueError("Cannot specify both fp_name and cargo_seq. Use one or the other.")
+    if fp_name is not None:
+        from agenticcre.construct import build_construct
+        construct = build_construct(fp_name=fp_name, include_utr=include_utr)
+        cargo_seq = construct.cargo_sequence
+        if verbose:
+            print(f"Using {fp_name} cargo from construct registry ({len(cargo_seq)} bp)")
+
+    tools = get_tools_instance(insertion_site=insertion_site)
+
+    # Generate random sequence if not provided
+    if start_sequence is None:
+        start_sequence = generate_random_sequence(element_length)
+        if verbose:
+            print(f"Generated random starting sequence: {len(start_sequence)} bp")
+
+    # Get initial score for comparison
+    initial_pred = tools.predict_activity(start_sequence, cargo_seq)
+    target_tasks, background_tasks = tools.filter_celltypes(target_celltype, timepoint)
+
+    if len(target_tasks) == 0:
+        return {
+            "error": f"No tasks found for {target_celltype} at {timepoint}",
+            "best_sequence": start_sequence,
+            "best_score": 0.0,
+        }
+
+    target_indices = target_tasks.index.values
+    background_indices = background_tasks.index.values
+
+    start_target_mean = float(initial_pred[target_indices].mean())
+    start_background_mean = float(initial_pred[background_indices].mean())
+    start_score = start_target_mean - start_background_mean
+
+    # Auto-generate output_csv path if not provided. Prefix with the
+    # coordinator's scratch dir (AGENTICCRE_SLURM_OUTPUT_DIR) when set so
+    # the trajectory CSV lands next to the rest of the run's artifacts —
+    # not wherever the MCP server happened to be cwd'd into (which has
+    # historically been the repo root, polluting the worktree).
+    if output_csv is None:
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        filename = (
+            f"optimization_history_decima_{target_celltype}_"
+            f"{timepoint}_{timestamp}.csv"
+        )
+        out_dir = os.environ.get("AGENTICCRE_SLURM_OUTPUT_DIR")
+        if out_dir:
+            os.makedirs(out_dir, exist_ok=True)
+            output_csv = os.path.join(out_dir, filename)
+        else:
+            output_csv = filename
+        if verbose:
+            print(f"Saving optimization history to: {output_csv}")
+
+    # Run optimization
+    result = tools.optimize_sequence(
+        start_sequence=start_sequence,
+        target_celltype=target_celltype,
+        timepoint=timepoint,
+        max_iterations=max_iterations,
+        cargo_seq=cargo_seq,
+        early_stopping_patience=early_stopping_patience,
+        min_improvement=min_improvement,
+        verbose=verbose,
+        output_csv=output_csv,
+        # Temporal parameters (None by default = standard single-timepoint mode)
+        temporal_pattern=temporal_pattern,
+        timepoints=timepoints,
+        lambda_offtarget=lambda_offtarget,
+        lambda_pattern=lambda_pattern,
+        lambda_smooth=lambda_smooth,
+        lambda_magnitude=lambda_magnitude,
+        peak_timepoint=peak_timepoint,
+        # Objective function mode
+        objective_mode=objective_mode,
+    )
+
+    # Check if converged early
+    converged = result["num_iterations"] < max_iterations
+
+    # Extract history as list of dicts for JSON serialization
+    history = result.get("history")
+    history_records = None
+    if history is not None and hasattr(history, 'to_dict'):
+        history_records = history.to_dict('records')
+
+    output = {
+        "best_sequence": result["best_sequence"],
+        "best_score": float(result["best_score"]),
+        "start_score": start_score,
+        "improvement": float(result["best_score"]) - start_score,
+        "num_iterations": result["num_iterations"],
+        "target_mean": float(result["target_mean"]),
+        "background_mean": float(result["background_mean"]),
+        "converged": converged,
+        "target_celltype": target_celltype,
+        "timepoint": timepoint,
+        "history": history_records,  # Per-round optimization history
+        "output_csv": output_csv,  # Path where history was saved
+    }
+
+    # Add temporal fields if using temporal objective
+    if temporal_pattern is not None:
+        output["temporal_pattern"] = temporal_pattern
+        output["timepoints"] = result.get("timepoints", timepoints)
+        if "temporal_diagnostics" in result:
+            output["temporal_diagnostics"] = result["temporal_diagnostics"]
+
+    return output
+
+
+def decima_list_celltypes(timepoint: str = "16hpf") -> Dict[str, Any]:
+    """
+    List all available cell types at a given timepoint.
+
+    Args:
+        timepoint: Developmental timepoint (e.g., '16hpf')
+
+    Returns:
+        Dict with:
+            - celltypes: List of unique cell type names
+            - count: Number of unique cell types
+            - timepoint: The timepoint queried
+    """
+    tools = get_tools_instance()
+    tools._load_model()  # Ensure model is loaded
+
+    # Filter tasks by timepoint (support both 'timepoint' and 'stage.group' column names)
+    task_df = tools.task_df
+    timepoint_col = 'timepoint' if 'timepoint' in task_df.columns else 'stage.group'
+    timepoint_tasks = task_df[task_df[timepoint_col] == timepoint]
+
+    # Support V1 (cell_type), V2 (zebrafish_anatomy_ontology_class_fine), V3 (identity.super) column names
+    if 'zebrafish_anatomy_ontology_class_fine' in task_df.columns:
+        celltype_col = 'zebrafish_anatomy_ontology_class_fine'
+    elif 'identity.super' in task_df.columns:
+        celltype_col = 'identity.super'
+    else:
+        celltype_col = 'cell_type'
+    celltypes = sorted(timepoint_tasks[celltype_col].unique().tolist())
+
+    return {
+        "celltypes": celltypes,
+        "count": len(celltypes),
+        "timepoint": timepoint,
+    }
+
+
+# =============================================================================
+# TOOL SCHEMAS FOR ANTHROPIC API
+# =============================================================================
+
+DECIMA_TOOL_SCHEMAS = [
+    {
+        "name": "decima_predict",
+        "description": (
+            "Predict regulatory activity of a DNA sequence across 304 zebrafish "
+            "cell types at various developmental timepoints. Returns summary statistics "
+            "(mean, max, min, std) of the predicted activity."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "sequence": {
+                    "type": "string",
+                    "description": "DNA sequence to predict (e.g., 200bp enhancer). Must contain only A, T, C, G characters."
+                },
+                "cargo_seq": {
+                    "type": "string",
+                    "description": "Cargo sequence appended after element. Defaults to EBFP (717bp) to match training constructs. Pass empty string for no cargo. Cannot be used with fp_name.",
+                },
+                "fp_name": {
+                    "type": "string",
+                    "description": "Fluorescent protein name from construct registry (e.g., 'EBFP', 'eGFP', 'mCherry'). Alternative to cargo_seq."
+                },
+                "insertion_site": {
+                    "type": "string",
+                    "description": "Preset insertion site name (e.g., 'MHB_default', 'pIGLET14a', 'pIGLET24b'). Overrides default MHB locus."
+                },
+                "include_utr": {
+                    "type": "boolean",
+                    "description": "Whether to append SV40 polyA UTR after the FP cargo. Only used with fp_name.",
+                    "default": False
+                }
+            },
+            "required": ["sequence"]
+        }
+    },
+    {
+        "name": "decima_filter_tasks",
+        "description": (
+            "Filter Decima prediction tasks by cell type and timepoint. "
+            "Returns indices of target cell type tasks and background (all other) tasks. "
+            "Use this before optimization to identify which tasks to optimize for."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "target_celltype": {
+                    "type": "string",
+                    "description": "Target cell type name (e.g., 'myotome', 'neural_crest', 'notochord')"
+                },
+                "timepoint": {
+                    "type": "string",
+                    "description": "Developmental timepoint (e.g., '16hpf', '24hpf')",
+                    "default": "16hpf"
+                }
+            },
+            "required": ["target_celltype"]
+        }
+    },
+    {
+        "name": "decima_optimize",
+        "description": (
+            "Optimize a DNA sequence for target cell type specificity using directed evolution. "
+            "Iteratively mutates the sequence to maximize activity in target cells while "
+            "minimizing activity in background cells. If no start_sequence is provided, "
+            "generates a random sequence of the specified length (default: 200bp). "
+            "Optionally supports temporal pattern optimization (increasing, decreasing, pulse, sustained) "
+            "across multiple developmental timepoints."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "target_celltype": {
+                    "type": "string",
+                    "description": "Target cell type to optimize for (e.g., 'myotome')"
+                },
+                "start_sequence": {
+                    "type": "string",
+                    "description": "Starting DNA sequence to optimize. If not provided, generates random sequence of element_length bp."
+                },
+                "timepoint": {
+                    "type": "string",
+                    "description": "Developmental timepoint (used when temporal_pattern is not set)",
+                    "default": "16hpf"
+                },
+                "element_length": {
+                    "type": "integer",
+                    "description": "Length of sequence to generate if no start_sequence provided (default: 200)",
+                    "default": 200
+                },
+                "max_iterations": {
+                    "type": "integer",
+                    "description": "Maximum optimization rounds (default: 100)",
+                    "default": 100
+                },
+                "cargo_seq": {
+                    "type": "string",
+                    "description": "Cargo sequence appended after element. Defaults to EBFP (717bp) to match training constructs. Pass empty string for no cargo. Cannot be used with fp_name.",
+                },
+                "fp_name": {
+                    "type": "string",
+                    "description": "Fluorescent protein name from construct registry (e.g., 'EBFP', 'eGFP', 'mCherry'). Alternative to cargo_seq."
+                },
+                "insertion_site": {
+                    "type": "string",
+                    "description": "Preset insertion site name (e.g., 'MHB_default', 'pIGLET14a', 'pIGLET24b'). Overrides default MHB locus."
+                },
+                "include_utr": {
+                    "type": "boolean",
+                    "description": "Whether to append SV40 polyA UTR after the FP cargo. Only used with fp_name.",
+                    "default": False
+                },
+                "output_csv": {
+                    "type": "string",
+                    "description": "Path to save optimization history CSV with per-iteration scores."
+                },
+                "temporal_pattern": {
+                    "type": "string",
+                    "enum": ["increasing", "decreasing", "pulse", "sustained"],
+                    "description": "Optional temporal pattern to optimize for. If set, optimizes across multiple timepoints with the specified pattern constraint."
+                },
+                "timepoints": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "List of timepoints to optimize over (required if temporal_pattern is set). E.g., ['16hpf', '19hpf', '24hpf', '5dpf', '10dpf']"
+                },
+                "lambda_pattern": {
+                    "type": "number",
+                    "description": "Weight for temporal pattern violation penalty (default: 0.3)",
+                    "default": 0.3
+                },
+                "peak_timepoint": {
+                    "type": "string",
+                    "description": "For 'pulse' pattern, the timepoint at which expression should peak"
+                }
+            },
+            "required": ["target_celltype"]
+        }
+    },
+    {
+        "name": "decima_list_celltypes",
+        "description": (
+            "List all available cell types at a given developmental timepoint. "
+            "Use this to discover what cell types can be targeted for optimization."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "timepoint": {
+                    "type": "string",
+                    "description": "Developmental timepoint (e.g., '16hpf')",
+                    "default": "16hpf"
+                }
+            },
+            "required": []
+        }
+    }
+]
+
+
+# =============================================================================
+# TOOL DISPATCHER
+# =============================================================================
+
+TOOL_FUNCTIONS = {
+    "decima_predict": decima_predict,
+    "decima_filter_tasks": decima_filter_tasks,
+    "decima_optimize": decima_optimize,
+    "decima_list_celltypes": decima_list_celltypes,
+}
+
+
+def handle_tool_call(tool_name: str, tool_input: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Dispatch a tool call to the appropriate function.
+
+    This is the main entry point for handling tool calls from the Anthropic API.
+
+    Args:
+        tool_name: Name of the tool to call
+        tool_input: Dictionary of tool input parameters
+
+    Returns:
+        Tool result as a dictionary
+
+    Raises:
+        ValueError: If tool_name is not recognized
+
+    Example:
+        >>> result = handle_tool_call("decima_predict", {"sequence": "ATCG" * 50})
+        >>> print(result["mean"])
+    """
+    if tool_name not in TOOL_FUNCTIONS:
+        raise ValueError(
+            f"Unknown tool: {tool_name}. "
+            f"Available tools: {list(TOOL_FUNCTIONS.keys())}"
+        )
+
+    try:
+        return TOOL_FUNCTIONS[tool_name](**tool_input)
+    except Exception as e:
+        return {
+            "error": str(e),
+            "tool_name": tool_name,
+            "tool_input": tool_input,
+        }
+
+
+def get_tool_schemas() -> List[Dict[str, Any]]:
+    """Get all Decima tool schemas for Anthropic API."""
+    return DECIMA_TOOL_SCHEMAS
+
+
+def get_available_tool_names() -> List[str]:
+    """Get list of available tool names."""
+    return list(TOOL_FUNCTIONS.keys())

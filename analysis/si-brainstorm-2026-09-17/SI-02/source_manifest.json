@@ -1,0 +1,80 @@
+[
+  {
+    "file": "data/log-gap/condition_metadata.csv",
+    "original_source": "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-log-gap/predictions/condition_metadata.csv",
+    "bytes": 15218,
+    "sha256": "2747174262b4a81fc584ae091bfee9f9b23e206f1439032e2ed0e2a67be3557f"
+  },
+  {
+    "file": "data/log-gap/length_experiment_summary.json",
+    "original_source": "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-log-gap/predictions/length_experiment_summary.json",
+    "bytes": 5571,
+    "sha256": "fb3f00c782260f0a49498edc7851626479bc5b3df2922d6bc0bcb348ef57fff0"
+  },
+  {
+    "file": "data/log-gap/per_celltype_activities.csv",
+    "original_source": "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-log-gap/predictions/per_celltype_activities.csv",
+    "bytes": 40499,
+    "sha256": "f5cb55d1c123e705c74fb212a535af3fcb829818a80ad3cc030695e79e1361ab"
+  },
+  {
+    "file": "data/log-gap/raw_predictions.npz",
+    "original_source": "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-log-gap/predictions/raw_predictions.npz",
+    "bytes": 31130,
+    "sha256": "3f6fe5b082669ef861afb8aae93265d43e82e46794b891db7d23de8c9c1e0558"
+  },
+  {
+    "file": "data/log-gap/specificity_metrics.csv",
+    "original_source": "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-log-gap/predictions/specificity_metrics.csv",
+    "bytes": 3823,
+    "sha256": "19dd087347078baf023ad79e6d4924b5bc6e9bf94cf3e384deb418bdcb120189"
+  },
+  {
+    "file": "data/simple-gap/condition_metadata.csv",
+    "original_source": "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-simple-gap/predictions/condition_metadata.csv",
+    "bytes": 15199,
+    "sha256": "891ab16b818bbe7d5d166f4dfab839a90a8d929408d09555406552cb55b73154"
+  },
+  {
+    "file": "data/simple-gap/length_experiment_summary.json",
+    "original_source": "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-simple-gap/predictions/length_experiment_summary.json",
+    "bytes": 5509,
+    "sha256": "aeddc65890fa692edb816472a71ec93ac3e73e8ef449bbd27666981bd92279e4"
+  },
+  {
+    "file": "data/simple-gap/per_celltype_activities.csv",
+    "original_source": "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-simple-gap/predictions/per_celltype_activities.csv",
+    "bytes": 40162,
+    "sha256": "4fb3edf26c305215db5f0651ff606f1de21ebcd795d33f98e2fcc2e844e71eab"
+  },
+  {
+    "file": "data/simple-gap/raw_predictions.npz",
+    "original_source": "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-simple-gap/predictions/raw_predictions.npz",
+    "bytes": 31130,
+    "sha256": "4d4747c8b33aacfe370fa49652acfd39bb8e37b72abfe3dbc708f128f960fce3"
+  },
+  {
+    "file": "data/simple-gap/specificity_metrics.csv",
+    "original_source": "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-simple-gap/predictions/specificity_metrics.csv",
+    "bytes": 3800,
+    "sha256": "50721dfcb45c27219c76180f1bbe4212ef94f7a1682400f872d9324ca749d97f"
+  },
+  {
+    "file": "source_scripts/01_predict_concatenated_lengths.py",
+    "original_source": "<WORKTREES>/agenticCRE-seed-exploration/scripts/sequence_length/01_predict_concatenated_lengths.py",
+    "bytes": 12087,
+    "sha256": "f96527cd54375fd83503b1b3e93ff00bea34780c2539aa528c2c4d65b8e0359e"
+  },
+  {
+    "file": "source_scripts/_analyze_specificity_metrics.py",
+    "original_source": "<WORKTREES>/agenticCRE-seed-exploration/scripts/sequence_length/_analyze_specificity_metrics.py",
+    "bytes": 19184,
+    "sha256": "2e690e1f04c588d1074cf32d3266f012ff83c96c533325c6a9f01d545ddf3c0a"
+  },
+  {
+    "file": "source_scripts/_plot_expression_heatmap.py",
+    "original_source": "<WORKTREES>/agenticCRE-seed-exploration/scripts/sequence_length/_plot_expression_heatmap.py",
+    "bytes": 7961,
+    "sha256": "25810a65ec577e25a95198fdccf0cd626eff9a3dd9e28130b21625ea705c31bb"
+  }
+]

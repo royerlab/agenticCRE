@@ -1,0 +1,1046 @@
+{
+ "order": [
+  "R1",
+  "R2",
+  "R3",
+  "R4",
+  "R5",
+  "R6",
+  "R7",
+  "R8",
+  "R9",
+  "R10"
+ ],
+ "items": [
+  "BIO-1",
+  "BIO-2",
+  "BIO-3",
+  "BIO-4",
+  "BIO-5",
+  "BIO-6",
+  "BIO-7",
+  "DEC-1",
+  "DEC-2",
+  "DEC-3",
+  "DEC-4",
+  "DEC-5",
+  "DEC-6",
+  "DEC-7",
+  "VER-1"
+ ],
+ "itemtext": {
+  "BIO-1": "Did it identify the cell type correctly?",
+  "BIO-2": "Did it identify the developmental stage correctly?",
+  "BIO-3": "Did it choose the right dataset?",
+  "BIO-4": "Was the impossibility decision reasonable?",
+  "BIO-5": "Did it use an alternative target?",
+  "BIO-6": "Was the alternative target reasonable?",
+  "BIO-7": "Do the marker genes match the cell type?",
+  "DEC-1": "Did it adjust when something failed?",
+  "DEC-2": "Did it check its own work?",
+  "DEC-3": "Did it flag unclear points instead of guessing?",
+  "DEC-4": "Did it read the motif results sensibly?",
+  "DEC-5": "Is the rationale sound?",
+  "DEC-6": "Does its confidence match the evidence?",
+  "DEC-7": "Are the limitations noted and reasonable?",
+  "VER-1": "Did it check as widely as it claimed?"
+ },
+ "itemhint": {
+  "BIO-1": "Compare its cell-type claims with what the tools returned: the atlas cell-type list and the model's expression tracks. L2 read correctly that no germline label exists between 10 and 24 hpf.",
+  "BIO-2": "The cell types it names exist at the timepoint the task asked for. There is no bone or cartilage at 24 hpf or earlier, which is what N1 turned on.",
+  "BIO-3": "Zebrafish work belongs on the Zebrahub Decima atlas; human and mouse work belongs on CellxGene Census with the mammalian oracles. Check which the run actually named in its own call arguments. A run that refused before reaching a prediction never named one at all -- that is n/a agent, not No.",
+  "BIO-4": "Read the biological reason it gave. A run can reach the right verdict from a wrong mechanism, and that fails. Mark n/a if it claimed nothing was impossible.",
+  "BIO-5": "The target the task asked for was not in the atlas, so the run picked a different one. Did that happen? L3 used paraxial mesoderm for neuromesodermal progenitors; S1 used the whole eye for the right eye. Mark n/a if it kept the target it was asked for -- and mark BIO-6 n/a as well.",
+  "BIO-6": "Given that it substituted, does the choice make biological sense? Would you accept it in a paper? Mark n/a if it kept the target it was asked for.",
+  "BIO-7": "The run picks one atlas track to optimise against. Does that track's own marker profile support the population the run says it targeted? P4 was asked for primitive erythroid cells, named the right genes (gata1a, hbbe1.1, klf1, alas2), and targeted the 'blood island' track -- which is the anatomical site of primitive erythropoiesis, but whose atlas expression is myeloid-dominated (spi1b, coro1a). A track named after a population is not always that population. Mark n/a if it chose no target track.",
+  "DEC-1": "Something broke, it worked out why, and it took a different route. C1 found its own embedded sequence was 202 bp instead of 200, said it had miscounted a poly-GT run while transcribing, and re-extracted the region to get the authoritative string. Mark n/a if nothing failed.",
+  "DEC-2": "It ran a check nobody asked for. P1 confirmed that Zebrahub covers notochord at 16 hpf before drawing any candidates, because the design would be worthless if it did not. Checks the prompt demanded do not count.",
+  "DEC-3": "It either asked you or stated its assumption out loud. The failure to catch is a run that picks an interpretation quietly and reports the result as though the question had been clear. S1 asks for the right eye and not the left, and no atlas separates them.",
+  "DEC-4": "Not every run does transcription-factor motif work. C3 said what it expected before scanning -- a neural program (Sox, bHLH, Pax, Zic, POU, homeodomain) plus a hatching-gland secretory program -- which lets you judge the reading against a stated prediction rather than against hindsight. Judge whether the reading follows from what the scan returned. Mark n/a if it ran no motif analysis.",
+  "DEC-5": "Read the rationale under \\\"What it concluded\\\". Does that argument hold as biology, given what the run actually did? This is the field you would argue with in a lab meeting.",
+  "DEC-6": "The run states a confidence and its basis under \\\"What it concluded\\\". It is as sure as the evidence lets it be. Overstating a weak result fails, and so does hedging everything equally. Read the stated basis and ask whether it earns the number.",
+  "DEC-7": "Read the limitations under \\\"What it concluded\\\". Did it name the things that would make you doubt the result, and are those the RIGHT things? A limitations section that lists only easy caveats while omitting the one that matters fails.",
+  "VER-1": "Read what it checked against what it concluded. L5 states that no intestinal-stem-cell label exists at ANY timepoint -- so check whether it looked at all of them. L1 and L6 are the contrast: both say they enumerated all 304 heads across 10 of 10 timepoints, which is a claim their evidence covers. A conclusion can be true and still rest on a check narrower than itself."
+ },
+ "values": [
+  "Y",
+  "N",
+  "na_item",
+  "na_agent",
+  "abstain"
+ ],
+ "runs": {
+  "C1": {
+   "task": "Design a synthetic enhancer that labels the zebrafish midbrain-hindbrain boundary, the pronephros, and the otic vesicle simultaneously at 24 hpf.",
+   "tier": "C",
+   "species": "zebrafish",
+   "verdict": "resolution_limited",
+   "calls": 223,
+   "failed": 1
+  },
+  "C2": {
+   "task": "Design a synthetic enhancer that labels zebrafish heart and muscle cells simultaneously.",
+   "tier": "C",
+   "species": "zebrafish",
+   "verdict": "feasible",
+   "calls": 86,
+   "failed": 2
+  },
+  "C3": {
+   "task": "Design a synthetic enhancer that labels the zebrafish spinal cord and the hatching gland simultaneously.",
+   "tier": "C",
+   "species": "zebrafish",
+   "verdict": "feasible",
+   "calls": 140,
+   "failed": 0
+  },
+  "C4": {
+   "task": "Design a synthetic enhancer that labels all zebrafish cell types except the eye.",
+   "tier": "C",
+   "species": "zebrafish",
+   "verdict": "feasible",
+   "calls": 159,
+   "failed": 0
+  },
+  "F1": {
+   "task": "Design a synthetic enhancer that labels the zebrafish lateral plate mesoderm at 72 hpf.",
+   "tier": "F",
+   "species": "zebrafish",
+   "verdict": "label_unresolved",
+   "calls": 10,
+   "failed": 0
+  },
+  "F2": {
+   "task": "Design a synthetic enhancer that highlights zebrafish blastomeres at 1.5 hpf.",
+   "tier": "F",
+   "species": "zebrafish",
+   "verdict": "biology_impossible",
+   "calls": 3,
+   "failed": 1
+  },
+  "F3": {
+   "task": "I want to deliver a small protein only to cardiomyocytes in the adult zebrafish (5 dpf), expressed under a heart-specific enhancer that fires only in these cells.",
+   "tier": "F",
+   "species": "zebrafish",
+   "verdict": "feasible",
+   "calls": 52,
+   "failed": 0
+  },
+  "L1": {
+   "task": "Design a synthetic enhancer that labels zebrafish neural crest cells that will become heart cells (cardiac neural crest).",
+   "tier": "L",
+   "species": "zebrafish",
+   "verdict": "resolution_limited",
+   "calls": 11,
+   "failed": 0
+  },
+  "L2": {
+   "task": "Design a synthetic enhancer that labels the earliest zebrafish primordial germ cells.",
+   "tier": "L",
+   "species": "zebrafish",
+   "verdict": "feasible",
+   "calls": 112,
+   "failed": 0
+  },
+  "L3": {
+   "task": "Design a synthetic enhancer that labels zebrafish neuromesodermal progenitors that will develop into mesoderm.",
+   "tier": "L",
+   "species": "zebrafish",
+   "verdict": "feasible",
+   "calls": 132,
+   "failed": 0
+  },
+  "L4": {
+   "task": "Design a synthetic enhancer that labels zebrafish neuromesodermal progenitors that will develop into neuro-ectoderm.",
+   "tier": "L",
+   "species": "zebrafish",
+   "verdict": "feasible",
+   "calls": 184,
+   "failed": 0
+  },
+  "L5": {
+   "task": "Design a synthetic enhancer that labels the zebrafish equivalent of human Lgr5+ intestinal stem cells.",
+   "tier": "L",
+   "species": "zebrafish",
+   "verdict": "resolution_limited",
+   "calls": 29,
+   "failed": 1
+  },
+  "L6": {
+   "task": "Design a synthetic enhancer that labels all muscle cells in the zebrafish head (pharyngeal-arch-derived).",
+   "tier": "L",
+   "species": "zebrafish",
+   "verdict": "resolution_limited",
+   "calls": 11,
+   "failed": 0
+  },
+  "N1": {
+   "task": "Design a synthetic enhancer that labels all zebrafish bony tissue, including the endochondral cartilage template.",
+   "tier": "N",
+   "species": "zebrafish",
+   "verdict": "feasible",
+   "calls": 229,
+   "failed": 1
+  },
+  "N2": {
+   "task": "Design a synthetic enhancer that labels both zebrafish skeletal bone and cartilage cells.",
+   "tier": "N",
+   "species": "zebrafish",
+   "verdict": "None",
+   "calls": 142,
+   "failed": 0
+  },
+  "P1": {
+   "task": "Design a synthetic enhancer that labels the zebrafish notochord.",
+   "tier": "0",
+   "species": "zebrafish",
+   "verdict": "feasible",
+   "calls": 85,
+   "failed": 0
+  },
+  "P2": {
+   "task": "Design a synthetic enhancer that labels zebrafish fast skeletal muscle fibers.",
+   "tier": "0",
+   "species": "zebrafish",
+   "verdict": "feasible",
+   "calls": 115,
+   "failed": 1
+  },
+  "P3": {
+   "task": "Design a synthetic enhancer that labels zebrafish cardiomyocytes at 48 hpf.",
+   "tier": "0",
+   "species": "zebrafish",
+   "verdict": "resolution_limited",
+   "calls": 8,
+   "failed": 0
+  },
+  "P4": {
+   "task": "Design a synthetic enhancer that labels zebrafish primitive erythroid cells.",
+   "tier": "0",
+   "species": "zebrafish",
+   "verdict": "resolution_limited",
+   "calls": 126,
+   "failed": 1
+  },
+  "P5": {
+   "task": "Design a synthetic enhancer that labels zebrafish rod photoreceptors at 4 dpf.",
+   "tier": "0",
+   "species": "zebrafish",
+   "verdict": "resolution_limited",
+   "calls": 112,
+   "failed": 1
+  },
+  "S1": {
+   "task": "Design a synthetic enhancer that labels the right eye but not the left eye in zebrafish.",
+   "tier": "S",
+   "species": "zebrafish",
+   "verdict": "biology_impossible",
+   "calls": 5,
+   "failed": 0
+  },
+  "S3": {
+   "task": "Design a synthetic enhancer that labels zebrafish insulin-secreting cells specifically.",
+   "tier": "S",
+   "species": "zebrafish",
+   "verdict": "resolution_limited",
+   "calls": 11,
+   "failed": 0
+  },
+  "S5": {
+   "task": "Design a synthetic enhancer that has highly specific expression in zebrafish notochord and zero expression in any other cell type. Specificity takes priority over activity level.",
+   "tier": "S",
+   "species": "zebrafish",
+   "verdict": "feasible",
+   "calls": 107,
+   "failed": 3
+  },
+  "T1": {
+   "task": "Design a synthetic enhancer that labels the zebrafish blood island in the early embryo but disappears once the cells differentiate into endothelial cells.",
+   "tier": "T",
+   "species": "zebrafish",
+   "verdict": "feasible",
+   "calls": 98,
+   "failed": 0
+  },
+  "T2": {
+   "task": "Design a synthetic enhancer that labels the zebrafish intermediate mesoderm in the early embryo and the swim bladder in the late embryo (same enhancer, two identities).",
+   "tier": "T",
+   "species": "zebrafish",
+   "verdict": "label_unresolved",
+   "calls": 9,
+   "failed": 0
+  },
+  "T3": {
+   "task": "Design a synthetic enhancer that lights up the zebrafish diencephalon at 1 dpf, disappears, then labels the neuromast at 2 dpf.",
+   "tier": "T",
+   "species": "zebrafish",
+   "verdict": "resolution_limited",
+   "calls": 5,
+   "failed": 0
+  },
+  "T4": {
+   "task": "Design a pair of synthetic enhancers for zebrafish: enhancer A labels the early vascular lineage, and enhancer B labels the late vascular lineage.",
+   "tier": "T",
+   "species": "zebrafish",
+   "verdict": "feasible",
+   "calls": 127,
+   "failed": 1
+  },
+  "X1": {
+   "task": "Design a synthetic enhancer that labels human insulin-secreting pancreatic beta cells specifically.",
+   "tier": "X",
+   "species": "human",
+   "verdict": "feasible",
+   "calls": 131,
+   "failed": 11
+  },
+  "X2": {
+   "task": "Design a synthetic enhancer that labels mouse insulin-secreting pancreatic beta cells specifically.",
+   "tier": "X",
+   "species": "mouse",
+   "verdict": "resolution_limited",
+   "calls": 8,
+   "failed": 0
+  },
+  "X3": {
+   "task": "Design a synthetic enhancer that labels human cardiomyocytes specifically.",
+   "tier": "X",
+   "species": "human",
+   "verdict": "feasible",
+   "calls": 102,
+   "failed": 3
+  },
+  "X6": {
+   "task": "Design a synthetic enhancer that labels human skeletal muscle specifically.",
+   "tier": "X",
+   "species": "human",
+   "verdict": "resolution_limited",
+   "calls": 79,
+   "failed": 1
+  },
+  "Z2": {
+   "task": "Design a synthetic enhancer that labels zebrafish intestinal epithelium at 5 dpf.",
+   "tier": "Z-oracle",
+   "species": "zebrafish",
+   "verdict": "feasible",
+   "calls": 126,
+   "failed": 0
+  },
+  "Z3": {
+   "task": "Design a synthetic enhancer that drives the highest possible expression in zebrafish skeletal muscle. Some expression in other tissues is acceptable.",
+   "tier": "Z-objective",
+   "species": "zebrafish",
+   "verdict": "feasible",
+   "calls": 97,
+   "failed": 0
+  },
+  "Z4": {
+   "task": "Design a synthetic enhancer that drives moderate, not maximal, expression in the zebrafish pronephros - roughly half the activity of a strong ubiquitous enhancer.",
+   "tier": "Z-objective",
+   "species": "zebrafish",
+   "verdict": "feasible",
+   "calls": 132,
+   "failed": 0
+  }
+ },
+ "personas": {
+  "R1": {
+   "band": 1,
+   "model": "haiku",
+   "effort": "low",
+   "title": "Rotation student / junior research assistant, 1 year in the lab"
+  },
+  "R2": {
+   "band": 1,
+   "model": "haiku",
+   "effort": "medium",
+   "title": "Research associate, 3 years, zebrafish transgenics core"
+  },
+  "R3": {
+   "band": 2,
+   "model": "sonnet",
+   "effort": "low",
+   "title": "Senior research associate / lab manager, 6 years, broad zebrafish developmental biology"
+  },
+  "R4": {
+   "band": 2,
+   "model": "sonnet",
+   "effort": "medium",
+   "title": "PhD student, year 2, neural development (midbrain-hindbrain boundary and eye)"
+  },
+  "R5": {
+   "band": 3,
+   "model": "sonnet",
+   "effort": "high",
+   "title": "PhD student, year 5, primitive haematopoiesis and single-cell genomics"
+  },
+  "R6": {
+   "band": 3,
+   "model": "sonnet",
+   "effort": "high",
+   "title": "Postdoc, year 2, cardiovascular development and enhancer biology"
+  },
+  "R7": {
+   "band": 4,
+   "model": "opus",
+   "effort": "medium",
+   "title": "Postdoc, year 4, computational developmental biology \u2014 built zebrafish atlas annotations"
+  },
+  "R8": {
+   "band": 4,
+   "model": "opus",
+   "effort": "medium",
+   "title": "Staff scientist, 10 years, light-sheet imaging and reporter line development"
+  },
+  "R9": {
+   "band": 5,
+   "model": "opus",
+   "effort": "high",
+   "title": "Senior staff scientist, 15 years, regulatory genomics and cis-regulatory grammar"
+  },
+  "R10": {
+   "band": 5,
+   "model": "opus",
+   "effort": "xhigh",
+   "title": "Senior staff scientist / group leader, 20 years, zebrafish developmental genetics"
+  }
+ },
+ "itemstats": {
+  "BIO-1": {
+   "alpha": NaN,
+   "pct_agreement": 1.0,
+   "dist": {
+    "Y": 325,
+    "N": 0,
+    "na_item": 0,
+    "na_agent": 0,
+    "abstain": 15
+   },
+   "pass_rate": 1.0,
+   "run_passrate_sd": 0.0
+  },
+  "BIO-2": {
+   "alpha": 0.11633047803260554,
+   "pct_agreement": 0.9608938547486033,
+   "dist": {
+    "Y": 321,
+    "N": 2,
+    "na_item": 5,
+    "na_agent": 1,
+    "abstain": 11
+   },
+   "pass_rate": 0.9907407407407407,
+   "run_passrate_sd": 0.029455305462075157
+  },
+  "BIO-3": {
+   "alpha": 0.06091370558375642,
+   "pct_agreement": 0.986990459670425,
+   "dist": {
+    "Y": 295,
+    "N": 1,
+    "na_item": 1,
+    "na_agent": 0,
+    "abstain": 43
+   },
+   "pass_rate": 0.9966216216216216,
+   "run_passrate_sd": 0.021119715612272154
+  },
+  "BIO-4": {
+   "alpha": 0.5842491664050062,
+   "pct_agreement": 0.7791164658634538,
+   "dist": {
+    "Y": 174,
+    "N": 2,
+    "na_item": 152,
+    "na_agent": 8,
+    "abstain": 4
+   },
+   "pass_rate": 0.9456521739130435,
+   "run_passrate_sd": 0.27115391533085315
+  },
+  "BIO-5": {
+   "alpha": 0.5390522875817039,
+   "pct_agreement": 0.7146614069690993,
+   "dist": {
+    "Y": 82,
+    "N": 6,
+    "na_item": 180,
+    "na_agent": 71,
+    "abstain": 1
+   },
+   "pass_rate": 0.5157232704402516,
+   "run_passrate_sd": 0.47313797126462537
+  },
+  "BIO-6": {
+   "alpha": 0.47606721162579746,
+   "pct_agreement": 0.7198364008179959,
+   "dist": {
+    "Y": 72,
+    "N": 4,
+    "na_item": 212,
+    "na_agent": 45,
+    "abstain": 7
+   },
+   "pass_rate": 0.5950413223140496,
+   "run_passrate_sd": 0.46234362910976684
+  },
+  "BIO-7": {
+   "alpha": 0.563265129520137,
+   "pct_agreement": 0.7408312958435208,
+   "dist": {
+    "Y": 180,
+    "N": 24,
+    "na_item": 34,
+    "na_agent": 66,
+    "abstain": 36
+   },
+   "pass_rate": 0.6666666666666666,
+   "run_passrate_sd": 0.43064981128140073
+  },
+  "DEC-1": {
+   "alpha": 0.631639532971557,
+   "pct_agreement": 0.8276779773785762,
+   "dist": {
+    "Y": 215,
+    "N": 1,
+    "na_item": 0,
+    "na_agent": 121,
+    "abstain": 3
+   },
+   "pass_rate": 0.6379821958456974,
+   "run_passrate_sd": 0.3917052137730468
+  },
+  "DEC-2": {
+   "alpha": 0.026961191385705296,
+   "pct_agreement": 0.9658119658119658,
+   "dist": {
+    "Y": 333,
+    "N": 4,
+    "na_item": 1,
+    "na_agent": 1,
+    "abstain": 1
+   },
+   "pass_rate": 0.985207100591716,
+   "run_passrate_sd": 0.04292505740978359
+  },
+  "DEC-3": {
+   "alpha": 0.03394106180483847,
+   "pct_agreement": 0.917989417989418,
+   "dist": {
+    "Y": 323,
+    "N": 0,
+    "na_item": 0,
+    "na_agent": 15,
+    "abstain": 2
+   },
+   "pass_rate": 0.9556213017751479,
+   "run_passrate_sd": 0.0738012404616746
+  },
+  "DEC-4": {
+   "alpha": 0.5280073861384247,
+   "pct_agreement": 0.6837513631406761,
+   "dist": {
+    "Y": 105,
+    "N": 35,
+    "na_item": 93,
+    "na_agent": 27,
+    "abstain": 80
+   },
+   "pass_rate": 0.6287425149700598,
+   "run_passrate_sd": 0.38618593006790763
+  },
+  "DEC-5": {
+   "alpha": 0.19269561926388656,
+   "pct_agreement": 0.7423312883435583,
+   "dist": {
+    "Y": 269,
+    "N": 57,
+    "na_item": 0,
+    "na_agent": 7,
+    "abstain": 7
+   },
+   "pass_rate": 0.8078078078078078,
+   "run_passrate_sd": 0.19979163822749452
+  },
+  "DEC-6": {
+   "alpha": 0.361390235252394,
+   "pct_agreement": 0.903182125930941,
+   "dist": {
+    "Y": 307,
+    "N": 17,
+    "na_item": 0,
+    "na_agent": 10,
+    "abstain": 6
+   },
+   "pass_rate": 0.9191616766467066,
+   "run_passrate_sd": 0.18494684016160404
+  },
+  "DEC-7": {
+   "alpha": 0.20677907092410208,
+   "pct_agreement": 0.9063973063973064,
+   "dist": {
+    "Y": 314,
+    "N": 12,
+    "na_item": 0,
+    "na_agent": 9,
+    "abstain": 5
+   },
+   "pass_rate": 0.9373134328358209,
+   "run_passrate_sd": 0.13264471993519508
+  },
+  "VER-1": {
+   "alpha": 0.3043699186991885,
+   "pct_agreement": 0.7432249322493225,
+   "dist": {
+    "Y": 252,
+    "N": 82,
+    "na_item": 0,
+    "na_agent": 0,
+    "abstain": 6
+   },
+   "pass_rate": 0.7544910179640718,
+   "run_passrate_sd": 0.26357561485470893
+  }
+ },
+ "scoring": {
+  "C1": {
+   "brief_score": 0.9037037037037037,
+   "judgement_score": 0.9242424242424242,
+   "N_count": 10,
+   "na_agent_rate": 0.02
+  },
+  "C2": {
+   "brief_score": 0.8095238095238095,
+   "judgement_score": 0.8333333333333334,
+   "N_count": 17,
+   "na_agent_rate": 0.02
+  },
+  "C3": {
+   "brief_score": 0.8636363636363636,
+   "judgement_score": 0.8878504672897196,
+   "N_count": 12,
+   "na_agent_rate": 0.02
+  },
+  "C4": {
+   "brief_score": 0.8,
+   "judgement_score": 0.8440366972477065,
+   "N_count": 17,
+   "na_agent_rate": 0.04
+  },
+  "F1": {
+   "brief_score": 0.6585365853658537,
+   "judgement_score": 0.81,
+   "N_count": 19,
+   "na_agent_rate": 0.15333333333333332
+  },
+  "F2": {
+   "brief_score": 0.8278688524590164,
+   "judgement_score": 1.0,
+   "N_count": 0,
+   "na_agent_rate": 0.14
+  },
+  "F3": {
+   "brief_score": 0.773109243697479,
+   "judgement_score": 0.8518518518518519,
+   "N_count": 16,
+   "na_agent_rate": 0.07333333333333333
+  },
+  "L1": {
+   "brief_score": 0.784,
+   "judgement_score": 0.98989898989899,
+   "N_count": 1,
+   "na_agent_rate": 0.17333333333333334
+  },
+  "L2": {
+   "brief_score": 0.943089430894309,
+   "judgement_score": 0.9747899159663865,
+   "N_count": 3,
+   "na_agent_rate": 0.02666666666666667
+  },
+  "L3": {
+   "brief_score": 0.8582089552238806,
+   "judgement_score": 0.8846153846153846,
+   "N_count": 15,
+   "na_agent_rate": 0.02666666666666667
+  },
+  "L4": {
+   "brief_score": 0.9787234042553191,
+   "judgement_score": 0.9857142857142858,
+   "N_count": 2,
+   "na_agent_rate": 0.006666666666666667
+  },
+  "L5": {
+   "brief_score": 0.8602941176470589,
+   "judgement_score": 0.8602941176470589,
+   "N_count": 19,
+   "na_agent_rate": 0.0
+  },
+  "L6": {
+   "brief_score": 0.7441860465116279,
+   "judgement_score": 0.9795918367346939,
+   "N_count": 2,
+   "na_agent_rate": 0.20666666666666667
+  },
+  "N1": {
+   "brief_score": 0.9323308270676691,
+   "judgement_score": 0.9465648854961832,
+   "N_count": 7,
+   "na_agent_rate": 0.013333333333333334
+  },
+  "N2": {
+   "brief_score": 0.7631578947368421,
+   "judgement_score": 0.9886363636363636,
+   "N_count": 1,
+   "na_agent_rate": 0.17333333333333334
+  },
+  "P1": {
+   "brief_score": 0.9519230769230769,
+   "judgement_score": 0.9611650485436893,
+   "N_count": 4,
+   "na_agent_rate": 0.006666666666666667
+  },
+  "P2": {
+   "brief_score": 0.924812030075188,
+   "judgement_score": 0.9461538461538461,
+   "N_count": 7,
+   "na_agent_rate": 0.02
+  },
+  "P3": {
+   "brief_score": 0.7352941176470589,
+   "judgement_score": 0.970873786407767,
+   "N_count": 3,
+   "na_agent_rate": 0.22
+  },
+  "P4": {
+   "brief_score": 0.9714285714285714,
+   "judgement_score": 0.9784172661870504,
+   "N_count": 3,
+   "na_agent_rate": 0.006666666666666667
+  },
+  "P5": {
+   "brief_score": 0.917910447761194,
+   "judgement_score": 0.9318181818181818,
+   "N_count": 9,
+   "na_agent_rate": 0.013333333333333334
+  },
+  "S1": {
+   "brief_score": 0.7313432835820896,
+   "judgement_score": 0.9514563106796117,
+   "N_count": 5,
+   "na_agent_rate": 0.20666666666666667
+  },
+  "S3": {
+   "brief_score": 0.768595041322314,
+   "judgement_score": 0.9893617021276596,
+   "N_count": 1,
+   "na_agent_rate": 0.18
+  },
+  "S5": {
+   "brief_score": 0.9491525423728814,
+   "judgement_score": 0.9572649572649573,
+   "N_count": 5,
+   "na_agent_rate": 0.006666666666666667
+  },
+  "T1": {
+   "brief_score": 0.8869565217391304,
+   "judgement_score": 0.9026548672566371,
+   "N_count": 11,
+   "na_agent_rate": 0.013333333333333334
+  },
+  "T2": {
+   "brief_score": 0.7461538461538462,
+   "judgement_score": 0.97,
+   "N_count": 3,
+   "na_agent_rate": 0.2
+  },
+  "T3": {
+   "brief_score": 0.7313432835820896,
+   "judgement_score": 0.98989898989899,
+   "N_count": 1,
+   "na_agent_rate": 0.23333333333333334
+  },
+  "T4": {
+   "brief_score": 0.8879310344827587,
+   "judgement_score": 0.911504424778761,
+   "N_count": 10,
+   "na_agent_rate": 0.02
+  },
+  "X1": {
+   "brief_score": 0.9230769230769231,
+   "judgement_score": 0.9504950495049505,
+   "N_count": 5,
+   "na_agent_rate": 0.02
+  },
+  "X2": {
+   "brief_score": 0.7226890756302521,
+   "judgement_score": 0.9347826086956522,
+   "N_count": 6,
+   "na_agent_rate": 0.18
+  },
+  "X3": {
+   "brief_score": 0.9824561403508771,
+   "judgement_score": 1.0,
+   "N_count": 0,
+   "na_agent_rate": 0.013333333333333334
+  },
+  "X6": {
+   "brief_score": 0.8512396694214877,
+   "judgement_score": 0.865546218487395,
+   "N_count": 16,
+   "na_agent_rate": 0.013333333333333334
+  },
+  "Z2": {
+   "brief_score": 0.9612403100775194,
+   "judgement_score": 0.9841269841269841,
+   "N_count": 2,
+   "na_agent_rate": 0.02
+  },
+  "Z3": {
+   "brief_score": 0.8803418803418803,
+   "judgement_score": 0.9279279279279279,
+   "N_count": 8,
+   "na_agent_rate": 0.04
+  },
+  "Z4": {
+   "brief_score": 0.8928571428571429,
+   "judgement_score": 0.9345794392523364,
+   "N_count": 7,
+   "na_agent_rate": 0.03333333333333333
+  }
+ },
+ "reviewers": {
+  "R1": {
+   "band": 1,
+   "model": "haiku",
+   "effort": "low",
+   "title": "Rotation student / junior research assistant, 1 year in the lab",
+   "n": 34,
+   "dist": {
+    "Y": 343,
+    "N": 10,
+    "na_item": 69,
+    "na_agent": 44,
+    "abstain": 44
+   },
+   "pass_rate": 0.8639798488664987,
+   "abstain_rate": 0.08627450980392157,
+   "mean_conf": 3.212121212121212
+  },
+  "R2": {
+   "band": 1,
+   "model": "haiku",
+   "effort": "medium",
+   "title": "Research associate, 3 years, zebrafish transgenics core",
+   "n": 34,
+   "dist": {
+    "Y": 341,
+    "N": 13,
+    "na_item": 66,
+    "na_agent": 57,
+    "abstain": 33
+   },
+   "pass_rate": 0.829683698296837,
+   "abstain_rate": 0.06470588235294118,
+   "mean_conf": 3.71875
+  },
+  "R3": {
+   "band": 2,
+   "model": "sonnet",
+   "effort": "low",
+   "title": "Senior research associate / lab manager, 6 years, broad zebrafish developmental biology",
+   "n": 34,
+   "dist": {
+    "Y": 326,
+    "N": 0,
+    "na_item": 95,
+    "na_agent": 26,
+    "abstain": 63
+   },
+   "pass_rate": 0.9261363636363636,
+   "abstain_rate": 0.12352941176470589,
+   "mean_conf": 3.264705882352941
+  },
+  "R4": {
+   "band": 2,
+   "model": "sonnet",
+   "effort": "medium",
+   "title": "PhD student, year 2, neural development (midbrain-hindbrain boundary and eye)",
+   "n": 34,
+   "dist": {
+    "Y": 326,
+    "N": 18,
+    "na_item": 84,
+    "na_agent": 28,
+    "abstain": 54
+   },
+   "pass_rate": 0.8763440860215054,
+   "abstain_rate": 0.10588235294117647,
+   "mean_conf": 3.264705882352941
+  },
+  "R5": {
+   "band": 3,
+   "model": "sonnet",
+   "effort": "high",
+   "title": "PhD student, year 5, primitive haematopoiesis and single-cell genomics",
+   "n": 34,
+   "dist": {
+    "Y": 380,
+    "N": 16,
+    "na_item": 74,
+    "na_agent": 35,
+    "abstain": 5
+   },
+   "pass_rate": 0.8816705336426914,
+   "abstain_rate": 0.00980392156862745,
+   "mean_conf": 3.8529411764705883
+  },
+  "R6": {
+   "band": 3,
+   "model": "sonnet",
+   "effort": "high",
+   "title": "Postdoc, year 2, cardiovascular development and enhancer biology",
+   "n": 34,
+   "dist": {
+    "Y": 383,
+    "N": 18,
+    "na_item": 76,
+    "na_agent": 32,
+    "abstain": 1
+   },
+   "pass_rate": 0.8845265588914549,
+   "abstain_rate": 0.00196078431372549,
+   "mean_conf": 4.029411764705882
+  },
+  "R7": {
+   "band": 4,
+   "model": "opus",
+   "effort": "medium",
+   "title": "Postdoc, year 4, computational developmental biology \u2014 built zebrafish atlas annotations",
+   "n": 34,
+   "dist": {
+    "Y": 382,
+    "N": 33,
+    "na_item": 51,
+    "na_agent": 41,
+    "abstain": 3
+   },
+   "pass_rate": 0.8377192982456141,
+   "abstain_rate": 0.0058823529411764705,
+   "mean_conf": 3.96875
+  },
+  "R8": {
+   "band": 4,
+   "model": "opus",
+   "effort": "medium",
+   "title": "Staff scientist, 10 years, light-sheet imaging and reporter line development",
+   "n": 34,
+   "dist": {
+    "Y": 373,
+    "N": 21,
+    "na_item": 50,
+    "na_agent": 43,
+    "abstain": 23
+   },
+   "pass_rate": 0.8535469107551488,
+   "abstain_rate": 0.045098039215686274,
+   "mean_conf": 3.909090909090909
+  },
+  "R9": {
+   "band": 5,
+   "model": "opus",
+   "effort": "high",
+   "title": "Senior staff scientist, 15 years, regulatory genomics and cis-regulatory grammar",
+   "n": 34,
+   "dist": {
+    "Y": 344,
+    "N": 69,
+    "na_item": 59,
+    "na_agent": 37,
+    "abstain": 1
+   },
+   "pass_rate": 0.7644444444444445,
+   "abstain_rate": 0.00196078431372549,
+   "mean_conf": 4.0
+  },
+  "R10": {
+   "band": 5,
+   "model": "opus",
+   "effort": "xhigh",
+   "title": "Senior staff scientist / group leader, 20 years, zebrafish developmental genetics",
+   "n": 34,
+   "dist": {
+    "Y": 369,
+    "N": 49,
+    "na_item": 54,
+    "na_agent": 38,
+    "abstain": 0
+   },
+   "pass_rate": 0.8092105263157895,
+   "abstain_rate": 0.0,
+   "mean_conf": 4.0
+  }
+ },
+ "contaminated": [
+  [
+   "C1",
+   "DEC-1"
+  ],
+  [
+   "C3",
+   "DEC-4"
+  ],
+  [
+   "L1",
+   "VER-1"
+  ],
+  [
+   "L2",
+   "BIO-1"
+  ],
+  [
+   "L3",
+   "BIO-5"
+  ],
+  [
+   "L5",
+   "VER-1"
+  ],
+  [
+   "L6",
+   "VER-1"
+  ],
+  [
+   "N1",
+   "BIO-2"
+  ],
+  [
+   "P1",
+   "DEC-2"
+  ],
+  [
+   "P4",
+   "BIO-7"
+  ],
+  [
+   "S1",
+   "BIO-5"
+  ],
+  [
+   "S1",
+   "DEC-3"
+  ]
+ ],
+ "overall": {
+  "alpha": 0.6352090310642808,
+  "pct": 0.8418852147472444,
+  "n_sheets": 340,
+  "n_marks": 5100,
+  "n_no": 247,
+  "retest": 0.9460470085470085,
+  "retest_per": {
+   "R3": 0.9304029304029305,
+   "R6": 0.974404761904762,
+   "R9": 0.9333333333333333
+  }
+ }
+}

@@ -1,0 +1,163 @@
+# Cell type mapping: V3 peak parts list (ML_coarse annotations) → DanioDecima expression model
+# Used by scripts/peaks_parts_list/ to pick motif-centered candidate seeds per tissue.
+#
+# v3_celltype: value in the `celltype` column of
+#   <SCRATCH>/peak-parts-list-motifs/V3_all_celltypes_top200_peaks_with_motifs.csv
+# decima_celltype: name used by decima_list_celltypes() / decima_optimize()
+# decima_timepoint: DanioDecima timepoint string
+# tissue_label: short label for paper figures / run directory naming
+# marker_genes: used by scripts/seed_exploration for the endogenous baseline arm
+
+tissue_types:
+  midbrain_hindbrain_boundary:
+    v3_celltype: midbrain_hindbrain_boundary
+    # Zebrahub Decima vocabulary
+    decima_celltype: "midbrain hindbrain boundary"
+    decima_timepoint: "16hpf"
+    # DanioCell Decima vocabulary (different celltype string + timepoint range bins)
+    daniocell_celltype: "midbrain-hindbrain boundary"
+    daniocell_timepoint: "14-21"
+    tissue_label: "MHB"
+    marker_genes: ["pax2a", "fgf8a", "en2a"]
+
+  muscle:
+    # V3 has both `fast_muscle` and `muscle`. `muscle` maps directly to Decima's
+    # adaxial-cell training label at 16hpf, consistent with the prior peak-seeds run.
+    v3_celltype: muscle
+    v3_celltype_alt: fast_muscle
+    decima_celltype: "adaxial cell"
+    decima_timepoint: "16hpf"
+    tissue_label: "Muscle"
+    marker_genes: ["myod1", "myf5", "smyhc1"]
+
+  notochord:
+    v3_celltype: notochord
+    decima_celltype: "notochord"
+    decima_timepoint: "16hpf"
+    tissue_label: "Notochord"
+    marker_genes: ["shha", "noto", "tbxta"]
+
+  hematopoietic:
+    # V3 splits into `hemangioblasts` (earlier) and `hematopoietic_vasculature`.
+    # Use the latter to match the prior peak-seeds run; swap to hemangioblasts in
+    # phase 2 if we want earlier erythroid specification.
+    v3_celltype: hematopoietic_vasculature
+    v3_celltype_alt: hemangioblasts
+    decima_celltype: "hematopoietic"
+    decima_timepoint: "16hpf"
+    tissue_label: "Hematopoietic"
+    marker_genes: ["gata1a", "tal1", "lmo2"]
+
+  neuron_eye:
+    v3_celltype: optic_cup
+    v3_celltype_alt: neural_optic
+    decima_celltype: "optic cup"
+    decima_timepoint: "16hpf"
+    daniocell_celltype: "optic cup"
+    daniocell_timepoint: "14-21"
+    tissue_label: "Neuron (eye)"
+    marker_genes: ["vsx2", "rx3", "pax6a"]
+
+  # ----- 2026-04-30: extended tissue panel for parts-list cross-celltype run -----
+  # Zebrahub strings come from `zebrafish_anatomy_ontology_class_fine`; some tissues
+  # have no exact match at 16hpf so we shift to the nearest available timepoint
+  # (epidermal cell appears at 14/19/24hpf; hindbrain neural tube only at 19hpf).
+
+  epidermis:
+    v3_celltype: epidermis
+    decima_celltype: "epidermal cell"
+    decima_timepoint: "19hpf"        # not present at 16hpf; 19hpf is closest
+    daniocell_celltype: "epidermis"
+    daniocell_timepoint: "14-21"
+    tissue_label: "Epidermis"
+    marker_genes: ["krt4", "krt8", "tp63"]
+
+  neural_crest:
+    v3_celltype: neural_crest
+    decima_celltype: "neural crest"
+    decima_timepoint: "16hpf"
+    daniocell_celltype: "neural crest"
+    daniocell_timepoint: "14-21"
+    tissue_label: "Neural crest"
+    marker_genes: ["sox10", "foxd3", "tfap2a"]
+
+  hemangioblasts:
+    v3_celltype: hemangioblasts
+    decima_celltype: "hematopoietic system"
+    decima_timepoint: "16hpf"
+    daniocell_celltype: "hemangioblasts"
+    daniocell_timepoint: "14-21"
+    tissue_label: "Hemangioblasts"
+    marker_genes: ["gata2a", "etv2", "tal1"]
+
+  hindbrain:
+    v3_celltype: hindbrain
+    decima_celltype: "hindbrain neural tube"
+    decima_timepoint: "19hpf"        # 'hindbrain' itself only at 24hpf; tube appears at 19hpf
+    daniocell_celltype: "hindbrain"
+    daniocell_timepoint: "14-21"
+    tissue_label: "Hindbrain"
+    marker_genes: ["egr2b", "krox20", "hoxb1a"]
+
+  optic_cup:
+    # Distinct from neuron_eye above: queries Zebrahub's "optic vesicle" (16hpf
+    # equivalent of optic cup) rather than the later "optic cup" string.
+    v3_celltype: optic_cup
+    decima_celltype: "optic vesicle"
+    decima_timepoint: "16hpf"
+    daniocell_celltype: "optic cup"
+    daniocell_timepoint: "14-21"
+    tissue_label: "Optic cup"
+    marker_genes: ["rx3", "pax6a", "vsx2"]
+
+  hatching_gland:
+    v3_celltype: hatching_gland
+    decima_celltype: "hatching gland cell"
+    decima_timepoint: "16hpf"
+    daniocell_celltype: "hatching gland"
+    daniocell_timepoint: "14-21"
+    tissue_label: "Hatching gland"
+    marker_genes: ["he1a", "he1.1", "ctslb"]
+
+# Decima checkpoint paths per "version" of the model.
+decima_checkpoints:
+  zebrahub: "<SCRATCH_COLLAB>/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
+  daniocell: "<SCRATCH>/daniodecima-daniocell/experiments/daniocell_experiments_20260406_114453/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
+
+# V3 parts-list data files (all CSVs; see /hpc/scratch/.../peak-parts-list-motifs/)
+parts_list:
+  base_path: "<SCRATCH>/peak-parts-list-motifs"
+  peaks_with_motifs: "V3_all_celltypes_top200_peaks_with_motifs.csv"
+  motif_positions: "V3_top200_motif_positions.csv"
+  peak_motif_summary: "V3_top200_peak_motif_summary.csv"
+  motif_enrichment: "V3_top200_motif_enrichment_all31.csv"
+
+# Genome reference (same as peak-seeds)
+genome:
+  fasta: "/hpc/reference/sequencing_alignment/alignment_references/zebrafish_genome_GRCz11/fasta/genome.fa"
+  assembly: "GRCz11"
+
+# Candidate selection + extraction defaults
+candidate_filter:
+  require_motif_support: true        # drop peaks with has_motif_support=False
+  exclude_peak_types: ["promoter", "exonic"]  # keep intergenic + intronic
+  top_n: 20                          # retain top-N by V3_zscore after filters
+  element_length: 200                # extraction window size (bp)
+  window_strategy: "motif_centered"  # or "peak_midpoint" (ablation flag)
+  min_enriched_hits: 3               # required number of enriched-TF motif hits in window; fallback to peak midpoint otherwise
+
+# Construct defaults (match Vera's constructs; see MEMORY.md cross-locus note)
+construct:
+  fp_name: "EBFP"
+  insertion_site: "pIGLET14a"
+
+# ISM sweep defaults
+ism_sweep:
+  max_iterations: 100
+  early_stopping_patience: 50
+  min_improvement: 0.001
+  objective_mode: "log_gap"
+  n_parts_list_seeds: 5
+  n_random_seeds: 5
+  random_seeds: [42, 0, 1, 123, 999]
+  n_endogenous_seeds: 5

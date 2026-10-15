@@ -1,0 +1,43 @@
+{
+  "id": "SI-02",
+  "title": "Per-cell-type profiles",
+  "status": "REAL_DATA",
+  "claim": "Per-cell-type predictions reveal off-target distributions obscured by mean-background summaries in selected simple-gap and log-gap designs.",
+  "sources": [
+    "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-simple-gap/predictions/per_celltype_activities.csv",
+    "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-simple-gap/predictions/specificity_metrics.csv",
+    "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-simple-gap/predictions/condition_metadata.csv",
+    "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-simple-gap/predictions/length_experiment_summary.json",
+    "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-simple-gap/predictions/raw_predictions.npz",
+    "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-log-gap/predictions/per_celltype_activities.csv",
+    "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-log-gap/predictions/specificity_metrics.csv",
+    "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-log-gap/predictions/condition_metadata.csv",
+    "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-log-gap/predictions/length_experiment_summary.json",
+    "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-log-gap/predictions/raw_predictions.npz"
+  ],
+  "limitations": [
+    "Legacy chr4:29,480,218 scaffold with EBFP cargo; absolute predictions do not transfer to the current reporter scaffold.",
+    "Selected top-five sets have different starting designs and are not a matched-seed causal objective benchmark.",
+    "The missing bent_mean_gap experiment is not reconstructed.",
+    "Predictions from the optimizer oracle are not in vivo measurements.",
+    "CSV-only regeneration is self-contained; raw NPZ reinterpretation needs the original checkpoint head annotations."
+  ],
+  "panels": [
+    {
+      "label": "A",
+      "title": "Full activity profiles",
+      "evidence": "REAL_DATA: 25 cell types \u00d710 selected 200-bp designs; individual values and objective-specific means."
+    },
+    {
+      "label": "B",
+      "title": "Off-target activity relative to MHB",
+      "evidence": "REAL_DATA: exact activity/target for all 250 predictions, with off-target exceedance markers."
+    },
+    {
+      "label": "C",
+      "title": "Selected-design summary",
+      "evidence": "REAL_DATA: median gap 2.52 vs 1.22; median leakage 6 vs3/24; any off-target above target in 3/5 vs0/5."
+    }
+  ],
+  "regenerate": "python build.py"
+}

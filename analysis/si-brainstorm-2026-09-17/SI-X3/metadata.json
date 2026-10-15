@@ -1,0 +1,37 @@
+{
+  "id": "SI-X3",
+  "title": "Real-scaffold temporal predictions",
+  "status": "REAL_DATA",
+  "claim": "Three historical notochord leads on the real reporter, designed at 16 hpf on Zebrahub, show stage-dependent predicted activity and off-target burden on the independent DanioCell checkpoint.",
+  "sources": [
+    "analysis/scaffold-campaigns/sequences/noto_temporal_daniocell.csv",
+    "analysis/scaffold-campaigns/plot_temporal.py",
+    "analysis/scaffold-campaigns/README.md"
+  ],
+  "limitations": [
+    "Optional promotion candidate; no existing SI number assigned.",
+    "Predictions are not wet-lab validation; no lead recommendation is made.",
+    "Historical lead selection and QC/naturalness claims remain subject to the documented Polygraph contamination concern. Only temporal prediction columns are used.",
+    "DanioCell bins end at 120 hpf; they are categorical bins, not uniformly spaced times.",
+    "The off-target cell-type denominator varies from 12 to 111 across bins.",
+    "The original plotting script depends on a local figure-style helper and hard-coded scratch path; this replacement uses the frozen tracked CSV."
+  ],
+  "panels": [
+    {
+      "label": "A",
+      "title": "Reporter context",
+      "evidence": "Conceptual construct schematic from source documentation; not an experimental readout."
+    },
+    {
+      "label": "B",
+      "title": "Temporal target activity",
+      "evidence": "30 recorded model predictions, three leads across ten bins."
+    },
+    {
+      "label": "C",
+      "title": "Temporal off-target burden",
+      "evidence": "Recorded fractions checked against above-threshold counts / available cell types."
+    }
+  ],
+  "regenerate": "python build.py"
+}

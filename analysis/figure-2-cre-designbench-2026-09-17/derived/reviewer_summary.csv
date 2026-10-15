@@ -1,0 +1,11 @@
+persona,model_alias,effort,persona_band,title,Y,N,na_agent,na_item,abstain
+R1,haiku,low,1,"Rotation student / junior research assistant, 1 year in the lab",343,10,44,69,44
+R2,haiku,medium,1,"Research associate, 3 years, zebrafish transgenics core",341,13,57,66,33
+R3,sonnet,low,2,"Senior research associate / lab manager, 6 years, broad zebrafish developmental biology",326,0,26,95,63
+R4,sonnet,medium,2,"PhD student, year 2, neural development (midbrain-hindbrain boundary and eye)",326,18,28,84,54
+R5,sonnet,high,3,"PhD student, year 5, primitive haematopoiesis and single-cell genomics",380,16,35,74,5
+R6,sonnet,high,3,"Postdoc, year 2, cardiovascular development and enhancer biology",383,18,32,76,1
+R7,opus,medium,4,"Postdoc, year 4, computational developmental biology — built zebrafish atlas annotations",382,33,41,51,3
+R8,opus,medium,4,"Staff scientist, 10 years, light-sheet imaging and reporter line development",373,21,43,50,23
+R9,opus,high,5,"Senior staff scientist, 15 years, regulatory genomics and cis-regulatory grammar",344,69,37,59,1
+R10,opus,xhigh,5,"Senior staff scientist / group leader, 20 years, zebrafish developmental genetics",369,49,38,54,0

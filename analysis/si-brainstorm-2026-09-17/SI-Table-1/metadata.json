@@ -1,0 +1,52 @@
+{
+  "id": "SI-Table-1",
+  "title": "Tool registry",
+  "status": "REAL_DATA",
+  "claim": "60 tools are registered in six factories at the SI worktree snapshot.",
+  "sources": [
+    "src/agenticcre/mcp/prediction_server.py",
+    "src/agenticcre/mcp/optimization_server.py",
+    "src/agenticcre/mcp/analysis_server.py",
+    "src/agenticcre/mcp/discovery_server.py",
+    "src/agenticcre/mcp/synthesis_server.py",
+    "src/agenticcre/mcp/mammalian_server.py"
+  ],
+  "limitations": [
+    "Historical si-figures snapshot 6ceb266; newer branches can differ.",
+    "Static registration audit; runtime server availability and transport were not tested.",
+    "Risk tiers are not supplied where absent from source."
+  ],
+  "panels": [
+    {
+      "label": "1",
+      "title": "prediction",
+      "evidence": "REAL CODE: decorator and factory AST"
+    },
+    {
+      "label": "2",
+      "title": "optimization",
+      "evidence": "REAL CODE: decorator and factory AST"
+    },
+    {
+      "label": "3",
+      "title": "analysis",
+      "evidence": "REAL CODE: decorator and factory AST"
+    },
+    {
+      "label": "4",
+      "title": "discovery",
+      "evidence": "REAL CODE: decorator and factory AST"
+    },
+    {
+      "label": "5",
+      "title": "synthesis",
+      "evidence": "REAL CODE: decorator and factory AST"
+    },
+    {
+      "label": "6",
+      "title": "mammalian",
+      "evidence": "REAL CODE: decorator and factory AST"
+    }
+  ],
+  "regenerate": "python build.py"
+}

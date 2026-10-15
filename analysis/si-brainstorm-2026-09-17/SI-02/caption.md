@@ -1,0 +1,11 @@
+# SI-2. Per-cell-type profiles complement aggregate specificity scores
+
+**Discussion draft; real model predictions only.** Five selected 200-bp sequences from each of the simple-gap and log-gap sequence-length experiments are shown for the midbrain–hindbrain boundary (MHB) at 16 hpf. The oracle is the Zebrahub Decima checkpoint used by the original March 2026 experiments. All predictions use the legacy chr4:29,480,218 insertion context with inline EBFP cargo.
+
+**A, Full activity profiles.** Small circles show each selected sequence; diamonds show the mean of the five sequences within an objective. The target appears first; the 24 off-target cell types are ordered by mean activity/target across all ten selected sequences. The plotted spread describes different selected sequences and is not measurement uncertainty.
+
+**B, Relative activity.** Each column is one selected sequence, ordered by its original within-objective rank, and rows match A. Each value is divided by that sequence's MHB prediction, with no pseudocount; the target row is therefore exactly 1. A plus sign marks an off-target prediction strictly greater than the target. The display range is 0–1.1 and includes every plotted value.
+
+**C, Descriptive summary.** Across the five selected sequences, simple-gap designs have median raw gap 2.52 versus 1.22 for log-gap designs, yet median numbers of off-targets above half the target are 6/24 versus 3/24. Three of five simple-gap designs and zero of five log-gap designs have an off-target exceeding the target. These are descriptive counts, without inferential tests.
+
+**Limits.** The five sequences were selected within each objective and are not a matched-seed benchmark: the simple-gap set has five random initializations, while the log-gap set has four random initializations and one endogenous sox19a initialization. This draft supports the narrower observation that these selected designs have different per-cell-type profiles, with larger raw gap co-occurring with greater off-target activity. It does not recreate the missing bent_mean_gap experiment or establish an objective effect independent of selection. These are predictions from the same model used for optimization, not in vivo measurements. Absolute values are not comparable to the current reporter scaffold or to pIGLET contexts.

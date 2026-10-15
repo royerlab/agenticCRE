@@ -1,0 +1,16 @@
+{
+  "n_candidates": 14,
+  "prediction_array_shape": [
+    14,
+    304
+  ],
+  "target_heads": 1,
+  "background_heads": 24,
+  "target_greater_than_background": 4,
+  "jaccard_reported": [
+    0.808,
+    0.923
+  ],
+  "max_background_reconstruction_error": 2.980232241545089e-08,
+  "synthetic_data": false
+}

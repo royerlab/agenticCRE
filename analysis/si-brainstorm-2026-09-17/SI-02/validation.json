@@ -1,0 +1,16 @@
+[
+  {
+    "arm": "simple-gap",
+    "n_selected_designs": 5,
+    "n_cell_types": 25,
+    "aggregate_match": true,
+    "normalization": "activity / target; no pseudocount"
+  },
+  {
+    "arm": "log-gap",
+    "n_selected_designs": 5,
+    "n_cell_types": 25,
+    "aggregate_match": true,
+    "normalization": "activity / target; no pseudocount"
+  }
+]

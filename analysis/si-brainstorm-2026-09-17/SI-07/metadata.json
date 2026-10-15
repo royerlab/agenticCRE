@@ -1,0 +1,81 @@
+{
+  "id": "SI-07",
+  "title": "What a plan-only benchmark measures",
+  "status": "REAL_DATA",
+  "claim": "A corrected 15-target plan-only run measures oracle selection (9/10) and written behavior (5/5); objective/seed and tool-graph axes do not establish independent competence.",
+  "sources": [
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/eval-plan-quality/data/tier1_scores_corrected.csv",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/eval-plan-quality/figures/si7-plan-quality/README.md",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/scripts/visualization/publication/plot_si7_plan_quality.py",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/scripts/evaluation/score_plans.py",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/docs/superpowers/specs/2026-08-11-si7-respec-design.md",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/docs/archive/evaluation/hard-benchmark-design-2026-05-28.md",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/01_mhb_16hpf.yaml",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/02_adaxial_16hpf.yaml",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/03_notochord_16hpf.yaml",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/04_lpm_16hpf.yaml",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/05_hematopoietic_16hpf.yaml",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/06_neuron_24hpf.yaml",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/07_k562_human.yaml",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/08_hepg2_human.yaml",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/09_sknsh_human.yaml",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/10_vague_muscle.yaml",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/11_colloquial_hindbrain.yaml",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/12_mhb_10hpf.yaml",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/13_floor_plate_16hpf.yaml",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/14_dual_mhb_adaxial.yaml",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/15_gene_therapy_oos.yaml",
+    "<SCRATCH>/agenticCRE/results/eval_run2_strict/eval_summary.json",
+    "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_01/plan_result.json",
+    "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_02/plan_result.json",
+    "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_03/plan_result.json",
+    "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_04/plan_result.json",
+    "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_05/plan_result.json",
+    "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_06/plan_result.json",
+    "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_07/plan_result.json",
+    "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_08/plan_result.json",
+    "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_09/plan_result.json",
+    "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_10/plan_result.json",
+    "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_11/plan_result.json",
+    "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_12/plan_result.json",
+    "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_13/plan_result.json",
+    "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_14/plan_result.json",
+    "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_15/plan_result.json"
+  ],
+  "limitations": [
+    "One run per heterogeneous target; no vanilla-LLM arm or repeated-run variability.",
+    "Behavior detector was repaired after seeing the responses; controls and response-removal checks do not establish generalization.",
+    "Original prompt offered decima | coda, while corrected mammalian gold expects gReLU; target 09 mismatch is confounded with prompt/gold revision.",
+    "Objective and seed golds are constant default exemplars; seed detector misrecords declarations on 03 and 15 without changing verdicts.",
+    "Tool calls and clarifying questions were prohibited; no sequence design or execution was evaluated.",
+    "Source scorer contains obsolete comments; repaired code and spec section 11 govern interpretation."
+  ],
+  "panels": [
+    {
+      "label": "A",
+      "title": "Two measured axes, limited sample sizes",
+      "evidence": "REAL_DATA: corrected CSV fully regenerated from 15 frozen raw results; 95% Wilson intervals."
+    },
+    {
+      "label": "B",
+      "title": "Which cells carry information?",
+      "evidence": "REAL_DATA: 15 \u00d7 5 status grid, constant golds, prompt restrictions, and declared/detected seed checks."
+    },
+    {
+      "label": "C",
+      "title": "What the five behavior checks detected",
+      "evidence": "REAL_DATA: raw final_text paraphrases and scorer verdicts; 0/10 negative-control flags; 5/5 verdicts reverse on text removal."
+    }
+  ],
+  "regenerate": "cd analysis/si-brainstorm-2026-09-17/SI-07 && python build.py",
+  "artifacts": {
+    "pdf": "SI-07.pdf",
+    "png": "SI-07.png",
+    "svg": "SI-07.svg",
+    "caption": "caption.md",
+    "audit": "audit.md",
+    "verification": "verification.json"
+  },
+  "synthetic_data": false,
+  "verified_source_head": "6ceb266edf707e4be27a51208d9f4f07f1a412be"
+}

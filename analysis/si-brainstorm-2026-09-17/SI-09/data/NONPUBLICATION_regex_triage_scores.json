@@ -1,0 +1,185 @@
+{
+  "census_version": "2025-11-08",
+  "source": "analysis/si-brainstorm-2026-09-17/SI-09/data/raw",
+  "modes": {
+    "substring": {
+      "cardiomyocyte_heart": {
+        "n": 15,
+        "reproducibility": 0.8,
+        "reproducibility_ci": [
+          0.548,
+          0.93
+        ],
+        "modal_class": "CL:0000746",
+        "modal_count": 12,
+        "accuracy": 0.8,
+        "accuracy_ci": [
+          0.548,
+          0.93
+        ],
+        "abstentions": 2,
+        "unresolved": 1,
+        "distribution": {
+          "CL:0000746": 12,
+          "NONE": 2,
+          "UNRESOLVED": 1
+        }
+      },
+      "tuft_small_intestine": {
+        "n": 15,
+        "reproducibility": 0.933,
+        "reproducibility_ci": [
+          0.702,
+          0.988
+        ],
+        "modal_class": "CL:0002204",
+        "modal_count": 14,
+        "accuracy": 0.933,
+        "accuracy_ci": [
+          0.702,
+          0.988
+        ],
+        "abstentions": 0,
+        "unresolved": 1,
+        "distribution": {
+          "CL:0002204": 2,
+          "CL:0009080": 12,
+          "UNRESOLVED": 1
+        }
+      },
+      "beta_cell_pancreas": {
+        "n": 15,
+        "reproducibility": 1.0,
+        "reproducibility_ci": [
+          0.796,
+          1.0
+        ],
+        "modal_class": "CL:0000169",
+        "modal_count": 15,
+        "accuracy": 1.0,
+        "accuracy_ci": [
+          0.796,
+          1.0
+        ],
+        "abstentions": 0,
+        "unresolved": 0,
+        "distribution": {
+          "CL:0000169": 15
+        }
+      },
+      "pneumocyte_lung": {
+        "n": 15,
+        "reproducibility": 0.4,
+        "reproducibility_ci": [
+          0.198,
+          0.643
+        ],
+        "modal_class": "CL:0002063",
+        "modal_count": 6,
+        "accuracy": 0.4,
+        "accuracy_ci": [
+          0.198,
+          0.643
+        ],
+        "abstentions": 5,
+        "unresolved": 3,
+        "distribution": {
+          "NONE": 5,
+          "CL:0002063": 6,
+          "UNRESOLVED": 3,
+          "CL:0000583": 1
+        }
+      }
+    },
+    "fetch_all": {
+      "cardiomyocyte_heart": {
+        "n": 15,
+        "reproducibility": 0.8,
+        "reproducibility_ci": [
+          0.548,
+          0.93
+        ],
+        "modal_class": "CL:0000746",
+        "modal_count": 12,
+        "accuracy": 0.867,
+        "accuracy_ci": [
+          0.621,
+          0.963
+        ],
+        "abstentions": 0,
+        "unresolved": 2,
+        "distribution": {
+          "CL:0000746": 12,
+          "UNRESOLVED": 2,
+          "CL:0002131": 1
+        }
+      },
+      "tuft_small_intestine": {
+        "n": 15,
+        "reproducibility": 0.667,
+        "reproducibility_ci": [
+          0.417,
+          0.848
+        ],
+        "modal_class": "CL:0002204",
+        "modal_count": 10,
+        "accuracy": 0.667,
+        "accuracy_ci": [
+          0.417,
+          0.848
+        ],
+        "abstentions": 3,
+        "unresolved": 2,
+        "distribution": {
+          "CL:0002204": 6,
+          "CL:0019032": 2,
+          "NONE": 3,
+          "UNRESOLVED": 2,
+          "CL:0009080": 2
+        }
+      },
+      "beta_cell_pancreas": {
+        "n": 15,
+        "reproducibility": 1.0,
+        "reproducibility_ci": [
+          0.796,
+          1.0
+        ],
+        "modal_class": "CL:0000169",
+        "modal_count": 15,
+        "accuracy": 1.0,
+        "accuracy_ci": [
+          0.796,
+          1.0
+        ],
+        "abstentions": 0,
+        "unresolved": 0,
+        "distribution": {
+          "CL:0000169": 15
+        }
+      },
+      "pneumocyte_lung": {
+        "n": 15,
+        "reproducibility": 0.533,
+        "reproducibility_ci": [
+          0.301,
+          0.752
+        ],
+        "modal_class": "CL:0002063",
+        "modal_count": 8,
+        "accuracy": 0.533,
+        "accuracy_ci": [
+          0.301,
+          0.752
+        ],
+        "abstentions": 2,
+        "unresolved": 5,
+        "distribution": {
+          "CL:0002063": 8,
+          "UNRESOLVED": 5,
+          "NONE": 2
+        }
+      }
+    }
+  }
+}

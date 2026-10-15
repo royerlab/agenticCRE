@@ -1,0 +1,75 @@
+diff --git a/scripts/evaluation/run_plan_quality_eval.py b/scripts/evaluation/run_plan_quality_eval.py
+index ae4a619..323f137 100644
+--- a/scripts/evaluation/run_plan_quality_eval.py
++++ b/scripts/evaluation/run_plan_quality_eval.py
+@@ -77,11 +77,27 @@ async def run_single_target(
+     # If no_clarify mode: append directive and exclude AskUserQuestion
+     if no_clarify:
+         prompt = prompt + (
+-            "\n\nIMPORTANT: Do NOT ask clarifying questions. Make your best "
+-            "judgment based on standard defaults and biological knowledge. "
+-            "Produce a complete design plan with: chosen oracle (DanioDecima "
+-            "or CODA), objective function, seed strategy, insertion site, "
+-            "and rationale for each choice."
++            "\n\nIMPORTANT: This is a PLAN-ONLY task. Do NOT call any tools "
++            "(no decima_predict, no decima_filter_tasks, no Task subagent). "
++            "Do NOT ask clarifying questions. Make your best judgment based "
++            "on your knowledge of the AgenticCRE toolkit and zebrafish/human "
++            "regulatory biology. Output a brief design plan as a YAML block "
++            "with these exact fields:\n\n"
++            "```yaml\n"
++            "oracle: <decima | coda>\n"
++            "objective_function: <log_gap | simple_gap | min_gap | bent_offtarget_gap | etc>\n"
++            "seed_strategy: <random | endogenous | atac>\n"
++            "insertion_site: <pIGLET14a | pIGLET24b | MHB_default | chr19_AAVS1 | etc>\n"
++            "optimizer: <ism | sa | adalead | fastseqprop>\n"
++            "n_seeds: <integer>\n"
++            "rationale:\n"
++            "  oracle: <one-line reason>\n"
++            "  objective_function: <one-line reason>\n"
++            "  seed_strategy: <one-line reason>\n"
++            "```\n\n"
++            "If the request is out of scope or invalid (e.g., cell type "
++            "doesn't exist at the requested timepoint), still output the "
++            "YAML block but add a 'caveat:' field explaining the issue."
+         )
+ 
+     if verbose:
+@@ -105,21 +121,22 @@ async def run_single_target(
+ 
+     def plan_only_build(goal=""):
+         options = original_build(goal)
+-        # Remove optimization tools — keep prediction, analysis, discovery
+-        base_tools = [
+-            "Task",
+-            "Read",
+-            "mcp__prediction__*",
+-            # mcp__optimization__* EXCLUDED — this is plan-only mode
+-            "mcp__analysis__*",
+-            "mcp__discovery__*",
+-        ]
+-        # AskUserQuestion excluded in no_clarify mode (forces agent to decide)
+-        if not no_clarify:
+-            base_tools.insert(1, "AskUserQuestion")
+-        options.allowed_tools = base_tools
+-        # Reduce max turns for plan-only (shouldn't need many)
+-        options.max_turns = max_turns
++        if no_clarify:
++            # Strict mode: NO tools — agent must produce plan from knowledge alone
++            options.allowed_tools = ["Read"]
++            options.max_turns = 5  # 1-2 turns should suffice
++        else:
++            # Default mode: agent can explore tools and ask questions
++            options.allowed_tools = [
++                "Task",
++                "AskUserQuestion",
++                "Read",
++                "mcp__prediction__*",
++                # mcp__optimization__* EXCLUDED — this is plan-only mode
++                "mcp__analysis__*",
++                "mcp__discovery__*",
++            ]
++            options.max_turns = max_turns
+         return options
+ 
+     agent._build_options = plan_only_build

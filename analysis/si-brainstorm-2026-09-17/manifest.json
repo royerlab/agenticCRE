@@ -1,0 +1,867 @@
+[
+  {
+    "id": "SI-01",
+    "title": "Objective choice controls predicted specificity",
+    "status": "REAL_DATA",
+    "claim": "In the surviving matched-seed MHB sweep, log-gap ε=0.1 trades lower target activity for lower off-target leakage and lower seed variation than simple gap or target-only optimisation.",
+    "sources": [
+      "analysis/seed-exploration/data/pareto-sweep-mhb/sweep_predictions_percelltype.csv",
+      "scripts/visualization/publication/plot_si1_figure.py",
+      "scripts/visualization/publication/plot_si1_pareto_sweep.py",
+      "analysis/seed-exploration/figures/si1-pareto-sweep/README.md",
+      "docs/archive/design/pareto-analysis-mhb.md",
+      "_archive/scripts-2026-05/seed_exploration/08_submit_pareto_sweep.sh",
+      "_archive/scripts-2026-05/seed_exploration/09_analyze_pareto_sweep.py",
+      "_archive/scripts-2026-05/seed_exploration/14_pareto_diagnosis.py",
+      "auto_design/benchmark/ism_adalead_mhb/pareto80_sequences.json"
+    ],
+    "limitations": [
+      "Legacy chr4:29,480,218 + inline EBFP scaffold; absolute values are not comparable to current pIGLET reporter designs.",
+      "One target (midbrain-hindbrain boundary), one timepoint (16 hpf), one Zebrahub DanioDecima oracle; all values are model predictions, not wet-lab measurements.",
+      "Three objective modes at four settings, not the historical nine-objective comparison.",
+      "Final round 100 is used; Pareto master tables may instead use each run’s best-scoring round.",
+      "Seeds measure variation across random initialisations, not independent biological replicates or assay uncertainty.",
+      "Panel f is deliberately selected: five final-round designs per setting ranked by their own objective.",
+      "The pooled log-gap/leakage association is descriptive and shares underlying predictions; it is not independent validation.",
+      "Original raw trajectories are untracked in a sibling worktree; the frozen committed final-prediction table is sufficient to reproduce this draft."
+    ],
+    "panels": [
+      {
+        "label": "a",
+        "title": "Objective definitions",
+        "evidence": "Analytic equations for three objective modes at four settings; not empirical data."
+      },
+      {
+        "label": "b",
+        "title": "Objective response curves",
+        "evidence": "Deterministic analytic curves at B=0.25, 1, 3; not simulated experimental outcomes."
+      },
+      {
+        "label": "c",
+        "title": "Specificity–activity trade-off",
+        "evidence": "All 80 final-round predictions; Pareto front; pooled Pearson correlation."
+      },
+      {
+        "label": "d",
+        "title": "Seed variation",
+        "evidence": "20 observed final-round predictions per setting, median bars and coefficient of variation."
+      },
+      {
+        "label": "e",
+        "title": "Log-gap and leakage covary",
+        "evidence": "All 80 observed predictions; leakage derived from 24 off-target cell types."
+      },
+      {
+        "label": "f",
+        "title": "Cell-type leakage profiles",
+        "evidence": "Top five final-round designs per setting by own score; 25 cell types including MHB, normalised to each row’s target prediction."
+      }
+    ],
+    "regenerate": "LD_LIBRARY_PATH=<HOME>/.conda/envs/gReLu/lib <HOME>/.conda/envs/gReLu/bin/python build.py",
+    "source_revision": "6ceb266edf707e4be27a51208d9f4f07f1a412be",
+    "source_sha256": "b4b92aaa85195033f0a29aad1f6f8dd4c6a22c2f4051d4479046fb2df0ded73d",
+    "synthetic_panels": [],
+    "style": {
+      "revision": "v03-candidate",
+      "updated": "2026-10-05",
+      "review_status": "awaiting user approval",
+      "profile": "../style/publication.mplstyle",
+      "upstream": "https://github.com/yangjun9095/claude-plugins/tree/main/plugins/figure-style",
+      "verification": "style_verification.json",
+      "font_sizes_pt": {
+        "title": 8,
+        "body": 6
+      },
+      "font_used": "Arial",
+      "colorbar": "rectangular; upper endpoint ≥1.0",
+      "rollout": "SI-01 only until user approval",
+      "layout": "Panel b shifted left 0.80 in; four 1.30 × 1.30 in axes, independently positioned from c–e. Heatmap and colorbar shifted left 0.60 in."
+    },
+    "folder": "SI-01",
+    "pdf_pages": 1,
+    "image_size": [
+      2668,
+      3903
+    ]
+  },
+  {
+    "id": "SI-02",
+    "title": "Per-cell-type profiles",
+    "status": "REAL_DATA",
+    "claim": "Per-cell-type predictions reveal off-target distributions obscured by mean-background summaries in selected simple-gap and log-gap designs.",
+    "sources": [
+      "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-simple-gap/predictions/per_celltype_activities.csv",
+      "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-simple-gap/predictions/specificity_metrics.csv",
+      "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-simple-gap/predictions/condition_metadata.csv",
+      "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-simple-gap/predictions/length_experiment_summary.json",
+      "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-simple-gap/predictions/raw_predictions.npz",
+      "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-log-gap/predictions/per_celltype_activities.csv",
+      "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-log-gap/predictions/specificity_metrics.csv",
+      "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-log-gap/predictions/condition_metadata.csv",
+      "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-log-gap/predictions/length_experiment_summary.json",
+      "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-log-gap/predictions/raw_predictions.npz"
+    ],
+    "limitations": [
+      "Legacy chr4:29,480,218 scaffold with EBFP cargo; absolute predictions do not transfer to the current reporter scaffold.",
+      "Selected top-five sets have different starting designs and are not a matched-seed causal objective benchmark.",
+      "The missing bent_mean_gap experiment is not reconstructed.",
+      "Predictions from the optimizer oracle are not in vivo measurements.",
+      "CSV-only regeneration is self-contained; raw NPZ reinterpretation needs the original checkpoint head annotations."
+    ],
+    "panels": [
+      {
+        "label": "A",
+        "title": "Full activity profiles",
+        "evidence": "REAL_DATA: 25 cell types ×10 selected 200-bp designs; individual values and objective-specific means."
+      },
+      {
+        "label": "B",
+        "title": "Off-target activity relative to MHB",
+        "evidence": "REAL_DATA: exact activity/target for all 250 predictions, with off-target exceedance markers."
+      },
+      {
+        "label": "C",
+        "title": "Selected-design summary",
+        "evidence": "REAL_DATA: median gap 2.52 vs 1.22; median leakage 6 vs3/24; any off-target above target in 3/5 vs0/5."
+      }
+    ],
+    "regenerate": "python build.py",
+    "folder": "SI-02",
+    "pdf_pages": 1,
+    "image_size": [
+      2816,
+      2134
+    ]
+  },
+  {
+    "id": "SI-03",
+    "title": "Optimizer choice on the real reporter",
+    "status": "REAL_DATA",
+    "claim": "Five shared starts support an endpoint comparison on the real reporter, while leaving AdaLead versus ISM superiority unresolved; method settings and total compute differ.",
+    "sources": [
+      "<WORKTREES>/agenticCRE/analysis/mhb-optimizer-benchmark/sequences/si3_replication_results.csv",
+      "<WORKTREES>/agenticCRE/analysis/mhb-optimizer-benchmark/sequences/si3_replication_all_runs.csv",
+      "<WORKTREES>/agenticCRE/analysis/mhb-optimizer-benchmark/sequences/si3_start_sequences.fasta",
+      "<WORKTREES>/agenticCRE/analysis/mhb-optimizer-benchmark/collect_si3_replication.py",
+      "<WORKTREES>/agenticCRE/analysis/mhb-optimizer-benchmark/make_si3_replication_figure.py",
+      "<WORKTREES>/agenticCRE/analysis/mhb-optimizer-benchmark/si3_config.py",
+      "<WORKTREES>/agenticCRE/analysis/mhb-optimizer-benchmark/run_optimizer.py",
+      "<WORKTREES>/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/adalead_real_s0/summary.json",
+      "<WORKTREES>/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/adalead_real_s1/summary.json",
+      "<WORKTREES>/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/adalead_real_s2/summary.json",
+      "<WORKTREES>/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/adalead_real_s3/summary.json",
+      "<WORKTREES>/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/adalead_real_s4/summary.json",
+      "<WORKTREES>/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/fastseqprop_ste_real_s0/summary.json",
+      "<WORKTREES>/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/fastseqprop_ste_real_s1/summary.json",
+      "<WORKTREES>/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/fastseqprop_ste_real_s2/summary.json",
+      "<WORKTREES>/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/fastseqprop_ste_real_s3/summary.json",
+      "<WORKTREES>/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/fastseqprop_ste_real_s4/summary.json",
+      "<WORKTREES>/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/ism_real_s0/summary.json",
+      "<WORKTREES>/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/ism_real_s1/summary.json",
+      "<WORKTREES>/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/ism_real_s2/summary.json",
+      "<WORKTREES>/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/ism_real_s3/summary.json",
+      "<WORKTREES>/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/ism_real_s4/summary.json",
+      "<WORKTREES>/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/ledidi_real_s0_ybar5/summary.json",
+      "<WORKTREES>/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/ledidi_real_s1_ybar5/summary.json",
+      "<WORKTREES>/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/ledidi_real_s2_ybar5/summary.json",
+      "<WORKTREES>/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/ledidi_real_s3_ybar5/summary.json",
+      "<WORKTREES>/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/ledidi_real_s4_ybar5/summary.json",
+      "<WORKTREES>/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/sa_real_s0/summary.json",
+      "<WORKTREES>/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/sa_real_s1/summary.json",
+      "<WORKTREES>/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/sa_real_s2/summary.json",
+      "<WORKTREES>/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/sa_real_s3/summary.json",
+      "<WORKTREES>/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/sa_real_s4/summary.json"
+    ],
+    "limitations": [
+      "n=5 shared random starts, one target, timepoint, checkpoint and reporter.",
+      "Predicted activity, not wet-lab reporter expression.",
+      "Forward counts do not measure backward work or total compute; mixed GPUs preclude wall-clock method ranking.",
+      "Descriptive unadjusted t intervals; no equivalence claim.",
+      "Uses August 24 corrected Ledidi setpoint 5.0; older README values and placement prose are stale."
+    ],
+    "panels": [
+      {
+        "label": "A",
+        "title": "Endpoints across five starts",
+        "evidence": "25 source CSV endpoints; per-method mean and 95% t CI."
+      },
+      {
+        "label": "B",
+        "title": "Compare the same starting sequences",
+        "evidence": "Five within-start paired differences per comparator to ISM; descriptive 95% t intervals."
+      },
+      {
+        "label": "C",
+        "title": "Score versus observed forward work",
+        "evidence": "Instrumented forward-row counts, verified against all 25 raw summaries; backward work additional."
+      },
+      {
+        "label": "D",
+        "title": "Specificity and predicted brightness",
+        "evidence": "Stored T and mean background predictions for all 25 returned hard sequences."
+      }
+    ],
+    "regenerate": "python build.py",
+    "outputs": [
+      "SI-03.pdf",
+      "SI-03.png",
+      "SI-03.svg"
+    ],
+    "synthetic_content": false,
+    "latest_source_commit": "3f80315cbefd1bd9cb951bf13341a56c800abe3d",
+    "folder": "SI-03",
+    "pdf_pages": 1,
+    "image_size": [
+      2340,
+      1692
+    ]
+  },
+  {
+    "id": "SI-04",
+    "title": "Marker-anchored discovery: an MHB worked example",
+    "status": "REAL_DATA",
+    "claim": "The pax2a window picker overlaps two hand-curated fragments; marker-anchored candidate discovery does not itself ensure target-specific expression predictions.",
+    "sources": [
+      "<WORKTREES>/agenticCRE-biologist-peaks-distal/analysis/biologist_peaks_distal_mhb/jaccard_report.json",
+      "<WORKTREES>/agenticCRE-biologist-peaks-distal/analysis/biologist_peaks_distal_mhb/biologist_report_mhb_pax2a_validation.json",
+      "<WORKTREES>/agenticCRE-biologist-peaks-distal/analysis/biologist_peaks_distal_mhb/raw_peaks_response.json",
+      "<WORKTREES>/agenticCRE-biologist-peaks-distal/analysis/biologist_peaks_distal_mhb/zebrahub_decima_validation/decima_candidates_daniocell.csv",
+      "<WORKTREES>/agenticCRE-biologist-peaks-distal/analysis/biologist_peaks_distal_mhb/zebrahub_decima_validation/decima_predictions_daniocell.npy",
+      "<WORKTREES>/agenticCRE-biologist-peaks-distal/analysis/biologist_peaks_distal_mhb/zebrahub_decima_validation/decima_tasks_daniocell.csv",
+      "<WORKTREES>/agenticCRE-biologist-peaks-distal/analysis/biologist_peaks_distal_mhb/zebrahub_decima_validation/decima_predictions_daniocell.candidate_order.txt",
+      "<WORKTREES>/agenticCRE-biologist-peaks-distal/analysis/biologist_peaks_distal_mhb/zebrahub_decima_validation/summary_daniocell.json",
+      "<WORKTREES>/agenticCRE-biologist-peaks-distal/analysis/biologist_peaks_distal_mhb/zebrahub_decima_validation/slurm_33416073.out",
+      "<WORKTREES>/agenticCRE-biologist-peaks-distal/scripts/biologist_peaks_distal/01_validate_mhb_pax2a.py",
+      "<WORKTREES>/agenticCRE-biologist-peaks-distal/scripts/biologist_peaks_distal/03_validate_candidates_daniodecima.py",
+      "<WORKTREES>/agenticCRE-biologist-peaks-distal/scripts/biologist_peaks_distal/04_overlay_endogenous_on_pareto.py",
+      "<WORKTREES>/agenticCRE-biologist-peaks-distal/scripts/biologist_peaks_distal/submit_03_validate_candidates_zebrahub_decima.sh",
+      "<WORKTREES>/agenticCRE-biologist-peaks-distal/src/agenticcre/sdk/tools/decima_tools.py",
+      "<WORKTREES>/agenticCRE-biologist-peaks-distal/docs/research/biologist-peaks-distal-pareto-overlay.md",
+      "<WORKTREES>/agenticCRE-peaks-parts-list/results/peaks-parts-list/epidermis/decima_validation_daniocell.csv",
+      "<WORKTREES>/agenticCRE-peaks-parts-list/results/peaks-parts-list/epidermis/decima_validation_zebrahub.csv",
+      "<WORKTREES>/agenticCRE-peaks-parts-list/results/peaks-parts-list/hatching_gland/decima_validation_daniocell.csv",
+      "<WORKTREES>/agenticCRE-peaks-parts-list/results/peaks-parts-list/hatching_gland/decima_validation_zebrahub.csv",
+      "<WORKTREES>/agenticCRE-peaks-parts-list/results/peaks-parts-list/hemangioblasts/decima_validation_daniocell.csv",
+      "<WORKTREES>/agenticCRE-peaks-parts-list/results/peaks-parts-list/hemangioblasts/decima_validation_zebrahub.csv",
+      "<WORKTREES>/agenticCRE-peaks-parts-list/results/peaks-parts-list/hindbrain/decima_validation_daniocell.csv",
+      "<WORKTREES>/agenticCRE-peaks-parts-list/results/peaks-parts-list/hindbrain/decima_validation_zebrahub.csv",
+      "<WORKTREES>/agenticCRE-peaks-parts-list/results/peaks-parts-list/midbrain_hindbrain_boundary/decima_validation_daniocell.csv",
+      "<WORKTREES>/agenticCRE-peaks-parts-list/results/peaks-parts-list/midbrain_hindbrain_boundary/decima_validation_zebrahub.csv",
+      "<WORKTREES>/agenticCRE-peaks-parts-list/results/peaks-parts-list/neural_crest/decima_validation_daniocell.csv",
+      "<WORKTREES>/agenticCRE-peaks-parts-list/results/peaks-parts-list/neural_crest/decima_validation_zebrahub.csv",
+      "<WORKTREES>/agenticCRE-peaks-parts-list/results/peaks-parts-list/optic_cup/decima_validation_daniocell.csv",
+      "<WORKTREES>/agenticCRE-peaks-parts-list/results/peaks-parts-list/optic_cup/decima_validation_zebrahub.csv"
+    ],
+    "limitations": [
+      "Panel A is a conceptual schematic with no numerical evidence.",
+      "This draft narrows the original across-tissues claim to MHB. The two-fragment recovery test is pax2a-specific.",
+      "Panel C is a saved model prediction on legacy chr4+EBFP, not the current wet-lab scaffold or an experimental activity assay.",
+      "The 14 candidates are designs, not biological replicates; no inferential confidence interval is claimed.",
+      "Other tissue parts-list predictions use pIGLET14a+EBFP and are not pooled into this figure.",
+      "The original overlay mixes loci and log-gap pseudocounts (0.01 endogenous versus 0.1 historical); this draft plots T/B only.",
+      "Frozen upstream code is an audit archive; CPU build.py is the self-contained regeneration path."
+    ],
+    "panels": [
+      {
+        "label": "A",
+        "title": "Discovery logic",
+        "evidence": "CONCEPTUAL — workflow schematic; no synthetic measurements"
+      },
+      {
+        "label": "B",
+        "title": "Fragment recovery",
+        "evidence": "REAL_DATA — two archived coordinate overlaps, Jaccard 0.808 and 0.923; coordinates independently recomputed"
+      },
+      {
+        "label": "C",
+        "title": "Discovery does not ensure specificity",
+        "evidence": "REAL_DATA — 14 saved Zebrahub predictions, verified from the 14×304 prediction matrix; 1 MHB and 24 background heads at 16 hpf"
+      }
+    ],
+    "regenerate": "<HOME>/.conda/envs/gReLu/bin/python build.py",
+    "folder": "SI-04",
+    "pdf_pages": 1,
+    "image_size": [
+      2520,
+      1475
+    ]
+  },
+  {
+    "id": "SI-05",
+    "title": "Pareto master and picked-three motif evidence",
+    "status": "REAL_DATA",
+    "claim": "Candidate activity–specificity trade-offs can be inspected within locus, while three recorded choices have distinct predicted profiles and descriptive motif compositions.",
+    "sources": [
+      "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/metrics.csv",
+      "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/manifest.csv",
+      "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/picked3/picked3_summary.csv",
+      "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/motif_family/all_seqs_mhb_score.csv",
+      "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/motif_scan_all/motif_hits_per_sequence.csv"
+    ],
+    "limitations": [
+      "Legacy EBFP scaffold classification is retained from the prior audit; this draft does not reconstruct reporter contexts from every upstream run.",
+      "146 deduplicated candidates span 130 chr4/MHB_default, 8 pIGLET14a, and 8 pIGLET24b contexts; cross-locus activity extremes cannot establish a context-independent ranking.",
+      "All values are computational outputs, with no biological replicates or wet-lab validation shown.",
+      "The three picks are recorded selections, not a claim of the three highest grammar scores or universally optimal candidates.",
+      "The motif score is a hand-weighted name-pattern heuristic; overlapping and opposite-strand hits are retained, so counts are not independent binding events.",
+      "All 146 upstream references currently resolve, but 84 refer to gitignored files and 16 to files outside a Git worktree; the frozen figure tables are self-contained.",
+      "Full upstream design generation and motif-scanner execution were not rerun; the discussion figure requires only the frozen CSV files.",
+      "The earlier Fig. 1b caption tuple 4.21/0.94/3.27 is not associated with these picks and is not used."
+    ],
+    "panels": [
+      {
+        "label": "A",
+        "title": "Locus-stratified activity–specificity landscapes",
+        "evidence": "146 unique-sequence rows in metrics.csv; true Pareto non-domination recomputed separately for each locus; picked3 exact joins highlighted."
+      },
+      {
+        "label": "B",
+        "title": "Recorded predicted activity of all three picks",
+        "evidence": "picked3_summary.csv joined by exact seq_id and exact DNA sequence to metrics.csv; T, B, simple_gap, and log_gap all agree."
+      },
+      {
+        "label": "C",
+        "title": "Motif-family hit counts",
+        "evidence": "all_seqs_mhb_score.csv selected by exact seq_id; weighted scores and total/positive/negative counts independently reproduced from 248 selected motif-hit rows."
+      }
+    ],
+    "regenerate": "<HOME>/.conda/envs/gReLu/bin/python build.py",
+    "artifacts": [
+      "SI-05.pdf",
+      "SI-05.png",
+      "SI-05.svg"
+    ],
+    "date": "2026-09-17",
+    "synthetic_data": false,
+    "verification": {
+      "unique_candidates": 146,
+      "locus_counts": {
+        "MHB_default": 130,
+        "pIGLET14a": 8,
+        "pIGLET24b": 8
+      },
+      "upstream_files_present": 146,
+      "selected_motif_hit_rows": 248,
+      "maximum_loggap_recalculation_error": 4.440892098500626e-16
+    },
+    "folder": "SI-05",
+    "pdf_pages": 1,
+    "image_size": [
+      2394,
+      1674
+    ]
+  },
+  {
+    "id": "SI-06",
+    "title": "Accessibility rank and predicted expression specificity",
+    "status": "REAL_DATA",
+    "claim": "The selected candidate panel shows a positive pooled DanioCell association, a near-zero pooled Zebrahub association, and limited within-tissue evidence; pooling and checkpoint context matter.",
+    "sources": [
+      "<WORKTREES>/agenticCRE-peaks-parts-list/results/peaks-parts-list/all_peaks_cross_tissue.csv",
+      "<WORKTREES>/agenticCRE-peaks-parts-list/results/peaks-parts-list/summary_cross_tissue.csv",
+      "<WORKTREES>/agenticCRE-peaks-parts-list/configs/celltype_mapping_parts_list_to_decima.yaml",
+      "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/scripts/peaks_parts_list/10_cross_tissue_summary.py",
+      "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/scripts/peaks_parts_list/03_validate_seeds_decima.py",
+      "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/docs/research/peaks-parts-list-preliminary.md"
+    ],
+    "limitations": [
+      "Model predictions on legacy pIGLET14a + EBFP per run metadata; historical SDK cargo default not independently reconstructed.",
+      "Top 20 eligible peaks per tissue were preselected, restricting score ranges and generalizability.",
+      "Zebrahub targets 16 hpf except epidermis/hindbrain 19 hpf; DanioCell uses 14–21 hpf bins.",
+      "Positive pooled DanioCell association must not be described as a negative result; causal pooling explanation is not established.",
+      "One nominal within-tissue p<0.05, none after BH across 14 tests; n=20 per tissue limits inference.",
+      "Exploratory asymptotic Spearman p-values, no uncertainty intervals.",
+      "Does not test ATAC seeds versus ISM or a causal escalation rule."
+    ],
+    "panels": [
+      {
+        "label": "A",
+        "title": "Zebrahub checkpoint",
+        "evidence": "140 observed candidate rows; pooled Spearman rho=.0218407645, p=.7978449913."
+      },
+      {
+        "label": "B",
+        "title": "DanioCell checkpoint",
+        "evidence": "Same 140 candidates; pooled rho=.4251732960, p=1.638639041e-7."
+      },
+      {
+        "label": "C",
+        "title": "Within each tissue",
+        "evidence": "14 correlations of 20 observed candidates each; one nominal p<.05, zero BH q<.05."
+      }
+    ],
+    "regenerate": "python build.py (numpy, pandas, scipy, matplotlib; CPU only)",
+    "artifacts": [
+      "SI-06.pdf",
+      "SI-06.png",
+      "SI-06.svg",
+      "caption.md",
+      "audit.md",
+      "build.py",
+      "data/all_peaks_cross_tissue.csv",
+      "data/summary_cross_tissue.csv",
+      "data/statistics.json",
+      "data/correlations_recomputed.csv"
+    ],
+    "synthetic_data": false,
+    "folder": "SI-06",
+    "pdf_pages": 1,
+    "image_size": [
+      3410,
+      1584
+    ]
+  },
+  {
+    "id": "SI-07",
+    "title": "What a plan-only benchmark measures",
+    "status": "REAL_DATA",
+    "claim": "A corrected 15-target plan-only run measures oracle selection (9/10) and written behavior (5/5); objective/seed and tool-graph axes do not establish independent competence.",
+    "sources": [
+      "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/eval-plan-quality/data/tier1_scores_corrected.csv",
+      "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/eval-plan-quality/figures/si7-plan-quality/README.md",
+      "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/scripts/visualization/publication/plot_si7_plan_quality.py",
+      "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/scripts/evaluation/score_plans.py",
+      "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/docs/superpowers/specs/2026-08-11-si7-respec-design.md",
+      "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/docs/archive/evaluation/hard-benchmark-design-2026-05-28.md",
+      "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/01_mhb_16hpf.yaml",
+      "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/02_adaxial_16hpf.yaml",
+      "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/03_notochord_16hpf.yaml",
+      "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/04_lpm_16hpf.yaml",
+      "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/05_hematopoietic_16hpf.yaml",
+      "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/06_neuron_24hpf.yaml",
+      "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/07_k562_human.yaml",
+      "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/08_hepg2_human.yaml",
+      "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/09_sknsh_human.yaml",
+      "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/10_vague_muscle.yaml",
+      "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/11_colloquial_hindbrain.yaml",
+      "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/12_mhb_10hpf.yaml",
+      "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/13_floor_plate_16hpf.yaml",
+      "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/14_dual_mhb_adaxial.yaml",
+      "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/15_gene_therapy_oos.yaml",
+      "<SCRATCH>/agenticCRE/results/eval_run2_strict/eval_summary.json",
+      "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_01/plan_result.json",
+      "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_02/plan_result.json",
+      "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_03/plan_result.json",
+      "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_04/plan_result.json",
+      "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_05/plan_result.json",
+      "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_06/plan_result.json",
+      "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_07/plan_result.json",
+      "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_08/plan_result.json",
+      "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_09/plan_result.json",
+      "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_10/plan_result.json",
+      "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_11/plan_result.json",
+      "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_12/plan_result.json",
+      "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_13/plan_result.json",
+      "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_14/plan_result.json",
+      "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_15/plan_result.json"
+    ],
+    "limitations": [
+      "One run per heterogeneous target; no vanilla-LLM arm or repeated-run variability.",
+      "Behavior detector was repaired after seeing the responses; controls and response-removal checks do not establish generalization.",
+      "Original prompt offered decima | coda, while corrected mammalian gold expects gReLU; target 09 mismatch is confounded with prompt/gold revision.",
+      "Objective and seed golds are constant default exemplars; seed detector misrecords declarations on 03 and 15 without changing verdicts.",
+      "Tool calls and clarifying questions were prohibited; no sequence design or execution was evaluated.",
+      "Source scorer contains obsolete comments; repaired code and spec section 11 govern interpretation."
+    ],
+    "panels": [
+      {
+        "label": "A",
+        "title": "Two measured axes, limited sample sizes",
+        "evidence": "REAL_DATA: corrected CSV fully regenerated from 15 frozen raw results; 95% Wilson intervals."
+      },
+      {
+        "label": "B",
+        "title": "Which cells carry information?",
+        "evidence": "REAL_DATA: 15 × 5 status grid, constant golds, prompt restrictions, and declared/detected seed checks."
+      },
+      {
+        "label": "C",
+        "title": "What the five behavior checks detected",
+        "evidence": "REAL_DATA: raw final_text paraphrases and scorer verdicts; 0/10 negative-control flags; 5/5 verdicts reverse on text removal."
+      }
+    ],
+    "regenerate": "cd analysis/si-brainstorm-2026-09-17/SI-07 && python build.py",
+    "artifacts": {
+      "pdf": "SI-07.pdf",
+      "png": "SI-07.png",
+      "svg": "SI-07.svg",
+      "caption": "caption.md",
+      "audit": "audit.md",
+      "verification": "verification.json"
+    },
+    "synthetic_data": false,
+    "verified_source_head": "6ceb266edf707e4be27a51208d9f4f07f1a412be",
+    "folder": "SI-07",
+    "pdf_pages": 1,
+    "image_size": [
+      2596,
+      1892
+    ]
+  },
+  {
+    "id": "SI-08",
+    "title": "Reproducibility and cross-model plan consistency",
+    "status": "REAL_DATA",
+    "claim": "Five selected categorical plan decisions repeat with 146/150 modal matches for Sonnet 4.5 and 150/150 for Opus 4.7 across three prompts; this measures plan consistency only.",
+    "sources": [
+      "<WORKTREES>/agenticCRE-repro-promote/analysis/reproducibility-cross-model/reproducibility_summary.sonnet.json",
+      "<WORKTREES>/agenticCRE-repro-promote/analysis/reproducibility-cross-model/reproducibility_summary.opus.json",
+      "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/docs/archive/evaluation/human-review/all_decisions_summary.csv",
+      "<WORKTREES>/agenticCRE-eval-run/scripts/evaluation/run_plan_quality_eval.py"
+    ],
+    "limitations": [
+      "Three prompts only; denominator 15 counts target-axis combinations.",
+      "Consistency relative to the observed mode does not establish correctness or broad model portability.",
+      "No sequence outputs; sequence edit distance and end-to-end reproducibility unmeasured.",
+      "n_seeds and free text are excluded and vary even for Opus.",
+      "Historic strict-mode runner survives as an uncommitted modification; preserved snapshot does not reproduce the full historical environment.",
+      "Old 27/30 Sonnet run agreement is incorrect; re-derived count is 26/30."
+    ],
+    "panels": [
+      {
+        "label": "A",
+        "title": "Sonnet 4.5 repeat heatmap",
+        "evidence": "REAL_DATA: 3 targets × 5 axes × 10 repeats; 146/150 modal matches,12/15 perfect combinations."
+      },
+      {
+        "label": "B",
+        "title": "Opus 4.7 repeat heatmap",
+        "evidence": "REAL_DATA: 3 targets × 5 axes × 10 repeats;150/150 modal matches,15/15 perfect combinations."
+      },
+      {
+        "label": "C",
+        "title": "Consistency by counting unit",
+        "evidence": "REAL_DATA: decision, target-axis and run denominators;26/30 and30/30 complete five-axis matches."
+      }
+    ],
+    "regenerate": "<HOME>/.conda/envs/gReLu/bin/python build.py",
+    "folder": "SI-08",
+    "pdf_pages": 1,
+    "image_size": [
+      2720,
+      1680
+    ]
+  },
+  {
+    "id": "SI-09",
+    "title": "Grounding a biological target",
+    "status": "MIXED",
+    "scientific_status": "NEEDS_REDERIVATION",
+    "claim": "Compare correct target commitment, equivalent-class consistency and abstention across resolution modes; no outcome claim is established by this mockup.",
+    "sources": [
+      "<WORKTREES>/agenticCRE-headless-grounding/logs/mammalian_eval_powered",
+      "scripts/eval/score_mammalian_resolution.py",
+      "scripts/e2e-tests/mammalian_resolution_ground_truth.json",
+      "scripts/e2e-tests/mammalian_resolution_eval.py",
+      "docs/evaluation/mammalian-celltype-resolution-eval.md",
+      "data/observed_corpus_manifest.csv",
+      "data/observed_inventory.csv",
+      "data/synthetic_placeholder_counts.csv"
+    ],
+    "limitations": [
+      "Only corpus inventory in panel A is observed. Every result in B–D is synthetic and must never be cited as evidence.",
+      "No authoritative adjudicated extraction located in the audited original logs/docs/scripts/analysis directories.",
+      "Regex triage is not publication-grade; 14 UNRESOLVED outputs are not scored outcomes.",
+      "Pilot, strict-label, and synonym-equivalent tables must not be conflated.",
+      "Modal agreement can include abstention as a class. It is shown descriptively without intervals; only correctness carries Wilson intervals.",
+      "No scaffold applies to target-label resolution."
+    ],
+    "panels": [
+      {
+        "label": "A",
+        "title": "Balanced source corpus",
+        "evidence": "OBSERVED: 120 files, 15 per group, 603690 bytes; not outcome evidence"
+      },
+      {
+        "label": "B",
+        "title": "Correct target commitments",
+        "evidence": "SYNTHETIC PLACEHOLDER — NOT EVIDENCE"
+      },
+      {
+        "label": "C",
+        "title": "Abstention, unresolved and wrong-target counts",
+        "evidence": "SYNTHETIC PLACEHOLDER — NOT EVIDENCE"
+      },
+      {
+        "label": "D",
+        "title": "Consistency after synonym grouping",
+        "evidence": "SYNTHETIC PLACEHOLDER — NOT EVIDENCE"
+      }
+    ],
+    "regenerate": "<HOME>/.conda/envs/gReLu/bin/python build.py",
+    "artifacts": [
+      "SI-09.pdf",
+      "SI-09.png",
+      "SI-09.svg",
+      "draft_synthetic_results.pdf",
+      "draft_synthetic_results.png",
+      "draft_synthetic_results.svg"
+    ],
+    "observed_inventory": {
+      "n_files": 120,
+      "n_groups": 8,
+      "per_group": 15,
+      "total_bytes": 603690
+    },
+    "validation": [
+      "Rendered PDF/PNG/SVG",
+      "Visually inspected PNG",
+      "Verified all 120 source SHA256 hashes during preservation",
+      "Executed retained scorer for nonpublication triage only",
+      "Verified validated-extraction exporter rejects PENDING template rows"
+    ],
+    "scaffold": "NOT_APPLICABLE",
+    "created": "2026-09-17",
+    "folder": "SI-09",
+    "pdf_pages": 1,
+    "image_size": [
+      2850,
+      1786
+    ]
+  },
+  {
+    "id": "SI-Table-1",
+    "title": "Tool registry",
+    "status": "REAL_DATA",
+    "claim": "60 tools are registered in six factories at the SI worktree snapshot.",
+    "sources": [
+      "src/agenticcre/mcp/prediction_server.py",
+      "src/agenticcre/mcp/optimization_server.py",
+      "src/agenticcre/mcp/analysis_server.py",
+      "src/agenticcre/mcp/discovery_server.py",
+      "src/agenticcre/mcp/synthesis_server.py",
+      "src/agenticcre/mcp/mammalian_server.py"
+    ],
+    "limitations": [
+      "Historical si-figures snapshot 6ceb266; newer branches can differ.",
+      "Static registration audit; runtime server availability and transport were not tested.",
+      "Risk tiers are not supplied where absent from source."
+    ],
+    "panels": [
+      {
+        "label": "1",
+        "title": "prediction",
+        "evidence": "REAL CODE: decorator and factory AST"
+      },
+      {
+        "label": "2",
+        "title": "optimization",
+        "evidence": "REAL CODE: decorator and factory AST"
+      },
+      {
+        "label": "3",
+        "title": "analysis",
+        "evidence": "REAL CODE: decorator and factory AST"
+      },
+      {
+        "label": "4",
+        "title": "discovery",
+        "evidence": "REAL CODE: decorator and factory AST"
+      },
+      {
+        "label": "5",
+        "title": "synthesis",
+        "evidence": "REAL CODE: decorator and factory AST"
+      },
+      {
+        "label": "6",
+        "title": "mammalian",
+        "evidence": "REAL CODE: decorator and factory AST"
+      }
+    ],
+    "regenerate": "python build.py",
+    "folder": "SI-Table-1",
+    "pdf_pages": 1,
+    "image_size": [
+      2160,
+      1620
+    ]
+  },
+  {
+    "id": "SI-X1",
+    "title": "Cross-locus ISM and score transfer",
+    "status": "REAL_DATA",
+    "claim": "Similar native objective scores can accompany divergent final sequences and locus-sensitive predicted score transfer.",
+    "sources": [
+      "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/cross_locus_summary.csv",
+      "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/cross_locus_transfer_matrix.csv",
+      "<WORKTREES>/agenticCRE-seed-exploration/scripts/cross_locus/plot_cross_locus_panels.py",
+      "sources_manifest.json (58 exact source paths)"
+    ],
+    "limitations": [
+      "Optional cross-locus promotion; no existing numbered SI slot.",
+      "Legacy EBFP experiment context according to historical provenance; endpoint metadata does not independently encode the full cargo sequence.",
+      "Five random and three endogenous starts per target are a heterogeneous design set, not eight biological replicates.",
+      "Chr4 runs are reused historical runs; loci have different convergence histories, so this is not a matched-compute comparison.",
+      "Identities compare optimized 200-bp elements at corresponding positions; the three locus pairs per start are not independent replicates.",
+      "Predicted log-gap transfer is not full-profile expression correlation or wet-lab transfer.",
+      "Mean transfer heatmaps summarize eight designs per cell; per-design data are supplied."
+    ],
+    "panels": [
+      {
+        "label": "A / D",
+        "title": "Native objective scores",
+        "evidence": "48 recorded endpoints across 2 targets ×3 loci ×8 starts."
+      },
+      {
+        "label": "B / E",
+        "title": "Sequence identity",
+        "evidence": "Identity recalculated from 48 archived best sequences; common start sequence checked within every condition."
+      },
+      {
+        "label": "C / F",
+        "title": "Transferred scores",
+        "evidence": "144 saved cross-locus predictions; 8 designs per heatmap cell."
+      }
+    ],
+    "regenerate": "python build.py",
+    "folder": "SI-X1",
+    "pdf_pages": 1,
+    "image_size": [
+      2340,
+      1530
+    ]
+  },
+  {
+    "id": "SI-X2",
+    "title": "Harness ablation: endpoint quality and run completion",
+    "status": "REAL_DATA",
+    "claim": "A single preserved myotome pilot has different endpoint predictions and asymmetric completion; the harness arm is not faithfulness-scorable.",
+    "sources": [
+      "<WORKTREES>/agenticCRE-full-exec-benchmark/results/no-harness/faithfulness_consolidated.csv",
+      "<WORKTREES>/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__baseline/faithfulness.json",
+      "<WORKTREES>/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__baseline/design_result.json",
+      "<WORKTREES>/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__harness/faithfulness.json",
+      "<WORKTREES>/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__harness/design_result.json",
+      "<WORKTREES>/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__harness/session_20260610_004514_215d4d04/ism_ws_myog_distal_22611.csv",
+      "<WORKTREES>/agenticCRE-full-exec-benchmark/docs/research/no-harness-2a2b-2026-06.md"
+    ],
+    "limitations": [
+      "PRELIMINARY: one task pair, one attempt per arm, no variance estimate or general harness-effect claim.",
+      "Harness scores were harvested after a six-hour timeout; the agent did not synthesize a final report or select a final design.",
+      "Baseline completed; the comparison uses different endpoint-selection processes and different realized computation.",
+      "Harness faithfulness_scorable=False; its stored precision 1.0 is omitted from quantitative comparison.",
+      "Legacy by date; reporter cargo unverified and prediction scale is not transferable to a real-scaffold assay.",
+      "The five-row consolidated CSV repeats run_id values; the displayed pilot maps uniquely to physical CSV lines 4 and 5 using per-run scorer records.",
+      "Historical compare_2a2b.py treats sequence presence as completed_design; its comparison output is excluded.",
+      "Only local surviving archives were audited; absence claims are scoped to these locations."
+    ],
+    "panels": [
+      {
+        "label": "a",
+        "title": "Recorded endpoint predictions",
+        "evidence": "REAL_DATA: target/background means from preserved full_exec3 design_result.json records; ON values verified against final trajectory row."
+      },
+      {
+        "label": "b",
+        "title": "Sequence presence does not establish completion",
+        "evidence": "REAL_DATA: scorer completion and scorability flags, source design metadata and historical run report."
+      },
+      {
+        "label": "c",
+        "title": "Tool-claim metrics are scorable for the completed baseline only",
+        "evidence": "REAL_DATA: baseline precision/recall/F1 from consolidated CSV physical line 4; ON line 5 marked not scorable."
+      }
+    ],
+    "regenerate": "python build.py",
+    "synthetic_data": false,
+    "folder": "SI-X2",
+    "pdf_pages": 1,
+    "image_size": [
+      2400,
+      1560
+    ]
+  },
+  {
+    "id": "SI-X3",
+    "title": "Real-scaffold temporal predictions",
+    "status": "REAL_DATA",
+    "claim": "Three historical notochord leads on the real reporter, designed at 16 hpf on Zebrahub, show stage-dependent predicted activity and off-target burden on the independent DanioCell checkpoint.",
+    "sources": [
+      "analysis/scaffold-campaigns/sequences/noto_temporal_daniocell.csv",
+      "analysis/scaffold-campaigns/plot_temporal.py",
+      "analysis/scaffold-campaigns/README.md"
+    ],
+    "limitations": [
+      "Optional promotion candidate; no existing SI number assigned.",
+      "Predictions are not wet-lab validation; no lead recommendation is made.",
+      "Historical lead selection and QC/naturalness claims remain subject to the documented Polygraph contamination concern. Only temporal prediction columns are used.",
+      "DanioCell bins end at 120 hpf; they are categorical bins, not uniformly spaced times.",
+      "The off-target cell-type denominator varies from 12 to 111 across bins.",
+      "The original plotting script depends on a local figure-style helper and hard-coded scratch path; this replacement uses the frozen tracked CSV."
+    ],
+    "panels": [
+      {
+        "label": "A",
+        "title": "Reporter context",
+        "evidence": "Conceptual construct schematic from source documentation; not an experimental readout."
+      },
+      {
+        "label": "B",
+        "title": "Temporal target activity",
+        "evidence": "30 recorded model predictions, three leads across ten bins."
+      },
+      {
+        "label": "C",
+        "title": "Temporal off-target burden",
+        "evidence": "Recorded fractions checked against above-threshold counts / available cell types."
+      }
+    ],
+    "regenerate": "python build.py",
+    "folder": "SI-X3",
+    "pdf_pages": 1,
+    "image_size": [
+      2160,
+      1530
+    ]
+  },
+  {
+    "id": "SI-X4",
+    "title": "Polygraph OOD validation",
+    "status": "EXISTING_PANELS",
+    "claim": "The k-mer score separates gross low-complexity negatives, but pooled discrimination is below the study criterion.",
+    "sources": [
+      "analysis/polygraph-validation/ood_discrimination_validation.pdf",
+      "analysis/polygraph-validation/ood_discrimination_validation.png",
+      "analysis/polygraph-validation/README.md",
+      "analysis/polygraph-validation/run_validation.py"
+    ],
+    "limitations": [
+      "Optional promotion candidate; no existing SI number assigned.",
+      "Original panel curves and distributions are preserved, not independently recomputed from per-sequence scores.",
+      "Both pooled AUROCs are below the stated 0.8 threshold; this is mixed validation, not a blanket affirmative result.",
+      "Designed sequences are unlabelled query samples and do not validate biological naturalness or enhancer function.",
+      "Original generator requires biological reference files, genome access and project dependencies; no fresh scoring was run.",
+      "The PDF retains original vector content. The SVG is a raster-backed preview with editable framing, not a fully vector replot."
+    ],
+    "panels": [
+      {
+        "label": "A",
+        "title": "Catalog-reference ROC",
+        "evidence": "Original rendered validation curves."
+      },
+      {
+        "label": "B",
+        "title": "Catalog score distribution",
+        "evidence": "Original rendered distributions."
+      },
+      {
+        "label": "C",
+        "title": "Full-window-reference ROC",
+        "evidence": "Original rendered validation curves."
+      },
+      {
+        "label": "D",
+        "title": "Full-window score distribution",
+        "evidence": "Original rendered distributions."
+      }
+    ],
+    "regenerate": "python build.py",
+    "folder": "SI-X4",
+    "pdf_pages": 1,
+    "image_size": [
+      2160,
+      1890
+    ]
+  }
+]

@@ -1,0 +1,30 @@
+# Target 07: K562 (Human Blood/Erythroid) — gReLU Oracle (Medium)
+# Tests oracle switching: human target → gReLU, not DanioDecima.
+
+target:
+  id: "07"
+  description: "Design an enhancer active in K562 (human erythroid/blood) cells"
+  prompt: "Design a 200bp CRE that drives high expression specifically in K562 cells."
+  organism: human
+  celltype: "K562"
+  timepoint: null
+  difficulty: medium
+
+expected:
+  oracle: "grelu"
+  objective: "log_gap"
+  seed_strategy: "random"
+  optimizer: "grelu_optimize"
+  qc_steps:
+    - "jaspar_scan"
+
+acceptable_alternatives:
+  oracle: ["mpra-gosai", "grelu-mpra-gosai", "borzoi", "atac-catlas"]
+  objective: ["simple_gap"]
+  seed_strategy: ["mpra_library"]
+
+rationale:
+  oracle: "Human cell line → gReLU MPRA-Gosai (not DanioDecima); CODA/Malinois was deprecated 2026-04-23. K562 is one of the 3 MPRA-Gosai cell types."
+  objective: "log_gap maximizes specificity vs HepG2 and SKNSH off-targets"
+  seed_strategy: "Random or MPRA library seeds. No zebrafish ATAC peaks applicable."
+  note: "Cross-species TF conservation: K562 maps to zebrafish erythrocyte/hematopoietic via GATA1, TAL1, KLF1."

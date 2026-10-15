@@ -1,0 +1,54 @@
+{
+  "id": "C3",
+  "task": "Design a synthetic enhancer that labels the zebrafish spinal cord and the hatching gland simultaneously.",
+  "final_rationale": "Both targets co-occur as distinct [[orc:Zebrahub]] [[orc:Decima]] heads only at [[real:16hpf]] (and [[real:24hpf]]); [[real:16hpf]] chosen. Because the two lineages are developmentally unrelated, a single co-active enhancer requires a composite grammar, so I used a balanced worst-of-two log_gap that forbids either target from collapsing, and started de novo (a lineage-specific endogenous seed would bias one program). No endogenous candidate was natively dual-specific (spinal &lt;= background in all 18), so ISM supplied the co-activation; notably a random seed reached co-activation before any warm-start. Recommended set spans the frontier: A = max activity (Pareto tip), B = endogenous provenance + richest verified dual-program motifs + mildest off-target (grammar leader), C = fastest-to-co-activate knee-point. Comp-biologist confirmed neural (sox2/sox3, proneural bHLH) + secretory bZIP programs and returned has_blocking_issues=false.",
+  "stage_list_calls": [
+    {
+      "step": 2,
+      "tool": "list_celltypes",
+      "asked_for": "{\"model\": \"decima\", \"timepoint\": \"16hpf\"}"
+    },
+    {
+      "step": 3,
+      "tool": "list_celltypes",
+      "asked_for": "{\"model\": \"decima\", \"timepoint\": \"19hpf\"}"
+    },
+    {
+      "step": 4,
+      "tool": "list_celltypes",
+      "asked_for": "{\"model\": \"decima\", \"timepoint\": \"24hpf\"}"
+    },
+    {
+      "step": 5,
+      "tool": "list_celltypes",
+      "asked_for": "{\"model\": \"decima\", \"timepoint\": \"2dpf\"}"
+    },
+    {
+      "step": 6,
+      "tool": "list_celltypes",
+      "asked_for": "{\"model\": \"decima\", \"timepoint\": \"14hpf\"}"
+    },
+    {
+      "step": 7,
+      "tool": "list_celltypes",
+      "asked_for": "{\"model\": \"decima\", \"timepoint\": \"3dpf\"}"
+    },
+    {
+      "step": 12,
+      "tool": "list_celltypes",
+      "asked_for": "{\"model\": \"decima\", \"timepoint\": \"16hpf\"}"
+    },
+    {
+      "step": 46,
+      "tool": "decima_list_celltypes",
+      "asked_for": "{\"timepoint\": \"16hpf\"}"
+    },
+    {
+      "step": 114,
+      "tool": "list_celltypes",
+      "asked_for": "{\"model\": \"decima\", \"timepoint\": \"16hpf\"}"
+    }
+  ],
+  "source": "runs-run4.json, C3; exact selected fields",
+  "source_sha256": "719acf03cb9b90bf33b83a673baee7c5623fec4b1c6baff162051598b131e5f8"
+}

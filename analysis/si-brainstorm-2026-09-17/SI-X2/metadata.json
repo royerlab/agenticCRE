@@ -1,0 +1,44 @@
+{
+  "id": "SI-X2",
+  "title": "Harness ablation: endpoint quality and run completion",
+  "status": "REAL_DATA",
+  "claim": "A single preserved myotome pilot has different endpoint predictions and asymmetric completion; the harness arm is not faithfulness-scorable.",
+  "sources": [
+    "<WORKTREES>/agenticCRE-full-exec-benchmark/results/no-harness/faithfulness_consolidated.csv",
+    "<WORKTREES>/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__baseline/faithfulness.json",
+    "<WORKTREES>/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__baseline/design_result.json",
+    "<WORKTREES>/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__harness/faithfulness.json",
+    "<WORKTREES>/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__harness/design_result.json",
+    "<WORKTREES>/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__harness/session_20260610_004514_215d4d04/ism_ws_myog_distal_22611.csv",
+    "<WORKTREES>/agenticCRE-full-exec-benchmark/docs/research/no-harness-2a2b-2026-06.md"
+  ],
+  "limitations": [
+    "PRELIMINARY: one task pair, one attempt per arm, no variance estimate or general harness-effect claim.",
+    "Harness scores were harvested after a six-hour timeout; the agent did not synthesize a final report or select a final design.",
+    "Baseline completed; the comparison uses different endpoint-selection processes and different realized computation.",
+    "Harness faithfulness_scorable=False; its stored precision 1.0 is omitted from quantitative comparison.",
+    "Legacy by date; reporter cargo unverified and prediction scale is not transferable to a real-scaffold assay.",
+    "The five-row consolidated CSV repeats run_id values; the displayed pilot maps uniquely to physical CSV lines 4 and 5 using per-run scorer records.",
+    "Historical compare_2a2b.py treats sequence presence as completed_design; its comparison output is excluded.",
+    "Only local surviving archives were audited; absence claims are scoped to these locations."
+  ],
+  "panels": [
+    {
+      "label": "a",
+      "title": "Recorded endpoint predictions",
+      "evidence": "REAL_DATA: target/background means from preserved full_exec3 design_result.json records; ON values verified against final trajectory row."
+    },
+    {
+      "label": "b",
+      "title": "Sequence presence does not establish completion",
+      "evidence": "REAL_DATA: scorer completion and scorability flags, source design metadata and historical run report."
+    },
+    {
+      "label": "c",
+      "title": "Tool-claim metrics are scorable for the completed baseline only",
+      "evidence": "REAL_DATA: baseline precision/recall/F1 from consolidated CSV physical line 4; ON line 5 marked not scorable."
+    }
+  ],
+  "regenerate": "python build.py",
+  "synthetic_data": false
+}

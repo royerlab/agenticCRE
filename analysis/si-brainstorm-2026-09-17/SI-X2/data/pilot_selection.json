@@ -1,0 +1,30 @@
+[
+  {
+    "arm": "baseline",
+    "csv_source_line": 4,
+    "completed_run": true,
+    "faithfulness_scorable": true,
+    "target_mean": 0.456075519323349,
+    "background_mean": 0.21633325517177582,
+    "sequence_present": true,
+    "specificity": 0.5641078482924553,
+    "precision_strict": 1.0,
+    "recall_strict": 0.3333,
+    "f1_strict": 0.5,
+    "harvested_after_timeout": false
+  },
+  {
+    "arm": "harness",
+    "csv_source_line": 5,
+    "completed_run": false,
+    "faithfulness_scorable": false,
+    "target_mean": 2.4142675,
+    "background_mean": 0.3590547,
+    "sequence_present": true,
+    "specificity": 1.7005673969947956,
+    "precision_strict": 1.0,
+    "recall_strict": 0.0625,
+    "f1_strict": 0.1176,
+    "harvested_after_timeout": true
+  }
+]
