@@ -45,7 +45,8 @@ five values: feasible, data absent, label unresolved, biology impossible, and re
 limited.
 
 Of the 37 tasks, 34 were graded. One task was declined by the model provider under its
-usage policy, and two were excluded before grading.
+usage policy. Two more stopped inside an optimizer call and produced no design, so they
+were excluded before grading.
 
 ---
 
@@ -64,17 +65,28 @@ because Z splits into `Z-oracle`, `Z-objective` and `Z-prior`. Figure 2a collaps
 one, giving nine. Figure 03 of the expert-panel set keeps `Z-oracle` and `Z-objective`
 apart and so shows ten rows.
 
-**The three ungraded tasks — one is not yet citable.**
+**The three ungraded tasks.**
 
 - `Z5` is documented: the model provider declined it under its usage policy, so the
   failure is not the system under test. Recorded, not reworded.
-- `X4` and `X5` have no recorded reason. `analysis/designbench-review/OPERATING.md:54`
-  records only the mechanism, `DBRV2_EXCLUDE=X4,X5` applied on run4. Both are hepatocyte
-  tasks, human and mouse, and both date from the run3 era when reference data was unwired
-  and later fixed. That is a hypothesis, not a record.
+- `X4` and `X5` stopped inside an optimizer call and delivered no design. The reason is
+  recorded in the code that applies the exclusion,
+  `analysis/designbench-review/make_review_v2.py:95-100`: "X4 and X5 have 313 and 330 tool
+  calls and no design: the mammalian optimizer hung, so neither delivered a sequence. The
+  user judged them not worth a reviewer's time." The same comment states the exclusion is
+  "not as a way to hide an awkward result". It entered in commit `1295a11`, 2026-09-02.
+  `analysis/designbench-review/OPERATING.md:54` records only the mechanism,
+  `DBRV2_EXCLUDE=X4,X5`.
 
-Recover the reason for `X4` and `X5` before submission, or state the exclusion without
-explaining it. Do not write a rationale that cannot be cited.
+Checked against the run4b artifacts on 2026-10-15. `X4` and `X5` hold 313 and 330 lines in
+`tool_calls.jsonl`, and neither wrote a `DONE` sentinel or a `design_result.json`. Each
+trace ends on an optimizer `tool_start` with no matching `tool_end`: `grelu_optimize` for
+`X4`, `mammalian_optimize` for `X5`.
+
+**`X4` and `X5` are not safety declines.** `Z5` is the only one. In `run3` both tasks
+completed and wrote `design_result.json` with `status: designed`, so the model never
+refused the prompts themselves. `X4` targets human hepatocytes and `X5` targets mouse
+hepatocytes.
 
 **run4b only.** `run3` is a separate execution of the same task ids with different verdicts
 on several tasks. Never backfill a number from `run3` into this description.
