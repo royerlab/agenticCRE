@@ -152,6 +152,56 @@ jobs:
             "agenticcre[grelu] @ ${WHEEL_URI}" \
             2>&1 | tee "$RUNNER_TEMP/installation-artifacts/scientific-runtime-install.log"
 
+      - name: Import Census and gReLU runtimes without model access
+        timeout-minutes: 8
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$RUNTIME_PYTHON" -I - <<'PY' \
+            2>&1 | tee "$RUNNER_TEMP/installation-artifacts/runtime-import.log"
+          import importlib.metadata
+          import importlib.util
+          import json
+          from pathlib import Path
+          import os
+
+          from cellxgene_census import open_soma
+          from grelu.lightning import LightningModel
+
+          def package_info(distribution, module_name):
+              spec = importlib.util.find_spec(module_name)
+              if spec is None or spec.origin is None:
+                  raise SystemExit(f"Could not resolve import origin for {module_name}")
+              return {
+                  "distribution": distribution,
+                  "version": importlib.metadata.version(distribution),
+                  "module_origin": str(Path(spec.origin).resolve()),
+              }
+
+          if not callable(open_soma):
+              raise SystemExit("cellxgene_census.open_soma is not callable")
+          if LightningModel is None:
+              raise SystemExit("grelu.lightning.LightningModel did not import")
+
+          report = {
+              "scope": "runtime_import",
+              "imports": [
+                  package_info("cellxgene-census", "cellxgene_census"),
+                  package_info("grelu", "grelu"),
+              ],
+              "imported_symbols": [
+                  "cellxgene_census.open_soma",
+                  "grelu.lightning.LightningModel",
+              ],
+              "census_query_performed": False,
+              "model_constructed": False,
+              "weights_loaded": False,
+          }
+          report_path = Path(os.environ["RUNNER_TEMP"]) / "installation-artifacts/runtime-import.json"
+          report_path.write_text(json.dumps(report, indent=2) + "\n")
+          print(json.dumps(report, indent=2))
+          PY
+
       - name: Check and record optional-runtime environment
         if: always() && env.RUNTIME_PYTHON != ''
         shell: bash
