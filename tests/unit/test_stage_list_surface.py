@@ -50,6 +50,8 @@ from datetime import datetime
 import numpy as np
 import pytest
 
+import importlib
+
 from agenticcre.mcp import optimization_server as opt_server
 from agenticcre.sdk.tools import decima_tools
 
@@ -110,9 +112,19 @@ def _unpadded_stage(info) -> str:
 
 
 def _server_stage_props():
-    """{tool name: the tool's `timepoint` property} for every MCP tool here."""
+    """{tool name: the tool's `timepoint` property} for every MCP tool here.
+
+    Reloads the server module first. The ``@tool`` decorators bake the
+    configured checkpoint's stage default and vocabulary into each schema AT
+    IMPORT, and this module is imported at line 53, before
+    ``_declare_daniocell_checkpoint`` pins the checkpoint. Reading the schema
+    without a reload compares this file's DanioCell expectations against
+    whichever checkpoint the machine happened to have: green on a DanioCell
+    box, red on a Zebrahub one, and red in CI where none is configured.
+    """
+    module = importlib.reload(opt_server)
     out = {}
-    for obj in vars(opt_server).values():
+    for obj in vars(module).values():
         if type(obj).__name__ != "SdkMcpTool":
             continue
         prop = obj.input_schema.get("properties", {}).get("timepoint")
@@ -487,6 +499,21 @@ def test_real_resolve_targets_keys_one_group_per_celltype_and_stage():
     # The four heart heads are the background, and no target leaks into it.
     assert len(res["background_indices"]) == 4
     assert not set(res["target_indices"]) & set(res["background_indices"])
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _rebake_server_schemas_on_exit():
+    """Leave the server module baked under the AMBIENT checkpoint, not ours.
+
+    ``_server_stage_props`` reloads it under this module's DanioCell pin, which
+    would otherwise hand DanioCell schemas to every later test file in the
+    session. That is the same import-time staleness this file was the victim
+    of, so it is closed at both ends. Module scope runs after the
+    function-scoped ``monkeypatch`` has restored the environment, so the reload
+    below bakes whatever the operator really configured.
+    """
+    yield
+    importlib.reload(opt_server)
 
 
 @pytest.fixture(autouse=True)
