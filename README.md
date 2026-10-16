@@ -6,6 +6,14 @@ AgenticCRE designs synthetic regulatory DNA (enhancers and promoters) for a targ
 developmental timepoint. Claude orchestrates the run. It reasons about the biology, selects tools,
 and delegates to role-based specialist sub-agents for design, prediction, and interpretation.
 
+**First-release scope:** DanioDecima and CZ CELLxGENE Census access.
+MPRA-Gosai inference is out of scope. The broader model registry below describes
+available adapters, not release-qualified runtimes. The corrected Danio checkpoint
+and [optimization pilot](docs/reference/danio-optimization-pilot.md) remain pending;
+Census human/mouse access does not provide zebrafish discovery data. See the
+[current release checklist](https://github.com/royerlab/agenticCRE/issues/383) and
+[executed installation evidence](docs/reference/installation-validation.md).
+
 **Read this first.** AgenticCRE's base install does not include the optional gReLU runtime used
 by Borzoi, ATAC-CATlas and MPRA-Gosai (`src/agenticcre/tools/grelu_tools.py:135`). From an
 AgenticCRE checkout, install it with `python -m pip install '.[grelu]'` in an environment with
@@ -28,7 +36,8 @@ agenticcre fetch-data -a mouse_mm10_fasta     # mouse Borzoi, the only mouse ora
 ```
 
 Human Decima runs in its own conda env, which `make env-decima-hf` creates, and reads its own
-hg38 FASTA. The zebrafish checkpoint is lab-internal and this repository cannot distribute it.
+hg38 FASTA. The zebrafish checkpoint acquisition route still requires the correction
+tracked in [#347](https://github.com/royerlab/agenticCRE/issues/347).
 Read [Model weights and access](#model-weights-and-access) before you decide whether this tool
 fits your work.
 
@@ -139,9 +148,9 @@ table follows the loader, because that is what runs.
 | Human | MPRA-Gosai (`mpra-gosai`) | Public | `Genentech/human-mpra-gosai-2024-model` | predict + optimize |
 | Human | HF Decima (`decima`) | Public | `Genentech/decima-model` (`rep0.safetensors`) | predict only |
 | Mouse | Borzoi (`borzoi`) | Public | `Genentech/borzoi-model` (`mouse_rep0.ckpt`) | predict + optimize |
-| Zebrafish | DanioDecima | **Lab-internal** | Not published | predict + greedy ISM |
+| Zebrafish | DanioDecima | **Correction pending** | Zenodo route recorded in manifest; see [#347](https://github.com/royerlab/agenticCRE/issues/347) | predict + greedy ISM; corrected-checkpoint pilot pending |
 
-No checkpoint needs manual staging. gReLU downloads four of them on demand: the two Borzoi
+The optional mammalian loaders acquire their own checkpoints. gReLU downloads four on demand: the two Borzoi
 replicates, ATAC-CATlas and MPRA-Gosai are the four entries of `MODEL_REGISTRY`
 (`src/agenticcre/tools/grelu_tools.py:61`). Decima is the fifth and does not go through gReLU.
 `MammalianDecimaLoader._download_checkpoint` calls `huggingface_hub.hf_hub_download` itself
@@ -154,14 +163,15 @@ Staging reference data is another; see the genome FASTA paragraph below.
 reads prediction-only. `catlas`, `mpra-gosai` and `decima` reject `organism="mouse"`; Borzoi is
 the only mouse oracle.
 
-The zebrafish checkpoint has no public source. `data_manifest.yaml` gives its repository as the
-placeholder `TBD-org/daniodecima` and its fallback as a path under `/hpc/scratch`, so
-`agenticcre fetch-data --list --tier 2` reports it as `legacy-hpc` on a lab machine and resolves
-nothing on a machine that cannot reach that path. Eight further zebrafish artifacts (the Zebrahub
-atlases, the ATAC peaks, the peak-metadata cache and the sequence embeddings) carry
-`source: {type: zenodo, doi: "TBD"}`. Every zebrafish result in this project therefore runs
-through weights and data that a reader outside the lab cannot obtain today.
-`docs/reference/DATA.md` and `docs/reference/decima-checkpoints.md` hold the detail.
+The checked-in `daniodecima_checkpoint` manifest points to a versioned Zenodo record,
+but its notes flag a wrong training checkpoint; the corrected asset is pending the
+owner's work in [#347](https://github.com/royerlab/agenticCRE/issues/347). Verify the
+corrected file, source revision and task metadata before running the
+[Danio pilot](docs/reference/danio-optimization-pilot.md). A prior staged-checkpoint
+smoke does not validate the corrected public download. Additional zebrafish discovery
+assets still have placeholder public sources; [#349](https://github.com/royerlab/agenticCRE/issues/349)
+tracks the minimum public data needed for an end-to-end discovery workflow.
+See [data access](docs/reference/DATA.md) and [checkpoint details](docs/reference/decima-checkpoints.md).
 
 Reference genomes are public, and two of the four mammalian models read one. Borzoi builds a
 524,288 bp genomic context around the element (`BORZOI_CONTEXT_LENGTH`,
