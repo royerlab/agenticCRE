@@ -8,7 +8,7 @@ Each network-heavy process ran alone. The external watchdog stopped a process af
 
 ## Findings
 
-The 64-cell heart probe was a stage-by-stage reproduction of the current `CensusTools.validate_expression` internals, not a call through the SDK wrapper or the core method itself. The selected sample, seed, filter, version, and TileDB config matched the Oct 8 core probe. The profiler requested only `soma_joinid` from `get_obs`; Census also returned the three filter columns (`is_primary_data`, `cell_type`, `tissue_general`). Its output matched the Oct 8 result, and an independent calculation from raw sparse counts confirmed the statistics. Do not compare this staged total directly with the Oct 8 88.392-second wrapper call.
+The 64-cell heart probe was a stage-by-stage reproduction of the current `CensusTools.validate_expression` internals, not a call through the SDK wrapper or the core method itself. The selected sample, seed, filter, version, and TileDB config matched the Oct 8 core probe. The metadata timing receipt contains four returned columns (`soma_joinid`, `is_primary_data`, `cell_type`, `tissue_general`); this phase timing should not be read as a direct production API benchmark. Its output matched the Oct 8 result, and an independent calculation from raw sparse counts confirmed the statistics. Do not compare this staged total directly with the Oct 8 88.392-second wrapper call.
 
 | 64-cell heart/TNNT2 stage | Seconds |
 | --- | ---: |
@@ -31,14 +31,14 @@ The stage profile points to scientific import time and the metadata scan as mean
 
 ## Reproducing the bounded runs
 
-Follow the [validation installation procedure](../../reference/installation-validation.md) with the [Python 3.11 dependency snapshot](../../../requirements/validation/2026-10-08/linux-x86_64-py311-danio.txt). The measured environment versions are pinned here: Python 3.11.13, cellxgene-census 1.18.0, tiledbsoma 2.3.0, NumPy 2.4.6, pandas 2.3.3. Set `CENSUS_PYTHON` to the isolated environment's Python; the path used for this run appears only in `profile_receipts.json`. The watchdog sets thread limits and the worktree source path, and records per-process RSS.
+Follow the [validation installation procedure](../../reference/installation-validation.md) with the [Python 3.11 dependency snapshot](../../../requirements/validation/2026-10-08/linux-x86_64-py311-danio.txt). The measured environment versions are pinned here: Python 3.11.13, cellxgene-census 1.18.0, tiledbsoma 2.3.0, NumPy 2.4.6, pandas 2.3.3. Set `CENSUS_PYTHON` to the isolated environment's Python; the source and dependency identities used for this run are recorded in `profile_receipts.json`. The watchdog sets thread limits and the worktree source path, and records per-process RSS.
 
 From the worktree root, this command reruns the staged 64-cell heart timing and keeps only selected joinids plus the full match count/hash:
 
 ```bash
 export CENSUS_PYTHON=/path/to/isolated/python
 OUT=/path/to/scratch/census-performance
-$CENSUS_PYTHON scripts/census_watchdog.py --timeout 360 --max-rss-gib 6 \
+"$CENSUS_PYTHON" scripts/census_watchdog.py --timeout 360 --max-rss-gib 6 \
   --log "$OUT/heart64.log" -- \
   "$CENSUS_PYTHON" scripts/census_stage_profile.py --cells 64 \
   --case heart64_tnnt2 --target 'cardiac muscle cell' --tissue heart \
@@ -48,7 +48,7 @@ $CENSUS_PYTHON scripts/census_watchdog.py --timeout 360 --max-rss-gib 6 \
 Then run the raw-only capture in its own bounded process, using the selection from that profile:
 
 ```bash
-$CENSUS_PYTHON scripts/census_watchdog.py --timeout 180 --max-rss-gib 6 \
+"$CENSUS_PYTHON" scripts/census_watchdog.py --timeout 180 --max-rss-gib 6 \
   --log "$OUT/heart64_raw.log" -- \
   "$CENSUS_PYTHON" scripts/census_sparse_capture.py --case heart64_tnnt2 \
   --joinids-json "$OUT/heart64_tnnt2_joinids.json" \
@@ -59,17 +59,17 @@ $CENSUS_PYTHON scripts/census_watchdog.py --timeout 180 --max-rss-gib 6 \
 The exact historical 100k core API call is:
 
 ```bash
-$CENSUS_PYTHON scripts/census_watchdog.py --timeout 360 --max-rss-gib 6 \
+"$CENSUS_PYTHON" scripts/census_watchdog.py --timeout 360 --max-rss-gib 6 \
   --log "$OUT/tcell100k.log" -- \
   "$CENSUS_PYTHON" scripts/census_repeat_calls.py --cells 100000 \
   --case tcell100k_3genes --target 'T cell' \
   --genes ENSG00000167286 ENSG00000198851 ENSG00000277734 --repeats 1
 ```
 
-After the correctness helper is present at `scripts/census_sparse_audit.py`, the committed small sample can be recomputed offline without Census access:
+The committed small sample can be recomputed offline with `scripts/census_sparse_audit.py` and NumPy, without Census access. This recomputes the sampled statistics and IDs; the full matching-population ID list is represented only by its recorded count and hash:
 
 ```bash
-python - <<'PY'
+"$CENSUS_PYTHON" - <<'PY'
 import hashlib, json
 from pathlib import Path
 import numpy as np
@@ -78,7 +78,7 @@ root = Path('docs/validation/census-2026-10-16')
 sample = json.loads((root/'heart64_sample.json').read_text())
 genes = json.loads((root/'heart64_genes.json').read_text())
 audit = json.loads((root/'heart64_sparse_audit.json').read_text())
-with np.load(root/'heart64_sparse.npz') as x:
+with np.load(root/'heart64_sparse.npz', allow_pickle=False) as x:
     digest = hashlib.sha256(np.sort(x['obs_joinids']).astype('<i8').tobytes()).hexdigest()
     assert digest == sample['selected_joinids_sha256_little_endian_int64']
     assert digest == audit['provenance']['selected_joinids_sha256']
@@ -92,7 +92,7 @@ PY
 The watchdog and result guards are covered by focused unit tests:
 
 ```bash
-/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/oct08-install-validation/scratch/runtime312/test-venv/bin/python \
-  -m pytest -q tests/unit/test_census_watchdog.py tests/unit/test_census_profile_validation.py
+"$CENSUS_PYTHON" -m pytest -q \
+  tests/unit/test_census_watchdog.py tests/unit/test_census_profile_validation.py
 # 11 passed in 1.46s
 ```
