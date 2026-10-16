@@ -37,6 +37,7 @@ Run:
 import csv
 import importlib.util
 import inspect
+import textwrap
 import math
 import sys
 from pathlib import Path
@@ -249,7 +250,21 @@ def test_the_log_gap_site_inventory_is_what_the_comments_claim():
     # The gReLU trajectory fallback now uses its native-output difference,
     # matching the optimizer (#372); its former logarithmic site was removed.
     # The report claim gate independently recomputes the pinned metric (#338).
-    assert len(sites) == 16
+    # 15, not the 16 pinned before PR #436. That refactor moved the
+    # subtraction into `_log_gap_guarded`, which made EIGHT real sites
+    # invisible to this audit while the quantity at each was unchanged; the
+    # auditor now counts the helper's call sites (see its `visit_Call`), which
+    # recovers them. Do not "fix" a future mismatch by editing this number
+    # until the inventory below has been read site by site.
+    assert len(sites) == 15
+
+    # The count is the weaker half. These two are the invariant: one log base
+    # everywhere, and the same epsilon on both sides of every subtraction. A
+    # site that logs in another base, or regularises the target differently
+    # from the background, is a second quantity wearing this name.
+    assert {site["log_base"] for site in sites} == {"ln"}
+    for site in sites:
+        assert site["target_epsilon"] == site["background_epsilon"], site
 
     forms = {}
     for site in sites:
@@ -284,9 +299,11 @@ def test_the_log_gap_site_inventory_is_what_the_comments_claim():
         "src/agenticcre/sdk/tools/pareto_tools.py": {
             ("ln", "ratio_epsilon", "ratio_epsilon")
         },
+        # Both forms are `_log_gap_guarded` call sites: six add the epsilon in
+        # the call, one receives arguments that already carry it.
         "src/agenticcre/tools/zebrafish_decima_tools.py": {
             ("ln", "ratio_epsilon", "ratio_epsilon"),
-            ("ln", "eps", "eps"),
+            ("ln", "(none in this call)", "(none in this call)"),
         },
     }
 
@@ -631,10 +648,12 @@ def test_the_optimizer_scoring_expressions_are_pinned_verbatim():
     source = (
         REPO_ROOT / "src/agenticcre/tools/zebrafish_decima_tools.py"
     ).read_text()
-    expected = (
-        "np.log(target_mean + ratio_epsilon) "
-        "- np.log(background_mean + ratio_epsilon)"
-    )
+    # PR #436 replaced the inlined `np.log(T + e) - np.log(B + e)` with a call
+    # to `_log_gap_guarded`, which refuses a non-positive argument instead of
+    # letting np.log manufacture a nan that then reads as a measurement. The
+    # arguments below are what makes the quantity identical to the inlined
+    # form: the same epsilon, added to both sides, before the log.
+    expected = ["target_mean + ratio_epsilon", "background_mean + ratio_epsilon"]
 
     found = {}
     for func in ast.walk(ast.parse(source)):
@@ -643,19 +662,37 @@ def test_the_optimizer_scoring_expressions_are_pinned_verbatim():
         if func.name not in ("optimize_sequence", "_compute_objective"):
             continue
         for node in ast.walk(func):
-            if not isinstance(node, ast.Assign) or len(node.targets) != 1:
+            if not isinstance(node, ast.Call):
                 continue
-            target = node.targets[0]
-            if not (isinstance(target, ast.Name) and target.id == "score"):
-                continue
-            value = ast.unparse(node.value)
-            if "log(" in value:
-                found.setdefault(func.name, []).append(value)
+            callee = node.func
+            name = (
+                callee.id if isinstance(callee, ast.Name)
+                else getattr(callee, "attr", None)
+            )
+            if name == "_log_gap_guarded":
+                found.setdefault(func.name, []).append(
+                    [ast.unparse(arg) for arg in node.args]
+                )
 
+    # Every call site passes the SAME pair, so the epsilon lands on both sides
+    # and the quantity is the one `expected` spells out.
     assert found == {
-        "optimize_sequence": [expected],
+        "optimize_sequence": [expected, expected, expected],
         "_compute_objective": [expected],
     }
+
+    # The subtraction itself now lives in one helper rather than being inlined
+    # at each site. Pin it there too, or this test would pass while the helper
+    # quietly computed something else.
+    helper = next(
+        node for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.FunctionDef) and node.name == "_log_gap_guarded"
+    )
+    returned = [
+        ast.unparse(node.value) for node in ast.walk(helper)
+        if isinstance(node, ast.Return) and node.value is not None
+    ]
+    assert any("t_log - b_log" in form for form in returned), returned
 
 
 def test_decima_optimize_does_not_override_the_optimizer_epsilon():
@@ -665,10 +702,33 @@ def test_decima_optimize_does_not_override_the_optimizer_epsilon():
     optimizer echoed nothing, which is only honest while ``decima_optimize``
     passes no ``ratio_epsilon`` of its own.
     """
+    import ast
+
     from agenticcre.sdk.tools import decima_tools
 
     source = inspect.getsource(decima_tools.decima_optimize)
-    assert "ratio_epsilon" not in source
+
+    # `decima_optimize` now takes and forwards a ratio_epsilon (PR #436), so
+    # "the word does not appear" is no longer the invariant. The invariant is
+    # that it INVENTS no epsilon: its default defers to
+    # `default_ratio_epsilon()`, which reads the optimizer's own signature, so
+    # the value forwarded is the one the optimizer would have used anyway.
+    assert "default_ratio_epsilon()" in source, (
+        "decima_optimize no longer defers to the optimizer's own default"
+    )
+    for node in ast.walk(ast.parse(textwrap.dedent(source))):
+        if isinstance(node, ast.Assign) and len(node.targets) == 1:
+            target = node.targets[0]
+            if isinstance(target, ast.Name) and target.id == "ratio_epsilon":
+                assert not isinstance(node.value, ast.Constant), (
+                    f"decima_optimize hardcodes an epsilon: "
+                    f"{ast.unparse(node)}"
+                )
+
+    # The fallback in `_resolved_objective_epsilon` reports LOG_GAP_EPSILON
+    # when the optimizer echoed nothing. That is only honest while the two
+    # agree.
+    assert decima_tools.default_ratio_epsilon() == decima_tools.LOG_GAP_EPSILON
 
 
 @pytest.mark.parametrize("arm,t,b,published", PUBLISHED_ARMS)
@@ -925,3 +985,16 @@ def test_the_retired_clamp_saturates_rather_than_diverging():
     assert canonical_log_gap(1.0, 0.0) == pytest.approx(
         2.3978952727983702, abs=1e-12
     )
+
+
+@pytest.fixture(autouse=True)
+def _pin_zebrahub_checkpoint(monkeypatch):
+    """Pin the CONFIGURED checkpoint so a stage default exists at all.
+
+    One test here calls a stage-taking tool. Without a checkpoint,
+    `default_stage()` returns None and the call raises
+    StageCheckpointUndeterminedError, which is the PR #436 guard working
+    correctly. CI configures no checkpoint. The log-gap quantity this file
+    pins does not depend on which checkpoint is chosen.
+    """
+    monkeypatch.setenv("AGENTICCRE_ZEBRAFISH_CHECKPOINT", "zebrahub")

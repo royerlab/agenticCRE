@@ -64,6 +64,22 @@ def _log_base(node: ast.AST) -> Optional[str]:
     return LOG_FUNCS.get((func.value.id, func.attr))
 
 
+def _epsilon_of_argument(arg: ast.AST) -> str:
+    """Describe the regulariser already applied to one log argument.
+
+    Split out of ``_epsilon_of`` so a site whose epsilon is added by the CALLER
+    — ``_log_gap_guarded(T + e, B + e)`` — is read by the same rule as one
+    added inside the log call. Two rules here would be two definitions of
+    "which epsilon", which is the drift this audit exists to catch.
+    """
+    if isinstance(arg, ast.BinOp) and isinstance(arg.op, ast.Add):
+        return ast.unparse(arg.right)
+    if isinstance(arg, ast.Call) and isinstance(arg.func, ast.Name) and arg.func.id == "max":
+        inner = ast.unparse(arg)
+        return f"clamped: {inner}"
+    return "(none in this call)"
+
+
 def _epsilon_of(call: ast.Call) -> str:
     """Describe the regulariser inside one log call.
 
@@ -73,13 +89,7 @@ def _epsilon_of(call: ast.Call) -> str:
     """
     if not call.args:
         return "(no argument)"
-    arg = call.args[0]
-    if isinstance(arg, ast.BinOp) and isinstance(arg.op, ast.Add):
-        return ast.unparse(arg.right)
-    if isinstance(arg, ast.Call) and isinstance(arg.func, ast.Name) and arg.func.id == "max":
-        inner = ast.unparse(arg)
-        return f"clamped: {inner}"
-    return "(none in this call)"
+    return _epsilon_of_argument(call.args[0])
 
 
 def _unwrap(node: ast.AST) -> ast.AST:
@@ -115,6 +125,39 @@ class _Collector(ast.NodeVisitor):
                         "source": ast.unparse(node),
                     }
                 )
+        self.generic_visit(node)
+
+    def visit_Call(self, node: ast.Call) -> None:
+        """Count `_log_gap_guarded(T + e, B + e)` as a log-gap site.
+
+        PR #436 moved the subtraction out of each call site and into that one
+        helper, which guards a non-positive argument instead of letting np.log
+        manufacture a nan. The quantity did not change, but the call sites
+        stopped looking like `log(T + e) - log(B + e)` and this audit silently
+        lost them: the inventory fell from 16 sites to 8 while every remaining
+        site was somewhere else entirely. A log-gap site is wherever the
+        quantity is COMPUTED, not wherever a subtraction is written, so the
+        helper's call sites belong here. The helper reaches np.log through
+        `_log_guarded`, hence "ln". Its own internal `t_log - b_log` has Name
+        operands, so `visit_BinOp` does not match it and nothing is counted
+        twice.
+        """
+        callee = node.func
+        name = (
+            callee.id if isinstance(callee, ast.Name)
+            else getattr(callee, "attr", None)
+        )
+        if name == "_log_gap_guarded" and len(node.args) == 2:
+            self.sites.append(
+                {
+                    "file": self.path,
+                    "line": node.lineno,
+                    "log_base": "ln",
+                    "target_epsilon": _epsilon_of_argument(_unwrap(node.args[0])),
+                    "background_epsilon": _epsilon_of_argument(_unwrap(node.args[1])),
+                    "source": ast.unparse(node),
+                }
+            )
         self.generic_visit(node)
 
 
