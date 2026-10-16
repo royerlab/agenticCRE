@@ -120,7 +120,25 @@ async def test_model_backend_dispatch_success_and_operational_failure_stdio(serv
                     "optimize_sequence": {"target_celltype": "myotome", "objective_mode": "target_only"},
                     "mammalian_optimize": {"target_celltype": "HepG2", "model": "catlas", "objective": "fold_change", "seed": 11, "organism": "human"},
                 }.get(name, args)
-                assert success["received"] == expected_received, (name, success)
+                # Several optimizer tools RESOLVE the checkpoint-aware stage
+                # default and forward it, so the fixture sees a `timepoint` the
+                # caller never passed. Tolerate exactly that: a `timepoint`
+                # equal to the default this tool's own schema advertises, and
+                # only when the case did not pass one. Any other invented
+                # argument, and any stage that is not the advertised default,
+                # still fails the equality check below. Written against the
+                # live schema rather than a stage literal because the default
+                # is Zebrahub's '16hpf' here, DanioCell's ' 14-21' elsewhere,
+                # and ABSENT in CI where no checkpoint is configured.
+                received = dict(success["received"])
+                stage_default = schema["properties"].get("timepoint", {}).get("default")
+                if (
+                    "timepoint" not in expected_received
+                    and stage_default is not None
+                    and received.get("timepoint") == stage_default
+                ):
+                    received.pop("timepoint")
+                assert received == expected_received, (name, success)
                 for key, value in forwarded.items():
                     assert success["received"][key] == value, (name, key, success)
                 if boundary in {"decima_predict", "grelu_predict", "mammalian_predict"}:
@@ -233,3 +251,18 @@ async def test_model_dispatcher_branches_and_zero_required_tools_stdio():
             failed = await call(session, "mammalian_list_celltypes", {"contains": ERROR}, error=True)
             assert "fixture backend failure" in failed["error"]
     await asyncio.wait_for(check(), timeout=90)
+
+
+@pytest.fixture(autouse=True)
+def _pin_zebrahub_checkpoint(monkeypatch):
+    """Pin the CONFIGURED checkpoint so a stage default exists at all.
+
+    These tests need A checkpoint, not a particular one. Without one,
+    `default_stage()` returns None and every call below raises
+    StageCheckpointUndeterminedError, which is the PR #436 guard working
+    correctly on a request that never said which checkpoint it meant. CI
+    configures no checkpoint, so this file passed only on a machine that
+    happened to have one. Zebrahub is the vocabulary this file's stage
+    literals are written in.
+    """
+    monkeypatch.setenv("AGENTICCRE_ZEBRAFISH_CHECKPOINT", "zebrahub")
