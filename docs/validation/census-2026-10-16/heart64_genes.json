@@ -1,0 +1,1 @@
+{"tool_genes": [{"feature_id": "ENSG00000118194", "feature_name": "TNNT2", "mean": 20.68750000000001, "variance": 3995.5833333333335}], "var_metadata": [{"feature_id": "ENSG00000118194", "feature_name": "TNNT2", "soma_joinid": 13812}], "sparse_columns": {"obs": "soma_dim_0", "var": "soma_dim_1", "data": "soma_data"}, "dimensions_are": "global SOMA join IDs"}
