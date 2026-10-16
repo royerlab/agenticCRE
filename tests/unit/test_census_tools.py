@@ -821,8 +821,6 @@ def test_expression_rejects_invalid_sampling(max_cells, seed):
         CensusTools().validate_expression(['ENSG1'], 'T cell', max_cells=max_cells, seed=seed)
 
 
-
-
 def test_expression_multi_cell_sparse_stats_include_zeros_and_join_by_feature_id():
     """Check zero, rare, and singleton expression against direct population math."""
     from agenticcre.tools.census_tools import CensusTools
