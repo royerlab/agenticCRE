@@ -1,0 +1,23 @@
+{
+  "goal": "Run a bounded software acceptance pilot: design a 200 bp zebrafish enhancer for notochord at 16hpf using DanioDecima, the pIGLET14a scaffold, one random starting sequence with recorded seed 42, and at most one ISM iteration. First verify that this exact target and stage exist in the configured checkpoint; fail explicitly if they do not. Use direct execution. Record the initial and final DNA, actual checkpoint/source/reference identities, resolved task indices, objective definition, requested and executed budgets, and model-derived scores. Complete all three role reports and export the selected sequence to FASTA. This is an optimization-only pilot: do not claim atlas/ATAC discovery or biological validation, and do not use MPRA-Gosai.",
+  "organism": "zebrafish",
+  "llm_model": "REPLACE_WITH_CONFIGURED_LLM_MODEL",
+  "target_celltype": "notochord",
+  "timepoint": "16hpf",
+  "required_score_keys": ["specificity"],
+  "expected_dna_length": 200,
+  "max_turns": 12,
+  "timeout_seconds": 1800,
+  "optimizer": "ism",
+  "full_role_workflow": true,
+  "assets": [
+    {
+      "path": "REPLACE_WITH_CORRECTED_CHECKPOINT_PATH",
+      "sha256": "REPLACE_WITH_OWNER_CONFIRMED_CHECKPOINT_SHA256"
+    },
+    {
+      "path": "REPLACE_WITH_MATCHING_REFERENCE_FASTA_PATH",
+      "sha256": "REPLACE_WITH_VERIFIED_REFERENCE_SHA256"
+    }
+  ]
+}
