@@ -25,7 +25,7 @@ selection to pip. This is a versioned entry point, **not a complete environment
 lock**. Install the appropriate PyTorch CPU/CUDA build for your hardware before
 resolving the extra if you need to constrain that selection.
 
-The optional runtime serves Borzoi, human ATAC-CATlas, and human MPRA-Gosai wrappers.
+The optional runtime serves Borzoi, human ATAC-CATlas, and human MPRA-Gosai wrappers. Model support here does not define first-release validation scope.
 The human Decima loader uses a separate implementation; see
 `scripts/envs/create_grelu_decima_hf.sh`. These packages do not supply the custom
 zebrafish DanioDecima implementation.
@@ -39,9 +39,9 @@ MCP stdio. Native Apple Silicon/macOS Python 3.11 and Ubuntu Python 3.12 base
 installations passed on 2026-10-08, alongside an independent Linux Python 3.11
 installation. These are native environments; a Linux host was not presented as
 an emulated Mac. The [executed evidence matrix](../validation/installation-2026-10-08/README.md)
-records each scope separately. Both native platforms and an independent Linux
-Python 3.12 environment also passed real MPRA-Gosai CPU inference with pinned
-primary and auxiliary weights in an offline model cache.
+records the historical checks separately. MPRA-Gosai CPU inference was tested
+on those dates, but MPRA-Gosai is out of scope for the active first-release
+validation and is not run by the current native workflow.
 
 For the optional runtime, use the validation constraints and per-environment
 resolved dependencies linked from that procedure. The exercised bootstrap pins
@@ -50,12 +50,14 @@ build first, then resolve the extra against PyPI with those constraints. A
 PyTorch-only index can contain stale copies of other packages; mixing it into the
 optional-extra resolution changed dependency selection in our tests.
 
-A clean Linux CPU DanioDecima run loaded verified pretrained weights and produced
-304 finite predictions, stable repeated outputs, and different outputs after an
-input change. That test uses deterministic synthetic DNA to check software
-execution. It does not establish biological accuracy, reference-genome retrieval,
-or a complete discovery workflow. The checkpoint was staged separately; public
-checkpoint publication is tracked independently.
+The first-release scientific validation scope is DanioDecima plus CZ CELLxGENE
+Census discovery. Census public discovery checks do not acquire model weights. A
+historical clean Linux CPU DanioDecima run loaded a separately staged checkpoint
+and produced 304 finite predictions, stable repeats, and changed outputs for a
+synthetic input change. The native Danio checkpoint/inference test is pending;
+base installation checks do not establish Danio checkpoint loading, inference,
+or Census network access. The historical staged-checkpoint run does not verify
+the current public checkpoint route.
 
 CPU is an inference device option; large Borzoi windows can be slow or memory
 intensive. CUDA needs a compatible PyTorch build, driver, and GPU memory. Windows,

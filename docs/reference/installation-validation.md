@@ -9,16 +9,19 @@ runtime; runner labels alone are not accepted as platform evidence. Both jobs
 have a 30-minute timeout, read-only repository permissions, and no secrets.
 
 [The executed matrix and raw receipts](../validation/installation-2026-10-08/README.md)
-record the successful native [workflow run](https://github.com/royerlab/agenticCRE/actions/runs/37831005421)
-and two independent Linux runtime environments. All model runs used real
-pretrained weights and deterministic synthetic DNA inputs.
+record historical evidence from the 2026-10-08 run and independent Linux
+runtime environments. The active first-release scope is DanioDecima and CZ
+CELLxGENE Census; MPRA-Gosai is out of scope. Current native workflow checks
+base installation and public runtime dependency health only. Native Danio
+checkpoint loading and inference remain pending. A base install does not verify
+Danio checkpoint access or Census network access.
 
-| Platform | Python | Base wheel and MCP smoke | Pretrained CPU inference |
-| --- | --- | --- | --- |
-| Ubuntu 24.04 x86-64 | 3.12.15 | Passed | MPRA-Gosai passed |
-| macOS 15 arm64, Apple Silicon | 3.11.9 | Passed | MPRA-Gosai passed |
-| Independent Linux x86-64 environment | 3.12.12 | Runtime installed independently | MPRA-Gosai passed |
-| Independent Linux x86-64 environment | 3.11.13 | Runtime installed independently | DanioDecima passed, 304 heads |
+| Historical environment (2026-10-08) | Evidence recorded then |
+| --- | --- |
+| Native Ubuntu 24.04 x86-64, Python 3.12.15 | Base wheel/MCP smoke; MPRA-Gosai CPU inference |
+| Native macOS 15 arm64, Python 3.11.9 | Base wheel/MCP smoke; MPRA-Gosai CPU inference |
+| Independent Linux x86-64, Python 3.12.12 | Runtime installation; MPRA-Gosai CPU inference |
+| Independent Linux x86-64, Python 3.11.13 | Runtime installation; DanioDecima CPU inference, 304 heads |
 
 GitHub documents standard macOS arm64 runners for private repositories. These
 jobs use `macos-15` and `ubuntu-24.04`, not larger runners. For a private repo,
@@ -30,9 +33,9 @@ of both lanes costs at most $2.04 at current rates before included minutes
 [hosted runner reference](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
 and [runner pricing](https://docs.github.com/en/billing/reference/actions-runner-pricing).
 
-## Qualified runtime matrix
+## Historical runtime evidence
 
-Qualification applies to the combinations and dependency snapshots above.
+The historical checks apply only to the combinations and dependency snapshots listed here.
 gReLU is pinned to 1.1.0 and PyTorch to 2.6.0 (the `+cpu` build on Linux).
 DanioDecima uses public source commit
 `4fdf4eee7a86eab14abe040b6e6263fe906af76e` and the separately staged epoch-5
@@ -41,10 +44,11 @@ DanioDecima uses public source commit
 version snapshots, not cryptographic wheel locks. Use the matching platform
 and Python version; do not mix the Mac and Linux snapshots.
 
-These software smokes do not qualify Borzoi, CATlas, human Decima, other model
-versions, CUDA, or MPS inference. The Mac runner reports MPS availability, but
-MPRA-Gosai inference explicitly selects CPU. A successful Linux DanioDecima
-report applies only to its recorded staged weights and dependency versions.
+These historical software smokes do not qualify Borzoi, CATlas, human Decima,
+other model versions, CUDA, or MPS inference. MPRA-Gosai remains outside the
+active release scope. A successful Linux DanioDecima report applies only to its
+recorded staged weights and dependency versions; it does not satisfy the pending
+native Danio checkpoint/inference check.
 
 ## Reproduce on an Apple Silicon Mac
 
@@ -119,10 +123,13 @@ reported CPU environment. It does not establish runtime portability across
 platforms or genome retrieval, biological correctness, or an MPS inference
 route. The executed Linux report is linked in the recorded validation evidence.
 
-## Native CPU MPRA-Gosai inference
+## Historical MPRA-Gosai procedure (out of active scope)
 
-Both native jobs run an opt-in pretrained software smoke after the base wheel
-acceptance step. Each retains that step's fresh virtual environment,
+The following subsection documents a historical check only. The active workflow
+does not install MPRA weights or run MPRA inference.
+
+The 2026-10-08 native jobs ran an opt-in pretrained software smoke after the
+base wheel acceptance step. Each retains that step's fresh virtual environment,
 installs the locally built `agenticcre[grelu]` wheel with dependencies resolved
 only from PyPI, and records both `pip check` and the full resolved package
 freeze. The small
@@ -153,10 +160,11 @@ model caches, or the retained environment.
 
 This is a software smoke for one model on two native platforms. It does not
 assess scientific correctness or biological performance, and the Mac's
-available MPS backend is not used by this CPU inference. The model download
-and forward pass are bounded by step and job timeouts. Both native platforms completed this check successfully in the recorded run.
+available MPS backend is not used by this CPU inference. The model download and forward pass were bounded by step and job timeouts. Both
+native platforms completed this historical check successfully in the recorded
+run.
 
-## Replay the pinned public model locally
+## Historical MPRA-Gosai replay instructions (out of active scope)
 
 In a new Python 3.11 (Mac) or 3.12 (Linux) virtual environment, install the
 appropriate PyTorch build first. On Linux use the official CPU index; on the
