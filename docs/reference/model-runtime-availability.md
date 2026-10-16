@@ -50,8 +50,9 @@ build first, then resolve the extra against PyPI with those constraints. A
 PyTorch-only index can contain stale copies of other packages; mixing it into the
 optional-extra resolution changed dependency selection in our tests.
 
-The first-release scientific validation scope is DanioDecima plus CZ CELLxGENE
-Census discovery. Census public discovery checks do not acquire model weights. A
+The first-release validation scope is DanioDecima plus CZ CELLxGENE Census
+human/mouse access. Census does not supply the zebrafish discovery inputs below.
+Census access checks do not acquire model weights. A
 historical clean Linux CPU DanioDecima run loaded a separately staged checkpoint
 and produced 304 finite predictions, stable repeats, and changed outputs for a
 synthetic input change. The native Danio checkpoint/inference test is pending;

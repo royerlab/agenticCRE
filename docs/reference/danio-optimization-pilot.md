@@ -19,15 +19,21 @@ zebrafish seed source.
    independently confirmed SHA256. Verify the downloaded bytes and configure
    the actual production checkpoint selector to use that file. The runtime's
    selected path/hash must agree with the declared asset; hashing a file alone
-   does not prove the model loaded it.
+   does not prove the model loaded it. The case asset is the checkpoint **file**;
+   `DECIMA_CHECKPOINT_DIR` must instead point to its containing directory tree.
+   The production selector chooses the first sorted `**/*epoch*.ckpt` match.
+   Use a dedicated tree containing only the intended matching checkpoint and
+   verify the selected path; do not point the directory variable at a file.
 2. Record the compatible Danio source commit and dependency snapshot. Inspect
    the corrected checkpoint's actual task metadata. Confirm literal notochord
    and 16hpf resolution, including off-target indices. Do not reuse the old
    304-head expectation or silently substitute a stage if the new checkpoint
    differs. Select a new, explicitly recorded case if that target is absent.
 3. Stage and hash the compatible GRCz11 reference FASTA and its index, then
-   verify the pIGLET14a genomic window and scaffold. Set `DECIMA_SRC_DIR`,
-   `DECIMA_CHECKPOINT_DIR`, and `AGENTICCRE_GRCZ11_FASTA` to the intended assets.
+   verify the pIGLET14a genomic window and scaffold. Declare both FASTA and
+   `.fai` as hashed case assets. Set `DECIMA_SRC_DIR` to the compatible source
+   directory, `DECIMA_CHECKPOINT_DIR` to the dedicated checkpoint tree described
+   above, and `AGENTICCRE_GRCZ11_FASTA` to the FASTA file.
    Record the selected device and available resources. One ISM iteration still
    evaluates many variants; successful CPU inference does not establish that
    CPU optimization will finish within the time limit.

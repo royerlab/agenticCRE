@@ -4,7 +4,9 @@
   "llm_model": "REPLACE_WITH_CONFIGURED_LLM_MODEL",
   "target_celltype": "notochord",
   "timepoint": "16hpf",
-  "required_score_keys": ["specificity"],
+  "required_score_keys": [
+    "specificity"
+  ],
   "expected_dna_length": 200,
   "max_turns": 12,
   "timeout_seconds": 1800,
@@ -18,6 +20,10 @@
     {
       "path": "REPLACE_WITH_MATCHING_REFERENCE_FASTA_PATH",
       "sha256": "REPLACE_WITH_VERIFIED_REFERENCE_SHA256"
+    },
+    {
+      "path": "REPLACE_WITH_REFERENCE_FASTA_INDEX_PATH",
+      "sha256": "REPLACE_WITH_VERIFIED_REFERENCE_INDEX_SHA256"
     }
   ]
 }
