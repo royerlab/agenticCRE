@@ -12,8 +12,11 @@ have a 30-minute timeout, read-only repository permissions, and no secrets.
 record historical evidence from the 2026-10-08 run and independent Linux
 runtime environments. The active first-release scope is DanioDecima and CZ
 CELLxGENE Census; MPRA-Gosai is out of scope. Current native workflow checks
-base installation and public runtime dependency health only. Native Danio
-checkpoint loading and inference remain pending. A base install does not verify
+base installation, public runtime dependency health, and imports of
+`cellxgene_census.open_soma` and `grelu.lightning.LightningModel`. The separate
+`runtime-import.json` receipt records package versions and import origins;
+these imports do not query Census or load weights. Native Danio checkpoint
+loading and inference remain pending. A base install does not verify
 Danio checkpoint access or Census network access.
 
 | Historical environment (2026-10-08) | Evidence recorded then |
