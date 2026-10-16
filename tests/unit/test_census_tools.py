@@ -821,6 +821,73 @@ def test_expression_rejects_invalid_sampling(max_cells, seed):
         CensusTools().validate_expression(['ENSG1'], 'T cell', max_cells=max_cells, seed=seed)
 
 
+
+
+def test_expression_multi_cell_sparse_stats_include_zeros_and_join_by_feature_id():
+    """Check zero, rare, and singleton expression against direct population math."""
+    from agenticcre.tools.census_tools import CensusTools
+    from scripts.census_sparse_audit import (
+        aggregate_sparse_stats, compare_gene_stats, validate_sample_selection,
+    )
+
+    # Four cells; ENSG_RARE and ENSG_SINGLE have one nonzero cell, while
+    # ENSG_ZERO is absent from the sparse data entirely. Var order differs
+    # from feature-ID request order to catch positional joins.
+    var_joinids = [30, 10, 40, 20]
+    obs_joinids = [101, 102, 103, 104]
+    row_coords = [101, 102, 103, 104, 101, 103]
+    col_joinids = [10, 10, 10, 10, 20, 40]
+    values = [2.0, 0.0, 0.0, 0.0, 4.0, 8.0]
+    reference = aggregate_sparse_stats(
+        obs_joinids, var_joinids, row_coords, col_joinids, values,
+    )
+    assert reference == {
+        30: (0.0, 0.0),
+        10: (0.5, 1.0),
+        40: (2.0, 16.0),
+        20: (1.0, 4.0),
+    }
+
+    # Census experimental output is indexed by soma_joinid. Return rows in a
+    # different order to make the wrapper's metadata join observable.
+    mv_order = [20, 40, 10, 30]
+    mv = pd.DataFrame(
+        {
+            "mean": [reference[j][0] for j in mv_order],
+            "variance": [reference[j][1] for j in mv_order],
+        },
+        index=mv_order,
+    )
+    var = pd.DataFrame({
+        "soma_joinid": var_joinids,
+        "feature_id": ["ENSG_ZERO", "ENSG_COMMON", "ENSG_SINGLE", "ENSG_RARE"],
+        "feature_name": ["zero", "common", "single", "rare"],
+    })
+    open_p, mv_p = TestValidateExpressionEdgeCases()._patch_query_yielding(4, 4, mv, var)
+    with open_p, mv_p:
+        result = CensusTools().validate_expression(
+            ["ENSG_COMMON", "ENSG_RARE", "ENSG_SINGLE", "ENSG_ZERO"],
+            "T cell", max_cells=4, seed=17,
+        )
+
+    assert not compare_gene_stats(reference, var.to_dict("records"), result["genes"])
+    digest = validate_sample_selection(
+        [0, 1, 2, 3], [0, 1, 2, 3], [0, 1, 2, 3], 4,
+        recorded_sha256=result["sample_joinids_sha256"],
+    )
+    assert digest == result["sample_joinids_sha256"]
+    by_id = {gene["feature_id"]: gene for gene in result["genes"]}
+    assert result["n_cells"] == 4
+    assert by_id["ENSG_COMMON"]["mean"] == 0.5
+    assert by_id["ENSG_COMMON"]["variance"] == 1.0
+    assert by_id["ENSG_RARE"]["mean"] == 1.0
+    assert by_id["ENSG_RARE"]["variance"] == pytest.approx(4.0)
+    assert by_id["ENSG_SINGLE"]["mean"] == 2.0
+    assert by_id["ENSG_SINGLE"]["variance"] == 16.0
+    assert by_id["ENSG_ZERO"]["mean"] == 0.0
+    assert by_id["ENSG_ZERO"]["variance"] == 0.0
+
+
 def test_expression_sampling_sorted_reproducible_and_joinid_aligned():
     from agenticcre.tools.census_tools import CensusTools
     import numpy as np
@@ -1020,3 +1087,62 @@ def test_browse_and_de_filters_preserve_population_with_native_soma(
                 # them, but neither may include duplicates or another tissue.
                 expected_ids = set(range(6 if entrypoint == 'de_explicit' else 9))
                 assert set(expression.call_args.kwargs['obs_coords']) == expected_ids
+
+
+def test_sparse_audit_rejects_incomplete_or_nonfinite_gene_outputs():
+    from scripts.census_sparse_audit import compare_gene_stats
+
+    expected = {10: (1.0, 2.0)}
+    metadata = [{"soma_joinid": 10, "feature_id": "ENSG1"}]
+    with pytest.raises(ValueError, match="exactly cover"):
+        compare_gene_stats(expected, metadata, [])
+    with pytest.raises(ValueError, match="exactly cover"):
+        compare_gene_stats(
+            {10: (1.0, 2.0), 11: (0.0, 0.0)}, metadata,
+            [{"feature_id": "ENSG1", "mean": 1.0, "variance": 2.0}],
+        )
+    errors = compare_gene_stats(
+        expected, metadata,
+        [{"feature_id": "ENSG1", "mean": float("inf"), "variance": 2.0}],
+    )
+    assert errors and "nonfinite" in errors[0]
+    with pytest.raises(ValueError, match="duplicate feature join ID"):
+        compare_gene_stats(
+            {10: (1.0, 2.0), 11: (0.0, 0.0)},
+            [
+                {"soma_joinid": 10, "feature_id": "ENSG1"},
+                {"soma_joinid": 10, "feature_id": "ENSG2"},
+            ],
+            [
+                {"feature_id": "ENSG1", "mean": 1.0, "variance": 2.0},
+                {"feature_id": "ENSG2", "mean": 0.0, "variance": 0.0},
+            ],
+        )
+
+
+def test_sparse_audit_rejects_bad_ids_coordinates_and_oversized_dense_reference():
+    import numpy as np
+    from scripts.census_sparse_audit import aggregate_sparse_stats
+
+    args = ([1, 2], [10], [1], [10], [3.0])
+    with pytest.raises(ValueError, match="outside query obs"):
+        aggregate_sparse_stats(*args[:2], [99], args[3], args[4])
+    with pytest.raises(ValueError, match="nonfinite"):
+        aggregate_sparse_stats(args[0], args[1], args[2], args[3], [np.nan])
+    with pytest.raises(ValueError, match="dense reference"):
+        aggregate_sparse_stats(*args, max_dense_bytes=1)
+    with pytest.raises(ValueError, match="integer array"):
+        aggregate_sparse_stats([1.5, 2.5], *args[1:])
+    with pytest.raises(ValueError, match="duplicate sparse coordinates"):
+        aggregate_sparse_stats([1, 2], [10], [1, 1], [10, 10], [3.0, 4.0])
+
+
+def test_sparse_audit_requires_exact_sample_count_and_query_membership():
+    from scripts.census_sparse_audit import validate_sample_selection
+
+    with pytest.raises(ValueError, match="selected ID count"):
+        validate_sample_selection([1, 2, 3], [1, 2], [1, 2], 3)
+    with pytest.raises(ValueError, match="query obs IDs"):
+        validate_sample_selection([1, 2], [1, 2], [1, 3], 2)
+    with pytest.raises(ValueError, match="integer array"):
+        validate_sample_selection([1.2, 2.2], [1, 2], [1, 2], 2)
