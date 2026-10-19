@@ -9,16 +9,22 @@ runtime; runner labels alone are not accepted as platform evidence. Both jobs
 have a 30-minute timeout, read-only repository permissions, and no secrets.
 
 [The executed matrix and raw receipts](../validation/installation-2026-10-08/README.md)
-record the successful native [workflow run](https://github.com/royerlab/agenticCRE/actions/runs/37831005421)
-and two independent Linux runtime environments. All model runs used real
-pretrained weights and deterministic synthetic DNA inputs.
+record historical evidence from the 2026-10-08 run and independent Linux
+runtime environments. The active first-release scope is DanioDecima and CZ
+CELLxGENE Census; MPRA-Gosai is out of scope. Current native workflow checks
+base installation, public runtime dependency health, and imports of
+`cellxgene_census.open_soma` and `grelu.lightning.LightningModel`. The separate
+`runtime-import.json` receipt records package versions and import origins;
+these imports do not query Census or load weights. Native Danio checkpoint
+loading and inference remain pending. A base install does not verify
+Danio checkpoint access or Census network access.
 
-| Platform | Python | Base wheel and MCP smoke | Pretrained CPU inference |
-| --- | --- | --- | --- |
-| Ubuntu 24.04 x86-64 | 3.12.15 | Passed | MPRA-Gosai passed |
-| macOS 15 arm64, Apple Silicon | 3.11.9 | Passed | MPRA-Gosai passed |
-| Independent Linux x86-64 environment | 3.12.12 | Runtime installed independently | MPRA-Gosai passed |
-| Independent Linux x86-64 environment | 3.11.13 | Runtime installed independently | DanioDecima passed, 304 heads |
+| Historical environment (2026-10-08) | Evidence recorded then |
+| --- | --- |
+| Native Ubuntu 24.04 x86-64, Python 3.12.15 | Base wheel/MCP smoke; MPRA-Gosai CPU inference |
+| Native macOS 15 arm64, Python 3.11.9 | Base wheel/MCP smoke; MPRA-Gosai CPU inference |
+| Independent Linux x86-64, Python 3.12.12 | Runtime installation; MPRA-Gosai CPU inference |
+| Independent Linux x86-64, Python 3.11.13 | Runtime installation; DanioDecima CPU inference, 304 heads |
 
 GitHub documents standard macOS arm64 runners for private repositories. These
 jobs use `macos-15` and `ubuntu-24.04`, not larger runners. For a private repo,
@@ -30,9 +36,9 @@ of both lanes costs at most $2.04 at current rates before included minutes
 [hosted runner reference](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
 and [runner pricing](https://docs.github.com/en/billing/reference/actions-runner-pricing).
 
-## Qualified runtime matrix
+## Historical runtime evidence
 
-Qualification applies to the combinations and dependency snapshots above.
+The historical checks apply only to the combinations and dependency snapshots listed here.
 gReLU is pinned to 1.1.0 and PyTorch to 2.6.0 (the `+cpu` build on Linux).
 DanioDecima uses public source commit
 `4fdf4eee7a86eab14abe040b6e6263fe906af76e` and the separately staged epoch-5
@@ -41,10 +47,11 @@ DanioDecima uses public source commit
 version snapshots, not cryptographic wheel locks. Use the matching platform
 and Python version; do not mix the Mac and Linux snapshots.
 
-These software smokes do not qualify Borzoi, CATlas, human Decima, other model
-versions, CUDA, or MPS inference. The Mac runner reports MPS availability, but
-MPRA-Gosai inference explicitly selects CPU. A successful Linux DanioDecima
-report applies only to its recorded staged weights and dependency versions.
+These historical software smokes do not qualify Borzoi, CATlas, human Decima,
+other model versions, CUDA, or MPS inference. MPRA-Gosai remains outside the
+active release scope. A successful Linux DanioDecima report applies only to its
+recorded staged weights and dependency versions; it does not satisfy the pending
+native Danio checkpoint/inference check.
 
 ## Reproduce on an Apple Silicon Mac
 
@@ -80,6 +87,12 @@ does not establish MPS inference support. Inference checks should explicitly
 select CPU unless a separate check selects and exercises MPS.
 
 ## Optional pretrained DanioDecima CPU inference
+
+The release checkpoint correction is pending as of 2026-10-16. Execute this
+procedure only after the corrected file/source and expected task metadata have
+been independently verified. The historical epoch-5/304-head receipt below
+does not establish that a newly published checkpoint is compatible. The
+[optimization pilot](danio-optimization-pilot.md) remains gated on that correction.
 
 The opt-in `pretrained_inference` check is a separate evidence scope from the
 base install and runtime import checks. It requires an isolated environment
@@ -119,75 +132,8 @@ reported CPU environment. It does not establish runtime portability across
 platforms or genome retrieval, biological correctness, or an MPS inference
 route. The executed Linux report is linked in the recorded validation evidence.
 
-## Native CPU MPRA-Gosai inference
+## Retired model validation
 
-Both native jobs run an opt-in pretrained software smoke after the base wheel
-acceptance step. Each retains that step's fresh virtual environment,
-installs the locally built `agenticcre[grelu]` wheel with dependencies resolved
-only from PyPI, and records both `pip check` and the full resolved package
-freeze. The small
-[bootstrap constraints](../../requirements/validation/grelu-bootstrap.txt)
-pin PyTorch 2.6.0, gReLU 1.1.0, and enformer-pytorch 0.8.12 for this run;
-the freeze records the rest of the resolver output and is the actual runtime
-provenance.
-
-The workflow downloads the MPRA-Gosai `model.ckpt` from the immutable
-[Hugging Face revision](https://huggingface.co/Genentech/human-mpra-gosai-2024-model/resolve/8c44633863ab457833767dfca08d5db330bf22cc/model.ckpt)
-into a private runner cache outside the uploaded evidence directory. Its
-[provenance record](../../configs/validation/grelu-mpra-gosai.json) pins that
-revision and SHA256. gReLU's public `EnformerPretrainedModel` constructor also
-loads `human_state_dict.h5` before restoring the MPRA-Gosai checkpoint. This
-separate 985 MB file must therefore be staged for offline loading with gReLU
-1.1.0, even though the final predictions use the fine-tuned MPRA checkpoint. The provenance
-record pins its repository revision and LFS SHA256 as well. The workflow checks
-that the runner has sufficient free space, downloads and verifies both files
-into private runner caches outside the uploaded evidence directory, and passes
-the auxiliary file explicitly to the checker. The checker binds both exact
-files in a new private Hugging Face cache before enabling offline model access,
-then runs in an isolated child interpreter with the installed production
-gReLU wrapper. It uses CPU and two threads, checks both digests, repeatability,
-finite values, input sensitivity, and the AgenticCRE prediction summary, and
-saves a JSON report containing the weight hashes. The workflow uploads logs,
-the report, and the full dependency freeze; it does not upload model weights,
-model caches, or the retained environment.
-
-This is a software smoke for one model on two native platforms. It does not
-assess scientific correctness or biological performance, and the Mac's
-available MPS backend is not used by this CPU inference. The model download
-and forward pass are bounded by step and job timeouts. Both native platforms completed this check successfully in the recorded run.
-
-## Replay the pinned public model locally
-
-In a new Python 3.11 (Mac) or 3.12 (Linux) virtual environment, install the
-appropriate PyTorch build first. On Linux use the official CPU index; on the
-Mac use PyPI. Then install the runtime from this checkout with the matching
-snapshot. These commands install a regular package, not an editable checkout:
-
-```bash
-# Linux CPU bootstrap; on Mac use: python -m pip install torch==2.6.0
-python -m pip install torch==2.6.0+cpu --index-url https://download.pytorch.org/whl/cpu
-# For Mac choose macos-py311-mpra.txt instead of ubuntu-py312-mpra.txt.
-python -m pip install --index-url https://pypi.org/simple \
-  -c requirements/validation/2026-10-08/ubuntu-py312-mpra.txt '.[grelu]'
-python -m pip check
-
-VALIDATION_WORK="$(mktemp -d "$PWD/agenticcre-mpra.XXXXXX")"  # choose a disk with room for dependencies and ~1.9 GB of weights
-hf download Genentech/human-mpra-gosai-2024-model model.ckpt \
-  --revision 8c44633863ab457833767dfca08d5db330bf22cc \
-  --local-dir "$VALIDATION_WORK/mpra"
-hf download Genentech/enformer-model human_state_dict.h5 \
-  --revision eaadc28563b1532e3ac3e8fa52bad73f32dac2bf \
-  --local-dir "$VALIDATION_WORK/enformer"
-python -I scripts/check_model_inference.py --model mpra-gosai \
-  --weights "$VALIDATION_WORK/mpra/model.ckpt" \
-  --provenance configs/validation/grelu-mpra-gosai.json \
-  --auxiliary-weight "Genentech/enformer-model/human_state_dict.h5=$VALIDATION_WORK/enformer/human_state_dict.h5" \
-  --cache-dir "$VALIDATION_WORK/offline-cache" \
-  --report "$VALIDATION_WORK/inference.json" --threads 2
-```
-
-The checker hashes both files before loading. It uses a separate interpreter,
-verifies the installed package origin, and permits no Hugging Face download
-during the forward pass. Reuse the downloaded files for later runs, but give
-each invocation a new empty `--cache-dir`. The report distinguishes software
-inference from biological validation.
+MPRA-Gosai inference and its weight acquisition are removed from the active
+release workflow and this reproduction guide. The [October 8 procedure](https://github.com/royerlab/agenticCRE/blob/1a7d387f523e5790d2503e525230744be856472f/docs/reference/installation-validation.md#native-cpu-mpra-gosai-inference)
+and dated raw receipts remain available as historical evidence only.
