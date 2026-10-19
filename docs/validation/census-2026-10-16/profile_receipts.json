@@ -1,0 +1,178 @@
+{
+  "profile_date": "2026-10-16",
+  "base_commit": "18c9fb5275f44a18d1b66bbcc0b77f435e7d4940",
+  "census_source_sha256": "9615624721d6e879689d72d91d0587f678c1928d871fd0569b4f20c0d1fe54b5",
+  "runtime": {
+    "python": "3.11.13",
+    "cellxgene-census": "1.18.0",
+    "tiledbsoma": "2.3.0",
+    "numpy": "2.4.6",
+    "pandas": "2.3.3",
+    "agenticcre": "0.0.0",
+    "threads": 2,
+    "census_version": "2025-11-08",
+    "rss_limit_scope": "one process only (not process tree/cgroup)",
+    "python_executable": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/oct08-install-validation/scratch/root/danio-venv/bin/python"
+  },
+  "cases": {
+    "heart64_staged_mirror": {
+      "entrypoint": "mirrored CensusTools.validate_expression internal stages; NOT an actual SDK/core wrapper call",
+      "parameters": {
+        "target": "cardiac muscle cell",
+        "tissue": "heart",
+        "genes": [
+          "ENSG00000118194"
+        ],
+        "max_cells": 64,
+        "seed": 0
+      },
+      "scientific_import_seconds": 71.8298,
+      "open_soma_seconds": 0.5023,
+      "get_obs_seconds": 7.2703,
+      "n_matching": 496299,
+      "sampling_seconds": 0.101,
+      "axis_query_create_seconds": 0.3413,
+      "query_shape_seconds": 0.9196,
+      "stream_aggregate_seconds": 12.3613,
+      "gene_metadata_seconds": 0.9953,
+      "join_output_seconds": 0.6843,
+      "result": [
+        {
+          "feature_id": "ENSG00000118194",
+          "feature_name": "TNNT2",
+          "mean": 20.68750000000001,
+          "variance": 3995.5833333333335
+        }
+      ],
+      "selected_joinids_sha256": "acb3b823255e131239f9f2bd0e02404c772923ba7cd18d48327b01160c03b298",
+      "watchdog": {
+        "status": "1",
+        "reason": "None",
+        "elapsed_s": 99.851,
+        "max_rss_bytes": 1932111872
+      }
+    },
+    "heart64_raw_only_audit_capture": {
+      "entrypoint": "separate raw-only query after staged aggregation context closed",
+      "raw_stream_seconds": 13.3731,
+      "nnz": 62,
+      "result": [
+        {
+          "feature_id": "ENSG00000118194",
+          "feature_name": "TNNT2",
+          "soma_joinid": 13812,
+          "tool_mean": 20.68750000000001,
+          "independent_mean": 20.6875,
+          "mean_abs_difference": 1.0658141036401503e-14,
+          "mean_rel_difference": 5.151971497958431e-16,
+          "tool_variance_ddof1": 3995.5833333333335,
+          "independent_variance_ddof1": 3995.5833333333335,
+          "variance_abs_difference": 0.0,
+          "variance_rel_difference": 0.0
+        }
+      ],
+      "watchdog": {
+        "status": "0",
+        "reason": "None",
+        "elapsed_s": 37.039,
+        "max_rss_bytes": 1827536896
+      }
+    },
+    "tcell1k_exploratory": {
+      "entrypoint": "CensusTools.validate_expression core API; first call in process, then same-process repeat",
+      "parameters": {
+        "target": "T cell",
+        "tissue": null,
+        "genes": [
+          "ENSG00000167286",
+          "ENSG00000198851",
+          "ENSG00000168685"
+        ],
+        "max_cells": 1000,
+        "seed": 0
+      },
+      "first_call": {
+        "event": "call_finished",
+        "elapsed_s": 171.7895,
+        "case": "tcell1k_3genes_atlas",
+        "condition": "cold",
+        "call_seconds": 171.7499,
+        "error": null,
+        "n_cells": 1000,
+        "n_cells_matching": 1267019,
+        "n_genes_found": 3,
+        "genes": [
+          {
+            "feature_id": "ENSG00000168685",
+            "feature_name": "IL7R",
+            "mean": 4.319000000000003,
+            "variance": 215.32456356356346
+          },
+          {
+            "feature_id": "ENSG00000167286",
+            "feature_name": "CD3D",
+            "mean": 2.6089999999999995,
+            "variance": 22.46258158158154
+          },
+          {
+            "feature_id": "ENSG00000198851",
+            "feature_name": "CD3E",
+            "mean": 2.1830000000000003,
+            "variance": 10.996507507507511
+          }
+        ],
+        "selected_joinids_sha256": "242f280629e647e4941034358b048ee5f9dff6484986b4ba94dcdfb66cde73fd",
+        "sampling_method": "uniform_without_replacement"
+      },
+      "repeat_status": "timed out without result before the process 360-second watchdog bound",
+      "watchdog": {
+        "status": "-15",
+        "reason": "timeout",
+        "elapsed_s": 360.532,
+        "max_rss_bytes": 3485687808
+      }
+    },
+    "tcell100k_historical": {
+      "entrypoint": "CensusTools.validate_expression core API; one call only",
+      "parameters": {
+        "target": "T cell",
+        "tissue": null,
+        "genes": [
+          "ENSG00000167286",
+          "ENSG00000198851",
+          "ENSG00000277734"
+        ],
+        "max_cells": 100000,
+        "seed": 0
+      },
+      "call_started": {
+        "event": "call_started",
+        "elapsed_s": 0.0146,
+        "case": "tcell100k_3genes_historical",
+        "condition": "cold",
+        "parameters": {
+          "gene_ids": [
+            "ENSG00000167286",
+            "ENSG00000198851",
+            "ENSG00000277734"
+          ],
+          "target_celltype": "T cell",
+          "organism": "human",
+          "tissue": null,
+          "max_cells": 100000,
+          "seed": 0,
+          "census_version": "2025-11-08"
+        },
+        "rss_before_bytes": 21864448
+      },
+      "result": "no result before the 360-second watchdog wall-time limit",
+      "watchdog": {
+        "status": "-15",
+        "reason": "timeout",
+        "elapsed_s": 360.389,
+        "max_rss_bytes": 1949954048
+      }
+    }
+  },
+  "scope_note": "The staged 64-cell benchmark is not an SDK/core production call; its output matches the Oct 8 core result and has an independent sparse audit. The 1k and 100k calls are the core CensusTools entry point. First-in-process does not mean cold OS/S3 caches. No general cold/warm speedup is established."
+}
