@@ -240,3 +240,18 @@ def test_genbank_verifier_rejects_wrong_spacer(tmp_path):
     write("GGAGCGCCAGCTGGAGGTGCAGGTGCAGCA")
     with pytest.raises(ValueError, match="minP-to-FP spacer"):
         module.verify_maps(tmp_path)
+
+
+@pytest.fixture(autouse=True)
+def _pin_zebrahub_checkpoint(monkeypatch):
+    """Pin the CONFIGURED checkpoint so a stage default exists at all.
+
+    These tests need A checkpoint, not a particular one. Without one,
+    `default_stage()` returns None and every call below raises
+    StageCheckpointUndeterminedError, which is the PR #436 guard working
+    correctly on a request that never said which checkpoint it meant. CI
+    configures no checkpoint, so this file passed only on a machine that
+    happened to have one. Zebrahub is the vocabulary this file's stage
+    literals are written in.
+    """
+    monkeypatch.setenv("AGENTICCRE_ZEBRAFISH_CHECKPOINT", "zebrahub")

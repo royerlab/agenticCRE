@@ -626,8 +626,23 @@ def test_the_seeds_handler_refuses_before_submitting_anything():
 # ---------------------------------------------------------------------------
 
 def _optimizer_stage_props():
+    """Every optimizer `timepoint` property, read under the LIVE checkpoint.
+
+    The ``@tool`` decorators bake the configured checkpoint's stage default
+    into each schema at import, so a module imported earlier in the session
+    carries whatever was configured then. Reload before reading, or these
+    assertions compare a stale schema against the live default and fail for a
+    reason that has nothing to do with the stage surface.
+    """
+    import importlib
+
     from agenticcre.mcp import optimization_server
 
+    # decima_tools FIRST: it bakes DECIMA_TOOL_SCHEMAS at its own import, and
+    # optimization_server builds its schemas from it, so reloading the server
+    # alone leaves the decima_tools entry stale and the two disagree.
+    importlib.reload(decima_tools)
+    optimization_server = importlib.reload(optimization_server)
     props = {}
     for schema in decima_tools.DECIMA_TOOL_SCHEMAS:
         if schema["name"] == "decima_optimize":
@@ -650,8 +665,18 @@ def test_every_optimizer_stage_description_states_the_condition():
         ), f"{where} does not tell the agent a panel must name its stages"
         # The default is still advertised, because a single target still
         # resolves to it; dropping the key would tell a caller who HAS a
-        # default that there is none.
-        assert prop["default"] == decima_tools.default_stage(), where
+        # default that there is none. When NO checkpoint is configured there
+        # is no defensible default, and the key is correctly absent rather
+        # than carrying a guess — that is CI's state, and it is the condition
+        # this tool refuses on.
+        expected_default = decima_tools.default_stage()
+        if expected_default is None:
+            assert "default" not in prop, (
+                f"{where} advertises default {prop.get('default')!r} while the "
+                "checkpoint is undetermined"
+            )
+        else:
+            assert prop["default"] == expected_default, where
         # And the stage surface is not narrowed: the batch passes a LIST.
         assert prop["type"] == ["string", "array"], where
         assert prop["items"] == {"type": "string"}, where
@@ -676,6 +701,25 @@ def test_the_note_is_opt_in_and_quotes_no_stage_literal():
 
     for stage in list(DANIOCELL_STAGE_GROUPS) + list(ZEBRAHUB_DECIMA_TIMEPOINTS):
         assert repr(stage) not in decima_tools._STAGE_REQUIRED_FOR_MULTITARGET
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _rebake_schemas_on_exit():
+    """Leave both modules baked under the AMBIENT checkpoint, not ours.
+
+    ``_optimizer_stage_props`` reloads them under this module's DanioCell pin,
+    which would otherwise hand DanioCell schemas to every later test file in
+    the session. Module scope runs after the function-scoped ``monkeypatch``
+    has restored the environment, so these reloads bake what the operator
+    really configured.
+    """
+    yield
+    import importlib
+
+    from agenticcre.mcp import optimization_server
+
+    importlib.reload(decima_tools)
+    importlib.reload(optimization_server)
 
 
 @pytest.fixture(autouse=True)

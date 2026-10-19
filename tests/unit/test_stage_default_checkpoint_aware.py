@@ -71,6 +71,15 @@ def _reload_modules():
 @pytest.fixture
 def configure(monkeypatch):
     """Configure a checkpoint, then hand back the freshly imported modules."""
+    # Captured BEFORE anything is overridden. The teardown below reloads the
+    # server modules, and a reload bakes whatever the environment says at that
+    # moment into every MCP schema for the rest of the session. Popping the
+    # variables instead of restoring them discarded an operator's real setting
+    # and left nine tools advertising a checkpoint nobody had configured, which
+    # turned all 18 tests in test_stage_list_surface.py red whenever this file
+    # ran first. monkeypatch restores these too, but only AFTER this teardown,
+    # and no reload follows it.
+    ambient = {name: os.environ.get(name) for name in (ENV_CKPT, ENV_CKPT_DIR)}
 
     def _configure(checkpoint: str):
         if checkpoint == "undetermined":
@@ -85,8 +94,11 @@ def configure(monkeypatch):
     yield _configure
     # Leave the process holding the real configuration, so a later test file in
     # the same session does not inherit this one's override.
-    os.environ.pop(ENV_CKPT, None)
-    os.environ.pop(ENV_CKPT_DIR, None)
+    for name, value in ambient.items():
+        if value is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = value
     _reload_modules()
 
 

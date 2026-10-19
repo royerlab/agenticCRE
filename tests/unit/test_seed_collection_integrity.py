@@ -258,3 +258,18 @@ async def test_nonpositive_seed_cap_cannot_create_uncollectable_run(monkeypatch,
         await server.decima_optimize_seeds_mcp.handler({'target_celltype': 'myotome', 'seeds': [{}, {}]})
     execute.assert_not_called()
     assert server._pending_seed_tasks == {}
+
+
+@pytest.fixture(autouse=True)
+def _pin_zebrahub_checkpoint(monkeypatch):
+    """Pin the CONFIGURED checkpoint so a stage default exists at all.
+
+    These tests need A checkpoint, not a particular one. Without one,
+    `default_stage()` returns None and every call below raises
+    StageCheckpointUndeterminedError, which is the PR #436 guard working
+    correctly on a request that never said which checkpoint it meant. CI
+    configures no checkpoint, so this file passed only on a machine that
+    happened to have one. Zebrahub is the vocabulary this file's stage
+    literals are written in.
+    """
+    monkeypatch.setenv("AGENTICCRE_ZEBRAFISH_CHECKPOINT", "zebrahub")
