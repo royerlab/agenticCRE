@@ -87,6 +87,14 @@ all: [limitations.md §9](limitations.md).
 Benchmark item counts from different runs are not interchangeable:
 [limitations.md §13](limitations.md).
 
+## Research proposals
+
+These public proposals describe possible extensions, not implemented capabilities.
+
+| File | What it covers |
+|---|---|
+| [research/dna-diffusion-integration.md](research/dna-diffusion-integration.md) | Optional diffusion generation, zebrafish training requirements, integration points, and evaluation milestones |
+
 ## Operational notes
 
 | File | What it covers |
