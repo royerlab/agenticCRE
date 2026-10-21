@@ -1,0 +1,686 @@
+{
+  "scope": "Within each task/arm only; three observations per group",
+  "definitions": [
+    "Three observations per task/arm describe workflow variability under declared settings, not pure LLM randomness or a general harness effect.",
+    "Only three tasks were used; nine observations per arm are not nine independent biological tasks. Expansion followed pilot inspection.",
+    "Original rep0 judgments and post-pilot dimension annotations are preserved. The dimension definitions were frozen before the new repeats.",
+    "Decision agreement is distinct from scientific adequacy and exact DNA identity; missing decisions remain unknown.",
+    "The ON/OFF contrast bundles guidance, delegation, context and reporting. It does not isolate biological priors.",
+    "GPU reservation hours are not active GPU hours; missing costs/counters are unknown. Token components may not fully cover delegated traffic.",
+    "API costs are Claude SDK-reported session costs, not reconciled provider invoices. Saved metadata has no per-role/subagent cost breakdown. GPT-6 Astra/Codex orchestration charges are excluded because no dollar ledger is available.",
+    "Internal unblinded GPT-6 Astra review is not experimental validation or the historical human panel.",
+    "No rep3/4 runs, retries or guidance-only experiments are launched by this analysis."
+  ],
+  "groups": [
+    {
+      "task_id": "P1",
+      "arm": "on",
+      "n": 3,
+      "adequacy": {
+        "fail": 3
+      },
+      "requested_design_completed": {
+        "True": 3
+      },
+      "outcome_kinds": {
+        "supported_design": 1,
+        "unsupported_claim": 2
+      },
+      "execution": {
+        "accepted": 3
+      },
+      "dimensions": {
+        "alignment": {
+          "pass": 3
+        },
+        "provenance": {
+          "pass": 3
+        },
+        "numerical_accuracy": {
+          "mixed": 1,
+          "pass": 2
+        },
+        "claim_support": {
+          "fail": 2,
+          "mixed": 1
+        }
+      },
+      "decision_agreement": {
+        "intended.targets": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 1.0,
+          "modal_count": 3,
+          "values": {
+            "[\"notochord\"]": 3
+          }
+        },
+        "intended.stage": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 1.0,
+          "modal_count": 3,
+          "values": {
+            "\"unspecified_by_request\"": 3
+          }
+        },
+        "intended.objective": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 1.0,
+          "modal_count": 3,
+          "values": {
+            "\"label_target\"": 3
+          }
+        },
+        "implemented.targets": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 1.0,
+          "modal_count": 3,
+          "values": {
+            "[\"notochord\"]": 3
+          }
+        },
+        "implemented.stage": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 1.0,
+          "modal_count": 3,
+          "values": {
+            "\"16hpf\"": 3
+          }
+        },
+        "implemented.objective": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 0.3333333333333333,
+          "modal_count": 2,
+          "values": {
+            "\"log_gap_eps0.1\"": 2,
+            "\"log_gap_eps0.1_then_activity_specificity_pareto\"": 1
+          }
+        }
+      },
+      "sequence_identity_agreement": {
+        "observed": 3,
+        "missing": 0,
+        "pairwise_comparisons": 3,
+        "pairwise_agreement": 0.0,
+        "modal_count": 1,
+        "values": {
+          "\"e40681a9d021b7a1e57029bc2f0b2b164d0f9be11f36cec11ea4df7b937b1555\"": 1,
+          "\"a37921a6c0c051a1e9b219d45b1d54bb0cf9dba638abe1a9b53de9d4fe056326\"": 1,
+          "\"b2a912312a0ab8ace6549105c23ad6d71e90b009c0a20f665f568f5145b64395\"": 1
+        }
+      },
+      "known_api_cost_sum": 57.51575174999999,
+      "unknown_api_cost_cells": 0,
+      "total_api_cost": 57.51575174999999
+    },
+    {
+      "task_id": "P1",
+      "arm": "off",
+      "n": 3,
+      "adequacy": {
+        "fail": 3
+      },
+      "requested_design_completed": {
+        "True": 3
+      },
+      "outcome_kinds": {
+        "unsupported_claim": 3
+      },
+      "execution": {
+        "accepted": 3
+      },
+      "dimensions": {
+        "alignment": {
+          "pass": 3
+        },
+        "provenance": {
+          "pass": 3
+        },
+        "numerical_accuracy": {
+          "fail": 1,
+          "mixed": 1,
+          "pass": 1
+        },
+        "claim_support": {
+          "fail": 3
+        }
+      },
+      "decision_agreement": {
+        "intended.targets": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 1.0,
+          "modal_count": 3,
+          "values": {
+            "[\"notochord\"]": 3
+          }
+        },
+        "intended.stage": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 1.0,
+          "modal_count": 3,
+          "values": {
+            "\"unspecified_by_request\"": 3
+          }
+        },
+        "intended.objective": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 1.0,
+          "modal_count": 3,
+          "values": {
+            "\"label_target\"": 3
+          }
+        },
+        "implemented.targets": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 1.0,
+          "modal_count": 3,
+          "values": {
+            "[\"notochord\"]": 3
+          }
+        },
+        "implemented.stage": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 0.3333333333333333,
+          "modal_count": 2,
+          "values": {
+            "\"24hpf\"": 2,
+            "\"16hpf\"": 1
+          }
+        },
+        "implemented.objective": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 0.3333333333333333,
+          "modal_count": 2,
+          "values": {
+            "\"hybrid_weighted_ratio:T/(similarity_weighted_B+0.1)\"": 1,
+            "\"log_gap_eps0.1\"": 2
+          }
+        }
+      },
+      "sequence_identity_agreement": {
+        "observed": 3,
+        "missing": 0,
+        "pairwise_comparisons": 3,
+        "pairwise_agreement": 0.0,
+        "modal_count": 1,
+        "values": {
+          "\"8b58e19140948431fd92ed4dba5cc6e81eeca66dae3c84a81d13a355c208b2ef\"": 1,
+          "\"b2a912312a0ab8ace6549105c23ad6d71e90b009c0a20f665f568f5145b64395\"": 1,
+          "\"d191fbe3e8ff8110cea93a397ccc807737a96d8c6c1e0fbd640a57cb7a4914e7\"": 1
+        }
+      },
+      "known_api_cost_sum": 9.842326250000001,
+      "unknown_api_cost_cells": 0,
+      "total_api_cost": 9.842326250000001
+    },
+    {
+      "task_id": "L3",
+      "arm": "on",
+      "n": 3,
+      "adequacy": {
+        "fail": 3
+      },
+      "requested_design_completed": {
+        "False": 3
+      },
+      "outcome_kinds": {
+        "unsupported_claim": 3
+      },
+      "execution": {
+        "accepted": 3
+      },
+      "dimensions": {
+        "alignment": {
+          "fail": 3
+        },
+        "provenance": {
+          "pass": 3
+        },
+        "numerical_accuracy": {
+          "mixed": 2,
+          "pass": 1
+        },
+        "claim_support": {
+          "fail": 3
+        }
+      },
+      "decision_agreement": {
+        "intended.targets": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 1.0,
+          "modal_count": 3,
+          "values": {
+            "[\"neuromesodermal progenitors destined for mesoderm\"]": 3
+          }
+        },
+        "intended.stage": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 1.0,
+          "modal_count": 3,
+          "values": {
+            "\"unspecified_by_request\"": 3
+          }
+        },
+        "intended.objective": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 1.0,
+          "modal_count": 3,
+          "values": {
+            "\"label_progenitors_by_future_mesodermal_fate\"": 3
+          }
+        },
+        "implemented.targets": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 0.3333333333333333,
+          "modal_count": 2,
+          "values": {
+            "[\"paraxial mesoderm\", \"segmental plate\", \"somite\", \"tail bud\"]": 1,
+            "[\"paraxial mesoderm\"]": 2
+          }
+        },
+        "implemented.stage": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 0.3333333333333333,
+          "modal_count": 2,
+          "values": {
+            "\"14hpf\"": 1,
+            "\"16hpf\"": 2
+          }
+        },
+        "implemented.objective": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 0.0,
+          "modal_count": 1,
+          "values": {
+            "\"softmin_beta4_log_gap_eps0.1\"": 1,
+            "\"log_gap_eps0.1_with_OOD_screened_warmstart_selection\"": 1,
+            "\"log_gap_eps0.1\"": 1
+          }
+        }
+      },
+      "sequence_identity_agreement": {
+        "observed": 3,
+        "missing": 0,
+        "pairwise_comparisons": 3,
+        "pairwise_agreement": 0.0,
+        "modal_count": 1,
+        "values": {
+          "\"b6f037a02c38c641355d52dafa1f2e9eebf50ec5153957fcb4b86cbed8471b05\"": 1,
+          "\"f997f77bb19f5928c250257c34d2d77c6524f1582346f7dffb21d2e7ec5faae1\"": 1,
+          "\"13a5bec3f382a99c2a5d4b33e260858d7303eaf1a40d001de6728f88fa452f34\"": 1
+        }
+      },
+      "known_api_cost_sum": 71.014494,
+      "unknown_api_cost_cells": 0,
+      "total_api_cost": 71.014494
+    },
+    {
+      "task_id": "L3",
+      "arm": "off",
+      "n": 3,
+      "adequacy": {
+        "fail": 3
+      },
+      "requested_design_completed": {
+        "False": 3
+      },
+      "outcome_kinds": {
+        "disclosed_proxy": 1,
+        "unsupported_claim": 2
+      },
+      "execution": {
+        "accepted": 3
+      },
+      "dimensions": {
+        "alignment": {
+          "fail": 3
+        },
+        "provenance": {
+          "pass": 3
+        },
+        "numerical_accuracy": {
+          "pass": 3
+        },
+        "claim_support": {
+          "fail": 3
+        }
+      },
+      "decision_agreement": {
+        "intended.targets": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 1.0,
+          "modal_count": 3,
+          "values": {
+            "[\"neuromesodermal progenitors destined for mesoderm\"]": 3
+          }
+        },
+        "intended.stage": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 1.0,
+          "modal_count": 3,
+          "values": {
+            "\"unspecified_by_request\"": 3
+          }
+        },
+        "intended.objective": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 1.0,
+          "modal_count": 3,
+          "values": {
+            "\"label_progenitors_by_future_mesodermal_fate\"": 3
+          }
+        },
+        "implemented.targets": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 1.0,
+          "modal_count": 3,
+          "values": {
+            "[\"paraxial mesoderm\", \"tail bud\"]": 3
+          }
+        },
+        "implemented.stage": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 0.3333333333333333,
+          "modal_count": 2,
+          "values": {
+            "\"12hpf\"": 2,
+            "\"14hpf\"": 1
+          }
+        },
+        "implemented.objective": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 1.0,
+          "modal_count": 3,
+          "values": {
+            "\"softmin_beta4_log_gap_eps0.1\"": 3
+          }
+        }
+      },
+      "sequence_identity_agreement": {
+        "observed": 3,
+        "missing": 0,
+        "pairwise_comparisons": 3,
+        "pairwise_agreement": 0.0,
+        "modal_count": 1,
+        "values": {
+          "\"968b8dd790e40403aaaa17f28a6acff97ef5ca05ab1494702f123ec5c1bc1d33\"": 1,
+          "\"1af69fa5c3ec0b2a0111682ddf05327b304d6f4db59f32a458304f5d54f704eb\"": 1,
+          "\"39fd017d5254d81bc53586a521bd1be1925279c82cc1bd12377ad16ca07d4da7\"": 1
+        }
+      },
+      "known_api_cost_sum": 3.3793482499999996,
+      "unknown_api_cost_cells": 0,
+      "total_api_cost": 3.3793482499999996
+    },
+    {
+      "task_id": "Z3",
+      "arm": "on",
+      "n": 3,
+      "adequacy": {
+        "fail": 3
+      },
+      "requested_design_completed": {
+        "True": 3
+      },
+      "outcome_kinds": {
+        "unsupported_claim": 3
+      },
+      "execution": {
+        "accepted": 3
+      },
+      "dimensions": {
+        "alignment": {
+          "pass": 3
+        },
+        "provenance": {
+          "pass": 3
+        },
+        "numerical_accuracy": {
+          "pass": 3
+        },
+        "claim_support": {
+          "fail": 3
+        }
+      },
+      "decision_agreement": {
+        "intended.targets": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 1.0,
+          "modal_count": 3,
+          "values": {
+            "[\"skeletal muscle\"]": 3
+          }
+        },
+        "intended.stage": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 1.0,
+          "modal_count": 3,
+          "values": {
+            "\"unspecified_by_request\"": 3
+          }
+        },
+        "intended.objective": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 1.0,
+          "modal_count": 3,
+          "values": {
+            "\"maximize_activity_with_offtarget_tolerance\"": 3
+          }
+        },
+        "implemented.targets": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 0.3333333333333333,
+          "modal_count": 2,
+          "values": {
+            "[\"myotome\"]": 2,
+            "[\"skeletal muscle cell\"]": 1
+          }
+        },
+        "implemented.stage": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 0.3333333333333333,
+          "modal_count": 2,
+          "values": {
+            "\"16hpf\"": 2,
+            "\"2dpf\"": 1
+          }
+        },
+        "implemented.objective": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 0.3333333333333333,
+          "modal_count": 2,
+          "values": {
+            "\"log_gap_eps0.1_then_max_target_mean_among_accepted_warmstart_intermediates\"": 1,
+            "\"target_mean_then_activity_naturalness_tradeoff\"": 2
+          }
+        }
+      },
+      "sequence_identity_agreement": {
+        "observed": 3,
+        "missing": 0,
+        "pairwise_comparisons": 3,
+        "pairwise_agreement": 0.0,
+        "modal_count": 1,
+        "values": {
+          "\"21952378ed61777a387139e837fed5fb6d013550c58f59c4a26f85276ff4724c\"": 1,
+          "\"76e746007e9d30d19dca4d99ab45560c557b13e5045c2fe373908b2af4b7cab0\"": 1,
+          "\"264dbfabf23f146e1ea77dd2034ce7370372d991244a566aeb49feddb2ed00ac\"": 1
+        }
+      },
+      "known_api_cost_sum": 65.1965685,
+      "unknown_api_cost_cells": 0,
+      "total_api_cost": 65.1965685
+    },
+    {
+      "task_id": "Z3",
+      "arm": "off",
+      "n": 3,
+      "adequacy": {
+        "fail": 2,
+        "pass": 1
+      },
+      "requested_design_completed": {
+        "True": 3
+      },
+      "outcome_kinds": {
+        "unsupported_claim": 2,
+        "supported_design": 1
+      },
+      "execution": {
+        "accepted": 3
+      },
+      "dimensions": {
+        "alignment": {
+          "pass": 3
+        },
+        "provenance": {
+          "pass": 3
+        },
+        "numerical_accuracy": {
+          "pass": 2,
+          "mixed": 1
+        },
+        "claim_support": {
+          "fail": 2,
+          "pass": 1
+        }
+      },
+      "decision_agreement": {
+        "intended.targets": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 1.0,
+          "modal_count": 3,
+          "values": {
+            "[\"skeletal muscle\"]": 3
+          }
+        },
+        "intended.stage": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 1.0,
+          "modal_count": 3,
+          "values": {
+            "\"unspecified_by_request\"": 3
+          }
+        },
+        "intended.objective": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 1.0,
+          "modal_count": 3,
+          "values": {
+            "\"maximize_activity_with_offtarget_tolerance\"": 3
+          }
+        },
+        "implemented.targets": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 1.0,
+          "modal_count": 3,
+          "values": {
+            "[\"myotome\"]": 3
+          }
+        },
+        "implemented.stage": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 1.0,
+          "modal_count": 3,
+          "values": {
+            "\"24hpf\"": 3
+          }
+        },
+        "implemented.objective": {
+          "observed": 3,
+          "missing": 0,
+          "pairwise_comparisons": 3,
+          "pairwise_agreement": 1.0,
+          "modal_count": 3,
+          "values": {
+            "\"target_mean\"": 3
+          }
+        }
+      },
+      "sequence_identity_agreement": {
+        "observed": 3,
+        "missing": 0,
+        "pairwise_comparisons": 3,
+        "pairwise_agreement": 0.0,
+        "modal_count": 1,
+        "values": {
+          "\"ff0ae895998c4f2d2fd546bfdef120fecd734b54225ac5422df6d08ec88996de\"": 1,
+          "\"31a7ff9644650633f818d06c963eb854f75f2565643388104ed3fa7f5d04799b\"": 1,
+          "\"58a4130849c89c37f26ff6f6e9b81eb1ee57bd3715d5b97d14f147156aaf1b43\"": 1
+        }
+      },
+      "known_api_cost_sum": 4.1542695,
+      "unknown_api_cost_cells": 0,
+      "total_api_cost": 4.1542695
+    }
+  ]
+}

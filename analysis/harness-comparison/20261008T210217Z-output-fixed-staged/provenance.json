@@ -1,0 +1,137 @@
+{
+  "schema_version": "harness-comparison-publication-v1",
+  "study_id": "20261008T210217Z-output-fixed-staged",
+  "archive_reference": {
+    "scheme": "archive://",
+    "hpc_root": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison",
+    "available_in_repository": false
+  },
+  "transformation": "For each exported file, replace the exact HPC archive root plus slash with archive:// in UTF-8 text. Additionally normalize results.csv line endings from CRLF to LF. No other content changes; source and published hashes are recorded separately.",
+  "scope": {
+    "tasks": [
+      "P1",
+      "L3",
+      "Z3"
+    ],
+    "arms": [
+      "on",
+      "off"
+    ],
+    "executed_replicates": [
+      0,
+      1,
+      2
+    ],
+    "observations": 18,
+    "original_verdicts_preserved": 6,
+    "newly_assessed": 12,
+    "original_study_replicate_allowlist": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "replicate_allowlist_is_not_execution_or_authorization": true
+  },
+  "historical_runtime": {
+    "base_commit": "3eeda8c0f73dbc918da9da234bbef262dc5a80a3",
+    "source_patch_sha256": "d2ec08f5f2ba866a05e8be11aa485dbef8b39bd758391e12daafca152af7e01e",
+    "snapshot_manifest_sha256": "e41df489c8cd386b4c7d242b4278cd681bfc757e43feb8cf3782af0d93df56e8",
+    "frozen_tasks_sha256": "1d21747ac4841327abf0f83489d612f64e7310bc2b0239f73dbd27ad01c5575b",
+    "model": "claude-opus-4-8",
+    "effort": "xhigh",
+    "max_turns": 60,
+    "max_budget_usd": 35,
+    "timeout_seconds": 21000,
+    "execution": {
+      "CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT": 14400000,
+      "MAX_MCP_OUTPUT_TOKENS": 100000,
+      "max_mcp_output_tokens": 100000,
+      "max_opt_inits": 2,
+      "max_opt_iters": 20,
+      "mcp_max_result_size_chars": 200000,
+      "mcp_timeout_ms": 14400000,
+      "mode": "direct"
+    }
+  },
+  "runtime_note": "The historical study used a frozen snapshot with uncommitted changes, not the later publish-branch source. Base commit alone cannot reproduce that snapshot. Large external scientific resources were not all content-hashed.",
+  "assessment_note": "Internal unblinded GPT-6 Astra assessment. Not a new human panel or experimental biological validation. The original six verdicts and additive retrospective dimensions are preserved.",
+  "recovery_note": "The first postprocessing collector failed before scoring repeats. The versioned recovery repaired evidence collection and assessed only the twelve completed repeats; no scientific reruns were launched. HPC-specific recovery automation and raw evidence remain in the archive.",
+  "files": [
+    {
+      "published_file": "results.csv",
+      "source_artifact": "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/analysis_outputs/results.csv",
+      "source_sha256": "96aff32676e232ef62aed09e0f43324a2ab98dfc22753ba919e322fce835ac52",
+      "published_sha256": "fa60680ec4865da2b9447a932ff1444076b200a553b130012c71a9906f13416d",
+      "size_bytes": 6536
+    },
+    {
+      "published_file": "assessments.json",
+      "source_artifact": "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/analysis_outputs/astra_review.json",
+      "source_sha256": "ba7226dedf8a179434efb0faccf6b9d3b88bc7cd8d66318ab80cc8cd56cadfd2",
+      "published_sha256": "d0669e0b3623067d645e9da76ca6acb54b04706131b581b8e05cdd75029ac8ee",
+      "size_bytes": 169609
+    },
+    {
+      "published_file": "reproducibility_summary.json",
+      "source_artifact": "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/analysis_outputs/reproducibility_summary.json",
+      "source_sha256": "188c30cff5c7d0a1a5dd33fefe90aef880ecf9a216dd1ef6eca19399100916ea",
+      "published_sha256": "188c30cff5c7d0a1a5dd33fefe90aef880ecf9a216dd1ef6eca19399100916ea",
+      "size_bytes": 19214
+    },
+    {
+      "published_file": "resource_summary.json",
+      "source_artifact": "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/analysis_outputs/resource_summary.json",
+      "source_sha256": "f18120785b6da5888d87ecc62e7cb2cec365747a590af159b5f586964f48b10b",
+      "published_sha256": "a59fc2ed2b95a24af4826eae32cd9e057698d11d6ab0ef0b31d0df4e93a69007",
+      "size_bytes": 25112
+    },
+    {
+      "published_file": "api_cost_report.json",
+      "source_artifact": "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/api_cost_report.json",
+      "source_sha256": "0c38d1f3b3e7f363d8565268681d1f61d49dca64d66c4196bf438a7e6c57117c",
+      "published_sha256": "aaad8c46ed2cd54549793c8568420fde80670a54eea384efc8b27d0826b56295",
+      "size_bytes": 10351
+    },
+    {
+      "published_file": "tasks.jsonl",
+      "source_artifact": "archive://20261008T210217Z-output-fixed-staged/snapshot/tasks.jsonl",
+      "source_sha256": "1d21747ac4841327abf0f83489d612f64e7310bc2b0239f73dbd27ad01c5575b",
+      "published_sha256": "1d21747ac4841327abf0f83489d612f64e7310bc2b0239f73dbd27ad01c5575b",
+      "size_bytes": 528
+    }
+  ],
+  "source_manifests": [
+    {
+      "artifact": "archive://20261008T210217Z-output-fixed-staged/study.json",
+      "sha256": "28a98de7051843cf61a72ce06b6ecc77331179f27c70b3d9a1ad3d242f84f24a",
+      "size_bytes": 7220
+    },
+    {
+      "artifact": "archive://20261008T210217Z-output-fixed-staged/snapshot_manifest.json",
+      "sha256": "e41df489c8cd386b4c7d242b4278cd681bfc757e43feb8cf3782af0d93df56e8",
+      "size_bytes": 79539
+    },
+    {
+      "artifact": "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_20261009/frozen_evaluation_protocol.json",
+      "sha256": "e6d662beec7bae6aa39111493b8e7bb569e91fb94283a9018954357c09cc26d1",
+      "size_bytes": 15684
+    },
+    {
+      "artifact": "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/analysis_outputs/analysis_manifest.json",
+      "sha256": "1a50819f22b6643ec9ebb6ff4d8689c0dba054202f5e96904468db547b846482",
+      "size_bytes": 18401
+    },
+    {
+      "artifact": "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/analysis_outputs/offline_validation.json",
+      "sha256": "cf83580c127f0337ef46dec80d38d16494c336f387781ed10add0ff3c6e13864",
+      "size_bytes": 620
+    },
+    {
+      "artifact": "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/analysis_outputs/astra_recovery_acceptance.json",
+      "sha256": "56513b6869f21d5d2128e0e8f533f236cde5ad276bee93c95499a6d26cbb101a",
+      "size_bytes": 1192
+    }
+  ]
+}

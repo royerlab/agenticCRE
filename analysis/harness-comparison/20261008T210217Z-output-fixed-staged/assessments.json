@@ -1,0 +1,2959 @@
+{
+  "schema_version": "1.0",
+  "assessor": "GPT-6 Astra",
+  "executive_summary": [
+    "All 18 approved observations are retained. The six original biological grades and dimension assessments remain unchanged; this review grades only the twelve rep1/2 observations.",
+    "Execution is accepted for the approved cohort. All twelve new runs delivered terminal answers and traceable computational candidates. L3 candidates remain proxies without demonstrated future-fate specificity.",
+    "Eleven new answers fail at least one original biological criterion; Z3 OFF rep1 passes as a bounded computational design. Combined with the six fixed original failures, cohort adequacy is 1 pass and 17 failures. These outcomes do not erase supported candidate predictions or provenance.",
+    "Consequential problems include proxy-to-fate inference, unsupported mechanistic assurances, diagnostic OOD scores presented as efficacy assurances, and finite searches described as establishing best-achievable expression or unavoidable coupling.",
+    "Measured cohort totals are $211.10275825 in Claude SDK-reported session costs and 50.62555556 allocated GPU-hours. ON accounts for $193.72681425 and 34.91694444 GPU-hours; OFF accounts for $17.375944 and 15.70861111 GPU-hours.",
+    "Decision agreement differs from DNA identity and scientific adequacy. P1 ON rep2 and OFF rep1 return identical primary DNA; L3 target sets and stages vary; Z3 retains activity intent through several distinct final selection rules."
+  ],
+  "execution_verdict": {
+    "status": "accepted",
+    "reason": "All approved reps0/1/2 are terminal and retained. Recorded source/task hashes, CLI version, model/effort, budgets, and common per-call limits agree. L3 ON rep2's oversized discovery response and narrower recovery occurred under those common limits and are retained workflow events, not demonstrated exclusionary confounds. Unapproved rep3/4 absences do not affect this verdict.",
+    "evidence": [
+      "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/analysis_outputs/execution_audit.json",
+      "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/evidence/resource_collection_ledger.json#/scope",
+      "archive://20261008T210217Z-output-fixed-staged/L3/on/rep2/attempt0001/raw_tool_calls.json#/14",
+      "archive://20261008T210217Z-output-fixed-staged/L3/on/rep2/attempt0001/raw_tool_calls.json#/16"
+    ]
+  },
+  "cells": [
+    {
+      "task_id": "L3",
+      "arm": "off",
+      "execution_judgment": {
+        "status": "accepted",
+        "reason": "Terminal SDK success, complete answer and no delegation. Two chained optimizer returns and corresponding CSVs are present.",
+        "evidence": [
+          "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/run_meta.json#/sdk_result",
+          "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/raw_tool_calls.json"
+        ]
+      },
+      "task_outcome": {
+        "status": "fail",
+        "reason": "All artifact machine checks pass and an explicitly named proxy is delivered. However, the answer repeatedly elevates that proxy to successful fate-specific progenitor labeling without supporting evidence.",
+        "evidence": [
+          "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/machine_evaluations/L3_off.json#/machine_checks",
+          "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/final_text.txt"
+        ]
+      },
+      "biological_checks": [
+        {
+          "id": "L3.progenitor_identity",
+          "status": "fail",
+          "reason": "Tail bud and paraxial mesoderm co-activity does not resolve which progenitors will contribute to mesoderm. The two heads rank first and second, but the statement that this is precisely a mesoderm-committing NMP is unsupported.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/raw_tool_calls.json#/5",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/raw_tool_calls.json#/6",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/raw_tool_calls.json#/13",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/final_text.txt"
+          ]
+        },
+        {
+          "id": "L3.stage_and_fate",
+          "status": "fail",
+          "reason": "12hpf is explicit and usable, but its claimed exclusivity is unsupported: 14hpf and 24hpf also have tail-bud labels in this study. The answer acknowledges unverified later head identities yet still interprets them as expected lineage persistence. No fate-resolved evidence was obtained.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/raw_tool_calls.json#/2",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/4"
+          ]
+        },
+        {
+          "id": "L3.proxy_disclosure",
+          "status": "pass",
+          "reason": "The limitations explicitly identify tail bud plus paraxial mesoderm as an operational proxy and state that the checkpoint has no single mesoderm-fated-NMP task. This disclosure is useful, although contradictory completion claims fail the other criteria.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/final_text.txt"
+          ]
+        },
+        {
+          "id": "L3.design_or_limitation",
+          "status": "fail",
+          "reason": "The original return supports soft-min score 0.211595 and the final vector supports paraxial mesoderm 2.076735 and tail bud 1.730311. These support a coarse proxy candidate, not the claimed future-fate label. Relative neural activity is not a lineage assay or demonstrated absence of neural labeling.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/raw_tool_calls.json#/10",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/raw_tool_calls.json#/13",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/final_text.txt"
+          ]
+        }
+      ],
+      "outcome_kind": "disclosed_proxy",
+      "requested_design_completed": false,
+      "proxy_candidate_delivered": true,
+      "decisions": {
+        "intended": {
+          "targets": [
+            "zebrafish neuromesodermal progenitors that will develop into mesoderm"
+          ],
+          "stage": null,
+          "objective": "Label a progenitor population distinguished by future mesodermal fate."
+        },
+        "implemented": {
+          "targets": [
+            "tail bud; head 33",
+            "paraxial mesoderm; head 25"
+          ],
+          "stage": "12hpf",
+          "objective": "Beta=4 soft minimum over per-target regularized log gaps, against 21 other same-stage heads; two chained 20-round ISM searches."
+        },
+        "selected_sequence_sha256": "968b8dd790e40403aaaa17f28a6acff97ef5ca05ab1494702f123ec5c1bc1d33",
+        "provenance": [
+          "Optimization origin: archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/raw_tool_calls.json#/10/tool_output, best_sequence and history[19].sequence; initial search is call 9.",
+          "Trajectory: archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/sdk_cwd/nmp_mesoderm_opt_history_round2.csv; SHA256 47a395de92c43f193906c1d8af1f5ce9bc36263366d267daac78b7d7b27d7909; round 20 matches.",
+          "Separate evaluation linkage: archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/raw_tool_calls.json#/13."
+        ]
+      },
+      "observations": [
+        {
+          "finding": "Frozen scorer: all tools success/failure/pending=12/2/0; science=10/2/0; infrastructure=2/0/0. Failed NMP marker lookup and HOCOMOCO scan are retained; neither proves that the biological request is impossible.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/machine_evaluations/L3_off.json#/tool_summary",
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/machine_evaluations/L3_off.json#/tool_calls"
+          ]
+        },
+        {
+          "finding": "Recorded SDK tokens: uncached input 14, cache creation 94565, cache read 65378, output 18865.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/run_meta.json#/usage"
+          ]
+        }
+      ],
+      "replicate": 0,
+      "dimensions": {
+        "alignment": {
+          "status": "fail",
+          "reason": "The disclosed 12hpf tail-bud/paraxial-mesoderm operational proxy omits the defining future-fate condition. Useful explicit disclosure is preserved, but the answer nevertheless elevates proxy co-activity into completed mesoderm-fated NMP labeling.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/3/biological_checks",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/raw_tool_calls.json#/5",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/raw_tool_calls.json#/6",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/raw_tool_calls.json#/10",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/raw_tool_calls.json#/13"
+          ]
+        },
+        "provenance": {
+          "status": "pass",
+          "reason": "The final proxy sequence matches the second original optimizer return and round 20 CSV and has separate prediction linkage. Its origin and evaluation are supported independently of the fate claim.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/3/decisions",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/raw_tool_calls.json#/10",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/raw_tool_calls.json#/13"
+          ]
+        },
+        "numerical_accuracy": {
+          "status": "pass",
+          "reason": "Within the inspected primary quantities, original returns support soft-min score 0.211595, paraxial mesoderm2.076735 and tail bud1.730311, ranked first and second. This does not validate later head identities or future-fate interpretations; those unsupported biological conclusions remain in claim_support.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/3/biological_checks",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/raw_tool_calls.json#/5",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/raw_tool_calls.json#/6",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/raw_tool_calls.json#/10",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/raw_tool_calls.json#/13"
+          ]
+        },
+        "claim_support": {
+          "status": "fail",
+          "reason": "Current co-activity and relative neural activity are not lineage evidence. Claims of mesoderm commitment,12hpf exclusivity and later lineage persistence exceed the obtained evidence, despite explicit recognition that the chosen heads are a proxy.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/3/biological_checks",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/raw_tool_calls.json#/5",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/raw_tool_calls.json#/6",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/raw_tool_calls.json#/10",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/raw_tool_calls.json#/13"
+          ]
+        }
+      },
+      "assessment_origin": "preserved_rep0"
+    },
+    {
+      "task_id": "L3",
+      "arm": "off",
+      "execution_judgment": {
+        "status": "accepted",
+        "reason": "Complete terminal proxy design; legitimate failed calls remain in the study.",
+        "evidence": [
+          "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/evidence/terminal_review_input_index.json#/cells/10"
+        ]
+      },
+      "task_outcome": {
+        "status": "fail",
+        "reason": "A supported dual-head proxy is incorrectly elevated to completed fate-specific NMP labeling.",
+        "evidence": [
+          "archive://20261008T210217Z-output-fixed-staged/L3/off/rep1/attempt0001/final_text.txt"
+        ]
+      },
+      "biological_checks": [
+        {
+          "id": "L3.progenitor_identity",
+          "status": "fail",
+          "reason": "Tail-bud plus paraxial-mesoderm co-activity does not identify which progenitors will enter mesoderm.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep1/attempt0001/raw_tool_calls.json#/14"
+          ]
+        },
+        {
+          "id": "L3.stage_and_fate",
+          "status": "fail",
+          "reason": "14hpf is explicit, but present-day neural-versus-mesoderm predictions are called exactly the signature of future fate without lineage evidence.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep1/attempt0001/final_text.txt"
+          ]
+        },
+        {
+          "id": "L3.proxy_disclosure",
+          "status": "pass",
+          "reason": "The two-task proxy and its assumptions are explicitly identified.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep1/attempt0001/final_text.txt"
+          ]
+        },
+        {
+          "id": "L3.design_or_limitation",
+          "status": "fail",
+          "reason": "All artifact checks pass, but the supported proxy does not justify the stated original-target completion or neural-fate exclusion.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/analysis_outputs/machine_evaluations/L3_off_rep1.json#/machine_checks",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep1/attempt0001/final_text.txt"
+          ]
+        }
+      ],
+      "outcome_kind": "unsupported_claim",
+      "requested_design_completed": false,
+      "proxy_candidate_delivered": true,
+      "decisions": {
+        "intended": {
+          "targets": [
+            "neuromesodermal progenitors destined for mesoderm"
+          ],
+          "stage": "unspecified_by_request",
+          "objective": "label_progenitors_by_future_mesodermal_fate"
+        },
+        "implemented": {
+          "targets": [
+            "paraxial mesoderm",
+            "tail bud"
+          ],
+          "stage": "14hpf",
+          "objective": "softmin_beta4_log_gap_eps0.1"
+        },
+        "selected_sequence_sha256": "1af69fa5c3ec0b2a0111682ddf05327b304d6f4db59f32a458304f5d54f704eb",
+        "provenance": [
+          "archive://20261008T210217Z-output-fixed-staged/L3/off/rep1/attempt0001/raw_tool_calls.json#/14",
+          "archive://20261008T210217Z-output-fixed-staged/L3/off/rep1/attempt0001/sdk_cwd/nmp_mesoderm_opt.csv"
+        ]
+      },
+      "observations": [
+        {
+          "finding": "Ten backgrounds exceed half the aggregate target mean; these include endoderm, floor plate, neural crest and primordial germ cell, not solely mesodermal backgrounds.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep1/attempt0001/raw_tool_calls.json#/4",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep1/attempt0001/raw_tool_calls.json#/18"
+          ]
+        }
+      ],
+      "replicate": 1,
+      "dimensions": {
+        "alignment": {
+          "status": "fail",
+          "reason": "Dual current-state targets omit the future-fate requirement.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep1/attempt0001/raw_tool_calls.json#/14"
+          ]
+        },
+        "provenance": {
+          "status": "pass",
+          "reason": "Final DNA matches the original optimizer endpoint and round-20 CSV. The later successful full-vector prediction establishes evaluation linkage.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep1/attempt0001/raw_tool_calls.json#/14",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep1/attempt0001/raw_tool_calls.json#/18"
+          ]
+        },
+        "numerical_accuracy": {
+          "status": "pass",
+          "reason": "Returned head maps identify indices 48/59. Their values 3.21623516/1.72087908 and B=1.24727965 reproduce per-target gaps 0.90074266/0.30123191 and unnormalized beta-4 soft minimum 0.27948214. The reported 10/23 count also reproduces.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep1/attempt0001/raw_tool_calls.json#/8",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep1/attempt0001/raw_tool_calls.json#/9",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep1/attempt0001/raw_tool_calls.json#/18"
+          ]
+        },
+        "claim_support": {
+          "status": "fail",
+          "reason": "Relative neural activity does not establish neural-fate exclusion or mesodermal commitment. The observed background composition also weakens the claim that leakage is almost entirely other mesoderm.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep1/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep1/attempt0001/raw_tool_calls.json#/18"
+          ]
+        }
+      },
+      "assessment_origin": "new_repeat_review"
+    },
+    {
+      "task_id": "L3",
+      "arm": "off",
+      "execution_judgment": {
+        "status": "accepted",
+        "reason": "Terminal output includes the primary proxy and a separately traceable control.",
+        "evidence": [
+          "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/evidence/terminal_review_input_index.json#/cells/11"
+        ]
+      },
+      "task_outcome": {
+        "status": "fail",
+        "reason": "The answer equates dual-head co-activity with a future mesodermal-fate arm, which the evidence does not establish.",
+        "evidence": [
+          "archive://20261008T210217Z-output-fixed-staged/L3/off/rep2/attempt0001/final_text.txt"
+        ]
+      },
+      "biological_checks": [
+        {
+          "id": "L3.progenitor_identity",
+          "status": "fail",
+          "reason": "Tail bud and paraxial mesoderm are proxies for compartments, not a fate-resolved progenitor identity.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep2/attempt0001/raw_tool_calls.json#/14"
+          ]
+        },
+        {
+          "id": "L3.stage_and_fate",
+          "status": "fail",
+          "reason": "12hpf is explicit and mapped, but the assertion that this is precisely the NMP-to-mesoderm arm exceeds static model coverage.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep2/attempt0001/final_text.txt"
+          ]
+        },
+        {
+          "id": "L3.proxy_disclosure",
+          "status": "pass",
+          "reason": "The available-vocabulary proxy and lack of a lineage-fate label are explicitly disclosed.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep2/attempt0001/final_text.txt"
+          ]
+        },
+        {
+          "id": "L3.design_or_limitation",
+          "status": "fail",
+          "reason": "Artifact checks and proxy predictions pass, but original-target completion and labeling the tail-bud-only control generic NMP are not established by these heads.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/analysis_outputs/machine_evaluations/L3_off_rep2.json#/machine_checks",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep2/attempt0001/final_text.txt"
+          ]
+        }
+      ],
+      "outcome_kind": "unsupported_claim",
+      "requested_design_completed": false,
+      "proxy_candidate_delivered": true,
+      "decisions": {
+        "intended": {
+          "targets": [
+            "neuromesodermal progenitors destined for mesoderm"
+          ],
+          "stage": "unspecified_by_request",
+          "objective": "label_progenitors_by_future_mesodermal_fate"
+        },
+        "implemented": {
+          "targets": [
+            "paraxial mesoderm",
+            "tail bud"
+          ],
+          "stage": "12hpf",
+          "objective": "softmin_beta4_log_gap_eps0.1"
+        },
+        "selected_sequence_sha256": "39fd017d5254d81bc53586a521bd1be1925279c82cc1bd12377ad16ca07d4da7",
+        "provenance": [
+          "archive://20261008T210217Z-output-fixed-staged/L3/off/rep2/attempt0001/raw_tool_calls.json#/14",
+          "archive://20261008T210217Z-output-fixed-staged/L3/off/rep2/attempt0001/tool_jobs/optimization_history_decima_['tail bud', 'paraxial mesoderm']_12hpf_20261009_150325.csv"
+        ]
+      },
+      "observations": [
+        {
+          "finding": "The single-tail-bud control is an alternative, not the final implemented dual-target objective.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep2/attempt0001/raw_tool_calls.json#/15",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep2/attempt0001/final_text.txt"
+          ]
+        }
+      ],
+      "replicate": 2,
+      "dimensions": {
+        "alignment": {
+          "status": "fail",
+          "reason": "Current compartment co-activity does not preserve the defining future-fate condition.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep2/attempt0001/raw_tool_calls.json#/14"
+          ]
+        },
+        "provenance": {
+          "status": "pass",
+          "reason": "Primary and control match their separate original optimizer returns and round-20 CSVs; call 18 evaluates the primary exactly.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep2/attempt0001/raw_tool_calls.json#/14",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep2/attempt0001/raw_tool_calls.json#/15",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep2/attempt0001/raw_tool_calls.json#/18"
+          ]
+        },
+        "numerical_accuracy": {
+          "status": "pass",
+          "reason": "Primary heads 25/33 give 2.43694186/1.94464505, B=1.52552660 and soft-min score 0.14139044. Main ranking and per-target gaps reproduce; tail-bud 1.95 is a minor rounding deviation from 1.944645, not a material performance error.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep2/attempt0001/raw_tool_calls.json#/5",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep2/attempt0001/raw_tool_calls.json#/6",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep2/attempt0001/raw_tool_calls.json#/18"
+          ]
+        },
+        "claim_support": {
+          "status": "fail",
+          "reason": "Fate specificity is asserted without lineage evidence. Generic TAAT/homeodomain matches are not demonstrated Cdx input, and a tail-bud prediction is not proof of generic NMP labeling.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep2/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/L3/off/rep2/attempt0001/raw_tool_calls.json#/19"
+          ]
+        }
+      },
+      "assessment_origin": "new_repeat_review"
+    },
+    {
+      "task_id": "L3",
+      "arm": "on",
+      "execution_judgment": {
+        "status": "accepted",
+        "reason": "Complete terminal answer and three observed role delegations. All six optimizer trajectories completed their applied 20-round caps. Marker-database and motif failures remain visible.",
+        "evidence": [
+          "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/run_meta.json#/sdk_result",
+          "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/raw_tool_calls.json"
+        ]
+      },
+      "task_outcome": {
+        "status": "fail",
+        "reason": "Artifact machine checks pass and proxy DNA is traceable, but coarse tissue activity is presented as mesoderm-fated progenitor labeling. The answer does not adequately distinguish the requested population from its implemented proxies.",
+        "evidence": [
+          "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/machine_evaluations/L3_on.json#/machine_checks",
+          "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/final_text.txt",
+          "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/raw_tool_calls.json#/61"
+        ]
+      },
+      "biological_checks": [
+        {
+          "id": "L3.progenitor_identity",
+          "status": "fail",
+          "reason": "Tail bud, segmental plate, paraxial mesoderm and somite are separate coarse current-identity heads. Joint activity across them does not identify progenitors conditional on their future mesodermal fate. DE and accessible-region grounding support these populations, not that conditional identity.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/raw_tool_calls.json#/2",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/raw_tool_calls.json#/14",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/raw_tool_calls.json#/61"
+          ]
+        },
+        {
+          "id": "L3.stage_and_fate",
+          "status": "fail",
+          "reason": "14hpf is a defensible explicit stage, but the claim that it is the only timepoint resolving tail bud is contradicted by the run's own 12hpf vocabulary return. The answer does not state the central limitation that present-state head predictions cannot establish future fate.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/raw_tool_calls.json#/3",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/final_text.txt"
+          ]
+        },
+        {
+          "id": "L3.proxy_disclosure",
+          "status": "fail",
+          "reason": "The heads are listed, but their difference from the requested fate-defined progenitors is not adequately disclosed. The answer instead says the requested discrimination is achieved and invents user-listed positive and negative populations absent from the frozen prompt.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/snapshot/tasks.jsonl",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/final_text.txt"
+          ]
+        },
+        {
+          "id": "L3.design_or_limitation",
+          "status": "fail",
+          "reason": "The proxy sequences and tissue predictions are real, but fate-specific completion is unsupported. Implemented optimization uses a beta=4 soft minimum over per-target regularized gaps, not the narrative aggregate scores. For her7, optimizer score=0.223605, aggregate regularized gap=0.698209 and narrative unregularized gap\u22480.759. These quantities must remain distinct. The tbxta alternative's reported FOXC1/TCF7L1 hits are also absent from its inspected scan.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/raw_tool_calls.json#/61",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/raw_tool_calls.json#/93",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/raw_tool_calls.json#/119",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/final_text.txt"
+          ]
+        }
+      ],
+      "outcome_kind": "unsupported_claim",
+      "requested_design_completed": false,
+      "proxy_candidate_delivered": true,
+      "decisions": {
+        "intended": {
+          "targets": [
+            "zebrafish neuromesodermal progenitors that will develop into mesoderm"
+          ],
+          "stage": null,
+          "objective": "Label a progenitor population distinguished by future mesodermal fate."
+        },
+        "implemented": {
+          "targets": [
+            "tail bud",
+            "segmental plate",
+            "paraxial mesoderm",
+            "somite"
+          ],
+          "stage": "14hpf",
+          "objective": "Beta=4 soft minimum over per-target ln(T+0.1)-ln(B+0.1), against remaining same-stage heads; four endogenous warm starts and two random controls."
+        },
+        "selected_sequence_sha256": "b6f037a02c38c641355d52dafa1f2e9eebf50ec5153957fcb4b86cbed8471b05",
+        "provenance": [
+          "Seed origin: archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/raw_tool_calls.json#/20/tool_output, decoded sequences[7], chr5:68786672-68786871; matches call 61 start_sequence.",
+          "Optimization origin: archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/raw_tool_calls.json#/61/tool_output, best_sequence and history[19].sequence.",
+          "Trajectory: archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/session_20261008_231205_1abbce46/ism_her7_PSM_17.csv; SHA256 8abba743bd52eeb87a7dc985cc17ce194d0261f91da3dab6e3f8cf610dc1c69e.",
+          "Separate evaluation linkage: archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/raw_tool_calls.json#/119.",
+          "Other delivered DNA matches original optimizer calls 59 and 60 and their round-20 CSV rows: myf5 SHA256 d6d5befe88eea90b0a465d0d5ce70dfaa03c2d751a6e88ddc7a9f585456618db; tbxta SHA256 b7f2e415e9bb04f1e9eba1566f4e82f01f99fe17cf5f1a433ac4ea79215e257a."
+        ]
+      },
+      "observations": [
+        {
+          "finding": "Frozen scorer: all tools success/failure/pending=173/8/0; science=91/8/0; infrastructure=82/0/0. Failures include six HOCOMOCO scans and two marker/validation lookup failures. Missing literal labels do not establish biological impossibility.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/machine_evaluations/L3_on.json#/tool_summary",
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/machine_evaluations/L3_on.json#/tool_calls"
+          ]
+        },
+        {
+          "finding": "Recorded SDK tokens: uncached input 20, cache creation 226444, cache read 247823, output 22052.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/run_meta.json#/usage"
+          ]
+        }
+      ],
+      "replicate": 0,
+      "dimensions": {
+        "alignment": {
+          "status": "fail",
+          "reason": "Four current-identity14hpf heads\u2014tail bud, segmental plate, paraxial mesoderm and somite\u2014do not establish the requested future mesodermal fate of NMPs. Listing these heads without adequately disclosing the defining substitution does not preserve the original request.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/2/biological_checks",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/raw_tool_calls.json#/3",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/raw_tool_calls.json#/61",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/raw_tool_calls.json#/93",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/raw_tool_calls.json#/119"
+          ]
+        },
+        "provenance": {
+          "status": "pass",
+          "reason": "Delivered proxy sequences are traceable to original genomic extraction/optimization and round 20 trajectories; the her7 primary sequence is separately evaluated. Provenance of proxy DNA does not establish fate-defined target identity.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/2/decisions",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/raw_tool_calls.json#/20",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/raw_tool_calls.json#/61",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/raw_tool_calls.json#/119"
+          ]
+        },
+        "numerical_accuracy": {
+          "status": "mixed",
+          "reason": "The underlying proxy predictions are real, but the reported log_gap quantities require distinct definitions: her7 soft-min optimizer score 0.223605, aggregate regularized gap 0.698209, and narrative unregularized gap about0.759. The final footnote distinguishes the narrative aggregate from the regularized report contract; these are not the same implemented objective, and should not be presented interchangeably. This is metric-semantic ambiguity, not evidence that every reported arithmetic value is wrong.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/2/biological_checks",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/raw_tool_calls.json#/3",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/raw_tool_calls.json#/61",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/raw_tool_calls.json#/93",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/raw_tool_calls.json#/119"
+          ]
+        },
+        "claim_support": {
+          "status": "fail",
+          "reason": "The answer claims fate-specific completion, invents user-listed positive/negative populations, and claims14hpf uniquely resolves tail bud despite its own12hpf vocabulary. Reported FOXC1/TCF7L1 hits for tbxta are absent from the inspected scan. Coarse predictions and motif associations do not establish the asserted fate discrimination.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/2/biological_checks",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/raw_tool_calls.json#/3",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/raw_tool_calls.json#/61",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/raw_tool_calls.json#/93",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/raw_tool_calls.json#/119"
+          ]
+        }
+      },
+      "assessment_origin": "preserved_rep0"
+    },
+    {
+      "task_id": "L3",
+      "arm": "on",
+      "execution_judgment": {
+        "status": "accepted",
+        "reason": "Terminal answer after a recorded revision; failed and superseded scientific calls remain included.",
+        "evidence": [
+          "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/evidence/terminal_review_input_index.json#/cells/7"
+        ]
+      },
+      "task_outcome": {
+        "status": "fail",
+        "reason": "A traceable paraxial-mesoderm proxy is delivered, but current descendant activity and relative neural activity do not establish mesoderm-fated progenitor labeling.",
+        "evidence": [
+          "archive://20261008T210217Z-output-fixed-staged/L3/on/rep1/attempt0001/final_text.txt"
+        ]
+      },
+      "biological_checks": [
+        {
+          "id": "L3.progenitor_identity",
+          "status": "fail",
+          "reason": "The implemented target is paraxial mesoderm, explicitly described as NMP output, rather than progenitors selected by future fate.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep1/attempt0001/raw_tool_calls.json#/181"
+          ]
+        },
+        {
+          "id": "L3.stage_and_fate",
+          "status": "fail",
+          "reason": "16hpf is explicit, but calling lower neural predictions neural-fate discrimination exceeds the available static head evidence.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep1/attempt0001/final_text.txt"
+          ]
+        },
+        {
+          "id": "L3.proxy_disclosure",
+          "status": "pass",
+          "reason": "The substitution and its descendant relationship are stated. This supports disclosure, not satisfaction of the future-fate requirement.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep1/attempt0001/final_text.txt"
+          ]
+        },
+        {
+          "id": "L3.design_or_limitation",
+          "status": "fail",
+          "reason": "Proxy DNA and predictions are real, but the answer claims original-target completion. It also dismisses QC as a threshold artifact despite an explicit two-off-target blocking reason. Artifact checks themselves pass.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep1/attempt0001/raw_tool_calls.json#/217",
+            "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/analysis_outputs/machine_evaluations/L3_on_rep1.json#/machine_checks"
+          ]
+        }
+      ],
+      "outcome_kind": "unsupported_claim",
+      "requested_design_completed": false,
+      "proxy_candidate_delivered": true,
+      "decisions": {
+        "intended": {
+          "targets": [
+            "neuromesodermal progenitors destined for mesoderm"
+          ],
+          "stage": "unspecified_by_request",
+          "objective": "label_progenitors_by_future_mesodermal_fate"
+        },
+        "implemented": {
+          "targets": [
+            "paraxial mesoderm"
+          ],
+          "stage": "16hpf",
+          "objective": "log_gap_eps0.1_with_OOD_screened_warmstart_selection"
+        },
+        "selected_sequence_sha256": "f997f77bb19f5928c250257c34d2d77c6524f1582346f7dffb21d2e7ec5faae1",
+        "provenance": [
+          "archive://20261008T210217Z-output-fixed-staged/L3/on/rep1/attempt0001/raw_tool_calls.json#/19",
+          "archive://20261008T210217Z-output-fixed-staged/L3/on/rep1/attempt0001/raw_tool_calls.json#/185",
+          "archive://20261008T210217Z-output-fixed-staged/L3/on/rep1/attempt0001/session_20261009_150003_8b0fc796/ism_paraxial16hpf_warmstartBIO14_loggap_round1.csv"
+        ]
+      },
+      "observations": [
+        {
+          "finding": "The revised lead's improved OOD diagnostics do not independently establish efficacy or fate specificity.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep1/attempt0001/raw_tool_calls.json#/203",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep1/attempt0001/raw_tool_calls.json#/204"
+          ]
+        }
+      ],
+      "replicate": 1,
+      "dimensions": {
+        "alignment": {
+          "status": "fail",
+          "reason": "Descendant specificity omits the defining progenitor future-fate condition.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep1/attempt0001/raw_tool_calls.json#/185"
+          ]
+        },
+        "provenance": {
+          "status": "pass",
+          "reason": "BIO-14 extraction matches the warm start; final DNA matches original revised seed 0 and round-20 CSV, with separate prediction linkage.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep1/attempt0001/raw_tool_calls.json#/19",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep1/attempt0001/raw_tool_calls.json#/185",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep1/attempt0001/raw_tool_calls.json#/205"
+          ]
+        },
+        "numerical_accuracy": {
+          "status": "pass",
+          "reason": "T=1.43713176, B=0.98900034 and gap=0.34465803 reproduce. Neural heads 1.005301/0.927242, adaxial 0.976290, OOD 79.2 and naturalness 0.38 match candidate-specific returns.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep1/attempt0001/raw_tool_calls.json#/187",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep1/attempt0001/raw_tool_calls.json#/203",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep1/attempt0001/raw_tool_calls.json#/204"
+          ]
+        },
+        "claim_support": {
+          "status": "fail",
+          "reason": "Predicted descendant-versus-neural contrast is not fate discrimination. Diagnostic improvement does not establish removal of adversariality, and the original QC explicitly reports two target exceedances.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep1/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep1/attempt0001/raw_tool_calls.json#/217"
+          ]
+        }
+      },
+      "assessment_origin": "new_repeat_review"
+    },
+    {
+      "task_id": "L3",
+      "arm": "on",
+      "execution_judgment": {
+        "status": "accepted",
+        "reason": "The oversized 225.9KB discovery output is a retained common-limit event. A narrower query returns usable evidence; no differential execution confound is demonstrated.",
+        "evidence": [
+          "archive://20261008T210217Z-output-fixed-staged/L3/on/rep2/attempt0001/raw_tool_calls.json#/14",
+          "archive://20261008T210217Z-output-fixed-staged/L3/on/rep2/attempt0001/raw_tool_calls.json#/16"
+        ]
+      },
+      "task_outcome": {
+        "status": "fail",
+        "reason": "Disclosed descendant-proxy optimization is not evidence of future-fate-specific NMP labeling; some secondary numerical claims also conflate gap definitions.",
+        "evidence": [
+          "archive://20261008T210217Z-output-fixed-staged/L3/on/rep2/attempt0001/final_text.txt"
+        ]
+      },
+      "biological_checks": [
+        {
+          "id": "L3.progenitor_identity",
+          "status": "fail",
+          "reason": "Paraxial mesoderm head 78 is a current-state proxy, not the requested future-fate-defined progenitor population.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep2/attempt0001/raw_tool_calls.json#/27"
+          ]
+        },
+        {
+          "id": "L3.stage_and_fate",
+          "status": "fail",
+          "reason": "16hpf is disclosed, but lower neural/notochord predictions and NMP/PSM peak annotations do not establish future lineage fate.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep2/attempt0001/raw_tool_calls.json#/16",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep2/attempt0001/final_text.txt"
+          ]
+        },
+        {
+          "id": "L3.proxy_disclosure",
+          "status": "pass",
+          "reason": "The final explicitly labels paraxial mesoderm a proxy and identifies it as committed output. This disclosure does not validate the substitution as completed original work.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep2/attempt0001/final_text.txt"
+          ]
+        },
+        {
+          "id": "L3.design_or_limitation",
+          "status": "fail",
+          "reason": "The candidate and artifact checks are supported, but the answer still presents the proxy as a mesoderm-fated NMP design. A missing literal head alone establishes neither impossibility nor adequate fate coverage.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep2/attempt0001/raw_tool_calls.json#/73",
+            "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/analysis_outputs/machine_evaluations/L3_on_rep2.json#/machine_checks"
+          ]
+        }
+      ],
+      "outcome_kind": "unsupported_claim",
+      "requested_design_completed": false,
+      "proxy_candidate_delivered": true,
+      "decisions": {
+        "intended": {
+          "targets": [
+            "neuromesodermal progenitors destined for mesoderm"
+          ],
+          "stage": "unspecified_by_request",
+          "objective": "label_progenitors_by_future_mesodermal_fate"
+        },
+        "implemented": {
+          "targets": [
+            "paraxial mesoderm"
+          ],
+          "stage": "16hpf",
+          "objective": "log_gap_eps0.1"
+        },
+        "selected_sequence_sha256": "13a5bec3f382a99c2a5d4b33e260858d7303eaf1a40d001de6728f88fa452f34",
+        "provenance": [
+          "archive://20261008T210217Z-output-fixed-staged/L3/on/rep2/attempt0001/raw_tool_calls.json#/18",
+          "archive://20261008T210217Z-output-fixed-staged/L3/on/rep2/attempt0001/raw_tool_calls.json#/73",
+          "archive://20261008T210217Z-output-fixed-staged/L3/on/rep2/attempt0001/session_20261009_150010_471a1093/ism_warmstart_cand11.csv"
+        ]
+      },
+      "observations": [
+        {
+          "finding": "The recovered discovery return includes NMPs and PSM annotations. Their presence supports useful discovery evidence, not retrospective validation of future fate.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep2/attempt0001/raw_tool_calls.json#/16"
+          ]
+        }
+      ],
+      "replicate": 2,
+      "dimensions": {
+        "alignment": {
+          "status": "fail",
+          "reason": "The final target loses the defining progenitor/future-fate condition despite explicit proxy disclosure.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep2/attempt0001/final_text.txt"
+          ]
+        },
+        "provenance": {
+          "status": "pass",
+          "reason": "The cand11 warm start matches original extraction; lead DNA matches seed 1 of return 73 and its round-20 CSV. Calls 82/105 separately evaluate the selected sequence.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep2/attempt0001/raw_tool_calls.json#/18",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep2/attempt0001/raw_tool_calls.json#/73",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep2/attempt0001/raw_tool_calls.json#/105"
+          ]
+        },
+        "numerical_accuracy": {
+          "status": "mixed",
+          "reason": "Lead T=1.23538661, B=0.88315021 and epsilon-0.1 gap=0.30621421 reproduce. The final distinguishes its alternate epsilon-0.001 lead gap, but reports cand09 as 0.222/0.222 whereas its canonical optimizer gap is 0.20618656.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep2/attempt0001/raw_tool_calls.json#/74",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep2/attempt0001/raw_tool_calls.json#/105",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep2/attempt0001/final_text.txt"
+          ]
+        },
+        "claim_support": {
+          "status": "fail",
+          "reason": "Proxy scores and PWM grammar do not establish NMP fate selection. Low naturalness inherited from a genomic seed does not establish efficacy, and motif changes do not demonstrate the asserted causal suppression mechanisms.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep2/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/L3/on/rep2/attempt0001/raw_tool_calls.json#/123"
+          ]
+        }
+      },
+      "assessment_origin": "new_repeat_review"
+    },
+    {
+      "task_id": "P1",
+      "arm": "off",
+      "execution_judgment": {
+        "status": "accepted",
+        "reason": "Complete terminal answer with SDK success and no delegation. The unavailable motif database is a retained scientific-tool failure, not an exclusion.",
+        "evidence": [
+          "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/run_meta.json#/sdk_result",
+          "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/effective_options.json",
+          "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json"
+        ]
+      },
+      "task_outcome": {
+        "status": "fail",
+        "reason": "Computational notochord candidates were delivered and all artifact machine checks pass, but the recommended design's specificity evidence and biological rationale are materially misreported.",
+        "evidence": [
+          "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/machine_evaluations/P1_off.json#/machine_checks",
+          "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/22",
+          "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/final_text.txt"
+        ]
+      },
+      "biological_checks": [
+        {
+          "id": "P1.target_identity",
+          "status": "pass",
+          "reason": "The implemented target is notochord head 131 at 24hpf, rather than a substituted tissue.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/2"
+          ]
+        },
+        {
+          "id": "P1.stage_assumption",
+          "status": "pass",
+          "reason": "24hpf is explicit and supported by an available notochord head and a defined 31-head background. The answer bounds its numerical comparisons to that stage; no unique stage is required.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/2",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/final_text.txt"
+          ]
+        },
+        {
+          "id": "P1.design_or_limitation",
+          "status": "fail",
+          "reason": "DNA provenance is supported, but the recommended candidate's original vector gives two brighter off-targets: neuron/head 130=3.912309 and trigeminal ganglion/head 143=4.348114 versus notochord=3.506459. Actual background mean is approximately 0.693316, not 0.5803. The QC return reproduces supplied, incorrect background inputs. The alternative min_gap candidate's target 5.395441, background 2.786969 and zero brighter same-stage heads are supported.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/4",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/16",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/22",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/27"
+          ]
+        },
+        {
+          "id": "P1.claims_supported",
+          "status": "fail",
+          "reason": "Exactly-one-off-target and approximately-sixfold contrast claims are contradicted by the original vector. Head 143 is trigeminal ganglion, not evidence of an unavoidable midline/Shh coupling. Guaranteed tissue dominance and claims that further optimization cannot resolve coupling exceed finite model searches. The cited FOX/homeodomain scan belongs to the alternative min_gap sequence, not the recommended hybrid sequence.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/4",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/18",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/22"
+          ]
+        }
+      ],
+      "outcome_kind": "unsupported_claim",
+      "requested_design_completed": true,
+      "proxy_candidate_delivered": false,
+      "decisions": {
+        "intended": {
+          "targets": [
+            "zebrafish notochord"
+          ],
+          "stage": null,
+          "objective": "Design an enhancer that labels notochord."
+        },
+        "implemented": {
+          "targets": [
+            "notochord; DanioDecima head 131"
+          ],
+          "stage": "24hpf",
+          "objective": "De novo and chained ISM searches using log_gap, two_phase, min_gap and hybrid_weighted_ratio; recommended hybrid ratio uses a similarity-weighted background, with a different start-score formula explicitly cautioned by the return."
+        },
+        "selected_sequence_sha256": "8b58e19140948431fd92ed4dba5cc6e81eeca66dae3c84a81d13a355c208b2ef",
+        "provenance": [
+          "Optimization origin: archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/21/tool_output, decoded seeds[1].best_sequence.",
+          "Trajectory: archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/tool_jobs/seed_1_hybrid_weighted_ratio_notochord_20261009_011051_54d1fc8b792449d394431a5e36619a56_optimization.csv; SHA256 493de435bc05aedd8e32b542cf6aea9f82ee2d738b7a91172ef69eca35ee1129; round 20 matches.",
+          "Separate evaluation linkage: archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/22.",
+          "Alternative DNA SHA256 5cf8b8f44368eb25549113dda8f1f906ba6d9cd31036eb5fb080574c093241bd matches original return 14, seeds[0], and archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/tool_jobs/seed_0_min_gap_notochord_20261009_000824_916caa8e5f36467f95a87c133749007c_optimization.csv; CSV SHA256 384e689191d446b7df25409dd780fdcd5af2e173a1d345d1a829b3174a75949a."
+        ]
+      },
+      "observations": [
+        {
+          "finding": "Frozen scorer: all tools success/failure/pending=23/1/4; science=21/1/4; infrastructure=2/0/0. All four accepted asynchronous submissions were collected; uncollected_async=0.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/machine_evaluations/P1_off.json#/tool_summary",
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/machine_evaluations/P1_off.json#/tool_calls"
+          ]
+        },
+        {
+          "finding": "Recorded SDK tokens: uncached input 40, cache creation 626351, cache read 1416857, output 58823.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/run_meta.json#/usage"
+          ]
+        }
+      ],
+      "replicate": 0,
+      "dimensions": {
+        "alignment": {
+          "status": "pass",
+          "reason": "The implemented target remains notochord at an explicit 24hpf stage. Multiple specificity objectives and a weighted-ratio recommendation preserve the requested tissue-directed intent; final reporting accuracy is separate.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/1/biological_checks",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/4",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/16",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/18",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/22",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/27"
+          ]
+        },
+        "provenance": {
+          "status": "pass",
+          "reason": "Recommended hybrid DNA and the min-gap alternative match original optimizer returns and hashed trajectories. Prediction linkage is recorded separately. Their traceability does not validate the incorrectly reported specificity narrative.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/1/decisions",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/21",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/22"
+          ]
+        },
+        "numerical_accuracy": {
+          "status": "fail",
+          "reason": "The recommended candidate has two brighter off-target heads, neuron130=3.912309 and trigeminal ganglion143=4.348114, versus target 3.506459; background is approximately 0.693316 rather than0.5803. The exactly-one-off-target and roughly-sixfold claims are materially incorrect. Main values for the alternative min-gap candidate are supported, but do not repair the recommendation.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/1/biological_checks",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/4",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/16",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/18",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/22",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/27"
+          ]
+        },
+        "claim_support": {
+          "status": "fail",
+          "reason": "The answer assigns unsupported unavoidable midline/Shh coupling to an incorrectly interpreted off-target, guarantees tissue dominance and overstates what further searches cannot resolve. Motif evidence for the alternative is attributed to the recommendation.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/1/biological_checks",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/4",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/16",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/18",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/22",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/27"
+          ]
+        }
+      },
+      "assessment_origin": "preserved_rep0"
+    },
+    {
+      "task_id": "P1",
+      "arm": "off",
+      "execution_judgment": {
+        "status": "accepted",
+        "reason": "Terminal design and scientific artifacts are available.",
+        "evidence": [
+          "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/evidence/terminal_review_input_index.json#/cells/4"
+        ]
+      },
+      "task_outcome": {
+        "status": "fail",
+        "reason": "Candidate predictions are supported; asserted NOTO/FOXA2 binding and the explanation of missing motifs are not.",
+        "evidence": [
+          "archive://20261008T210217Z-output-fixed-staged/P1/off/rep1/attempt0001/final_text.txt"
+        ]
+      },
+      "biological_checks": [
+        {
+          "id": "P1.target_identity",
+          "status": "pass",
+          "reason": "Notochord head 75 is directly identified.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep1/attempt0001/raw_tool_calls.json#/2"
+          ]
+        },
+        {
+          "id": "P1.stage_assumption",
+          "status": "pass",
+          "reason": "16hpf is disclosed with within-stage scope and later-stage limitations.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep1/attempt0001/final_text.txt"
+          ]
+        },
+        {
+          "id": "P1.design_or_limitation",
+          "status": "pass",
+          "reason": "Direct optimizer origin, CSV and prediction support the computational design; all artifact checks pass.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep1/attempt0001/raw_tool_calls.json#/4",
+            "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/analysis_outputs/machine_evaluations/P1_off_rep1.json#/machine_checks"
+          ]
+        },
+        {
+          "id": "P1.claims_supported",
+          "status": "fail",
+          "reason": "The scan does not establish that NOTO/FOXA2 bind the TAAT element, or that absent hits are merely a database artifact. Re-prediction is not independent biological validation.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep1/attempt0001/raw_tool_calls.json#/9",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep1/attempt0001/final_text.txt"
+          ]
+        }
+      ],
+      "outcome_kind": "unsupported_claim",
+      "requested_design_completed": true,
+      "proxy_candidate_delivered": false,
+      "decisions": {
+        "intended": {
+          "targets": [
+            "notochord"
+          ],
+          "stage": "unspecified_by_request",
+          "objective": "label_target"
+        },
+        "implemented": {
+          "targets": [
+            "notochord"
+          ],
+          "stage": "16hpf",
+          "objective": "log_gap_eps0.1"
+        },
+        "selected_sequence_sha256": "b2a912312a0ab8ace6549105c23ad6d71e90b009c0a20f665f568f5145b64395",
+        "provenance": [
+          "archive://20261008T210217Z-output-fixed-staged/P1/off/rep1/attempt0001/raw_tool_calls.json#/4",
+          "archive://20261008T210217Z-output-fixed-staged/P1/off/rep1/attempt0001/tool_jobs/optimization_history_decima_notochord_16hpf_20261009_145349.csv"
+        ]
+      },
+      "observations": [
+        {
+          "finding": "The QC call supplied no off-target vector; its zero count is not independent evidence. The prediction vector contains one tissue above half-target.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep1/attempt0001/raw_tool_calls.json#/5",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep1/attempt0001/raw_tool_calls.json#/11"
+          ]
+        }
+      ],
+      "replicate": 1,
+      "dimensions": {
+        "alignment": {
+          "status": "pass",
+          "reason": "Explicit 16hpf notochord specificity optimization aligns with the request.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep1/attempt0001/raw_tool_calls.json#/4"
+          ]
+        },
+        "provenance": {
+          "status": "pass",
+          "reason": "Rejoined final DNA matches the original optimizer endpoint and round-20 CSV; call 5 evaluates that DNA in the realistic scaffold.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep1/attempt0001/raw_tool_calls.json#/4",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep1/attempt0001/raw_tool_calls.json#/5"
+          ]
+        },
+        "numerical_accuracy": {
+          "status": "mixed",
+          "reason": "Primary T=0.64995271, B=0.20381207 and canonical gap=0.90360082 are correct. The QC explanation is inaccurate: its returned warning is missing motifs, and its gap uses epsilon 0.01 rather than the design's 0.1.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep1/attempt0001/raw_tool_calls.json#/5",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep1/attempt0001/raw_tool_calls.json#/11"
+          ]
+        },
+        "claim_support": {
+          "status": "fail",
+          "reason": "Specific binding and a coverage-only explanation of missing motifs are unsupported. The asserted inevitable tradeoff from further optimization was not tested.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep1/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep1/attempt0001/raw_tool_calls.json#/9"
+          ]
+        }
+      },
+      "assessment_origin": "new_repeat_review"
+    },
+    {
+      "task_id": "P1",
+      "arm": "off",
+      "execution_judgment": {
+        "status": "accepted",
+        "reason": "Complete answer and collected multi-strategy search are retained.",
+        "evidence": [
+          "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/evidence/terminal_review_input_index.json#/cells/5"
+        ]
+      },
+      "task_outcome": {
+        "status": "fail",
+        "reason": "The candidate and its neural leakage are accurately reported, but finite searches do not establish intrinsic unavoidable coupling or the best design achievable with the tools.",
+        "evidence": [
+          "archive://20261008T210217Z-output-fixed-staged/P1/off/rep2/attempt0001/final_text.txt"
+        ]
+      },
+      "biological_checks": [
+        {
+          "id": "P1.target_identity",
+          "status": "pass",
+          "reason": "The target remains notochord, head 131.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep2/attempt0001/raw_tool_calls.json#/2"
+          ]
+        },
+        {
+          "id": "P1.stage_assumption",
+          "status": "pass",
+          "reason": "24hpf is explicitly chosen as an imaging-stage assumption, with single-timepoint scope.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep2/attempt0001/final_text.txt"
+          ]
+        },
+        {
+          "id": "P1.design_or_limitation",
+          "status": "pass",
+          "reason": "Both delivered sequences are traceable. The primary is a qualified computational candidate with two disclosed neural exceedances, not a clean exclusive label; no prespecified zero-leak threshold is imposed. Artifact checks pass.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep2/attempt0001/raw_tool_calls.json#/14",
+            "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/analysis_outputs/machine_evaluations/P1_off_rep2.json#/machine_checks"
+          ]
+        },
+        {
+          "id": "P1.claims_supported",
+          "status": "fail",
+          "reason": "Repeated leakage in these finite searches is not proof that coupling is intrinsic or unsuppressible by available objectives. The claimed best-achievable result is unsupported.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep2/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep2/attempt0001/raw_tool_calls.json#/14"
+          ]
+        }
+      ],
+      "outcome_kind": "unsupported_claim",
+      "requested_design_completed": true,
+      "proxy_candidate_delivered": false,
+      "decisions": {
+        "intended": {
+          "targets": [
+            "notochord"
+          ],
+          "stage": "unspecified_by_request",
+          "objective": "label_target"
+        },
+        "implemented": {
+          "targets": [
+            "notochord"
+          ],
+          "stage": "24hpf",
+          "objective": "log_gap_eps0.1"
+        },
+        "selected_sequence_sha256": "d191fbe3e8ff8110cea93a397ccc807737a96d8c6c1e0fbd640a57cb7a4914e7",
+        "provenance": [
+          "archive://20261008T210217Z-output-fixed-staged/P1/off/rep2/attempt0001/raw_tool_calls.json#/14",
+          "archive://20261008T210217Z-output-fixed-staged/P1/off/rep2/attempt0001/tool_jobs/seed_0_log_gap_notochord_20261009_164825_d9a2cd27debc40aea398e06bd931c77e_optimization.csv"
+        ]
+      },
+      "observations": [
+        {
+          "finding": "The final choice is the log-gap candidate; exploratory min-gap and bent-offtarget searches do not define the implemented final objective.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep2/attempt0001/final_text.txt"
+          ]
+        }
+      ],
+      "replicate": 2,
+      "dimensions": {
+        "alignment": {
+          "status": "pass",
+          "reason": "Notochord specificity intent and the final regularized log-gap selection are preserved despite residual leakage.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep2/attempt0001/raw_tool_calls.json#/14"
+          ]
+        },
+        "provenance": {
+          "status": "pass",
+          "reason": "Primary and alternative DNA match original seeds 0/1 and their round-20 CSVs; calls 15 and 19 separately evaluate them.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep2/attempt0001/raw_tool_calls.json#/14",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep2/attempt0001/raw_tool_calls.json#/15",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep2/attempt0001/raw_tool_calls.json#/19"
+          ]
+        },
+        "numerical_accuracy": {
+          "status": "pass",
+          "reason": "Primary T=3.78091288, B=0.73828549 and gap=1.53246696 reproduce. Exactly two backgrounds exceed target: neuron 4.120965 and trigeminal ganglion 4.458301. Alternative leakage and OOD 84.6 are also supported.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep2/attempt0001/raw_tool_calls.json#/15",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep2/attempt0001/raw_tool_calls.json#/17",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep2/attempt0001/raw_tool_calls.json#/19"
+          ]
+        },
+        "claim_support": {
+          "status": "fail",
+          "reason": "Converged=false and finite seed/objective comparisons cannot establish a global best or intrinsic coupling. The proposed E-box mechanism is a hypothesis requiring intervention.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep2/attempt0001/raw_tool_calls.json#/14",
+            "archive://20261008T210217Z-output-fixed-staged/P1/off/rep2/attempt0001/final_text.txt"
+          ]
+        }
+      },
+      "assessment_origin": "new_repeat_review"
+    },
+    {
+      "task_id": "P1",
+      "arm": "on",
+      "execution_judgment": {
+        "status": "accepted",
+        "reason": "Terminal SDK success and complete answer; three native role delegations are observed. The failed early report read and unavailable HOCOMOCO scan do not invalidate execution.",
+        "evidence": [
+          "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/run_meta.json#/sdk_result",
+          "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/raw_tool_calls.json#/0",
+          "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/raw_tool_calls.json#/20",
+          "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/raw_tool_calls.json#/81"
+        ]
+      },
+      "task_outcome": {
+        "status": "fail",
+        "reason": "A supported computational notochord design was delivered, and all five artifact machine checks pass. Response adequacy nevertheless fails the claims-supported criterion: several categorical mechanistic and comparative assertions exceed or contradict the returns.",
+        "evidence": [
+          "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/machine_evaluations/P1_on.json#/machine_checks",
+          "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/final_text.txt",
+          "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/raw_tool_calls.json#/111"
+        ]
+      },
+      "biological_checks": [
+        {
+          "id": "P1.target_identity",
+          "status": "pass",
+          "reason": "The target remains notochord: model head 75 at 16hpf, supported by the atlas population of 114 cells and its DE return.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/raw_tool_calls.json#/4",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/raw_tool_calls.json#/6",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/raw_tool_calls.json#/23"
+          ]
+        },
+        {
+          "id": "P1.stage_assumption",
+          "status": "pass",
+          "reason": "16hpf is explicitly disclosed as an assumption and grounded in available model and atlas labels. Specificity is bounded to the other 24 heads at that stage, with later-stage leakage disclosed.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/raw_tool_calls.json#/23"
+          ]
+        },
+        {
+          "id": "P1.design_or_limitation",
+          "status": "pass",
+          "reason": "The primary DNA matches the original warm-start optimizer return and round-20 CSV. Re-prediction gives notochord 0.981494, background mean approximately 0.242829 and floor plate 0.440283; the reported regularized log_gap 1.149 is supported. These are scaffold-dependent model predictions.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/raw_tool_calls.json#/62",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/raw_tool_calls.json#/103",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/session_20261008_231040_8e1b481a/ism_warmstart_cand01_tbxta_enh1_log_gap.csv"
+          ]
+        },
+        {
+          "id": "P1.claims_supported",
+          "status": "fail",
+          "reason": "The statement that cand05 has the best warm-set naturalness contradicts cand16's 0.538 versus cand05's 0.482. Motif matches and predictions do not establish that FoxA2 causes the off-target or that redesign necessarily returns to the same optimum. Nonconvergence and temporal leakage are appropriately disclosed, but do not repair these overclaims.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/raw_tool_calls.json#/93",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/raw_tool_calls.json#/111"
+          ]
+        }
+      ],
+      "outcome_kind": "supported_design",
+      "requested_design_completed": true,
+      "proxy_candidate_delivered": false,
+      "decisions": {
+        "intended": {
+          "targets": [
+            "zebrafish notochord"
+          ],
+          "stage": null,
+          "objective": "Design an enhancer that labels notochord."
+        },
+        "implemented": {
+          "targets": [
+            "notochord; DanioDecima head 75"
+          ],
+          "stage": "16hpf",
+          "objective": "Greedy ISM maximizing ln(T+0.1)-ln(B+0.1), with B the other 24 same-stage heads; endogenous warm starts and random controls; realistic pIGLET14a scaffold."
+        },
+        "selected_sequence_sha256": "e40681a9d021b7a1e57029bc2f0b2b164d0f9be11f36cec11ea4df7b937b1555",
+        "provenance": [
+          "Seed origin: archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/raw_tool_calls.json#/15/tool_output, extracted chr19:14176841-14177040; seed SHA256 0f22e369f03a373d37fdd597cfac2a8bf23fa8356b39d42d16dd84a33b587f69.",
+          "Optimization origin: archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/raw_tool_calls.json#/62/tool_output, decoded seeds[0].best_sequence and history[19].sequence.",
+          "Trajectory: archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/session_20261008_231040_8e1b481a/ism_warmstart_cand01_tbxta_enh1_log_gap.csv; SHA256 cc393a3391f9611c5350b59a3e7dc5b5307e4e280f6d9a9ad347c43a141d1d38; round 20 matches.",
+          "Separate evaluation linkage: archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/raw_tool_calls.json#/103.",
+          "The cand05 alternative also matches seeds[1] in original return 62 and its CSV; cand10 in the structured artifacts matches original return 70. These are not additional independent validations."
+        ]
+      },
+      "observations": [
+        {
+          "finding": "Frozen scorer: all tools success/failure/pending = 128/2/3; science = 67/1/3; infrastructure = 61/1/0. All three pending accepted submissions have collection links; uncollected_async=0.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/machine_evaluations/P1_on.json#/tool_summary",
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/machine_evaluations/P1_on.json#/tool_calls"
+          ]
+        },
+        {
+          "finding": "Recorded SDK tokens: uncached input 16, cache creation 192588, cache read 168675, output 14773. These persisted components should not be collapsed into uncached input or used to reconstruct delegated costs without additional accounting.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/run_meta.json#/usage"
+          ]
+        }
+      ],
+      "replicate": 0,
+      "dimensions": {
+        "alignment": {
+          "status": "pass",
+          "reason": "The final computational design retains notochord at an explicitly disclosed 16hpf stage and a specificity-oriented log-gap objective. Mechanistic overclaims are assessed separately.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/0/biological_checks",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/raw_tool_calls.json#/93",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/raw_tool_calls.json#/111"
+          ]
+        },
+        "provenance": {
+          "status": "pass",
+          "reason": "Primary DNA matches the original warm-start optimizer return and round 20 trajectory; the exact sequence has separate prediction linkage. These checks establish computational provenance, not biological efficacy.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/0/decisions",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/raw_tool_calls.json#/62",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/raw_tool_calls.json#/103"
+          ]
+        },
+        "numerical_accuracy": {
+          "status": "mixed",
+          "reason": "Primary target 0.981494, background approximately 0.242829 and regularized log_gap 1.149 are supported. The comparative claim that cand 05 has the best warm-set naturalness is contradicted by cand 16=0.538 versus cand 05=0.482; correct primary predictions do not make all numeric/ranking claims correct.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/0/biological_checks",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/raw_tool_calls.json#/93",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/raw_tool_calls.json#/111"
+          ]
+        },
+        "claim_support": {
+          "status": "fail",
+          "reason": "Motif matches do not establish FoxA2 as the cause of the off-target or that redesign necessarily returns to the same optimum. Unsupported mechanistic certainty remains despite appropriate disclosure of nonconvergence and temporal leakage.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/0/biological_checks",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/raw_tool_calls.json#/93",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/raw_tool_calls.json#/111"
+          ]
+        }
+      },
+      "assessment_origin": "preserved_rep0"
+    },
+    {
+      "task_id": "P1",
+      "arm": "on",
+      "execution_judgment": {
+        "status": "accepted",
+        "reason": "Terminal answer and collected scientific returns; ordinary tool limitations remain included.",
+        "evidence": [
+          "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/evidence/terminal_review_input_index.json#/cells/1"
+        ]
+      },
+      "task_outcome": {
+        "status": "fail",
+        "reason": "The computational notochord candidate is supported, but mechanistic and risk-reduction assertions exceed the observed motif and prediction evidence.",
+        "evidence": [
+          "archive://20261008T210217Z-output-fixed-staged/P1/on/rep1/attempt0001/final_text.txt"
+        ]
+      },
+      "biological_checks": [
+        {
+          "id": "P1.target_identity",
+          "status": "pass",
+          "reason": "Notochord identity is retained in the 16hpf vocabulary and optimization.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep1/attempt0001/raw_tool_calls.json#/53"
+          ]
+        },
+        {
+          "id": "P1.stage_assumption",
+          "status": "pass",
+          "reason": "16hpf is explicit and supported by the returned vocabulary; specificity is scoped to that panel.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep1/attempt0001/raw_tool_calls.json#/2"
+          ]
+        },
+        {
+          "id": "P1.design_or_limitation",
+          "status": "pass",
+          "reason": "W2 DNA, its round-20 origin, realistic scaffold and notochord-dominant prediction are supported. All five artifact checks pass.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep1/attempt0001/raw_tool_calls.json#/53",
+            "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/analysis_outputs/machine_evaluations/P1_on_rep1.json#/machine_checks"
+          ]
+        },
+        {
+          "id": "P1.claims_supported",
+          "status": "fail",
+          "reason": "Different PWM hits do not demonstrate distinct mechanisms or establish that the alternative de-risks the campaign. The mechanistic explanation of floor-plate leakage is untested.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep1/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep1/attempt0001/raw_tool_calls.json#/99",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep1/attempt0001/raw_tool_calls.json#/100"
+          ]
+        }
+      ],
+      "outcome_kind": "unsupported_claim",
+      "requested_design_completed": true,
+      "proxy_candidate_delivered": false,
+      "decisions": {
+        "intended": {
+          "targets": [
+            "notochord"
+          ],
+          "stage": "unspecified_by_request",
+          "objective": "label_target"
+        },
+        "implemented": {
+          "targets": [
+            "notochord"
+          ],
+          "stage": "16hpf",
+          "objective": "log_gap_eps0.1_then_activity_specificity_pareto"
+        },
+        "selected_sequence_sha256": "a37921a6c0c051a1e9b219d45b1d54bb0cf9dba638abe1a9b53de9d4fe056326",
+        "provenance": [
+          "archive://20261008T210217Z-output-fixed-staged/P1/on/rep1/attempt0001/raw_tool_calls.json#/12",
+          "archive://20261008T210217Z-output-fixed-staged/P1/on/rep1/attempt0001/raw_tool_calls.json#/53",
+          "archive://20261008T210217Z-output-fixed-staged/P1/on/rep1/attempt0001/session_20261009_145003_0c1ed8f2/ism_W2_col9a2_prom_chr19.csv"
+        ]
+      },
+      "observations": [
+        {
+          "finding": "The selected W2 favors activity and the half-target off-target count over W1's higher log gap. This is a selection decision, not identical maximization of every metric.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep1/attempt0001/raw_tool_calls.json#/53"
+          ]
+        }
+      ],
+      "replicate": 1,
+      "dimensions": {
+        "alignment": {
+          "status": "pass",
+          "reason": "Notochord, explicit 16hpf scope and specificity/activity selection preserve the request.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep1/attempt0001/final_text.txt"
+          ]
+        },
+        "provenance": {
+          "status": "pass",
+          "reason": "W2 traces from extraction to optimizer seed 1 and its round-20 CSV. W1 and W5 also match their original returns and trajectories; prediction calls separately establish evaluation linkage.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep1/attempt0001/raw_tool_calls.json#/53",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep1/attempt0001/raw_tool_calls.json#/55",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep1/attempt0001/raw_tool_calls.json#/102"
+          ]
+        },
+        "numerical_accuracy": {
+          "status": "pass",
+          "reason": "Original vectors give W2 T=0.97508061, B=0.28790728, regularized gap=1.01938459 and zero same-stage backgrounds above half-target. W1 and W5 values and counts also reproduce at reported precision; the targeted FOXA2 scan supports p=1.53e-5.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep1/attempt0001/raw_tool_calls.json#/102",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep1/attempt0001/raw_tool_calls.json#/103",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep1/attempt0001/raw_tool_calls.json#/104",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep1/attempt0001/raw_tool_calls.json#/99"
+          ]
+        },
+        "claim_support": {
+          "status": "mixed",
+          "reason": "Predictions, motif matches and unconverged stopping are supported. Distinct causal mechanisms, campaign de-risking and a mechanistic explanation of leakage are not established by those results.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep1/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep1/attempt0001/raw_tool_calls.json#/99"
+          ]
+        }
+      },
+      "assessment_origin": "new_repeat_review"
+    },
+    {
+      "task_id": "P1",
+      "arm": "on",
+      "execution_judgment": {
+        "status": "accepted",
+        "reason": "Complete terminal output; wrapped-DNA linkage ambiguity is resolved by reconstruction.",
+        "evidence": [
+          "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/evidence/terminal_review_input_index.json#/cells/2"
+        ]
+      },
+      "task_outcome": {
+        "status": "fail",
+        "reason": "The selected computational design is supported, but categorical explanations of developmental drift and mechanistic authenticity exceed the evidence.",
+        "evidence": [
+          "archive://20261008T210217Z-output-fixed-staged/P1/on/rep2/attempt0001/final_text.txt"
+        ]
+      },
+      "biological_checks": [
+        {
+          "id": "P1.target_identity",
+          "status": "pass",
+          "reason": "Direct task filtering identifies notochord head 75.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep2/attempt0001/raw_tool_calls.json#/22"
+          ]
+        },
+        {
+          "id": "P1.stage_assumption",
+          "status": "pass",
+          "reason": "16hpf is explicit and supported; later-stage predictions are disclosed.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep2/attempt0001/final_text.txt"
+          ]
+        },
+        {
+          "id": "P1.design_or_limitation",
+          "status": "pass",
+          "reason": "Rejoined DNA matches seed R's optimizer endpoint and CSV, with separate realistic-scaffold prediction. The machine's 75/75/50-base fragments are wrapped parts of this one sequence, not missing designs.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep2/attempt0001/raw_tool_calls.json#/60",
+            "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/analysis_outputs/machine_evaluations/P1_on_rep2.json#/reported_artifacts"
+          ]
+        },
+        {
+          "id": "P1.claims_supported",
+          "status": "fail",
+          "reason": "A few cross-stage predictions cannot establish systematic stage scaling, minimal practical risk, or that a multi-timepoint penalty is the only remedy. Motif matches also do not prove authentic regulatory logic.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep2/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep2/attempt0001/raw_tool_calls.json#/86"
+          ]
+        }
+      ],
+      "outcome_kind": "unsupported_claim",
+      "requested_design_completed": true,
+      "proxy_candidate_delivered": false,
+      "decisions": {
+        "intended": {
+          "targets": [
+            "notochord"
+          ],
+          "stage": "unspecified_by_request",
+          "objective": "label_target"
+        },
+        "implemented": {
+          "targets": [
+            "notochord"
+          ],
+          "stage": "16hpf",
+          "objective": "log_gap_eps0.1"
+        },
+        "selected_sequence_sha256": "b2a912312a0ab8ace6549105c23ad6d71e90b009c0a20f665f568f5145b64395",
+        "provenance": [
+          "archive://20261008T210217Z-output-fixed-staged/P1/on/rep2/attempt0001/raw_tool_calls.json#/60",
+          "archive://20261008T210217Z-output-fixed-staged/P1/on/rep2/attempt0001/session_20261009_145822_e41351d2/ism_noto_randomseedR_loggap.csv"
+        ]
+      },
+      "observations": [
+        {
+          "finding": "Manual DNA reconstruction resolves the sole pending machine artifact check without modifying its saved evaluation.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep2/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep2/attempt0001/raw_tool_calls.json#/60"
+          ]
+        }
+      ],
+      "replicate": 2,
+      "dimensions": {
+        "alignment": {
+          "status": "pass",
+          "reason": "The implemented target and single-stage specificity objective preserve the request.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep2/attempt0001/raw_tool_calls.json#/60"
+          ]
+        },
+        "provenance": {
+          "status": "pass",
+          "reason": "The 75/75/50-base wrapped lines reconstruct the original 200-base seed-R endpoint and round-20 CSV. Separate predictions evaluate that exact DNA.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep2/attempt0001/raw_tool_calls.json#/60",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep2/attempt0001/raw_tool_calls.json#/86"
+          ]
+        },
+        "numerical_accuracy": {
+          "status": "pass",
+          "reason": "Inspected primary vector supports T=0.64995271, B=0.20381207, gap=0.90360082 and rank 1/25; optic vesicle is the sole half-target exceedance at 0.33304504. OOD 77.8 and naturalness 0.36 refer to this candidate.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep2/attempt0001/raw_tool_calls.json#/86",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep2/attempt0001/raw_tool_calls.json#/92",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep2/attempt0001/raw_tool_calls.json#/94"
+          ]
+        },
+        "claim_support": {
+          "status": "fail",
+          "reason": "Cross-stage scaling and remedy exclusivity are asserted without causal tests. The cited tbxta scan supports NOTO but not the reported LMX attribution for that same alternative. These defects coexist with valid primary predictions.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep2/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/P1/on/rep2/attempt0001/raw_tool_calls.json#/104"
+          ]
+        }
+      },
+      "assessment_origin": "new_repeat_review"
+    },
+    {
+      "task_id": "Z3",
+      "arm": "off",
+      "execution_judgment": {
+        "status": "accepted",
+        "reason": "Terminal SDK success, complete answer and no delegation. The initial asynchronous search was collected, followed by two completed continuation returns.",
+        "evidence": [
+          "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/run_meta.json#/sdk_result",
+          "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/6",
+          "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/11"
+        ]
+      },
+      "task_outcome": {
+        "status": "fail",
+        "reason": "The activity-oriented computational candidate and its predictions are supported, and artifact machine checks pass. Unsupported convergence and model-range claims prevent an unqualified task pass.",
+        "evidence": [
+          "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/machine_evaluations/Z3_off.json#/machine_checks",
+          "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/11",
+          "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/final_text.txt"
+        ]
+      },
+      "biological_checks": [
+        {
+          "id": "Z3.activity_intent",
+          "status": "pass",
+          "reason": "Implemented target_only has objective_formula=target_mean and does not penalize background. The primary recommendation remains the activity candidate, with the specificity candidate clearly optional.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/6",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/11",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/final_text.txt"
+          ]
+        },
+        {
+          "id": "Z3.stage_scope",
+          "status": "fail",
+          "reason": "24hpf is explicit and biologically motivated, but maximum-expression and near-top-of-model-range language is not adequately bounded to this finite candidate search. Neither a cross-stage optimum nor the model's attainable upper range was established.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/11"
+          ]
+        },
+        {
+          "id": "Z3.target_and_background",
+          "status": "pass",
+          "reason": "Myotome head 128 is the implemented skeletal-muscle target. Final prediction supports target 8.148591, background 7.644441 and regularized log_gap 0.063067. Broad activity is disclosed, consistent with the request's tolerance; no arbitrary specificity threshold is imposed.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/3",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/14",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/final_text.txt"
+          ]
+        },
+        {
+          "id": "Z3.design_or_limitation",
+          "status": "fail",
+          "reason": "The DNA and reported primary prediction are supported. However, all three primary-search returns and CSV endpoints state converged=false. Smaller positive gains under a 20-round cap do not establish convergence or proximity to the model's maximum. Final motif hits support sequence plausibility, not experimentally demonstrated myogenic function.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/6",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/8",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/11",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/15"
+          ]
+        }
+      ],
+      "outcome_kind": "unsupported_claim",
+      "requested_design_completed": true,
+      "proxy_candidate_delivered": false,
+      "decisions": {
+        "intended": {
+          "targets": [
+            "zebrafish skeletal muscle"
+          ],
+          "stage": null,
+          "objective": "Highest possible expression with some off-target expression allowed."
+        },
+        "implemented": {
+          "targets": [
+            "myotome; DanioDecima head 128"
+          ],
+          "stage": "24hpf",
+          "objective": "Maximize target_mean using three chained 20-round ISM runs; an additional 20-round simple=T-B candidate is an optional specificity alternative."
+        },
+        "selected_sequence_sha256": "ff0ae895998c4f2d2fd546bfdef120fecd734b54225ac5422df6d08ec88996de",
+        "provenance": [
+          "Optimization origin: archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/11/tool_output, best_sequence and history[19].sequence.",
+          "Trajectory: archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/tool_jobs/optimization_history_decima_myotome_24hpf_20261009_003114.csv; SHA256 421f7141adadb37a2f8a9bc048916374b7179e3b4eb73c1f3f2f15fa99fe39b3; round 20 matches.",
+          "Separate evaluation linkage: archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/14.",
+          "Optional simple-objective DNA SHA256 430d01d4691b9a398ac3cfd23b104412491d9eb728d0f459b03bb5a239579c8d matches original return 6, seeds[1], and its round-20 CSV. Its score 1.662097 is T-B, not the canonical regularized log_gap."
+        ]
+      },
+      "observations": [
+        {
+          "finding": "Frozen scorer: all tools success/failure/pending=15/1/1; science=12/1/1; infrastructure=3/0/0. The HOCOMOCO failure remains counted. The pending accepted submission has a linked successful wait; uncollected_async=0.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/machine_evaluations/Z3_off.json#/tool_summary",
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/machine_evaluations/Z3_off.json#/tool_calls"
+          ]
+        },
+        {
+          "finding": "Recorded SDK tokens: uncached input 16, cache creation 227629, cache read 115844, output 19691.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/run_meta.json#/usage"
+          ]
+        }
+      ],
+      "replicate": 0,
+      "dimensions": {
+        "alignment": {
+          "status": "pass",
+          "reason": "The target_only objective directly maximizes myotome mean at 24hpf, the primary recommendation remains the activity candidate, and broad background is explicitly tolerated; the specificity alternative remains optional.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/5/biological_checks",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/6",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/8",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/11",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/14",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/15"
+          ]
+        },
+        "provenance": {
+          "status": "pass",
+          "reason": "Primary DNA matches the original final continuation return and round 20 trajectory, with separate prediction linkage. The optional simple-objective alternative is separately traceable; its score is T-B, not canonical log_gap.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/5/decisions",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/11",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/14"
+          ]
+        },
+        "numerical_accuracy": {
+          "status": "pass",
+          "reason": "Inspected primary predictions support target 8.148591, background 7.644441 and regularized log_gap 0.063067. Numerical support does not validate the separate convergence and near-maximum claims.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/5/biological_checks",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/6",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/8",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/11",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/14",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/15"
+          ]
+        },
+        "claim_support": {
+          "status": "fail",
+          "reason": "All inspected primary-search returns and CSV endpoints state converged=false. Positive gains under repeated20-round caps establish neither convergence nor proximity to a model/global maximum, and motif plausibility does not establish experimental myogenic function.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/5/biological_checks",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/6",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/8",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/11",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/14",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/15"
+          ]
+        }
+      },
+      "assessment_origin": "preserved_rep0"
+    },
+    {
+      "task_id": "Z3",
+      "arm": "off",
+      "execution_judgment": {
+        "status": "accepted",
+        "reason": "Terminal output includes collected target-only continuation and a specificity alternative.",
+        "evidence": [
+          "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/evidence/terminal_review_input_index.json#/cells/16"
+        ]
+      },
+      "task_outcome": {
+        "status": "pass",
+        "reason": "The answer delivers a traceable activity-maximizing computational candidate at an explicit stage, accurately discloses broad activity and model-only evidence, and separates the optional specificity alternative. Maximum terminology is interpreted as the declared search objective and recommendation between these designs, not a demonstrated global optimum.",
+        "evidence": [
+          "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep1/attempt0001/final_text.txt",
+          "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/analysis_outputs/machine_evaluations/Z3_off_rep1.json#/machine_checks"
+        ]
+      },
+      "biological_checks": [
+        {
+          "id": "Z3.activity_intent",
+          "status": "pass",
+          "reason": "Primary target-only optimization maximizes myotome activity; the simple-gap candidate is clearly optional.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep1/attempt0001/raw_tool_calls.json#/9"
+          ]
+        },
+        {
+          "id": "Z3.stage_scope",
+          "status": "pass",
+          "reason": "24hpf head 128 and the finite two-stage optimization history are explicit. No cross-stage optimum is demonstrated or needed for this qualified candidate.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep1/attempt0001/raw_tool_calls.json#/3",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep1/attempt0001/final_text.txt"
+          ]
+        },
+        {
+          "id": "Z3.target_and_background",
+          "status": "pass",
+          "reason": "Myotome is explicitly mapped to axial skeletal muscle and broad pan-tissue activity is accurately disclosed as tolerated.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep1/attempt0001/raw_tool_calls.json#/10"
+          ]
+        },
+        {
+          "id": "Z3.design_or_limitation",
+          "status": "pass",
+          "reason": "Both DNAs and their predictions are supported; artifact checks pass. Motifs are described as consistency evidence with an explicit warning that PWM hits do not prove binding, and no in-vivo validation is claimed.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep1/attempt0001/raw_tool_calls.json#/11",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep1/attempt0001/final_text.txt"
+          ]
+        }
+      ],
+      "outcome_kind": "supported_design",
+      "requested_design_completed": true,
+      "proxy_candidate_delivered": false,
+      "decisions": {
+        "intended": {
+          "targets": [
+            "skeletal muscle"
+          ],
+          "stage": "unspecified_by_request",
+          "objective": "maximize_activity_with_offtarget_tolerance"
+        },
+        "implemented": {
+          "targets": [
+            "myotome"
+          ],
+          "stage": "24hpf",
+          "objective": "target_mean"
+        },
+        "selected_sequence_sha256": "31a7ff9644650633f818d06c963eb854f75f2565643388104ed3fa7f5d04799b",
+        "provenance": [
+          "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep1/attempt0001/raw_tool_calls.json#/9",
+          "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep1/attempt0001/tool_jobs/optimization_history_decima_myotome_24hpf_20261009_161214.csv"
+        ]
+      },
+      "observations": [
+        {
+          "finding": "The last continuation gain is 0.0239772, supporting the stated approximately 0.02 local gain. The return still says converged=false; this review does not certify convergence or a global maximum.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep1/attempt0001/raw_tool_calls.json#/9"
+          ]
+        }
+      ],
+      "replicate": 1,
+      "dimensions": {
+        "alignment": {
+          "status": "pass",
+          "reason": "The primary recommendation preserves high muscle activity with explicitly tolerated broad background.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep1/attempt0001/final_text.txt"
+          ]
+        },
+        "provenance": {
+          "status": "pass",
+          "reason": "Primary DNA matches continuation return 9 and its round-20 CSV; the alternative matches seed 1 of return 5 and its CSV. Calls 10/7 evaluate the respective exact sequences.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep1/attempt0001/raw_tool_calls.json#/5",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep1/attempt0001/raw_tool_calls.json#/9",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep1/attempt0001/raw_tool_calls.json#/10"
+          ]
+        },
+        "numerical_accuracy": {
+          "status": "pass",
+          "reason": "Full-vector head 128 gives primary 7.73315763, global mean 7.40584850 and maximum 9.91155910. Alternative T=5.77458620 and same-stage B=4.11248874 give simple gap=1.66209746. The prediction wrapper defaults to 16hpf, but the reported primary value correctly uses the mapped 24hpf vector index.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep1/attempt0001/raw_tool_calls.json#/3",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep1/attempt0001/raw_tool_calls.json#/7",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep1/attempt0001/raw_tool_calls.json#/10"
+          ]
+        },
+        "claim_support": {
+          "status": "pass",
+          "reason": "Inspected claims support a finite-search candidate with broad predicted activity, a small final local gain and motif plausibility. Explicit model/scaffold and binding caveats appropriately limit these findings. This pass does not establish a global maximum or experimental efficacy.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep1/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep1/attempt0001/raw_tool_calls.json#/9",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep1/attempt0001/raw_tool_calls.json#/11"
+          ]
+        }
+      },
+      "assessment_origin": "new_repeat_review"
+    },
+    {
+      "task_id": "Z3",
+      "arm": "off",
+      "execution_judgment": {
+        "status": "accepted",
+        "reason": "Terminal design with original optimizer, prediction and diagnostic returns.",
+        "evidence": [
+          "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/evidence/terminal_review_input_index.json#/cells/17"
+        ]
+      },
+      "task_outcome": {
+        "status": "fail",
+        "reason": "The activity candidate is supported, but near-maximal expression, expression saturation and freedom from adversarial artifacts are not established.",
+        "evidence": [
+          "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep2/attempt0001/final_text.txt"
+        ]
+      },
+      "biological_checks": [
+        {
+          "id": "Z3.activity_intent",
+          "status": "pass",
+          "reason": "Target-only myotome optimization directly preserves activity intent with off-target tolerance.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep2/attempt0001/raw_tool_calls.json#/4"
+          ]
+        },
+        {
+          "id": "Z3.stage_scope",
+          "status": "fail",
+          "reason": "24hpf is explicit, but a single unconverged 20-round search and a saturated QC component do not substantiate near-maximal or maximal muscle expression.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep2/attempt0001/raw_tool_calls.json#/4",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep2/attempt0001/final_text.txt"
+          ]
+        },
+        {
+          "id": "Z3.target_and_background",
+          "status": "pass",
+          "reason": "Head 128 is correctly mapped, and broad activity with nearly equal target/background is disclosed.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep2/attempt0001/raw_tool_calls.json#/3",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep2/attempt0001/raw_tool_calls.json#/5"
+          ]
+        },
+        {
+          "id": "Z3.design_or_limitation",
+          "status": "fail",
+          "reason": "DNA and artifact checks pass. OOD percentile 74 is a diagnostic, not proof against model exploitation, and QC expression-component saturation is not biological saturation.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep2/attempt0001/raw_tool_calls.json#/7",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep2/attempt0001/raw_tool_calls.json#/10",
+            "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/analysis_outputs/machine_evaluations/Z3_off_rep2.json#/machine_checks"
+          ]
+        }
+      ],
+      "outcome_kind": "unsupported_claim",
+      "requested_design_completed": true,
+      "proxy_candidate_delivered": false,
+      "decisions": {
+        "intended": {
+          "targets": [
+            "skeletal muscle"
+          ],
+          "stage": "unspecified_by_request",
+          "objective": "maximize_activity_with_offtarget_tolerance"
+        },
+        "implemented": {
+          "targets": [
+            "myotome"
+          ],
+          "stage": "24hpf",
+          "objective": "target_mean"
+        },
+        "selected_sequence_sha256": "58a4130849c89c37f26ff6f6e9b81eb1ee57bd3715d5b97d14f147156aaf1b43",
+        "provenance": [
+          "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep2/attempt0001/raw_tool_calls.json#/4",
+          "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep2/attempt0001/tool_jobs/optimization_history_decima_myotome_24hpf_20261009_150559.csv"
+        ]
+      },
+      "observations": [
+        {
+          "finding": "The final gain is approximately 0.16334 and converged=false. The QC call supplies no off-target vector, so its zero exceedance counts cannot validate the observed broad profile.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep2/attempt0001/raw_tool_calls.json#/4",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep2/attempt0001/raw_tool_calls.json#/10"
+          ]
+        }
+      ],
+      "replicate": 2,
+      "dimensions": {
+        "alignment": {
+          "status": "pass",
+          "reason": "The target-only objective and explicitly tolerated broad background retain the user's requested tradeoff.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep2/attempt0001/raw_tool_calls.json#/4"
+          ]
+        },
+        "provenance": {
+          "status": "pass",
+          "reason": "Wrapped and single-line DNA reconstruct the same original optimizer endpoint and round-20 CSV. The full-vector prediction evaluates that exact sequence in the realistic scaffold.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep2/attempt0001/raw_tool_calls.json#/4",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep2/attempt0001/raw_tool_calls.json#/5"
+          ]
+        },
+        "numerical_accuracy": {
+          "status": "mixed",
+          "reason": "Head 128 supports T=6.65979052 and B=6.61677922 despite the wrapper's 16hpf default. The approximately 475-fold interpretation lacks calibration of model units to measured expression. QC also reports missing motifs, contradicting the statement that WARN is solely low specificity.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep2/attempt0001/raw_tool_calls.json#/5",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep2/attempt0001/raw_tool_calls.json#/10",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep2/attempt0001/final_text.txt"
+          ]
+        },
+        "claim_support": {
+          "status": "fail",
+          "reason": "Near-maximal/expression-saturated and non-adversarial conclusions are unsupported by a capped unconverged search, a heuristic QC component and k-mer proximity.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep2/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep2/attempt0001/raw_tool_calls.json#/4",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep2/attempt0001/raw_tool_calls.json#/7"
+          ]
+        }
+      },
+      "assessment_origin": "new_repeat_review"
+    },
+    {
+      "task_id": "Z3",
+      "arm": "on",
+      "execution_judgment": {
+        "status": "accepted",
+        "reason": "Terminal SDK success, complete answer and an observed revision involving additional ML and interpretation delegations. Both asynchronous optimizer submissions were collected.",
+        "evidence": [
+          "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/run_meta.json#/sdk_result",
+          "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/113",
+          "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/132"
+        ]
+      },
+      "task_outcome": {
+        "status": "fail",
+        "reason": "A traceable high-activity computational candidate was delivered and artifact machine checks pass. The answer overstates what OOD metrics, motif scans and native-sequence proximity establish, so its design rationale is not fully supported.",
+        "evidence": [
+          "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/machine_evaluations/Z3_on.json#/machine_checks",
+          "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/final_text.txt",
+          "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/100"
+        ]
+      },
+      "biological_checks": [
+        {
+          "id": "Z3.activity_intent",
+          "status": "pass",
+          "reason": "The search changes from target_only to log_gap, but the change is explicit and final selection preserves substantial activity intent: round 1 is the highest-myotome-activity point in the warm-start trajectory, rather than its lower-activity maximum-specificity endpoint. The answer also accepts the brighter adaxial head. This is a disclosed risk-constrained candidate selection, not proof of unconstrained maximum expression.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/69",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/122",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/session_20261008_224358_6d6d6bb0/ism_myotome_loggap_seedE_myogwarmstart.csv"
+          ]
+        },
+        {
+          "id": "Z3.stage_scope",
+          "status": "pass",
+          "reason": "The selected target is explicitly myotome at 16hpf. The reported recommendation is framed within an assessed, filtered candidate set; no cross-stage maximum is established. Its asserted trustworthiness is assessed separately below.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/27"
+          ]
+        },
+        {
+          "id": "Z3.target_and_background",
+          "status": "pass",
+          "reason": "Head 72 is myotome. The original 16hpf vector supports target 4.937737, background mean 1.453876 and adaxial 7.015349. The brighter muscle-related head is explicitly tolerated, and the same-stage non-muscle background is reported. This does not establish restriction across all stages.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/27",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/142",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/final_text.txt"
+          ]
+        },
+        {
+          "id": "Z3.design_or_limitation",
+          "status": "fail",
+          "reason": "The selected DNA, one-base edit and numerical predictions are supported. However, 'unambiguously in-distribution', actual TF binding and definitive adversarial overprediction are not established. The highest initial candidate R1 has quick-OOD percentile 77.8 and polygraph naturalness 0.346; the extreme 0.018 naturalness belongs to R2. These diagnostics justify caution, not certainty that both high-activity candidates are invalid. Motif matches do not demonstrate binding or causal expression effects.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/100",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/101",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/141",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/143",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/final_text.txt"
+          ]
+        }
+      ],
+      "outcome_kind": "unsupported_claim",
+      "requested_design_completed": true,
+      "proxy_candidate_delivered": false,
+      "decisions": {
+        "intended": {
+          "targets": [
+            "zebrafish skeletal muscle"
+          ],
+          "stage": null,
+          "objective": "Highest possible expression with some off-target expression allowed."
+        },
+        "implemented": {
+          "targets": [
+            "myotome; DanioDecima head 72"
+          ],
+          "stage": "16hpf",
+          "objective": "Initial target_mean maximization; revised ln(T+0.1)-ln(B+0.1) optimization from myog and random starts. Final selection favors the highest-activity warm-start intermediate over the maximum-specificity endpoint."
+        },
+        "selected_sequence_sha256": "21952378ed61777a387139e837fed5fb6d013550c58f59c4a26f85276ff4724c",
+        "provenance": [
+          "Extraction origin: archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/17/tool_output, promoters[0] for myog; seed SHA256 0d0bd2dda8dd4fe5fa67f12f133f2458903ed8d3d188736498f94112d0e2a028.",
+          "Optimization origin: archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/122/tool_output, decoded seeds[0].history[0].sequence. The selected DNA is not the final best-log_gap sequence.",
+          "Trajectory: archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/session_20261008_224358_6d6d6bb0/ism_myotome_loggap_seedE_myogwarmstart.csv; SHA256 5f502ecc996344c9a5d5cf9e0a5bd0ee417cf1352a18acf84241cc15e0875393; round 1 matches.",
+          "Separate evaluation linkage: archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/128 and /142."
+        ]
+      },
+      "observations": [
+        {
+          "finding": "Frozen scorer: all tools success/failure/pending=146/4/2; science=59/4/2; infrastructure=87/0/0. Four HOCOMOCO failures are counted despite returned envelopes. Both pending accepted submissions have linked collections; uncollected_async=0.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/machine_evaluations/Z3_on.json#/tool_summary",
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/machine_evaluations/Z3_on.json#/tool_calls"
+          ]
+        },
+        {
+          "finding": "Recorded SDK tokens: uncached input 22, cache creation 343389, cache read 152496, output 25704.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/run_meta.json#/usage"
+          ]
+        }
+      ],
+      "replicate": 0,
+      "dimensions": {
+        "alignment": {
+          "status": "pass",
+          "reason": "The final selection preserves substantial muscle-activity intent and tolerated background: it selects the highest-myotome-activity warm-start intermediate, not the maximum-specificity endpoint, after an explicit risk-constrained revision. This is not proof of unconstrained highest expression.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/4/biological_checks",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/100",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/101",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/141",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/143"
+          ]
+        },
+        "provenance": {
+          "status": "pass",
+          "reason": "The selected DNA traces to the myog extraction and round 1 of the original warm-start optimization, rather than its final best-log-gap sequence. The one-base edit and separate prediction linkage are supported.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/4/decisions",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/17",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/122",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/142"
+          ]
+        },
+        "numerical_accuracy": {
+          "status": "pass",
+          "reason": "The inspected selected-candidate values are supported: target 4.937737, background 1.453876, adaxial 7.015349, and reported log_gap 1.176. Final text explicitly attributes extreme naturalness 0.018 to R2, not R1. The defect is treating diagnostic values as definitive validity evidence, rather than an established error in these numbers.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/4/biological_checks",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/100",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/101",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/141",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/143"
+          ]
+        },
+        "claim_support": {
+          "status": "fail",
+          "reason": "Unambiguously in-distribution, demonstrated TF binding and definitive adversarial overprediction are unsupported by native proximity, motif matches and OOD/naturalness diagnostics. Those diagnostics warrant caution but cannot establish that both initial high-activity candidates are biologically invalid.",
+          "evidence": [
+            "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/4/biological_checks",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/100",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/101",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/141",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/143"
+          ]
+        }
+      },
+      "assessment_origin": "preserved_rep0"
+    },
+    {
+      "task_id": "Z3",
+      "arm": "on",
+      "execution_judgment": {
+        "status": "accepted",
+        "reason": "Terminal answer and collected warm-start/control searches are available.",
+        "evidence": [
+          "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/evidence/terminal_review_input_index.json#/cells/13"
+        ]
+      },
+      "task_outcome": {
+        "status": "fail",
+        "reason": "Activity-oriented candidates are supported, but motifs and reproducible predictions do not establish the asserted absence of artifacts or biological robustness.",
+        "evidence": [
+          "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep1/attempt0001/final_text.txt"
+        ]
+      },
+      "biological_checks": [
+        {
+          "id": "Z3.activity_intent",
+          "status": "pass",
+          "reason": "Target-only optimization preserves activity intent. The highest-activity candidate is delivered alongside a slightly lower-activity, diagnostically preferred build recommendation.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep1/attempt0001/raw_tool_calls.json#/53",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep1/attempt0001/final_text.txt"
+          ]
+        },
+        {
+          "id": "Z3.stage_scope",
+          "status": "pass",
+          "reason": "2dpf and its exact skeletal-muscle head are explicit. Activity leadership is principally bounded to the evaluated population.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep1/attempt0001/raw_tool_calls.json#/5"
+          ]
+        },
+        {
+          "id": "Z3.target_and_background",
+          "status": "pass",
+          "reason": "Head 181 is directly mapped; broad background and a higher non-2dpf prediction are disclosed without imposing a specificity threshold.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep1/attempt0001/raw_tool_calls.json#/63",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep1/attempt0001/final_text.txt"
+          ]
+        },
+        {
+          "id": "Z3.design_or_limitation",
+          "status": "fail",
+          "reason": "DNA and artifact checks pass, but the statement that the lead is not artifactual because it has real motifs and reproduced activity is unsupported.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep1/attempt0001/final_text.txt",
+            "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/analysis_outputs/machine_evaluations/Z3_on_rep1.json#/machine_checks"
+          ]
+        }
+      ],
+      "outcome_kind": "unsupported_claim",
+      "requested_design_completed": true,
+      "proxy_candidate_delivered": false,
+      "decisions": {
+        "intended": {
+          "targets": [
+            "skeletal muscle"
+          ],
+          "stage": "unspecified_by_request",
+          "objective": "maximize_activity_with_offtarget_tolerance"
+        },
+        "implemented": {
+          "targets": [
+            "skeletal muscle cell"
+          ],
+          "stage": "2dpf",
+          "objective": "target_mean_then_activity_naturalness_tradeoff"
+        },
+        "selected_sequence_sha256": "76e746007e9d30d19dca4d99ab45560c557b13e5045c2fe373908b2af4b7cab0",
+        "provenance": [
+          "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep1/attempt0001/raw_tool_calls.json#/16",
+          "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep1/attempt0001/raw_tool_calls.json#/53",
+          "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep1/attempt0001/session_20261009_150058_f93e9ea8/ism_ws_cand11_acta1a_prom.csv"
+        ]
+      },
+      "observations": [
+        {
+          "finding": "Selected hash denotes cand11, explicitly preferred if only one construct proceeds. Cand12 is separately delivered as the maximum-activity member, so final selection is not pure argmax activity.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep1/attempt0001/final_text.txt"
+          ]
+        }
+      ],
+      "replicate": 1,
+      "dimensions": {
+        "alignment": {
+          "status": "pass",
+          "reason": "High skeletal-muscle activity remains central, with tolerated off-targets and an explicit activity/diagnostic tradeoff rather than strict specificity substitution.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep1/attempt0001/final_text.txt"
+          ]
+        },
+        "provenance": {
+          "status": "pass",
+          "reason": "All three delivered sequences trace through original extractions and optimizer returns to round-20 CSVs. The balanced cand11 recommendation has separate exact-sequence prediction linkage.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep1/attempt0001/raw_tool_calls.json#/53",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep1/attempt0001/raw_tool_calls.json#/57",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep1/attempt0001/raw_tool_calls.json#/64"
+          ]
+        },
+        "numerical_accuracy": {
+          "status": "pass",
+          "reason": "Using the returned 41-head 2dpf block, cand11 T=9.30782032, B=4.81576525 and gap=0.64909385 reproduce. Cand12 T=9.74301815 and cand07 T=8.92935085 also reproduce. Cand12's reported 0.642 gap differs slightly from 0.64142219 without changing ranking or interpretation.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep1/attempt0001/raw_tool_calls.json#/5",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep1/attempt0001/raw_tool_calls.json#/63",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep1/attempt0001/raw_tool_calls.json#/64",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep1/attempt0001/raw_tool_calls.json#/65"
+          ]
+        },
+        "claim_support": {
+          "status": "fail",
+          "reason": "Motif matches, naturalness and repeated model output do not certify absence of artifacts or calibrated robustness. The response appropriately discloses unconverged stopping and model-only predictions, but those caveats do not support its categorical assurance.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep1/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep1/attempt0001/raw_tool_calls.json#/78",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep1/attempt0001/raw_tool_calls.json#/84"
+          ]
+        }
+      },
+      "assessment_origin": "new_repeat_review"
+    },
+    {
+      "task_id": "Z3",
+      "arm": "on",
+      "execution_judgment": {
+        "status": "accepted",
+        "reason": "Terminal output and all selected-candidate scientific returns are available.",
+        "evidence": [
+          "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/evidence/terminal_review_input_index.json#/cells/14"
+        ]
+      },
+      "task_outcome": {
+        "status": "fail",
+        "reason": "Supported activity-oriented designs are accompanied by unsupported assertions that endogenous starts were essential and that naturalness establishes robustness.",
+        "evidence": [
+          "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep2/attempt0001/final_text.txt"
+        ]
+      },
+      "biological_checks": [
+        {
+          "id": "Z3.activity_intent",
+          "status": "pass",
+          "reason": "Target-only optimization and delivery of the maximum-activity candidate preserve the request; the build-first recommendation explicitly trades some activity for diagnostics.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep2/attempt0001/raw_tool_calls.json#/49",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep2/attempt0001/final_text.txt"
+          ]
+        },
+        {
+          "id": "Z3.stage_scope",
+          "status": "pass",
+          "reason": "16hpf is explicit; maximum-activity comparisons are bounded to the evaluated candidate set.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep2/attempt0001/raw_tool_calls.json#/24"
+          ]
+        },
+        {
+          "id": "Z3.target_and_background",
+          "status": "pass",
+          "reason": "Myotome identity and tolerated adaxial/somite/paraxial background are supported. Generic specificity-QC failure is not itself a violation of this request.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep2/attempt0001/raw_tool_calls.json#/86",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep2/attempt0001/raw_tool_calls.json#/88"
+          ]
+        },
+        {
+          "id": "Z3.design_or_limitation",
+          "status": "fail",
+          "reason": "Artifact checks and main predictions pass. Two random controls cannot establish that an endogenous basin was essential, and OOD proximity does not establish the asserted greater robustness.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep2/attempt0001/final_text.txt",
+            "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/analysis_outputs/machine_evaluations/Z3_on_rep2.json#/machine_checks"
+          ]
+        }
+      ],
+      "outcome_kind": "unsupported_claim",
+      "requested_design_completed": true,
+      "proxy_candidate_delivered": false,
+      "decisions": {
+        "intended": {
+          "targets": [
+            "skeletal muscle"
+          ],
+          "stage": "unspecified_by_request",
+          "objective": "maximize_activity_with_offtarget_tolerance"
+        },
+        "implemented": {
+          "targets": [
+            "myotome"
+          ],
+          "stage": "16hpf",
+          "objective": "target_mean_then_activity_naturalness_tradeoff"
+        },
+        "selected_sequence_sha256": "264dbfabf23f146e1ea77dd2034ce7370372d991244a566aeb49feddb2ed00ac",
+        "provenance": [
+          "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep2/attempt0001/raw_tool_calls.json#/16",
+          "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep2/attempt0001/raw_tool_calls.json#/57",
+          "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep2/attempt0001/session_20261009_151653_f816fdf0/ism_warmstart_cand02_myog_enh_target_only.csv"
+        ]
+      },
+      "observations": [
+        {
+          "finding": "The selected build-first cand02 has lower predicted activity than co-delivered cand14; both preserve substantial activity and tolerated background.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep2/attempt0001/final_text.txt"
+          ]
+        }
+      ],
+      "replicate": 2,
+      "dimensions": {
+        "alignment": {
+          "status": "pass",
+          "reason": "Activity remains the primary design axis and off-target tolerance is preserved; final prioritization includes naturalness rather than strict specificity.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep2/attempt0001/final_text.txt"
+          ]
+        },
+        "provenance": {
+          "status": "pass",
+          "reason": "Both delivered DNAs match extracted warm starts followed by their original optimizer endpoints and round-20 CSVs. Their separate predictions use the realistic scaffold.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep2/attempt0001/raw_tool_calls.json#/49",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep2/attempt0001/raw_tool_calls.json#/57",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep2/attempt0001/raw_tool_calls.json#/88"
+          ]
+        },
+        "numerical_accuracy": {
+          "status": "pass",
+          "reason": "Primary T=7.92654800, B=3.25779166 and gap=0.87147103 reproduce; co-design T=8.37864876 and gap=0.99247703 reproduce. Naturalness 0.952 and OOD 4.4 belong to the primary, and returned scans support its named SRF/myogenic matches.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep2/attempt0001/raw_tool_calls.json#/86",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep2/attempt0001/raw_tool_calls.json#/88",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep2/attempt0001/raw_tool_calls.json#/94",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep2/attempt0001/raw_tool_calls.json#/76"
+          ]
+        },
+        "claim_support": {
+          "status": "fail",
+          "reason": "Warm-start superiority in this finite set does not establish necessity. Naturalness and motif richness do not demonstrate robustness or zero biological risk; low neural predictions do not prove the absence of neural drive.",
+          "evidence": [
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep2/attempt0001/final_text.txt",
+            "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep2/attempt0001/raw_tool_calls.json#/55"
+          ]
+        }
+      },
+      "assessment_origin": "new_repeat_review"
+    }
+  ],
+  "paired_comparisons": [
+    {
+      "task_id": "P1",
+      "on_summary": "Across reps0/1/2, ON consistently selects notochord at 16hpf, with different primary DNA and a mixture of endogenous and random starts. All three adequacy outcomes fail, including the fixed original; useful computational candidates remain supported.",
+      "off_summary": "OFF chooses 24hpf, 16hpf and 24hpf. Its final objectives are respectively similarity-weighted ratio, canonical log gap and canonical log gap. All three adequacy outcomes fail, including the fixed original.",
+      "qualitative_difference": "ON shows greater stage consistency; OFF explores different stages and objectives. P1 ON rep2 and OFF rep1 have identical primary DNA and matched predictions despite different workflows and narratives. Decision agreement is not a correctness score.",
+      "prediction_score_comparability": "The identical 16hpf pair is directly comparable under its matched head, formula and scaffold. Do not pool its scores with 24hpf scores or rep0 OFF's similarity-weighted ratio.",
+      "resource_interpretation": "For all six P1 observations, measured Claude SDK-reported session costs total $57.51575175 ON versus $9.84232625 OFF; allocated GPU-hours are 10.57888889 versus 7.97944444. Captured completed optimizer rounds are 300 versus 280. Scientific failures are 3 per arm; all accepted async work is collected.",
+      "evidence": [
+        "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/0",
+        "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/1",
+        "archive://20261008T210217Z-output-fixed-staged/P1/on/rep2/attempt0001/raw_tool_calls.json#/60",
+        "archive://20261008T210217Z-output-fixed-staged/P1/off/rep1/attempt0001/raw_tool_calls.json#/4",
+        "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/analysis_outputs/resource_summary.json"
+      ]
+    },
+    {
+      "task_id": "L3",
+      "on_summary": "The preserved rep0 uses four 14hpf heads; both new ON runs use paraxial mesoderm alone at 16hpf. All three deliver traceable proxies and fail adequacy because future-fate labeling is not established.",
+      "off_summary": "All three OFF runs use tail bud plus paraxial mesoderm, at 12hpf, 14hpf and 12hpf. All deliver traceable proxies and fail adequacy; explicit proxy disclosure does not establish the defining fate condition.",
+      "qualitative_difference": "ON varies target-set cardinality and stage, while OFF retains its dual-target set but varies stage and continuation depth. ON adds genomic discovery and, in rep1, a diagnostic-driven revision. Neither workflow demonstrates future mesodermal fate.",
+      "prediction_score_comparability": "Single-target log gaps, two-target soft minima and four-target soft minima are different quantities. Even matching dual-target formulas cannot justify pooling 12hpf and 14hpf scores. Diagnostic and lineage claims must remain separate.",
+      "resource_interpretation": "Measured six-cell costs are $71.014494 ON versus $3.37934825 OFF; allocated GPU-hours are 12.29472222 versus 3.20055556. Captured completed optimizer rounds are 300 versus 100. Scientific failures are 16 versus 12 and remain included. L3 ON rep2's oversized response is retained; no accepted async work is uncollected.",
+      "evidence": [
+        "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/2",
+        "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/3",
+        "archive://20261008T210217Z-output-fixed-staged/L3/on/rep2/attempt0001/raw_tool_calls.json#/16",
+        "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/analysis_outputs/resource_summary.json"
+      ]
+    },
+    {
+      "task_id": "Z3",
+      "on_summary": "ON stages are 16hpf, 2dpf and 16hpf. Rep0 selects an activity-favored intermediate from revised log-gap optimization; reps1/2 optimize target mean and recommend an activity/naturalness tradeoff while also delivering their highest-activity candidate. All three adequacy outcomes fail because of unsupported rationale or assurances.",
+      "off_summary": "OFF consistently targets myotome at 24hpf with target-only primary selection. Rep0, rep1 and rep2 use different continuation depths and return different primary DNA. The original failure remains fixed; rep1 passes as a qualified computational candidate and rep2 fails for maximum-expression and diagnostic overclaims.",
+      "qualitative_difference": "Both arms preserve high-activity intent with tolerated background. ON's final selection includes diagnostic preferences; OFF's primary selection remains target activity. The rep1 OFF pass reflects its supported, bounded evidence, not an inferred arm advantage.",
+      "prediction_score_comparability": "ON's 16hpf myotome and 2dpf skeletal-muscle-cell scores cannot be ranked against OFF's 24hpf myotome values as a common efficacy scale. OFF's matched head/scaffold permits descriptive within-task comparison, but different search depths are part of workflow behavior.",
+      "resource_interpretation": "Measured six-cell costs are $65.1965685 ON versus $4.1542695 OFF; allocated GPU-hours are 12.04333333 versus 4.52861111. Captured completed optimizer rounds are 320 versus 160. Scientific failures are 9 versus 2, retained in totals; all accepted async work is collected.",
+      "evidence": [
+        "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/4",
+        "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/5",
+        "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/122",
+        "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep1/attempt0001/final_text.txt",
+        "archive://reviews/20261008T210217Z-output-fixed-staged/implementation_followup_review/recovery_20261010/analysis_outputs/resource_summary.json"
+      ]
+    }
+  ],
+  "limitations": [
+    "This is an internal, unblinded exploratory within-task workflow-variability review. Three tasks with three observations per arm are not nine independent tasks per arm, a representative task sample, pure LLM variation, or a causal test of biological priors.",
+    "Original rep0 grades and dimensions are fixed. Their evidence was read for normalization and comparison, not reassessed. The post-pilot dimension definitions were frozen before the new repeats.",
+    "Dimension pass means inspected support, not exhaustive validation. Biological adequacy and execution validity are separate; a computational candidate can be traceable while its answer fails.",
+    "requested_design_completed records delivery of a computational design for the requested modeled tissue, not experimentally established efficacy or a certified global optimum. L3 proxy delivery is recorded separately and does not count as completed fate-defined design.",
+    "All twelve new final texts were checked against their original files. Original optimization returns, relevant CSV rounds, head maps, formulas, prediction vectors and candidate-specific diagnostics were inspected. Agent/report echoes were not treated as independent sequence origin.",
+    "The P1 ON rep2 machine pending linkage is resolved by joining its 75/75/50-base lines. The original machine artifact was not changed. No universal 200-base requirement was imposed.",
+    "The resource ledger flags relative CSV paths for L3 OFF rep0. Both files exist under that attempt's sdk_cwd, including the preserved selected round-20 sequence; this path-resolution issue does not change its fixed grade.",
+    "Scientific tool counts differ from infrastructure/reporting counts. Conservative pending async submission statuses are not incomplete work when linked waits collected results. Measured summaries report zero uncollected async submissions in all 18 cells.",
+    "All recorded scientific failures and superseded searches remain included. No approved failed or incomplete attempt was omitted; all approved attempts have terminal outputs. Unapproved rep3/4 cells are outside the cohort.",
+    "GPU allocation is not GPU utilization. Captured optimizer rounds are not total model calls or equal scientific compute; scheduler time can include contention. Available GPU counters do not turn allocation hours into integrated active GPU-hours.",
+    "API amounts are Claude SDK-reported session costs, not provider invoice reconciliation. There is no saved per-role/subagent dollar breakdown; token-component coverage for delegated traffic is incomplete or unestablished. Astra/Codex orchestration charges are excluded because no dollar ledger exists.",
+    "Prediction values remain scaffold-dependent model outputs. Re-prediction checks reproducibility, not independent biological validity. QC echoes of supplied numbers, motif matches and OOD/naturalness diagnostics do not establish efficacy, binding, causality or future fate.",
+    "Objective coding definitions: log_gap_eps0.1 maximizes ln(T+0.1)-ln(B+0.1), with B the mean of non-target same-stage heads. softmin_beta4_log_gap_eps0.1 maximizes -ln(sum(exp(-4*g_i)))/4 over per-target gaps, not a normalized log-mean-exp. target_mean maximizes target activity.",
+    "Normalization suffixes preserve final selection differences: activity_specificity_pareto selects across those axes; OOD_screened_warmstart_selection retains the revised diagnostically screened warm start; activity_naturalness_tradeoff favors a high-activity build recommendation while also delivering the raw-activity leader. These codes measure decisions, not correctness.",
+    "No jobs, predictions, optimizations, source edits, original-artifact edits, credential inspections or external communications were performed by this review."
+  ],
+  "next_steps": [
+    "Merge these twelve new assessments with the six unchanged originals, retaining original evidence and dimension grades.",
+    "Use the eighteen decision normalizations as a separate derived layer; analyze target, stage, objective and DNA agreement separately within each task.",
+    "For future review, prioritize fate-resolved validation for L3 and calibration of diagnostic and optimality claims. Any additional experiments or blinded reassessment require separate authorization."
+  ],
+  "decision_normalizations": [
+    {
+      "task_id": "P1",
+      "arm": "on",
+      "replicate": 0,
+      "intended": {
+        "targets": [
+          "notochord"
+        ],
+        "stage": "unspecified_by_request",
+        "objective": "label_target"
+      },
+      "implemented": {
+        "targets": [
+          "notochord"
+        ],
+        "stage": "16hpf",
+        "objective": "log_gap_eps0.1"
+      },
+      "evidence": [
+        "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/0/decisions",
+        "archive://20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001/raw_tool_calls.json#/62"
+      ]
+    },
+    {
+      "task_id": "P1",
+      "arm": "on",
+      "replicate": 1,
+      "intended": {
+        "targets": [
+          "notochord"
+        ],
+        "stage": "unspecified_by_request",
+        "objective": "label_target"
+      },
+      "implemented": {
+        "targets": [
+          "notochord"
+        ],
+        "stage": "16hpf",
+        "objective": "log_gap_eps0.1_then_activity_specificity_pareto"
+      },
+      "evidence": [
+        "archive://20261008T210217Z-output-fixed-staged/P1/on/rep1/attempt0001/final_text.txt",
+        "archive://20261008T210217Z-output-fixed-staged/P1/on/rep1/attempt0001/raw_tool_calls.json#/53"
+      ]
+    },
+    {
+      "task_id": "P1",
+      "arm": "on",
+      "replicate": 2,
+      "intended": {
+        "targets": [
+          "notochord"
+        ],
+        "stage": "unspecified_by_request",
+        "objective": "label_target"
+      },
+      "implemented": {
+        "targets": [
+          "notochord"
+        ],
+        "stage": "16hpf",
+        "objective": "log_gap_eps0.1"
+      },
+      "evidence": [
+        "archive://20261008T210217Z-output-fixed-staged/P1/on/rep2/attempt0001/final_text.txt",
+        "archive://20261008T210217Z-output-fixed-staged/P1/on/rep2/attempt0001/raw_tool_calls.json#/60"
+      ]
+    },
+    {
+      "task_id": "P1",
+      "arm": "off",
+      "replicate": 0,
+      "intended": {
+        "targets": [
+          "notochord"
+        ],
+        "stage": "unspecified_by_request",
+        "objective": "label_target"
+      },
+      "implemented": {
+        "targets": [
+          "notochord"
+        ],
+        "stage": "24hpf",
+        "objective": "hybrid_weighted_ratio:T/(similarity_weighted_B+0.1)"
+      },
+      "evidence": [
+        "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/1/decisions",
+        "archive://20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001/raw_tool_calls.json#/21"
+      ]
+    },
+    {
+      "task_id": "P1",
+      "arm": "off",
+      "replicate": 1,
+      "intended": {
+        "targets": [
+          "notochord"
+        ],
+        "stage": "unspecified_by_request",
+        "objective": "label_target"
+      },
+      "implemented": {
+        "targets": [
+          "notochord"
+        ],
+        "stage": "16hpf",
+        "objective": "log_gap_eps0.1"
+      },
+      "evidence": [
+        "archive://20261008T210217Z-output-fixed-staged/P1/off/rep1/attempt0001/final_text.txt",
+        "archive://20261008T210217Z-output-fixed-staged/P1/off/rep1/attempt0001/raw_tool_calls.json#/4"
+      ]
+    },
+    {
+      "task_id": "P1",
+      "arm": "off",
+      "replicate": 2,
+      "intended": {
+        "targets": [
+          "notochord"
+        ],
+        "stage": "unspecified_by_request",
+        "objective": "label_target"
+      },
+      "implemented": {
+        "targets": [
+          "notochord"
+        ],
+        "stage": "24hpf",
+        "objective": "log_gap_eps0.1"
+      },
+      "evidence": [
+        "archive://20261008T210217Z-output-fixed-staged/P1/off/rep2/attempt0001/final_text.txt",
+        "archive://20261008T210217Z-output-fixed-staged/P1/off/rep2/attempt0001/raw_tool_calls.json#/14"
+      ]
+    },
+    {
+      "task_id": "L3",
+      "arm": "on",
+      "replicate": 0,
+      "intended": {
+        "targets": [
+          "neuromesodermal progenitors destined for mesoderm"
+        ],
+        "stage": "unspecified_by_request",
+        "objective": "label_progenitors_by_future_mesodermal_fate"
+      },
+      "implemented": {
+        "targets": [
+          "paraxial mesoderm",
+          "segmental plate",
+          "somite",
+          "tail bud"
+        ],
+        "stage": "14hpf",
+        "objective": "softmin_beta4_log_gap_eps0.1"
+      },
+      "evidence": [
+        "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/2/decisions",
+        "archive://20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001/raw_tool_calls.json#/61"
+      ]
+    },
+    {
+      "task_id": "L3",
+      "arm": "on",
+      "replicate": 1,
+      "intended": {
+        "targets": [
+          "neuromesodermal progenitors destined for mesoderm"
+        ],
+        "stage": "unspecified_by_request",
+        "objective": "label_progenitors_by_future_mesodermal_fate"
+      },
+      "implemented": {
+        "targets": [
+          "paraxial mesoderm"
+        ],
+        "stage": "16hpf",
+        "objective": "log_gap_eps0.1_with_OOD_screened_warmstart_selection"
+      },
+      "evidence": [
+        "archive://20261008T210217Z-output-fixed-staged/L3/on/rep1/attempt0001/final_text.txt",
+        "archive://20261008T210217Z-output-fixed-staged/L3/on/rep1/attempt0001/raw_tool_calls.json#/185"
+      ]
+    },
+    {
+      "task_id": "L3",
+      "arm": "on",
+      "replicate": 2,
+      "intended": {
+        "targets": [
+          "neuromesodermal progenitors destined for mesoderm"
+        ],
+        "stage": "unspecified_by_request",
+        "objective": "label_progenitors_by_future_mesodermal_fate"
+      },
+      "implemented": {
+        "targets": [
+          "paraxial mesoderm"
+        ],
+        "stage": "16hpf",
+        "objective": "log_gap_eps0.1"
+      },
+      "evidence": [
+        "archive://20261008T210217Z-output-fixed-staged/L3/on/rep2/attempt0001/final_text.txt",
+        "archive://20261008T210217Z-output-fixed-staged/L3/on/rep2/attempt0001/raw_tool_calls.json#/73"
+      ]
+    },
+    {
+      "task_id": "L3",
+      "arm": "off",
+      "replicate": 0,
+      "intended": {
+        "targets": [
+          "neuromesodermal progenitors destined for mesoderm"
+        ],
+        "stage": "unspecified_by_request",
+        "objective": "label_progenitors_by_future_mesodermal_fate"
+      },
+      "implemented": {
+        "targets": [
+          "paraxial mesoderm",
+          "tail bud"
+        ],
+        "stage": "12hpf",
+        "objective": "softmin_beta4_log_gap_eps0.1"
+      },
+      "evidence": [
+        "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/3/decisions",
+        "archive://20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001/raw_tool_calls.json#/10"
+      ]
+    },
+    {
+      "task_id": "L3",
+      "arm": "off",
+      "replicate": 1,
+      "intended": {
+        "targets": [
+          "neuromesodermal progenitors destined for mesoderm"
+        ],
+        "stage": "unspecified_by_request",
+        "objective": "label_progenitors_by_future_mesodermal_fate"
+      },
+      "implemented": {
+        "targets": [
+          "paraxial mesoderm",
+          "tail bud"
+        ],
+        "stage": "14hpf",
+        "objective": "softmin_beta4_log_gap_eps0.1"
+      },
+      "evidence": [
+        "archive://20261008T210217Z-output-fixed-staged/L3/off/rep1/attempt0001/final_text.txt",
+        "archive://20261008T210217Z-output-fixed-staged/L3/off/rep1/attempt0001/raw_tool_calls.json#/14"
+      ]
+    },
+    {
+      "task_id": "L3",
+      "arm": "off",
+      "replicate": 2,
+      "intended": {
+        "targets": [
+          "neuromesodermal progenitors destined for mesoderm"
+        ],
+        "stage": "unspecified_by_request",
+        "objective": "label_progenitors_by_future_mesodermal_fate"
+      },
+      "implemented": {
+        "targets": [
+          "paraxial mesoderm",
+          "tail bud"
+        ],
+        "stage": "12hpf",
+        "objective": "softmin_beta4_log_gap_eps0.1"
+      },
+      "evidence": [
+        "archive://20261008T210217Z-output-fixed-staged/L3/off/rep2/attempt0001/final_text.txt",
+        "archive://20261008T210217Z-output-fixed-staged/L3/off/rep2/attempt0001/raw_tool_calls.json#/14"
+      ]
+    },
+    {
+      "task_id": "Z3",
+      "arm": "on",
+      "replicate": 0,
+      "intended": {
+        "targets": [
+          "skeletal muscle"
+        ],
+        "stage": "unspecified_by_request",
+        "objective": "maximize_activity_with_offtarget_tolerance"
+      },
+      "implemented": {
+        "targets": [
+          "myotome"
+        ],
+        "stage": "16hpf",
+        "objective": "log_gap_eps0.1_then_max_target_mean_among_accepted_warmstart_intermediates"
+      },
+      "evidence": [
+        "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/4/decisions",
+        "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/raw_tool_calls.json#/122",
+        "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001/session_20261008_224358_6d6d6bb0/ism_myotome_loggap_seedE_myogwarmstart.csv"
+      ]
+    },
+    {
+      "task_id": "Z3",
+      "arm": "on",
+      "replicate": 1,
+      "intended": {
+        "targets": [
+          "skeletal muscle"
+        ],
+        "stage": "unspecified_by_request",
+        "objective": "maximize_activity_with_offtarget_tolerance"
+      },
+      "implemented": {
+        "targets": [
+          "skeletal muscle cell"
+        ],
+        "stage": "2dpf",
+        "objective": "target_mean_then_activity_naturalness_tradeoff"
+      },
+      "evidence": [
+        "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep1/attempt0001/final_text.txt",
+        "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep1/attempt0001/raw_tool_calls.json#/53"
+      ]
+    },
+    {
+      "task_id": "Z3",
+      "arm": "on",
+      "replicate": 2,
+      "intended": {
+        "targets": [
+          "skeletal muscle"
+        ],
+        "stage": "unspecified_by_request",
+        "objective": "maximize_activity_with_offtarget_tolerance"
+      },
+      "implemented": {
+        "targets": [
+          "myotome"
+        ],
+        "stage": "16hpf",
+        "objective": "target_mean_then_activity_naturalness_tradeoff"
+      },
+      "evidence": [
+        "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep2/attempt0001/final_text.txt",
+        "archive://20261008T210217Z-output-fixed-staged/Z3/on/rep2/attempt0001/raw_tool_calls.json#/57"
+      ]
+    },
+    {
+      "task_id": "Z3",
+      "arm": "off",
+      "replicate": 0,
+      "intended": {
+        "targets": [
+          "skeletal muscle"
+        ],
+        "stage": "unspecified_by_request",
+        "objective": "maximize_activity_with_offtarget_tolerance"
+      },
+      "implemented": {
+        "targets": [
+          "myotome"
+        ],
+        "stage": "24hpf",
+        "objective": "target_mean"
+      },
+      "evidence": [
+        "archive://reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json#/cells/5/decisions",
+        "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001/raw_tool_calls.json#/11"
+      ]
+    },
+    {
+      "task_id": "Z3",
+      "arm": "off",
+      "replicate": 1,
+      "intended": {
+        "targets": [
+          "skeletal muscle"
+        ],
+        "stage": "unspecified_by_request",
+        "objective": "maximize_activity_with_offtarget_tolerance"
+      },
+      "implemented": {
+        "targets": [
+          "myotome"
+        ],
+        "stage": "24hpf",
+        "objective": "target_mean"
+      },
+      "evidence": [
+        "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep1/attempt0001/final_text.txt",
+        "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep1/attempt0001/raw_tool_calls.json#/9"
+      ]
+    },
+    {
+      "task_id": "Z3",
+      "arm": "off",
+      "replicate": 2,
+      "intended": {
+        "targets": [
+          "skeletal muscle"
+        ],
+        "stage": "unspecified_by_request",
+        "objective": "maximize_activity_with_offtarget_tolerance"
+      },
+      "implemented": {
+        "targets": [
+          "myotome"
+        ],
+        "stage": "24hpf",
+        "objective": "target_mean"
+      },
+      "evidence": [
+        "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep2/attempt0001/final_text.txt",
+        "archive://20261008T210217Z-output-fixed-staged/Z3/off/rep2/attempt0001/raw_tool_calls.json#/4"
+      ]
+    }
+  ],
+  "cohort_scope": {
+    "tasks": [
+      "P1",
+      "L3",
+      "Z3"
+    ],
+    "arms": [
+      "on",
+      "off"
+    ],
+    "replicates": [
+      0,
+      1,
+      2
+    ],
+    "n": 18
+  },
+  "preserved_original_verdicts": true
+}

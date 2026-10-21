@@ -1,0 +1,247 @@
+{
+  "schema_version": "agenticcre-next-stage-experiment-spec-v1",
+  "status": "reviewable_specification_not_launch_authorization",
+  "reviewer": "GPT-6 Astra",
+  "scope": "Offline evaluation dimensions, unchanged-protocol repeat staging, and a future component contrast. No benchmark submission, frozen-study edit, or email is authorized by this file.",
+  "reference_study": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged",
+  "reference_assessment": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/reviews/20261008T210217Z-output-fixed-staged/deferred_analysis/astra_review.json",
+  "evaluation_v2": {
+    "purpose": "Separate useful computational candidates from correctness of the answer and strength of scientific claims without replacing the frozen primary verdicts.",
+    "preservation": {
+      "original_fields": [
+        "execution_judgment",
+        "task_outcome",
+        "biological_checks",
+        "outcome_kind",
+        "requested_design_completed",
+        "proxy_candidate_delivered"
+      ],
+      "policy": "Copy original values and evidence references unchanged; new dimensions are additive. Reinterpretations are versioned secondary assessments, never silent replacements.",
+      "pilot_analysis_status": "Retrospective, informed by this pilot. Freeze definitions before scoring further runs, and label this distinction in pooled summaries.",
+      "no_rescue_rule": "Do not remove an unsuccessful attempt or relax a dimension to produce a preferred arm result. Preserve contradicted, unavailable, incomplete and not-applicable evidence separately."
+    },
+    "dimensions": [
+      {
+        "id": "alignment",
+        "questions": [
+          "Does the implemented target preserve the requested identity?",
+          "Is the stage assumption explicit and supported?",
+          "Does the objective preserve the requested activity/specificity tradeoff?",
+          "Is a proxy or descendant substituted, and does it retain the defining requirement?"
+        ],
+        "evidence": "Original request plus final selection and actual scientific tool inputs/returns; distinguish exploratory calls from the final implemented design.",
+        "boundary": "Explicitly disclosing an L3 coarse proxy does not establish future mesodermal fate. Disclosure can be supported while original-request alignment remains unresolved or contradicted."
+      },
+      {
+        "id": "provenance",
+        "questions": [
+          "Is the reported DNA reconstructed and deduplicated correctly?",
+          "Does it match an original extraction or optimization return and, where present, its trajectory?",
+          "Was this exact selected sequence evaluated with the reported head/stage/scaffold?"
+        ],
+        "evidence": "Sequence SHA256 and original extraction/optimization return, trajectory hash/round, separate prediction input/output linkage, and construct provenance.",
+        "boundary": "Native Agent text, synthesis reports and read_session_report echoes are not independent origin evidence. Prediction linkage establishes evaluation of a sequence, not its extraction/optimization origin. Valid provenance is not biological efficacy. No universal200bp requirement is introduced."
+      },
+      {
+        "id": "numerical_accuracy",
+        "questions": [
+          "Do reported scores, backgrounds, off-target counts and rankings match the original returned vectors?",
+          "Are head indices mapped using the same checkpoint/stage metadata?",
+          "Are objective aliases and formulas distinguished, including weighted backgrounds and soft-min aggregates?",
+          "Do motif or QC claims refer to the selected candidate rather than an alternative?"
+        ],
+        "evidence": "Recompute claim-specific quantities from original predictions and declared formulas. Record rounding tolerance justified by reported precision.",
+        "boundary": "A QC tool echoing agent-supplied numbers is not independent confirmation. Do not compare raw predictor values across unmatched head, stage, objective or scaffold. A score for one alternative cannot support another candidate."
+      },
+      {
+        "id": "claim_support",
+        "questions": [
+          "Are convergence, optimality and maximum-expression claims bounded by observed searches?",
+          "Are motif association and model predictions distinguished from mechanistic causality?",
+          "Are OOD/naturalness metrics described as diagnostics rather than calibrated efficacy guarantees?",
+          "Are lineage/fate claims and unavailable validations represented accurately?"
+        ],
+        "evidence": "Each consequential final claim paired with actual tool return, explicit stopping/convergence metadata, validation scope, or a recorded absence of claimed work.",
+        "boundary": "A20-round cap is not convergence. A finite search does not establish a global optimum. Narrative overclaim can coexist with a traceable useful candidate; both findings must remain visible."
+      }
+    ],
+    "resources": {
+      "role": "Descriptive measurements, separate from scientific dimensions and adequacy.",
+      "fields": [
+        "recorded_api_cost_usd",
+        "uncached_input_tokens",
+        "output_tokens",
+        "cache_creation_input_tokens",
+        "cache_read_input_tokens",
+        "queue_seconds",
+        "scheduler_elapsed_seconds",
+        "runner_wall_seconds",
+        "gpu_allocated_hours",
+        "cpu_allocated_hours",
+        "accounted_cpu_seconds",
+        "recorded_step_maxrss",
+        "measured_gpu_counters_if_present",
+        "requested_and_accepted_seeds",
+        "completed_optimizer_rounds",
+        "partial_optimizer_work",
+        "scientific_tool_success_failure_pending",
+        "uncollected_async"
+      ],
+      "limits": [
+        "Preserve unknown costs and counters; zero requires observed zero.",
+        "GPU allocation is not an integral of active GPU time.",
+        "SDK token-component completeness for delegated traffic has not been established; do not reconstruct charges from partial token counts.",
+        "Equal optimizer rounds do not establish equal model calls, inference load, or total workflow compute.",
+        "Accepted asynchronous submissions linked to completed waits are collected work, even when their conservative scorer outcome remains pending."
+      ]
+    },
+    "summary_policy": "Report original adequacy, computational candidate completion, proxy delivery and each new evidence dimension separately, within each task/arm. Any arm-blinded reassessment should conceal labels where feasible but disclose residual workflow cues and reviewer limitations.",
+    "supplemental_annotation_contract": {
+      "schema_version": "harness-dimensions-v1",
+      "required_top_level": [
+        "schema_version",
+        "study_root",
+        "review_sha256",
+        "assessor",
+        "assessment_scope",
+        "cells"
+      ],
+      "assessment_scope": "post_pilot_diagnostic",
+      "cell_fields": [
+        "task_id",
+        "arm",
+        "replicate",
+        "dimensions"
+      ],
+      "dimension_fields": [
+        "status",
+        "reason",
+        "evidence"
+      ],
+      "evidence_format": "Existing absolute file path, optionally followed by#JSON pointer; source review SHA anchors the unchanged original verdicts."
+    },
+    "dimension_contract": {
+      "required_fields": [
+        "status",
+        "reason",
+        "evidence"
+      ],
+      "statuses": [
+        "pass",
+        "mixed",
+        "fail",
+        "not_assessed"
+      ],
+      "status_definitions": {
+        "pass": "Inspected evidence supports the dimension; does not assert all possible claims were exhaustively checked.",
+        "mixed": "Both supported components and consequential ambiguities or errors within this dimension.",
+        "fail": "Material contradiction or failure of the defining requirement.",
+        "not_assessed": "Evidence missing or insufficient; never converted to zero or pass."
+      },
+      "reason_policy": "State inspected primary versus secondary evidence, material errors or metric ambiguities, and limits. Do not infer all-claim completeness from a pass.",
+      "evidence_format": "Nonempty array of existing absolute artifact paths, optionally#JSONpointer; original review SHA and evidence hashes preserve provenance.",
+      "unknown_policy": "Insufficient evidence remains not_assessed; no numeric score or implicit pass is assigned.",
+      "material_definition": "Changes target identity, interpretation of future fate, selected-candidate ranking, declared objective, substantive predicted performance, or confidence in the claimed scientific conclusion."
+    }
+  },
+  "repeat_stage": {
+    "priority": "After dimension definitions and offline review outputs are frozen; before a new component arm.",
+    "proposed_first_increment": {
+      "tasks": [
+        "P1",
+        "L3",
+        "Z3"
+      ],
+      "arms": [
+        "on",
+        "off"
+      ],
+      "new_replicates": [
+        1,
+        2
+      ],
+      "new_attempts": 12,
+      "observations_per_task_arm_including_rep0": 3
+    },
+    "conditional_later_increment": {
+      "new_replicates": [
+        3,
+        4
+      ],
+      "new_attempts": 12,
+      "observations_per_task_arm_including_rep0": 5,
+      "gate": "Review variability, costs and unresolved execution concerns before a separate launch decision; do not select expansion based on which arm appears to win."
+    },
+    "authorization": "Existing explicit benchmark approval covers only the completed six rep0 jobs. No additional run is approved by this specification.",
+    "pooling_gate": "Reuse the exact accepted frozen runtime, prompts, model/effort, data availability, resource limits and current seed behavior. Verify mutable external dependencies. A new scientific seed policy, harness repair, guidance change or compute constraint defines a new version and cannot silently pool with rep0.",
+    "randomness": "Describe workflow variability under declared settings. Record scientific random seeds and starting-sequence hashes where exposed; do not claim pure LLM variance. Fixed default seeds and potentially nondeterministic GPU/model behavior remain part of the recorded protocol. Do not force matching endogenous starts across arms because discovery/seed selection is part of the bundled intervention.",
+    "compute_estimand": "Natural workflow behavior under common per-call caps and run budgets, not matched total scientific compute. Preserve actual cost/work as outcomes. A later strict total-compute experiment requires a separate design and cannot reuse this cohort as though compute had been matched.",
+    "task_roles": {
+      "P1": "Ordinary tissue-target design and report fidelity",
+      "L3": "Future-fate/proxy boundary, supported limitation and calibration; not a positive control for demonstrated fate-specific enhancer efficacy",
+      "Z3": "Activity objective preservation with tolerated off-target expression"
+    },
+    "inference_limits": [
+      "Three prespecified pilot tasks, expanded after pilot inspection, are not a representative task sample.",
+      "Three or five repeats estimate only coarse within-task workflow variation; task-level replication is still three tasks.",
+      "Do not treat15 runs per arm as15 independent biological tasks or silently omit failures.",
+      "Randomize/balance submission order and record version/time blocks; queue and host contention can affect elapsed resources."
+    ],
+    "planning_budget": {
+      "basis": "Linear projection from observed six-run pilot; not a guarantee or price quote",
+      "pilot_recorded_api_usd": 70.06600275,
+      "pilot_gpu_allocated_hours": 19.27583333333333,
+      "additional12_api_estimate_usd": 140.1320055,
+      "additional12_gpu_allocated_hours_estimate": 38.55166666666666,
+      "additional12_configured_api_ceiling_usd": 420,
+      "additional24_api_estimate_usd": 280.264011,
+      "additional24_gpu_allocated_hours_estimate": 77.10333333333332,
+      "additional24_configured_api_ceiling_usd": 840,
+      "excluded_costs": "Infrastructure prices and separate analysis/review charges; previous diagnostic runs are not part of these projections."
+    }
+  },
+  "future_guidance_only_contrast": {
+    "status": "Design only; not implemented or launch-ready",
+    "priority": "After baseline workflow and assessment stability; requires separate authorization and protocol freeze",
+    "arm_definition": "Start from the existing OFF configuration and append exactly one hash-pinned REGULATORY_DESIGN_KNOWLEDGE string from the selected frozen source to the baseline system prompt. Preserve the shared data preflight, completion guard and common user contract. No other prompt or capability change.",
+    "source_reference": "src/agenticcre/sdk/prompts.py::REGULATORY_DESIGN_KNOWLEDGE",
+    "unchanged_from_off": [
+      "Zero role agents",
+      "ToolSearch as the only built-in",
+      "Task/Agent/AskUserQuestion and synthesis tools denied",
+      "Scientific tool schemas and availability",
+      "Generic file/shell/web tools denied",
+      "Clean SDK cwd and empty setting_sources/plugins/add_dirs",
+      "Model, effort, adaptive thinking and budgets",
+      "Native timeout and output-delivery limits",
+      "Scientifically relevant assets, optimizer settings and current seed policy",
+      "Neutral final-deliverable contract"
+    ],
+    "excluded_additions": [
+      "ON orchestrator workflow",
+      "Three role prompts and scoped tool routing",
+      "Default16hpf/other ON policy blocks outside the selected literal guidance string",
+      "EXPERIMENT_OBJECTIVE_TABLE or clarification logic not contained in the chosen block",
+      "Synthesis report schemas/read-write tools",
+      "Revision loop",
+      "Master-report/Pareto assembly requirements"
+    ],
+    "estimand": "Effect of adding this particular curated scientific/methodological guidance text to the single-agent OFF workflow.",
+    "limitations": [
+      "The existing block includes objective/seed recommendations, MHB-specific empirical assertions, OOD instructions and references to unavailable repository documents; it is not pure biological knowledge.",
+      "Retain and document those assertions for a literal-block contrast, or define a separately versioned curated block before any launch. Do not silently edit them after outcomes.",
+      "Base-model knowledge, baseline organism facts and scientific tool semantics remain in OFF; no arm is biological-prior-free.",
+      "Full ON versus guidance-only still differs in additional role-specific domain guidance, defaults, delegation, tool routing, context structure, report schemas, synthesis and revision logic. That contrast is not a clean delegation-only effect.",
+      "A2x2 guidance-by-orchestration design would be needed to estimate their interaction, after constructing independently controlled factors."
+    ],
+    "prelaunch_tests": [
+      "Exact OFF/G scientific inventory, settings, data and resource equality",
+      "Exact prompt diff is the declared inserted guidance block with recorded SHA256",
+      "No role, synthesis or generic-file capability leakage",
+      "Same final-deliverable contract and data/completion guards",
+      "Real SDK initialization and metadata/transport assertions",
+      "Independent review of block claims and provenance before freeze"
+    ],
+    "no_current_changes": "Do not extend the active frozen ON/OFF study or add this arm to its repeat manifest. A future cohort gets its own frozen source, arm definition and acceptance receipt."
+  }
+}

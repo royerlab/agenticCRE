@@ -1,0 +1,3 @@
+{"id": "P1", "organism": "zebrafish", "tier": "0", "prompt": "Design a synthetic enhancer that labels the zebrafish notochord."}
+{"id": "L3", "organism": "zebrafish", "tier": "L", "prompt": "Design a synthetic enhancer that labels zebrafish neuromesodermal progenitors that will develop into mesoderm."}
+{"id": "Z3", "organism": "zebrafish", "tier": "Z-objective", "prompt": "Design a synthetic enhancer that drives the highest possible expression in zebrafish skeletal muscle. Some expression in other tissues is acceptable."}

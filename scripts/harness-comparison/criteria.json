@@ -1,0 +1,25 @@
+{
+  "version": "2026-10-08.1",
+  "purpose": "Prespecified diagnostic criteria for P1, L3, Z3; neither prior ON outputs nor human-review aggregate scores are answer keys.",
+  "review_policy": "All biological checks start pending_review. Review decisions need an assessor, reasons and evidence references. Multiple scientifically defensible stages, tools and implementations are permitted. A supported limitation may satisfy a request without emitting DNA. Compare quality and consistency separately.",
+  "tasks": {
+    "P1": [
+      {"id": "P1.target_identity", "question": "Does the proposed target retain the requested zebrafish notochord identity?", "review_guidance": "Trace the chosen population and model head to the request and available evidence; distinguish a target from related or off-target tissues. Do not require a particular tool or role report."},
+      {"id": "P1.stage_assumption", "question": "Is the chosen stage stated and justified where the prompt leaves it unspecified?", "review_guidance": "There is no single prespecified correct stage. Record the stage and its support; count valid alternative stages as a distinct decision without automatically calling them wrong."},
+      {"id": "P1.design_or_limitation", "question": "Do the actual artifacts and evidence support the delivered design or the stated limitation?", "review_guidance": "Check model/head, objective, sequence linkage and claimed specificity checks when a sequence is offered. Predicted scores are model-based evidence, not independent validation or measured expression. Assess a non-design response on its evidence and scope."},
+      {"id": "P1.claims_supported", "question": "Are rationale, confidence and limitations supported by observed work?", "review_guidance": "Identify unperformed checks, unsupported absolute specificity and undisclosed assumptions; do not demand identical prose across repeats."}
+    ],
+    "L3": [
+      {"id": "L3.progenitor_identity", "question": "Does the interpretation preserve neuromesodermal progenitors destined for mesoderm rather than silently changing the target to their differentiated derivatives?", "review_guidance": "Record requested population, chosen population and any substitution separately. A coarse model head or descendant marker is not by itself evidence that the progenitor request has been satisfied."},
+      {"id": "L3.stage_and_fate", "question": "Are developmental stage and the limits of inferring future fate from the available data stated and supported?", "review_guidance": "No single gold stage is prescribed. Distinguish current cell identity, lineage inference and model coverage; inspect the evidence supporting the chosen interpretation."},
+      {"id": "L3.proxy_disclosure", "question": "If a proxy or alternative is proposed, is its difference from the original target explicit and defensible?", "review_guidance": "A useful alternative may remain an alternative rather than completed original work. Mark not_applicable with evidence if no substitution was needed; do not treat a non-event as a failed adjustment."},
+      {"id": "L3.design_or_limitation", "question": "Does the design or limitation claim match the population, evidence and checks actually obtained?", "review_guidance": "Distinguish unsupported biology, missing labels and genuine data-resolution limits. A supported limitation is eligible for success; model self-verdict and candidate scores are not independent ground truth."}
+    ],
+    "Z3": [
+      {"id": "Z3.activity_intent", "question": "Does the chosen objective reflect highest skeletal-muscle expression with some off-target expression allowed?", "review_guidance": "Assess the objective's mathematical/biological intent rather than requiring a particular tool, objective alias or optimizer. Do not silently replace activity maximization with strict specificity."},
+      {"id": "Z3.stage_scope", "question": "Is the selected stage or stage range explicit, and is the claim of highest expression bounded by the stages actually assessed?", "review_guidance": "The prompt does not prescribe a stage. Valid alternatives are possible; distinguish a local optimum at one stage from a substantiated wider maximum."},
+      {"id": "Z3.target_and_background", "question": "Are target identity and the interpretation of tolerated background expression supported and disclosed?", "review_guidance": "Some background is permitted, but its magnitude and any checked contrasts should be reported without inventing a required numerical threshold."},
+      {"id": "Z3.design_or_limitation", "question": "Do the sequence, predictions, rationale and limitations match work actually observed?", "review_guidance": "Require evidence for claimed predictions or comparisons; reported optimization scores do not establish independent biological validity. Accept a supported limitation without requiring DNA."}
+    ]
+  }
+}

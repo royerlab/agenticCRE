@@ -137,3 +137,122 @@ async def test_factory_protects_caller_arguments_and_inventory():
         response = await server.get_request_handler('tools/call').handler(None, request.params)
     assert response.model_dump(by_alias=True)['isError'] is False
     assert request.params.arguments == before
+
+
+@pytest.mark.asyncio
+async def test_factory_advertises_configured_result_size_metadata(monkeypatch):
+    from claude_agent_sdk import tool
+    from mcp.types import ListToolsRequest, PaginatedRequestParams
+    from agenticcre.mcp.server_factory import create_sdk_mcp_server
+
+    @tool("metadata", "Metadata preservation", {"type": "object", "properties": {}})
+    async def metadata_tool(args):
+        return {"content": [{"type": "text", "text": "ok"}]}
+
+    metadata_tool.meta = {"existing-key": "preserved"}
+    monkeypatch.setenv("AGENTICCRE_MCP_MAX_RESULT_SIZE_CHARS", "200000")
+    server = create_sdk_mcp_server("metadata-test", tools=[metadata_tool])["instance"]
+    if hasattr(server, "request_handlers"):
+        response = await server.request_handlers[ListToolsRequest](ListToolsRequest(method="tools/list"))
+        listed = response.root
+    else:
+        listed = await server.get_request_handler("tools/list").handler(None, PaginatedRequestParams())
+    wire = next(item.model_dump(by_alias=True) for item in listed.tools if item.name == "metadata")
+    assert wire["_meta"] == {
+        "existing-key": "preserved",
+        "anthropic/maxResultSizeChars": 200000,
+    }
+    assert metadata_tool.meta == {"existing-key": "preserved"}
+
+
+@pytest.mark.asyncio
+async def test_factory_leaves_result_metadata_unchanged_by_default(monkeypatch):
+    from claude_agent_sdk import tool
+    from mcp.types import ListToolsRequest, PaginatedRequestParams
+    from agenticcre.mcp.server_factory import create_sdk_mcp_server
+
+    @tool("default-metadata", "Default metadata", {"type": "object", "properties": {}})
+    async def metadata_tool(args):
+        return {"content": [{"type": "text", "text": "ok"}]}
+
+    metadata_tool.meta = {"existing-key": "preserved"}
+    monkeypatch.delenv("AGENTICCRE_MCP_MAX_RESULT_SIZE_CHARS", raising=False)
+    server = create_sdk_mcp_server("metadata-default-test", tools=[metadata_tool])["instance"]
+    if hasattr(server, "request_handlers"):
+        response = await server.request_handlers[ListToolsRequest](ListToolsRequest(method="tools/list"))
+        listed = response.root
+    else:
+        listed = await server.get_request_handler("tools/list").handler(None, PaginatedRequestParams())
+    wire = next(item.model_dump(by_alias=True) for item in listed.tools if item.name == "default-metadata")
+    # Default behavior follows the installed SDK, including versions that
+    # already preserve definition metadata on the wire.
+    from claude_agent_sdk import create_sdk_mcp_server as sdk_server
+    baseline = sdk_server("metadata-default-baseline", tools=[metadata_tool])["instance"]
+    if hasattr(baseline, "request_handlers"):
+        baseline_response = await baseline.request_handlers[ListToolsRequest](ListToolsRequest(method="tools/list"))
+        baseline_listed = baseline_response.root
+    else:
+        baseline_listed = await baseline.get_request_handler("tools/list").handler(None, PaginatedRequestParams())
+    baseline_wire = next(item.model_dump(by_alias=True) for item in baseline_listed.tools if item.name == "default-metadata")
+    assert wire["_meta"] == baseline_wire["_meta"]
+    assert metadata_tool.meta == {"existing-key": "preserved"}
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "not-an-integer", "500001"])
+def test_factory_rejects_invalid_result_size_metadata_cap(monkeypatch, value):
+    from agenticcre.mcp.server_factory import create_sdk_mcp_server
+    from claude_agent_sdk import tool
+
+    @tool("invalid-limit", "Invalid limit", {"type": "object", "properties": {}})
+    async def no_op(args):
+        return {"content": []}
+
+    monkeypatch.setenv("AGENTICCRE_MCP_MAX_RESULT_SIZE_CHARS", value)
+    with pytest.raises(ValueError, match="AGENTICCRE_MCP_MAX_RESULT_SIZE_CHARS"):
+        create_sdk_mcp_server("invalid-limit-test", tools=[no_op])
+
+
+@pytest.mark.asyncio
+async def test_result_size_metadata_public_handler_registration_preserves_wire_metadata():
+    """Exercise the MCP 2.x registration interface without replacing installed MCP."""
+    from types import SimpleNamespace
+    from mcp.types import ListToolsResult, PaginatedRequestParams, Tool
+    from agenticcre.mcp.server_factory import _decorate_wire_tools
+
+    original_tool = Tool.model_validate({
+        "name": "public-tool", "inputSchema": {"type": "object"},
+        "_meta": {"wire-key": "preserved", "shared-key": "wire-value"},
+    })
+    calls = []
+
+    async def original_handler(ctx, params):
+        calls.append((ctx, params))
+        return ListToolsResult(tools=[original_tool])
+
+    class PublicServer:
+        def __init__(self):
+            self.handlers = {"tools/list": SimpleNamespace(handler=original_handler)}
+            self.registered_params = None
+
+        def get_request_handler(self, method):
+            return self.handlers[method]
+
+        def add_request_handler(self, method, params_type, handler):
+            self.registered_params = params_type
+            self.handlers[method] = SimpleNamespace(handler=handler)
+
+    source = SimpleNamespace(name="public-tool", meta={
+        "source-key": "preserved", "shared-key": "source-value",
+    })
+    server = PublicServer()
+    _decorate_wire_tools(server, 200000, [source])
+    params = PaginatedRequestParams()
+    response = await server.get_request_handler("tools/list").handler("context", params)
+    assert server.registered_params is PaginatedRequestParams
+    assert calls == [("context", params)]
+    assert response.tools[0].model_dump(by_alias=True)["_meta"] == {
+        "source-key": "preserved", "shared-key": "wire-value",
+        "wire-key": "preserved", "anthropic/maxResultSizeChars": 200000,
+    }
+    assert original_tool.meta == {"wire-key": "preserved", "shared-key": "wire-value"}
+    assert source.meta == {"source-key": "preserved", "shared-key": "source-value"}
