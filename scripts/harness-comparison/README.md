@@ -365,8 +365,9 @@ adequacy are separate outcomes.
 [provenance.json](../../analysis/harness-comparison/20261008T210217Z-output-fixed-staged/provenance.json)
 records original and published file hashes, the frozen source manifest, source
 patch identity and historical runtime settings. Exported files retain all
-judgments and numerical strings; only the HPC archive prefix is replaced with
-`archive://`. Resolve that prefix using `archive_reference.hpc_root` in the
+judgments and numerical strings. The HPC archive prefix is replaced with
+`archive://`, and CSV line endings are normalized to LF. Resolve the prefix
+using `archive_reference.hpc_root` in the
 provenance file. Those evidence references point to the external archive, not
 files supplied by this checkout. Raw transcripts, trajectories, executable
 snapshots, private human ratings and notifications remain outside this bundle.
