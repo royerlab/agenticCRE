@@ -12,11 +12,12 @@ on:
 
 jobs:
   claude-review:
-    # Optional: Filter by PR author
-    # if: |
-    #   github.event.pull_request.user.login == 'external-contributor' ||
-    #   github.event.pull_request.user.login == 'new-developer' ||
-    #   github.event.pull_request.author_association == 'FIRST_TIME_CONTRIBUTOR'
+    # A pull request opened from a fork gets neither repository secrets nor
+    # `id-token: write`, so this job cannot authenticate for an outside
+    # contribution and fails on every one of them. A check that is red for a
+    # reason the contributor cannot act on teaches everyone to ignore red
+    # checks. Run it only for branches pushed to this repository.
+    if: github.event.pull_request.head.repo.full_name == github.repository
 
     runs-on: ubuntu-latest
     permissions:
