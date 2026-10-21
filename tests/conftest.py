@@ -530,6 +530,40 @@ def reset_global_registry():
     reset_registry()
 
 
+@pytest.fixture(autouse=True)
+def isolate_default_optimizer_lever():
+    """Keep one test's optimizer lever out of every later test.
+
+    ``agenticcre.cli.compute_policy.apply_compute_policy`` pins the optimizer by
+    writing ``$AGENTICCRE_DEFAULT_OPTIMIZER`` into ``os.environ``, because child
+    processes have to inherit it. That write is process-global and outlives the
+    test that caused it. Every later prompt builder then reads the pinned value,
+    and the role prompts render the other optimizer's branch.
+
+    The value written depends on the hardware, which is why this surfaced only on
+    CI. ``recommend_optimizer`` returns "ledidi" on a machine with no GPU and no
+    SLURM, which is a GitHub runner, and "ism" on a host that can reach a GPU,
+    which is the development cluster. On the cluster the leaked value equals the
+    default and nothing changes; on CI it does not, and four prompt-contract
+    cases in tests/unit failed on every run on main.
+
+    Snapshot the variable around every test and put it back. Absent stays absent:
+    ``monkeypatch.delenv(..., raising=False)`` records nothing to undo when the
+    key was never there, so it cannot repair this.
+    """
+    import os
+
+    key = "AGENTICCRE_DEFAULT_OPTIMIZER"
+    before = os.environ.get(key)
+    try:
+        yield
+    finally:
+        if before is None:
+            os.environ.pop(key, None)
+        else:
+            os.environ[key] = before
+
+
 # =============================================================================
 # PYTEST HOOKS FOR CONFIGURATION
 # =============================================================================

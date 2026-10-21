@@ -16,6 +16,28 @@ prepare_study = importlib.util.module_from_spec(spec)
 assert spec.loader is not None
 spec.loader.exec_module(prepare_study)
 
+# ``prepare`` copies the shared scientific runtime assets listed in
+# ``EXTRA_RUNTIME_ASSETS`` out of the real repository checkout, not out of a
+# temporary fixture. ``data/similarities/`` is gitignored, so those files are
+# absent from a fresh clone and from CI, and the cases below then fail for a
+# reason that has nothing to do with the code under test. Skip them instead,
+# and name the missing file in the reason so the skip is not mistaken for
+# coverage. Mirror the worktree resolution ``prepare`` itself performs.
+_ORIGINAL_REPO = REPO.parents[1] if REPO.parent.name == ".worktrees" else REPO
+_MISSING_SHARED_ASSETS = sorted(
+    str(_ORIGINAL_REPO / relative)
+    for relative in getattr(prepare_study, "EXTRA_RUNTIME_ASSETS", {})
+    if not (_ORIGINAL_REPO / relative).is_file()
+)
+
+requires_shared_runtime_assets = pytest.mark.skipif(
+    bool(_MISSING_SHARED_ASSETS),
+    reason=(
+        "gitignored shared runtime asset absent from this checkout: "
+        + ", ".join(_MISSING_SHARED_ASSETS)
+    ),
+)
+
 
 def fake_cli(tmp_path):
     path = tmp_path / "claude"
@@ -33,6 +55,7 @@ def test_missing_configured_runtime_asset_fails_fast(tmp_path):
         prepare_study.validate_runtime_assets(tmp_path)
 
 
+@requires_shared_runtime_assets
 def test_both_arm_study_snapshots_assets_and_verifies(tmp_path):
     paths = tmp_path / "paths.yaml"
     paths.write_text("{}\n")
@@ -61,6 +84,7 @@ def test_both_arm_study_snapshots_assets_and_verifies(tmp_path):
     prepare_study.verify(study_root)
 
 
+@requires_shared_runtime_assets
 def test_manifest_mutation_is_detected(tmp_path):
     paths = tmp_path / "paths.yaml"
     paths.write_text("{}\n")
@@ -82,6 +106,7 @@ def test_manifest_mutation_is_detected(tmp_path):
         prepare_study.verify(study_root)
 
 
+@requires_shared_runtime_assets
 def test_copied_fasta_mutation_is_detected(tmp_path):
     paths = tmp_path / "paths.yaml"
     paths.write_text("{}\n")
@@ -103,6 +128,7 @@ def test_copied_fasta_mutation_is_detected(tmp_path):
         prepare_study.verify(study_root)
 
 
+@requires_shared_runtime_assets
 def test_pinned_cli_content_change_is_detected(tmp_path):
     paths = tmp_path / "paths.yaml"
     paths.write_text("{}\n")
