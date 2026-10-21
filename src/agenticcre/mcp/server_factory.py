@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 import json
+import os
 from typing import Any
 
 from claude_agent_sdk import create_sdk_mcp_server as _sdk_server
@@ -48,9 +49,66 @@ def normalize_tool_result(result: dict[str, Any] | CallToolResult) -> CallToolRe
     return CallToolResult.model_validate(envelope)
 
 
+MCP_RESULT_SIZE_ENV = "AGENTICCRE_MCP_MAX_RESULT_SIZE_CHARS"
+MCP_RESULT_SIZE_META_KEY = "anthropic/maxResultSizeChars"
+MCP_RESULT_SIZE_MAX = 500000
+
+
+def _configured_result_size_limit() -> int | None:
+    raw_limit = os.environ.get(MCP_RESULT_SIZE_ENV)
+    if raw_limit is None:
+        return None
+    try:
+        limit = int(raw_limit)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{MCP_RESULT_SIZE_ENV} must be a positive integer") from exc
+    if limit <= 0 or limit > MCP_RESULT_SIZE_MAX:
+        raise ValueError(f"{MCP_RESULT_SIZE_ENV} must be between 1 and {MCP_RESULT_SIZE_MAX}")
+    return limit
+
+
+def _decorate_wire_tools(server, limit: int, source_tools) -> None:
+    """Decorate tools/list responses after SDK conversion to MCP Tool objects."""
+    from mcp.types import ListToolsRequest, PaginatedRequestParams
+
+    source_metadata = {
+        definition.name: dict(getattr(definition, "meta", None) or getattr(definition, "_meta", None) or {})
+        for definition in source_tools or []
+    }
+
+    def decorate(result):
+        response = result.root if hasattr(result, "root") else result
+        if not hasattr(response, "tools"):
+            raise TypeError("MCP tools/list handler returned an unexpected response")
+        response.tools = [
+            tool.model_copy(update={"meta": {**source_metadata.get(tool.name, {}), **(tool.meta or {}),
+                                               MCP_RESULT_SIZE_META_KEY: limit}}, deep=True)
+            for tool in response.tools
+        ]
+        return result
+
+    if hasattr(server, "request_handlers") and ListToolsRequest in server.request_handlers:
+        original = server.request_handlers[ListToolsRequest]
+
+        async def list_tools_handler(request):
+            return decorate(await original(request))
+
+        server.request_handlers[ListToolsRequest] = list_tools_handler
+    else:
+        original = server.get_request_handler("tools/list")
+
+        async def list_tools_handler(ctx, params):
+            return decorate(await original.handler(ctx, params))
+
+        server.add_request_handler("tools/list", PaginatedRequestParams, list_tools_handler)
+
+
 def create_sdk_mcp_server(name: str, version: str = "1.0.0", tools=None):
     """Build an SDK config with the SDK inventory and lossless result handling."""
+    result_size_limit = _configured_result_size_limit()
     config = _sdk_server(name=name, version=version, tools=tools)
+    if result_size_limit is not None:
+        _decorate_wire_tools(config["instance"], result_size_limit, tools)
     tool_map = {definition.name: definition for definition in tools or []}
 
     server = config["instance"]
