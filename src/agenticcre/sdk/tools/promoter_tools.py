@@ -81,10 +81,13 @@ DEFAULT_GENOME_PATHS = {
         # It is NOT the whole story, and the gap is load-bearing. NCBI's mouse
         # annotation is GRCm39 (accession NC_000067.7; see
         # annotations/gene_coords.py ASSEMBLY_BY_SPECIES), so
-        # mammalian_known_cres returns GRCm39 intervals and cannot do otherwise.
-        # Reading those out of the mm10 FASTA yields a region 24.7% identical to
-        # the intended one -- chance, for a 4-letter alphabet -- and a live run
-        # scored Borzoi on exactly that. The true element sat 72,262 bp away.
+        # mammalian_known_cres returns GRCm39 intervals for its NCBI RefSeq
+        # rows, and mm10 ones for its ENCODE SCREEN rows in the same result,
+        # which is why each record carries its own `assembly`.
+        # Reading a GRCm39 interval out of the mm10 FASTA yields a region 24.7%
+        # identical to the intended one -- chance, for a 4-letter alphabet --
+        # and a live run scored Borzoi on exactly that. The true element sat
+        # 72,262 bp away.
         #
         # Which is why, for a species with more than one staged build,
         # extract_genomic_sequences REQUIRES assembly= rather than guessing:
@@ -576,7 +579,9 @@ def _resolve_requested_assembly(
                 "an error. Pass the build your COORDINATES are on -- "
                 f"{resolved} for design-path coordinates (insertion site, Borzoi "
                 "tracks), or the annotation build for anything from "
-                "mammalian_known_cres / NCBI (see its `assembly` field)."
+                "mammalian_known_cres / NCBI (its `assemblies` key lists the "
+                "builds present, and each record names its own in `assembly`; "
+                "the top-level `assembly` is null when the records span builds)."
             )
         return None, resolved, None
 

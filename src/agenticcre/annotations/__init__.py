@@ -129,11 +129,15 @@ def _row_builds(df) -> dict[str | None, list[int]]:
 
     An unset build maps to ``None``, which ``resolve_gene_window`` reads as "the
     species' current NCBI build" -- the behaviour before the column existed.
+
+    The key is case-folded, so "mm10" and "MM10" are one build and cost one TSS
+    lookup. ``resolve_gene_window`` already compares its ``assembly`` argument
+    case-insensitively, so the folded spelling resolves the same window.
     """
     groups: dict[str | None, list[int]] = {}
     values = df["assembly"].tolist() if "assembly" in df.columns else [None] * len(df)
     for pos, value in enumerate(values):
-        key = value.strip() if isinstance(value, str) and value.strip() else None
+        key = value.strip().lower() if isinstance(value, str) and value.strip() else None
         groups.setdefault(key, []).append(pos)
     return groups
 

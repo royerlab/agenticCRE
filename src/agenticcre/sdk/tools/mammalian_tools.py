@@ -406,28 +406,59 @@ def mammalian_known_cres(
     # SCREEN serves mm10 only, RefSeq Functional Elements only GRCm39. Stamping
     # ASSEMBLY_BY_SPECIES on the payload labelled every SCREEN row GRCm39 and
     # told the caller to pull its sequence from the GRCm39 FASTA, ~72 kb off.
-    assemblies = sorted(
-        {
-            value.strip()
-            for value in (df["assembly"].tolist() if "assembly" in df.columns else [])
-            if isinstance(value, str) and value.strip()
-        }
-    )
+    #
+    # A row that does not name its build is its OWN build, not the named one
+    # beside it. Reading the named strings alone let an mm10 row and a
+    # null-assembly row report assembly="mm10", which covers the unlabelled row
+    # with a build nothing measured.
+    #
+    # Builds are matched case-insensitively, so "mm10" and "MM10" are one build
+    # rather than two; the spelling the rows carry is what gets reported.
+    row_builds = df["assembly"].tolist() if "assembly" in df.columns else [None] * len(df)
+    named: Dict[str, str] = {}
+    unstated_build = False
+    for value in row_builds:
+        if isinstance(value, str) and value.strip():
+            named.setdefault(value.strip().lower(), value.strip())
+        else:
+            unstated_build = True
+    assemblies: List[Optional[str]] = [named[key] for key in sorted(named)]
+    if unstated_build:
+        # The same null the row carries, so this list and the records agree on
+        # which build is unknown.
+        assemblies.append(None)
     if not assemblies:
-        # Nothing to label -- no rows, or a caller-supplied frame without the
-        # column. Name the build the lookups default to rather than invent one.
+        # No rows at all. Name the build the lookups default to rather than
+        # invent one; there is no row here for it to mislabel.
         assemblies = [ASSEMBLY_BY_SPECIES.get(org, "unknown")]
-    # None, not a build name, when the rows span builds: one string here is what
-    # a caller passes to extract_genomic_sequences, and there is no right one.
-    assembly = assemblies[0] if len(assemblies) == 1 else None
+    # None, not a build name, unless ONE named build covers every row: this
+    # string is what a caller passes to extract_genomic_sequences, and with a
+    # second build or an unlabelled row there is no right answer.
+    assembly = assemblies[0] if len(assemblies) == 1 and assemblies[0] is not None else None
 
-    if assembly is None:
+    named_builds = [value for value in assemblies if value is not None]
+    if assembly is None and not named_builds:
+        assembly_note = (
+            "No record states its build, so `assembly` is null and there is "
+            "nothing to pass to extract_genomic_sequences. Establish the build "
+            "at the source of these coordinates before reading sequence: the "
+            "same interval on two builds is real DNA either way, so the wrong "
+            "one returns a wrong-locus sequence rather than an error."
+        )
+    elif assembly is None:
         assembly_note = (
             "Coordinates span MORE THAN ONE build: "
-            + ", ".join(assemblies)
+            + ", ".join(named_builds)
+            + (
+                ", plus at least one record that does not state its build"
+                if unstated_build
+                else ""
+            )
             + ". There is no single build for this result, so `assembly` is "
             "null. Read `assembly` on EACH record and pass that record's own "
-            "build to extract_genomic_sequences. ENCODE SCREEN serves mouse on "
+            "build to extract_genomic_sequences; a record whose `assembly` is "
+            "null has an unknown build and must not borrow its neighbour's. "
+            "ENCODE SCREEN serves mouse on "
             "mm10 only; NCBI RefSeq Functional Elements exist only on GRCm39. "
             "The two builds place the Tnnt2 TSS 72,382 bp apart, so one build "
             "for the whole set returns real DNA from the wrong locus rather "
@@ -476,6 +507,8 @@ def mammalian_known_cres(
         # are on two.
         "assembly": assembly,
         # Every build present, so a null `assembly` still says what to expect.
+        # A null ENTRY in this list is a record that does not state its build:
+        # unknown, not the build of the record beside it.
         "assemblies": assemblies,
         # Position relative to the TSS is COMPUTED, per element, strand-aware --
         # never left for the caller to infer. A live run described elements as

@@ -181,3 +181,65 @@ def test_mixed_build_frame_resolves_a_tss_per_build(monkeypatch: pytest.MonkeyPa
 
     builds = {(a or "GRCm39").strip().lower() for a in asked}
     assert builds == {"mm10", "grcm39"}
+
+
+def test_one_build_spelled_two_ways_resolves_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """mm10 and MM10 are one build, so one TSS lookup, not two.
+
+    The grouping keyed on the exact string, so a frame carrying both spellings
+    asked NCBI twice for the same window.
+    """
+    import pandas as pd
+
+    from agenticcre import annotations
+    from agenticcre.annotations import gene_coords
+
+    calls: list[str | None] = []
+
+    def fake_resolve(gene_symbol, species, window_kb=100, assembly=None):
+        calls.append(assembly)
+        return gene_coords.GeneWindow(
+            gene_symbol=gene_symbol,
+            species=species,
+            gene_id="21956",
+            chrom="chr1",
+            tss=TNNT2_TSS["mm10"],
+            start=TNNT2_TSS["mm10"] - 100_000,
+            end=TNNT2_TSS["mm10"] + 100_000,
+            strand="+",
+            accession="NC_000067.6",
+            assembly="mm10",
+        )
+
+    monkeypatch.setattr(gene_coords, "resolve_gene_window", fake_resolve)
+
+    df = pd.DataFrame(
+        [
+            {
+                "source": "encode_screen",
+                "cre_id": "A",
+                "chrom": "chr1",
+                "start": SCREEN_MM10_MID - 50,
+                "end": SCREEN_MM10_MID + 50,
+                "biotype": "dELS",
+                "evidence": None,
+                "assembly": "mm10",
+            },
+            {
+                "source": "encode_screen",
+                "cre_id": "B",
+                "chrom": "chr1",
+                "start": SCREEN_MM10_MID - 150,
+                "end": SCREEN_MM10_MID - 50,
+                "biotype": "dELS",
+                "evidence": None,
+                "assembly": "MM10",
+            },
+        ]
+    )
+
+    out = annotations._annotate_tss_relation(df, "Tnnt2", "mouse")
+
+    assert len(calls) == 1, f"one build asked for {len(calls)} times: {calls}"
+    # Both rows still get measured, against that one build's TSS.
+    assert list(out["tss"]) == [TNNT2_TSS["mm10"], TNNT2_TSS["mm10"]]

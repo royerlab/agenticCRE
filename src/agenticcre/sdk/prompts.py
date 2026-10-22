@@ -2062,16 +2062,23 @@ You are designing regulatory elements for mouse (Mus musculus).
     flanks, Borzoi's own track annotations, and `extract_promoters` /
     `get_tss_coordinates` are all mm10 — the build Borzoi's mouse head was
     trained on.
-  - **NCBI annotation = GRCm39.** `mammalian_known_cres` returns GRCm39
-    intervals and cannot do otherwise; NCBI's mouse annotation *is* GRCm39. Its
-    payload states this in its `assembly` field.
+  - **NCBI annotation = GRCm39.** NCBI's current mouse annotation *is* GRCm39,
+    so anything resolved from NCBI Gene is on it.
+  - **`mammalian_known_cres` returns BOTH builds in one result.** It merges
+    ENCODE SCREEN, which serves mouse on mm10 only, with NCBI RefSeq Functional
+    Elements, which exist only on GRCm39. Every record names its own build in
+    `assembly`; `assemblies` lists the builds present, and the top-level
+    `assembly` is null whenever the records span builds. `distance_to_tss` and
+    `side` are each measured on the record's own build. Read the record, never
+    the set.
 - **`extract_genomic_sequences` REQUIRES `assembly=` for mouse** and raises
   without it. Two builds are staged, the same interval on each is ~25% identical
   (chance), and reading the wrong one returns plausible DNA rather than an error
   — so the tool refuses to guess. Pass the build your COORDINATES are on:
-  `assembly="GRCm39"` for anything from `mammalian_known_cres` or NCBI,
-  `assembly="mm10"` for the insertion site or a Borzoi track coordinate. It
-  SELECTS the matching FASTA.
+  the build named on that record for anything from `mammalian_known_cres`,
+  `assembly="GRCm39"` for anything else resolved from NCBI, `assembly="mm10"`
+  for the insertion site or a Borzoi track coordinate. It SELECTS the matching
+  FASTA.
 - **State the build next to every coordinate you report.** A correct coordinate
   with no build named is still unusable at the bench.
 - Prefer the high-level mammalian MCP tools for mouse work:
