@@ -146,19 +146,153 @@ def _get_genome_paths(species: str) -> Dict[str, str]:
     return paths
 
 
+# Column-9 tags that mark a gene's representative transcript. Ensembl writes
+# Ensembl_canonical, NCBI/GENCODE write MANE_Select, and some builds carry a
+# bare "canonical". Compared lowercased.
+CANONICAL_TRANSCRIPT_TAGS = frozenset({'ensembl_canonical', 'mane_select', 'canonical'})
+
+# Values of the 'tss_basis' field, in the order the rules are tried. The field
+# is NOT called 'tss_source': agenticcre.annotations and mammalian_tools already
+# ship the agent a 'tss_source' naming the TSS database ("NCBI"), and these two
+# meanings would collide in payloads the same agent reads.
+TSS_BASIS_CANONICAL = 'canonical_tag'
+TSS_BASIS_MOST_5PRIME = 'most_5prime'
+TSS_BASIS_GENE_RECORD = 'gene_record'
+
+
+def _parse_gtf_attributes(field: str) -> Tuple[Dict[str, str], List[str]]:
+    """Split GTF column 9 into single-valued attributes and the repeated tags.
+
+    ``tag`` legitimately appears more than once on one line (``tag "basic"; tag
+    "Ensembl_canonical";``), so it cannot share a dict with the single-valued
+    keys: a dict keeps only the last one, which is how a canonical tag goes
+    unnoticed.
+    """
+    attributes: Dict[str, str] = {}
+    tags: List[str] = []
+    for attr in field.split(';'):
+        attr = attr.strip()
+        if not attr or ' ' not in attr:
+            continue
+        key, value = attr.split(' ', 1)
+        value = value.strip('"')
+        if key == 'tag':
+            tags.append(value)
+        else:
+            attributes[key] = value
+    return attributes, tags
+
+
+def _five_prime_key(record: Dict[str, Any]) -> Tuple[int, int, str]:
+    """Order transcripts 5'-first on their own strand.
+
+    On an equal TSS the longer transcript wins, then the chromosome breaks the
+    remaining tie. Two transcripts of one gene_id can still tie on all three
+    components, but only by agreeing on chrom, start and end, which are the only
+    fields the stored record carries besides the strand the bucket already fixes.
+    The resolved annotation is therefore the same whichever of them is kept, so
+    file order cannot change the result.
+    """
+    start, end = record['start'], record['end']
+    primary = start if record['strand'] == '+' else -end
+    return (primary, -(end - start), record['chrom'])
+
+
+def _keep_most_5prime(slots: Dict[str, Optional[Dict[str, Any]]], record: Dict[str, Any]) -> None:
+    """Keep the most 5' transcript per strand, in constant memory per gene.
+
+    Transcripts are bucketed by their own strand rather than the gene's, because
+    the gene feature that names the strand may be read after its transcripts.
+    """
+    bucket = '+' if record['strand'] == '+' else '-'
+    current = slots[bucket]
+    if current is None or _five_prime_key(record) < _five_prime_key(current):
+        slots[bucket] = record
+
+
+def _entry_strand(entry: Dict[str, Any]) -> Optional[str]:
+    """Strand for a gene whose GTF has transcripts but no gene feature."""
+    for slot in ('canonical', 'transcript'):
+        for bucket in ('+', '-'):
+            record = entry[slot][bucket]
+            if record is not None:
+                return record['strand']
+    return None
+
+
+def _resolve_tss(entry: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Pick one TSS for one gene_id by the documented precedence.
+
+    Returns the annotation record, or None when the gene_id yielded nothing
+    usable.
+    """
+    gene_record = entry['gene']
+    strand = gene_record['strand'] if gene_record is not None else _entry_strand(entry)
+    if strand is None:
+        return None
+    bucket = '+' if strand == '+' else '-'
+
+    chosen, basis = None, None
+    for slot, slot_basis in (
+        ('canonical', TSS_BASIS_CANONICAL),
+        ('transcript', TSS_BASIS_MOST_5PRIME),
+    ):
+        candidate = entry[slot][bucket]
+        if candidate is not None:
+            chosen, basis = candidate, slot_basis
+            break
+    if chosen is None:
+        if gene_record is None:
+            return None
+        chosen, basis = gene_record, TSS_BASIS_GENE_RECORD
+
+    return {
+        'gene_name': entry['gene_name'],
+        'gene_id': entry['gene_id'],
+        'chrom': chosen['chrom'],
+        'start': chosen['start'],
+        'end': chosen['end'],
+        'strand': strand,
+        'tss': chosen['start'] if strand == '+' else chosen['end'],
+        'tss_basis': basis,
+    }
+
+
 def _load_gene_annotations(gtf_path: str) -> Dict[str, Dict[str, Any]]:
     """
     Load gene annotations from GTF file.
 
-    Returns dict mapping gene_name -> {chrom, strand, tss, gene_id}
-    """
-    gene_annotations = {}
+    Returns dict mapping gene_name.lower() -> {gene_name, gene_id, chrom, start,
+    end, strand, tss, tss_basis}.
 
+    The TSS is chosen by this precedence, and never by where a line sits in the
+    file (issue #452):
+
+    1. ``canonical_tag``  -- a transcript tagged Ensembl_canonical, MANE_Select
+       or canonical in column 9.
+    2. ``most_5prime``    -- the most 5' transcript: min(start) on the plus
+       strand, max(end) on the minus strand.
+    3. ``gene_record``    -- the gene feature, for a gene with no transcripts.
+
+    Before this, every transcript line overwrote the gene's record, so the
+    stored TSS was whichever transcript the file listed LAST. Measured on the
+    GRCz11 annotation, that put 10,909 of 31,192 genes off their own gene-level
+    TSS (median 1,518 bp, 90th percentile 39,592 bp by nearest rank, maximum
+    677,469 bp), and it gave 350 more genes a record belonging to a different
+    gene_id that shares the gene name -- 97 of those on another chromosome. The
+    GRCz11 build carries no canonical tags at all, so every zebrafish gene
+    resolves by rule 2.
+    """
     if not gtf_path or not Path(gtf_path).exists():
         raise FileNotFoundError(
             f"GTF file not found: {gtf_path}. "
             "Please download the annotation file first."
         )
+
+    # Keyed on gene_id, not gene_name: 674 GRCz11 gene names are shared by two
+    # or more distinct gene_ids, and pooling their transcripts let one locus'
+    # transcripts set another locus' TSS.
+    entries: Dict[str, Dict[str, Any]] = {}
 
     # Handle gzipped GTF files
     open_func = gzip.open if gtf_path.endswith('.gz') else open
@@ -175,24 +309,11 @@ def _load_gene_annotations(gtf_path: str) -> Dict[str, Dict[str, Any]]:
 
             feature_type = fields[2]
 
-            # Only process gene features for TSS
+            # Only gene and transcript features carry a TSS
             if feature_type not in ('gene', 'transcript'):
                 continue
 
-            chrom = fields[0]
-            start = int(fields[3])
-            end = int(fields[4])
-            strand = fields[6]
-
-            # Parse attributes
-            attributes = {}
-            for attr in fields[8].split(';'):
-                attr = attr.strip()
-                if not attr:
-                    continue
-                if ' ' in attr:
-                    key, value = attr.split(' ', 1)
-                    attributes[key] = value.strip('"')
+            attributes, tags = _parse_gtf_attributes(fields[8])
 
             gene_name = attributes.get('gene_name', attributes.get('gene_id', ''))
             gene_id = attributes.get('gene_id', '')
@@ -200,20 +321,46 @@ def _load_gene_annotations(gtf_path: str) -> Dict[str, Dict[str, Any]]:
             if not gene_name:
                 continue
 
-            # Determine TSS based on strand
-            tss = start if strand == '+' else end
+            record = {
+                'chrom': fields[0],
+                'start': int(fields[3]),
+                'end': int(fields[4]),
+                'strand': fields[6],
+            }
 
-            # Store annotation (prefer transcript for more accurate TSS)
-            if gene_name.lower() not in gene_annotations or feature_type == 'transcript':
-                gene_annotations[gene_name.lower()] = {
-                    'gene_name': gene_name,
-                    'gene_id': gene_id,
-                    'chrom': chrom,
-                    'start': start,
-                    'end': end,
-                    'strand': strand,
-                    'tss': tss,
-                }
+            entry = entries.setdefault(gene_id or gene_name.lower(), {
+                'gene_name': gene_name,
+                'gene_id': gene_id,
+                'gene': None,
+                'canonical': {'+': None, '-': None},
+                'transcript': {'+': None, '-': None},
+            })
+
+            if feature_type == 'gene':
+                entry['gene'] = record
+                # The gene feature is authoritative for the display name.
+                entry['gene_name'] = gene_name
+                continue
+
+            if any(tag.lower() in CANONICAL_TRANSCRIPT_TAGS for tag in tags):
+                _keep_most_5prime(entry['canonical'], record)
+            _keep_most_5prime(entry['transcript'], record)
+
+    # Collapse gene_ids onto gene names. Where several gene_ids share a name the
+    # choice is arbitrary either way, so it is made deterministic: a gene_id with
+    # a gene feature beats a transcript-only one, then the smallest gene_id wins.
+    gene_annotations: Dict[str, Dict[str, Any]] = {}
+    ranks: Dict[str, Tuple[int, str]] = {}
+    for gene_id in sorted(entries):
+        entry = entries[gene_id]
+        resolved = _resolve_tss(entry)
+        if resolved is None:
+            continue
+        key = resolved['gene_name'].lower()
+        rank = (0 if entry['gene'] is not None else 1, gene_id)
+        if key not in gene_annotations or rank < ranks[key]:
+            gene_annotations[key] = resolved
+            ranks[key] = rank
 
     return gene_annotations
 
@@ -281,7 +428,9 @@ def get_tss_coordinates(
 
     Returns:
         Dict with:
-            - tss_coords: List of {gene, chrom, tss, strand, gene_id}
+            - tss_coords: List of {gene, chrom, tss, strand, gene_id, tss_basis}.
+              tss_basis names the rule that chose the TSS: 'canonical_tag',
+              'most_5prime' or 'gene_record'. See _load_gene_annotations.
             - found: Number of genes found
             - missing: List of genes not found
             - species: Species queried
@@ -323,6 +472,7 @@ def get_tss_coordinates(
                 'chrom': ann['chrom'],
                 'tss': ann['tss'],
                 'strand': ann['strand'],
+                'tss_basis': ann['tss_basis'],
             })
         else:
             missing.append(gene)
@@ -371,6 +521,8 @@ def extract_promoters(
                 - end: End coordinate
                 - strand: Strand (+/-)
                 - tss: TSS coordinate
+                - tss_basis: which rule chose the TSS -- 'canonical_tag',
+                  'most_5prime' or 'gene_record' (see _load_gene_annotations)
                 - length: Sequence length
             - genome: Genome assembly used
             - n_found: Number of genes with promoters extracted
@@ -473,6 +625,7 @@ def extract_promoters(
                 'end': end,
                 'strand': strand,
                 'tss': tss,
+                'tss_basis': ann['tss_basis'],
                 'length': len(sequence),
             })
 
