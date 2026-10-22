@@ -112,9 +112,9 @@ agenticcre = "agenticcre.cli.main:cli"
 
 
 [project.urls]
-homepage = "https://github.com/czbiohub/agenticcre"
-documentation = "https://github.com/czbiohub/agenticcre"
-repository = "https://github.com/czbiohub/agenticcre"
+homepage = "https://github.com/royerlab/agenticCRE"
+documentation = "https://github.com/royerlab/agenticCRE"
+repository = "https://github.com/royerlab/agenticCRE"
 
 
 [tool.setuptools]

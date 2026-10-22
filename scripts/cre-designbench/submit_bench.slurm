@@ -131,10 +131,10 @@ export HDF5_USE_FILE_LOCKING=FALSE
 #
 # 4h in ms. Comfortably exceeds both cold start and the longest ISM stage,
 # while staying inside the job wall.
-export MCP_TOOL_IDLE_TIMEOUT="${MCP_TOOL_IDLE_TIMEOUT:-14400000}"
+export CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT="${CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT:-14400000}"
 export MCP_TOOL_TIMEOUT="${MCP_TOOL_TIMEOUT:-14400000}"
 export MCP_TIMEOUT_MS="${MCP_TIMEOUT_MS:-14400000}"
-echo "mcp timeouts (ms): idle=${MCP_TOOL_IDLE_TIMEOUT} tool=${MCP_TOOL_TIMEOUT} ms=${MCP_TIMEOUT_MS}"
+echo "mcp timeouts (ms): idle=${CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT} tool=${MCP_TOOL_TIMEOUT} ms=${MCP_TIMEOUT_MS}"
 
 # Must be a shared NFS path (login node polls what GPU nodes write).
 export AGENTICCRE_SLURM_OUTPUT_DIR="${AGENTICCRE_SLURM_OUTPUT_DIR:-$REPO_ROOT/results/cre-designbench}"
