@@ -269,9 +269,73 @@ def test_verify_accept_for_clean_session(tmp_path):
     _write_observation_log(tmp_path, _good_observation_log())
     (tmp_path / "qc_report.json").write_text(json.dumps(_good_qc_report()))
     (tmp_path / "trajectory.csv").write_text("round,score\n0,0.1\n1,1.31")
+    # A clean session carries its designed sequence; without one the gate
+    # now warns instead of accepting.
+    (tmp_path / "final_sequences.fasta").write_text(">design_1\nACGT\n")
 
     result = _verify_design(tmp_path)
     assert result["verdict"] == "ACCEPT"
+    assert not result["blocking_issues"]
+
+
+def _all_failed_observation_log():
+    """Issue #474: every call errored with CUDA OOM, reasoning still captured."""
+    plan = [
+        ("decima_filter_tasks", "LOW"),
+        ("decima_optimize", "HIGH"),
+        ("decima_optimize", "HIGH"),
+        ("optimize_sequence", "HIGH"),
+        ("compute_qc_score", "LOW"),
+    ]
+    return [
+        {
+            "step": step, "timestamp": f"2026-05-04T12:0{step}:00",
+            "tool": tool, "args_summary": '{"target_celltype": "MHB"}',
+            "result_summary": '{"error": "CUDA out of memory"}',
+            "reasoning": "Optimizing MHB specificity with log_gap.",
+            "risk_tier": tier, "success": False, "duration_s": 3.0,
+            "artifacts": [],
+        }
+        for step, (tool, tier) in enumerate(plan, start=1)
+    ]
+
+
+def test_verify_rejects_session_where_every_tool_call_failed(tmp_path):
+    """A run with five failed calls, a stale QC report and no FASTA is not ACCEPT."""
+    _write_metadata(tmp_path)
+    _write_observation_log(tmp_path, _all_failed_observation_log())
+    # Stale QC report left by an earlier run; it still reads PASS.
+    (tmp_path / "qc_report.json").write_text(json.dumps(_good_qc_report()))
+    # Leftover trajectory from that earlier run. No FASTA was ever written.
+    (tmp_path / "trajectory.csv").write_text("round,score\n0,0.1\n1,1.31")
+
+    result = _verify_design(tmp_path)
+
+    assert result["verdict"] != "ACCEPT"
+    assert result["failed_tool_calls"] == 5
+    assert any("failed" in b.lower() for b in result["blocking_issues"])
+    assert any(
+        c["name"] == "design_tool_succeeded" and not c["passed"]
+        for c in result["checks"]
+    )
+    assert any(
+        c["name"] == "sequence_artifact_present" and not c["passed"]
+        for c in result["checks"]
+    )
+
+
+def test_verify_accepts_healthy_session_with_sequence(tmp_path):
+    """Mirror of the failed-run test: a gate that rejects everything is not a gate."""
+    _write_metadata(tmp_path)
+    _write_observation_log(tmp_path, _good_observation_log())
+    (tmp_path / "qc_report.json").write_text(json.dumps(_good_qc_report()))
+    (tmp_path / "trajectory.csv").write_text("round,score\n0,0.1\n1,1.31")
+    (tmp_path / "final_sequences.fasta").write_text(">design_1\nACGT\n")
+
+    result = _verify_design(tmp_path)
+
+    assert result["verdict"] == "ACCEPT"
+    assert result["failed_tool_calls"] == 0
     assert not result["blocking_issues"]
 
 
