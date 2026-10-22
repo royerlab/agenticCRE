@@ -517,6 +517,30 @@ class TestAnalysisServer:
             parsed = json.loads(result["content"][0]["text"])
             assert parsed["n_motifs"] == 1
 
+    def test_jaspar_scan_mcp_top_n_says_which_hits_it_keeps(self):
+        """The live agent reads this schema and never reads the docstring.
+
+        ``top_n`` keeps the hits with the lowest p-values (#469). Both
+        agent-facing schemas of the tool, this one and the SDK one in
+        ``jaspar_tools``, must say so. A schema that only says "maximum
+        number of hits" leaves the agent to assume the first hits survive.
+        """
+        from agenticcre.mcp.analysis_server import jaspar_scan_mcp
+        from agenticcre.sdk.tools.jaspar_tools import JASPAR_TOOL_SCHEMAS
+
+        sdk = next(s for s in JASPAR_TOOL_SCHEMAS if s["name"] == "jaspar_scan")
+        texts = {
+            "MCP schema": jaspar_scan_mcp.input_schema["properties"]["top_n"][
+                "description"
+            ],
+            "SDK schema": sdk["input_schema"]["properties"]["top_n"]["description"],
+        }
+
+        for layer, text in texts.items():
+            assert "ranked by p-value" in text, f"{layer}: {text!r}"
+            assert "most significant" in text, f"{layer}: {text!r}"
+            assert "n_hits_before_top_n" in text, f"{layer}: {text!r}"
+
     @pytest.mark.asyncio
     async def test_polygraph_score_mcp(self):
         mock_result = {"scores": [{"naturalness": 0.7}], "mean_naturalness": 0.7}

@@ -235,6 +235,40 @@ def _pvalue_floor(length: int) -> float:
     return float(PWM_ALPHABET_SIZE) ** (-int(length))
 
 
+def _hits_by_significance(hits: Any) -> List[Any]:
+    """
+    Rows of a gReLU / memelite scan frame, most significant first.
+
+    ``scan_sequences`` concatenates its output per matrix, so the frame
+    arrives in the JASPAR database's own matrix order. That order carries
+    no significance signal, so truncating it to ``top_n`` kept an
+    arbitrary subset of the hits and dropped stronger ones.
+
+    The key is the p-value this module reports, which is FIMO's value
+    raised to the ``4 ** -L`` floor. Ranking on the raw value instead
+    would put a clamped hit above a hit whose reported p-value is smaller.
+    The clamp and the match length are read the same way as the scan loop
+    in ``jaspar_scan``; the two must stay in step.
+
+    Ties break on ``(motif, start, strand)``, so the same hits in a
+    different row order give the same answer.
+    """
+    ordered = []
+    for _, hit in hits.iterrows():
+        matched_seq = str(hit.get("matched_seq", "") or "")
+        start = int(hit["start"])
+        end = int(hit["end"])
+        motif_len = len(matched_seq) or max(end - start, 0)
+        pvalue = max(float(hit["fimo_p-value"]), _pvalue_floor(motif_len))
+        key = (pvalue, str(hit["motif"]), start, str(hit["strand"]))
+        ordered.append((key, hit))
+
+    # Sort on the key alone. Two rows of a frame do not compare, so a
+    # fallback to the second element of the tuple would raise.
+    ordered.sort(key=lambda item: item[0])
+    return [hit for _, hit in ordered]
+
+
 @lru_cache(maxsize=4)
 def _load_jaspar_motifs(database: str) -> Dict[str, "np.ndarray"]:
     """
@@ -278,7 +312,12 @@ def jaspar_scan(
                  - "JASPAR2024_CORE_all"
                  - "JASPAR2022_CORE_vertebrates"
         pval_threshold: P-value threshold for motif hits (default: 0.0001)
-        top_n: Maximum number of motifs to return (default: 50)
+        top_n: Maximum number of motifs to return (default: 50). Hits are
+               ranked by p-value before the cap applies, so the returned
+               motifs are the most significant ones, in ascending p-value
+               order. ``n_hits_before_top_n`` reports how many hits passed
+               ``pval_threshold``. The fallback path computes no p-value
+               and cannot rank its hits.
         return_positions: If True, include hit positions (default: True)
 
     Returns:
@@ -296,15 +335,27 @@ def jaspar_scan(
                 - end: End position in sequence
                 - strand: Strand (+/-)
                 - matched_seq: Matched sequence fragment
-            - n_motifs: Total number of motif HITS returned (capped by top_n)
+            - n_motifs: Total number of motif HITS returned. The cap is
+              ``top_n`` and the hits kept are the most significant ones.
             - n_motifs_in_db: Number of PWMs actually scanned
+            - n_hits_before_top_n: Rows in the frame that
+              ``scan_sequences`` returns, one per hit at
+              ``pval_threshold`` or below. The count comes before the
+              ``top_n`` cap and before the drop of hits over an
+              ambiguous base. It can exceed ``n_motifs`` when ``top_n``
+              cut nothing. A value above ``n_motifs`` plus
+              ``n_hits_dropped_ambiguous_base`` means the function
+              stopped reading ranked hits at ``top_n`` and left some
+              unread. Those hits rank below every returned hit. The
+              fallback path does not return this key.
             - n_tests: Hypotheses this scan could report a hit for, one per
               (motif, start window, strand), computed from each matrix's own
               length. ``None`` when a matrix width could not be read.
             - n_tests_basis: How ``n_tests`` was computed, or why it is
               ``None``.
-            - unique_tfs: Number of unique TFs
-            - tf_summary: Dict mapping TF name to hit count
+            - unique_tfs: Number of unique TFs among the returned motifs
+            - tf_summary: Dict mapping TF name to hit count, over the
+              returned motifs only
             - sequence_length: Length of input sequence
             - database: The resolved database label. On the fallback path
               this is ``FALLBACK_DATABASE_LABEL``, never a JASPAR name.
@@ -438,7 +489,9 @@ def jaspar_scan(
     n_floored = 0
     n_dropped_ambiguous = 0
 
-    for _, hit in hits.iterrows():
+    # Rank before the cap applies, so `top_n` keeps the `top_n` most
+    # significant hits. The frame itself arrives in JASPAR matrix order.
+    for hit in _hits_by_significance(hits):
         if len(motifs) >= top_n:
             break
 
@@ -888,7 +941,12 @@ JASPAR_TOOL_SCHEMAS = [
                 },
                 "top_n": {
                     "type": "integer",
-                    "description": "Maximum number of motifs to return",
+                    "description": (
+                        "Maximum number of motifs to return. Hits are "
+                        "ranked by p-value first, so the most significant "
+                        "ones are kept. n_hits_before_top_n reports how "
+                        "many hits passed pval_threshold."
+                    ),
                     "default": 50
                 }
             },

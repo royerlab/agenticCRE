@@ -143,7 +143,13 @@ def _get_motif():
             },
             "top_n": {
                 "type": "integer",
-                "description": "Maximum number of hits to return (default: 50)",
+                "description": (
+                    "Maximum number of hits to return (default: 50). "
+                    "Hits are ranked by p-value first, so the most "
+                    "significant ones are kept. The tool returns them in "
+                    "ascending p-value order. n_hits_before_top_n reports "
+                    "how many hits passed pval_threshold."
+                ),
                 "default": 50,
             },
         },
