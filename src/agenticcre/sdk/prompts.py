@@ -1476,6 +1476,51 @@ def _zebrafish_checkpoint_n_tasks(ckpt: str) -> Dict[str, Any]:
             "reason": f"no hparams.yaml under {ckpt} or its version_* dirs"}
 
 
+def _zebrafish_checkpoint_manifest_claim(ckpt: str) -> Dict[str, Any]:
+    """What the data manifest says the checkpoint staged at ``ckpt`` is.
+
+    ``agenticcre fetch-data`` downloads the .ckpt file and nothing else, so a
+    cache has no hparams.yaml for the probe above to read. The manifest record
+    already names which checkpoint it fetches, as an ``n_tasks`` head count.
+
+    The claim is tied to ONE downloaded file, not to any configured directory:
+    it applies only when that record's cached file exists AND sits inside (or
+    is) ``ckpt``. A hand-configured DanioCell tree with no hparams.yaml must
+    keep failing closed rather than inherit the Zebrahub vocabulary.
+
+    Returns ``{"n_tasks": int|None, "artifact": str|None, "reason": str}``.
+    Never raises: a manifest that cannot be read degrades to no claim.
+    """
+    out: Dict[str, Any] = {"n_tasks": None, "artifact": None, "reason": ""}
+    try:
+        from agenticcre import paths as manifest_paths
+        from agenticcre.data.paths import MANIFEST_BRIDGE
+
+        name = MANIFEST_BRIDGE.get("decima_checkpoint")
+        if not name:
+            out["reason"] = "no manifest artifact is bridged to decima_checkpoint"
+            return out
+        rec = manifest_paths.artifact(name) or {}
+        n_tasks = rec.get("n_tasks")
+        if not isinstance(n_tasks, int):
+            out["reason"] = f"manifest record {name!r} declares no n_tasks"
+            return out
+        cached = manifest_paths.cache_path(name)
+        if not cached.is_file():
+            out["reason"] = f"{name} is not staged at {cached}"
+            return out
+        here = Path(ckpt).expanduser().resolve()
+        there = cached.expanduser().resolve()
+        if there != here and not there.is_relative_to(here):
+            out["reason"] = f"{ckpt} is not the staged {name} ({cached})"
+            return out
+        out["n_tasks"] = n_tasks
+        out["artifact"] = name
+    except Exception as exc:  # pragma: no cover - never break detection
+        out["reason"] = f"could not read the data manifest: {exc}"
+    return out
+
+
 def detect_zebrafish_checkpoint() -> Dict[str, Any]:
     """Which zebrafish Decima checkpoint this run will load.
 
@@ -1485,7 +1530,11 @@ def detect_zebrafish_checkpoint() -> Dict[str, Any]:
          explicit operator override.
       2. ``paths.resolve("decima_checkpoint")`` -> that dir's hparams.yaml
          ``n_tasks`` -> 1047 DanioCell / 304 Zebrahub.
-      3. Otherwise UNDETERMINED, with a reason.
+      3. The data manifest's ``n_tasks`` for the artifact staged at that path,
+         when no hparams.yaml is there to read. The hparams.yaml on disk is the
+         ground truth and the manifest is a claim about it, so a probe that
+         disagrees wins and the disagreement is named in ``reason``.
+      4. Otherwise UNDETERMINED, with a reason.
 
     Returns a dict with ``checkpoint`` (one of ``ZF_CKPT_*``), ``n_tasks``,
     ``path``, ``hparams`` and ``reason``. Never raises.
@@ -1515,20 +1564,48 @@ def detect_zebrafish_checkpoint() -> Dict[str, Any]:
         return out
     out["path"] = ckpt
     probe = _zebrafish_checkpoint_n_tasks(ckpt)
+    claim = _zebrafish_checkpoint_manifest_claim(ckpt)
     out["n_tasks"] = probe["n_tasks"]
     out["hparams"] = probe["hparams"]
+
+    # The hparams.yaml on disk outranks the manifest in every branch below,
+    # because it describes the file that will actually load.
+    disagreement = ""
+    if (probe["n_tasks"] is not None and claim["n_tasks"] is not None
+            and probe["n_tasks"] != claim["n_tasks"]):
+        disagreement = (
+            f"; this DISAGREES with the data manifest, whose "
+            f"{claim['artifact']} record declares n_tasks={claim['n_tasks']}. "
+            "The file on disk wins"
+        )
+
     identity = ZF_CKPT_BY_N_TASKS.get(probe["n_tasks"]) if probe["n_tasks"] else None
     if identity:
         out["checkpoint"] = identity
-        out["reason"] = f"hparams.yaml n_tasks={probe['n_tasks']}"
+        out["reason"] = f"hparams.yaml n_tasks={probe['n_tasks']}{disagreement}"
         return out
     if probe["n_tasks"] is not None:
         out["reason"] = (
             f"hparams.yaml n_tasks={probe['n_tasks']} matches neither the "
             f"DanioCell head count (1047) nor the Zebrahub one (304)"
+            + disagreement
         )
-    else:
-        out["reason"] = probe["reason"]
+        return out
+
+    # Nothing readable on disk. `fetch-data` stages the .ckpt alone, so this is
+    # the normal case on a downloaded cache, not an exotic one.
+    identity = ZF_CKPT_BY_N_TASKS.get(claim["n_tasks"]) if claim["n_tasks"] else None
+    if identity:
+        out["checkpoint"] = identity
+        out["n_tasks"] = claim["n_tasks"]
+        out["reason"] = (
+            f"data manifest record {claim['artifact']} declares "
+            f"n_tasks={claim['n_tasks']} ({probe['reason']})"
+        )
+        return out
+    out["reason"] = probe["reason"]
+    if claim["reason"]:
+        out["reason"] += f"; no manifest fallback either ({claim['reason']})"
     return out
 
 
