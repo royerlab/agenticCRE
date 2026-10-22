@@ -315,20 +315,34 @@ def test_aavs1_human_position_is_grch38_inside_ppp1r12c_intron_1():
     ``build_borzoi_context`` only checks the window against chromosome bounds, so
     every human Borzoi prediction scored the wrong locus and labelled it AAVS1.
 
-    The guard is an interval, not an equality: it pins the one property that
-    makes the site AAVS1 -- it sits in intron 1 of PPP1R12C -- so the test still
-    holds if the coordinate is refined within the intron, and fails for any
-    coordinate outside it.
+    Two assertions, because neither is enough alone. Intron 1 of PPP1R12C is
+    4,427 bp wide, so the interval check catches a wrong locus but accepts a
+    drift of kilobases inside the intron. That is the same blind spot
+    ``test_both_rosa26_entries_describe_the_same_locus`` above was written for,
+    where its docstring records a GRCm39 entry sitting 336 bp off its canonical
+    point. The second assertion pins the position against the AAVS1-T2
+    protospacer, the sequence feature that defines where this site is targeted,
+    to 100 bp. That fails on a kilobase of drift and survives a refinement of
+    the insertion point relative to the protospacer.
 
-    Exon coordinates are a fixture, taken from GENCODE v47 for the MANE Select
-    transcript ENST00000263433.8, so the test does not need the GTF on disk.
+    Every coordinate in this test is 1-based inclusive, the GTF and Ensembl
+    convention.
+
+    Both fixtures were measured against
+    ``/hpc/reference/sequencing_alignment/alignment_references/``
+    ``GRCH38.gencode.v47.primary_assembly_Cellranger_20250321``. They are
+    literals here so the test does not need the genome on disk.
     """
     from agenticcre.construct.registry import get_insertion_site
 
-    # GENCODE v47, GRCh38, ENST00000263433.8 (PPP1R12C, MANE Select, minus
+    # genes/genes.gtf.gz, ENST00000263433.8 (PPP1R12C, MANE Select, minus
     # strand -- so exon 1 carries the HIGHER coordinates).
     EXON_1 = (55_117_223, 55_117_637)
     EXON_2 = (55_112_665, 55_112_795)
+    # fasta/genome.fa: the AAVS1-T2 sgRNA protospacer GGGGCCACTAGGGACAGGAT has
+    # exactly one chr19 match, on the minus strand, spanning these two bases.
+    PROTOSPACER = (55_115_752, 55_115_771)
+    ANCHOR_TOLERANCE_BP = 100
     GRCH37_POSITION = 55_627_143
 
     intron_1_start = EXON_2[1] + 1  # 55,112,796
@@ -349,4 +363,13 @@ def test_aavs1_human_position_is_grch38_inside_ppp1r12c_intron_1():
         f"({intron_1_start:,}-{intron_1_end:,}) on GRCh38. The AAVS1 site is "
         "defined by being in that intron; a coordinate outside it is a "
         "different locus."
+    )
+
+    offset = site.position - PROTOSPACER[0]
+    assert abs(offset) <= ANCHOR_TOLERANCE_BP, (
+        f"AAVS1_human position {site.position:,} sits {offset:+,} bp from the "
+        f"AAVS1-T2 protospacer start {PROTOSPACER[0]:,}, outside the "
+        f"{ANCHOR_TOLERANCE_BP} bp tolerance. The intron-1 check above spans "
+        f"{intron_1_end - intron_1_start + 1:,} bp and passes this position; "
+        "the site is the cut point, not an arbitrary base in the intron."
     )
