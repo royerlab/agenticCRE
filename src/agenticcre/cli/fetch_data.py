@@ -19,6 +19,12 @@ backend falls back to the MD5 the REST API publishes, so verification is never
 skipped silently — an unverifiable download says so, loudly.
 
 Offline-safe operations (no network): ``--list``, ``--dry-run``, ``--check``.
+
+``--check`` compares each selected artifact with the checksum in the manifest. It
+prints one line for each artifact that has none. It exits 1 when a check fails, when
+it verified no artifact, and when an artifact has no recorded checksum and either you
+named it with ``--artifact`` or its file is in the cache. An artifact with no
+checksum and no file is listed. It does not change the exit code.
 """
 
 from __future__ import annotations
@@ -413,7 +419,12 @@ def fetch_data(
     data_dir: Optional[str] = typer.Option(None, "--data-dir", help="Override AGENTICCRE_DATA_DIR for this run."),
     list_only: bool = typer.Option(False, "--list", help="List manifest artifacts + resolution status and exit."),
     dry_run: bool = typer.Option(False, "--dry-run", help="Show what would be fetched; download nothing."),
-    check: bool = typer.Option(False, "--check", help="Verify the checksum of cached artifacts (where recorded)."),
+    check: bool = typer.Option(
+        False, "--check",
+        help="Verify the checksum of cached artifacts. Exit 1 if a check fails or nothing "
+             "was verified. Also exit 1 if an artifact that you named, or that is in the "
+             "cache, has no recorded checksum.",
+    ),
     force: bool = typer.Option(False, "--force", help="Re-download even if already satisfied."),
 ):
     """Stage external data + model checkpoints into the local cache."""
@@ -442,12 +453,16 @@ def fetch_data(
         return
 
     if check:
+        requested = set(artifact or [])
         problems = 0
         checked = 0
+        unrecorded: List[str] = []
         for n in names:
             rec = paths.artifact(n) or {}
             expected = expected_checksum(rec)
             if expected is None:
+                console.print(f"[yellow]skipped[/] {n}: no checksum recorded")
+                unrecorded.append(n)
                 continue
             checked += 1
             cp = paths.cache_path(n)
@@ -463,9 +478,27 @@ def fetch_data(
                 problems += 1
             else:
                 console.print(f"[green]ok[/] {n} ({algo})")
+        console.print(
+            f"\nverified {checked - problems} of {len(names)} artifacts: "
+            f"{problems} failed, {len(unrecorded)} skipped (no checksum recorded)"
+        )
+        # Fail the check when it verified nothing (issue #476). Also fail when it
+        # skipped an artifact that the user named with --artifact, or whose file is in
+        # the cache: a file that nothing can verify must not pass. An artifact with no
+        # checksum and no file has nothing to verify, so it only appears in the counts.
+        unverifiable = [
+            n for n in unrecorded if n in requested or paths.cache_path(n).exists()
+        ]
         if not checked:
-            console.print("[dim]No checksums recorded yet (every `checksum:` is TBD).[/dim]")
-        raise typer.Exit(1 if problems else 0)
+            reason = ("None of the selected artifacts has a checksum recorded."
+                      if names else "No artifact matches the selection.")
+            console.print(f"[red]FAIL[/]: nothing was verified. {reason}")
+        elif unverifiable:
+            console.print(
+                "[red]FAIL[/]: no checksum is recorded for an artifact that you named or "
+                f"that is in the cache, so it cannot be verified: {', '.join(unverifiable)}"
+            )
+        raise typer.Exit(1 if (problems or not checked or unverifiable) else 0)
 
     # actual fetch
     fetched, skipped, failed = [], [], []

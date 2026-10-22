@@ -88,7 +88,7 @@ agenticcre fetch-data --list                 # show every artifact + resolution 
 agenticcre fetch-data --tier 1 --dry-run     # what tier-1 would download (no network)
 agenticcre fetch-data --tier 1               # stage CPU data into the cache
 agenticcre fetch-data --artifact daniodecima_checkpoint
-agenticcre fetch-data --check                # verify sha256 of cached artifacts
+agenticcre fetch-data --check                # compare cached files with their manifest checksums
 agenticcre fetch-data --data-dir /scratch/agenticcre --tier 1   # custom cache root
 ```
 
@@ -123,6 +123,28 @@ export AGENTICCRE_ZEBRAFISH_CHECKPOINT=zebrahub   # or daniocell
 Set it when you point `DECIMA_CHECKPOINT_DIR` at a directory whose
 `hparams.yaml` is missing or unreadable, and whenever you want a run to record
 the checkpoint explicitly.
+### What `--check` reports
+
+`--check` compares each selected artifact in the cache with the `checksum` in the
+manifest (`md5:<hex>` or `sha256:<hex>`). It prints one line for each artifact:
+`ok <name> (<algo>)`, `MISMATCH <name>: ...`, `missing <name>`, or
+`skipped <name>: no checksum recorded`. A count line follows, for example
+`verified 1 of 2 artifacts: 0 failed, 1 skipped (no checksum recorded)`.
+
+The command exits 1 in each of these cases, and exits 0 otherwise:
+
+- A digest does not match, or the file for a recorded digest is missing.
+- No selected artifact has a recorded digest, so nothing was verified.
+- An artifact has no recorded digest, and you named it with `--artifact` or its file
+  is in the cache.
+
+An artifact with no digest and no file in the cache is listed as skipped. It does not
+change the exit code.
+
+As of 2026-10-22 the packaged manifest records no digest for any of its 28 artifacts.
+On a stock install `--check` therefore exits 1, with or without `--artifact`. The
+output for the DanioDecima checkpoint is in
+[Running AgenticCRE on a laptop or desktop](desktop-install.md#get-the-checkpoint).
 
 ## Roadmap
 
@@ -160,8 +182,9 @@ endpoint behind the prediction tool (Tier 2b).
 - **Vendor** the cisBP-Danio 115-motif consensus CSV in-package? (<1 MB, yes.)
 - **CODA/Malinois** (deprecated) — Zenodo for benchmark reproducibility, or leave
   HPC-only?
-- **Checksums** — compute `sha256` for every published artifact and bake into the
-  manifest so `--check` is enforceable.
+- **Checksums** — record a digest (`md5:<hex>` or `sha256:<hex>`) in the manifest for
+  every published artifact. Until then `--check` exits 1, because it has nothing to
+  compare a cached file with.
 
 ## GPU note
 
