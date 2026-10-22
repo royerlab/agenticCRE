@@ -6,6 +6,13 @@ This module provides tools for de novo motif discovery using TFmodisco
 TFmodisco discovers recurring patterns in importance scores from models
 like ISM or gradient-based attribution.
 
+TF-MoDISco runs through the modiscolite package. gReLU 1.1.0 wraps the same
+package in grelu.interpret.modisco, but that entry point needs a model object,
+and these tools receive precomputed importance scores instead. When modiscolite
+is absent, tfmodisco_discover groups identical 11-mers and marks the result
+with fallback_used=True and method="exact_11mer_clusters". Read the method
+field before you cite a pattern as a TF-MoDISco motif.
+
 Key functions:
 - tfmodisco_discover: De novo motif discovery from importance scores
 - interpret_tfmodisco_results: Interpret discovered motifs
@@ -26,6 +33,16 @@ from typing import Any, Dict, List, Optional, Union
 
 import numpy as np
 
+# Every payload this module returns carries one of these in its "method" field.
+METHOD_TFMODISCO_LITE = "tfmodisco_lite"
+METHOD_KMER_FALLBACK = "exact_11mer_clusters"
+
+FALLBACK_NOTE = (
+    "TF-MoDISco did not run. These patterns are groups of identical 11-mers taken "
+    "from high-importance windows. They are not TF-MoDISco motifs and must not be "
+    "reported as such. Install the modisco-lite package to run TF-MoDISco."
+)
+
 
 def tfmodisco_discover(
     sequences: List[str],
@@ -36,6 +53,7 @@ def tfmodisco_discover(
     sliding_window_size: int = 21,
     flank_size: int = 10,
     verbose: bool = True,
+    modisco_kwargs: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     De novo motif discovery from importance scores using TFmodisco.
@@ -55,21 +73,30 @@ def tfmodisco_discover(
         sliding_window_size: Window size for seqlet detection (default: 21)
         flank_size: Flanking bases around seqlet center (default: 10)
         verbose: Print progress messages
+        modisco_kwargs: Extra keyword arguments passed through to
+                       modiscolite.tfmodisco.TFMoDISco. Use this to change
+                       min_metacluster_size, n_leiden_runs and the other
+                       TF-MoDISco settings this signature does not expose.
 
     Returns:
         Dict with:
+            - method: "tfmodisco_lite" when TF-MoDISco ran, or
+                     "exact_11mer_clusters" when the fallback ran
+            - fallback_used: True when the result is not from TF-MoDISco
             - patterns: List of discovered pattern dicts, each containing:
                 - pattern_id: Unique pattern identifier
+                - method: Same label as the top-level method field
                 - consensus: Consensus sequence
                 - n_seqlets: Number of contributing seqlets
                 - cwm: Contribution weight matrix (shape: motif_len, 4)
                 - pfm: Position frequency matrix (shape: motif_len, 4)
                 - ic: Information content (bits)
                 - seqlet_positions: List of (seq_idx, start, end) tuples
-            - metaclusters: Higher-level pattern groupings
             - n_patterns: Total patterns discovered
             - n_sequences: Number of input sequences
             - summary: Text summary of results
+
+    Read the method field before citing a pattern as a TF-MoDISco motif.
 
     Example:
         >>> # Get ISM scores during optimization
@@ -81,11 +108,7 @@ def tfmodisco_discover(
     """
     # Validate inputs
     if ism_scores is None and attributions is None:
-        return {
-            "error": "Must provide either ism_scores or attributions",
-            "n_patterns": 0,
-            "patterns": [],
-        }
+        return _input_error("Must provide either ism_scores or attributions", sequences)
 
     # Use provided scores
     scores = ism_scores if ism_scores is not None else attributions
@@ -93,77 +116,167 @@ def tfmodisco_discover(
         scores = np.array(scores)
 
     if len(sequences) == 0:
-        return {
-            "error": "No sequences provided",
-            "n_patterns": 0,
-            "patterns": [],
-        }
+        return _input_error("No sequences provided", sequences)
+
+    # TF-MoDISco itself lives in modiscolite. gReLU 1.1.0 calls the same package
+    # from grelu.interpret.modisco, but that entry point needs a model object,
+    # and this tool receives precomputed importance scores instead.
+    try:
+        from modiscolite.tfmodisco import TFMoDISco
+    except ImportError as exc:
+        if verbose:
+            print(f"modiscolite not available ({exc}); using the 11-mer fallback")
+        return _extract_patterns_fallback(
+            sequences,
+            scores,
+            top_n_patterns,
+            min_seqlets,
+            verbose,
+            reason=f"modiscolite is not importable: {exc}",
+        )
 
     try:
-        # Try using gReLU's TFmodisco wrapper
-        from grelu.interpret.tfmodisco import run_tfmodisco, extract_patterns
+        one_hot = _one_hot_encode(sequences)
+    except ValueError as exc:
+        return _input_error(str(exc), sequences)
 
-        if verbose:
-            print(f"Running TFmodisco on {len(sequences)} sequences...")
+    try:
+        scores = np.asarray(scores, dtype="float32")
+    except (TypeError, ValueError) as exc:
+        return _input_error(f"importance scores are not a numeric array: {exc}", sequences)
 
-        # Run TFmodisco
-        tfm_results = run_tfmodisco(
-            sequences=sequences,
-            attributions=scores,
-            min_seqlets=min_seqlets,
+    if scores.shape != one_hot.shape:
+        return _input_error(
+            f"importance scores have shape {tuple(scores.shape)} but the sequences "
+            f"one-hot encode to {tuple(one_hot.shape)} (n_seqs, seq_len, 4)",
+            sequences,
         )
 
-        # Extract patterns
-        patterns = extract_patterns(
-            tfm_results,
-            n_patterns=top_n_patterns,
+    # modiscolite 2.4.0 sums contributions over axis 2, so it wants (N, L, 4).
+    call_kwargs: Dict[str, Any] = dict(modisco_kwargs or {})
+    call_kwargs.setdefault("sliding_window_size", sliding_window_size)
+    call_kwargs.setdefault("flank_size", flank_size)
+    call_kwargs.setdefault("final_min_cluster_size", min_seqlets)
+
+    if verbose:
+        print(f"Running TF-MoDISco on {len(sequences)} sequences...")
+
+    try:
+        pos_patterns, neg_patterns = TFMoDISco(
+            one_hot=one_hot,
+            hypothetical_contribs=scores,
+            **call_kwargs,
         )
-
-        processed_patterns = []
-        for i, pattern in enumerate(patterns[:top_n_patterns]):
-            cwm = pattern.get("cwm")
-            pfm = pattern.get("pfm")
-
-            # Compute consensus from PFM
-            consensus = _pfm_to_consensus(pfm) if pfm is not None else "N" * 10
-
-            # Compute information content
-            ic = _compute_ic(pfm) if pfm is not None else 0.0
-
-            processed_patterns.append({
-                "pattern_id": f"pattern_{i}",
-                "consensus": consensus,
-                "n_seqlets": pattern.get("n_seqlets", 0),
-                "cwm": cwm.tolist() if cwm is not None else None,
-                "pfm": pfm.tolist() if pfm is not None else None,
-                "ic": float(ic),
-                "seqlet_positions": pattern.get("seqlet_positions", []),
-            })
-
-        return {
-            "patterns": processed_patterns,
-            "n_patterns": len(processed_patterns),
-            "n_sequences": len(sequences),
-            "min_seqlets": min_seqlets,
-            "summary": f"Discovered {len(processed_patterns)} motif patterns from {len(sequences)} sequences",
-        }
-
-    except ImportError:
-        # Fallback: simplified pattern extraction
-        if verbose:
-            print("gReLU TFmodisco not available, using simplified extraction")
-
-        return _extract_patterns_fallback(
-            sequences, scores, top_n_patterns, min_seqlets, verbose
-        )
-
     except Exception as e:
         return {
-            "error": f"TFmodisco failed: {str(e)}",
+            "error": f"TF-MoDISco failed: {str(e)}",
+            "method": METHOD_TFMODISCO_LITE,
+            "fallback_used": False,
             "n_patterns": 0,
             "patterns": [],
             "n_sequences": len(sequences),
         }
+
+    processed_patterns = []
+    for sign, group in (("positive", pos_patterns), ("negative", neg_patterns)):
+        for pattern in group or []:
+            processed_patterns.append(_pattern_from_modiscolite(pattern, sign))
+
+    processed_patterns.sort(key=lambda p: p["n_seqlets"], reverse=True)
+    processed_patterns = processed_patterns[:top_n_patterns]
+    for i, pattern in enumerate(processed_patterns):
+        pattern["pattern_id"] = f"pattern_{i}"
+
+    version = _modiscolite_version()
+    return {
+        "patterns": processed_patterns,
+        "n_patterns": len(processed_patterns),
+        "n_sequences": len(sequences),
+        "min_seqlets": min_seqlets,
+        "method": METHOD_TFMODISCO_LITE,
+        "fallback_used": False,
+        "modiscolite_version": version,
+        "n_positive_patterns": len(pos_patterns or []),
+        "n_negative_patterns": len(neg_patterns or []),
+        "modisco_kwargs": call_kwargs,
+        "summary": (
+            f"TF-MoDISco (modiscolite {version}) found {len(processed_patterns)} "
+            f"patterns in {len(sequences)} sequences"
+        ),
+    }
+
+
+def _input_error(message: str, sequences: List[str]) -> Dict[str, Any]:
+    """Return an error payload for input that no method can process."""
+    return {
+        "error": message,
+        "method": None,
+        "fallback_used": False,
+        "n_patterns": 0,
+        "patterns": [],
+        "n_sequences": len(sequences),
+    }
+
+
+def _modiscolite_version() -> Optional[str]:
+    """Report the installed modiscolite version, or None if it is absent."""
+    try:
+        import modiscolite
+    except ImportError:
+        return None
+    return getattr(modiscolite, "__version__", None)
+
+
+def _one_hot_encode(sequences: List[str]) -> np.ndarray:
+    """One-hot encode equal-length DNA sequences to shape (n_seqs, seq_len, 4).
+
+    Any base outside ACGT becomes an all-zero row.
+    """
+    lengths = {len(seq) for seq in sequences}
+    if len(lengths) != 1:
+        raise ValueError(
+            "TF-MoDISco needs sequences of one length; got lengths "
+            f"{sorted(lengths)}"
+        )
+
+    n_seqs = len(sequences)
+    seq_len = lengths.pop()
+
+    codes = np.frombuffer(
+        "".join(sequences).upper().encode("ascii", errors="replace"),
+        dtype=np.uint8,
+    )
+    lookup = np.full(256, -1, dtype=np.int16)
+    for base, index in (("A", 0), ("C", 1), ("G", 2), ("T", 3)):
+        lookup[ord(base)] = index
+    indices = lookup[codes]
+
+    flat = np.zeros((n_seqs * seq_len, 4), dtype="float32")
+    keep = indices >= 0
+    flat[np.nonzero(keep)[0], indices[keep]] = 1.0
+    return flat.reshape(n_seqs, seq_len, 4)
+
+
+def _pattern_from_modiscolite(pattern: Any, sign: str) -> Dict[str, Any]:
+    """Convert one modiscolite SeqletSet into this tool's pattern dict."""
+    pfm = np.asarray(pattern.sequence, dtype=float)
+    cwm = getattr(pattern, "contrib_scores", None)
+    cwm = None if cwm is None else np.asarray(cwm, dtype=float)
+    seqlets = list(getattr(pattern, "seqlets", []))
+
+    return {
+        "pattern_id": None,
+        "method": METHOD_TFMODISCO_LITE,
+        "sign": sign,
+        "consensus": _pfm_to_consensus(pfm),
+        "n_seqlets": len(seqlets),
+        "cwm": cwm.tolist() if cwm is not None else None,
+        "pfm": pfm.tolist(),
+        "ic": float(_compute_ic(pfm)),
+        "seqlet_positions": [
+            (int(s.example_idx), int(s.start), int(s.end)) for s in seqlets
+        ],
+    }
 
 
 def _pfm_to_consensus(pfm: np.ndarray, threshold: float = 0.5) -> str:
@@ -211,14 +324,17 @@ def _extract_patterns_fallback(
     top_n_patterns: int,
     min_seqlets: int,
     verbose: bool,
+    reason: str = "",
 ) -> Dict[str, Any]:
     """
-    Simplified pattern extraction when TFmodisco is not available.
+    Group identical 11-mers when TF-MoDISco cannot run.
 
-    This finds high-scoring regions and clusters them based on sequence similarity.
+    This takes 11-base windows whose mean importance is above the 90th percentile
+    and groups the ones whose sequence matches exactly. It is not TF-MoDISco and
+    the payload it returns says so.
     """
     if verbose:
-        print("Using simplified pattern extraction (fallback mode)")
+        print("Grouping exact 11-mers (TF-MoDISco did not run)")
 
     patterns = []
 
@@ -268,7 +384,8 @@ def _extract_patterns_fallback(
         pfm = _compute_pfm_from_seqlets([s["sequence"] for s in seqlet_list])
 
         patterns.append({
-            "pattern_id": f"pattern_{i}",
+            "pattern_id": f"kmer_cluster_{i}",
+            "method": METHOD_KMER_FALLBACK,
             "consensus": consensus,
             "n_seqlets": len(seqlet_list),
             "cwm": None,
@@ -285,8 +402,14 @@ def _extract_patterns_fallback(
         "n_sequences": len(sequences),
         "n_seqlets_found": len(seqlets),
         "min_seqlets": min_seqlets,
-        "note": "Simplified fallback extraction. Install gReLU for full TFmodisco.",
-        "summary": f"Discovered {len(patterns)} patterns from {len(seqlets)} seqlets",
+        "method": METHOD_KMER_FALLBACK,
+        "fallback_used": True,
+        "fallback_reason": reason,
+        "note": FALLBACK_NOTE,
+        "summary": (
+            f"Grouped {len(patterns)} exact 11-mer clusters from {len(seqlets)} "
+            f"high-importance windows; TF-MoDISco did not run"
+        ),
     }
 
 
@@ -431,10 +554,12 @@ TFMODISCO_TOOL_SCHEMAS = [
     {
         "name": "tfmodisco_discover",
         "description": (
-            "De novo motif discovery using TFmodisco. Analyzes importance scores "
-            "(from ISM or gradients) to find recurring sequence patterns. Can discover "
-            "both known TF binding sites and novel regulatory motifs. Requires importance "
-            "scores from model interpretation."
+            "De novo motif discovery. Runs TF-MoDISco through the modiscolite "
+            "package on the importance scores you supply (from ISM or gradients) "
+            "to find recurring sequence patterns. If modiscolite is missing, the "
+            "tool instead groups identical 11-mers from high-importance windows "
+            "and returns fallback_used=true with method='exact_11mer_clusters'. "
+            "Read the method field before you cite a pattern as a TF-MoDISco motif."
         ),
         "input_schema": {
             "type": "object",

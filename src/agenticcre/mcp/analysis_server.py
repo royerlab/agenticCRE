@@ -213,9 +213,12 @@ async def summarize_motif_hits_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 @tool(
     "tfmodisco_discover",
     enrich_description(
-        "De novo motif discovery using TFmodisco. Analyzes importance scores "
-        "to find recurring sequence patterns. Can discover both known TF "
-        "binding sites and novel regulatory motifs",
+        "De novo motif discovery. Runs TF-MoDISco through the modiscolite "
+        "package on the importance scores you supply. If modiscolite is "
+        "missing, the tool instead groups identical 11-mers from "
+        "high-importance windows and returns fallback_used=true with "
+        "method='exact_11mer_clusters'. Read the method field before you "
+        "cite a pattern as a TF-MoDISco motif",
         "tfmodisco_discover",
         prerequisites="Requires ISM or gradient importance scores",
     ),
