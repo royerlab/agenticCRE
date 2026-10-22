@@ -229,19 +229,24 @@ class MetaAgentCompat:
             # Legacy export
             self._client.export_results(result, output_dir, formats)
 
-    def predict(self, sequence: str, cargo_seq: str = "") -> Dict[str, Any]:
+    def predict(
+        self, sequence: str, cargo_seq: Optional[str] = None
+    ) -> Dict[str, Any]:
         """
         Predict activity for a sequence.
 
         Args:
             sequence: DNA sequence
-            cargo_seq: Optional cargo sequence
+            cargo_seq: Cargo sequence. Omit it for the default realistic
+                      reporter scaffold; "" asks for the legacy bare element.
+                      Defaulting this to "" forwarded a cargo nobody asked for
+                      and dropped the minimal promoter (issue #458).
 
         Returns:
             Prediction results
         """
         if self.use_sdk == "new":
-            return self._client.predict(sequence, cargo_seq)
+            return self._client.predict(sequence, cargo_seq=cargo_seq)
         else:
             # Legacy doesn't have this method directly
             warnings.warn(
