@@ -731,7 +731,11 @@ async def census_de_genes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
         "Check the `error` / `zero_reason` / `gtf_status` fields before using "
         "the result: an empty `peaks` list always carries a `zero_reason`, and "
         "error='gtf_unresolved' means the reference GTF is broken rather than "
-        "that the gene has no peaks. Use this for celltype-restricted "
+        "that the gene has no peaks. error='tss_ambiguous' means a symbol you "
+        "passed names more than one GTF gene record, so no TSS was chosen for "
+        "it: read `genes_ambiguous` for the competing gene_ids and loci, pick "
+        "one, and treat that symbol's side/strand/tss_position as missing. Use "
+        "this for celltype-restricted "
         "distal-enhancer candidate selection; do NOT "
         "interpret motif/TF mechanism here (that's the comp-biologist).",
         "peaks_from_de_genes",

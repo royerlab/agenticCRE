@@ -30,6 +30,24 @@ carries three machine-readable fields:
 ``gtf_status`` reports the GTF separately, so a caller can tell "this gene has
 no peaks" from "your reference GTF is broken".
 
+``gene_name`` is not a key (2026-10-22)
+---------------------------------------
+A GTF gene symbol can be carried by more than one ``gene`` record, so the
+lookup refuses to choose. Measured in this session on the GRCz11
+``genes.gtf.gz``: 32,057 ``gene`` features carry 31,249 distinct ``gene_name``
+values, and 545 of those names sit on more than one record, covering 1,276
+records. ``csmd3a`` is one of them, at ``ENSDARG00000077905`` on chr16 and
+``ENSDARG00000077920`` on chr19.
+
+``_lookup_tss`` used to return on the first matching record, so every
+``csmd3a`` peak was oriented against the chr16 locus whatever chromosome it sat
+on. A symbol on two records now resolves to no TSS at all: its peaks come back
+with ``side="unknown"``, ``strand=None`` and ``tss_position=None``, the symbol
+is listed in ``genes_ambiguous`` with the competing ``gene_id`` values and
+loci, and the run reports ``error="tss_ambiguous"`` with
+``gtf_status="gene_name_ambiguous"`` and ``reference_ok=False``. Pick a locus
+by ``gene_id`` upstream of this tool and query that.
+
 ``no_peaks_returned`` means one thing only (2026-09-17)
 -------------------------------------------------------
 ``error="no_peaks_returned"`` now means the query genuinely has no qualifying
@@ -48,6 +66,7 @@ from __future__ import annotations
 import gzip
 import importlib
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -105,6 +124,10 @@ _GTF_BROKEN_STATUSES = ("not_configured", "not_found", "no_genes_resolved")
 # the orientation-dependent fields (side, strand, tss_position) carry nothing.
 _TSS_UNUSABLE_STATUS = "tss_unusable"
 
+# gtf_status for a readable GTF in which a queried symbol names more than one
+# gene record. The file is fine; the symbol does not identify a locus.
+_AMBIGUOUS_STATUS = "gene_name_ambiguous"
+
 # A GTF record orients a TSS only on these two strands. '.' and '?' are legal
 # in GTF column 7 and give no 5'/3' direction, so `side` cannot be computed.
 _ORIENTED_STRANDS = ("+", "-")
@@ -116,17 +139,28 @@ _ZERO_REASON_ERROR: Dict[str, str] = {
     "cache_not_found": "cache_not_found",
     "gtf_unresolved": "gtf_unresolved",
     "tss_unresolved": "tss_unresolved",
+    "tss_ambiguous": "tss_ambiguous",
 }
 
 # error codes that mean "the reference or the configuration is broken", not
 # "no such peaks". `reference_ok` in the return is `error not in` this tuple.
-_REFERENCE_ERRORS = ("cache_not_found", "gtf_unresolved", "tss_unresolved")
+_REFERENCE_ERRORS = (
+    "cache_not_found", "gtf_unresolved", "tss_unresolved", "tss_ambiguous",
+)
 
 
 # Memo key is (gene, gtf_path): keying on the gene alone returned a stale TSS
 # after a caller switched gtf_path inside one process, which made a broken-GTF
 # run look resolvable.
 _TSS_CACHE: Dict[Tuple[str, str], Tuple[str, int, str]] = {}
+
+# Every `gene` record a symbol names, memoized on the same key. A symbol with
+# no record maps to an empty list, which is also memoized, so an absent gene
+# costs one scan rather than one per call.
+_LOCI_CACHE: Dict[Tuple[str, str], List[Dict[str, Any]]] = {}
+
+_GENE_NAME_RE = re.compile(r'gene_name "([^"]+)"')
+_GENE_ID_RE = re.compile(r'gene_id "([^"]+)"')
 
 
 def _load_marker_utility():
@@ -187,8 +221,71 @@ def _resolve_gtf_path() -> Optional[str]:
     return _DEFAULT_GTF
 
 
+def _lookup_gene_loci(
+    genes: List[str], gtf_path: str = _DEFAULT_GTF
+) -> Dict[str, List[Dict[str, Any]]]:
+    """Return every ``gene`` record each symbol names, keyed by symbol.
+
+    One pass over the GTF serves the whole list, so a query costs one scan
+    however many genes it carries. The scan reads to the end of the file: a
+    symbol is only known to be unique once no second record can appear. Each
+    record is ``{"gene_id", "chrom", "start", "end", "strand",
+    "tss_position"}``, with ``tss_position`` the gene start on the ``+`` strand
+    and the gene end otherwise. Records are sorted by ``(chrom, start,
+    gene_id)`` so a caller reports them in a fixed order. Results are memoized
+    per ``(gene, gtf_path)``.
+
+    An unreadable file yields an empty list for every symbol; the caller tells
+    that apart from an absent gene through ``gtf_status``.
+    """
+    wanted = {_norm_gene(g) for g in genes if _norm_gene(g)}
+    if not gtf_path:
+        return {g: [] for g in wanted}
+    missing = {g for g in wanted if (g, gtf_path) not in _LOCI_CACHE}
+    if missing:
+        found: Dict[str, List[Dict[str, Any]]] = {g: [] for g in missing}
+        try:
+            opener = gzip.open if gtf_path.endswith(".gz") else open
+            with opener(gtf_path, "rt") as fh:  # type: ignore[arg-type]
+                for line in fh:
+                    if line.startswith("#"):
+                        continue
+                    fields = line.rstrip("\n").split("\t")
+                    if len(fields) < 9 or fields[2] != "gene":
+                        continue
+                    name_match = _GENE_NAME_RE.search(fields[8])
+                    if name_match is None or name_match.group(1) not in missing:
+                        continue
+                    id_match = _GENE_ID_RE.search(fields[8])
+                    start = int(fields[3])
+                    end = int(fields[4])
+                    strand = fields[6]
+                    found[name_match.group(1)].append({
+                        "gene_id": id_match.group(1) if id_match else "",
+                        "chrom": fields[0],
+                        "start": start,
+                        "end": end,
+                        "strand": strand,
+                        "tss_position": start if strand == "+" else end,
+                    })
+        except (OSError, EOFError):
+            # Missing, unreadable or truncated GTF. Nothing is memoized, so a
+            # later call against a repaired file still reads it.
+            return {g: _LOCI_CACHE.get((g, gtf_path), []) for g in wanted}
+        for gene, records in found.items():
+            records.sort(key=lambda r: (r["chrom"], r["start"], r["gene_id"]))
+            _LOCI_CACHE[(gene, gtf_path)] = records
+    return {g: _LOCI_CACHE[(g, gtf_path)] for g in wanted}
+
+
 def _lookup_tss(gene: str, gtf_path: str = _DEFAULT_GTF) -> Optional[Tuple[str, int, str]]:
     """Return ``(chrom, tss_position, strand)`` for ``gene`` or ``None``.
+
+    ``None`` means the symbol names no gene record, or it names more than one.
+    A symbol on two records cannot orient a peak: this function used to return
+    the record that appeared first in the file, which oriented every ``csmd3a``
+    peak against the chr16 locus whether or not it sat there. Call
+    ``_lookup_gene_loci`` to tell the two ``None`` cases apart.
 
     On ``+`` strand, ``tss_position`` is the gene start; on ``-`` strand it is
     the gene end. The result is memoized per process.
@@ -198,31 +295,12 @@ def _lookup_tss(gene: str, gtf_path: str = _DEFAULT_GTF) -> Optional[Tuple[str, 
     key = (gene, gtf_path)
     if key in _TSS_CACHE:
         return _TSS_CACHE[key]
-
-    needle = f'gene_name "{gene}"'
-    try:
-        opener = gzip.open if gtf_path.endswith(".gz") else open
-        with opener(gtf_path, "rt") as fh:  # type: ignore[arg-type]
-            for line in fh:
-                if line.startswith("#"):
-                    continue
-                fields = line.rstrip("\n").split("\t")
-                if len(fields) < 9 or fields[2] != "gene":
-                    continue
-                if needle not in fields[8]:
-                    continue
-                chrom = fields[0]
-                start = int(fields[3])
-                end = int(fields[4])
-                strand = fields[6]
-                tss = start if strand == "+" else end
-                _TSS_CACHE[key] = (chrom, tss, strand)
-                return _TSS_CACHE[key]
-    except (OSError, EOFError):
-        # Missing, unreadable or truncated GTF. The caller distinguishes this
-        # from "gene absent" through gtf_status.
+    records = _lookup_gene_loci([gene], gtf_path=gtf_path).get(gene, [])
+    if len(records) != 1:
         return None
-    return None
+    only = records[0]
+    _TSS_CACHE[key] = (only["chrom"], only["tss_position"], only["strand"])
+    return _TSS_CACHE[key]
 
 
 def _compute_side(
@@ -255,9 +333,10 @@ def _gtf_status(
     n_genes: int,
     n_resolved: int,
     n_strandless: int = 0,
+    n_ambiguous: int = 0,
 ) -> str:
     """Classify the GTF: ``ok`` / ``not_configured`` / ``not_found`` /
-    ``no_genes_resolved`` / ``tss_unusable``.
+    ``no_genes_resolved`` / ``tss_unusable`` / ``gene_name_ambiguous``.
 
     ``no_genes_resolved`` is the stub-file signature: the path exists but not
     one query gene has any record in it. One real example is the 80-byte
@@ -271,15 +350,28 @@ def _gtf_status(
     ``tss_unusable`` means the file is readable and the record was found, but
     its strand is neither ``+`` nor ``-``, so no ``side`` can be computed.
     ``n_resolved`` counts only genes with an oriented TSS.
+
+    ``gene_name_ambiguous`` means a queried symbol names more than one gene
+    record, so no record can be chosen. The file is not at fault, which is why
+    this is not one of ``_GTF_BROKEN_STATUSES``: the caller repairs it by
+    naming a ``gene_id``, not by replacing the GTF. ``no_genes_resolved`` is
+    held back when an ambiguous symbol is present, because it would send a
+    reader to look for a stub file that is not there.
+
+    ``tss_unusable`` takes precedence over ``gene_name_ambiguous`` when a query
+    carries both. Either way both ``genes_without_strand`` and
+    ``genes_ambiguous`` name their own genes.
     """
     if not gtf_path:
         return "not_configured"
     if not os.path.exists(gtf_path):
         return "not_found"
-    if n_genes > 0 and n_resolved == 0 and n_strandless == 0:
+    if n_genes > 0 and n_resolved == 0 and n_strandless == 0 and n_ambiguous == 0:
         return "no_genes_resolved"
     if n_strandless > 0:
         return _TSS_UNUSABLE_STATUS
+    if n_ambiguous > 0:
+        return _AMBIGUOUS_STATUS
     return "ok"
 
 
@@ -298,7 +390,11 @@ def _zero_reason(
         return "no_rows_for_genes"
     if n_dropped_side_unknown >= n_total:
         # Every row died because its side could not be computed.
-        return "gtf_unresolved" if gtf_status in _GTF_BROKEN_STATUSES else "tss_unresolved"
+        if gtf_status in _GTF_BROKEN_STATUSES:
+            return "gtf_unresolved"
+        if gtf_status == _AMBIGUOUS_STATUS:
+            return "tss_ambiguous"
+        return "tss_unresolved"
     active = [k for k, v in drops.items() if v > 0]
     if len(active) == 1:
         return _DROP_REASON[active[0]]
@@ -353,7 +449,15 @@ def peaks_from_de_genes(
         "notes": str, "n_total": int, "n_returned": int,
         "filter_summary": {...}, "side_summary": {...},
         "peak_type_summary": {...}, "genes_without_tss": [...],
-        "genes_without_strand": [...], "cache_path": str, "gtf_path": str}``.
+        "genes_without_strand": [...], "genes_ambiguous": [...],
+        "cache_path": str, "gtf_path": str}``.
+
+        ``genes_ambiguous`` holds one entry per symbol that names more than one
+        GTF gene record: ``{"gene": str, "gene_ids": [...], "loci": [{...}]}``,
+        each locus carrying ``gene_id``, ``chrom``, ``start``, ``end``,
+        ``strand`` and ``tss_position``. Such a symbol gets no TSS, so its
+        peaks report ``side="unknown"`` with ``strand`` and ``tss_position``
+        ``None``. Choose one ``gene_id`` upstream and query that locus.
 
         Gate on ``error`` or ``reference_ok`` rather than on the prose in
         ``notes``. ``error`` separates a broken reference from an empty query,
@@ -367,16 +471,20 @@ def peaks_from_de_genes(
         ``"gtf_unresolved"``  the GTF file is missing, unset, or resolves nothing
         ``"tss_unresolved"``  the GTF is readable but a queried gene's record
                               has no usable strand, so no ``side`` exists
+        ``"tss_ambiguous"``   a queried symbol names more than one gene record,
+                              so no locus was chosen for it
         ``"no_peaks_returned"`` the query genuinely has no qualifying peak
         ===================== ===================================================
 
-        ``reference_ok`` is ``False`` for the first four and ``True`` only when
+        ``reference_ok`` is ``False`` for the first five and ``True`` only when
         ``error`` is ``None`` or ``"no_peaks_returned"``. So
         ``no_peaks_returned`` with ``zero_reason="dropped_by_min_z"`` is a real
         biological answer, while ``tss_unresolved`` is a reference to repair.
         When ``error`` is ``"tss_unresolved"``, ``gtf_status`` reads
         ``"tss_unusable"`` and the gene appears in both ``genes_without_tss``
-        and ``genes_without_strand``.
+        and ``genes_without_strand``. When it is ``"tss_ambiguous"``,
+        ``gtf_status`` reads ``"gene_name_ambiguous"`` and the gene appears in
+        ``genes_without_tss`` and ``genes_ambiguous``.
     """
     if organism != "zebrafish":
         raise NotImplementedError(
@@ -425,6 +533,7 @@ def peaks_from_de_genes(
             "peak_type_summary": {},
             "genes_without_tss": [],
             "genes_without_strand": [],
+            "genes_ambiguous": [],
             "cache_path": cache_path,
             "gtf_path": gtf_path,
         }
@@ -459,6 +568,7 @@ def peaks_from_de_genes(
             "peak_type_summary": {},
             "genes_without_tss": [],
             "genes_without_strand": [],
+            "genes_ambiguous": [],
             "cache_path": cache_path,
             "gtf_path": gtf_path,
         }
@@ -472,22 +582,39 @@ def peaks_from_de_genes(
     query_genes = sorted(
         g for g in {_norm_gene(x) for x in df["query_gene"].dropna()} if g
     )
+    loci_table = _lookup_gene_loci(query_genes, gtf_path=gtf_path)
+    # Four outcomes per gene, not two: no record at all, more than one record,
+    # a record whose strand gives no orientation, or a usable TSS. A symbol on
+    # two records used to take the first one, which oriented its peaks against
+    # a locus they may not sit at while gtf_status still read "ok".
+    ambiguous_tss = sorted(g for g in query_genes if len(loci_table.get(g, [])) > 1)
     tss_table: Dict[str, Optional[Tuple[str, int, str]]] = {
-        g: _lookup_tss(g, gtf_path=gtf_path) for g in query_genes
+        g: (None if g in ambiguous_tss else _lookup_tss(g, gtf_path=gtf_path))
+        for g in query_genes
     }
-    # Three outcomes per gene, not two: no record at all, a record whose strand
-    # gives no orientation, or a usable TSS. The middle one used to be counted
-    # as resolved, which is how a broken reference reported gtf_status="ok".
-    absent_tss = sorted(g for g, v in tss_table.items() if v is None)
+    absent_tss = sorted(
+        g for g, v in tss_table.items() if v is None and g not in ambiguous_tss
+    )
     strandless_tss = sorted(
         g for g, v in tss_table.items()
         if v is not None and v[2] not in _ORIENTED_STRANDS
     )
-    missing_tss = sorted(set(absent_tss) | set(strandless_tss))
+    missing_tss = sorted(
+        set(absent_tss) | set(strandless_tss) | set(ambiguous_tss)
+    )
     n_resolved = len(query_genes) - len(missing_tss)
     gtf_status = _gtf_status(
-        gtf_path, len(query_genes), n_resolved, len(strandless_tss)
+        gtf_path, len(query_genes), n_resolved,
+        len(strandless_tss), len(ambiguous_tss),
     )
+    genes_ambiguous = [
+        {
+            "gene": g,
+            "gene_ids": [rec["gene_id"] for rec in loci_table[g]],
+            "loci": [dict(rec) for rec in loci_table[g]],
+        }
+        for g in ambiguous_tss
+    ]
 
     # Compute side per row, then sort by celltype match + max_z
     rows: List[Dict[str, Any]] = []
@@ -588,6 +715,20 @@ def peaks_from_de_genes(
             f"{missing_tss[:5]}{'...' if len(missing_tss) > 5 else ''}; "
             f"their peaks report side='unknown' (gtf_status={gtf_status})."
         )
+    if genes_ambiguous:
+        competing = "; ".join(
+            f"{entry['gene']}: " + ", ".join(
+                f"{rec['gene_id']} at {rec['chrom']}:{rec['start']}-{rec['end']}"
+                for rec in entry["loci"]
+            )
+            for entry in genes_ambiguous[:5]
+        )
+        notes_parts.append(
+            f"{len(genes_ambiguous)} gene symbol(s) name more than one GTF gene "
+            f"record, so no TSS was chosen for them ({competing}"
+            f"{'; ...' if len(genes_ambiguous) > 5 else ''}). Their peaks report "
+            "side='unknown'; query by gene_id to pick a locus."
+        )
     if strandless_tss:
         notes_parts.append(
             f"{len(strandless_tss)} gene(s) have a GTF record with no usable "
@@ -622,6 +763,10 @@ def peaks_from_de_genes(
         # Same reasoning, one gene at a time: rows came back but their side is
         # uninformative, so the run must not report as clean.
         error = "tss_unresolved"
+    elif gtf_status == _AMBIGUOUS_STATUS and error is None:
+        # Rows came back for a symbol that names two loci. Pre-fix this read
+        # error=None with gtf_status="ok", so the arbitrary choice was invisible.
+        error = "tss_ambiguous"
 
     return {
         "peaks": rows,
@@ -645,6 +790,7 @@ def peaks_from_de_genes(
         "peak_type_summary": type_counts,
         "genes_without_tss": missing_tss,
         "genes_without_strand": strandless_tss,
+        "genes_ambiguous": genes_ambiguous,
         "cache_path": cache_path,
         "gtf_path": gtf_path,
     }

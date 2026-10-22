@@ -90,7 +90,33 @@ def _patch_utility(monkeypatch, df):
 
 
 def _patch_tss(monkeypatch, tss):
-    monkeypatch.setattr(ppl, "_lookup_tss", lambda gene, gtf_path=None: tss)
+    """Stub the GTF scan so these tests never read the shared reference file.
+
+    The seam is ``_lookup_gene_loci``, the one function that reads the GTF.
+    ``_lookup_tss`` derives from it, so patching the scan covers both and keeps
+    the single-record case honest: one locus per symbol, or none at all.
+    """
+    def fake_loci(genes, gtf_path=None):
+        if tss is None:
+            return {gene: [] for gene in genes}
+        chrom, position, strand = tss
+        return {
+            gene: [{
+                "gene_id": f"ENS-{gene}",
+                "chrom": chrom,
+                "start": position,
+                "end": position,
+                "strand": strand,
+                "tss_position": position,
+            }]
+            for gene in genes
+        }
+
+    monkeypatch.setattr(ppl, "_lookup_gene_loci", fake_loci)
+    # Both memos key on (gene, gtf_path), and every test here queries "g1"
+    # against the same resolved path, so a stale entry would leak across tests.
+    monkeypatch.setattr(ppl, "_TSS_CACHE", {})
+    monkeypatch.setattr(ppl, "_LOCI_CACHE", {})
 
 
 def test_organism_not_zebrafish_raises():
