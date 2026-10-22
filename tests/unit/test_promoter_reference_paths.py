@@ -232,7 +232,7 @@ def test_extraction_always_states_the_assembly_it_used() -> None:
     human = _get_genome_paths("human")
     if human.get("fasta"):
         res = extract_genomic_sequences(
-            [{"chrom": "chr19", "start": 55627143, "end": 55627343}], species="human"
+            [{"chrom": "chr19", "start": 55115775, "end": 55115975}], species="human"
         )
         assert res["assembly"] == human["assembly"]
 
@@ -266,7 +266,7 @@ def test_mouse_default_differs_from_ncbi_and_that_is_guarded() -> None:
     human = _get_genome_paths("human")
     if human.get("fasta"):
         res = extract_genomic_sequences(
-            [{"chrom": "chr19", "start": 55627143, "end": 55627343}], species="human"
+            [{"chrom": "chr19", "start": 55115775, "end": 55115975}], species="human"
         )
         assert res["n_found"] == 1
         assert res["assembly"] == human["assembly"]

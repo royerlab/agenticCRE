@@ -88,11 +88,33 @@ insertion_sites:
   # a 200bp designed element.
   AAVS1_human:
     chromosome: "19"
-    position: 55627143
+    position: 55115775
     species: "human"
     assembly: "hg38"
     description: "AAVS1 safe harbor (PPP1R12C intron 1) — canonical human knock-in site"
-    source: "DeKelver et al. 2010 Genome Res (hg38 coordinate)"
+    source: >-
+      GRCh38 position, sequence-anchored to the GRCh37 point 19:55,627,143 of
+      DeKelver et al. 2010 Genome Res. The paper predates GRCh38 and gives a
+      GRCh37 coordinate; this entry converts it rather than citing it directly.
+      Derived by locating a unique 401 bp window centred on the GRCh37 point
+      within GRCh38 chr19 (single exact hit at 55,115,574, so the centre is
+      55,115,775), not by assuming a constant inter-build offset — offsets vary
+      along a chromosome wherever an assembly gained or lost bases.
+      Independently confirmed by the AAVS1-T2 sgRNA protospacer
+      GGGGCCACTAGGGACAGGAT, which has a single GRCh38 chr19 hit at 55,115,752 on
+      the minus strand, 23 bp from this coordinate. Lands in intron 1 of
+      PPP1R12C: MANE Select ENST00000263433.8 has exon 1 at
+      55,117,223-55,117,637 and exon 2 at 55,112,665-55,112,795 (minus strand),
+      so intron 1 spans 55,112,796-55,117,222.
+
+      WAS 55627143 until 2026-10 — the GRCh37 value shipped under an hg38 label.
+      On GRCh38 that point sits 511,368 bp away in a zinc-finger cluster with no
+      gene overlapping it, so build_borzoi_context centred its 524 kb window at
+      chr19:55,364,999-55,889,286 (1-based inclusive), which holds 45 GENCODE
+      v47 genes, 8 of them ZNFs, and no PPP1R12C. The corrected window holds 51
+      genes, no ZNFs, and PPP1R12C. Every human
+      Borzoi prediction taken at the default insertion site before this fix
+      scored that cluster and reported it as AAVS1.
   Rosa26_mouse:
     chromosome: "6"
     position: 113076028
