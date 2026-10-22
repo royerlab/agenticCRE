@@ -74,6 +74,10 @@ def _feature_to_row(feature: Any, window: GeneWindow) -> dict[str, Any] | None:
         "end": genomic_end,
         "biotype": biotype,
         "evidence": evidence,
+        # The build these coordinates are on, carried per row. RefSeq Functional
+        # Elements exist only on the current build (GRCm39 for mouse), while the
+        # SCREEN client returns mm10, so the merged frame holds two builds.
+        "assembly": window.assembly,
     }
 
 

@@ -402,21 +402,81 @@ def mammalian_known_cres(
     )
     from agenticcre.annotations.gene_coords import ASSEMBLY_BY_SPECIES
 
-    assembly = ASSEMBLY_BY_SPECIES.get(org, "unknown")
+    # The builds actually present, read off the rows. Mouse returns two: ENCODE
+    # SCREEN serves mm10 only, RefSeq Functional Elements only GRCm39. Stamping
+    # ASSEMBLY_BY_SPECIES on the payload labelled every SCREEN row GRCm39 and
+    # told the caller to pull its sequence from the GRCm39 FASTA, ~72 kb off.
+    assemblies = sorted(
+        {
+            value.strip()
+            for value in (df["assembly"].tolist() if "assembly" in df.columns else [])
+            if isinstance(value, str) and value.strip()
+        }
+    )
+    if not assemblies:
+        # Nothing to label -- no rows, or a caller-supplied frame without the
+        # column. Name the build the lookups default to rather than invent one.
+        assemblies = [ASSEMBLY_BY_SPECIES.get(org, "unknown")]
+    # None, not a build name, when the rows span builds: one string here is what
+    # a caller passes to extract_genomic_sequences, and there is no right one.
+    assembly = assemblies[0] if len(assemblies) == 1 else None
+
+    if assembly is None:
+        assembly_note = (
+            "Coordinates span MORE THAN ONE build: "
+            + ", ".join(assemblies)
+            + ". There is no single build for this result, so `assembly` is "
+            "null. Read `assembly` on EACH record and pass that record's own "
+            "build to extract_genomic_sequences. ENCODE SCREEN serves mouse on "
+            "mm10 only; NCBI RefSeq Functional Elements exist only on GRCm39. "
+            "The two builds place the Tnnt2 TSS 72,382 bp apart, so one build "
+            "for the whole set returns real DNA from the wrong locus rather "
+            "than an error. distance_to_tss and side are each measured on that "
+            "record's own build."
+        )
+    elif org == "mouse" and assembly.strip().lower() != "mm10":
+        # Mouse design space is mm10 (Borzoi's training build, the Rosa26 site,
+        # Borzoi's own track annotations). These intervals are NOT on it, so the
+        # assembly argument is mandatory here -- with two builds staged,
+        # extract_genomic_sequences refuses to guess.
+        assembly_note = (
+            f"Coordinates are {assembly} (NCBI). Mouse design space is mm10, "
+            f"but these NCBI intervals are {assembly}. You MUST pass "
+            f"assembly='{assembly}' to extract_genomic_sequences -- it selects "
+            "the matching FASTA. Omitting it raises (two mouse builds are "
+            "staged); passing 'mm10' would silently return ~25%-identical DNA "
+            "from the wrong build rather than an error."
+        )
+    elif org == "mouse":
+        assembly_note = (
+            f"Coordinates are {assembly}, which is the mouse design build. Pass "
+            f"assembly='{assembly}' to extract_genomic_sequences anyway: two "
+            "mouse builds are staged and it refuses to guess."
+        )
+    else:
+        assembly_note = (
+            f"Coordinates are {assembly} (NCBI). This matches the human design "
+            "build (GRCh38/hg38)."
+        )
+
     return {
         "gene_symbol": gene_symbol,
         "organism": org,
         "species": org,
-        # These coordinates are NCBI's, so they are on NCBI's build -- GRCm39 for
-        # mouse, GRCh38 for human. That is not negotiable from here, and for
-        # mouse it differs from the mm10 build Borzoi's flanks use.
+        # The one build these coordinates are on, or null when the rows span
+        # builds -- read `assembly` per record then. Human is GRCh38 throughout;
+        # mouse mixes mm10 (ENCODE SCREEN) with GRCm39 (RefSeq), and GRCm39 also
+        # differs from the mm10 build Borzoi's flanks use.
         #
         # It used to be omitted, and a live run inferred "mm10" from surrounding
-        # context and fed these GRCm39 intervals to an mm10 FASTA. The same
+        # context and fed GRCm39 intervals to an mm10 FASTA. The same
         # coordinates on the two builds are ~25% identical -- chance -- so the
         # model was scored on the wrong region with nothing flagging it. Never
-        # make a caller deduce the build.
+        # make a caller deduce the build, and never name one build for rows that
+        # are on two.
         "assembly": assembly,
+        # Every build present, so a null `assembly` still says what to expect.
+        "assemblies": assemblies,
         # Position relative to the TSS is COMPUTED, per element, strand-aware --
         # never left for the caller to infer. A live run described elements as
         # "proximal, overlapping the TSS region" when they were 84-96 kb upstream,
@@ -432,23 +492,7 @@ def mammalian_known_cres(
             "get_tss_coordinates returns -- 13 kb apart for Tnnt2 on the same "
             "build. Do not mix the two in one calculation."
         ),
-        "assembly_note": (
-            f"Coordinates are {assembly} (NCBI). "
-            + (
-                # Mouse default is mm10 (Borzoi's training build, the Rosa26
-                # site, Borzoi's own track annotations). These NCBI intervals are
-                # NOT on it, so the assembly argument is mandatory here -- with
-                # two builds staged, extract_genomic_sequences refuses to guess.
-                "Mouse design space is mm10, but these NCBI intervals are "
-                "GRCm39. You MUST pass assembly='GRCm39' to "
-                "extract_genomic_sequences -- it selects the matching FASTA. "
-                "Omitting it raises (two mouse builds are staged); passing "
-                "'mm10' would silently return ~25%-identical DNA from the wrong "
-                "build rather than an error."
-                if org == "mouse"
-                else "This matches the human design build (GRCh38/hg38)."
-            )
-        ),
+        "assembly_note": assembly_note,
         "sources": list(sources or ("encode_screen", "ncbi_rfe")),
         "window_kb": int(window_kb),
         "count": int(len(df)),
