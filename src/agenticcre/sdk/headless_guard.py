@@ -81,8 +81,15 @@ def headless_completion(tool_calls: list[dict]) -> dict:
     Background delegation is unsupported in one-shot mode, even if a bypassed
     hook lets it start. Never infer completion from an acknowledgement, elapsed
     time, child chatter, or an unrelated scientific call.
+
+    ``failed_delegations`` names every sub-agent that returned an error, and
+    ``completed_delegations`` counts the ones that returned work. The caller
+    decides on both: a delegation that died while another came back with work
+    is the retry path, and that run stays recoverable.
     """
     unresolved = []
+    failed = []
+    completed_delegations = 0
     successful_work = 0
     for index, call in enumerate(tool_calls):
         name = call.get("tool_name", "")
@@ -96,12 +103,21 @@ def headless_completion(tool_calls: list[dict]) -> dict:
                 unresolved.append(str(call.get("tool_use_id") or f"delegation-{index}"))
             elif outcome == "success" and _has_delegation_result(call.get("tool_output")):
                 successful_work += 1
+                completed_delegations += 1
+            elif outcome == "failure":
+                # A sub-agent that returned an error produced nothing. Record
+                # which one died; dropping it here made a dead delegation
+                # indistinguishable from one that never happened.
+                role = args.get("subagent_type") if isinstance(args, dict) else None
+                failed.append(str(role or call.get("tool_use_id") or f"delegation-{index}"))
             continue
         bare_name = name.split("__")[-1]
         if bare_name not in ORCHESTRATION_ONLY and outcome == "success":
             successful_work += 1
     return {
         "unresolved_delegations": unresolved,
+        "failed_delegations": failed,
+        "completed_delegations": completed_delegations,
         "successful_work_calls": successful_work,
         "orchestration_only": bool(tool_calls) and not successful_work,
     }
