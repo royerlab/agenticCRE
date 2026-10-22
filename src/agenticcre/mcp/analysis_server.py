@@ -244,6 +244,16 @@ async def summarize_motif_hits_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
                 "description": "Minimum seqlets to support a pattern (default: 10)",
                 "default": 10,
             },
+            "min_metacluster_size": {
+                "type": "integer",
+                "description": (
+                    "Seqlets a metacluster needs before TF-MoDISco clusters it "
+                    "(default: 20). modiscolite's own default is 100, which "
+                    "returns no patterns on a few dozen designed sequences. "
+                    "Raise it for genome-scale input"
+                ),
+                "default": 20,
+            },
         },
         "required": ["sequences"],
     },
@@ -258,7 +268,10 @@ async def tfmodisco_discover_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     "interpret_tfmodisco_results",
     enrich_description(
         "Interpret TFmodisco patterns by comparing to known JASPAR motifs. "
-        "Identifies potential TF matches for discovered patterns",
+        "Identifies potential TF matches for discovered patterns. Every "
+        "interpretation carries the method field of its pattern and the "
+        "payload carries fallback_used; read them before you call any of "
+        "these a TF-MoDISco motif",
         "interpret_tfmodisco_results",
     ),
     {
