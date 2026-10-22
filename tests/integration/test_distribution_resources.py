@@ -1,5 +1,6 @@
 """Build and install real distributions without relying on a source checkout."""
 
+import ast
 import os
 from pathlib import Path
 import shutil
@@ -12,11 +13,28 @@ import pytest
 
 
 REPO = Path(__file__).resolve().parents[2]
-RUNTIME_FILES = (
-    "configs/constructs.yaml", "data/fluorescent_proteins.fa",
-    "data/utr_sequences.fa", "data/minimal_promoters.fa",
-    "data/task_to_celltype_mapping.json",
-)
+
+
+def _runtime_resources_from_setup_py():
+    """Read the resource list out of setup.py instead of restating it here.
+
+    setup.py owns the list: build_py copies exactly those paths into
+    agenticcre/_resources, and the isolated source tree below must hold every
+    one of them or the build fails. A second copy of the list in this module
+    drifted from setup.py once and broke the build it was meant to check.
+    Read it with ast, so collection needs no setuptools import.
+    """
+    tree = ast.parse((REPO / "setup.py").read_text())
+    for node in tree.body:
+        if not isinstance(node, ast.Assign):
+            continue
+        if any(isinstance(target, ast.Name) and target.id == "RUNTIME_RESOURCES"
+               for target in node.targets):
+            return tuple(ast.literal_eval(node.value))
+    raise AssertionError("setup.py no longer assigns a literal RUNTIME_RESOURCES tuple")
+
+
+RUNTIME_FILES = _runtime_resources_from_setup_py()
 
 
 def _run(args, cwd, env):
@@ -114,6 +132,19 @@ def test_wheel_copies_canonical_runtime_files_without_changes(distributions):
     with zipfile.ZipFile(wheel) as archive:
         for filename in RUNTIME_FILES:
             assert archive.read("agenticcre/_resources/" + filename) == (REPO / filename).read_bytes()
+
+
+def test_runtime_resources_come_from_setup_py_and_ship_in_the_sdist():
+    """Every path setup.py copies exists here and MANIFEST.in puts it in the sdist.
+
+    This test needs no build, so drift surfaces here instead of as a fixture
+    error in every other test of this module.
+    """
+    assert RUNTIME_FILES, "read no runtime resources from setup.py"
+    manifest = (REPO / "MANIFEST.in").read_text()
+    for filename in RUNTIME_FILES:
+        assert (REPO / filename).is_file(), f"{filename} is listed but absent"
+        assert f"include {filename}" in manifest, f"{filename} is missing from MANIFEST.in"
 
 
 def test_wheel_declares_opt_in_grelu_runtime(distributions):
