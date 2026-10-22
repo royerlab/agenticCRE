@@ -20,7 +20,7 @@
 # ## What we check:
 # 1. Python version (>= 3.10)
 # 2. Core dependencies (numpy, pandas, torch)
-# 3. Virtual Lab installation
+# 3. Agent base class
 # 4. gReLU installation
 # 5. Single-cell tools (scanpy, anndata)
 # 6. AgenticCRE package structure
@@ -69,13 +69,13 @@ except ImportError as e:
     print(f"✗ torch not found: {e}")
 
 # %% [markdown]
-# ## 3. Check Virtual Lab
+# ## 3. Check the agent base class
 
 # %%
 try:
-    from virtual_lab.agent import Agent
+    from agenticcre.agents.base_agent import Agent
 
-    print("✓ virtual-lab installed")
+    print("✓ agenticcre.agents.base_agent importable")
 
     # Test creating an agent
     test_agent = Agent(
@@ -87,10 +87,10 @@ try:
     )
     print(f"  Created test agent: {test_agent.title}")
 except ImportError as e:
-    print(f"✗ virtual-lab not found: {e}")
-    print("  Install from: /hpc/projects/data.science/yangjoon.kim/github_repos/virtual-lab")
+    print(f"✗ agenticcre.agents not found: {e}")
+    print("  Install the package: pip install -e .")
 except Exception as e:
-    print(f"✗ Error using virtual-lab: {e}")
+    print(f"✗ Error using agenticcre.agents: {e}")
 
 # %% [markdown]
 # ## 4. Check gReLU

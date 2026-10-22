@@ -128,7 +128,7 @@ agenticcre = ["data/*.yaml", "data/*.csv", "skills/*/*.md"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["agenticcre", "agenticcre.*", "virtual_lab", "virtual_lab.*"]
+include = ["agenticcre", "agenticcre.*"]
 
 
 [tool.black]

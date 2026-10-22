@@ -30,7 +30,7 @@ from agenticcre.sdk.tools import (
 
 
 def __getattr__(name):
-    """Lazy imports to avoid heavy dependency chains (virtual_lab, etc.)."""
+    """Lazy imports to avoid heavy dependency chains (LLM backends, etc.)."""
     if name == "AgenticCREAgent":
         from agenticcre.agent import AgenticCREAgent
         return AgenticCREAgent
