@@ -278,6 +278,20 @@ def _lookup_gene_loci(
     return {g: _LOCI_CACHE[(g, gtf_path)] for g in wanted}
 
 
+def _tss_of(records: List[Dict[str, Any]]) -> Optional[Tuple[str, int, str]]:
+    """``(chrom, tss_position, strand)`` for exactly one record, else ``None``.
+
+    The single rule that turns GTF records into a TSS, so every caller applies
+    it the same way. No record means the symbol is absent from the file; more
+    than one means it names two loci and cannot orient a peak. Both give
+    ``None``; a caller separates them by the length of ``records``.
+    """
+    if len(records) != 1:
+        return None
+    only = records[0]
+    return (only["chrom"], only["tss_position"], only["strand"])
+
+
 def _lookup_tss(gene: str, gtf_path: str = _DEFAULT_GTF) -> Optional[Tuple[str, int, str]]:
     """Return ``(chrom, tss_position, strand)`` for ``gene`` or ``None``.
 
@@ -295,12 +309,11 @@ def _lookup_tss(gene: str, gtf_path: str = _DEFAULT_GTF) -> Optional[Tuple[str, 
     key = (gene, gtf_path)
     if key in _TSS_CACHE:
         return _TSS_CACHE[key]
-    records = _lookup_gene_loci([gene], gtf_path=gtf_path).get(gene, [])
-    if len(records) != 1:
+    tss = _tss_of(_lookup_gene_loci([gene], gtf_path=gtf_path).get(gene, []))
+    if tss is None:
         return None
-    only = records[0]
-    _TSS_CACHE[key] = (only["chrom"], only["tss_position"], only["strand"])
-    return _TSS_CACHE[key]
+    _TSS_CACHE[key] = tss
+    return tss
 
 
 def _compute_side(
@@ -588,9 +601,16 @@ def peaks_from_de_genes(
     # two records used to take the first one, which oriented its peaks against
     # a locus they may not sit at while gtf_status still read "ok".
     ambiguous_tss = sorted(g for g in query_genes if len(loci_table.get(g, [])) > 1)
+    # Read the TSS off the records already in hand. Calling `_lookup_tss` here
+    # resolved the same symbol a second time, behind a second memo and a second
+    # `gtf_path` guard, and that guard is what broke the four side-filter tests
+    # on a CI runner: the GTF scan was stubbed but no GTF path was configured,
+    # so `_lookup_tss` returned None before it ever reached the stub and every
+    # peak came back side="unknown". One derivation also means the TSS a peak
+    # is oriented against and the ambiguity reported for its symbol can only
+    # come from the same read of the file.
     tss_table: Dict[str, Optional[Tuple[str, int, str]]] = {
-        g: (None if g in ambiguous_tss else _lookup_tss(g, gtf_path=gtf_path))
-        for g in query_genes
+        g: _tss_of(loci_table.get(g, [])) for g in query_genes
     }
     absent_tss = sorted(
         g for g, v in tss_table.items() if v is None and g not in ambiguous_tss

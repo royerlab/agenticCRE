@@ -9,9 +9,14 @@ Covers:
 4. ``side`` value validation.
 5. Missing-cache case returns a structured error dict, not an exception.
 6. ``target_celltype`` sort puts top1-matching peaks first.
+7. Both reference paths come from this file, not from the machine.
 
 These tests stub ``marker_gene_peaks.peaks_for_genes`` and the GTF
-lookup so they run offline.
+lookup so they run offline. Point 7 is what makes "offline" true: a
+stubbed scan is not enough on its own, because the tool resolves a cache
+path and a GTF path before it scans, and an unpinned path reads whatever
+the host configures. That is how these tests came to pass on a
+workstation and fail on a CI runner.
 """
 
 from __future__ import annotations
@@ -25,12 +30,22 @@ from agenticcre.sdk.tools import peaks_parts_list_tools as ppl
 
 
 @pytest.fixture(autouse=True)
-def local_cache_file(monkeypatch, tmp_path):
+def local_reference_files(monkeypatch, tmp_path):
     # The scientific utility is stubbed below, but availability uses a real
     # local file so these tests never depend on a configured lab cache.
     cache = tmp_path / "fixture.parquet"
     cache.touch()
     monkeypatch.setenv("AGENTICCRE_PEAK_CACHE", str(cache))
+    # The GTF needs the same treatment. `_patch_tss` stubs the scan, so this
+    # file is never read, but `peaks_from_de_genes` resolves a GTF path before
+    # it scans and reports `gtf_status` from whether that path exists. Leaving
+    # the path to the machine made every assertion here depend on whether the
+    # host configures `zebrafish_gtf`: these tests passed on a workstation that
+    # does and failed on a CI runner, which resolves None and reports
+    # `gtf_status="not_configured"` against a stubbed scan.
+    gtf = tmp_path / "fixture.gtf"
+    gtf.touch()
+    monkeypatch.setenv("AGENTICCRE_ZEBRAFISH_GTF", str(gtf))
 
 
 def _make_df():
@@ -117,6 +132,52 @@ def _patch_tss(monkeypatch, tss):
     # against the same resolved path, so a stale entry would leak across tests.
     monkeypatch.setattr(ppl, "_TSS_CACHE", {})
     monkeypatch.setattr(ppl, "_LOCI_CACHE", {})
+
+
+def test_reference_paths_come_from_the_fixture_not_the_host(monkeypatch, tmp_path):
+    """Pin the check that the tests above read no machine configuration.
+
+    They stub the GTF scan but still let ``peaks_from_de_genes`` resolve a GTF
+    *path*, and that path decides ``gtf_status``. Asserting the pinned path is
+    the one used means removing the pin fails here, on a workstation that
+    configures ``zebrafish_gtf``, and not only on a runner that does not.
+    """
+    _patch_utility(monkeypatch, _make_df())
+    _patch_tss(monkeypatch, ("1", 5000, "+"))
+
+    res = ppl.peaks_from_de_genes(
+        genes=["g1"], organism="zebrafish", min_z=0.0, side="upstream",
+        peak_type_keep=["intergenic", "promoter"],
+    )
+    assert res["gtf_path"] == str(tmp_path / "fixture.gtf")
+    assert res["cache_path"] == str(tmp_path / "fixture.parquet")
+    # A stubbed scan that resolves its one gene is a clean reference. Before the
+    # pin this read gtf_status="not_configured", error="gtf_unresolved" on CI.
+    assert res["gtf_status"] == "ok"
+    assert res["error"] is None
+
+
+def test_stubbed_scan_orients_peaks_with_no_gtf_configured(monkeypatch):
+    """``_lookup_gene_loci`` is the one seam, so stubbing it is enough.
+
+    ``peaks_from_de_genes`` used to re-resolve each symbol through
+    ``_lookup_tss``, which returns ``None`` for a falsy ``gtf_path`` before it
+    reaches the scan. On a machine that configures no ``zebrafish_gtf`` the
+    path resolves to ``None``, so every peak came back ``side="unknown"``
+    however the scan was stubbed. This forces that state rather than waiting
+    for a host to supply it.
+    """
+    monkeypatch.setattr(ppl, "_resolve_gtf_path", lambda: None)
+    _patch_utility(monkeypatch, _make_df())
+    _patch_tss(monkeypatch, ("1", 5000, "+"))
+
+    res = ppl.peaks_from_de_genes(
+        genes=["g1"], organism="zebrafish", min_z=0.0, side="upstream",
+        peak_type_keep=["intergenic", "promoter"],
+    )
+    assert res["gtf_path"] is None
+    assert {p["peak_id"] for p in res["peaks"]} == {"1-1000-1500", "1-3000-3500"}
+    assert {p["side"] for p in res["peaks"]} == {"upstream"}
 
 
 def test_organism_not_zebrafish_raises():
