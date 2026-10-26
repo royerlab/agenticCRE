@@ -86,3 +86,72 @@ def test_parse_regulatory_features_returns_empty_for_no_regulatory_features(tmp_
 
     assert df.empty
     assert list(df.columns) == ncbi_rfe.KNOWN_CRE_COLUMNS
+
+
+# --- The per-row build this client EMITS (issue #457) ------------------------
+#
+# RefSeq Functional Elements are annotated only on NCBI's current build, so
+# ncbi_rfe resolves its window with no assembly argument and gets GRCm39 for
+# mouse -- a different build from the mm10 rows ENCODE SCREEN returns for the
+# same gene. A hardcoded label in ``_feature_to_row`` would pass a
+# column-exists test while mislabelling every row, so this drives the real
+# client and reads the value off the frame.
+def _mouse_regulatory_genbank(tmp_path: Path) -> Path:
+    from Bio import SeqIO
+    from Bio.Seq import Seq
+    from Bio.SeqFeature import FeatureLocation, SeqFeature
+    from Bio.SeqRecord import SeqRecord
+
+    record = SeqRecord(Seq("A" * 400), id="NC_000067.7", description="Tnnt2 window")
+    record.annotations["molecule_type"] = "DNA"
+    record.features = [
+        SeqFeature(
+            FeatureLocation(100, 200),
+            type="regulatory",
+            qualifiers={"regulatory_class": ["enhancer"], "standard_name": ["RFE_TNNT2_1"]},
+        )
+    ]
+    path = tmp_path / "tnnt2.gb"
+    with path.open("w") as handle:
+        SeqIO.write(record, handle, "genbank")
+    return path
+
+
+def test_mouse_rfe_rows_are_labelled_grcm39(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Every mouse RefSeq row must carry GRCm39, NCBI's current mouse build."""
+    from agenticcre.annotations import ncbi_rfe
+    from agenticcre.annotations.gene_coords import ASSEMBLY_BY_SPECIES
+
+    asked: list[str | None] = []
+    path = _mouse_regulatory_genbank(tmp_path)
+
+    def fake_resolve(gene_symbol, species, window_kb=100, assembly=None):
+        asked.append(assembly)
+        build = assembly or ASSEMBLY_BY_SPECIES[species]
+        return GeneWindow(
+            gene_symbol=gene_symbol,
+            species=species,
+            gene_id="21956",
+            chrom="chr1",
+            tss=135_763_933,
+            start=135_663_933,
+            end=135_863_933,
+            strand="+",
+            accession="NC_000067.7",
+            assembly=build,
+        )
+
+    monkeypatch.setattr(ncbi_rfe, "resolve_gene_window", fake_resolve)
+    monkeypatch.setattr(ncbi_rfe.Entrez, "efetch", lambda **kwargs: path.open())
+
+    df = ncbi_rfe.fetch_ncbi_rfe_cres("Tnnt2", "mouse", window_kb=100)
+
+    assert asked == [None], "RefSeq client must take NCBI's current build"
+    assert list(df["assembly"]) == ["GRCm39"]
+    # The value, not just the client's own choice: SCREEN labels the same gene
+    # mm10, so the two sources must disagree here or the defect is back.
+    from agenticcre.annotations.encode_screen import SCREEN_ASSEMBLY_BY_SPECIES
+
+    assert df.loc[0, "assembly"] != SCREEN_ASSEMBLY_BY_SPECIES["mouse"]

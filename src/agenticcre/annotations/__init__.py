@@ -10,7 +10,15 @@ from __future__ import annotations
 from typing import Iterable, Sequence
 
 # What each source client (encode_screen, ncbi_rfe) produces. They index by this
-# constant, so it is their contract -- do not extend it.
+# constant, so it is their contract: a new column here must be populated by every
+# client in the same change.
+#
+# ``assembly`` is per ROW because mouse runs two builds at once. ENCODE SCREEN
+# serves mouse on mm10 only; RefSeq Functional Elements are annotated only on
+# GRCm39. Both are in DEFAULT_SOURCES, so one mouse frame holds both builds, and
+# the Tnnt2 TSS sits 72,382 bp apart between them. A single build label on the
+# merged frame put an mm10 element 10,100 bp UPSTREAM at "+62,282, downstream"
+# and told the caller to pull its sequence from GRCm39.
 KNOWN_CRE_COLUMNS = [
     "source",
     "cre_id",
@@ -19,6 +27,7 @@ KNOWN_CRE_COLUMNS = [
     "end",
     "biotype",
     "evidence",
+    "assembly",
 ]
 
 # Position relative to the gene, computed rather than left inferable. Always
@@ -59,8 +68,12 @@ def fetch_known_cres(
     """Fetch known CRE annotations near ``gene_symbol``.
 
     Returns a pandas DataFrame with columns ``source, cre_id, chrom, start,
-    end, biotype, evidence``. Source clients are imported lazily so importing
-    ``agenticcre.annotations`` does not perform network/model setup.
+    end, biotype, evidence, assembly``. Source clients are imported lazily so
+    importing ``agenticcre.annotations`` does not perform network/model setup.
+
+    ``assembly`` is the build of that row's own interval, which differs between
+    sources for mouse. The TSS relation is computed per build, so a row's
+    ``distance_to_tss`` is measured against the TSS on the row's own build.
     """
     import pandas as pd
 
@@ -111,6 +124,24 @@ def fetch_known_cres(
     return annotated[KNOWN_CRE_ANNOTATED_COLUMNS]
 
 
+def _row_builds(df) -> dict[str | None, list[int]]:
+    """Group row positions by the build named in each row's ``assembly``.
+
+    An unset build maps to ``None``, which ``resolve_gene_window`` reads as "the
+    species' current NCBI build" -- the behaviour before the column existed.
+
+    The key is case-folded, so "mm10" and "MM10" are one build and cost one TSS
+    lookup. ``resolve_gene_window`` already compares its ``assembly`` argument
+    case-insensitively, so the folded spelling resolves the same window.
+    """
+    groups: dict[str | None, list[int]] = {}
+    values = df["assembly"].tolist() if "assembly" in df.columns else [None] * len(df)
+    for pos, value in enumerate(values):
+        key = value.strip().lower() if isinstance(value, str) and value.strip() else None
+        groups.setdefault(key, []).append(pos)
+    return groups
+
+
 def _annotate_tss_relation(df, gene_symbol: str, species: str):
     """Add ``distance_to_tss`` / ``side`` / ``tss`` per element.
 
@@ -126,9 +157,17 @@ def _annotate_tss_relation(df, gene_symbol: str, species: str):
     cache, where ``distance_to_tss`` is absolute and the direction has to come
     from a separate ``side`` field.
 
-    Returns the frame unchanged if the TSS cannot be resolved -- a missing column
-    is recoverable, a fabricated one is not.
+    The TSS is resolved ONCE PER BUILD present in the frame, and each row is
+    measured against the TSS on its own build. One TSS for the whole frame was
+    wrong for mouse, where SCREEN rows are mm10 and RefSeq rows are GRCm39: the
+    Tnnt2 TSS differs by 72,382 bp between the two, which reported an mm10
+    element 10,100 bp upstream as 62,282 bp downstream.
+
+    Returns null TSS columns for the rows of any build whose TSS cannot be
+    resolved -- a missing column is recoverable, a fabricated one is not.
     """
+    import pandas as pd
+
     from agenticcre.annotations.gene_coords import resolve_gene_window
 
     def _blank(frame):
@@ -140,35 +179,41 @@ def _annotate_tss_relation(df, gene_symbol: str, species: str):
     if df.empty:
         return _blank(df)
 
-    try:
-        window = resolve_gene_window(gene_symbol, species)
-    except Exception:  # noqa: BLE001 - annotation is a bonus, never a hard failure
-        return _blank(df.copy())
-
-    tss, strand = int(window.tss), window.strand
-    midpoints = (df["start"].astype(float) + df["end"].astype(float)) / 2.0
-    # Signed on the gene's own axis: negative = upstream, positive = downstream.
-    signed = (midpoints - tss) * (-1 if strand == "-" else 1)
-
-    def _side(row_signed: float, start: float, end: float) -> str:
-        if start <= tss <= end:
-            return "overlapping_tss"
-        return "upstream" if row_signed < 0 else "downstream"
-
     df = df.copy()
-    df["tss"] = tss
+    starts = df["start"].astype(float).tolist()
+    ends = df["end"].astype(float).tolist()
+    tss_values: list[int | None] = [None] * len(df)
+    distances: list[int | None] = [None] * len(df)
+    sides: list[str | None] = [None] * len(df)
+
+    for build, positions in _row_builds(df).items():
+        try:
+            window = resolve_gene_window(gene_symbol, species, assembly=build)
+        except Exception:  # noqa: BLE001 - annotation is a bonus, never a hard failure
+            continue  # Rows of this build stay null rather than borrow another build's TSS.
+        tss, strand = int(window.tss), window.strand
+        # Signed on the gene's own axis: negative = upstream, positive = downstream.
+        orientation = -1 if strand == "-" else 1
+        for pos in positions:
+            start, end = starts[pos], ends[pos]
+            signed = ((start + end) / 2.0 - tss) * orientation
+            tss_values[pos] = tss
+            distances[pos] = round(signed)
+            if start <= tss <= end:
+                sides[pos] = "overlapping_tss"
+            else:
+                sides[pos] = "upstream" if signed < 0 else "downstream"
+
+    df["tss"] = pd.array(tss_values, dtype="Int64")
     # Which TSS this is measured from, stated. NCBI and GENCODE annotate
     # different transcript starts for the same gene on the same build -- Tnnt2 is
     # 135,763,933 (NCBI) vs 135,777,188 (GENCODE M31), 13,255 bp apart. These
     # elements are NCBI's, so NCBI's TSS is the self-consistent reference; but an
     # agent that quotes this distance beside a get_tss_coordinates TSS would have
     # arithmetic that does not close, with nothing saying why.
-    df["tss_source"] = "NCBI"
-    df["distance_to_tss"] = signed.round().astype("Int64")
-    df["side"] = [
-        _side(sv, st, en)
-        for sv, st, en in zip(signed, df["start"].astype(float), df["end"].astype(float))
-    ]
+    df["tss_source"] = ["NCBI" if value is not None else None for value in tss_values]
+    df["distance_to_tss"] = pd.array(distances, dtype="Int64")
+    df["side"] = sides
     return df
 
 

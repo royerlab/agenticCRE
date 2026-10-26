@@ -173,6 +173,10 @@ def _normalise_row(row: Mapping[str, Any], window: GeneWindow) -> dict[str, Any]
         "end": int(end),
         "biotype": str(biotype or "cCRE"),
         "evidence": None if evidence is None else str(evidence),
+        # The build these coordinates are on, carried per row. For mouse it is
+        # mm10 while the other source client returns GRCm39, so the merged frame
+        # cannot carry one build label for the set.
+        "assembly": window.assembly,
     }
 
 

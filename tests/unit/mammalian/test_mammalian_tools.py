@@ -228,6 +228,168 @@ def test_mammalian_known_cres_returns_serialisable_records(
     ]
 
 
+def test_mammalian_known_cres_does_not_stamp_one_build_on_mixed_rows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Mouse mixes mm10 (SCREEN) and GRCm39 (RefSeq), so no single build label.
+
+    The payload used to report ``assembly: GRCm39`` for every row and tell the
+    agent to pass GRCm39 to extract_genomic_sequences, which pulls wrong-locus
+    DNA for the SCREEN rows (issue #457).
+    """
+    import agenticcre.sdk.tools.mammalian_tools as mt
+
+    def fake_fetch_known_cres(**kwargs):
+        return pd.DataFrame(
+            [
+                {
+                    "source": "encode_screen",
+                    "cre_id": "EM10E0000001",
+                    "chrom": "chr1",
+                    "start": 135826165,
+                    "end": 135826265,
+                    "biotype": "dELS",
+                    "evidence": None,
+                    "assembly": "mm10",
+                },
+                {
+                    "source": "ncbi_rfe",
+                    "cre_id": "RFE_TNNT2_1",
+                    "chrom": "chr1",
+                    "start": 135758883,
+                    "end": 135758983,
+                    "biotype": "enhancer",
+                    "evidence": None,
+                    "assembly": "GRCm39",
+                },
+            ]
+        )
+
+    monkeypatch.setattr(mt, "fetch_known_cres", fake_fetch_known_cres)
+
+    result = mt.mammalian_known_cres("Tnnt2", species="mouse")
+
+    assert result["assembly"] is None
+    assert result["assemblies"] == ["GRCm39", "mm10"]
+    assert [r["assembly"] for r in result["records"]] == ["mm10", "GRCm39"]
+
+
+def test_mammalian_known_cres_still_names_the_build_when_there_is_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Human has one build, so the single-label path must keep working."""
+    import agenticcre.sdk.tools.mammalian_tools as mt
+
+    def fake_fetch_known_cres(**kwargs):
+        return pd.DataFrame(
+            [
+                {
+                    "source": "encode_screen",
+                    "cre_id": "EH38E1",
+                    "chrom": "chr3",
+                    "start": 10,
+                    "end": 20,
+                    "biotype": "PLS",
+                    "evidence": None,
+                    "assembly": "GRCh38",
+                }
+            ]
+        )
+
+    monkeypatch.setattr(mt, "fetch_known_cres", fake_fetch_known_cres)
+
+    result = mt.mammalian_known_cres("SOX2", species="human")
+
+    assert result["assembly"] == "GRCh38"
+    assert result["assemblies"] == ["GRCh38"]
+
+
+def test_mammalian_known_cres_treats_an_unstated_build_as_unknown(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A row that does not name its build is not covered by its neighbour's.
+
+    The builds were read from non-empty strings only, so an mm10 row beside a
+    row with no assembly reported ``assembly="mm10"`` and ``assemblies=["mm10"]``
+    -- one named build standing in for a row whose build nobody knows. Unknown
+    is a build the result cannot name, so it blocks the single label.
+    """
+    import agenticcre.sdk.tools.mammalian_tools as mt
+
+    def fake_fetch_known_cres(**kwargs):
+        return pd.DataFrame(
+            [
+                {
+                    "source": "encode_screen",
+                    "cre_id": "EM10E0000001",
+                    "chrom": "chr1",
+                    "start": 135826165,
+                    "end": 135826265,
+                    "biotype": "dELS",
+                    "evidence": None,
+                    "assembly": "mm10",
+                },
+                {
+                    "source": "custom",
+                    "cre_id": "USER_1",
+                    "chrom": "chr1",
+                    "start": 135700000,
+                    "end": 135700100,
+                    "biotype": "enhancer",
+                    "evidence": None,
+                    "assembly": None,
+                },
+            ]
+        )
+
+    monkeypatch.setattr(mt, "fetch_known_cres", fake_fetch_known_cres)
+
+    result = mt.mammalian_known_cres("Tnnt2", species="mouse")
+
+    assert result["assembly"] is None
+    assert result["assemblies"] == ["mm10", None]
+
+
+def test_mammalian_known_cres_counts_one_build_spelled_two_ways_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """mm10 and MM10 are one build, so the payload still names it."""
+    import agenticcre.sdk.tools.mammalian_tools as mt
+
+    def fake_fetch_known_cres(**kwargs):
+        return pd.DataFrame(
+            [
+                {
+                    "source": "encode_screen",
+                    "cre_id": "A",
+                    "chrom": "chr1",
+                    "start": 10,
+                    "end": 20,
+                    "biotype": "dELS",
+                    "evidence": None,
+                    "assembly": "mm10",
+                },
+                {
+                    "source": "encode_screen",
+                    "cre_id": "B",
+                    "chrom": "chr1",
+                    "start": 30,
+                    "end": 40,
+                    "biotype": "dELS",
+                    "evidence": None,
+                    "assembly": "MM10",
+                },
+            ]
+        )
+
+    monkeypatch.setattr(mt, "fetch_known_cres", fake_fetch_known_cres)
+
+    result = mt.mammalian_known_cres("Tnnt2", species="mouse")
+
+    assert result["assemblies"] == ["mm10"]
+    assert result["assembly"] == "mm10"
+
+
 def test_mammalian_list_celltypes_grelu_dispatch(monkeypatch: pytest.MonkeyPatch) -> None:
     import agenticcre.sdk.tools.mammalian_tools as mt
 
@@ -424,7 +586,9 @@ def test_known_cres_computes_tss_relation_strand_aware():
         orig = ann.resolve_gene_window if hasattr(ann, "resolve_gene_window") else None
         import agenticcre.annotations.gene_coords as gc
         saved = gc.resolve_gene_window
-        gc.resolve_gene_window = lambda g, s, _w=_window(strand): _w
+        # **kwargs because the annotator now asks for a specific build
+        # (assembly=) -- mouse frames hold mm10 and GRCm39 rows at once.
+        gc.resolve_gene_window = lambda g, s, _w=_window(strand), **kw: _w
         try:
             out = _annotate_tss_relation(df.copy(), "X", "mouse")
         finally:

@@ -164,3 +164,87 @@ def test_screen_payload_follows_the_window_not_a_hardcoded_species_map():
     )
     # A GRCm39 window must NOT silently claim mm10.
     assert _build_payload(window)["genome"] == "grcm39"
+
+
+# --- The per-row build each client EMITS (issue #457) ------------------------
+#
+# Pinning the column's existence, or a hand-built frame, is not enough: a
+# hardcoded ``"assembly": "GRCm39"`` inside ``_normalise_row`` would label every
+# mm10 SCREEN row GRCm39 -- the original defect one layer down -- and leave the
+# rest of the suite green. These tests drive the real client, so the row's label
+# has to come from the window the client actually resolved.
+def _mouse_window_echoing_the_request(asked: list[str | None]):
+    """A resolver stub that answers on the build it was ASKED for.
+
+    Mirrors ``resolve_gene_window``: an explicit ``assembly`` wins, and no
+    assembly means NCBI's current build for that species. Tnnt2's mm10 TSS,
+    NCBI's own coordinate.
+    """
+    from agenticcre.annotations.gene_coords import ASSEMBLY_BY_SPECIES
+
+    def fake_resolve(gene_symbol, species, window_kb=100, assembly=None):
+        asked.append(assembly)
+        build = assembly or ASSEMBLY_BY_SPECIES[species]
+        tss = 135_836_315 if build.strip().lower() in {"mm10", "grcm38"} else 135_763_933
+        return GeneWindow(
+            gene_symbol=gene_symbol,
+            species=species,
+            gene_id="21956",
+            chrom="chr1",
+            tss=tss,
+            start=tss - window_kb * 1000,
+            end=tss + window_kb * 1000,
+            strand="+",
+            accession="NC_000067.6" if build == "mm10" else "NC_000067.7",
+            assembly=build,
+        )
+
+    return fake_resolve
+
+
+def test_mouse_screen_rows_are_labelled_mm10(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every mouse SCREEN row must carry mm10, the build SCREEN serves.
+
+    encode_screen.py resolves the mouse window on mm10
+    (``SCREEN_ASSEMBLY_BY_SPECIES``), so a row that says anything else is
+    mislabelled and sends the caller to the wrong FASTA.
+    """
+    from agenticcre.annotations import encode_screen
+
+    asked: list[str | None] = []
+    row = {
+        "accession": "EM10E0000001",
+        "chrom": "chr1",
+        "start": 135_826_165,
+        "end": 135_826_265,
+        "group": "dELS",
+        "h3k27ac": "strong",
+    }
+
+    monkeypatch.setattr(
+        encode_screen, "resolve_gene_window", _mouse_window_echoing_the_request(asked)
+    )
+    monkeypatch.setattr(
+        "requests.post", lambda url, json, timeout: FakeResponse([row])  # noqa: A002
+    )
+
+    df = encode_screen.fetch_encode_screen_cres("Tnnt2", "mouse", use_cache=False)
+
+    assert asked == ["mm10"], "SCREEN client must ask for the build SCREEN serves"
+    assert list(df["assembly"]) == ["mm10"]
+
+
+def test_human_screen_rows_are_labelled_grch38(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Human has one build, and the row must still name it rather than nothing."""
+    from agenticcre.annotations import encode_screen
+
+    row = {"accession": "EH38E1234567", "chrom": "chr3", "start": 181_711_000, "end": 181_711_200}
+
+    monkeypatch.setattr(encode_screen, "resolve_gene_window", lambda *a, **k: _window())
+    monkeypatch.setattr(
+        "requests.post", lambda url, json, timeout: FakeResponse([row])  # noqa: A002
+    )
+
+    df = encode_screen.fetch_encode_screen_cres("SOX2", "human", use_cache=False)
+
+    assert list(df["assembly"]) == ["GRCh38"]

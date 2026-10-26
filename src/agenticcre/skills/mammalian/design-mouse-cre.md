@@ -58,6 +58,13 @@ mammalian_known_cres(
 Use annotations as context/reference only. They do not replace model prediction
 or off-target checks.
 
+One mouse result holds TWO builds: ENCODE SCREEN serves mouse on mm10 only, and
+NCBI RefSeq Functional Elements exist only on GRCm39. Each record names its own
+build in `assembly`, `assemblies` lists the builds present, and the top-level
+`assembly` is null when the records span builds. Pass the build named on the
+record to ``extract_genomic_sequences``. One build for the whole set reads real
+DNA from the wrong locus instead of raising.
+
 ## Step 4 — Predict or optimize with Borzoi
 
 ```python
@@ -82,7 +89,8 @@ sequence.
 For every mouse design report:
 
 - organism: mouse
-- assembly: mm10 / GRCm39 as applicable
+- assembly: named next to every coordinate, and per record for known-CRE
+  rows (mm10 for ENCODE SCREEN, GRCm39 for NCBI RefSeq)
 - default insertion site: ``Rosa26_mouse``
 - model: Borzoi
 - target/off-target labels
