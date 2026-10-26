@@ -411,8 +411,10 @@ def _verify_design(session_dir: Path) -> Dict[str, Any]:
     """Adversarial review of a design session.
 
     Returns:
-        ``{verdict, rationale, checks, blocking_issues, recommendations}``
-        where verdict is one of ACCEPT / REVISE / MAJOR_REVISION.
+        ``{verdict, rationale, checks, blocking_issues, warnings,
+        recommendations, failed_tool_calls}`` where verdict is one of
+        ACCEPT / REVISE / MAJOR_REVISION and ``failed_tool_calls`` counts the
+        observation-log records whose ``success`` field is False.
     """
     obs = _load_observation_log(session_dir)
     qc = _load_qc_report(session_dir)
@@ -527,6 +529,58 @@ def _verify_design(session_dir: Path) -> Dict[str, Any]:
         "passed": has_trajectory or not design_calls,
         "detail": f"{len(artifacts['trajectories'])} trajectory file(s)",
     })
+    # ``has_fasta`` was computed here and never read, so a session that wrote
+    # no sequence at all could still be accepted. A verdict of ACCEPT with no
+    # sequence artifact gives downstream review nothing to review.
+    if not has_fasta:
+        warnings_.append(
+            "No FASTA artifact is present. The session produced no sequence "
+            "file for downstream review."
+        )
+        recommendations.append(
+            "Write the final candidate sequence to a FASTA in the session "
+            "directory before accepting the run."
+        )
+    checks.append({
+        "name": "sequence_artifact_present",
+        "passed": has_fasta,
+        "detail": f"{len(artifacts['fastas'])} FASTA file(s)",
+    })
+
+    # Check 7: tool calls actually succeeded.
+    # Checks 1-6 read structure only: which tools were invoked, whether
+    # reasoning was captured, which files are on disk. None of them read the
+    # ``success`` field that hooks.rebuild_observation_log_from_tool_calls and
+    # sdk.subagent_transcript write on every record. A run whose calls all
+    # errored -- CUDA OOM, for instance -- therefore passed every check and
+    # returned ACCEPT on a stale QC report and a leftover trajectory.
+    # ``success`` is True / False / None, where None means pending, so compare
+    # against False rather than testing truthiness.
+    failed = [r for r in obs if r.get("success") is False]
+    live_design_calls = [r for r in design_calls if r.get("success") is not False]
+    if design_calls and not live_design_calls:
+        blocking.append(
+            f"All {len(design_calls)} optimization call(s) failed "
+            f"({len(failed)} of {len(obs)} tool call(s) failed overall). "
+            "The run produced no successful design step."
+        )
+        recommendations.append(
+            "Read the failed calls in ``observation_log.jsonl`` and re-run the "
+            "optimization; any QC report on disk predates this session."
+        )
+    elif failed:
+        warnings_.append(
+            f"{len(failed)} of {len(obs)} tool call(s) failed. Check that the "
+            "reported design rests on the calls that succeeded."
+        )
+    checks.append({
+        "name": "design_tool_succeeded",
+        "passed": bool(live_design_calls) or not design_calls,
+        "detail": (
+            f"{len(live_design_calls)} of {len(design_calls)} optimization "
+            f"call(s) succeeded; {len(failed)} of {len(obs)} tool call(s) failed"
+        ),
+    })
 
     # Decide verdict
     if blocking:
@@ -537,7 +591,7 @@ def _verify_design(session_dir: Path) -> Dict[str, Any]:
         verdict = "ACCEPT"
 
     rationale_parts = [
-        f"Reviewed {len(obs)} tool call(s), QC: "
+        f"Reviewed {len(obs)} tool call(s) ({len(failed)} failed), QC: "
         f"{(qc or {}).get('overall_status', 'absent')}, "
         f"{len(checks)} check(s) run.",
     ]
@@ -557,6 +611,7 @@ def _verify_design(session_dir: Path) -> Dict[str, Any]:
         "blocking_issues": blocking,
         "warnings": warnings_,
         "recommendations": recommendations,
+        "failed_tool_calls": len(failed),
         "session_dir": str(session_dir),
     }
 
