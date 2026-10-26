@@ -26,6 +26,28 @@ agenticcre fetch-data --dry-run --artifact daniodecima_checkpoint
 agenticcre fetch-data --check   --artifact daniodecima_checkpoint
 ```
 
+On a stock install, the `--check` command exits 1 and prints a red `FAIL`:
+
+```text
+skipped daniodecima_checkpoint: no checksum recorded
+
+verified 0 of 1 artifacts: 0 failed, 1 skipped (no checksum recorded)
+FAIL: nothing was verified. None of the selected artifacts has a checksum recorded.
+```
+
+The command works as designed. The manifest records no digest for this artifact yet
+(`checksum: TBD`), so `--check` has nothing to compare the cached file with. A check
+that verifies nothing exits 1. The command never reports an unverifiable file as
+verified. The output is the same before and after the download, because the command
+skips an artifact with no digest before it looks for the file.
+
+At download time, `fetch-data` compares the file with the MD5 that the Zenodo record
+publishes. It prints `md5 ok (zenodo-published)` on a match. It prints `UNVERIFIED`
+when no digest is available. `--check` does not repeat that comparison. To check the
+file again, run `md5sum` on it and compare the result with the digests in
+[Which checkpoint is this](#which-checkpoint-is-this). `--check` exits 0 for this
+artifact only after the manifest records its digest and the cached file matches it.
+
 The license is the Genentech Non-Commercial Software License v1.0. Commercial
 use is prohibited.
 
@@ -100,6 +122,11 @@ record's `checksum` is `TBD`, the Zenodo backend verifies against the MD5 the
 REST API reports instead, so verification is never skipped quietly. A download
 that cannot be verified at all prints `UNVERIFIED`; one that fails verification
 raises and the bad file is deleted.
+
+`fetch-data --check` reads only the digest in the manifest. It does not use the MD5
+that the Zenodo REST API reports. While `checksum` is `TBD`, it skips the artifact.
+It then exits 1 if you named the artifact, if the file is in the cache, or if the run
+verified nothing. [Get the checkpoint](#get-the-checkpoint) shows the output.
 
 ## Which checkpoint is this
 
