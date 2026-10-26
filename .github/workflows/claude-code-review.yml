@@ -1,8 +1,25 @@
 name: Claude Code Review
 
+# Manual only. This job authenticates by exchanging an OIDC token for a GitHub
+# App token, and the Claude Code GitHub App is not installed on this repository
+# (https://github.com/apps/claude). Every automatic run therefore failed:
+#
+#   App token exchange failed: 401 Unauthorized - Claude Code is not installed
+#   on this repository.
+#
+# It ran on every pull request and failed 30 times out of 30, mailing a failure
+# notice each time about code that was fine. `main` has no branch protection, so
+# it never gated a merge either. A check that cannot pass teaches readers to
+# ignore red checks, and on a public repository it would do that to every
+# outside contributor, who cannot install the app.
+#
+# To bring it back: install the app, then restore the pull_request trigger
+# below. Until then it can still be started by hand from the Actions tab.
 on:
-  pull_request:
-    types: [opened, synchronize, ready_for_review, reopened]
+  workflow_dispatch:
+  # Restore once the Claude Code GitHub App is installed on this repository:
+  # pull_request:
+  #   types: [opened, synchronize, ready_for_review, reopened]
     # Optional: Only run on specific file changes
     # paths:
     #   - "src/**/*.ts"
@@ -17,7 +34,13 @@ jobs:
     # contribution and fails on every one of them. A check that is red for a
     # reason the contributor cannot act on teaches everyone to ignore red
     # checks. Run it only for branches pushed to this repository.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # A manual dispatch carries no pull_request context, so the fork gate has to
+    # admit it explicitly or the job can never run at all. The gate still applies
+    # when the pull_request trigger is restored: a fork's pull request gets neither
+    # repository secrets nor id-token: write, so it cannot authenticate.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.pull_request.head.repo.full_name == github.repository
 
     runs-on: ubuntu-latest
     permissions:
