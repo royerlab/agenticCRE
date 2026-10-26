@@ -19,7 +19,7 @@ FUNCTION_PARAMETERS = {
     "jaspar_scan": "sequence database pval_threshold top_n",
     "get_jaspar_motif_info": "motif_id",
     "summarize_motif_hits": "motifs",
-    "tfmodisco_discover": "sequences ism_scores top_n_patterns min_seqlets",
+    "tfmodisco_discover": "sequences ism_scores top_n_patterns min_seqlets min_metacluster_size",
     "interpret_tfmodisco_results": "patterns compare_to_jaspar",
     "validate_motifs": "motifs target_celltype species",
     "get_known_markers": "target_celltype species",
