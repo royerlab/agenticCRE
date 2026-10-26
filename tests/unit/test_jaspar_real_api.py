@@ -1222,3 +1222,215 @@ class TestReverseStrandAmbiguousBaseMapping:
                 f"the unambiguous core [100, 300)"
             )
             assert m["matched_seq"] == sequence[m["start"]:m["end"]]
+
+
+class TestTopNKeepsTheMostSignificantHits:
+    """``top_n`` must keep the most significant hits, not the first ones.
+
+    ``scan_sequences`` concatenates its output per matrix, so the frame
+    arrives in the JASPAR database's own matrix order. Truncating that
+    order to ``top_n`` kept an arbitrary subset, and ``n_motifs``,
+    ``unique_tfs`` and ``tf_summary`` all described that subset. The
+    parameter is documented as a maximum, the result key is named
+    ``n_hits_before_top_n``, and two of the three in-repo callers pass
+    ``top_n=10000`` to avoid the truncation entirely.
+    """
+
+    #: Hits in database order. The p-value order is row 1 (1e-7), row 3
+    #: (2e-6), rows 0 and 4 (5e-5, tied), row 5 (8e-5), row 2 (9e-5), so
+    #: taking rows off the top of the frame keeps a different set.
+    _P_IN_DB_ORDER = (5e-5, 1e-7, 9e-5, 2e-6, 5e-5, 8e-5)
+
+    #: 12 bp, so the 4**-L clamp floor is 4**-12 = 5.96e-8. Every p-value
+    #: above sits over that floor and reaches the ranking unclamped.
+    _MATCHED = "ACGTACGTACGT"
+
+    #: 200 bp. Row i covers [20 i, 20 i + 12). The N at index 24 sits under
+    #: row 1, the strongest hit, so the scan drops that hit as soon as it
+    #: reads it. No other row covers index 24.
+    _SEQ_WITH_N = "ACGT" * 6 + "NCGT" + "ACGT" * 43
+
+    def _hits(self, order):
+        """The six fixture hits, as a scan frame in row order `order`."""
+        pd = pytest.importorskip("pandas")
+        return pd.DataFrame([
+            {
+                "motif": f"MA000{i}.1_TF{i}",
+                "sequence": 0,
+                "seq_idx": 0,
+                "start": i * 20,
+                "end": i * 20 + len(self._MATCHED),
+                "strand": "+",
+                "fimo_score": 20.0,
+                "fimo_p-value": self._P_IN_DB_ORDER[i],
+                "matched_seq": self._MATCHED,
+            }
+            for i in order
+        ])
+
+    def _scan(self, monkeypatch, order, top_n, hits=None, sequence=None):
+        import agenticcre.sdk.tools.jaspar_tools as jt_mod
+
+        frame = self._hits(order) if hits is None else hits
+        monkeypatch.setattr(
+            jt_mod, "_load_jaspar_motifs", lambda db: {"MA0000.1_TF0": None}
+        )
+        monkeypatch.setattr(
+            "grelu.interpret.motifs.scan_sequences", lambda **kw: frame
+        )
+        return jt.jaspar_scan(sequence or "ACGT" * 50, top_n=top_n)
+
+    def test_truncation_keeps_the_lowest_p_values(self, monkeypatch):
+        result = self._scan(monkeypatch, list(range(6)), top_n=3)
+
+        assert [m["motif_id"] for m in result["motifs"]] == [
+            "MA0001.1", "MA0003.1", "MA0000.1"
+        ]
+        assert [m["pvalue"] for m in result["motifs"]] == [
+            pytest.approx(1e-7), pytest.approx(2e-6), pytest.approx(5e-5)
+        ]
+
+        returned = {m["motif_id"] for m in result["motifs"]}
+        # MA0002.1 is the weakest hit in the frame (p = 9e-5) and sits
+        # third in database order; MA0003.1 is the second strongest
+        # (p = 2e-6) and sits fourth.
+        assert "MA0002.1" not in returned
+        assert "MA0003.1" in returned
+
+    def test_result_is_stable_under_reordering_of_the_input_rows(
+        self, monkeypatch
+    ):
+        """The same hits in a different row order must give the same
+        answer, including which of the two hits tied at 5e-5 fills the
+        last slot."""
+        orders = [
+            list(range(6)),
+            list(reversed(range(6))),
+            [4, 0, 5, 2, 1, 3],
+        ]
+        results = [
+            [
+                (m["motif_id"], m["pvalue"], m["start"])
+                for m in self._scan(monkeypatch, order, top_n=3)["motifs"]
+            ]
+            for order in orders
+        ]
+
+        assert results[0] == results[1] == results[2]
+        assert [r[0] for r in results[0]] == [
+            "MA0001.1", "MA0003.1", "MA0000.1"
+        ]
+
+    def test_n_hits_before_top_n_still_reports_every_hit(self, monkeypatch):
+        result = self._scan(monkeypatch, list(range(6)), top_n=3)
+        assert result["n_motifs"] == 3
+        assert result["n_hits_before_top_n"] == 6
+
+    def test_no_hit_is_lost_when_top_n_exceeds_the_hit_count(
+        self, monkeypatch
+    ):
+        result = self._scan(monkeypatch, list(range(6)), top_n=100)
+
+        ids = [m["motif_id"] for m in result["motifs"]]
+        assert ids == [
+            "MA0001.1", "MA0003.1", "MA0000.1",
+            "MA0004.1", "MA0005.1", "MA0002.1",
+        ]
+        assert result["unique_tfs"] == 6
+
+        pvals = [m["pvalue"] for m in result["motifs"]]
+        assert pvals == sorted(pvals)
+
+    def test_rank_uses_the_reported_p_value_not_the_raw_one(
+        self, monkeypatch
+    ):
+        """A FIMO zero is clamped to 4**-L before it is reported. For a
+        5 bp match that is 4**-5 = 9.77e-4, which is weaker than the
+        12 bp hit at 1e-6, so the clamped hit must not rank first."""
+        pd = pytest.importorskip("pandas")
+        frame = pd.DataFrame([
+            {
+                "motif": "MA0100.1_SHORT", "sequence": 0, "seq_idx": 0,
+                "start": 0, "end": 5, "strand": "+", "fimo_score": 20.0,
+                "fimo_p-value": 0.0, "matched_seq": "ACGTA",
+            },
+            {
+                "motif": "MA0200.1_LONG", "sequence": 0, "seq_idx": 0,
+                "start": 20, "end": 32, "strand": "+", "fimo_score": 18.0,
+                "fimo_p-value": 1e-6, "matched_seq": self._MATCHED,
+            },
+        ])
+
+        result = self._scan(monkeypatch, None, top_n=1, hits=frame)
+
+        assert [m["motif_id"] for m in result["motifs"]] == ["MA0200.1"]
+        assert result["motifs"][0]["pvalue"] == pytest.approx(1e-6)
+
+    def test_a_count_above_n_motifs_does_not_show_that_top_n_cut(
+        self, monkeypatch
+    ):
+        """``n_hits_before_top_n`` is the length of the hit frame. A hit over
+        an N stays in that count and never reaches ``motifs``, so the count
+        exceeds ``n_motifs`` here although ``top_n`` is above the hit count
+        and every reportable hit came back."""
+        result = self._scan(
+            monkeypatch, list(range(6)), top_n=100, sequence=self._SEQ_WITH_N
+        )
+
+        assert {m["motif_id"] for m in result["motifs"]} == {
+            "MA0000.1", "MA0002.1", "MA0003.1", "MA0004.1", "MA0005.1"
+        }
+        assert result["n_hits_before_top_n"] == 6
+        assert result["n_motifs"] == 5
+        assert result["n_hits_dropped_ambiguous_base"] == 1
+        assert result["n_hits_before_top_n"] > result["n_motifs"]
+
+    @pytest.mark.parametrize(
+        "top_n, returned, n_unread",
+        [
+            pytest.param(
+                100,
+                ["MA0003.1", "MA0000.1", "MA0004.1", "MA0005.1", "MA0002.1"],
+                0,
+                id="cap_above_the_hit_count",
+            ),
+            pytest.param(
+                5,
+                ["MA0003.1", "MA0000.1", "MA0004.1", "MA0005.1", "MA0002.1"],
+                0,
+                id="cap_equal_to_the_reportable_hits",
+            ),
+            pytest.param(
+                3,
+                ["MA0003.1", "MA0000.1", "MA0004.1"],
+                2,
+                id="cap_stops_the_scan_early",
+            ),
+        ],
+    )
+    def test_n_hits_before_top_n_splits_into_returned_dropped_and_unread(
+        self, monkeypatch, top_n, returned, n_unread
+    ):
+        """The docstring gives this identity, and a reader needs it to tell
+        whether the cap stopped the scan:
+
+            n_hits_before_top_n = n_motifs
+                                  + n_hits_dropped_ambiguous_base
+                                  + hits the cap left unread
+
+        Row 1 is the strongest hit and sits over an N, so it is dropped
+        first. The two weakest hits, rows 5 and 2, stay unread when the
+        cap is 3."""
+        result = self._scan(
+            monkeypatch, list(range(6)), top_n=top_n, sequence=self._SEQ_WITH_N
+        )
+
+        assert [m["motif_id"] for m in result["motifs"]] == returned
+        assert result["n_hits_before_top_n"] == 6
+        assert result["n_hits_dropped_ambiguous_base"] == 1
+        unread = (
+            result["n_hits_before_top_n"]
+            - result["n_motifs"]
+            - result["n_hits_dropped_ambiguous_base"]
+        )
+        assert unread == n_unread
