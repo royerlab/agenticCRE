@@ -1,8 +1,8 @@
 {
   "id": "SI-01",
-  "title": "Objective choice controls predicted specificity",
+  "title": "Penalising background trades target activity for specificity; the log ratio goes furthest",
   "status": "REAL_DATA",
-  "claim": "In the surviving matched-seed MHB sweep, log-gap \u03b5=0.1 trades lower target activity for lower off-target leakage and lower seed variation than simple gap or target-only optimisation.",
+  "claim": "Across 20 matched random start sequences per setting, each step up in pressure on background lowers predicted off-target activity and costs target activity. Median mean off-target activity B falls 5.25 / 2.05 / 0.44 / 0.22 and median target activity T falls 5.76 / 4.30 / 1.67 / 0.79 across target-only / simple gap / log-gap eps=0.1 / log-gap eps=0.01, with the same 20 start sequences in every arm. The ordering holds WITHIN start sequence: B is lower at each of the three steps in 20/20, 20/20 and 19/20 starts with no ties, and T likewise. The count of off-target heads above half of that run's own T (medians 24 / 7 / 4.5 / 4.5) is lower in 19 starts with 1 tied, then 20/20, then 7 lower with 6 tied and 7 higher. A plain difference DOES suppress background; the log ratio suppresses it further. The two log-ratio settings are NOT separable on head count. Under log-gap eps=0.1 the residual predicted activity is concentrated in neural heads: telencephalon (median 0.87 of target), neural tube (0.68), spinal cord neural tube (0.58), trigeminal placode (0.56) and floor plate (0.51) are the five of 24 that stay above half of target, and all five are central nervous system or neurogenic placode derivatives.",
   "sources": [
     "analysis/seed-exploration/data/pareto-sweep-mhb/sweep_predictions_percelltype.csv",
     "scripts/visualization/publication/plot_si1_figure.py",
@@ -12,68 +12,143 @@
     "_archive/scripts-2026-05/seed_exploration/08_submit_pareto_sweep.sh",
     "_archive/scripts-2026-05/seed_exploration/09_analyze_pareto_sweep.py",
     "_archive/scripts-2026-05/seed_exploration/14_pareto_diagnosis.py",
-    "auto_design/benchmark/ism_adalead_mhb/pareto80_sequences.json"
+    "auto_design/benchmark/ism_adalead_mhb/pareto80_sequences.json",
+    "agenticCRE data/decima_all_tasks.csv (frozen as data/decima_16hpf_heads.txt)",
+    "agenticCRE docs/limitations.md sections 4, 6 and 10",
+    "agenticCRE-ci-green data/decima_all_tasks.csv (read at build time, 304 rows)"
   ],
   "limitations": [
-    "Legacy chr4:29,480,218 + inline EBFP scaffold; absolute values are not comparable to current pIGLET reporter designs.",
-    "One target (midbrain-hindbrain boundary), one timepoint (16 hpf), one Zebrahub DanioDecima oracle; all values are model predictions, not wet-lab measurements.",
+    "Legacy chr4:29,480,218 + inline EBFP scaffold; absolute activity runs about an order of magnitude above the current pIGLET14a reporter (agenticCRE docs/limitations.md section 4). That factor is cited from the project record and is NOT re-derived here. Observed T spans 0.33 to 7.22.",
+    "One target (midbrain-hindbrain boundary), one timepoint (16 hpf), one DanioDecima oracle; every value is a model prediction, not a wet-lab measurement.",
+    "Activity is log1p-normalised pseudobulk output: not fluorescence, not a fold change, with no calibration to any assay. The panel c ratio is a ratio of two log1p values.",
+    "Panel a draws ANALYTIC contours, not data. Its only data mark is each setting's (median T, median B), which is two separate marginal medians and need not be an observed run. The eps=0.1 and eps=0.01 fans share exactly one ray, S = 0, where both contours are B = T for any eps; elsewhere they differ by 0.09*|exp(-S)-1|, independent of T, and the widest gap inside the plotted box is 0.21 in B. The panel prints that number and the consequence is shown in panel b instead.",
+    "Panel b's bottom row thresholds each run against its OWN target activity, which falls to the right, so that row is a harder test for the log-ratio settings than for target-only. It is a relative measure and is NOT the same quantity as the absolute off-target activity in the top row.",
     "Three objective modes at four settings, not the historical nine-objective comparison.",
-    "Final round 100 is used; Pareto master tables may instead use each run\u2019s best-scoring round.",
-    "Seeds measure variation across random initialisations, not independent biological replicates or assay uncertainty.",
-    "Panel f is deliberately selected: five final-round designs per setting ranked by their own objective.",
-    "The pooled log-gap/leakage association is descriptive and shares underlying predictions; it is not independent validation.",
-    "Original raw trajectories are untracked in a sibling worktree; the frozen committed final-prediction table is sufficient to reproduce this draft."
+    "Final round 100 is used; Pareto master tables may instead use each run's best-scoring round, which would move every number. This caveat is in caption.md rather than on the page: it concerns OTHER tables, not anything unverified in this figure.",
+    "The 20 seeds set the START SEQUENCE. The optimizer takes no seed and ISM is deterministic (docs/limitations.md section 6), so the spread measures sensitivity to the starting point, not run-to-run noise and not biological replication.",
+    "Runs that collapsed to 24/24 leaking heads: 0/20 for log-gap eps=0.1, 1/20 for simple gap, 1/20 for log-gap eps=0.01. With n=20 that difference is not resolvable, and the caption says so.",
+    "A spread statistic alone does not rank these objectives: target-only has the LOWEST sd of log-gap (0.035 against 0.090 for the default) because it reliably achieves nothing. The coefficient of variation printed by earlier versions has been removed.",
+    "Optimisation and evaluation share one oracle, so every value is that oracle's own output; the comparison is descriptive, not independent validation.",
+    "Original raw trajectories are untracked in a sibling worktree; the frozen committed final-prediction table reproduces every number shown.",
+    "Panel c's statistic is the median ACROSS the 20 starts of a WITHIN-RUN ratio (head prediction / target prediction), not a median numerator over a target value. Both terms are log1p output, so it is not a fold change. The text under the panel states both facts.",
+    "Panel c draws THREE of the four settings. log-gap eps=0.01 is not drawn because its median ratio differs from log-gap eps=0.1 by at most 0.0786 (floor plate) and by 0.0157 typically, which is under half a marker width; drawing it asserted a separation the data does not carry. Both numbers are derived at build time and the panel prints the bound. The four-colour key is unchanged in panels a and b.",
+    "Panel c's 'neural heads' title is DERIVED, not asserted: the heads clearing the half-of-target line under the default setting are read off the table on every build and the title says 'neural heads' only while all of them are in a frozen set of central nervous system and neurogenic placode heads. Otherwise it falls back to a count. What is asserted is that the filter matches neither 0 nor 24 heads.",
+    "Two of the 80 runs are drawn in neutral tones (CIE L* 13.5 and 49.6) rather than a setting colour. That is the one place in this figure where a neutral encodes data; both runs are named on the page and the tonal separation is asserted on every build.",
+    "Calling panel c's five above-the-line heads 'neural' is an EDITORIAL reading of their labels, not a measurement: trigeminal placode is a neurogenic placode rather than central nervous system. The figure names this in its TO VERIFY block, item 3, because the panel's title rests on it. What the build derives is the list of heads; what it does not derive is the word."
   ],
   "panels": [
     {
       "label": "a",
-      "title": "Objective definitions",
-      "evidence": "Analytic equations for three objective modes at four settings; not empirical data."
+      "title": "Background is free, costs a fixed rate, or costs a rate proportional to target activity",
+      "evidence": "Equal-score contours of each objective in T-B space on identical linear axes (T 0-7.7, B 0-7.2), each axes box 0.834 x 0.78 in so that it carries the aspect of the data box and a slope-1 contour prints at 45 degrees: vertical lines for target-only, parallel diagonals of slope 1 for simple gap, a fan of rays through (-eps, -eps) for the two log-gap settings. Each objective's equation sits INSIDE its own axes on a paper-coloured halo, which took the header stack above each box from three lines to two and returned 0.24 in of page to panel b; a build-time check asserts no equation covers its axis's median cross. A per-axis grey arrow gives that objective's direction of steepest gain, horizontal only for target-only. The contours are analytic; the one data mark per axis is (median T, median B), drawn unclipped at the top of the stack because the eps=0.01 median sits at B = 0.22 on a 7.2 unit axis and a 5 pt marker straddles the x spine. All 22 contour levels round-trip through the score function, the two fans' separation is checked against the closed form 0.09*|exp(-S)-1| at every level, and all four arrow directions are checked against the numerical gradient on every build."
     },
     {
       "label": "b",
-      "title": "Objective response curves",
-      "evidence": "Deterministic analytic curves at B=0.25, 1, 3; not simulated experimental outcomes."
+      "title": "Background falls at every step; target activity falls with it",
+      "evidence": "A slopegraph over the four settings on three rows, 2.90 x 3.21 in (16.2% of the page, asserted with a floor of 15%), one grey line per matched start sequence at a 17% grey. Row 1: mean off-target activity B, log axis, medians 5.25 / 2.05 / 0.44 / 0.22. Row 2: target activity T, same log axis, medians 5.76 / 4.30 / 1.67 / 0.79. Row 3: off-target heads above half of that run's own T, out of 24, medians 24 / 7 / 4.5 / 4.5. One rounding rule per quantity: the log rows print two decimals always, the count row prints the count. One label over each of the three steps carries lower / tied / higher out of 20, printing the full triple wherever a start ties. Median values and step counts are 8 pt in body ink; a median value sits on a paper-coloured BACKING rather than a stroked halo, because a stroke follows the glyph outline and the bottom row's 4.5 printed as '4:5' with a dark path's stubs on either side. Setting colour stays on the marks and on the x labels, which are the figure's only colour key. The two runs at 24/24 are ringed, named by seed, and drawn dark across all three rows in distinct TONES as well as distinct dashes; beside each seed name is a sample of that path's own stroke at the path's own weight, with the leader back to the ring drawn thinner so it cannot be read as a second path."
     },
     {
       "label": "c",
-      "title": "Specificity\u2013activity trade-off",
-      "evidence": "All 80 final-round predictions; Pareto front; pooled Pearson correlation."
-    },
-    {
-      "label": "d",
-      "title": "Seed variation",
-      "evidence": "20 observed final-round predictions per setting, median bars and coefficient of variation."
-    },
-    {
-      "label": "e",
-      "title": "Log-gap and leakage covary",
-      "evidence": "All 80 observed predictions; leakage derived from 24 off-target cell types."
-    },
-    {
-      "label": "f",
-      "title": "Cell-type leakage profiles",
-      "evidence": "Top five final-round designs per setting by own score; 25 cell types including MHB, normalised to each row\u2019s target prediction."
+      "title": "Residual predicted activity is concentrated in neural heads",
+      "evidence": "Median across each setting's 20 runs of the within-run ratio (head prediction / target prediction), for all 25 heads at 16 hpf, ordered by the default objective. Uses every run; no exemplar selection. The three drawn settings are named in their own colours on one line above the rows, so the panel carries its own key rather than sending a reader back to panel b's x labels. Three settings are drawn, each at a fixed vertical offset inside its row (+0.26 / 0 / -0.26) with a white-ringed marker 1.6x the previous area, so two dots at the same value read as two dots; the connector runs between the real offset endpoints, from the default's dot to target-only's. The fourth setting is named with its measured bound instead of drawn. The text under the panel names the order of the two operations and states that both terms are log1p. The target row is 1.000 for all four settings by construction and shows the offset convention with nothing else in it. The dashed reference line at 0.5 carries its value on the x axis and its meaning in the first clause of the text under the panel; a rotated label beside it was tried at both ends of the column and removed, because the 0.5 line passes through a mark or a connector in every band of rows but four."
     }
   ],
-  "regenerate": "LD_LIBRARY_PATH=<HOME>/.conda/envs/gReLu/lib <HOME>/.conda/envs/gReLu/bin/python build.py",
+  "regenerate": "/home/yang-joon.kim/.conda/envs/litemind_env/bin/python build.py",
   "source_revision": "6ceb266edf707e4be27a51208d9f4f07f1a412be",
   "source_sha256": "b4b92aaa85195033f0a29aad1f6f8dd4c6a22c2f4051d4479046fb2df0ded73d",
   "synthetic_panels": [],
   "style": {
-    "revision": "v03-candidate",
-    "updated": "2026-10-05",
-    "review_status": "awaiting user approval",
-    "profile": "../style/publication.mplstyle",
-    "upstream": "https://github.com/yangjun9095/claude-plugins/tree/main/plugins/figure-style",
-    "verification": "style_verification.json",
+    "module": "agenticCRE/analysis/manuscript-figs/harness/agstyle.py",
+    "revision": "agstyle",
+    "updated": "2026-10-25",
+    "review_status": "round 4; the independent Codex review of the first round-4 render scored 88 with no majors and five minors, and all five are addressed in the render now installed",
+    "font_used": "Avenir Light",
     "font_sizes_pt": {
-      "title": 8,
+      "panel_letter": 9,
+      "title_metadata_label_scaffold_and_annotation": 8,
       "body": 6
     },
-    "font_used": "Arial",
-    "colorbar": "rectangular; upper endpoint \u22651.0",
-    "rollout": "SI-01 only until user approval",
-    "layout": "Panel b shifted left 0.80 in; four 1.30 \u00d7 1.30 in axes, independently positioned from c\u2013e. Heatmap and colorbar shifted left 0.60 in."
-  }
+    "palette": "Okabe-Ito via agstyle.WONG; warm = no log ratio, cool = log ratio; blue is the accent and marks the default. Numerals and annotations in STRUCT['text']. Two neutral tones from STRUCT carry the two NAMED collapsed runs, declared and asserted 36 CIE L* apart. No local palette, no local type scale, no tinted area fill, no second colour scale.",
+    "page_mm": [
+      170.0,
+      217.93
+    ],
+    "legend_boxes": 0,
+    "colour_scales": 0,
+    "layout": "Header is a two-column metadata block (Runs, T/B, Units | Oracle, epsilon) with 8 pt labels and values in the body ink, then the scaffold restriction at 8 pt. Three panels. a: four 0.834 x 0.78 in contour axes, the aspect of the data box, on identical scales, each carrying its equation inside. b: three 0.95 in slopegraph rows over four shared x positions, 2.90 x 3.21 in in all, 16.2% of the page. c: 25-row dot chart 1.10 in wide, the same height as b, three settings at fixed vertical offsets, with a one-line key of the three setting names in their own colours directly above its rows. All text placed in absolute inches from the top-left.",
+    "ink_discipline": "Every qualification on the page is in the body ink. The only muted text left is panel a's chrome gloss and its four contour glosses, which are the least essential lines on the sheet; round 3 had that inverted and the reviewer's first major was that the essential qualifications were the least readable material at print size.",
+    "word_budgets": {
+      "running_prose": [
+        174,
+        200
+      ],
+      "all_visible_tokens": [
+        469,
+        470
+      ],
+      "counter_note": "The counter covers every visible text artist and every token carrying a letter or a digit, with one mathtext expression counted as one. Round 4 moved text UP in size rather than in volume, so both budgets came DOWN with the render: 191/215 and 492/500 became 174/200 and 469/470. Panel c's key was paid for by trimming three other lines, not by raising the budget. Neither may be raised to make a build pass.",
+      "caption_md": {
+        "words": 1613,
+        "tokens": 1854
+      }
+    },
+    "verification": "style_verification.json",
+    "brief": "agenticCRE/analysis/manuscript-figs/harness/briefs/si01.txt"
+  },
+  "epsilon": {
+    "optimised_at": [
+      "0.1",
+      "0.01"
+    ],
+    "evaluated_at": "no panel plots a log-gap; the header's epsilon entry states, derived at build time, that scoring all four settings at 0.1 and again at 0.01 leaves the ranking unchanged",
+    "median_log_gap_eval_0.1": {
+      "target_only": 0.0814,
+      "simple": 0.7283,
+      "log_gap_eps01": 1.1468,
+      "log_gap_eps001": 1.0181
+    },
+    "median_log_gap_eval_0.01": {
+      "target_only": 0.0822,
+      "simple": 0.7489,
+      "log_gap_eps01": 1.2698,
+      "log_gap_eps001": 1.2498
+    },
+    "ranking_stable_across_epsilon": true
+  },
+  "scaffold": {
+    "name": "legacy chr4 + inline EBFP",
+    "locus": "chr4:29,480,218",
+    "cargo": "EBFP",
+    "not_comparable_with": "pIGLET14a reporter",
+    "inflation": "about an order of magnitude, cited from agenticCRE docs/limitations.md section 4, NOT re-derived here",
+    "observed_T_range": [
+      0.33,
+      7.22
+    ]
+  },
+  "oracle": {
+    "name": "DanioDecima",
+    "atlas": "Zebrahub",
+    "heads_total": 304,
+    "timepoints": 10,
+    "span": "10hpf to 10dpf",
+    "heads_at_16hpf": 25,
+    "heads_scored": 25,
+    "off_target_heads": 24,
+    "coverage_note": "all 25 heads at 16 hpf are scored, so the off-target set is complete at this timepoint",
+    "units": "log1p-normalised pseudobulk counts",
+    "checkpoint_note": "Zebrahub: 304 heads over 10 timepoints ending 10 dpf. Not DanioCell, which is 10 stage bins ending 120 hpf = 5 dpf. Both are '10 timepoints' and they are not the same clock.",
+    "derived_at_build_time": "heads, timepoint count and latest timepoint are read from the tracked table agenticCRE-ci-green/data/decima_all_tasks.csv on every build and printed from that read; the 16 hpf head set is asserted to equal both the frozen list and the 25 cell-type columns. The build fails if the table is missing."
+  },
+  "corrections": [
+    "2.06 -> 2.05 for the median of mean off-target activity under the simple gap. The rendered page always printed the value it computed, 2.054936; the brief, this file's claim and caption.md carried 2.06. The page was right and the three documents are corrected. Flagged by the round-3 independent review."
+  ],
+  "renders_to": "manuscript-agentic-reg-seq-design/figures/SI/SI-01.{png,pdf,svg}",
+  "assertions": 61,
+  "negative_controls_run": 18,
+  "on_figure_to_verify": [
+    "The 10x scaffold offset is cited from agenticCRE docs/limitations.md section 4, not re-derived; T here spans 0.33 to 7.22.",
+    "One oracle optimises and evaluates: no independent validation, no wet-lab data.",
+    "'Neural' in panel c is our grouping of the head labels."
+  ]
 }

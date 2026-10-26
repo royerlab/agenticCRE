@@ -1,0 +1,354 @@
+SI Figure 4. Marker-anchored discovery at the midbrain-hindbrain boundary (MHB).
+
+THE SENTENCE THE WHOLE FIGURE MUST MAKE A READER BELIEVE:
+  "Marker-anchored search returns regions that OVERLAP both hand-curated fragments at
+   pax2a, with window boundaries tens of bp off them, and that overlap does not guarantee
+   predicted activity above mean background."
+
+NOTE THE VERB, WHICH CHANGED IN ROUND 6. Round 5 said "recovers the COORDINATES", and the
+round-5 review was right that the figure then said two things at once: panel a claimed
+recovery while panel b showed that neither window carries the curated fragment's
+boundaries. "Recovered" is off the page now. One verb, OVERLAP, carries the relation in
+panel a's title, its column header and its conclusion, and panel c names its two blue rows
+"pax2a window from b" rather than "recovered window". Judge the panels against overlap and
+against approximate window boundaries, not against exact coordinate recovery.
+
+Three panels, left column a over b, right column c. 170 x 134.3 mm.
+
+
+ROUND 6 CHANGED FIVE THINGS, ALL FROM THE ROUND-5 REVIEW. Read these before judging the
+panel against an earlier brief; every one is a real change to the render.
+
+  1. NOTHING STANDS BETWEEN PANEL c's SUBTITLE AND ITS PLOT. The round-5 review's one
+     major finding was that panel c wrapped its plot in a two-line title, a subtitle, a
+     three-line count block, an equation block, a model statement and a scaffold statement,
+     so the argument had to be assembled by reading. The right column now reads title,
+     subtitle, EVIDENCE, then two note blocks. The counts are not gone -- they moved BELOW
+     the plot, into the note that defines the statistic they count, where a reader meets
+     them after seeing the dots they describe. The model and scaffold statements merged
+     into one block without losing a qualification, and the footer fell from two full-width
+     lines to one.
+
+  2. EACH AXIS IS NAMED UNDER ITSELF. Round 5 hung the whole definition -- name, equation,
+     epsilon and background -- flush at the right column's left edge, which put it under
+     the row-name column well left of the axis it described, while "T, predicted MHB
+     activity" sat under its own axis. The two axes now carry matching short titles at
+     their own left edges, "log-gap" and "T, predicted MHB activity", and the equation,
+     the epsilon and the definition of B are a separate compact note below both.
+
+  3. NO STRING SAYS "RECOVERED". See the note on the verb above. Panel a's title now reads
+     "2 overlap a curated fragment", its third column is headed "curated overlap", and its
+     conclusion is one line: "2 of 4 returned regions overlap 2 of 2 curated fragments."
+     Panel c's title is "One pax2a window from b is predicted just above mean background,
+     the other below."
+
+  4. BOTH SCALE-BAR UNITS ARE 8 PT IN THE MAIN NEUTRAL. They were the figure's last two
+     6 pt strings and the review measured them as its weakest type while they are what
+     gives every bar length in a and b its magnitude. No 6 pt string is left on the page
+     except agstyle's tick labels.
+
+  5. PANEL a's TALLY IS SMALLER AND SITS CLOSER TO THE TABLE; THE FOUR BARS ARE HEAVIER.
+     The review measured the 28 pale squares at about 34 mm across, carrying one count and
+     one fate ahead of the four regions the panel argues about. The pitch and the side came
+     down about 10% (a square is 0.81 mm at 170 mm), the three rows sit closer, the gap to
+     the table closed from 0.26 to 0.22 in, and the four region bars grew from 0.52 to 0.64
+     of a line. No mark was removed and the sets of ten stay, so the count is still
+     checkable by eye. A build assert now bounds the tally's width below what round 5 had,
+     so the narrowing cannot silently come back.
+
+  On-figure words fell 287 -> 262 and the page got SHORTER again, 135.2 -> 134.3 mm. The
+  freed height went into panel b's lane separation and into the gaps that separate the
+  evidence from the notes, not into a wider margin.
+
+
+ONE ACCENT, ONE MEANING, ACROSS ALL THREE PANELS. Okabe-Ito blue marks the pax2a material
+the marker-anchored search returned: the four regions (a), the 500-bp window it ranked
+first inside each matched one (b), and those same two windows where they are scored (c). Quiet
+tints of black carry everything else. The accent is NOT used for the sign of a log-gap:
+the sign is already carried by which side of the zero rule a mark sits on and by the
+printed value, so colouring by sign would spend the accent twice.
+
+ONE STRING IDENTIFIES ONE MOLECULE IN ALL THREE PANELS. Panel a's "curated overlap" column
+reads "enh_008" / "enh_009"; panel b labels the blue bar "enh_008"; panel c names the row
+"pax2a enh_008". A reader never has to match coordinates across panels.
+
+
+PANEL a. "4 regions returned at pax2a; 2 overlap a curated fragment."
+
+FORM. Two blocks, no axis. n = 33 is small enough to draw every observation, so the top
+block is 33 squares, one per ATAC peak within 50 kb of the pax2a TSS, partitioned by fate
+in three rows: 28 pale (dropped, downstream of the TSS), 1 mid-grey (dropped, peak type
+neither intergenic nor promoter), 4 accent (returned). 28 + 1 + 4 = 33 and the build
+asserts the partition exhausts the peaks. Two further filters fired ZERO times (distance,
+min z >= 2.0) and the panel SAYS SO rather than omitting them: a filter that matched
+nothing is a result.
+
+EACH ROW'S LABEL STARTS WHERE THAT ROW'S SQUARES END -- "28 downstream", "1 other type",
+"4 returned" -- so every label touches the marks it names and the count is its first word.
+A shared label column was tried and rejected: it stranded the label for the single mid-grey
+square 33 mm to the right of it. Each run of squares is broken into sets of ten. The tally
+is about 30 mm wide in round 6, down from 34, and a build assert bounds it below the width
+it had, so the narrowing cannot come back by accident.
+
+THE LOWER BLOCK IS A FOUR-ROW TABLE with the bar as its first column. The four returned
+regions are drawn at their real widths (835, 896, 960, 1128 bp) on a shared bp scale with a
+500-bp rule beneath, and the column is headed "ATAC peak" so the bar length has a name.
+Three 8 pt label columns follow: "to TSS" (the distance), "top cell type, z", and
+"curated overlap" (the candidate id in the accent, or "none"). That third header is wider
+than its own cells, so it is CENTRED over them; left-aligning it ran it 1.9 mm off the
+column and the build's width guard caught that. The bars were not shrunk to make room,
+because they encode a measured length and the review asked for them to carry more weight.
+
+ALL FOUR BARS ARE SOLID ACCENT, because all four are pax2a material the search returned,
+which is the single meaning the accent carries. Panel b uses an open rectangle for a
+curated fragment, so carrying the curated overlap in a bar's FILL here would make one visual
+form mean two things one panel apart; a named column says which two have a counterpart.
+
+THE ONLY PROSE UNDER PANEL a IS ONE LINE CARRYING BOTH DENOMINATORS, AND NEITHER IS
+CALLED "PRECISION": "2 of 4 returned regions overlap 2 of 2 curated fragments." The frozen
+inputs establish agreement with a curated reference set. They do not establish that the
+two unmatched regions are false positives -- they may be real enhancers nobody curated --
+and "precision" asserts that they are. Round 5 wrote this as two lines beginning "2 of 2
+curated fragments recovered", which the review read as a claim of COORDINATE recovery that
+panel b immediately refutes; one sentence now states both denominators and no verb on the
+page implies exact boundaries.
+
+EACH REGION PRINTS ITS TOP-RANKED CELL TYPE AND THAT CELL TYPE'S z (header: "top cell
+type, z"; "top" already means highest z, which is what the cells print). This is not decoration.
+It is why the two unmatched regions were returned at all -- a peak that tops out on neural
+posterior (z 3.08) or neural crest (z 2.73) still passes, because the filter ranks on a
+MAXIMUM z over 31 cell types rather than on an MHB z -- and it is the evidence for the
+footer's claim that MHB is the top cell type for exactly two of the four. Round 4 argued
+that same fact in the footer as a bound ("the other 2 have MHB z at most 2.05"); the panel
+now SHOWS it and the two bounds are in the caption.
+
+
+PANEL b. "Windows land 53 and 20 bp off the curated fragments."
+
+FORM. Two lanes, one per curated fragment, on a common bp-per-inch scale with a 100-bp
+scale bar, whose unit is 8 pt in the main neutral like every other label a reader must
+read. n = 2, so every observation is drawn and there are no bars-of-two. Each lane
+carries three marks: the ATAC peak in grey, the top-ranked 500-bp window in the accent,
+the hand-curated 500-bp fragment as a dark outline. Direct labels at 8 pt, no legend box.
+Every mark is named in BOTH lanes, and the grey bar is called "ATAC peak" -- the same two
+words panel a's table heads it with.
+
+THE PANEL PRINTS THE OFFSET, NOT THE COORDINATE. Each lane prints its Jaccard (0.808,
+0.923) and its offset ("window starts 53 bp earlier", "20 bp earlier"), with a dashed guide
+dropped from each of the two 500-bp starts. The exact danRer11 starts are in the caption.
+Both fragments and both windows are exactly 500 bp, which the build asserts and the
+subtitle states, so the Jaccard is a pure function of the offset and the panel shows the
+mechanism rather than two scalars.
+
+NEITHER RETURNED WINDOW HAS THE CURATED FRAGMENT'S EXACT COORDINATES, and the panel is
+built to make that visible rather than to hide it behind an overlap score. At the lane
+scale the 53 bp offset is about 3.2 mm in print and the 20 bp offset about 1.2 mm, so the
+geometry now carries the comparison and not only its direction. There is NO horizontal
+connector between the two start guides: at 20 bp it renders as a bracket-shaped blob.
+A magnified inset was considered and rejected: it would add a second scale to a panel whose
+whole point is that one scale is shared.
+
+
+PANEL c. "One pax2a window from b is predicted just above mean background, the other
+below."
+
+THE TITLE STATES THE INTERPRETATION, ITS EVIDENTIAL STATUS AND ITS SIZE. "from b" rather
+than "recovered", because the two blue rows are identified by where they came from and
+panel b labels its blue bars with the same two strings; "predicted"
+because the title is what a reader takes away at print size and a claim's status cannot sit
+only in a note below the axes; "just above" because the margin is +0.0189 against a range
+that runs to -0.9, and a title saying "above" would let a reader carry away a separation
+the data do not contain. The right-hand scale is labelled "T, predicted MHB activity" for
+the same reason. Both values are printed beside their own points, so the title does not
+repeat them.
+
+THE RANKS ARE NOT PRINTED. The rows are sorted by log-gap, so a row's rank is its position:
+pax2a enh_009 is third from the top and pax2a enh_008 is thirteenth.
+
+FORM. Fourteen rows, sorted by log-gap, with two x-scales side by side so a reader gets
+the ratio AND the magnitude:
+  - left, the log-gap, drawn as a lollipop from a zero rule;
+  - right, the predicted MHB target activity T as a dot on a linear scale. Without it a
+    reader cannot tell a +0.0789 log-gap at T = 0.203 from +0.0189 at T = 0.141.
+Light row guides span both columns so a dot on the right reads back to its name on the
+left. All fourteen row names are 8 pt; the two windows from b take the accent.
+
+NOTHING SITS BETWEEN THE SUBTITLE AND THE PLOT. The counts and the specificity limit used
+to stand here, three lines of prose above the evidence; they are now in the note below the
+plot. Under the plot, in order: the two axis titles at their own axes, then one note giving
+the statistic, B, both counts and the specificity limit, then one note giving the oracle
+and the scaffold.
+
+ONLY TWO VALUES ARE PRINTED, AND THEY ARE THE TWO THE FIGURE ARGUES ABOUT: +0.0189 for
+pax2a enh_009 and -0.1750 for pax2a enh_008. Round 3 also printed +0.0789, +0.0280 and
++0.0187, and at 170 mm separating +0.0189 from +0.0187 is a distinction a reader of this
+figure never has to make. The count above zero is stated in words in the note BELOW the
+panel instead.
+The printed precision is CHOSEN from the data and not hardcoded: it is the fewest decimals
+at which all fourteen log-gaps print distinctly, so a printed value identifies exactly one
+row, and that is 4 here because +0.01885 and +0.01871 collide at 3.
+
+THE +0.0189 MARGIN, AND WHAT CARRIES ITS SIGN. At this scale +0.0189 is 1.22 pt from the
+zero rule, about 0.43 mm in print. That is a hint, not a sign a reader can rely on, and no
+assertion about a marker radius can make it one. The DEPENDABLE cue is the signed value
+printed beside the dot: 8 pt, in the accent, with a white halo so it survives a row guide
+or the zero rule behind it. The geometry supports that number -- the rule is drawn ABOVE
+the markers and thinned, and the build asserts it crosses the nearer marked dot past 80% of
+its radius, so a data change that shrinks the margin breaks the build instead of drawing a
+centred dot -- but the assertion is a drawing check, not a proof of separation.
+THE SCALE IS NOT EXPANDED. The margin really is that small, and a panel that magnified it
+would be asserting a separation the data do not contain.
+
+"ABOVE MEAN BACKGROUND", NEVER "SPECIFIC". The comparison is T against the MEAN of the 24
+background heads. That establishes the sign of one contrast. It is not a specificity test:
+a design above the mean could still be stronger in an individual background head. The panel
+says so in words, and the sensitivity of the count sits beside the count, each with its own
+denominator written out: "4 of 14 designs clear that mean, 3 of 14 against the 17
+non-neural heads alone." Both sit in the note BELOW the plot in round 6, with the
+definition of the statistic they count, not above it.
+
+THE EPSILON IS ON THE AXIS. The stored log-gap is ln(T + eps) - ln(B + eps) with
+eps = 0.01, NATURAL log, and the build re-derives it from T and B and asserts the match to
+1e-12. A log-gap is NOT comparable across SI items: eps is 0 in SI-X3, 0.01 here and in
+SI-06, and 0.1 in SI-01/02/03/05/X1/X2. Do not draw anything that invites that comparison.
+In round 6 the AXIS carries a short title under itself, "log-gap", matching "T, predicted
+MHB activity" under its own axis; the equation, the epsilon and the definition of B are a
+separate compact note below both. Round 5 hung the whole block flush at the column's left
+edge, which put it under the row-name column well left of the axis it described while the
+activity title sat under its own, and the review measured that inconsistency.
+
+A RAW LOG AXIS WOULD HAVE BEEN DISHONEST. Plotting T and B on a shared log axis makes the
+visual segment ln(T/B), which is eps = 0, not the reported statistic: the weakest candidate
+reads -0.142 at eps = 0.01 and -0.223 at eps = 0. The panel plots the stored statistic and
+states its eps.
+
+NOT ENCODED: candidate type (promoter against enhancer), v3 z-score, motif counts. Each was
+checked against the claim and none separates the four positives from the ten negatives, so
+each would spend a channel restating a row label.
+
+
+WHAT SELECTED THE TWO PAX2A REGIONS: AN ASSOCIATION, NOT A DOCUMENTED RULE
+
+WHAT IS IN THE DATA. Panel a returns four pax2a regions and panel c scores two of them. The
+two scored regions are exactly the two whose TOP-RANKED cell type is midbrain_hindbrain_
+boundary (z 3.78 and 2.55), which panel a prints for all four regions. For both excluded
+regions MHB is not among the three cell types the peaks cache stores, which bounds their
+MHB z at 1.69 and 2.05; those bounds are in the caption. The build asserts the separation
+as an invariant -- every excluded region's MHB z bound lies below every included region's
+MHB z -- so if the data move, the build breaks instead of the sentence retiring.
+
+WHAT IS NOT IN THE DATA. No frozen input records how the 14-design cohort was selected. The
+candidate table carries a v3_top1_celltype column and it is EMPTY for all 14 rows; the build
+asserts that emptiness, because it is the reason the uncertainty exists, and if anyone ever
+fills the column this figure's note is wrong and the build should stop. Those same two
+regions are also exactly the two with a hand-curated counterpart, so at pax2a top-cell-type
+and curated-overlap pick the same two regions and these inputs cannot say which one did.
+
+WHAT THE 12 OTHER DESIGNS DO AND DO NOT SHOW. They show that curated overlap is not
+REQUIRED for cohort membership: 12 of the 14 come from 6 anchor genes (en2b, pax5, wnt1,
+otx2b, lmx1ba, her5) for which no hand-curated fragment exists at all. They do NOT exclude a
+preference for curated matches at pax2a, which is a different claim. The cohort also
+contains one design below the z >= 2.0 threshold the pax2a search used (her5 prom_014,
+v3 z = 1.759), so the cohort was not built by panel a's filter either. That number is
+derived and printed to verification.json, never asserted to a value.
+
+HOW THE FIGURE SAYS IT, IN ONE PLACE. The footer, one line: "Cohort selection UNVERIFIED:
+at pax2a, MHB-top status and curated overlap pick the same 2 regions." The LIMITATION opens
+it, and the inseparability is the statement itself -- if two rules pick the same regions,
+these inputs cannot say which applied. Round 5 argued that out in 38 words over two
+full-width lines and the review counted it among the text the reader had to assemble; the
+bounds, the empty v3_top1_celltype column and the her5 design below the z threshold are in
+the caption and in verification.json. The UNVERIFIED flag stays, because the author asked for unverified
+material to be visible on the figure rather than only in a report, and the word alone names
+what is unchecked without instructing anyone. The scaffold's own uncertainty is NOT in that
+block: "inferred" sits with the chr4+EBFP statement under panel c, because it qualifies the
+scaffold.
+
+
+DATA, AND WHAT IS NOT VERIFIED
+
+Oracle: Zebrahub Decima, 304 heads over 10 timepoints from 10 hpf to 10 dpf. NAME ZEBRAHUB
+ON THE PANEL. The frozen files are named *_daniocell.csv / .npy and their contents are
+Zebrahub -- 304 rows keyed on zebrafish_anatomy_ontology_class_fine. Citing them by
+filename names the wrong checkpoint. DanioCell is a different atlas: 10 stage bins ending
+120 hpf = 5 dpf. Both would be described as "10 timepoints". The panel prints "Zebrahub
+Decima at 16 hpf" -- a single timepoint with the checkpoint named beside it -- and the full
+10 hpf to 10 dpf range, the DanioCell contrast and the file-name correction are in the
+caption.
+
+Heads: 1 MHB target head and 24 background heads, all at 16 hpf, re-derived from the
+304-row task table. Seven of the 24 are neural (brain, neural tube, telencephalon, spinal
+cord neural tube, optic vesicle, floor plate, neural crest).
+
+THE NEURAL HEADS DO NOT MAKE THE BACKGROUND CONSERVATIVE. An early draft asserted that they
+did. The measurement goes the other way: those 7 heads predict LOWER activity than the
+other 17 for 12 of the 14 candidates, so including them LOWERS B and RAISES the log-gap.
+Scored against the 17 non-neural heads alone, 3 of 14 clear zero instead of 4. Both counts
+are derived at build time and neither is asserted to a value, because asserting them would
+pin a conclusion rather than an invariant. The direction of the effect is in the caption;
+the panel carries the two counts with their denominators.
+
+Scaffold: legacy chr4 TSS (4:29,480,218) with EBFP cargo, NOT the pIGLET14a reporter other
+SI items use. Absolute T is not comparable across those panels and the figure must not
+invite the comparison; the panel says "T is not comparable across SI panels" rather than
+quoting a ratio, because no ratio is derivable from this item's frozen inputs. This scaffold
+is INFERRED: the saved summary records insertion_site: null, which resolves to the frozen
+wrapper's default, and no frozen input writes chr4 down. The panel prints "inferred"; the
+derivation, including the literal null, is in the caption.
+
+Not claimed anywhere: that the predictions are measurements, that 14 designs are replicates,
+that any confidence interval exists, that two pax2a fragments estimate tissue-wide recovery,
+that clearing a mean background is specificity, that T may be compared with any other SI
+panel, or that the panel-c selection rule is known.
+
+
+WHAT THE BUILD ENFORCES
+
+66 assert statements and 4 numpy allclose checks, all able to fail. The ones that carry an
+argument:
+  - the search settings the figure QUOTES are pinned to the frozen input that records them:
+    50 kb, z >= 2.0, 31 cell types, the Zebrahub-Multiome v3 cache and the kept peak types
+    all come from one free-text note, and until round 5 nothing checked them, so a change
+    to the input would have left four wrong numbers on a figure that re-derives everything
+    else;
+  - the 33-peak partition exhausts the peaks (28 + 1 + 4 = 33);
+  - top-1 cell type is MHB for exactly the regions with a curated counterpart;
+  - every excluded region's MHB z bound is below every included region's MHB z;
+  - the candidate table's v3_top1_celltype column is entirely null, which is the reason the
+    selection rule is unverifiable and the figure says so;
+  - the stored rank column reconciles with a rank recomputed from the stored log-gap
+    (two independent views of one quantity);
+  - the candidate table's v3_z_score equals the peak table's top1 z for both pax2a
+    candidates (two tables, one quantity);
+  - the Jaccard recomputed from the saved intervals matches the stored value to 6e-4;
+  - the log-gap re-derived from T and B matches the stored column to 1e-12;
+  - panel b's lane width is the widest mark drawn in it, bounded to a plausible peak size,
+    so the lane can never again be sized by hand past its own data;
+  - panel b's HEIGHT is derived from its own lane geometry rather than typed, and the
+    scale bar's row is asserted to be the row that height reserved for it;
+  - panel a's tally is bounded below the width it had in round 5, so the narrowing the
+    round-5 review asked for cannot silently come back;
+  - the zero rule crosses the nearer marked dot past 80% of its radius -- a drawing check,
+    not a claim of perceptual separation;
+  - both printed log-gaps still resolve from zero at the printed precision.
+
+A PROSE BUDGET, AND A CONTENT CHECK THAT A WORD COUNT CANNOT DO. Every string the figure
+draws is counted and the build fails outside 210-262 words; round 2 drew 455, round 3 drew
+342, round 4 drew 309, round 5 drew 287, and the page now sits at 262, so the next word
+added fails the build. The round-6 cut was real, not a raised ceiling: the footer fell from
+38 words to 16, the two provenance statements merged into one block, and panel a's two-line
+conclusion became one sentence that stopped repeating its own subject.
+The word count alone was never the real check, because it cannot tell honesty text from
+padding, so the build also asserts that nine REQUIRED strings appear somewhere on the page:
+"Zebrahub", "e = 0.01", "natural log", "chr4", "EBFP", "inferred", "not a specificity
+test", "model predictions", "UNVERIFIED". That check cannot be satisfied by writing more
+words and it fires if a refactor drops the checkpoint, the epsilon, the scaffold or the
+specificity caveat. "at most" left the list with the footer clause it guarded, because
+panel a now shows the same fact as evidence; "inferred" took its place.
+
+A WIDTH GUARD AND A COLLISION GUARD. Every drawn string is measured after the render and
+asserted inside its column; the assertion names the offending string and its overflow in
+inches. It fired three times this round on the move to 8 pt and set three layout constants.
+Panel a's region rows and panel c's two axis-label blocks are set in adjacent columns, so a
+column that grows collides with its neighbour instead of running off the page, and each
+adjacent pair is registered and its gap asserted.

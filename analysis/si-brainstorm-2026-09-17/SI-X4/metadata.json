@@ -1,43 +1,48 @@
 {
   "id": "SI-X4",
-  "title": "Polygraph OOD validation",
-  "status": "EXISTING_PANELS",
-  "claim": "The k-mer score separates gross low-complexity negatives, but pooled discrimination is below the study criterion.",
+  "title": "k-mer OOD discrimination is partial",
+  "status": "DERIVED",
+  "claim": "The k-mer OOD score separates gross low-complexity negatives almost perfectly (AUROC 0.9989 and 0.9997) and composition-matched negatives only modestly (0.6143 to 0.6800), so pooled discrimination (0.7644 catalog, 0.7503 full-window) falls below the 0.80 criterion the validation run set for itself.",
   "sources": [
     "analysis/polygraph-validation/ood_discrimination_validation.pdf",
-    "analysis/polygraph-validation/ood_discrimination_validation.png",
-    "analysis/polygraph-validation/README.md",
+    "analysis/si-brainstorm-2026-09-17/SI-X4/data/source_README.md",
+    "analysis/si-brainstorm-2026-09-17/SI-X4/data/original_run_validation.py",
     "analysis/polygraph-validation/run_validation.py"
   ],
+  "derivation": "Every AUROC on the figure is computed at build time. The validation run never exported its per-sequence ood_percentile arrays, so build.py parses the run's stored vector composite, lifts the six ROC polylines out of the PDF content stream, calibrates device to data coordinates against the chance diagonal (endpoints (0,0) and (1,1) by construction) and integrates each curve by trapezoid. Three independent views are reconciled on every build and any disagreement fails it: the integration, the two-decimal AUROC the original figure prints in its own legend, and the four-decimal table in the frozen source_README.md. The criterion, the per-set sizes and the reference-to-panel assignment are parsed from the frozen sources as well. The pooled AUROC is the mean of the three per-type values, and build.py proves rather than assumes that identity by reading the run's own frozen script: pos_scores is computed once per reference and is the first argument of every per-type AUROC and of the pooled AUROC, the pooled negative set is the concatenation of the three, and every negative set is sized to the positive set.",
   "limitations": [
-    "Optional promotion candidate; no existing SI number assigned.",
-    "Original panel curves and distributions are preserved, not independently recomputed from per-sequence scores.",
-    "Both pooled AUROCs are below the stated 0.8 threshold; this is mixed validation, not a blanket affirmative result.",
-    "Designed sequences are unlabelled query samples and do not validate biological naturalness or enhancer function.",
-    "Original generator requires biological reference files, genome access and project dependencies; no fresh scoring was run.",
-    "The PDF retains original vector content. The SVG is a raster-backed preview with editable framing, not a fully vector replot."
+    "No sequence was re-scored. The per-sequence scores were never exported, so the numbers are re-derived from the stored curves rather than refitted from scores. This is stated on the figure.",
+    "Both pooled AUROCs are below the run's stated 0.80 bar. This is mixed validation, not an affirmative result.",
+    "The 0.80 criterion is the validation run's own stated bar, which that run quotes from a task brief that is not in this tree. This is stated on the figure.",
+    "The two score-distribution panels of the original composite are dropped: a ROC curve near the chance diagonal already states that the distributions overlap.",
+    "The 146 ISM/AutoDesign sequences are dropped. They are an unlabelled query set and are not evidence about discrimination.",
+    "No log-gap and no target activity appear in this item, so no epsilon and no reporter scaffold apply to it.",
+    "Designed-sequence naturalness and enhancer function are outside what this experiment tests.",
+    "The composition-matched negatives are not indistinguishable from positives. AUROC 0.6143 to 0.6800 is above chance, and no title or caption sentence may be read as claiming otherwise."
   ],
   "panels": [
     {
-      "label": "A",
-      "title": "Catalog-reference ROC",
-      "evidence": "Original rendered validation curves."
+      "label": "a",
+      "title": "Only degenerate negatives separate cleanly (AUROC 0.999)",
+      "evidence": "ROC curves on the zebrafish CRE catalog reference, lifted from the run's vector composite and re-integrated at build time."
     },
     {
-      "label": "B",
-      "title": "Catalog score distribution",
-      "evidence": "Original rendered distributions."
+      "label": "b",
+      "title": "A second reference gives the same AUROC ordering",
+      "evidence": "ROC curves on the DanioDecima full-window reference, same derivation. The curves cross, so the claim is about AUROC ordering and not about ordering at every threshold."
     },
     {
-      "label": "C",
-      "title": "Full-window-reference ROC",
-      "evidence": "Original rendered validation curves."
-    },
-    {
-      "label": "D",
-      "title": "Full-window score distribution",
-      "evidence": "Original rendered distributions."
+      "label": "c",
+      "title": "Pooled AUROC 0.76 and 0.75, below the 0.80 criterion",
+      "evidence": "Eight AUROC values against the criterion rule, which rises from the 0.80 tick; each row carries both references, so their agreement is visible."
     }
   ],
-  "regenerate": "python build.py"
+  "style": "agenticCRE/analysis/manuscript-figs/harness/agstyle.py",
+  "brief": "agenticCRE/analysis/manuscript-figs/harness/briefs/six4.txt",
+  "render": "manuscript-agentic-reg-seq-design/figures/SI/SI-X4.{png,pdf,svg}",
+  "size_mm": [
+    170.0,
+    77.7
+  ],
+  "regenerate": "/home/yang-joon.kim/.conda/envs/litemind_env/bin/python build.py"
 }

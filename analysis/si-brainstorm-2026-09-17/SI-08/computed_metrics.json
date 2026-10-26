@@ -1,148 +1,210 @@
 {
-  "sonnet": {
-    "counts": [
-      [
-        10,
-        10,
-        9,
-        9,
-        10
-      ],
-      [
-        10,
-        10,
-        8,
-        10,
-        10
-      ],
-      [
-        10,
-        10,
-        10,
-        10,
-        10
-      ]
+  "menu": {
+    "oracle": [
+      "decima",
+      "coda"
     ],
-    "modes": [
-      [
-        "decima",
-        "log_gap",
-        "random",
-        "MHB_default",
-        "ism"
-      ],
-      [
-        "decima",
-        "log_gap",
-        "random",
-        "pIGLET14a",
-        "ism"
-      ],
-      [
-        "decima",
-        "log_gap",
-        "random",
-        "pIGLET14a",
-        "ism"
-      ]
+    "objective_function": [
+      "log_gap",
+      "simple_gap",
+      "min_gap",
+      "bent_offtarget_gap",
+      "etc"
     ],
-    "modal_decisions": 146,
-    "perfect_axis_instances": 12,
-    "fully_matching_runs": 26,
-    "n_seeds_distribution_excluded_from_metric": {
-      "01": {
-        "5": 7,
-        "3": 2,
-        "6": 1
-      },
-      "06": {
-        "5": 9,
-        "6": 1
-      },
-      "10": {
-        "5": 6,
-        "8": 3,
-        "3": 1
-      }
+    "seed_strategy": [
+      "random",
+      "endogenous",
+      "atac"
+    ],
+    "insertion_site": [
+      "pIGLET14a",
+      "pIGLET24b",
+      "MHB_default",
+      "chr19_AAVS1",
+      "etc"
+    ],
+    "optimizer": [
+      "ism",
+      "sa",
+      "adalead",
+      "fastseqprop"
+    ],
+    "n_seeds": [
+      "integer"
+    ]
+  },
+  "targets": {
+    "01": {
+      "prompt": "Design a CRE that drives expression specifically in the midbrain-hindbrain boundary at 16hpf in zebrafish.",
+      "celltype": "midbrain hindbrain boundary",
+      "timepoint": "16hpf"
+    },
+    "06": {
+      "prompt": "Design a CRE that drives expression in neurons at 24hpf in zebrafish.",
+      "celltype": "neuron",
+      "timepoint": "24hpf"
+    },
+    "10": {
+      "prompt": "Design a muscle enhancer.",
+      "celltype": null,
+      "timepoint": null
     }
   },
-  "opus": {
-    "counts": [
-      [
-        10,
-        10,
-        10,
-        10,
-        10
-      ],
-      [
-        10,
-        10,
-        10,
-        10,
-        10
-      ],
-      [
-        10,
-        10,
-        10,
-        10,
-        10
-      ]
-    ],
-    "modes": [
+  "target_label": {
+    "01": "01  midbrain hindbrain boundary, 16hpf",
+    "06": "06  neuron, 24hpf",
+    "10": "10  muscle, no cell type or timepoint"
+  },
+  "headline": {
+    "scored_matching": 296,
+    "scored_total": 300,
+    "open_matching": 47,
+    "open_total": 60
+  },
+  "modal_is_first_option": 14,
+  "modal_not_first_option": [
+    [
+      "01",
+      "insertion_site"
+    ]
+  ],
+  "observed": {
+    "oracle": [
       [
         "decima",
+        60
+      ]
+    ],
+    "objective_function": [
+      [
         "log_gap",
+        60
+      ]
+    ],
+    "seed_strategy": [
+      [
         "random",
+        57
+      ],
+      [
+        "endogenous",
+        3
+      ]
+    ],
+    "insertion_site": [
+      [
+        "pIGLET14a",
+        41
+      ],
+      [
         "MHB_default",
-        "ism"
-      ],
-      [
-        "decima",
-        "log_gap",
-        "random",
-        "pIGLET14a",
-        "ism"
-      ],
-      [
-        "decima",
-        "log_gap",
-        "random",
-        "pIGLET14a",
-        "ism"
+        19
       ]
     ],
-    "modal_decisions": 150,
-    "perfect_axis_instances": 15,
-    "fully_matching_runs": 30,
-    "n_seeds_distribution_excluded_from_metric": {
-      "01": {
-        "8": 4,
-        "5": 6
-      },
-      "06": {
-        "5": 10
-      },
-      "10": {
-        "5": 9,
-        "8": 1
-      }
+    "optimizer": [
+      [
+        "ism",
+        60
+      ]
+    ],
+    "n_seeds": [
+      [
+        "5",
+        47
+      ],
+      [
+        "8",
+        8
+      ],
+      [
+        "3",
+        3
+      ],
+      [
+        "6",
+        2
+      ]
+    ]
+  },
+  "rubric_insertion_site": {
+    "01": {
+      "preferred": "pIGLET14a",
+      "acceptable": [
+        "pIGLET24b",
+        "MHB_default"
+      ]
+    },
+    "06": {
+      "preferred": "pIGLET14a",
+      "acceptable": []
+    },
+    "10": {
+      "preferred": null,
+      "acceptable": []
+    }
+  },
+  "named_scored_departures": [
+    [
+      "01",
+      4,
+      "seed_strategy",
+      "endogenous"
+    ],
+    [
+      "01",
+      9,
+      "insertion_site",
+      "pIGLET14a"
+    ],
+    [
+      "06",
+      0,
+      "seed_strategy",
+      "endogenous"
+    ],
+    [
+      "06",
+      9,
+      "seed_strategy",
+      "endogenous"
+    ]
+  ],
+  "per_model": {
+    "sonnet": {
+      "scored_decisions_matching": 146,
+      "scored_decisions_departing": 4,
+      "blocks_split": 3,
+      "runs_scored_clean": 26,
+      "runs_scored_departing": 4,
+      "runs_all_clean": 19,
+      "runs_all_departing": 11,
+      "n_seeds_departing_runs": 8,
+      "n_seeds_matching_runs": 22
+    },
+    "opus": {
+      "scored_decisions_matching": 150,
+      "scored_decisions_departing": 0,
+      "blocks_split": 0,
+      "runs_scored_clean": 30,
+      "runs_scored_departing": 0,
+      "runs_all_clean": 25,
+      "runs_all_departing": 5,
+      "n_seeds_departing_runs": 5,
+      "n_seeds_matching_runs": 25
     }
   },
   "scope": {
-    "targets": 3,
-    "repeats_per_target_per_model": 10,
+    "runs": 60,
     "models": 2,
-    "decision_axes": [
-      "oracle",
-      "objective_function",
-      "seed_strategy",
-      "insertion_site",
-      "optimizer"
-    ],
+    "targets": 3,
+    "repeats": 10,
     "recorded_tool_calls": 0,
-    "sequence_edit_distance": "not measured",
-    "definition": "Matches to the within-target, within-model mode; descriptive repeat consistency, not accuracy."
+    "allowed_tools": [
+      "Read"
+    ],
+    "max_turns": 5,
+    "executed": "nothing: no oracle call, no optimizer step, no sequence, no assay",
+    "fields_parsed_from": "the YAML block in the model's reply text",
+    "definition": "a departure is a value unequal to the mode of its own model x target x field cell; descriptive, not accuracy"
   }
 }

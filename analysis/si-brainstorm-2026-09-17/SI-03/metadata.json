@@ -2,7 +2,7 @@
   "id": "SI-03",
   "title": "Optimizer choice on the real reporter",
   "status": "REAL_DATA",
-  "claim": "Five shared starts support an endpoint comparison on the real reporter, while leaving AdaLead versus ISM superiority unresolved; method settings and total compute differ.",
+  "claim": "Five shared starts separate five optimizer endpoints by 0.1164 log gap (eps = 0.1) on the real pIGLET14a reporter but leave AdaLead versus ISM unresolved (+0.0133 [-0.0238, +0.0504]); after 19,800 forward rows ISM and SA are still below Ledidi's median endpoint, which Ledidi reaches on 839-1,004 rows, 60-72x fewer than the 60,000-row arms (FastSeqProp-STE 109x fewer, at 551); and a fixed log gap leaves predicted target activity varying by 1.36x. Method settings and total compute differ.",
   "sources": [
     "<WORKTREES>/agenticCRE/analysis/mhb-optimizer-benchmark/sequences/si3_replication_results.csv",
     "<WORKTREES>/agenticCRE/analysis/mhb-optimizer-benchmark/sequences/si3_replication_all_runs.csv",
@@ -38,40 +38,54 @@
     "<WORKTREES>/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/sa_real_s4/summary.json"
   ],
   "limitations": [
-    "n=5 shared random starts, one target, timepoint, checkpoint and reporter.",
+    "n=5 shared random starts, one target, one timepoint, one checkpoint and one reporter.",
     "Predicted activity, not wet-lab reporter expression.",
-    "Forward counts do not measure backward work or total compute; mixed GPUs preclude wall-clock method ranking.",
-    "Descriptive unadjusted t intervals; no equivalence claim.",
-    "Uses August 24 corrected Ledidi setpoint 5.0; older README values and placement prose are stale."
+    "Forward counts exclude backward work: no arm pair is at equal total compute, and mixed GPUs preclude any wall-clock method ranking. The 60-72x and 109x fold figures are FORWARD ROWS ONLY and the panel says so.",
+    "Descriptive unadjusted t intervals (df = 4); no equivalence claim.",
+    "Uses the August 24 corrected Ledidi setpoint 5.0; older README values and placement prose are stale.",
+    "The best-so-far ladder exists only for the three 60,000-row arms. The oracle meter does not observe the gradient optimizers, and both finish below the first rung.",
+    "FLAGGED ON THE FIGURE: the SI-X3 source README's '~10x inflated, T ~ 10.4' legacy chr4+EBFP figure could not be reproduced from SI-1/SI-2 data (T ~ 1.6 at eps = 0.1). The author must reconcile it; this item does not print the ratio.",
+    "Construct parts, the genomic coordinate, per-method means and SDs, per-arm row spends, the whisker's degrees of freedom and the full limits paragraph live in caption.md, not on the page.",
+    "Two runs (AdaLead start 1, ISM start 2) coincide in panel d to within 0.0006 in T and 0.0001 in B. They are drawn as one open marker around one filled marker and named on the panel; a reader cannot read two independent positions off that glyph because there is only one position to read.",
+    "Panel c's y range runs to 1.70 so the trade-off table has a band of its own. About a quarter of that axis holds type and no data, and the left spine stops at the last tick to say so. Round 5 lowered the top from 1.78 and raised every axes from 1.95 in to 2.10 in, which takes the trajectory region from 1.32 in to 1.59 in of height.",
+    "Within one arm the five runs' values at a shared rung can differ by less than a marker width (SA spans 0.980-0.998 at 19,800 rows), so panel c's stacked marks are countable from their paper rims but the five individual values are not separately readable there. Panel a resolves every endpoint at full height; the per-rung ranges are in caption.md."
   ],
   "panels": [
     {
-      "label": "A",
-      "title": "Endpoints across five starts",
-      "evidence": "25 source CSV endpoints; per-method mean and 95% t CI."
+      "label": "a",
+      "title": "Five optimizers' endpoint means span 0.12 log gap",
+      "evidence": "25 source CSV endpoints; per-method mean and 95% t CI. Panel a is also the figure's key: it carries both the colour map and the marker-shape map beside the method names, so no panel needs a legend. The AdaLead-versus-ISM finding is stated once, in panel b, which resolves it with paired differences. The note is one line and gives the mark vocabulary only; df = 4 is in caption.md, and five dots are drawn per column for a reader who wants to count them."
     },
     {
-      "label": "B",
-      "title": "Compare the same starting sequences",
-      "evidence": "Five within-start paired differences per comparator to ISM; descriptive 95% t intervals."
+      "label": "b",
+      "title": "The same five starts do not separate AdaLead from ISM",
+      "evidence": "Five within-start paired differences per comparator to ISM; descriptive 95% t intervals. Every interval that covers zero is direct-labelled, with the method name in its colour and the numbers in text colour; which rows those are is read off the intervals at build time. The title no longer repeats the +0.013 estimate, which is printed in full with its interval in the annotation block directly below it."
     },
     {
-      "label": "C",
-      "title": "Score versus observed forward work",
-      "evidence": "Instrumented forward-row counts, verified against all 25 raw summaries; backward work additional."
+      "label": "c",
+      "title": "Gradient arms end below AdaLead on far fewer rows",
+      "evidence": "Recorded best-so-far ladder rungs (1,800 / 7,800 / 19,800 / 60,000) plus the returned endpoint, against instrumented forward-row counts verified against all 25 raw summaries. Round 5 cut the title to one line: it had printed 0.06-0.12 log gap and 60-109x fewer rows over two lines while the table an inch below printed the same two quantities per arm, so the title now states the trade-off and the table carries the numbers once. An assertion searches the drawn page for every number the title stopped printing, so shortening a title cannot drop a result. The 19,800-row crossing is left to the fifteen trajectories and to the median guide, now labelled 'Ledidi median 1.07', and is stated in full in caption.md. Each run carries its method's marker shape on every recorded rung, so the trajectories stay identifiable where they cross near 19,800 rows in a greyscale proof, and the markers separate the meter's readings from the drawn line between them. The trade-off table names ONE reference arm and both of its quantities - 'vs AdaLead: 60,000 rows, mean 1.13' - so columns 1 and 2 read against its row spend and column 3, headed 'Mean deficit', against its mean endpoint. The three column heads are at 6 pt but now in the page's TEXT colour, not the quiet grey: round 4 read them as less prominent than the numbers they define, although they are what tells a range of five run costs apart from a difference of two means. Both gradient arms ran the same five starts as AdaLead, so that difference of means is also the mean paired difference and the column has one reading; an assertion recomputes the reference mean and both deficits from the 25 endpoints. Column positions are measured on the resolved font, the total is asserted against the panel width, each head is asserted to clear the head on its left by 0.06 in, and the renderer is asked whether any in-panel label reaches into the table band (7.5 pt clear at this build)."
     },
     {
-      "label": "D",
-      "title": "Specificity and predicted brightness",
-      "evidence": "Stored T and mean background predictions for all 25 returned hard sequences."
+      "label": "d",
+      "title": "Near-equal log gap does not fix target activity",
+      "evidence": "Stored T and mean background predictions for all 25 returned hard sequences, with the maximum T ratio among runs whose log gap differs by less than 0.01 derived at build time and ringed on the panel. Round 5 moved the ratio label onto the connector it describes: round 4 set it beside the connector's lower end, a third of an inch from the separately annotated ISM + AdaLead glyph, and a reader had to decide which mark it belonged to. It is now written along the line and turned with it, at the emptiest point of the line's middle half, which is found by projecting all 25 endpoints and both curve labels onto the line in the panel's own inches; the chosen point is asserted to have at least 0.05 in to itself (0.083 in at this build) and to lie between 0.2 and 0.8 along the line, so the number can never be set on an endpoint or inside a ring. The label is lifted 0.03 in clear of the line so the dotted connector does not read as a strikethrough. The 'log gap 1.00' label now hangs BELOW its curve: the two curves bracket the point cloud, each label belongs on the outside of the pair, and set above its curve the 1.00 label came within 3 pt of the ratio label and the two rotated lines read as one phrase. Every marker carries a hairline paper rim so overlapping marks stay countable. The one pair of runs that lands inside a marker's own radius (AdaLead start 1 and ISM start 2) is found at build time: the later marker is drawn open around the filled one and both are named beside the glyph, and an assertion refuses the device unless exactly one such pair exists and it is cross-method."
     }
   ],
-  "regenerate": "python build.py",
+  "regenerate": "/home/yang-joon.kim/.conda/envs/litemind_env/bin/python build.py",
   "outputs": [
-    "SI-03.pdf",
-    "SI-03.png",
-    "SI-03.svg"
+    "../../../../manuscript-agentic-reg-seq-design/figures/SI/SI-03.pdf",
+    "../../../../manuscript-agentic-reg-seq-design/figures/SI/SI-03.png",
+    "../../../../manuscript-agentic-reg-seq-design/figures/SI/SI-03.svg"
   ],
   "synthetic_content": false,
-  "latest_source_commit": "3f80315cbefd1bd9cb951bf13341a56c800abe3d"
+  "latest_source_commit": "3f80315cbefd1bd9cb951bf13341a56c800abe3d",
+  "style": "agstyle (agenticCRE/analysis/manuscript-figs/harness/agstyle.py), the same locked module Figures 1 and 2 use. No local palette and no local font sizes; five Okabe-Ito hues and five marker shapes map to the five optimizers. Explanatory text, including panel c's trade-off numbers, is at the style's 8 pt BODY size; 6 pt is used only for ticks, column heads and in-panel direct labels. Every qualification on the page is set in the page's text colour, and from round 5 so are panel c's three column heads; only panel a's note and panel c's table reference line, which are structure rather than qualification, stay in the quiet grey. apply() runs at import, BEFORE any width is measured. Wrap widths are measured on the resolved font before the page height is computed, every drawn line is asserted to fit the box it was written for, and each row's title band is as tall as its tallest title and no taller - all four titles are one line in round 5. A word count over every drawn string is asserted against a ceiling of 390 so a block cannot quietly grow back.",
+  "figure_mm": [
+    170.0,
+    197.8
+  ],
+  "assertions": 63,
+  "plot_area_fraction": 0.443,
+  "words_on_page": 379
 }

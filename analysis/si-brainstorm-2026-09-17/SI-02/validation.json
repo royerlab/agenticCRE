@@ -1,16 +1,118 @@
-[
-  {
-    "arm": "simple-gap",
-    "n_selected_designs": 5,
-    "n_cell_types": 25,
-    "aggregate_match": true,
-    "normalization": "activity / target; no pseudocount"
-  },
-  {
-    "arm": "log-gap",
-    "n_selected_designs": 5,
-    "n_cell_types": 25,
-    "aggregate_match": true,
-    "normalization": "activity / target; no pseudocount"
+{
+  "designs": [
+    {
+      "arm": "simple-gap",
+      "n_selected_designs": 5,
+      "n_cell_types": 25,
+      "aggregate_match": true,
+      "timepoint": "16hpf",
+      "oracle_heads": 304,
+      "epsilon_recovered": 0.1,
+      "epsilon_rejected": [
+        0.0,
+        0.01
+      ],
+      "design_ids": [
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S5"
+      ],
+      "initializations": [
+        "random_seed42",
+        "random_seed7",
+        "random_seed2024",
+        "random_seed37",
+        "random_seed0"
+      ],
+      "exemplar": "S1",
+      "normalization": "activity / target; no pseudocount"
+    },
+    {
+      "arm": "log-gap",
+      "n_selected_designs": 5,
+      "n_cell_types": 25,
+      "aggregate_match": true,
+      "timepoint": "16hpf",
+      "oracle_heads": 304,
+      "epsilon_recovered": 0.1,
+      "epsilon_rejected": [
+        0.0,
+        0.01
+      ],
+      "design_ids": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5"
+      ],
+      "initializations": [
+        "random_seed0",
+        "random_seed42",
+        "random_seed123",
+        "endogenous_sox19a",
+        "random_seed1"
+      ],
+      "exemplar": "L1",
+      "normalization": "activity / target; no pseudocount"
+    }
+  ],
+  "epsilon_evidence": {
+    "simple-gap": [
+      {
+        "condition": "individual_rank1",
+        "recorded_optimizer_score": 2.5973,
+        "recomputed": 2.597615584731102
+      },
+      {
+        "condition": "individual_rank2",
+        "recorded_optimizer_score": 2.5599,
+        "recomputed": 2.561353412767251
+      },
+      {
+        "condition": "individual_rank3",
+        "recorded_optimizer_score": 2.5149,
+        "recomputed": 2.515684718887011
+      },
+      {
+        "condition": "individual_rank4",
+        "recorded_optimizer_score": 2.4851,
+        "recomputed": 2.485029111305873
+      },
+      {
+        "condition": "individual_rank5",
+        "recorded_optimizer_score": 2.4578,
+        "recomputed": 2.459490808347861
+      }
+    ],
+    "log-gap": [
+      {
+        "condition": "individual_rank1",
+        "recorded_optimizer_score": 1.1785,
+        "recomputed": 1.1783270170069122
+      },
+      {
+        "condition": "individual_rank2",
+        "recorded_optimizer_score": 1.174,
+        "recomputed": 1.1740913365036247
+      },
+      {
+        "condition": "individual_rank3",
+        "recorded_optimizer_score": 1.1642,
+        "recomputed": 1.1642720262335795
+      },
+      {
+        "condition": "individual_rank4",
+        "recorded_optimizer_score": 1.1519,
+        "recomputed": 1.15193011817716
+      },
+      {
+        "condition": "individual_rank5",
+        "recorded_optimizer_score": 1.1486,
+        "recomputed": 1.1486675476838104
+      }
+    ]
   }
-]
+}

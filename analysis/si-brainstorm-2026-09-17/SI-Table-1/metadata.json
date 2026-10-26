@@ -2,50 +2,95 @@
   "id": "SI-Table-1",
   "title": "Tool registry",
   "status": "REAL_DATA",
-  "claim": "60 tools are registered in six factories at the SI worktree snapshot.",
+  "claim": "At tag designbench-approved-run4b (commit fcffc69) the six in-process MCP server factories register 62 uniquely named tools. Four of them read a model argument and call the oracle it names, and four Decima-specific tools are deprecated aliases of those four.",
+  "pin": {
+    "ref": "designbench-approved-run4b",
+    "commit": "fcffc69f58cdb37979f96a73d94b97331b919249",
+    "date": "2026-09-09",
+    "tools": 62,
+    "servers": 6
+  },
+  "dispatchers": {
+    "names": [
+      "filter_celltypes",
+      "list_celltypes",
+      "optimize_sequence",
+      "predict_activity"
+    ],
+    "argument": "model",
+    "model_values": [
+      "daniodecima",
+      "decima",
+      "grelu-borzoi",
+      "grelu-catlas",
+      "grelu-mpra-gosai"
+    ]
+  },
+  "head": {
+    "ref": "main",
+    "commit": "84a572ac73dc37489d03e76b45b6cd474bb59e20",
+    "date": "2026-10-22",
+    "tools": 64
+  },
+  "provenance_check": {
+    "state": "verified",
+    "detail": "tag, commit, date and 14 blobs resolve in the clone",
+    "blobs": 14,
+    "repo": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE"
+  },
   "sources": [
-    "src/agenticcre/mcp/prediction_server.py",
-    "src/agenticcre/mcp/optimization_server.py",
     "src/agenticcre/mcp/analysis_server.py",
     "src/agenticcre/mcp/discovery_server.py",
+    "src/agenticcre/mcp/mammalian_server.py",
+    "src/agenticcre/mcp/optimization_server.py",
+    "src/agenticcre/mcp/prediction_server.py",
     "src/agenticcre/mcp/synthesis_server.py",
-    "src/agenticcre/mcp/mammalian_server.py"
+    "src/agenticcre/sdk/prompts.py"
   ],
   "limitations": [
-    "Historical si-figures snapshot 6ceb266; newer branches can differ.",
-    "Static registration audit; runtime server availability and transport were not tested.",
-    "Risk tiers are not supplied where absent from source."
+    "Static registration audit at one pin: decorators are matched to factory registrations by AST. No server was launched, no transport was tested and no tool was called.",
+    "main at 84a572a registers 64, two more than this pin (write_session_report, read_session_report, imported into the synthesis factory from mcp/session_reports.py). The manuscript must cite one pin.",
+    "Risk tier is not drawn: only 48 of 62 tools set one explicitly and the rest take the MEDIUM default.",
+    "Row text is one sentence of each tool's own description, cut at a word boundary to its field: the first sentence for an ordinary tool, and for a dispatcher the first sentence that names the oracle or the dispatch. The full text is in data/tool_registry.csv.",
+    "The manuscript's current Supplementary Table (thirty-nine tools, four servers, with coda_* entries and two [placeholder] rows) contradicts this figure and the results.tex body figure of 60; the author must reconcile all three.",
+    "The figure is built at 170 mm wide and 197 mm tall and prints at that size. Scaling it to \\textwidth (166 mm) would take its 6 pt type under the 6 pt floor."
   ],
   "panels": [
     {
-      "label": "1",
-      "title": "prediction",
-      "evidence": "REAL CODE: decorator and factory AST"
+      "label": "analysis",
+      "title": "analysis server",
+      "n": 17,
+      "evidence": "REAL CODE: @tool decorator matched to factory registration by AST"
     },
     {
-      "label": "2",
-      "title": "optimization",
-      "evidence": "REAL CODE: decorator and factory AST"
+      "label": "discovery",
+      "title": "discovery server",
+      "n": 17,
+      "evidence": "REAL CODE: @tool decorator matched to factory registration by AST"
     },
     {
-      "label": "3",
-      "title": "analysis",
-      "evidence": "REAL CODE: decorator and factory AST"
+      "label": "optimization",
+      "title": "optimization server",
+      "n": 13,
+      "evidence": "REAL CODE: @tool decorator matched to factory registration by AST"
     },
     {
-      "label": "4",
-      "title": "discovery",
-      "evidence": "REAL CODE: decorator and factory AST"
+      "label": "prediction",
+      "title": "prediction server",
+      "n": 8,
+      "evidence": "REAL CODE: @tool decorator matched to factory registration by AST"
     },
     {
-      "label": "5",
-      "title": "synthesis",
-      "evidence": "REAL CODE: decorator and factory AST"
+      "label": "mammalian",
+      "title": "mammalian server",
+      "n": 4,
+      "evidence": "REAL CODE: @tool decorator matched to factory registration by AST"
     },
     {
-      "label": "6",
-      "title": "mammalian",
-      "evidence": "REAL CODE: decorator and factory AST"
+      "label": "synthesis",
+      "title": "synthesis server",
+      "n": 3,
+      "evidence": "REAL CODE: @tool decorator matched to factory registration by AST"
     }
   ],
   "regenerate": "python build.py"

@@ -1,0 +1,189 @@
+SI-X2. The harness-ablation pilot, and why it is not evidence.
+
+THE SENTENCE THIS FIGURE MUST MAKE A READER BELIEVE:
+  "The one archived harness-vs-no-harness pilot cannot compare the two arms, because the
+   harness arm never finished: it hit a 6 h wall, wrote no final report, and its endpoint
+   was harvested post hoc from round 20 of one of six seeds."
+
+This is n = 1 task pair (myotome enhancer, 16 hpf, June 2026 `full_exec3`), one attempt per
+arm, and the TREATMENT ARM FAILED. The figure carries the manuscript's central claim, so it
+will be read harder than its size deserves. Its whole job is to stop a reader concluding
+that the harness won. PRELIMINARY must be legible as a status label, not as a qualifier
+inside a sentence.
+
+WHAT THE ACCENT MEANS. One accent, vermillion (#D55E00), and it means exactly one thing:
+the harness-ON arm and the claims resting on it. The completed harness-OFF arm, the record
+flags, every status word and all chrome are quiet greys and black. Nothing else on the page
+takes vermillion. In particular PRELIMINARY, FAILED, NOT COMPARABLE, NOT SCORABLE and
+SCAFFOLD NOT VERIFIED are BLACK: a status word in the accent would give the page a second
+orange reading target that is not a mark.
+
+ONE ARM ORDER, EVERYWHERE. Every pair printed on this page runs harness OFF then harness ON,
+because OFF is the arm that completed. Panel b's two columns and the footer's eps = 0 pair
+are generated from one constant, and every printed pair carries its arm label. Round 2 of
+the review caught the footer printing "1.906 and 0.746" bare against a table running OFF
+then ON, which handed a careful reader both numbers backwards.
+
+THE STATUS BLOCK, four lines, above everything, set in the house's two sizes with no rule
+under it:
+  line 1  PRELIMINARY, alone, at the panel-letter size.
+  line 2  HARNESS ARM FAILED: 6 h timeout, no final report, endpoint harvested post hoc.
+  line 3  n = 1 task pair, one attempt per arm; the target, the archive, and "Decima
+          predictions, no reporter assay". The target and the timepoint are read from
+          both design files, which must agree: that agreement is what makes this ONE
+          task pair.
+  line 4  computation was not matched, run against run.
+Lines 1 and 2 are the page's dominant statement. A reader who reads only them has the
+finding.
+
+PANEL a -- "Still improving at the last recorded round."
+FORM. A line-and-dot trajectory, all 20 recorded rounds of the harvested seed, x = recorded
+ISM trajectory time (h), y = THE ISM OBJECTIVE, log-gap at eps = 0.1. n = 20 and every
+observation fits, so every observation is drawn. The round-20 point is ringed, with a
+connector to a two-line annotation reading "post-timeout harvest / round 20, 1 of 6 seeds".
+A second vermillion label at the top left reads "harness ON, no final report". No legend box.
+THE Y AXIS IS LABELLED AS THE OPTIMIZER'S OWN OBJECTIVE, and that is deliberate and
+load-bearing. An ISM search that maximizes log-gap produces a rising log-gap by
+construction, so the rise is not evidence about the harness. Three words on the axis do
+what a sentence under the panel was doing.
+THE TITLE SAYS "at the last recorded round", not "when the wall stopped it": the record
+shows improvement through round 20, and where the wall sits on this clock is unresolved.
+THE HARNESS-OFF ARM IS NOT ON THIS AXIS. Drawn as a horizontal reference it made the panel
+read as a harness victory, which is the one reading the figure exists to stop. Both
+endpoints sit in panel b's table instead, inside a block that says they are not comparable.
+THE WALL IS AN INTERVAL, NOT A RULE: the interval it provably falls in, after the last
+recorded round and at or before 6 h, since the optimizer cannot outrun the run that
+contains it. It is drawn as the lightest fill in the style, with a capped bracket across it
+and a horizontal label "6 h wall in here" above the bracket. The bracket, not the fill,
+carries the interval: a 10% grey block with a rotated sentence inside it was the largest
+tone in the panel and read as an object rather than as an uncertainty.
+TWO CLOCKS. The OFF arm's 60.2 min is TOTAL RUN duration; the ON arm's x axis is the ISM
+optimizer's own clock. Any ratio printed anywhere must be run against run (6 h against
+60.2 min, about 6x), never optimizer against run. 5.20 h is the recorded ISM time inside
+that 6 h run and is never used as a ratio.
+TWO SHORT NOTES sit under the panel, both inside panel a's own width so neither can be read
+as a caveat on panel b: "CHECK: optimizer's clock; run-start offset unknown." and
+"CHECK: harvested seed only; 5 others not frozen."
+
+PANEL b -- "A recorded sequence is not a completed run."
+FORM. Two columns (harness OFF, harness ON). Under each column header, a STATUS STAMP at
+the title size and one cut heavier than the table: "completed" against "FAILED: 6 h
+timeout". Then a rule, then six record flags read straight out of the frozen
+`design_result.json` and `faithfulness.json`: sequence recorded, run completed, final
+report written, endpoint chosen by agent, faithfulness scorable, run time.
+THE ENDPOINT BLOCK IS LAST, AND THE WARNING COMES BEFORE THE NUMBERS, in this order:
+  NOT COMPARABLE              |  completed run  |  post-timeout harvest
+                                 ^ BODY black, then each provenance at SMALL black
+  endpoint log-gap, eps = 0.1 |  0.564          |  1.701
+                                 ^ SMALL grey, the quietest type in the table
+Round 1 had the numbers above a detached "not comparable" note; round 2 had the numbers
+above the warning but set the warning heavier, and the review read the pair in normal order
+anyway and reached 0.564 and 1.701 before the line that disqualifies them. It was right: a
+reader goes down the page before they weigh the ink. The block is inverted, and three levels
+of type now run the way the page is read -- the warning at the title size, each number's
+provenance above its own column in the status cut, the two numbers last and grey.
+WHY THE NUMBERS STAY AT ALL. Deleting them is the worse answer: a reader told that
+something is not evidence is owed a sight of what the evidence would have been, and a
+reader who cannot see it goes to the archive, where the same pair is headlined at a
+different epsilon with no warning at all.
+WHY THIS PANEL EXISTS. The archived `compare_2a2b.py` sets `completed_design = bool(seq)`,
+which calls the timed-out arm complete because a harvested sequence exists. This panel is
+the correction.
+
+PANEL c -- "The harness arm's precision 1.000 counts 1 declared tool, not the 16 it used."
+FORM. One small square per tool the arm ACTUALLY called: 9 squares for OFF, 16 for ON, at
+one shared pitch, so the row length IS the denominator. Filled = the tool was also in the
+run's declared intended set and matched; open = used without being declared. OFF has 3
+filled of 9; ON has 1 filled of 16.
+A ONE-LINE KEY sits under the panel title: "One square per tool used; filled = also
+declared." Two rounds of review asked what a filled square means, and the earlier answer --
+that "recall 3 of 9" beside three filled squares in a row of nine teaches the convention --
+is an inference the reader has to make unaided, when "filled = the call succeeded" reads
+just as naturally. Eight words say it instead.
+THE TITLE AND THE ROW SPLIT THE TWO HALVES OF THE FINDING, and neither repeats the other.
+The title carries the arithmetic that makes the stored statistic worthless, and it names the
+arm. The ON ROW CARRIES THE STATUS: "NOT SCORABLE: no final report", at the title size,
+black, above the fractions. The OFF row's counterpart is the single word "scorable" at the
+body size. That asymmetry is the finding: one row carries a statistic that can be read and
+one carries a statistic that cannot. An earlier title opened "Not scorable:" as well, which
+spent the title on something the panel already says loudly nine lines below.
+THE TITLE DOES NOT PUT PRECISION OVER THE WRONG DENOMINATOR. It read "precision 1.000 is 1
+declared tool of 16 used", which a reader attaches to the fraction 1/16 -- and the row
+beside the squares says, correctly, that 1/16 is the RECALL and that the stored precision is
+1/1. The panel was contradicting itself. The title now names the denominator precision
+actually has, and says what the 16 is not.
+BOTH RATIOS ARE PRINTED beside each row, under the status, because they are different
+fractions of the same row and a reader cannot see that otherwise: recall is match over
+tools USED (the squares), and precision is match over tools DECLARED (which the squares
+cannot show). Each is written fraction first, then value: "recall 1 of 16 = 0.0625; stored
+precision 1 of 1 = 1.000". Recall carries four decimals, the precision the scorer stored, so
+1/16 reads 0.0625 and the panel does not disagree with its own source file. The declared
+tool NAMES are in the caption, not on the panel.
+WHY. Both arms store `precision_strict = 1.0`. They are not the same number: OFF's is 3/3
+from a final report plus reasoning, ON's is 1/1 recovered from reasoning only, because the
+run produced no final report. The scorer itself marks the ON arm
+`faithfulness_scorable = false` and writes a caveat saying its precision is "NOT comparable
+to completed runs"; the build asserts that caveat, so NOT SCORABLE on the panel is quoting
+the record and not this figure's opinion.
+
+THE PROVENANCE BLOCK, four lines at the foot, with NO rule above it, and the scaffold
+warning leading it:
+  line 1  SCAFFOLD NOT VERIFIED, alone, at the title size. It is the only line in the
+          footer above the small size. At the small size the one cut the licensed Avenir
+          can give cannot lift a stamp out of four other lines of the same size, which is
+          what round 2 read; size is the second channel, the same one panel b's status
+          stamps use.
+  line 2  the legacy EBFP-default cargo assumption, and the instruction not to compare
+          absolute activity with SI panels on the real reporter.
+  line 3  the log-gap definition and its epsilon; not comparable across eps or with
+          another SI panel.
+  line 4  the archive's eps = 0 pair WITH ARM LABELS ("OFF 0.746, ON 1.906"), and the
+          model identifier as recorded.
+
+EVERY NUMBER IS RE-DERIVED AT BUILD TIME from the frozen records and asserted, never typed.
+That includes the epsilon, the 6 h wall, the seed count, the wall-clock ratio, both
+precisions and both recalls, and all three numbers in panel c's title. Fifty-three assert
+statements across nineteen checks, each one able to fail; five of them were fired on purpose
+against tampered copies of the records to prove they can.
+
+THE EPSILON, WHICH IS THE TRAP IN THIS ITEM. `specificity` in both `design_result.json`
+files is the log-gap at eps = 0.1 (1.701 ON, 0.564 OFF); the build re-derives it and asserts
+that eps = 0 and eps = 0.01 do NOT reproduce it, so the check can fail. The archived 2026
+report headlines THE SAME TWO DESIGNS at eps = 0: ON 1.906 and OFF 0.746, "2.6x". Two
+numbers, one molecule. The figure prints the epsilon with every log-gap and names the
+discrepancy in its footer. A log-gap is not comparable across epsilon or across SI panels.
+
+CAVEATS THAT MUST BE VISIBLE ON THE PAGE, not only in the caption:
+  - PRELIMINARY, n = 1 task pair, one attempt per arm, no replicates and no error bars.
+  - The harness arm FAILED: `success = false`, `completed_full_run = false`,
+    `agent_completed_synthesis = false`, `harvested_from_csv_after_timeout = true`.
+  - No final report, so the ON arm's faithfulness is not scorable.
+  - The arms did not receive matched computation: a 6 h wall against a 60.2 min run.
+  - The plotted trajectory is one of six concurrent seeds, the one that was harvested; the
+    other five are not in the frozen record.
+  - Decima predicted activity. No reporter assay anywhere in this figure.
+  - SCAFFOLD NOT VERIFIED. The source report ASSUMES the legacy EBFP-default cargo for both
+    arms and does not verify it. Absolute target activity from this panel must not be
+    compared with SI panels built on the real reporter. Flagged on the figure for the
+    author to check.
+  - The trajectory clock starts at the optimizer call, not at run start. Flagged on the
+    figure for the author to check.
+  - The model identifier `claude-opus-4-8` is preserved as the string the record stores,
+    with no external identity verification.
+
+WORD BUDGET. 222 words of prose on the page against a budget of 224, counting every token
+of two or more letters in every label, annotation, status line, table cell, axis label and
+footer line. The budget came down from 260, then 230, then 224. The panel-c key was paid for
+by shortening panel a's x axis label, both head lines and panel c's OFF status, not by
+raising the budget. The head and the foot are four lines each and every one of those eight
+lines is a caveat the honesty rules require.
+
+WHAT WOULD MAKE THIS A RESULT, and the figure should not pretend otherwise: a matched-budget
+protocol that COMPLETES in both arms, repeated across predefined targets, with endpoint
+selection fixed in advance and faithfulness scored only where final reports exist.
+
+HOUSE STYLE. agstyle only: Okabe-Ito via WONG, GREY and STRUCT, Avenir Light chain, BODY 8 /
+SMALL 6 / TINY 5, hairline spines, absolute-inch placement from the top-left. No local
+palette, no local font sizes, nothing below 6 pt. The licensed Avenir is Light and Roman and
+nothing above, so emphasis is ONE cut; where a status word has to outweigh a number, the
+second channel is size (BODY against SMALL), not a bold that does not exist. 170 x 118.9 mm.

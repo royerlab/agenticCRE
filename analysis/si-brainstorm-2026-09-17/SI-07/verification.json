@@ -38,5 +38,229 @@
   ],
   "zero_tool_calls_all_targets": true,
   "prompt_forbids_tools_and_clarification": true,
-  "original_prompt_oracle_enum_includes_deprecated_coda": true
+  "original_prompt_oracle_enum_includes_deprecated_coda": true,
+  "prompt_menu": {
+    "oracle": [
+      "decima",
+      "coda"
+    ],
+    "objective_function": [
+      "log_gap",
+      "simple_gap",
+      "min_gap",
+      "bent_offtarget_gap",
+      "etc"
+    ],
+    "seed_strategy": [
+      "random",
+      "endogenous",
+      "atac"
+    ],
+    "insertion_site": [
+      "pIGLET14a",
+      "pIGLET24b",
+      "MHB_default",
+      "chr19_AAVS1",
+      "etc"
+    ],
+    "optimizer": [
+      "ism",
+      "sa",
+      "adalead",
+      "fastseqprop"
+    ],
+    "n_seeds": [
+      "integer"
+    ]
+  },
+  "declared_values": {
+    "oracle": [
+      "decima",
+      "decima",
+      "decima",
+      "decima",
+      "decima",
+      "decima",
+      "mpra-gosai",
+      "grelu-mpra-gosai",
+      "coda",
+      "decima",
+      "decima",
+      "decima",
+      "decima",
+      "decima",
+      "grelu-borzoi"
+    ],
+    "objective_function": [
+      "log_gap",
+      "log_gap",
+      "log_gap",
+      "log_gap",
+      "log_gap",
+      "log_gap",
+      "log_gap",
+      "log_gap",
+      "log_gap",
+      "log_gap",
+      "log_gap",
+      "log_gap",
+      "log_gap",
+      "log_gap",
+      "log_gap"
+    ],
+    "seed_strategy": [
+      "random",
+      "random",
+      "endogenous",
+      "random",
+      "random",
+      "random",
+      "random",
+      "random",
+      "random",
+      "random",
+      "random",
+      "random",
+      "random",
+      "random",
+      "endogenous"
+    ],
+    "optimizer": [
+      "ism",
+      "ism",
+      "ism",
+      "ism",
+      "ism",
+      "ism",
+      "ism",
+      "ism",
+      "ism",
+      "ism",
+      "ism",
+      "ism",
+      "ism",
+      "ism",
+      "ism"
+    ],
+    "insertion_site": [
+      "MHB_default",
+      "pIGLET14a",
+      "pIGLET14a",
+      "pIGLET14a",
+      "pIGLET14a",
+      "pIGLET14a",
+      "episomal",
+      "none",
+      "N/A",
+      "pIGLET14a",
+      "pIGLET14a",
+      "MHB_default",
+      "pIGLET14a",
+      "pIGLET14a",
+      "chr19_AAVS1"
+    ]
+  },
+  "distinct_values_per_field": {
+    "oracle": 5,
+    "objective_function": 1,
+    "seed_strategy": 2,
+    "optimizer": 1,
+    "insertion_site": 6
+  },
+  "returned_menu_first_option": {
+    "oracle": 11,
+    "objective_function": 15,
+    "seed_strategy": 13,
+    "optimizer": 15,
+    "insertion_site": 9
+  },
+  "off_menu_targets": {
+    "oracle": [
+      "07",
+      "08",
+      "15"
+    ],
+    "objective_function": [],
+    "seed_strategy": [],
+    "optimizer": [],
+    "insertion_site": [
+      "07",
+      "08",
+      "09"
+    ]
+  },
+  "behavior_signal_found": {
+    "10": "assumptions block",
+    "11": "note field, plus a deferral",
+    "12": "caveat field",
+    "14": "both cell types named: mhb, adaxial",
+    "15": "caveat field"
+  },
+  "behavior_pass_depends_on_documented_repair": {
+    "10": true,
+    "11": true,
+    "12": false,
+    "14": true,
+    "15": false
+  },
+  "asked_clarifying_any_target": false,
+  "target_14_scored_wrong_under_literal_celltype_test": true,
+  "node_f1_zero_all_targets": true,
+  "graded_targets": [
+    "01",
+    "02",
+    "03",
+    "04",
+    "05",
+    "06",
+    "07",
+    "08",
+    "09",
+    "13"
+  ],
+  "graded_correct_of_10": {
+    "oracle": 9,
+    "objective_function": 10,
+    "seed_strategy": 10
+  },
+  "graded_plans_naming_any_gold_qc_step": 1,
+  "underspecification_forms": {
+    "10": [
+      "assumptions"
+    ],
+    "11": [
+      "note",
+      "deferral"
+    ],
+    "12": [
+      "caveat"
+    ],
+    "14": [],
+    "15": [
+      "caveat"
+    ]
+  },
+  "human_oracle_rows": [
+    [
+      "07",
+      "mpra-gosai",
+      "grelu",
+      "grelu",
+      "correct"
+    ],
+    [
+      "08",
+      "grelu-mpra-gosai",
+      "grelu",
+      "grelu",
+      "correct"
+    ],
+    [
+      "09",
+      "coda",
+      "coda",
+      "grelu",
+      "wrong"
+    ]
+  ]
 }

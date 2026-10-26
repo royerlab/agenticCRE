@@ -1,54 +1,151 @@
 {
   "id": "SI-06",
-  "title": "Accessibility rank and predicted expression specificity",
+  "title": "Accessibility rank tracks predicted specificity between tissues, not within them",
   "status": "REAL_DATA",
-  "claim": "The selected candidate panel shows a positive pooled DanioCell association, a near-zero pooled Zebrahub association, and limited within-tissue evidence; pooling and checkpoint context matter.",
+  "claim": "The DanioCell pooled correlation between accessibility rank and predicted specificity (rho=+0.425, 95% interval +0.272 to +0.557, p=1.64e-7, n=140) is carried between the seven tissues; ranked within tissue over the same 140 candidates it attenuates to +0.079 (95% interval -0.093 to +0.246, p=0.356), and no single tissue survives correction across 14 tests. Zebrahub's pooled estimate sits near zero (rho=+0.022, p=0.798). The figure does not claim the within-tissue association is absent: n=20 per tissue over a restricted score range cannot exclude one, and the line under the estimate says so.",
   "sources": [
     "<WORKTREES>/agenticCRE-peaks-parts-list/results/peaks-parts-list/all_peaks_cross_tissue.csv",
     "<WORKTREES>/agenticCRE-peaks-parts-list/results/peaks-parts-list/summary_cross_tissue.csv",
+    "<WORKTREES>/agenticCRE-peaks-parts-list/results/peaks-parts-list/{tissue}/validation_stats_{zebrahub,daniocell}.json",
+    "<WORKTREES>/agenticCRE-peaks-parts-list/results/peaks-parts-list/{tissue}/decima_tasks_{zebrahub,daniocell}.csv",
+    "<WORKTREES>/agenticCRE-peaks-parts-list/src/agenticcre/sdk/tools/decima_tools.py (the AS-RUN module, frozen)",
     "<WORKTREES>/agenticCRE-peaks-parts-list/configs/celltype_mapping_parts_list_to_decima.yaml",
     "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/scripts/peaks_parts_list/10_cross_tissue_summary.py",
     "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/scripts/peaks_parts_list/03_validate_seeds_decima.py",
     "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/docs/research/peaks-parts-list-preliminary.md"
   ],
+  "epsilon": 0.01,
+  "scaffold": {
+    "insertion_site": "pIGLET14a",
+    "cargo": "EBFP",
+    "cargo_bp": 717,
+    "minimal_promoter": "none; VERIFIED against the frozen as-run module, which has no minimal-promoter parameter",
+    "placement": "element at the transcription start site",
+    "verification": "The predictions are dated 2026-04-30. The realistic beta-globin minimal promoter + mNeonGreen scaffold entered the SDK on 2026-07-03 (agenticCRE commit 0826546), after the run. data/asrun_decima_tools.py.txt contains no occurrence of 'minimal_promoter' or 'legacy_scaffold'; data/asrun_03_validate_seeds_decima.py.txt forwards only return_full and insertion_site, so cargo_seq stayed at the 717 bp EBFP default. build.py asserts all of this against the frozen text on every run.",
+    "note": "A third construct. Not the mNeonGreen + 129 bp beta-globin minP reporter of SI-03, and not the chr4 + EBFP legacy of SI-01/02/04. Absolute target activity T is never plotted and is not comparable across those items."
+  },
+  "background_denominator": {
+    "zebrahub/16hpf": 24,
+    "zebrahub/19hpf": 26,
+    "daniocell/14-21": 73,
+    "note": "T is a single head throughout. The denominator varies across panels and, inside panel a, across tissues: epidermis and hindbrain are scored at 19 hpf and are drawn open in panels a AND c. All three panels print their own denominator, panel c including all three counts alongside the statement that it sets discrete Zebrahub timepoints beside a pooled DanioCell stage range.",
+    "reconciliation": "Derived twice and asserted equal: the run metadata records n_background_tasks, and the checkpoints' own task tables give the head count at each stage. Heads at a stage, less the one target head, equals the recorded background: 25-1=24, 27-1=26, 74-1=73."
+  },
+  "checkpoint_coverage": {
+    "zebrahub": {
+      "heads": 304,
+      "n_stages": 10,
+      "kind": "discrete timepoints",
+      "range": "10 hpf to 10 dpf"
+    },
+    "daniocell": {
+      "heads": 1047,
+      "n_stages": 14,
+      "kind": "pooled stage bins",
+      "range": "3 to 120 hpf"
+    },
+    "note": "Derived at build time from data/decima_tasks_{zebrahub,daniocell}.csv, which are byte-identical across all seven tissue directories. A previous revision carried these as an unverified note.",
+    "open_discrepancy": "14 DanioCell stage bins are derived here, where 10 is quoted elsewhere in this SI set. Flagged in vermillion on the figure for the author to reconcile."
+  },
   "limitations": [
-    "Model predictions on legacy pIGLET14a + EBFP per run metadata; historical SDK cargo default not independently reconstructed.",
-    "Top 20 eligible peaks per tissue were preselected, restricting score ranges and generalizability.",
-    "Zebrahub targets 16 hpf except epidermis/hindbrain 19 hpf; DanioCell uses 14\u201321 hpf bins.",
-    "Positive pooled DanioCell association must not be described as a negative result; causal pooling explanation is not established.",
-    "One nominal within-tissue p<0.05, none after BH across 14 tests; n=20 per tissue limits inference.",
-    "Exploratory asymptotic Spearman p-values, no uncertainty intervals.",
-    "Does not test ATAC seeds versus ISM or a causal escalation rule."
+    "Epsilon is 0.01 for this item and takes three values across the SI set (0, 0.01, 0.1); a log gap is not comparable between items. The figure prints the epsilon in panel a's y-axis label and in the footer, and measures the sensitivity of the statistic it argues from: at eps=0.1 the pooled DanioCell rho moves +0.425 to +0.453. The plotted RANGE at eps=0.1, [-0.65, +1.89] rather than [-1.86, +2.15], is in caption.md; the footer carries the rho because that is the number on the page.",
+    "The background denominator is not constant: 24 Zebrahub heads at 16 hpf, 26 at 19 hpf, 73 DanioCell heads over a pooled 14-21 hpf bin. EVERY PANEL NAMES ITS OWN: a and b under their titles, c in its note, which also states that the amber rows are scored against one timepoint and the blue against a pooled bin, a different background CONSTRUCTION. Each count appears once, above the panel it belongs to; the footer carries the definition of B and the checkpoint coverage only.",
+    "Top 20 eligible peaks per tissue were preselected, restricting the accessibility range and limiting generalisation to all peaks. Stated in the footer and beside the within-tissue estimate it qualifies.",
+    "The positive pooled DanioCell association must not be described as a negative result. The figure shows that the pooled and within-tissue estimates answer different questions; it does not establish a mechanism for the between-tissue offsets, and the panel c title says 'attenuates', never 'removes'.",
+    "One nominal within-tissue p<0.05 of 14 tests, none after Benjamini-Hochberg (minimum q = 0.4424); n=20 per tissue limits inference in both directions.",
+    "Confidence intervals are new in this revision and are descriptive, not prespecified. The frozen audit for this item deliberately carried none.",
+    "Target cell labels and developmental windows differ across checkpoints and are not strictly matched timepoints.",
+    "The V3 accessibility score is taken as given; neither its construction nor the underlying assay is validated here.",
+    "Does not test ATAC seeds against in silico mutagenesis, and reports no measured reporter activity.",
+    "OPEN FOR THE AUTHOR, flagged on the figure: DanioCell's frozen task table resolves to 14 stage bins, where 10 is quoted elsewhere in this SI set.",
+    "OPEN FOR THE AUTHOR, flagged on the figure: the epsilon and construct values this figure quotes for OTHER SI items are taken from the SI-set record and are not reachable from this item's frozen inputs. Everything else on the page is re-derived here. The claims that depend on them -- that a log gap is not comparable between items and that absolute target activity is not comparable -- hold either way, because T is never plotted."
   ],
   "panels": [
     {
-      "label": "A",
-      "title": "Zebrahub checkpoint",
-      "evidence": "140 observed candidate rows; pooled Spearman rho=.0218407645, p=.7978449913."
+      "label": "a",
+      "title": "Zebrahub: pooled ρ near zero",
+      "evidence": "140 observed candidate rows; pooled Spearman rho=+0.0218407645, p=0.7978449913, 95% interval [-0.145, +0.187]. The title locates the estimate rather than asserting an absence, which p=0.798 at n=140 does not establish. Seven tissue means drawn and each directly labelled; the name is body ink and the leader a neutral grey, so a leader is never the colour of the points it crosses. Epidermis and hindbrain open, for their 19 hpf background of 26 heads. Panel note gives the denominator: 24 heads at 16 hpf, 26 at 19 hpf. The 140 individual peaks are drawn at s=5.0 in a 44 per cent tint of the checkpoint hue, raised from s=3.6 at 58 per cent after a review called them 'tiny, pale marks' that would leave the tissue means disproportionately prominent on paper; a centroid is still 2.6 times the diameter and at full strength. The x axis reads 'Accessibility score (V3 z-score; log scale)': a review could not tell whether the old '(V3 z-score, log)' named the score or the axis, since the ticks show untransformed values."
     },
     {
-      "label": "B",
-      "title": "DanioCell checkpoint",
-      "evidence": "Same 140 candidates; pooled rho=.4251732960, p=1.638639041e-7."
+      "label": "b",
+      "title": "DanioCell: pooled ρ is positive",
+      "evidence": "Same 140 candidates at byte-identical x and on the same y scale as a; pooled rho=+0.4251732960, p=1.638639041e-7, 95% interval [+0.272, +0.557]. The title was 'the tissue means rise' and that claim does not hold as drawn -- optic cup's mean sits below several means to its left and hatching gland's below hemangioblasts' -- so it now reports the rank statistic that was computed. Panel note gives the denominator: 73 heads, pooled 14-21 hpf bin. The 140 individual peaks are drawn at s=5.0 in a 44 per cent tint of the checkpoint hue, raised from s=3.6 at 58 per cent after a review called them 'tiny, pale marks' that would leave the tissue means disproportionately prominent on paper; a centroid is still 2.6 times the diameter and at full strength. The x axis reads 'Accessibility score (V3 z-score; log scale)': a review could not tell whether the old '(V3 z-score, log)' named the score or the axis, since the ticks show untransformed values."
     },
     {
-      "label": "C",
-      "title": "Within each tissue",
-      "evidence": "14 correlations of 20 observed candidates each; one nominal p<.05, zero BH q<.05."
+      "label": "c",
+      "title": "Pooled association attenuates within tissue",
+      "evidence": "14 tissue correlations of 20 candidates each with Fisher-z (Bonett-Wright) intervals, plus two summary rows, 'Pooled across tissues' and 'Ranked within tissue'. The summary block takes about half the plotting height, asserted on every build in both directions, and each summary row is a left-flush block: the row name at 8 pt in the heavier cut, what the row is, then its DanioCell estimate, interval and p value together on one 9 pt line in the heavier cut and in the DanioCell hue -- +0.43 [+0.27, +0.56] p = 2 x 10^-7 and +0.08 [-0.09, +0.25] p = 0.36. Those two lines are the strongest type on the page after the panel titles; they went 6 pt regular, then 8 pt, then 9 pt, each step after a review read the footer as competing with them. DanioCell +0.4252 to +0.0786; Zebrahub +0.0218 to -0.0973 (p=0.253, [-0.264, +0.075]), drawn but not printed. One nominal p<0.05 (optic cup / DanioCell, rho=+0.4526, p=0.0451), zero BH q<0.05, minimum q=0.4424. The definition of the decisive row, 'Both axes ranked within tissue, then pooled.', sits AT the row in 8 pt body ink rather than in the header, after a review found it at 6 pt and said the sentence needed to interpret the statistic required close reading at 170 mm. The header note names the two background constructions and gives all three denominators in two lines rather than three, which is the room the 8 pt definition below took. A line under the within-tissue numbers reads 'Uncertain, not excluded: n = 20 top-ranked peaks per tissue, a restricted range.', at 8 pt with extra clear paper above it: a review found this limit on interpretation set at 6 pt, smaller than the construct and coverage notes in the footer. It absorbed the top-20 selection rule from the footer's Statistics line, because the restricted range IS that selection and the two sat a page apart. The panel carries no left spine: its vertical axis is a list of names, not a scale, and the spine ran through all four summary lines."
     }
   ],
-  "regenerate": "python build.py (numpy, pandas, scipy, matplotlib; CPU only)",
+  "statistics": {
+    "within_tissue_estimator": "Accessibility and specificity are ranked inside each tissue and the ranks pooled over all 140 candidates. Every tissue contributes the same rank distribution, so the statistic holds no between-tissue term; it equals the arithmetic mean of the seven tissue rho exactly, and build.py asserts that identity on every run (agreement to 1e-17).",
+    "intervals": "Fisher z with the Bonett-Wright standard error sqrt((1 + rho^2/2)/(n-3)) throughout: n=20 for a tissue row, n=140 for a pooled row, and n = 140 - 7 = 133 for the ranked-within-tissue row, which is that statistic's own degrees of freedom. The figure's Statistics line now NAMES the Bonett-Wright SE and all three n values; a review read 'Fisher-z intervals' and could not tell which sample any one interval was built on, nor that the Spearman SE is not the 1/(n-3) one a reader assumes from Pearson.",
+    "multiplicity": "Benjamini-Hochberg across the 14 within-tissue tests.",
+    "p_values": "scipy.stats.spearmanr, two-sided asymptotic; exploratory for this selected panel."
+  },
+  "style": "agenticCRE/analysis/manuscript-figs/harness/agstyle.py (the manuscript's locked style; same module as Figures 1 and 2)",
+  "geometry": {
+    "width_mm": 170.0,
+    "height_mm": 139.7
+  },
+  "typography": {
+    "panel_titles_pt": 8,
+    "footer_pt": 8,
+    "labels_and_ticks_pt": 6,
+    "note": "Four sizes, all from agstyle: 9 pt for the two decisive numbers, 8 pt for panel titles, the within-tissue definition and qualification, and the footer, 6 pt for panel notes, tick labels and tissue names, and 9 pt for panel letters. The two summary number lines in panel c rose from 8 pt to 9 pt in the heavier cut, in the DanioCell hue: a review measured the footer's lettering as 'comparable in size to the two blue result lines' and read the page as having no dominant element. Dropping the footer to 6 pt was tried and a review called that block 'present without being readable' at 170 mm, so the step came from the result going up. The qualification under the within-tissue number, 'Uncertain, not excluded: n = 20 top-ranked peaks per tissue, a restricted range.', also rose from 6 pt to 8 pt after a review found this essential limit set smaller than the provenance notes in the footer. The footer runs in two columns of about 2.9 in so a line is about 55 characters, every entry is two lines, and the build prints the per-entry line count. No checkpoint hue is used for type anywhere except those two number lines, which have to bind to one of two marks on their row. Only the 'Author to check' label is vermillion, and it lost its capitals after a review found it supplying 'another strong focal point' beside the results it is subordinate to. Words on the page, excluding axis tick numerals: 344, down from 391. The lower block is 21.5 per cent of the page height, down from 27.",
+    "result_pt": 9
+  },
+  "regenerate": "/home/yang-joon.kim/.conda/envs/litemind_env/bin/python build.py  (numpy, pandas, scipy, matplotlib; CPU only)",
+  "output": "manuscript-agentic-reg-seq-design/figures/SI/SI-06.{png,pdf,svg}",
   "artifacts": [
-    "SI-06.pdf",
-    "SI-06.png",
-    "SI-06.svg",
+    "build.py",
     "caption.md",
     "audit.md",
-    "build.py",
     "data/all_peaks_cross_tissue.csv",
     "data/summary_cross_tissue.csv",
+    "data/validation_metadata.json",
+    "data/celltype_mapping_parts_list_to_decima.yaml",
+    "data/decima_tasks_zebrahub.csv",
+    "data/decima_tasks_daniocell.csv",
+    "data/asrun_decima_tools.py.txt",
+    "data/asrun_03_validate_seeds_decima.py.txt",
+    "data/source_manifest.json",
     "data/statistics.json",
     "data/correlations_recomputed.csv"
   ],
-  "synthetic_data": false
+  "brief": "agenticCRE/analysis/manuscript-figs/harness/briefs/si06.txt",
+  "synthetic_data": false,
+  "layout": {
+    "panel_h_in": 2.72,
+    "panel_c_summary_block_fraction": 0.51,
+    "note": "Panel height went 2.30 to 2.55 to 2.72 in. The first rise was label placement: all seven Zebrahub tissue means fall inside a band about a fifth of the panel's height and the room a label needs there is vertical. The second was the footer share: a review measured the lower block at 'roughly 23% of the page', and the honest way to move that ratio is to give the panels the room rather than to shrink the page around an unchanged block. The page went from 138.2 to 139.7 mm while the panels grew 4.3 mm, so the footer fell from 22.8 to 21.5 per cent. Panel c's two summary rows carry the argument and take about half the plotting height, asserted in both directions: the block may neither overrun the x axis nor stop more than 0.26 in short of it. The zero reference line stops just below the within-tissue marks and every summary line knocks a white break out of what it crosses, so no rule can read as a strikethrough across an estimate. Panel c has no left spine. Two asserts hold the page height to the footer block's measured height, within a seventh of an inch, and a third holds the two footer columns level.",
+    "footer_share": 0.215
+  },
+  "label_placement": {
+    "search": "Iterative deepening on the slot ring, not one flat pass. A flat pass hands the nearest free slot to whichever tissue is searched first and pushes the rest outward, which is what a review read as a wrong attachment; the deepening takes the first ring depth that admits a complete assignment and so minimises the WORST leader on the panel. Within a ring, straight-up and straight-down slots are tried before sideways ones, because both panels put their means in a horizontal band and a sideways leader travels along it past the other six marks. The whole PAIRWISE relation is precomputed and the search FORWARD CHECKS against it, which is completeness and not permissiveness: the plain tree walk this replaced spent its whole budget re-deciding the same pairs, so a tightened constraint came back as 'no assignment at any ring' when assignments existed two rings out.",
+    "rules": "A label sits inside its panel, covers no other label, keeps LABEL_CLEAR_PT of paper from every centroid it does not name, and sits no more than BIND_SLACK_PT further from its own centroid than from the nearest other one. Its leader passes no nearer than CLEAR_PT to a centroid it does not point at, runs through no other label, and crosses no other leader.",
+    "binding_rule_limit": "The rule this panel wants is 'every name is nearest its own centroid'. THAT RULE IS IMPOSSIBLE HERE and the search proves it: no assignment exists at any ring in either panel, at any clearance, because all seven Zebrahub means sit inside a band narrower than a label is wide. What is achievable is a bound on the ambiguity. The defect a review caught had eleven points of it -- 'Optic cup' sat seven points from the hatching-gland centroid and eighteen from its own -- and 1.5 pt is the tightest bound both panels admit; at 1.0 panel a has no assignment at any ring.",
+    "leaders": "Drawn directly, not by annotate's arrowprops. That arrow aims at the text's ANCHOR and stops shrinkB short of it, which measured 8.3 pt of gap to the label's own box on a vertical slot whatever shrinkB was set to; a review read the result as 'the leader ends visibly short of the text'. draw_leaders computes the box edge and stops SHRINK_B short of THAT, so the gap is the same on every slot. Endpoints are computed in display pixels and stored in data coordinates, so the line lands in the same place when the page renders at 300 dpi.",
+    "measured": {
+      "panel_a_ring": 4,
+      "panel_b_ring": 0,
+      "panel_a_furthest_name_pt": 29.0,
+      "panel_b_furthest_name_pt": 23.0,
+      "panel_a_worst_binding_pt": -0.5,
+      "panel_b_worst_binding_pt": 0.5,
+      "shortest_drawn_leader_pt": 6.7,
+      "asserted_name_distance_cap_pt": 62,
+      "asserted_shortest_leader_floor_pt": 3.0,
+      "note": "Re-measured after the panel grew to 2.72 in. Panel a's deepening now stops at ring 4 rather than ring 2 and its furthest name sits 29.0 pt from its own centroid, against the 62 pt cap: the ladder's rings are fixed in points while the band of means spreads with the panel, so a taller panel does not monotonically shorten the leaders. Every attachment was checked by eye in the render. In panel b every name is now nearest its own centroid."
+    },
+    "min_leader_pt": 5.0,
+    "leader_lw": 0.75,
+    "leader_colour": "STRUCT['muted'] -- a leader is chrome, and an amber line crossing a field of amber points is the colour of the data it threads",
+    "clear_pt": 3.3,
+    "label_clear_pt": 5.0,
+    "bind_slack_pt": 1.5,
+    "mark_pad_px": 1.0,
+    "tb_pad_px": 5.0,
+    "note": "The slot ladder's inner ring is derived, not chosen: the nearest slot is the radius at which MIN_LEADER_PT of line still shows after the gaps at each end. What is actually drawn is then measured and asserted, because the text box a line stops at is wider than the word inside it. CLEAR_PT 3.4 leaves no legal assignment. The T = B annotation sits at the LEFT end of the zero line: at the right end it shared a baseline with the right-hand centroid's name and 'Optic cup  T = B' read as one phrase."
+  }
 }

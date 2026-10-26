@@ -439,9 +439,17 @@ def _verify_design(session_dir: Path) -> Dict[str, Any]:
     })
 
     # Check 3: at least one optimization or design tool was invoked
+    # Must stay in sync with hooks.optimization_tools. This set had drifted:
+    # it listed coda_optimize (archived, never registered on any MCP server) and
+    # omitted three live ones. The consequential omission was optimize_sequence
+    # -- the dispatcher every model skill instructs, which delegates in-process
+    # so the observation log records THAT name -- which made a real design run
+    # look exploratory. Advisory only (appends to warnings_, never blocking),
+    # but the false negative hit zebrafish too.
     design_tools = {
-        "decima_optimize", "similarity_optimize", "multi_init_optimize",
-        "ledidi_optimize", "ledidi_edit", "grelu_optimize", "coda_optimize",
+        "decima_optimize", "decima_optimize_seeds", "similarity_optimize",
+        "multi_init_optimize", "ledidi_optimize", "ledidi_edit",
+        "grelu_optimize", "mammalian_optimize", "optimize_sequence",
     }
     design_calls = [r for r in obs if r.get("tool") in design_tools]
     if not design_calls:

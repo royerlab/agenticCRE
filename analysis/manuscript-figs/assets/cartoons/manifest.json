@@ -1,0 +1,2552 @@
+{
+ "what": "Cartoon glyphs cut from the old panel a of the author's hand-assembled Figure 1. Every cut is a rectangular clip of the source page, so the art is the author's own, unredrawn.",
+ "source_pdf": "/hpc/projects/data.science/yangjoon.kim/github_repos/manuscript-agentic-reg-seq-design/figures/Fig_agent_architecture/Fig_agent_architecture.pdf",
+ "source_page_pt": {
+  "w": 510.236,
+  "h": 680.315
+ },
+ "old_panel_a_extent_pt": {
+  "x": [
+   0,
+   510.236
+  ],
+  "y_from_top": [
+   0,
+   252
+  ]
+ },
+ "method": "pdftocairo -pdf clips the page to the box and keeps vector; gs -sDEVICE=bbox measures the surviving ink; a second gs pass shifts that ink to the origin on a page cut to fit. Wrapper: cropglyph.sh IN OUT X Y_FROM_TOP W H. gs runs with -dDownsampleColorImages=false and -dColorImageFilter=/FlateEncode, so embedded rasters cross the crop without recompression.",
+ "coordinates": "points, measured from the page TOP-LEFT, which is what pdftocairo -x -y take",
+ "verification": "Every PNG preview in this directory was rendered at 300 dpi and read back to confirm it depicts the intended glyph, carries no clipped text and catches no neighbouring label. Eleven boxes were tightened after that read.",
+ "typography": "Every glyph that carries text embeds a subset of Avenir-Light, except panelA_full which also embeds Avenir-Book. Avenir is embedded, so these files render correctly without the font installed.",
+ "known_limits": [
+  "The volcano plot cannot be separated from its 'identify top DE genes' callout or from the four small cell blobs by a rectangle; the three overlap in page coordinates.",
+  "Glyphs cut from inside the lavender Computational Biologist container carry that container's pale background fill. comp_biologist_panel keeps it deliberately.",
+  "The 'next round' feedback arrow spans the heatmap, so its arrowhead is only in ism_loop_full."
+ ],
+ "glyphs": {
+  "celltype_blob_row": {
+   "depicts": "The four cell-type blobs in a row, with the dashed 'cell type of interest' ring around the first. Caption excluded.",
+   "column_in_old_panel_a": "biologist",
+   "pdf": "celltype_blob_row.pdf",
+   "png_preview": "celltype_blob_row.png",
+   "preview_dpi": 300,
+   "crop_box_pt": {
+    "x": 15,
+    "y_from_page_top": 17,
+    "w": 118,
+    "h": 34
+   },
+   "page_pt": {
+    "w": 104.49,
+    "h": 28.96
+   },
+   "page_mm": {
+    "w": 36.9,
+    "h": 10.2
+   },
+   "bytes": 93482,
+   "sha256": "bda567fb1151a1890b8a1ea5a288606085e14e34f1b6f453f70bdb7d22978ca4",
+   "is_pure_vector": false,
+   "embedded_rasters": [
+    {
+     "width_px": 536,
+     "height_px": 560,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1913.0
+    },
+    {
+     "width_px": 527,
+     "height_px": 532,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1913.0
+    },
+    {
+     "width_px": 564,
+     "height_px": 568,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1913.0
+    },
+    {
+     "width_px": 576,
+     "height_px": 518,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1913.0
+    }
+   ],
+   "fonts": [
+    {
+     "name": "IGKYTD+Avenir-Light",
+     "type": "TrueType",
+     "encoding": "WinAnsi",
+     "embedded": true,
+     "subset": true
+    }
+   ],
+   "caveats": [],
+   "max_print_width_mm_at_300dpi": 235.1,
+   "raster_note": "the embedded rasters sit at 1913 ppi as placed, so this glyph may be enlarged 6.4 times before any raster drops below 300 dpi",
+   "compared_with_earlier_cut": {
+    "earlier_file": "/hpc/scratch/group.data.science/yang-joon.kim/claude-tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-manuscript-agentic-reg-seq-design/7ac180d9-313a-4d61-8ee9-46f3563db759/scratchpad/figwork/assets/extracted/glyph_celltype_blob_row.pdf",
+    "verdict": "better",
+    "reason": "Same four raster blobs at identical pixel dimensions. The new cut carries no caption and no stray tick mark; the old cut carries both.",
+    "kept": "new"
+   }
+  },
+  "celltype_blob_row_labeled": {
+   "depicts": "The same four blobs plus the 'celltype of interest' caption.",
+   "column_in_old_panel_a": "biologist",
+   "pdf": "celltype_blob_row_labeled.pdf",
+   "png_preview": "celltype_blob_row_labeled.png",
+   "preview_dpi": 300,
+   "crop_box_pt": {
+    "x": 10,
+    "y_from_page_top": 17,
+    "w": 124,
+    "h": 43
+   },
+   "page_pt": {
+    "w": 110.41,
+    "h": 39.1
+   },
+   "page_mm": {
+    "w": 39.0,
+    "h": 13.8
+   },
+   "bytes": 93889,
+   "sha256": "7277f17ce2fce6d83cf8afc03ed1bbc555fd04059e80c6e4760a6a084cbb6d7f",
+   "is_pure_vector": false,
+   "embedded_rasters": [
+    {
+     "width_px": 536,
+     "height_px": 560,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1913.0
+    },
+    {
+     "width_px": 527,
+     "height_px": 532,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1913.0
+    },
+    {
+     "width_px": 564,
+     "height_px": 568,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1913.0
+    },
+    {
+     "width_px": 576,
+     "height_px": 518,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1913.0
+    }
+   ],
+   "fonts": [
+    {
+     "name": "PNKQDB+Avenir-Light",
+     "type": "TrueType",
+     "encoding": "WinAnsi",
+     "embedded": true,
+     "subset": true
+    }
+   ],
+   "caveats": [
+    "catches a 1 pt vertical tick from the 'differential gene expression' arrow below"
+   ],
+   "max_print_width_mm_at_300dpi": 248.4,
+   "raster_note": "the embedded rasters sit at 1913 ppi as placed, so this glyph may be enlarged 6.4 times before any raster drops below 300 dpi",
+   "compared_with_earlier_cut": {
+    "earlier_file": "/hpc/scratch/group.data.science/yang-joon.kim/claude-tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-manuscript-agentic-reg-seq-design/7ac180d9-313a-4d61-8ee9-46f3563db759/scratchpad/figwork/assets/extracted/glyph_celltype_blob_row.pdf",
+    "verdict": "equivalent",
+    "reason": "Same art and the same stray tick as the old cut. Use celltype_blob_row and set the caption in the build script instead.",
+    "kept": "either"
+   }
+  },
+  "volcano_plot_annotated": {
+   "depicts": "The volcano plot with its axes, the three small cell blobs floating over the blue cloud, the one small blob over the red cloud, the dashed highlight ring and the 'identify top DE genes' callout.",
+   "column_in_old_panel_a": "biologist",
+   "pdf": "volcano_plot_annotated.pdf",
+   "png_preview": "volcano_plot_annotated.png",
+   "preview_dpi": 300,
+   "crop_box_pt": {
+    "x": 11,
+    "y_from_page_top": 74,
+    "w": 160,
+    "h": 112
+   },
+   "page_pt": {
+    "w": 147.44,
+    "h": 102.69
+   },
+   "page_mm": {
+    "w": 52.0,
+    "h": 36.2
+   },
+   "bytes": 66671,
+   "sha256": "094350aef5054d77a576df8e0210b8991887c4ac81c3ac1d39532565546bede2",
+   "is_pure_vector": false,
+   "embedded_rasters": [
+    {
+     "width_px": 162,
+     "height_px": 169,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1225.0
+    },
+    {
+     "width_px": 171,
+     "height_px": 172,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1225.0
+    },
+    {
+     "width_px": 174,
+     "height_px": 157,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1225.0
+    },
+    {
+     "width_px": 162,
+     "height_px": 163,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1225.0
+    }
+   ],
+   "fonts": [
+    {
+     "name": "NAOECK+Avenir-Light",
+     "type": "TrueType",
+     "encoding": "WinAnsi",
+     "embedded": true,
+     "subset": true
+    },
+    {
+     "name": "PKDUDR+Avenir-Light",
+     "type": "TrueType",
+     "encoding": "WinAnsi",
+     "embedded": true,
+     "subset": true
+    }
+   ],
+   "caveats": [
+    "No rectangle isolates the plot from its callout. The callout text starts at x = 106.4 pt and the plot's own data points run to x = 116 pt, so any box that drops the text also clips red points. A box that drops the blobs cuts the y-axis top tick. This glyph is the whole assembly or nothing."
+   ],
+   "max_print_width_mm_at_300dpi": 212.4,
+   "raster_note": "the embedded rasters sit at 1225 ppi as placed, so this glyph may be enlarged 4.1 times before any raster drops below 300 dpi",
+   "compared_with_earlier_cut": {
+    "earlier_file": "/hpc/scratch/group.data.science/yang-joon.kim/claude-tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-manuscript-agentic-reg-seq-design/7ac180d9-313a-4d61-8ee9-46f3563db759/scratchpad/figwork/assets/extracted/glyph_volcano_plot.pdf",
+    "verdict": "better",
+    "reason": "The old cut is larger (230 x 225 pt) and has a 'Volcano plot' title and full -10..10 axes, but it is set in Roboto and comes from DNA-design-biologists.pdf, so it does not match the rest of this figure. The new cut is set in Avenir-Light like everything else in panel a.",
+    "kept": "new"
+   }
+  },
+  "enhancer_rank_bars_biologist": {
+   "depicts": "Three ranked endogenous-enhancer tracks: grey upstream bar plus a red block of decreasing saturation, each with a bent TSS arrow.",
+   "column_in_old_panel_a": "biologist",
+   "pdf": "enhancer_rank_bars_biologist.pdf",
+   "png_preview": "enhancer_rank_bars_biologist.png",
+   "preview_dpi": 300,
+   "crop_box_pt": {
+    "x": 11,
+    "y_from_page_top": 199,
+    "w": 58,
+    "h": 42
+   },
+   "page_pt": {
+    "w": 45.6,
+    "h": 37.19
+   },
+   "page_mm": {
+    "w": 16.1,
+    "h": 13.1
+   },
+   "bytes": 2675,
+   "sha256": "1fd89335f4f8241e3e4ba7219fdadb2ed39ba3129567b578ec13489776724887",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [],
+   "caveats": [],
+   "max_print_width_mm_at_300dpi": null,
+   "raster_note": "pure vector, no resolution ceiling"
+  },
+  "dna_input_onehot": {
+   "depicts": "The DNA input ladder: the ACGTACGT sequence ruler with its 9-tick row, a down arrow, and the 4-row by 8-column one-hot grid in square brackets with its A/C/G/T row labels. Eight of the 32 cells are filled, along the ACGTACGT diagonal.",
+   "column_in_old_panel_a": "ai_ml",
+   "pdf": "dna_input_onehot.pdf",
+   "png_preview": "dna_input_onehot.png",
+   "preview_dpi": 300,
+   "crop_box_pt": {
+    "x": 164,
+    "y_from_page_top": 34,
+    "w": 44,
+    "h": 40
+   },
+   "page_pt": {
+    "w": 37.95,
+    "h": 34.51
+   },
+   "page_mm": {
+    "w": 13.4,
+    "h": 12.2
+   },
+   "bytes": 8027,
+   "sha256": "eafadb9b51eee4daa6e210bb9c400027fb780c2bb9ac915ac1770eb72f91b044",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "HWSDFX+Avenir-Light",
+     "type": "TrueType",
+     "encoding": "WinAnsi",
+     "embedded": true,
+     "subset": true
+    },
+    {
+     "name": "PVURBU+Avenir-Light",
+     "type": "TrueType",
+     "encoding": "WinAnsi",
+     "embedded": true,
+     "subset": true
+    }
+   ],
+   "caveats": [],
+   "max_print_width_mm_at_300dpi": null,
+   "raster_note": "pure vector, no resolution ceiling",
+   "corrections": [
+    "2026-10-24: the grid is 4 x 8, not 4 x 10. Counted 32 cell interiors by connected components on a 1400 dpi render."
+   ]
+  },
+  "neural_net": {
+   "depicts": "The five-layer feed-forward network, pale-blue nodes with full edge bundles.",
+   "column_in_old_panel_a": "ai_ml",
+   "pdf": "neural_net.pdf",
+   "png_preview": "neural_net.png",
+   "preview_dpi": 300,
+   "crop_box_pt": {
+    "x": 215,
+    "y_from_page_top": 35,
+    "w": 50,
+    "h": 45
+   },
+   "page_pt": {
+    "w": 45.9,
+    "h": 43.0
+   },
+   "page_mm": {
+    "w": 16.2,
+    "h": 15.2
+   },
+   "bytes": 5755,
+   "sha256": "3c0a41e4f0bd35711225563eaf3038d6f2afc68dc07210867a3ffa852be97347",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [],
+   "caveats": [],
+   "max_print_width_mm_at_300dpi": null,
+   "raster_note": "pure vector, no resolution ceiling",
+   "compared_with_earlier_cut": {
+    "earlier_file": "/hpc/scratch/group.data.science/yang-joon.kim/claude-tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-manuscript-agentic-reg-seq-design/7ac180d9-313a-4d61-8ee9-46f3563db759/scratchpad/figwork/assets/extracted/glyph_neuralnet.pdf",
+    "verdict": "better",
+    "reason": "Both are vector, so neither has a resolution limit. They are different drawings: the old one is a larger, denser net from seq2func_DL_schematic.pdf that would go muddy if scaled down to 46 pt. The new one was drawn at the size panel a uses.",
+    "kept": "new"
+   }
+  },
+  "rnaseq_tracks": {
+   "depicts": "Three stacked RNA-seq coverage traces (teal, purple, salmon) with the shared rotated 'RNA-seq coverage' axis label, the 0-20 kb genomic-coordinate axis and the Cell Type 1/2/3 labels.",
+   "column_in_old_panel_a": "ai_ml",
+   "pdf": "rnaseq_tracks.pdf",
+   "png_preview": "rnaseq_tracks.png",
+   "preview_dpi": 300,
+   "crop_box_pt": {
+    "x": 272,
+    "y_from_page_top": 33,
+    "w": 78,
+    "h": 70
+   },
+   "page_pt": {
+    "w": 66.51,
+    "h": 69.12
+   },
+   "page_mm": {
+    "w": 23.5,
+    "h": 24.4
+   },
+   "bytes": 18027,
+   "sha256": "1de11d145417e99a08454b1764a6e4e27a21fc7a1f76263d828e015106b6393b",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "LCVNTE+Avenir-Light",
+     "type": "TrueType",
+     "encoding": "WinAnsi",
+     "embedded": true,
+     "subset": true
+    },
+    {
+     "name": "YQVPBF+Avenir-Light",
+     "type": "TrueType",
+     "encoding": "WinAnsi",
+     "embedded": true,
+     "subset": true
+    }
+   ],
+   "caveats": [],
+   "max_print_width_mm_at_300dpi": null,
+   "raster_note": "pure vector, no resolution ceiling",
+   "compared_with_earlier_cut": {
+    "earlier_file": "/hpc/scratch/group.data.science/yang-joon.kim/claude-tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-manuscript-agentic-reg-seq-design/7ac180d9-313a-4d61-8ee9-46f3563db759/scratchpad/figwork/assets/extracted/glyph_rnaseq_tracks.pdf",
+    "verdict": "better",
+    "reason": "The old cut is a different layout from seq2func_DL_schematic.pdf: three separately boxed panels each with its own 'RNA-seq' label, set in Avenir-Roman, and its gene model is clipped at the bottom. The new cut is the layout panel a actually uses, and it is not clipped.",
+    "kept": "new"
+   }
+  },
+  "rnaseq_tracks_titled": {
+   "depicts": "The same three tracks with the 'Functional Genomics Tracks' section heading above them.",
+   "column_in_old_panel_a": "ai_ml",
+   "pdf": "rnaseq_tracks_titled.pdf",
+   "png_preview": "rnaseq_tracks_titled.png",
+   "preview_dpi": 300,
+   "crop_box_pt": {
+    "x": 276,
+    "y_from_page_top": 23,
+    "w": 81,
+    "h": 80
+   },
+   "page_pt": {
+    "w": 75.29,
+    "h": 75.98
+   },
+   "page_mm": {
+    "w": 26.6,
+    "h": 26.8
+   },
+   "bytes": 18789,
+   "sha256": "4c3bd721140bd3d465bc4d5cc442257366199412b4c7d009e36cd1e990146df3",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "CLKUAR+Avenir-Light",
+     "type": "TrueType",
+     "encoding": "WinAnsi",
+     "embedded": true,
+     "subset": true
+    },
+    {
+     "name": "YQVPBF+Avenir-Light",
+     "type": "TrueType",
+     "encoding": "WinAnsi",
+     "embedded": true,
+     "subset": true
+    }
+   ],
+   "caveats": [],
+   "max_print_width_mm_at_300dpi": null,
+   "raster_note": "pure vector, no resolution ceiling"
+  },
+  "gene_model_tss": {
+   "depicts": "The four-exon gene model: navy exon blocks joined by thin introns, with a bent TSS arrow at the left.",
+   "column_in_old_panel_a": "ai_ml",
+   "pdf": "gene_model_tss.pdf",
+   "png_preview": "gene_model_tss.png",
+   "preview_dpi": 300,
+   "crop_box_pt": {
+    "x": 283,
+    "y_from_page_top": 103,
+    "w": 52,
+    "h": 12
+   },
+   "page_pt": {
+    "w": 41.15,
+    "h": 5.68
+   },
+   "page_mm": {
+    "w": 14.5,
+    "h": 2.0
+   },
+   "bytes": 2658,
+   "sha256": "34c792a56d147ec667178dd2ec77a3efd40f106bfbe427a0e514d45dd5157784",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [],
+   "caveats": [],
+   "max_print_width_mm_at_300dpi": null,
+   "raster_note": "pure vector, no resolution ceiling"
+  },
+  "ism_construct_bar": {
+   "depicts": "The grey upstream bar plus red enhancer block with a bent TSS arrow that feeds the ISM loop.",
+   "column_in_old_panel_a": "ai_ml",
+   "pdf": "ism_construct_bar.pdf",
+   "png_preview": "ism_construct_bar.png",
+   "preview_dpi": 300,
+   "crop_box_pt": {
+    "x": 188,
+    "y_from_page_top": 112,
+    "w": 50,
+    "h": 14
+   },
+   "page_pt": {
+    "w": 45.72,
+    "h": 9.74
+   },
+   "page_mm": {
+    "w": 16.1,
+    "h": 3.4
+   },
+   "bytes": 2556,
+   "sha256": "aae075fda2f1c9f3aae2c49d670595a62a558db8c617b2e7233bec18203770fd",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [],
+   "caveats": [],
+   "max_print_width_mm_at_300dpi": null,
+   "raster_note": "pure vector, no resolution ceiling"
+  },
+  "ism_heatmap": {
+   "depicts": "The in silico mutagenesis heatmap: 4 ACGT rows by 40 positions, blue-to-red diverging, with a black box marking the chosen substitution at row G, column 32 of 40, plus the A/C/G/T row labels.",
+   "column_in_old_panel_a": "ai_ml",
+   "pdf": "ism_heatmap.pdf",
+   "png_preview": "ism_heatmap.png",
+   "preview_dpi": 300,
+   "crop_box_pt": {
+    "x": 184,
+    "y_from_page_top": 140,
+    "w": 116,
+    "h": 29
+   },
+   "page_pt": {
+    "w": 112.79,
+    "h": 27.8
+   },
+   "page_mm": {
+    "w": 39.8,
+    "h": 9.8
+   },
+   "bytes": 8836,
+   "sha256": "cae755e2591505ffd7393db8c87f8e2375f807a58adfdbb13dfbf21a33c08e4f",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "HWSDFX+Avenir-Light",
+     "type": "TrueType",
+     "encoding": "WinAnsi",
+     "embedded": true,
+     "subset": true
+    },
+    {
+     "name": "PVURBU+Avenir-Light",
+     "type": "TrueType",
+     "encoding": "WinAnsi",
+     "embedded": true,
+     "subset": true
+    }
+   ],
+   "caveats": [
+    "carries a 1-2 px sliver of the dotted zoom wedge at the top-right corner and a 2 pt stub of the feedback arrow at the right edge; both attach to the heatmap box and no rectangle removes them"
+   ],
+   "max_print_width_mm_at_300dpi": null,
+   "raster_note": "pure vector, no resolution ceiling",
+   "compared_with_earlier_cut": {
+    "earlier_file": "/hpc/scratch/group.data.science/yang-joon.kim/claude-tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-manuscript-agentic-reg-seq-design/7ac180d9-313a-4d61-8ee9-46f3563db759/scratchpad/figwork/assets/extracted/glyph_ism_heatmap.pdf",
+    "verdict": "better",
+    "reason": "The old cut clips its own A/C/G/T labels and carries half a caption across the top. It does carry a 1-100-200 position axis the new cut lacks. Set that axis in the build script if you want it.",
+    "kept": "new"
+   },
+   "corrections": [
+    "2026-10-24: the heatmap is 4 x 40, not 4 x 24. Cell pitch measured at 32.3 px on a 900 dpi render (1295 px inner width / 32.3 = 40.1); 124 of 131 constant-colour runs were 32-33 px long."
+   ]
+  },
+  "ism_heatmap_with_key": {
+   "depicts": "The same 4 x 40 heatmap with the 'lower - higher' diverging colour key below it.",
+   "column_in_old_panel_a": "ai_ml",
+   "pdf": "ism_heatmap_with_key.pdf",
+   "png_preview": "ism_heatmap_with_key.png",
+   "preview_dpi": 300,
+   "crop_box_pt": {
+    "x": 184,
+    "y_from_page_top": 140,
+    "w": 116,
+    "h": 39
+   },
+   "page_pt": {
+    "w": 112.79,
+    "h": 37.48
+   },
+   "page_mm": {
+    "w": 39.8,
+    "h": 13.2
+   },
+   "bytes": 11030,
+   "sha256": "bf0730ebd68dd076022283a0e748d2b77e86de367d5ca30579dab26250591edd",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "HWSDFX+Avenir-Light",
+     "type": "TrueType",
+     "encoding": "WinAnsi",
+     "embedded": true,
+     "subset": true
+    },
+    {
+     "name": "WENVEQ+Avenir-Light",
+     "type": "TrueType",
+     "encoding": "WinAnsi",
+     "embedded": true,
+     "subset": true
+    }
+   ],
+   "caveats": [
+    "same two slivers as ism_heatmap"
+   ],
+   "max_print_width_mm_at_300dpi": null,
+   "raster_note": "pure vector, no resolution ceiling"
+  },
+  "ism_next_round_arrow": {
+   "depicts": "The right-hand elbow of the 'next round' feedback path with its rotated label.",
+   "column_in_old_panel_a": "ai_ml",
+   "pdf": "ism_next_round_arrow.pdf",
+   "png_preview": "ism_next_round_arrow.png",
+   "preview_dpi": 300,
+   "crop_box_pt": {
+    "x": 300,
+    "y_from_page_top": 114,
+    "w": 34,
+    "h": 55
+   },
+   "page_pt": {
+    "w": 25.2,
+    "h": 37.17
+   },
+   "page_mm": {
+    "w": 8.9,
+    "h": 13.1
+   },
+   "bytes": 6462,
+   "sha256": "36764d2e6ce553b4aecf3c3e3662c5398c86ff5892d58ccbda251f6a2be68c4d",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "GYZIFK+Avenir-Light",
+     "type": "TrueType",
+     "encoding": "WinAnsi",
+     "embedded": true,
+     "subset": true
+    }
+   ],
+   "caveats": [
+    "the arrowhead is 60 pt to the left, over the construct bar, so it cannot be included without also including most of the heatmap; use ism_loop_full when you need the complete arrow"
+   ],
+   "max_print_width_mm_at_300dpi": null,
+   "raster_note": "pure vector, no resolution ceiling"
+  },
+  "ism_target_offtarget_curve": {
+   "depicts": "The target-versus-off-target iteration curve: navy target trace rising to a plateau, tan off-target trace flat, with the inline legend and both axis labels.",
+   "column_in_old_panel_a": "ai_ml",
+   "pdf": "ism_target_offtarget_curve.pdf",
+   "png_preview": "ism_target_offtarget_curve.png",
+   "preview_dpi": 300,
+   "crop_box_pt": {
+    "x": 186,
+    "y_from_page_top": 197,
+    "w": 118,
+    "h": 52
+   },
+   "page_pt": {
+    "w": 110.92,
+    "h": 44.28
+   },
+   "page_mm": {
+    "w": 39.1,
+    "h": 15.6
+   },
+   "bytes": 8106,
+   "sha256": "974d06735487baa35f2dd74e35584bc61fc72ca64998e23b27513efcd5a8eda5",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "NKEBBP+Avenir-Light",
+     "type": "TrueType",
+     "encoding": "WinAnsi",
+     "embedded": true,
+     "subset": true
+    }
+   ],
+   "caveats": [],
+   "max_print_width_mm_at_300dpi": null,
+   "raster_note": "pure vector, no resolution ceiling"
+  },
+  "ism_loop_full": {
+   "depicts": "The whole ISM assembly in one piece: construct bar, zoom wedge, heatmap, colour key, the two-line caption, the 'next round' feedback arrow with its arrowhead, and the iteration curve.",
+   "column_in_old_panel_a": "ai_ml",
+   "pdf": "ism_loop_full.pdf",
+   "png_preview": "ism_loop_full.png",
+   "preview_dpi": 300,
+   "crop_box_pt": {
+    "x": 172,
+    "y_from_page_top": 110,
+    "w": 163,
+    "h": 140
+   },
+   "page_pt": {
+    "w": 148.46,
+    "h": 129.49
+   },
+   "page_mm": {
+    "w": 52.4,
+    "h": 45.7
+   },
+   "bytes": 18555,
+   "sha256": "d0e6b5226cec01005c2e620245dfc95f6bdc23289db5d8ba240f521873c99b01",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "RUTSTE+Avenir-Light",
+     "type": "TrueType",
+     "encoding": "WinAnsi",
+     "embedded": true,
+     "subset": true
+    },
+    {
+     "name": "CENMWI+Avenir-Light",
+     "type": "TrueType",
+     "encoding": "WinAnsi",
+     "embedded": true,
+     "subset": true
+    }
+   ],
+   "caveats": [],
+   "max_print_width_mm_at_300dpi": null,
+   "raster_note": "pure vector, no resolution ceiling"
+  },
+  "comp_biologist_panel": {
+   "depicts": "The whole lavender 'Computational Biologist' container: heading, subheading, the three ranked design tracks, both zoom wedges, the motif-scan slab, the add-or-subtract arrow and caption, the revised motif slab, and the output construct bar.",
+   "column_in_old_panel_a": "comp_biologist",
+   "pdf": "comp_biologist_panel.pdf",
+   "png_preview": "comp_biologist_panel.png",
+   "preview_dpi": 300,
+   "crop_box_pt": {
+    "x": 357,
+    "y_from_page_top": 1,
+    "w": 151,
+    "h": 166
+   },
+   "page_pt": {
+    "w": 145.39,
+    "h": 164.68
+   },
+   "page_mm": {
+    "w": 51.3,
+    "h": 58.1
+   },
+   "bytes": 16977,
+   "sha256": "fe040bf63adf0d55e781b64d2bec6f0b81c2411ee2deea0b56c8af753fa211de",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "ODEGMK+Avenir-Light",
+     "type": "TrueType",
+     "encoding": "WinAnsi",
+     "embedded": true,
+     "subset": true
+    },
+    {
+     "name": "QPHPWH+Avenir-Light",
+     "type": "TrueType",
+     "encoding": "WinAnsi",
+     "embedded": true,
+     "subset": true
+    }
+   ],
+   "caveats": [],
+   "max_print_width_mm_at_300dpi": null,
+   "raster_note": "pure vector, no resolution ceiling"
+  },
+  "enhancer_rank_bars_comp": {
+   "depicts": "The three ranked designed-sequence tracks at the top of the computational-biologist column.",
+   "column_in_old_panel_a": "comp_biologist",
+   "pdf": "enhancer_rank_bars_comp.pdf",
+   "png_preview": "enhancer_rank_bars_comp.png",
+   "preview_dpi": 300,
+   "crop_box_pt": {
+    "x": 362,
+    "y_from_page_top": 24,
+    "w": 52,
+    "h": 37
+   },
+   "page_pt": {
+    "w": 52.02,
+    "h": 37.03
+   },
+   "page_mm": {
+    "w": 18.4,
+    "h": 13.1
+   },
+   "bytes": 3724,
+   "sha256": "5c625885885c48e2bb8f9175c319a1785c57e5936b6f7a30b66d86f933725fa3",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [],
+   "caveats": [
+    "carries the pale lavender (#f7f6fd) panel background, because the container's fill lies under the art"
+   ],
+   "max_print_width_mm_at_300dpi": null,
+   "raster_note": "pure vector, no resolution ceiling"
+  },
+  "motif_scan_track": {
+   "depicts": "The TF-motif coloured bar track as scanned: a grey sequence slab with six coloured motif rectangles on two rows (brown, green, blue on the upper row; purple, yellow on the lower).",
+   "column_in_old_panel_a": "comp_biologist",
+   "pdf": "motif_scan_track.pdf",
+   "png_preview": "motif_scan_track.png",
+   "preview_dpi": 300,
+   "crop_box_pt": {
+    "x": 362,
+    "y_from_page_top": 81,
+    "w": 134,
+    "h": 18
+   },
+   "page_pt": {
+    "w": 134.03,
+    "h": 18.02
+   },
+   "page_mm": {
+    "w": 47.3,
+    "h": 6.4
+   },
+   "bytes": 3571,
+   "sha256": "a6ec426228de0c3eb149eeae81f605c82a33ed5ce0799f449651434dcfc5b807",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [],
+   "caveats": [
+    "carries the pale lavender panel background"
+   ],
+   "max_print_width_mm_at_300dpi": null,
+   "raster_note": "pure vector, no resolution ceiling",
+   "compared_with_earlier_cut": {
+    "earlier_file": "/hpc/scratch/group.data.science/yang-joon.kim/claude-tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-manuscript-agentic-reg-seq-design/7ac180d9-313a-4d61-8ee9-46f3563db759/scratchpad/figwork/assets/extracted/glyph_motif_bar_track.pdf",
+    "verdict": "better",
+    "reason": "The old cut clips the slab on the right and at the bottom and carries a half-cut source bar and caption above it. The new cut is the full-width slab, nothing clipped.",
+    "kept": "new"
+   }
+  },
+  "motif_addsubtract_track": {
+   "depicts": "The revised motif track after add-or-subtract: the same slab with one pale-blue motif added on the upper row and a second green motif added on the lower row.",
+   "column_in_old_panel_a": "comp_biologist",
+   "pdf": "motif_addsubtract_track.pdf",
+   "png_preview": "motif_addsubtract_track.png",
+   "preview_dpi": 300,
+   "crop_box_pt": {
+    "x": 362,
+    "y_from_page_top": 117,
+    "w": 134,
+    "h": 18
+   },
+   "page_pt": {
+    "w": 134.03,
+    "h": 18.02
+   },
+   "page_mm": {
+    "w": 47.3,
+    "h": 6.4
+   },
+   "bytes": 3651,
+   "sha256": "f0bbff37410ddef27670720d5796cc453eea2492619e688468425d114ca90b7a",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [],
+   "caveats": [
+    "carries the pale lavender panel background"
+   ],
+   "max_print_width_mm_at_300dpi": null,
+   "raster_note": "pure vector, no resolution ceiling",
+   "corrections": [
+    "2026-10-24: counted by colour fraction, the scan slab carries 5 motifs and the revised slab carries 7. Two boxes are ADDED (a pale-blue #c8d0e8 box on the upper row, a second green #78a870 box on the lower row) and NONE is removed, although the caption says 'add or subtract'."
+   ]
+  },
+  "motif_scan_addsub_assembly": {
+   "depicts": "The scan-then-edit sub-assembly in one piece: the three ranked tracks, both dotted zoom wedges, both motif slabs, the add-or-subtract arrow and caption, and the output construct bar.",
+   "column_in_old_panel_a": "comp_biologist",
+   "pdf": "motif_scan_addsub_assembly.pdf",
+   "png_preview": "motif_scan_addsub_assembly.png",
+   "preview_dpi": 300,
+   "crop_box_pt": {
+    "x": 360,
+    "y_from_page_top": 24,
+    "w": 138,
+    "h": 137
+   },
+   "page_pt": {
+    "w": 138.02,
+    "h": 137.02
+   },
+   "page_mm": {
+    "w": 48.7,
+    "h": 48.3
+   },
+   "bytes": 10027,
+   "sha256": "4c184044fde66ea3b564a6e3995ae52ed436bda6eacf66fc177cd5ff70514052",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "WNKOHX+Avenir-Light",
+     "type": "TrueType",
+     "encoding": "WinAnsi",
+     "embedded": true,
+     "subset": true
+    }
+   ],
+   "caveats": [
+    "carries the pale lavender panel background"
+   ],
+   "max_print_width_mm_at_300dpi": null,
+   "raster_note": "pure vector, no resolution ceiling"
+  },
+  "designed_construct_bar": {
+   "depicts": "The designed output construct: grey upstream bar plus a saturated red enhancer block with a bent TSS arrow.",
+   "column_in_old_panel_a": "comp_biologist",
+   "pdf": "designed_construct_bar.pdf",
+   "png_preview": "designed_construct_bar.png",
+   "preview_dpi": 300,
+   "crop_box_pt": {
+    "x": 362,
+    "y_from_page_top": 145,
+    "w": 54,
+    "h": 17
+   },
+   "page_pt": {
+    "w": 54.02,
+    "h": 17.01
+   },
+   "page_mm": {
+    "w": 19.1,
+    "h": 6.0
+   },
+   "bytes": 3561,
+   "sha256": "495635a00d2fbf6338d52d2271213432725abb9b70f69dd23f6b0fa7fe6c39cc",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [],
+   "caveats": [
+    "carries the pale lavender panel background and a 30 pt length of the dotted zoom wedge that passes just above the bar"
+   ],
+   "max_print_width_mm_at_300dpi": null,
+   "raster_note": "pure vector, no resolution ceiling"
+  },
+  "wetlab_reporter_construct": {
+   "depicts": "The reporter construct drawn beside the 'Wet lab validation' heading: grey bar, red block, bent TSS arrow, on white.",
+   "column_in_old_panel_a": "wet_lab",
+   "pdf": "wetlab_reporter_construct.pdf",
+   "png_preview": "wetlab_reporter_construct.png",
+   "preview_dpi": 300,
+   "crop_box_pt": {
+    "x": 446,
+    "y_from_page_top": 171,
+    "w": 58,
+    "h": 12
+   },
+   "page_pt": {
+    "w": 45.72,
+    "h": 10.82
+   },
+   "page_mm": {
+    "w": 16.1,
+    "h": 3.8
+   },
+   "bytes": 2547,
+   "sha256": "3c616df0eae28781f8b50defbc1f2aedf955db8d03cb69070043f82e06289d4b",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [],
+   "caveats": [],
+   "max_print_width_mm_at_300dpi": null,
+   "raster_note": "pure vector, no resolution ceiling"
+  },
+  "wetlab_cell_row": {
+   "depicts": "The wet-lab cell row: the same four cell-type blobs faded back, with the dashed ring still around the first.",
+   "column_in_old_panel_a": "wet_lab",
+   "pdf": "wetlab_cell_row.pdf",
+   "png_preview": "wetlab_cell_row.png",
+   "preview_dpi": 300,
+   "crop_box_pt": {
+    "x": 361,
+    "y_from_page_top": 200,
+    "w": 120,
+    "h": 34
+   },
+   "page_pt": {
+    "w": 104.49,
+    "h": 28.96
+   },
+   "page_mm": {
+    "w": 36.9,
+    "h": 10.2
+   },
+   "bytes": 90568,
+   "sha256": "a6262e99e9a164636dd2c759a7d598e277dd47a898a38c741fcd7cc4e593ddf5",
+   "is_pure_vector": false,
+   "embedded_rasters": [
+    {
+     "width_px": 536,
+     "height_px": 560,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1913.0
+    },
+    {
+     "width_px": 527,
+     "height_px": 532,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1913.0
+    },
+    {
+     "width_px": 564,
+     "height_px": 568,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1913.0
+    },
+    {
+     "width_px": 576,
+     "height_px": 518,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1913.0
+    }
+   ],
+   "fonts": [],
+   "caveats": [],
+   "max_print_width_mm_at_300dpi": 235.1,
+   "raster_note": "the embedded rasters sit at 1913 ppi as placed, so this glyph may be enlarged 6.4 times before any raster drops below 300 dpi"
+  },
+  "panelA_full": {
+   "depicts": "The complete old panel a as one piece: the biologist column, the AI/ML column and the computational-biologist column, down to but excluding the 'b Agent architecture' heading.",
+   "column_in_old_panel_a": "all",
+   "pdf": "panelA_full.pdf",
+   "png_preview": "panelA_full.png",
+   "preview_dpi": 300,
+   "crop_box_pt": {
+    "x": 0,
+    "y_from_page_top": 0,
+    "w": 510,
+    "h": 252
+   },
+   "page_pt": {
+    "w": 497.83,
+    "h": 243.45
+   },
+   "page_mm": {
+    "w": 175.6,
+    "h": 85.9
+   },
+   "bytes": 256284,
+   "sha256": "4cad3c8abf9ff346275daa9a6bdc71371350e3f2e1c505ba23b6fcf329821cdf",
+   "is_pure_vector": false,
+   "embedded_rasters": [
+    {
+     "width_px": 536,
+     "height_px": 560,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1913.0
+    },
+    {
+     "width_px": 527,
+     "height_px": 532,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1913.0
+    },
+    {
+     "width_px": 564,
+     "height_px": 568,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1913.0
+    },
+    {
+     "width_px": 576,
+     "height_px": 518,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1913.0
+    },
+    {
+     "width_px": 162,
+     "height_px": 169,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1225.0
+    },
+    {
+     "width_px": 171,
+     "height_px": 172,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1225.0
+    },
+    {
+     "width_px": 174,
+     "height_px": 157,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1225.0
+    },
+    {
+     "width_px": 162,
+     "height_px": 163,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1225.0
+    },
+    {
+     "width_px": 536,
+     "height_px": 560,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1913.0
+    },
+    {
+     "width_px": 527,
+     "height_px": 532,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1913.0
+    },
+    {
+     "width_px": 564,
+     "height_px": 568,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1913.0
+    },
+    {
+     "width_px": 576,
+     "height_px": 518,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1913.0
+    }
+   ],
+   "fonts": [
+    {
+     "name": "VMFAHL+Avenir-Light",
+     "type": "TrueType",
+     "encoding": "WinAnsi",
+     "embedded": true,
+     "subset": true
+    },
+    {
+     "name": "AYJUWU+Avenir-Light",
+     "type": "TrueType",
+     "encoding": "WinAnsi",
+     "embedded": true,
+     "subset": true
+    },
+    {
+     "name": "SFUVKN+Avenir-Book",
+     "type": "TrueType",
+     "encoding": "WinAnsi",
+     "embedded": true,
+     "subset": true
+    }
+   ],
+   "caveats": [],
+   "max_print_width_mm_at_300dpi": 717.1,
+   "raster_note": "the embedded rasters sit at 1225 ppi as placed, so this glyph may be enlarged 4.1 times before any raster drops below 300 dpi"
+  },
+  "seq2func_full": {
+   "pdf": "seq2func_full.pdf",
+   "png_preview": "seq2func_full.png",
+   "preview_dpi": 300,
+   "page_pt": {
+    "w": 186.71,
+    "h": 82.63
+   },
+   "page_mm": {
+    "w": 65.9,
+    "h": 29.2
+   },
+   "bytes": 25717,
+   "sha256": "614e58e45906014fea07226f850f853367b900abc1b817b46d89dbd48d0948e4",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "MGDYDX+Avenir-Light",
+     "embedded": true
+    },
+    {
+     "name": "NADTUN+Avenir-Light",
+     "embedded": true
+    }
+   ],
+   "panel": "a",
+   "column_in_old_panel_a": "ai_ml",
+   "crop_box_pt": {
+    "x": 164,
+    "y_from_page_top": 24,
+    "w": 192,
+    "h": 92
+   },
+   "depicts": "The complete sequence-to-function cartoon in one piece: the three stage headings (Input DNA, Deep Learning Model, Functional Genomics Tracks), the ACGTACGT ruler, the 4x8 one-hot grid in square brackets, a black arrow, the five-layer network, a second black arrow, the three stacked RNA-seq coverage tracks with the shared rotated axis label and the 0-20 kb axis, and the four-exon gene model below them.",
+   "stands_for": "The oracle. One DNA sequence goes in, a per-cell-type functional read-out comes out.",
+   "construction": "One-hot grid: 4 rows (A,C,G,T) by 8 columns of white rounded squares inside square brackets, 8 of the 32 cells filled along the ACGTACGT diagonal. Network: 5 layers of 6-9-10-8-5 = 38 pale-blue circles, fully connected between adjacent layers, 264 edges. Tracks: 3 filled coverage traces sharing one axis. Gene model: 4 navy exon blocks on a thin intron line with a bent TSS arrow.",
+   "colour_roles": {
+    "A": "#90c0b8 teal",
+    "C": "#9090b8 periwinkle",
+    "G": "#b890c0 orchid",
+    "T": "#e89080 salmon",
+    "Cell Type 1 track": "#b0d8d0",
+    "Cell Type 2 track": "#b8a8d0",
+    "Cell Type 3 track": "#f0a098",
+    "neural-net node fill": "#d8e0f0",
+    "exon fill": "#7880b0",
+    "exon stroke": "#303868"
+   },
+   "text_it_carries": [
+    "Input DNA",
+    "Deep Learning Model",
+    "Functional Genomics Tracks",
+    "ACGTACGT",
+    "A C G T (row labels)",
+    "Cell Type 1",
+    "Cell Type 2",
+    "Cell Type 3",
+    "RNA-seq coverage",
+    "0 5 10 15 20",
+    "genomic coordinate (kb)"
+   ],
+   "caveats": [],
+   "cleaner_master": "figures/Fig_agent_ concept/cartoons/seq2func_DL_schematic.pdf holds the same art, drawn larger and better labelled: the sequence letters are spaced to line up with the one-hot columns, each track carries its own RNA-seq label, and the gene model is labelled 'Gene A' with its arrow labelled 'TSS'. That file has Avenir-Light NOT embedded, so embed the font or regenerate it before submission."
+  },
+  "seq2func_titled": {
+   "pdf": "seq2func_titled.pdf",
+   "png_preview": "seq2func_titled.png",
+   "preview_dpi": 300,
+   "page_pt": {
+    "w": 189.11,
+    "h": 100.23
+   },
+   "page_mm": {
+    "w": 66.7,
+    "h": 35.4
+   },
+   "bytes": 26281,
+   "sha256": "25944548e0fbba7d7abc899ed8b5e5d4fa5b49e199e972d2db205262957e99a6",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "LOUORU+Avenir-Light",
+     "embedded": true
+    },
+    {
+     "name": "NADTUN+Avenir-Light",
+     "embedded": true
+    }
+   ],
+   "panel": "a",
+   "column_in_old_panel_a": "ai_ml",
+   "crop_box_pt": {
+    "x": 164,
+    "y_from_page_top": 6,
+    "w": 192,
+    "h": 110
+   },
+   "depicts": "The same assembly with the 'AI/ML Scientist' column title above it.",
+   "stands_for": "Same as seq2func_full, with the persona label kept.",
+   "construction": "seq2func_full plus one line of Avenir-Light at about 9.5 pt.",
+   "caveats": [
+    "carries the 'AI/ML Scientist' persona title; drop it if the new figure has no persona columns"
+   ]
+  },
+  "seq2func_arrow_right": {
+   "pdf": "seq2func_arrow_right.pdf",
+   "png_preview": "seq2func_arrow_right.png",
+   "preview_dpi": 300,
+   "page_pt": {
+    "w": 6.29,
+    "h": 2.03
+   },
+   "page_mm": {
+    "w": 2.2,
+    "h": 0.7
+   },
+   "bytes": 2470,
+   "sha256": "c7352093837f3d9bc9eb30638f281465905941b4aa601ab9659f7a10a70959d8",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [],
+   "panel": "a",
+   "column_in_old_panel_a": "ai_ml",
+   "crop_box_pt": {
+    "x": 207,
+    "y_from_page_top": 58,
+    "w": 9,
+    "h": 8
+   },
+   "depicts": "The short solid black right-pointing arrow used between the three sequence-to-function stages.",
+   "stands_for": "Feeds into.",
+   "construction": "One filled black path: shaft plus a solid triangular head.",
+   "caveats": [
+    "6.3 x 2.0 pt. Two identical copies exist in the original, at x 207-214 and x 264-271"
+   ]
+  },
+  "dna_sequence_ruler": {
+   "pdf": "dna_sequence_ruler.pdf",
+   "png_preview": "dna_sequence_ruler.png",
+   "preview_dpi": 300,
+   "page_pt": {
+    "w": 32.13,
+    "h": 10.94
+   },
+   "page_mm": {
+    "w": 11.3,
+    "h": 3.9
+   },
+   "bytes": 7481,
+   "sha256": "2fc8881fabbfbd77e8582c89ae53dc314f045d73e59af19bd8b61f3118ec4ded",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "HWSDFX+Avenir-Light",
+     "embedded": true
+    },
+    {
+     "name": "PVURBU+Avenir-Light",
+     "embedded": true
+    }
+   ],
+   "panel": "a",
+   "column_in_old_panel_a": "ai_ml",
+   "crop_box_pt": {
+    "x": 170,
+    "y_from_page_top": 34,
+    "w": 40,
+    "h": 14
+   },
+   "depicts": "The 'ACGTACGT' sequence text above a horizontal ruler carrying 9 tick marks.",
+   "stands_for": "The raw input sequence before encoding.",
+   "construction": "One text run plus a baseline and 9 short vertical ticks.",
+   "caveats": [
+    "in this figure the 8 letters are set solid and do NOT line up with the 8 one-hot columns below; the master seq2func_DL_schematic.pdf spaces them correctly"
+   ]
+  },
+  "ism_colour_key": {
+   "pdf": "ism_colour_key.pdf",
+   "png_preview": "ism_colour_key.png",
+   "preview_dpi": 300,
+   "page_pt": {
+    "w": 76.19,
+    "h": 5.98
+   },
+   "page_mm": {
+    "w": 26.9,
+    "h": 2.1
+   },
+   "bytes": 6641,
+   "sha256": "24901119019b57930410f88e5f9eb1c293ac41df9979607c8210ec0ed4b233b0",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "YNWQSX+Avenir-Light",
+     "embedded": true
+    }
+   ],
+   "panel": "a",
+   "column_in_old_panel_a": "ai_ml",
+   "crop_box_pt": {
+    "x": 203,
+    "y_from_page_top": 168,
+    "w": 88,
+    "h": 11
+   },
+   "depicts": "The diverging colour key for the ISM heatmap: the word 'lower', a blue-white-red gradient bar with a hairline black outline, the word 'higher'.",
+   "stands_for": "Sign and size of the predicted effect of a substitution.",
+   "construction": "One gradient-filled rectangle with a hairline stroke, plus two text runs.",
+   "caveats": []
+  },
+  "de_arrow_labeled": {
+   "pdf": "de_arrow_labeled.pdf",
+   "png_preview": "de_arrow_labeled.png",
+   "preview_dpi": 300,
+   "page_pt": {
+    "w": 73.71,
+    "h": 15.06
+   },
+   "page_mm": {
+    "w": 26.0,
+    "h": 5.3
+   },
+   "bytes": 13118,
+   "sha256": "74bba578c2695188cacd31daceecb3b6aa772c7f7698a410291d0194919acfab",
+   "is_pure_vector": false,
+   "embedded_rasters": [
+    {
+     "width_px": 162,
+     "height_px": 163,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1225.0
+    }
+   ],
+   "fonts": [
+    {
+     "name": "JCKDLD+Avenir-Light",
+     "embedded": true
+    }
+   ],
+   "panel": "a",
+   "column_in_old_panel_a": "biologist",
+   "crop_box_pt": {
+    "x": 68,
+    "y_from_page_top": 56,
+    "w": 85,
+    "h": 26
+   },
+   "depicts": "The downward black arrow with the label 'differential gene expression'.",
+   "stands_for": "The step from a cell-type atlas to a ranked DE gene list.",
+   "construction": "One filled arrow path plus one text run.",
+   "caveats": [
+    "pdfimages reports 2 embedded rasters: slivers of two small volcano blobs that overlap the arrow's footprint"
+   ]
+  },
+  "endog_enhancer_block": {
+   "pdf": "endog_enhancer_block.pdf",
+   "png_preview": "endog_enhancer_block.png",
+   "preview_dpi": 300,
+   "page_pt": {
+    "w": 131.44,
+    "h": 46.22
+   },
+   "page_mm": {
+    "w": 46.4,
+    "h": 16.3
+   },
+   "bytes": 9040,
+   "sha256": "0b2417e39685c84c1838188181ba95b2ccb54a12e77a1699c96c76b525aa8d0c",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "QZOYVH+Avenir-Light",
+     "embedded": true
+    }
+   ],
+   "panel": "a",
+   "column_in_old_panel_a": "biologist",
+   "crop_box_pt": {
+    "x": 8,
+    "y_from_page_top": 188,
+    "w": 140,
+    "h": 54
+   },
+   "depicts": "The caption 'take endogenous enhancers from the top DE genes' above three ranked two-segment tracks: a grey upstream bar joined to a red block, with a bent TSS arrow at the join, the red fading from row 1 to row 3.",
+   "stands_for": "Pulling candidate regulatory windows out of the genome for the top DE genes.",
+   "construction": "3 x (grey rectangle + red rectangle + bent arrow path), plus one caption. No gene model, no gene names, no base-pair scale, no coordinates.",
+   "colour_roles": {
+    "grey rows 1/2/3": "#b0b0b0 / #c8c8c8 / #d0d0d0",
+    "red rows 1/2/3": "#d06850 / #e8b098 / #f0d0c8",
+    "saturation": "encodes rank, not identity"
+   },
+   "caveats": [
+    "THIS IS THE CARTOON THE AUTHOR WANTS REPLACED. The three rows are geometrically identical and differ only in saturation, which reads as three ranks of one thing, not three different genes."
+   ]
+  },
+  "wetlab_block_full": {
+   "pdf": "wetlab_block_full.pdf",
+   "png_preview": "wetlab_block_full.png",
+   "preview_dpi": 300,
+   "page_pt": {
+    "w": 136.15,
+    "h": 66.62
+   },
+   "page_mm": {
+    "w": 48.0,
+    "h": 23.5
+   },
+   "bytes": 101055,
+   "sha256": "b091fd1ee461c56c157caa0b2370b9ea52e3af79e224e9032cb18ea35312f95c",
+   "is_pure_vector": false,
+   "embedded_rasters": [
+    {
+     "width_px": 536,
+     "height_px": 560,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1913.0
+    },
+    {
+     "width_px": 527,
+     "height_px": 532,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1913.0
+    },
+    {
+     "width_px": 564,
+     "height_px": 568,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1913.0
+    },
+    {
+     "width_px": 576,
+     "height_px": 518,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1913.0
+    }
+   ],
+   "fonts": [
+    {
+     "name": "HOHDUX+Avenir-Light",
+     "embedded": true
+    },
+    {
+     "name": "NPUDMS+Avenir-Light",
+     "embedded": true
+    }
+   ],
+   "panel": "a",
+   "column_in_old_panel_a": "wet_lab",
+   "crop_box_pt": {
+    "x": 355,
+    "y_from_page_top": 167,
+    "w": 152,
+    "h": 72
+   },
+   "depicts": "The whole wet-lab block: the 'Wet lab validation' heading, the reporter construct beside it, a down arrow with 'create a reporter constructs / test in the lab', and a second copy of the four-blob cell row in which only the dashed-ringed target blob is at full opacity.",
+   "stands_for": "Build the reporter, test it, and read out whether expression is confined to the target cell type.",
+   "construction": "Heading + construct bar + arrow + 2-line caption + 4 raster blobs at reduced opacity + 1 dashed vector ring.",
+   "caveats": [
+    "carries a thin lavender arc at the top: the bottom-right rounded corner of the Computational Biologist container",
+    "the faded-versus-full opacity contrast IS the specificity claim; do not normalise the blob opacities"
+   ]
+  },
+  "enhancer_window_pair": {
+   "pdf": "enhancer_window_pair.pdf",
+   "png_preview": "enhancer_window_pair.png",
+   "preview_dpi": 300,
+   "page_pt": {
+    "w": 45.6,
+    "h": 10.08
+   },
+   "page_mm": {
+    "w": 16.1,
+    "h": 3.6
+   },
+   "bytes": 2535,
+   "sha256": "1f914ef383040a9d4ec82359b4ea1d062932c2b734042bbf917add52e72d242e",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [],
+   "panel": "a",
+   "column_in_old_panel_a": "biologist",
+   "crop_box_pt": {
+    "x": 15,
+    "y_from_page_top": 198,
+    "w": 48,
+    "h": 14
+   },
+   "depicts": "One locus unit on its own: grey upstream bar, bent TSS arrow at the junction, saturated red block to the right of the arrow.",
+   "stands_for": "One candidate regulatory window and the gene it sits upstream of.",
+   "construction": "Two filled rectangles and one bent arrow path. The grey:red length ratio is about 56:44.",
+   "caveats": [
+    "the red block is a plain rectangle, not a gene model; swap it for gene_model_tss.pdf when the gene must look like a gene"
+   ]
+  },
+  "tss_arrow": {
+   "pdf": "tss_arrow.pdf",
+   "png_preview": "tss_arrow.png",
+   "preview_dpi": 300,
+   "page_pt": {
+    "w": 7.42,
+    "h": 4.91
+   },
+   "page_mm": {
+    "w": 2.6,
+    "h": 1.7
+   },
+   "bytes": 2529,
+   "sha256": "b8d95d7452142b365c0995702706038ab8114da5eb6b999eb9449fdafd3750fd",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [],
+   "panel": "a",
+   "column_in_old_panel_a": "shared",
+   "crop_box_pt": {
+    "x": 42,
+    "y_from_page_top": 199,
+    "w": 10,
+    "h": 6
+   },
+   "depicts": "The bent TSS arrow alone: a vertical stem that turns right into a solid arrowhead.",
+   "stands_for": "The transcription start site and the direction of transcription.",
+   "construction": "One filled black path, 7.4 x 4.9 pt.",
+   "caveats": [
+    "the same glyph recurs at least 9 times in the figure, at two sizes"
+   ]
+  },
+  "upstream_window_bar": {
+   "pdf": "upstream_window_bar.pdf",
+   "png_preview": "upstream_window_bar.png",
+   "preview_dpi": 300,
+   "page_pt": {
+    "w": 24.88,
+    "h": 4.72
+   },
+   "page_mm": {
+    "w": 8.8,
+    "h": 1.7
+   },
+   "bytes": 2480,
+   "sha256": "658aaaed3d04ccfea2c91557fad082178328ef4e660ae74dd0fc7c6d4f0f8ea7",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [],
+   "panel": "a",
+   "column_in_old_panel_a": "shared",
+   "crop_box_pt": {
+    "x": 16,
+    "y_from_page_top": 205,
+    "w": 26,
+    "h": 5
+   },
+   "depicts": "The plain grey upstream-sequence slab alone, 24.9 x 4.7 pt.",
+   "stands_for": "The extracted non-coding window.",
+   "construction": "One filled rectangle, no stroke.",
+   "caveats": []
+  },
+  "panelB_full": {
+   "pdf": "panelB_full.pdf",
+   "png_preview": "panelB_full.png",
+   "preview_dpi": 300,
+   "page_pt": {
+    "w": 476.02,
+    "h": 206.83
+   },
+   "page_mm": {
+    "w": 167.9,
+    "h": 73.0
+   },
+   "bytes": 35436,
+   "sha256": "0f3152a4caef68841c72bee0680213f6d2242e3ec41fde25bf5b5d9868070e1d",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "BMIPIG+Avenir-Light",
+     "embedded": true
+    },
+    {
+     "name": "QRYUWY+Avenir-LightOblique",
+     "embedded": true
+    },
+    {
+     "name": "LNBJIP+Avenir-Book",
+     "embedded": true
+    },
+    {
+     "name": "PKPBSB+Avenir-Light",
+     "embedded": true
+    },
+    {
+     "name": "QNCRAZ+Avenir-Light",
+     "embedded": true
+    }
+   ],
+   "panel": "b",
+   "crop_box_pt": {
+    "x": 5,
+    "y_from_page_top": 248,
+    "w": 505,
+    "h": 216
+   },
+   "depicts": "The whole old panel b: the 'b Agent architecture' label, the grey user prompt box, the User stick figure, the orange Orchestrator container with its four AskUserQuestion chips and three sub-agent cards, the MasterReport card at the right, and the 'MasterReport returned to user' path that closes the loop back to the User.",
+   "stands_for": "The three-layer architecture and the request-to-report round trip.",
+   "construction": "1 orange rounded container (stroke #f59e0b, fill #fffbeb); 4 orange-stroked chips; 3 grey-stroked cards, each with a face icon, a bullet list, tool chips and an orange report chip; 1 orange MasterReport card; 4 black connector arrows; 1 long return line.",
+   "caveats": []
+  },
+  "panelB_container": {
+   "pdf": "panelB_container.pdf",
+   "png_preview": "panelB_container.png",
+   "preview_dpi": 300,
+   "page_pt": {
+    "w": 332.48,
+    "h": 184.48
+   },
+   "page_mm": {
+    "w": 117.3,
+    "h": 65.1
+   },
+   "bytes": 31903,
+   "sha256": "d1c4d0c93bd8b1cadfd0c53cbaef9ddcfc7924ad9306dbc4135748db6e3c2dcb",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "BMIPIG+Avenir-Light",
+     "embedded": true
+    },
+    {
+     "name": "QRYUWY+Avenir-LightOblique",
+     "embedded": true
+    },
+    {
+     "name": "CWKYAD+Avenir-Light",
+     "embedded": true
+    },
+    {
+     "name": "QNCRAZ+Avenir-Light",
+     "embedded": true
+    }
+   ],
+   "panel": "b",
+   "crop_box_pt": {
+    "x": 86,
+    "y_from_page_top": 260,
+    "w": 336,
+    "h": 188
+   },
+   "depicts": "The orange Orchestrator container alone, from the Orchestrator row down to the three report chips.",
+   "stands_for": "The coordinator layer and the three sub-agents it dispatches to.",
+   "construction": "As panelB_full, without the user, the MasterReport card or the return path.",
+   "caveats": []
+  },
+  "orchestrator_header": {
+   "pdf": "orchestrator_header.pdf",
+   "png_preview": "orchestrator_header.png",
+   "preview_dpi": 300,
+   "page_pt": {
+    "w": 325.84,
+    "h": 55.48
+   },
+   "page_mm": {
+    "w": 114.9,
+    "h": 19.6
+   },
+   "bytes": 24975,
+   "sha256": "bea1b01997ceff72142ec0adfb8e95906e6c26663c60d2048c86e07778d8c987",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "BMIPIG+Avenir-Light",
+     "embedded": true
+    },
+    {
+     "name": "QRYUWY+Avenir-LightOblique",
+     "embedded": true
+    },
+    {
+     "name": "FMWOOY+Avenir-Light",
+     "embedded": true
+    },
+    {
+     "name": "LGORNM+Avenir-Light",
+     "embedded": true
+    }
+   ],
+   "panel": "b",
+   "crop_box_pt": {
+    "x": 92,
+    "y_from_page_top": 263,
+    "w": 328,
+    "h": 56
+   },
+   "depicts": "The top band of the container: the Orchestrator face icon, 'Orchestrator / coordinator (Claude)', the line 'Clarifies via AskUserQuestion', and the four clarifying-question chips.",
+   "stands_for": "The interface layer. The agent elicits intent before it plans.",
+   "construction": "1 face icon (circle head with two antenna stubs, two eye dots, a mouth); 2 text lines; 4 orange-stroked rounded chips.",
+   "caveats": [
+    "includes the orange container edge on three sides"
+   ]
+  },
+  "askuserquestion_chips": {
+   "pdf": "askuserquestion_chips.pdf",
+   "png_preview": "askuserquestion_chips.png",
+   "preview_dpi": 300,
+   "page_pt": {
+    "w": 323.84,
+    "h": 22.01
+   },
+   "page_mm": {
+    "w": 114.2,
+    "h": 7.8
+   },
+   "bytes": 23761,
+   "sha256": "4341d75304729d3845588d456541b33f23b7a305b6c8be21f2df418e4630cd05",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "BMIPIG+Avenir-Light",
+     "embedded": true
+    },
+    {
+     "name": "TPXSLS+Avenir-Light",
+     "embedded": true
+    },
+    {
+     "name": "QRYUWY+Avenir-LightOblique",
+     "embedded": true
+    },
+    {
+     "name": "LGORNM+Avenir-Light",
+     "embedded": true
+    }
+   ],
+   "panel": "b",
+   "crop_box_pt": {
+    "x": 94,
+    "y_from_page_top": 291,
+    "w": 324,
+    "h": 22
+   },
+   "depicts": "The four clarifying-question chips alone.",
+   "stands_for": "The four decisions the agent will not guess.",
+   "construction": "4 orange-stroked rounded rectangles, each of 2 lines: a green, red or grey question on top, the option list below.",
+   "text_it_carries": [
+    "Organism? / human . mouse . zebrafish",
+    "cell type (+ timepoint) ? / e.g. cardiomyocyte",
+    "Downstream experiment? / in situ . live imaging",
+    "Cell-Type Specificity? / strict . balanced . permissive"
+   ],
+   "caveats": [
+    "carries the cream container fill behind the chips"
+   ]
+  },
+  "subagent_biologist": {
+   "pdf": "subagent_biologist.pdf",
+   "png_preview": "subagent_biologist.png",
+   "preview_dpi": 300,
+   "page_pt": {
+    "w": 112.01,
+    "h": 115.02
+   },
+   "page_mm": {
+    "w": 39.5,
+    "h": 40.6
+   },
+   "bytes": 20519,
+   "sha256": "63c9625791c12fc8eac1ac220dc7bea3cc5ec0d9103aebcadd9d7ed2b717787f",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "VUBIMI+Avenir-Light",
+     "embedded": true
+    },
+    {
+     "name": "MSHPPF+Avenir-Light",
+     "embedded": true
+    }
+   ],
+   "panel": "b",
+   "crop_box_pt": {
+    "x": 94,
+    "y_from_page_top": 330,
+    "w": 112,
+    "h": 115
+   },
+   "depicts": "The Biologist Agent card: person face icon, 'Biologist Agent / Candidate discovery', 4 bullets, the CELLxGENE Census and Zebrahub tool chips, 'returns', and the orange BiologistReport chip.",
+   "stands_for": "Candidate discovery from atlases.",
+   "construction": "Grey-stroked rectangle on the cream fill, 1 face icon, 4 bullets, 2 tool chips, 1 orange report chip.",
+   "caveats": [
+    "carries the cream container fill and a stub of the card-to-card arrow"
+   ]
+  },
+  "subagent_aiml": {
+   "pdf": "subagent_aiml.pdf",
+   "png_preview": "subagent_aiml.png",
+   "preview_dpi": 300,
+   "page_pt": {
+    "w": 114.01,
+    "h": 115.02
+   },
+   "page_mm": {
+    "w": 40.2,
+    "h": 40.6
+   },
+   "bytes": 19015,
+   "sha256": "e174d563a2cccfb426a7d8bff512479abf7b3987c5c6a2b102eb6eaa37ed4550",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "ZRPQRZ+Avenir-Light",
+     "embedded": true
+    },
+    {
+     "name": "RZIYFA+Avenir-Light",
+     "embedded": true
+    }
+   ],
+   "panel": "b",
+   "crop_box_pt": {
+    "x": 196,
+    "y_from_page_top": 330,
+    "w": 114,
+    "h": 115
+   },
+   "depicts": "The AI Research Scientist Agent card: face icon with a hair tuft, 'Model-aware design', 4 bullets, the S2F models and gReLu chips, the orange MLPredictionReport chip.",
+   "stands_for": "Model-aware design. Load the oracle, score, run ISM against the orchestrator's objective.",
+   "construction": "Same construction as subagent_biologist.",
+   "caveats": [
+    "carries the cream fill and arrow stubs on both sides"
+   ]
+  },
+  "subagent_compbio": {
+   "pdf": "subagent_compbio.pdf",
+   "png_preview": "subagent_compbio.png",
+   "preview_dpi": 300,
+   "page_pt": {
+    "w": 118.01,
+    "h": 115.02
+   },
+   "page_mm": {
+    "w": 41.6,
+    "h": 40.6
+   },
+   "bytes": 22156,
+   "sha256": "25c2e28edaf8f09bd26d4e88f26a07b509678c00dd7c805ae10ee81af88c07d4",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "BMIPIG+Avenir-Light",
+     "embedded": true
+    },
+    {
+     "name": "RFCWUA+Avenir-Light",
+     "embedded": true
+    },
+    {
+     "name": "CNHXXH+Avenir-Light",
+     "embedded": true
+    }
+   ],
+   "panel": "b",
+   "crop_box_pt": {
+    "x": 298,
+    "y_from_page_top": 330,
+    "w": 118,
+    "h": 115
+   },
+   "depicts": "The Comp Biologist Agent card: face icon with goggles, 'Mechanism + QC', 4 bullets, the MEME-suite, JASPAR, CisBP and Polygraph chips, the orange InterpretationReport chip.",
+   "stands_for": "Mechanism and quality control. Motif scan, off-target re-check, naturalness.",
+   "construction": "Same construction as subagent_biologist, with 4 tool chips on two rows.",
+   "caveats": [
+    "carries the cream fill and an incoming arrow stub"
+   ]
+  },
+  "masterreport_card": {
+   "pdf": "masterreport_card.pdf",
+   "png_preview": "masterreport_card.png",
+   "preview_dpi": 300,
+   "page_pt": {
+    "w": 64.31,
+    "h": 82.82
+   },
+   "page_mm": {
+    "w": 22.7,
+    "h": 29.2
+   },
+   "bytes": 18020,
+   "sha256": "2ec8750a08d554a69f0d86d8dc18101a7a341160967598de314010091608f1c8",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "BMIPIG+Avenir-Light",
+     "embedded": true
+    },
+    {
+     "name": "GFLHNO+Avenir-Light",
+     "embedded": true
+    },
+    {
+     "name": "QZMOXT+Avenir-Light",
+     "embedded": true
+    }
+   ],
+   "panel": "b",
+   "crop_box_pt": {
+    "x": 419,
+    "y_from_page_top": 300,
+    "w": 85,
+    "h": 92
+   },
+   "depicts": "The orange MasterReport card: heading 'MasterReport / to user', a rule, 4 bullets (Sequences, Per-cell-type profiles, TF motifs, QC verdict), a second rule, and 'markdown sequence files'.",
+   "stands_for": "What the user gets back.",
+   "construction": "Orange-stroked rectangle, 2 pale-yellow rules, 6 text runs.",
+   "caveats": [
+    "carries two short connector stubs, one entering at the left and one leaving at the bottom"
+   ]
+  },
+  "user_prompt_icon": {
+   "pdf": "user_prompt_icon.pdf",
+   "png_preview": "user_prompt_icon.png",
+   "preview_dpi": 300,
+   "page_pt": {
+    "w": 83.74,
+    "h": 76.01
+   },
+   "page_mm": {
+    "w": 29.5,
+    "h": 26.8
+   },
+   "bytes": 9844,
+   "sha256": "3739f9951d34bb82f8ef921d7b21c0c7f2de7869bcaba14a31de58575e61e1ea",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "OCXKEZ+Avenir-Light",
+     "embedded": true
+    }
+   ],
+   "panel": "b",
+   "crop_box_pt": {
+    "x": 5,
+    "y_from_page_top": 332,
+    "w": 90,
+    "h": 76
+   },
+   "depicts": "The grey prompt box ('prompt / Design a synthetic enhancer for [cell type] in [organism]'), the word 'User', the User stick figure, and the arrow from the user into the container.",
+   "stands_for": "The entry point. The bracketed slots are the variables the chips resolve.",
+   "construction": "Grey rectangle #e2e2e2, 3 text lines with [cell type] in red and [organism] in green, 1 face-and-body icon, 1 black arrow, 1 incoming return arrowhead at the bottom.",
+   "caveats": [
+    "catches the orange container's left edge, because the arrow ends on it"
+   ]
+  },
+  "panelC_full": {
+   "pdf": "panelC_full.pdf",
+   "png_preview": "panelC_full.png",
+   "preview_dpi": 300,
+   "page_pt": {
+    "w": 498.37,
+    "h": 205.74
+   },
+   "page_mm": {
+    "w": 175.8,
+    "h": 72.6
+   },
+   "bytes": 1930306,
+   "sha256": "cc1fe340fab1ba56a3424eb177b858dc46be46af4e0e9cbeefd3c8bccf3d66ff",
+   "is_pure_vector": false,
+   "embedded_rasters": [
+    {
+     "width_px": 748,
+     "height_px": 391,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1117.0
+    },
+    {
+     "width_px": 747,
+     "height_px": 391,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1118.0
+    },
+    {
+     "width_px": 747,
+     "height_px": 391,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1118.0
+    },
+    {
+     "width_px": 748,
+     "height_px": 391,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1117.0
+    },
+    {
+     "width_px": 748,
+     "height_px": 391,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1117.0
+    },
+    {
+     "width_px": 748,
+     "height_px": 391,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1117.0
+    }
+   ],
+   "fonts": [
+    {
+     "name": "TUMPZM+Avenir-Light",
+     "embedded": true
+    },
+    {
+     "name": "WSVBCI+Avenir-Book",
+     "embedded": true
+    },
+    {
+     "name": "FSUDOE+Avenir-Light",
+     "embedded": true
+    },
+    {
+     "name": "HOJEHL+Avenir-Light",
+     "embedded": true
+    }
+   ],
+   "panel": "c",
+   "crop_box_pt": {
+    "x": 5,
+    "y_from_page_top": 465,
+    "w": 505,
+    "h": 212
+   },
+   "depicts": "The whole old panel c: the 'c examle workflow' label, the run-configuration line, the four-card run strip with turn counts and arrows, and the MasterReport row made of the specificity-versus-activity scatter, the shipped-sequence list and the 3x2 micrograph grid.",
+   "stands_for": "One real run end to end, with all three validation read-outs side by side.",
+   "construction": "1 label and 1 subtitle, 4 rounded cards and 3 arrows, 1 scatter, 1 numbered list, 1 vertical rule, 6 micrographs with 3 row labels and a scale bar.",
+   "caveats": [
+    "the figure's own label is misspelled: 'examle workflow'"
+   ]
+  },
+  "run_strip_4cards": {
+   "pdf": "run_strip_4cards.pdf",
+   "png_preview": "run_strip_4cards.png",
+   "preview_dpi": 300,
+   "page_pt": {
+    "w": 484.2,
+    "h": 85.73
+   },
+   "page_mm": {
+    "w": 170.8,
+    "h": 30.2
+   },
+   "bytes": 27527,
+   "sha256": "196aaf33560516d9971e78551688c805145ccbd3db046e7c40d5a7ab51dbfd6f",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "HELOYM+Avenir-Light",
+     "embedded": true
+    },
+    {
+     "name": "UHPINX+Avenir-Light",
+     "embedded": true
+    }
+   ],
+   "panel": "c",
+   "crop_box_pt": {
+    "x": 14,
+    "y_from_page_top": 486,
+    "w": 487,
+    "h": 88
+   },
+   "depicts": "The four run cards with their turn counts and the three black arrows between them.",
+   "stands_for": "The order the agents actually ran in, and how much work each did.",
+   "construction": "4 grey-stroked rounded rectangles, each with a title, a right-aligned turn count, a hairline rule and a body; 3 solid arrows.",
+   "text_it_carries": [
+    "User -> Orchestrator  44 turns",
+    "Biologist Agent  61 turns",
+    "AI/ML Scientist Agent  162 turns",
+    "Comp Biologist Agent  62 turns"
+   ],
+   "caveats": []
+  },
+  "runcard_1": {
+   "pdf": "runcard_1.pdf",
+   "png_preview": "runcard_1.png",
+   "preview_dpi": 300,
+   "page_pt": {
+    "w": 120.19,
+    "h": 83.74
+   },
+   "page_mm": {
+    "w": 42.4,
+    "h": 29.5
+   },
+   "bytes": 17706,
+   "sha256": "37cc2fa2e45a191fab668262bfe7c806c61855a41b38e18a22c6910907bb9079",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "DBGOCD+Avenir-Light",
+     "embedded": true
+    },
+    {
+     "name": "MXQJFD+Avenir-Light",
+     "embedded": true
+    }
+   ],
+   "panel": "c",
+   "crop_box_pt": {
+    "x": 14,
+    "y_from_page_top": 486,
+    "w": 123,
+    "h": 86
+   },
+   "depicts": "Run card 1, User -> Orchestrator, 44 turns: the quoted request and the resolved slots (organism zebrafish GRCz11, cell type notochord, timepoint 16 hpf, reporter Tol2 / pIGLET14a, objective log_gap eps 0.1).",
+   "stands_for": "Intent elicited and frozen into parameters.",
+   "construction": "One rounded card.",
+   "caveats": []
+  },
+  "runcard_2": {
+   "pdf": "runcard_2.pdf",
+   "png_preview": "runcard_2.png",
+   "preview_dpi": 300,
+   "page_pt": {
+    "w": 123.01,
+    "h": 83.74
+   },
+   "page_mm": {
+    "w": 43.4,
+    "h": 29.5
+   },
+   "bytes": 18386,
+   "sha256": "f65651758d5b87aac4df6733bc226db0e87c411633288d68e0efdfed39b9f4f7",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "ACQVOY+Avenir-Light",
+     "embedded": true
+    },
+    {
+     "name": "KSVNAS+Avenir-Light",
+     "embedded": true
+    }
+   ],
+   "panel": "c",
+   "crop_box_pt": {
+    "x": 137,
+    "y_from_page_top": 486,
+    "w": 123,
+    "h": 86
+   },
+   "depicts": "Run card 2, Biologist Agent, 61 turns: 15 TSS +/-100 bp windows from the reference cache, the marker list (tbxta, noto, foxa2, col2a1b, sox9a, chrd, shha, col9a1a) and 3 warm starts by rank_score.",
+   "stands_for": "Candidate discovery.",
+   "construction": "One rounded card.",
+   "caveats": []
+  },
+  "runcard_3": {
+   "pdf": "runcard_3.pdf",
+   "png_preview": "runcard_3.png",
+   "preview_dpi": 300,
+   "page_pt": {
+    "w": 123.01,
+    "h": 83.74
+   },
+   "page_mm": {
+    "w": 43.4,
+    "h": 29.5
+   },
+   "bytes": 19680,
+   "sha256": "e5ac4034a7555ae45de6efb37797d2cf9a880fcd8cebf233759f56dc85554d65",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "XTEXWF+Avenir-Light",
+     "embedded": true
+    },
+    {
+     "name": "FKLBHU+Avenir-Light",
+     "embedded": true
+    }
+   ],
+   "panel": "c",
+   "crop_box_pt": {
+    "x": 259,
+    "y_from_page_top": 486,
+    "w": 123,
+    "h": 86
+   },
+   "depicts": "Run card 3, AI/ML Scientist Agent, 162 turns: greedy exhaustive ISM, 200 positions by 3 bases, about 600 forward passes per round, 100 rounds, about 60k passes per seed, 3 endogenous and 3 random starts.",
+   "stands_for": "The optimisation budget, stated.",
+   "construction": "One rounded card.",
+   "caveats": []
+  },
+  "runcard_4": {
+   "pdf": "runcard_4.pdf",
+   "png_preview": "runcard_4.png",
+   "preview_dpi": 300,
+   "page_pt": {
+    "w": 120.02,
+    "h": 83.74
+   },
+   "page_mm": {
+    "w": 42.3,
+    "h": 29.5
+   },
+   "bytes": 21615,
+   "sha256": "9f558fe5d728b78027d600512c3feca67a34bd47a7c4c1ebb0ba0b2d4416edc2",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "UKXXRX+Avenir-Light",
+     "embedded": true
+    },
+    {
+     "name": "OJZYYS+Avenir-Light",
+     "embedded": true
+    }
+   ],
+   "panel": "c",
+   "crop_box_pt": {
+    "x": 381,
+    "y_from_page_top": 486,
+    "w": 120,
+    "h": 86
+   },
+   "depicts": "Run card 4, Comp Biologist Agent, 62 turns: off-target audit under the 50% rule, 5/6 pass, worst off-target floor plate at 0.368 T; CisBP_v2 scan, 70 hits across 15 TFs, drivers sox19b (SOX) and foxo4 (Forkhead), no T-box.",
+   "stands_for": "Mechanism and QC verdict.",
+   "construction": "One rounded card.",
+   "caveats": []
+  },
+  "pareto_scatter": {
+   "pdf": "pareto_scatter.pdf",
+   "png_preview": "pareto_scatter.png",
+   "preview_dpi": 300,
+   "page_pt": {
+    "w": 157.54,
+    "h": 93.15
+   },
+   "page_mm": {
+    "w": 55.6,
+    "h": 32.9
+   },
+   "bytes": 16551,
+   "sha256": "9cc6a9e835aae8b0d668e2228f4c3616ae2b9247ecbfd59f4214ee63caed8ffd",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "QYSBZB+Avenir-Light",
+     "embedded": true
+    },
+    {
+     "name": "YJUTAT+Avenir-Light",
+     "embedded": true
+    }
+   ],
+   "panel": "c",
+   "crop_box_pt": {
+    "x": 12,
+    "y_from_page_top": 581,
+    "w": 172,
+    "h": 96
+   },
+   "depicts": "The specificity-versus-activity scatter with the 'MasterReport' label above it. x axis 'T (target activity)' 0 to 1.2, y axis 'specificity (log_gap)' 0 to 1.8.",
+   "stands_for": "Where the designs land against the best endogenous windows.",
+   "construction": "Two-spine axes. 7 markers: 2 grey open squares at the lower left with the label 'best endogenous windows (of 15)', 1 grey open circle, 1 salmon open circle, 3 filled salmon circles at the upper right. 1 leader line from 'random start' to the top-right filled circle.",
+   "caveats": [
+    "the figure gives NO key for the two open circles. Only the squares and the 'random start' leader are labelled. A rebuilt panel must say what every marker is."
+   ]
+  },
+  "shipped_list": {
+   "pdf": "shipped_list.pdf",
+   "png_preview": "shipped_list.png",
+   "preview_dpi": 300,
+   "page_pt": {
+    "w": 152.78,
+    "h": 69.82
+   },
+   "page_mm": {
+    "w": 53.9,
+    "h": 24.6
+   },
+   "bytes": 20954,
+   "sha256": "fce5299d693e1bad9817905b9a144e640faebf34821e4ab81754852f219fe3c1",
+   "is_pure_vector": true,
+   "embedded_rasters": [],
+   "fonts": [
+    {
+     "name": "QIGHUC+Avenir-Light",
+     "embedded": true
+    },
+    {
+     "name": "HKAFKM+Avenir-Light",
+     "embedded": true
+    }
+   ],
+   "panel": "c",
+   "crop_box_pt": {
+    "x": 183,
+    "y_from_page_top": 581,
+    "w": 172,
+    "h": 78
+   },
+   "depicts": "The 'shipped to the wet lab' list: 3 numbered entries, each with a filled salmon bullet, a sequence id, its start type and its T, log_gap and GC; plus the footnote about the control.",
+   "stands_for": "What was actually ordered, and why.",
+   "construction": "1 heading, 3 bullets, 6 text runs, 1 footnote.",
+   "text_it_carries": [
+    "1 . ISM_random_seed_42  random start  T 1.119 . log_gap 1.725 . GC 51.5%",
+    "2 . ISM_NOTO16_C02_noto_v2  noto warm start  T 1.058 . log_gap 1.716 . GC 50.0%",
+    "3 . ISM_NOTO16_C03_foxa2  foxa2 warm start  T 1.031 . log_gap 1.559 . GC 46.0%",
+    "ISM_NOTO16_C01_tbxta kept as a control: fails the 50% rule"
+   ],
+   "caveats": [
+    "the bullet colour matches the 3 filled scatter markers, so list rank and scatter marker are the same objects"
+   ]
+  },
+  "micrograph_grid": {
+   "pdf": "micrograph_grid.pdf",
+   "png_preview": "micrograph_grid.png",
+   "preview_dpi": 300,
+   "page_pt": {
+    "w": 107.71,
+    "h": 93.02
+   },
+   "page_mm": {
+    "w": 38.0,
+    "h": 32.8
+   },
+   "bytes": 1910120,
+   "sha256": "bfd379cdd0dfa08b1fe593486e6ac1ff1eb33fc23d2b98c1dbd6aba2b99f2738",
+   "is_pure_vector": false,
+   "embedded_rasters": [
+    {
+     "width_px": 748,
+     "height_px": 391,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1117.0
+    },
+    {
+     "width_px": 747,
+     "height_px": 391,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1118.0
+    },
+    {
+     "width_px": 747,
+     "height_px": 391,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1118.0
+    },
+    {
+     "width_px": 748,
+     "height_px": 391,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1117.0
+    },
+    {
+     "width_px": 748,
+     "height_px": 391,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1117.0
+    },
+    {
+     "width_px": 748,
+     "height_px": 391,
+     "colorspace": "rgb",
+     "bpc": 8,
+     "ppi_as_placed": 1117.0
+    }
+   ],
+   "fonts": [
+    {
+     "name": "TUMPZM+Avenir-Light",
+     "embedded": true
+    },
+    {
+     "name": "FGOLZC+Avenir-Light",
+     "embedded": true
+    },
+    {
+     "name": "DJHYTS+Avenir-Light",
+     "embedded": true
+    }
+   ],
+   "panel": "c",
+   "crop_box_pt": {
+    "x": 398,
+    "y_from_page_top": 578,
+    "w": 112,
+    "h": 96
+   },
+   "depicts": "The 3-row by 2-column micrograph grid with its three row labels and the 500 um scale bar. Column 1 is brightfield with mNeonGreen merged; column 2 is mNeonGreen alone on black. Rows top to bottom: -1tbxta:mNeongreen (control), synthetic enhancer 1: C02, synthetic enhancer 2: random_seed_42.",
+   "stands_for": "The wet-lab read-out for the control and the two designs.",
+   "construction": "6 placed RGB rasters at 748 x 391 px each, 1117 ppi as placed; 3 text labels; 1 scale bar.",
+   "caveats": [
+    "LABEL COLLISION, inherited from the original: row-2's label occupies y 610.48-617.59 pt while row-1's images run to y 613.68, so it overlaps them by 3.2 pt; row-3's label overlaps row-2's images by 3.2 pt; the '500 um' text straddles the gutter between the two columns. Give each row label its own gutter when rebuilding.",
+    "row-3's label ends at x 505.97 pt, 4.3 pt from the page edge",
+    "the individual images are already extracted losslessly in ../micrographs/; prefer those over re-cutting this PDF if the grid is re-laid-out"
+   ]
+  }
+ },
+ "revisions": [
+  {
+   "date": "2026-10-24",
+   "by": "forensic re-read of the source PDF",
+   "added": [
+    "askuserquestion_chips",
+    "de_arrow_labeled",
+    "dna_sequence_ruler",
+    "endog_enhancer_block",
+    "enhancer_window_pair",
+    "ism_colour_key",
+    "masterreport_card",
+    "micrograph_grid",
+    "orchestrator_header",
+    "panelB_container",
+    "panelB_full",
+    "panelC_full",
+    "pareto_scatter",
+    "run_strip_4cards",
+    "runcard_1",
+    "runcard_2",
+    "runcard_3",
+    "runcard_4",
+    "seq2func_arrow_right",
+    "seq2func_full",
+    "seq2func_titled",
+    "shipped_list",
+    "subagent_aiml",
+    "subagent_biologist",
+    "subagent_compbio",
+    "tss_arrow",
+    "upstream_window_bar",
+    "user_prompt_icon",
+    "wetlab_block_full"
+   ],
+   "corrected": [
+    "dna_input_onehot (4x8, not 4x10)",
+    "ism_heatmap (4x40, not 4x24)",
+    "motif_addsubtract_track (adds only, never subtracts)"
+   ],
+   "note": "Every added glyph was rendered to PNG and read before staging. All crops are trimmed to their ink with zero margin; add padding when placing."
+  }
+ ]
+}

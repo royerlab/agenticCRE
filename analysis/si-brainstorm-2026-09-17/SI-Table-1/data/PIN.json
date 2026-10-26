@@ -1,0 +1,87 @@
+{
+  "repo": "royerlab/agenticCRE",
+  "why": "SI-Table-1 re-derives the tool registry from these frozen files on every build. The blob ids below are git's own object names, so a frozen file that drifts from the commit it claims fails the build.",
+  "refs": {
+    "pin": {
+      "ref": "designbench-approved-run4b",
+      "kind": "annotated tag",
+      "tag_object": "f13f0cb0022b2cfdebab044fa659e559fe0181c2",
+      "commit": "fcffc69f58cdb37979f96a73d94b97331b919249",
+      "root": "source",
+      "date": "2026-09-09",
+      "files": {
+        "source/mcp/prediction_server.py": {
+          "repo_path": "src/agenticcre/mcp/prediction_server.py",
+          "blob": "cbf1f580644193ef4e90cfe435e82d53d945c51b"
+        },
+        "source/mcp/optimization_server.py": {
+          "repo_path": "src/agenticcre/mcp/optimization_server.py",
+          "blob": "51b0d20bba1fc0f907b8f784bc995cc4fce48811"
+        },
+        "source/mcp/analysis_server.py": {
+          "repo_path": "src/agenticcre/mcp/analysis_server.py",
+          "blob": "5b5c6c6a2e1e30e2899760ca4382ea35aabba9c3"
+        },
+        "source/mcp/discovery_server.py": {
+          "repo_path": "src/agenticcre/mcp/discovery_server.py",
+          "blob": "5143a77a83a6332f275d1fe36bd7eb8831ce9310"
+        },
+        "source/mcp/synthesis_server.py": {
+          "repo_path": "src/agenticcre/mcp/synthesis_server.py",
+          "blob": "4231ac677ee7143352c4cf92be83ec09a031fd77"
+        },
+        "source/mcp/mammalian_server.py": {
+          "repo_path": "src/agenticcre/mcp/mammalian_server.py",
+          "blob": "298eff6809ed320d6a514530faf1e1f2eef73d72"
+        },
+        "source/sdk/prompts.py": {
+          "repo_path": "src/agenticcre/sdk/prompts.py",
+          "blob": "80f495e21d5223c435f949dd28a6c95fa8f6c6c6"
+        }
+      },
+      "expected_tools": 62,
+      "expected_servers": 6,
+      "note": "The pin the manuscript should cite. 62 tools across six in-process MCP server factories."
+    },
+    "head": {
+      "ref": "main",
+      "kind": "branch head read on 2026-10-25",
+      "commit": "84a572ac73dc37489d03e76b45b6cd474bb59e20",
+      "root": "source_main",
+      "date": "2026-10-22",
+      "files": {
+        "source_main/mcp/prediction_server.py": {
+          "repo_path": "src/agenticcre/mcp/prediction_server.py",
+          "blob": "39516e4de78089cb2a4930c219f0c31b4dc279e0"
+        },
+        "source_main/mcp/optimization_server.py": {
+          "repo_path": "src/agenticcre/mcp/optimization_server.py",
+          "blob": "63cf3a42c737ad4c2c5482bd4a6a1ad43574a697"
+        },
+        "source_main/mcp/analysis_server.py": {
+          "repo_path": "src/agenticcre/mcp/analysis_server.py",
+          "blob": "65804c95227fa34552ba54131f9322657f3a35d8"
+        },
+        "source_main/mcp/discovery_server.py": {
+          "repo_path": "src/agenticcre/mcp/discovery_server.py",
+          "blob": "1101b367911332388eca05953cd01faf8ea364d0"
+        },
+        "source_main/mcp/synthesis_server.py": {
+          "repo_path": "src/agenticcre/mcp/synthesis_server.py",
+          "blob": "aeadccf0b616b5e4f55236c431232938695b0dce"
+        },
+        "source_main/mcp/mammalian_server.py": {
+          "repo_path": "src/agenticcre/mcp/mammalian_server.py",
+          "blob": "e00dd2ebadf5665920b12bb5de5e8a80f27ca590"
+        },
+        "source_main/mcp/session_reports.py": {
+          "repo_path": "src/agenticcre/mcp/session_reports.py",
+          "blob": "402e4a7dc9545d409f0e2519ea0b92cd8e53f793"
+        }
+      },
+      "expected_tools": 64,
+      "expected_servers": 6,
+      "note": "Frozen only so the delta to the current head is derived rather than remembered, and so the import resolver has a real case to be tested against: main's synthesis factory registers two handlers imported from mcp/session_reports.py."
+    }
+  }
+}

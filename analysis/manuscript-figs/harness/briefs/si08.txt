@@ -1,0 +1,178 @@
+SI-08. Repeat consistency of plan text across two models.
+
+THE SENTENCE THIS FIGURE MUST MAKE A READER BELIEVE:
+  "Across 60 plan-only runs, the five fields the prompt handed the model a list of named
+   options for come back almost always the same (296 of 300 decisions match their mode);
+   the one field the prompt left open matches in 47 of 60. No tool ran, so this measures
+   the text of a plan and nothing else."
+
+The claim is DELIBERATELY NOT ABSOLUTE. Four listed-option decisions depart and thirteen
+n_seeds values depart, and both counts are printed on the page and drawn as cells. A
+reviewer who finds departures in panel a is finding what the headline states, not a
+contradiction of it.
+
+ONE NAME FOR THE FIVE FIELDS: "listed-option". The page does not say "menu-constrained"
+and does not say "scored". Two of the five lists end in a literal "etc", so these runs
+show that every answer WAS one of the named options; they do not show that no other answer
+was available. "listed-option" is the claim the data support. The open field is "open".
+
+WHAT THE RUNS ARE. 2 models (claude-sonnet-4-5, claude-opus-4-7) x 3 prompt targets x 10
+repeats = 60 runs, recorded May 2026. The runner set allowed_tools = ["Read"] and
+max_turns = 5, and the prompt said "Do NOT call any tools" and "Do NOT ask clarifying
+questions". All 60 runs record 0 tool calls. Six fields were parsed out of a YAML block in
+the model's reply: oracle, objective_function, seed_strategy, insertion_site, optimizer
+(the five the published metric scores) and n_seeds (which it excludes). Nothing was
+executed: no oracle forward pass, no optimizer step, no sequence, no reporter assay.
+
+THREE PANELS.
+
+a. EVERY PARSED FIELD IN EVERY RUN. 2 model rows x 3 target blocks, each block 10 repeats
+   wide and 6 fields tall; 360 cells, which is every observation. n = 60 runs is small
+   enough to draw whole, so no proportion is drawn on a sample a reader cannot see. A cell
+   is grey when its value equals the mode of its own model x target x field cell and the
+   accent otherwise. The n_seeds row is set below a gap, prints the integer itself in each
+   cell, and carries "no menu given". Title: all 4 listed-option departures are Sonnet, and
+   n_seeds departs in 13 of 60. One line under the matrix names the four departing VALUES;
+   their POSITIONS are in the matrix and are not repeated in prose. The cell is 0.112 in,
+   down from 0.122 in round 2, because 360 repeated grey squares were competing with the
+   17 departures that carry the result.
+   THE PANEL ENDS IN TWO PROPORTION STRIPS, one per decision group, which is where the two
+   headline fractions are drawn against each other. "five listed-option fields": 296 of 300
+   match, 1.3% depart. "n_seeds": 47 of 60 match, 21.7% depart. Both strips are the SAME
+   LENGTH, so the vermillion share is the RATE and the two rates are compared in one
+   glance: a 0.03 in sliver against a fifth of the bar. The denominators differ (300 against
+   60) and are printed beside each strip rather than encoded in the length, because the
+   question the strips answer is relative frequency, not absolute count; the strip header
+   says the unit once ("per decision, all 60 runs pooled"). Grey and vermillion mean exactly
+   what the key two lines above says they mean. Each strip carries a hairline outline, so
+   if a press drops the 10% grey fill the bar's full extent is still on the page.
+
+b. THE SAME RUNS UNDER TWO COUNTING UNITS. "Runs: five listed-option fields" (n = 30,
+   "published metric") and "Runs: all six fields" (n = 30, "adds n_seeds"). Every n is per
+   model, which the axis header says once ("% of the unit departing, each model") so that
+   the row labels do not each repeat it. The panel plots DEPARTURES, not matches, because
+   two of the four values are 0 and a chart of 87%-100% bars is ink showing nothing.
+   Sonnet 4 / 11, Opus 0 / 5.
+   THE PANEL'S POINT IS THE STEP BETWEEN THE TWO ROWS: the field set the published metric
+   scores is what makes Opus look perfectly consistent, and adding the one field it
+   excludes moves Opus to 5 of 30 and Sonnet to 11 of 30. Both labels are set a size up
+   (6.8 pt) and one cut heavier, and the roles "published metric" and "adds n_seeds" print
+   in near-black beside the grey n, not trailing it in grey.
+   ROUND 4 DROPPED TWO ROWS that round 3 carried: "Decisions: five listed-option fields"
+   (n = 150 per model) said what panel a's 360 cells and panel a's new strips already say,
+   and "Target x field cells not unanimous" (n = 15) was a third counting unit carrying no
+   argument. blocks_split is still derived and asserted in derive(); it is simply not drawn,
+   and the caption no longer quotes it.
+   Open ring = Sonnet, filled dot = Opus, keyed by the marker drawn beside each model's
+   name above its own value column. Markers are unclipped, so the Opus value at exactly 0
+   draws as a whole circle on the axis origin; the label gutter is 0.14 in wide so that
+   overhanging marker never touches a row label.
+
+c. THE PROMPT'S OWN MENU AGAINST WHAT WAS CHOSEN. One row per field. Chips are the options
+   the prompt's YAML template listed, IN THE ORDER IT LISTED THEM, parsed from the frozen
+   runner snapshot on every build. Filled chip = chosen, with runs out of 60; open chip =
+   offered, never chosen. The subtitle states that the counts POOL 2 models x 3 targets x
+   10 repeats, so "x41" is not read as a per-target figure.
+   THE MENU IS SHOWN WHOLE: objective_function and insertion_site end with the literal
+   token "etc", which the prompt itself printed, and that token is drawn as a dashed open
+   chip rather than elided to an ellipsis, so a reader can count the menu and check the
+   menu-order claim. The subtitle states that no run returned a value the prompt had not
+   named.
+   14 of the 15 target x field modal answers are the first option in the menu; the single
+   exception is target 01's insertion site (MHB_default, third in its menu). n_seeds has no
+   menu at all -- the prompt printed <integer> -- and it is the field that varies.
+   EACH ROW WITH MORE THAN ONE CHOSEN VALUE CARRIES A MODE LINE DIRECTLY UNDER ITS CHIPS,
+   in near-black, with the value tokens in the heavier face: "mode: pIGLET14a in targets
+   06, 10; MHB_default in 01". In round 2 this sat on the right page margin in pale grey
+   and the reviewer read "MHB_default x19" as nineteen departures. Naming all three targets
+   also settles the chips the line does NOT name: endogenous x3 is the mode nowhere. The
+   line is one per row and not one per chip because "mode: random in targets 01, 06, 10" is
+   0.72 in of type over a 0.32 in chip; per-chip labels collide before they can be centred,
+   and the build asserted that before this layout replaced them. The separator between two
+   value groups is a semicolon: with a comma, "in targets 06, 10, MHB_default in 01" reads
+   as a third target called MHB_default.
+
+ONE ACCENT, ONE MEANING. The accent (vermillion) means "departs from the within-target
+mode", and it appears in exactly two places: the departing cells and key in panel a, and
+the departure-rate markers in panel b. Panel c is greys and position only. The open-field
+annotations, the <integer> chip and the author-facing "Unverified" note are neutral ink, so
+the accent cannot be read as "open-ended" or as "warning". Quiet greys carry all structure.
+An unchosen chip carries GREY["mid"] as its outline and the SAME near-black label as a
+chosen chip. Round 2 tinted both down so they would not compete with the departures, and
+round 3 found the result unreadable at print size although the unchosen options are the
+evidence for the menu-order claim. What separates a chosen chip from an unchosen one is the
+FILL, which is the stronger channel; the outline stays a neutral rather than STRUCT["edge"],
+which is a blue-grey and would put one hue on an otherwise neutral page. No legend box anywhere; the key is the
+swatch or marker drawn beside the thing it names.
+
+TYPE. Nothing on the page is below 6 pt, asserted on every build. Emphasis is a heavier
+FACE (Avenir Roman) and not a weight keyword: the body chain has no bold face installed, so
+weight="bold" silently returns Avenir Light, and the build asserts the two faces resolve to
+different files. Body prose is near-black (#1F2328); only secondary labels are grey.
+
+WORD BUDGET. The page carries at most 410 words of prose and labels, asserted on every
+build; it currently carries 406. Round 2 carried 500 and round 3 carried 449, and the
+round-3 reviewer still counted about 450 visible words and called the page dense. Round 4
+cut panel c's two subtitle lines to one, cut the footer's repeats of "nothing was measured",
+and dropped two panel b rows. An added sentence fails the build; the fix is to cut a phrase
+that earns less, which is how the footer got to its present length.
+
+HONESTY, ALL ON THE PAGE AND NOT ONLY IN THE CAPTION.
+- NO TOOL RAN is the second line of the figure, in near-black at 7 pt, not a footnote.
+- The footer is THREE statements and nothing else: every value here is a plan-text token,
+  consistency is not correctness, and what is unverified. It no longer repeats "nothing was
+  measured"; the page's second line already says nothing was executed. The archived 27/30 correction,
+  the rebuild command and the per-item epsilon list are in caption.md, because a reader who
+  wants that detail is already reading the caption. A reviewer should NOT expect the
+  archived-count history on the page.
+- "log_gap" here is a menu TOKEN, not a computed value. The footer states that no epsilon
+  is bound to it and that no log-gap number appears anywhere in this figure, so nothing
+  here is comparable with the log-gap panels elsewhere in the SI. Those panels' per-item
+  epsilons (0, 0.01 or 0.1) are listed in the caption.
+- The insertion-site tokens are named on the page: MHB_default is the legacy chr4 locus,
+  pIGLET14a is the reporter vector. Both are plan text. Nothing was measured, so no target
+  activity from this figure can be set beside any other SI panel, which the footer says.
+- "16hpf" and "24hpf" are the prompts' own words, not an atlas checkpoint. That line sits
+  on its own row DIRECTLY UNDER the three target headings, in the same near-black as the
+  headings, and it quotes the two timepoints exactly as the target definitions spell them.
+  Round 3 had it on the title row in grey, where it competed with a title three sizes
+  larger and one cut heavier and the reviewer missed it. The build asserts that the line
+  neither overlaps the headings above it nor the first row of cells below it. The three block labels are read
+  from the target YAML celltype/timepoint fields, not typed, and each timepoint is asserted
+  to appear in that target's own prompt string. Target 10 names neither a cell type nor a
+  timepoint, which is asserted and which its block label states.
+- Consistency is not correctness, AND the alternative is acceptable: for target 01 the
+  rubric PREFERS pIGLET14a and LISTS MHB_default among its acceptable alternatives, and
+  both models chose that acceptable alternative. Both halves are parsed from the rubric
+  YAML and asserted, because stating only the first half would imply both models answered
+  wrongly.
+- A visible "Unverified" line, for the author: menu order and the chosen value coincide in
+  14 of 15 modal answers and this run set CANNOT say whether the order caused it; a repeat
+  with the menu shuffled would. Model identifiers are as recorded in May 2026 and were not
+  re-run.
+
+NUMBERS. Every number is re-derived at build time from data/all_decisions_summary.csv and
+the two frozen reproducibility_summary JSON files, which are two independent records of the
+same 300 listed-option decisions and are compared value by value. The build asserts 60 rows,
+0 tool calls in all of them, every run status success and yaml_parsed true, no tied mode, the
+mode counts against the stored summary, Sonnet 146/12/26 and Opus 150/15/30, the six-field
+totals 19 and 25, the two headline fractions 296/300 and 47/60, that both models share all 15
+modal answers, that no field took a value the prompt never offered, that each field's counts
+sum to 60, that exactly 14 modal answers are the first menu option with target 01's insertion
+site the only exception, that n_seeds is still open-ended in the prompt, that "etc" is still
+the last token of exactly objective_function and insertion_site, and that the target-01 rubric
+both prefers pIGLET14a and accepts MHB_default. It also asserts the 6 pt type floor, the
+450-word prose budget, that the emphasis face differs from the body face, that no text crosses
+the page margin, that panel a's title and its timepoint note cannot collide, that exactly
+three panel c rows carry a mode line, that no mode line overruns the margin, and that no panel
+runs into the one below it.
+
+GEOMETRY. 170 mm wide (Nature Methods full width) by 198 mm tall. Style from agstyle: Avenir
+Light, 8 pt body, 6 pt small, 6 pt floor, Okabe-Ito palette, editable text in PDF and SVG.
+
+WHAT THIS FIGURE DOES NOT CLAIM. It does not claim accuracy, biological correctness, that
+whole plans are identical, that the rationale and caveat free text repeats, that sequences
+or designs reproduce, or that three prompts generalise. It does not claim the answer space
+was closed, only that every observed answer was a named option. It does not claim menu order
+CAUSED the agreement. Sequence edit distance is unmeasured because these runs retained no
+sequences.

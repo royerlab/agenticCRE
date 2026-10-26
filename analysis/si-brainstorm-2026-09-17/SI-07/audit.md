@@ -1,3 +1,30 @@
+> **2026-10-25 rebuild.** The figure was rebuilt to the manuscript's one locked style
+> (`agenticCRE/analysis/manuscript-figs/harness/agstyle.py`) and now renders to
+> `manuscript-agentic-reg-seq-design/figures/SI/SI-07.{png,pdf,svg}`, not into this folder.
+> It has four panels, not three. The composition section below describes the September draft
+> and is kept as the record of that draft; `caption.md`, `metadata.json` and
+> `harness/briefs/si07.txt` describe the current figure.
+>
+> What changed in substance, not only in style:
+>
+> 1. The September draft led with "oracle 9/10, behaviour 5/5". The rebuild leads with the
+>    fact that **zero tool calls were executed**, so every "detected" value is a string parsed
+>    out of plan text. That is now panel a.
+> 2. The prompt's own fill-in template is parsed at build time. Its menus begin `decima`,
+>    `log_gap`, `random`, `ism`, and the scorer recorded `log_gap` and `random` on 15 of 15.
+>    Two of the three graded plan fields are therefore constant as scored, at the menu's first
+>    word, and a plan that copied the template scores the same 10/10 twice. That is panel b.
+> 3. Panel c now carries an explicit `on menu?` column, so the 9/10 confound is a pattern a
+>    reader reads off the page (no, no, yes against correct, correct, wrong) instead of a
+>    sentence. 7 of the 10 graded oracle rows are zebrafish plans that returned the menu's
+>    first word, so the variance lives in 3 human rows.
+> 4. The response paraphrases are gone. Panel d prints the detector signal found in each
+>    text, which is re-derived at build time; a paraphrase is editorial.
+> 5. Wilson intervals are gone. They described counts, not a population, and the figure now
+>    says so by showing the counts.
+> 6. The build measures the rendered page: every string at least 6 pt, inside the margins,
+>    non-overlapping, settable in the licensed face, and under a 540-word budget.
+
 # SI-07 audit — 2026-09-17
 
 **Status: REAL_DATA. All three draft panels are backed by surviving raw runs. No fake plots needed.**

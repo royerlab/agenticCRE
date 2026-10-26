@@ -1,0 +1,30 @@
+Figure 2, panel a. The benchmark.
+
+THE SENTENCE THIS PANEL MUST MAKE A READER BELIEVE:
+  "CRE-DesignBench is 34 expert-authored tasks across 9 strata, and the kind of answer the
+   agent returns depends on the stratum."
+
+FORM. A dot matrix, one dot per task. 34 tasks is few enough to draw every one, and a
+stratum holds only 2 to 6 tasks, so a proportion drawn on n = 2 would be noise wearing the
+authority of a bar. Nine rows, one per stratum, dots at a fixed pitch, n at the right end.
+
+Dot colour = the agent's own verdict, in a fixed best-to-worst order:
+  feasible 18 | resolution-limited 11 | label unresolved 2 | biology impossible 2 |
+  no verdict 1.  They sum to 34 and the loader asserts it.
+
+SPECIES IS DELIBERATELY NOT ENCODED. Every non-zebrafish task sits in the cross-species
+stratum and that stratum holds no zebrafish task, so a species colour would spend the whole
+colour budget restating a row label. Name the counts on that row instead:
+"cross-species (3 human, 1 mouse)". Do not reintroduce a second colour scale.
+
+THE THREE VERIFIED DECLINES must be findable, because they are the panel's honesty: F2 and
+S1 are biology-impossible, X2 is an oracle-capability gap. Mark them with a thin open ring
+and nothing else; the caption names them. Note that X2's recorded verdict is
+resolution-limited, so "declined" is an ACTION and the verdict colours are a different axis.
+Do not label a verdict colour "declined".
+
+INK. No axis, no frame, no ticks, no gridlines. Row label left, dots, n right, one frameless
+legend row beneath. The dots carry the display.
+
+Every count re-derived at build time from runs-run4b.json and asserted against the figures
+in results.tex: 18 / 11 / 2 / 2 / 1, and 30 zebrafish, 3 human, 1 mouse.

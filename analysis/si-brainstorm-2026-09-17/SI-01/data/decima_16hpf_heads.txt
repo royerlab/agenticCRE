@@ -1,0 +1,28 @@
+# The 25 DanioDecima task heads at timepoint 16hpf.
+# Frozen from agenticCRE data/decima_all_tasks.csv (304 rows, 154 labels, 10 timepoints 10hpf-10dpf).
+# Derivation: df[df.timepoint=='16hpf'].zebrafish_anatomy_ontology_class_fine, sorted, unique.
+adaxial cell
+brain
+common myeloid progenitor
+ectodermal cell
+floor plate
+hatching gland cell
+head mesenchyme
+heart
+hematopoietic system
+lateral mesoderm
+lens placode
+midbrain hindbrain boundary
+myotome
+neural crest
+neural tube
+notochord
+optic vesicle
+otic placode
+paraxial mesoderm
+periderm
+pronephros
+somite
+spinal cord neural tube
+telencephalon
+trigeminal placode

@@ -1,123 +1,172 @@
 {
-  "style_revision": "v03-candidate",
-  "plugin_version": "1.0.0",
+  "n_runs": 80,
+  "n_start_sequences": 20,
+  "heads_at_16hpf": 25,
+  "oracle": {
+    "heads": 304,
+    "timepoints": 10,
+    "last_timepoint": "10 dpf"
+  },
+  "n_at_24_of_24": 21,
   "source_sha256": "b4b92aaa85195033f0a29aad1f6f8dd4c6a22c2f4051d4479046fb2df0ded73d",
-  "font_family": "Arial",
-  "title_pt": 8,
-  "body_pt": 6,
-  "png_dpi": 300,
-  "colorbar_extend": "neither",
-  "colorbar_top_label": "\u22651.0",
-  "objective_min_line_gap_pt": 6.0525,
-  "objective_min_block_gap_pt": 7.2525,
-  "checks": [
-    {
-      "name": "axis_labels",
-      "passed": true,
-      "severity": "warn",
-      "details": ""
-    },
-    {
-      "name": "lowercase_labels",
-      "passed": true,
-      "severity": "warn",
-      "details": ""
-    },
-    {
-      "name": "font_sizes",
-      "passed": true,
-      "severity": "warn",
-      "details": "title=8pt, body=6pt"
-    },
-    {
-      "name": "font_consistency",
-      "passed": true,
-      "severity": "warn",
-      "details": ""
-    },
-    {
-      "name": "title_present",
-      "passed": true,
-      "severity": "warn",
-      "details": ""
-    },
-    {
-      "name": "figure_size",
-      "passed": true,
-      "severity": "warn",
-      "details": "9.6x13.1in, aspect 0.73:1"
-    },
-    {
-      "name": "clean_spines",
-      "passed": true,
-      "severity": "warn",
-      "details": ""
-    },
-    {
-      "name": "no_gridlines",
-      "passed": true,
-      "severity": "warn",
-      "details": ""
-    },
-    {
-      "name": "non_data_ink",
-      "passed": true,
-      "severity": "warn",
-      "details": ""
-    },
-    {
-      "name": "embedding_axes",
-      "passed": true,
-      "severity": "warn",
-      "details": ""
-    },
-    {
-      "name": "legend_overlap",
-      "passed": true,
-      "severity": "warn",
-      "details": ""
-    },
-    {
-      "name": "colorbar_overlap",
-      "passed": true,
-      "severity": "warn",
-      "details": ""
-    },
-    {
-      "name": "dpi",
-      "passed": true,
-      "severity": "warn",
-      "details": "150 DPI"
-    },
-    {
-      "name": "text_overlap",
-      "passed": true,
-      "severity": "warn",
-      "details": ""
-    },
-    {
-      "name": "text_data_overlap",
-      "passed": true,
-      "severity": "warn",
-      "details": ""
-    },
-    {
-      "name": "background",
-      "passed": true,
-      "severity": "warn",
-      "details": ""
-    },
-    {
-      "name": "data_ink_ratio",
-      "passed": true,
-      "severity": "warn",
-      "details": "data-ink ~0.55 (41 data / 34 chrome)"
-    },
-    {
-      "name": "pdf_text_editable",
-      "passed": true,
-      "severity": "warn",
-      "details": "text editable, avg word length 4.6"
-    }
-  ]
+  "contour_levels_checked": 22,
+  "arrow_directions_checked": 4,
+  "widest_fan_gap_in_B": 0.2088,
+  "path_tones": {
+    "108": 13.5,
+    "999": 49.6,
+    "delta_Lstar": 36.1
+  },
+  "arrow_clearances_checked": 4,
+  "median_labels_moved": [],
+  "equation_clearances_checked": 4,
+  "figure": "SI-01",
+  "width_mm": 170.0,
+  "height_mm": 217.93,
+  "font": {
+    "font": "Avenir Light",
+    "avenir": true
+  },
+  "min_font_pt": 6.0,
+  "n_text_artists": 140,
+  "on_page_tokens": 469,
+  "prose_words": 174,
+  "token_budget": 470,
+  "prose_budget": 200,
+  "panel_b_page_fraction": 0.1621,
+  "panel_a_axes_in": [
+    0.8342,
+    0.78
+  ],
+  "panel_b_axes_in": [
+    2.9,
+    3.21
+  ],
+  "step_labels_checked": 9,
+  "median_labels_checked": 12,
+  "highlighted_path_tones": {
+    "108": 13.5,
+    "999": 49.6,
+    "delta_Lstar": 36.1
+  },
+  "footer_bottom_in": 8.45,
+  "panel_c_settings_drawn": [
+    "target_only",
+    "simple",
+    "log_gap_eps01"
+  ],
+  "panel_c_setting_not_drawn": "log_gap_eps001",
+  "panel_c_max_eps_gap": 0.0786,
+  "panel_c_median_eps_gap": 0.0157,
+  "panel_c_max_eps_gap_head": "floor plate",
+  "panel_c_heads_above_half": [
+    "telencephalon",
+    "neural tube",
+    "spinal cord neural tube",
+    "trigeminal placode",
+    "floor plate"
+  ],
+  "panel_c_all_above_are_neural": true,
+  "panel_c_title": "Residual predicted activity is concentrated in neural heads",
+  "paired_steps_lower_tied_higher": {
+    "pred_background": [
+      [
+        20,
+        0,
+        0
+      ],
+      [
+        20,
+        0,
+        0
+      ],
+      [
+        19,
+        0,
+        1
+      ]
+    ],
+    "pred_target": [
+      [
+        20,
+        0,
+        0
+      ],
+      [
+        20,
+        0,
+        0
+      ],
+      [
+        19,
+        0,
+        1
+      ]
+    ],
+    "leak_n": [
+      [
+        19,
+        1,
+        0
+      ],
+      [
+        20,
+        0,
+        0
+      ],
+      [
+        7,
+        6,
+        7
+      ]
+    ]
+  },
+  "rank_stable_across_epsilon": true,
+  "median_log_gap_eps0_1": {
+    "target_only": 0.0808,
+    "simple": 0.728,
+    "log_gap_eps01": 1.1473,
+    "log_gap_eps001": 1.0182
+  },
+  "median_log_gap_eps0_01": {
+    "target_only": 0.0821,
+    "simple": 0.7494,
+    "log_gap_eps01": 1.2696,
+    "log_gap_eps001": 1.2495
+  },
+  "sd_log_gap_eps0_1": {
+    "target_only": 0.0346,
+    "simple": 0.1322,
+    "log_gap_eps01": 0.0898,
+    "log_gap_eps001": 0.2095
+  },
+  "median_background": {
+    "target_only": 5.2485,
+    "simple": 2.0549,
+    "log_gap_eps01": 0.4431,
+    "log_gap_eps001": 0.2213
+  },
+  "median_target": {
+    "target_only": 5.7645,
+    "simple": 4.2999,
+    "log_gap_eps01": 1.6664,
+    "log_gap_eps001": 0.7854
+  },
+  "median_leaking_heads": {
+    "target_only": 24.0,
+    "simple": 7.0,
+    "log_gap_eps01": 4.5,
+    "log_gap_eps001": 4.5
+  },
+  "collapsed_runs": {
+    "target_only": 19,
+    "simple": 1,
+    "log_gap_eps01": 0,
+    "log_gap_eps001": 1
+  },
+  "outputs": {
+    "png": "/hpc/projects/data.science/yangjoon.kim/github_repos/manuscript-agentic-reg-seq-design/figures/SI/SI-01.png",
+    "pdf": "/hpc/projects/data.science/yangjoon.kim/github_repos/manuscript-agentic-reg-seq-design/figures/SI/SI-01.pdf",
+    "svg": "/hpc/projects/data.science/yangjoon.kim/github_repos/manuscript-agentic-reg-seq-design/figures/SI/SI-01.svg"
+  }
 }

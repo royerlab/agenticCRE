@@ -1,0 +1,54 @@
+Panel b of Figure 1: what each of the three sub-agents actually does, told almost entirely in
+pictures. Three columns, one per sub-agent, each a left-to-right sequence of cartoons with a
+caption of about three words under each.
+
+  Biologist       pick the target cell type -> differential expression -> take a 200-500 bp
+                  window UPSTREAM of the transcription start site of each of SEVERAL DIFFERENT
+                  marker genes, as the candidate starting sequences
+  AI/ML Scientist a sequence-to-function model: one-hot DNA in, a deep network, predicted
+                  functional-genomics tracks out, one per cell type. Then in-silico
+                  mutagenesis: score every single-base substitution, keep the best, iterate,
+                  with target activity rising against off-target activity over rounds
+  Comp Biologist  scan the designed sequence for transcription-factor motifs, then check
+                  predicted activity in the target cell type against the off-target cell types
+
+THE CARTOONS ARE THE AUTHOR'S OWN, reused from their hand-assembled figure rather than
+redrawn, because that visual language is already established and already correct. The author
+singled out two as good and wants them kept: the sequence-to-function model diagram, and the
+ISM optimization loop.
+
+ONE THING TO CHECK HARD. The candidate-sequence step must show windows taken upstream of
+SEVERAL DIFFERENT genes, each with its own gene model and its own transcription start site.
+It must NOT show several windows tiled around one gene. If the drawing shows one gene with
+multiple windows, that is a blocker: it depicts the wrong retrieval strategy.
+
+The oracle is FROZEN during optimization: the method edits the sequence and re-scores it, and
+never updates the model. If any arrow suggests the model is being trained or updated, that is
+a blocker.
+
+--------------------------------------------------------------------------
+AUTHOR FEEDBACK, 2026-10-24. These override earlier guidance.
+--------------------------------------------------------------------------
+
+PREDICTED ACTIVITY. The on-target cell type must read OBVIOUSLY HIGH against the other cell
+types. An earlier rule suppressed this, reasoning from a specificity analysis that returned
+REFUSED. That rule was mis-scoped: the refusal is about IMAGING data (gamma active on both
+rigs, exposures not comparable, no reporter-free control), while this glyph is a cartoon of a
+MODEL PREDICTION. The model does predict the target higher; that is the log gap the optimizer
+maximised. Check that the target trace is unmistakably the tallest.
+
+THE ACTIVITY TRACKS KEEP A GENOMIC X AXIS. The author's own cartoon draws a gene model under
+the coverage tracks: exon blocks on an intron line with a start-site arrow. That cue must be
+there, so the x axis reads as genomic coordinate rather than as an abstract profile.
+`gene_model_tss.pdf` and `rnaseq_tracks.pdf` are staged.
+
+IN SILICO MUTAGENESIS AS A MATRIX. Draw it as the author's own ACGT-by-position matrix, four
+rows by the sequence length, rather than as a bar profile. `ism_heatmap.pdf`,
+`ism_heatmap_with_key.pdf` and `ism_loop_full.pdf` are staged; the author's version is 4 rows
+by 40 columns with the best substitution boxed.
+
+MOTIF SCANNING NEEDS A REAL CARTOON. The current stacked rows read as separate sequences.
+What it should show, in order: several candidate DNA sequences as coloured blocks, a
+magnifying-glass mark for the scan itself, the transcription-factor motifs found reported per
+sequence, and then a human check of those motifs against the literature, plus a sequence
+naturalness read-out. Judge whether the drawing tells that story.

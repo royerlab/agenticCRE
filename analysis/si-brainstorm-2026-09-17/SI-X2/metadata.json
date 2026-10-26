@@ -1,8 +1,8 @@
 {
   "id": "SI-X2",
-  "title": "Harness ablation: endpoint quality and run completion",
+  "title": "The harness-ablation pilot, and why it is not evidence",
   "status": "REAL_DATA",
-  "claim": "A single preserved myotome pilot has different endpoint predictions and asymmetric completion; the harness arm is not faithfulness-scorable.",
+  "claim": "The one archived harness-vs-no-harness pilot cannot compare the arms: n = 1 task pair, and the harness arm hit a 6 h wall, wrote no final report, and had its endpoint harvested post hoc from round 20 of one of six seeds.",
   "sources": [
     "<WORKTREES>/agenticCRE-full-exec-benchmark/results/no-harness/faithfulness_consolidated.csv",
     "<WORKTREES>/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__baseline/faithfulness.json",
@@ -12,33 +12,47 @@
     "<WORKTREES>/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__harness/session_20260610_004514_215d4d04/ism_ws_myog_distal_22611.csv",
     "<WORKTREES>/agenticCRE-full-exec-benchmark/docs/research/no-harness-2a2b-2026-06.md"
   ],
+  "epsilon": 0.1,
+  "epsilon_note": "log-gap = ln(T + eps) - ln(B + eps). eps = 0.1 is DERIVED at build time: it is the only one of {0, 0.01, 0.1} that reproduces the stored `specificity` field in both design_result.json files, and build.py asserts both the match and the two non-matches. The 2026 source report headlines the SAME two designs at eps = 0 (1.906 against 0.746, quoted as '2.6x'), so this item's archive contains two different numbers for one molecule. A log-gap from this item is not comparable with any other SI item.",
+  "scaffold": "UNVERIFIED. The source report assumes the legacy EBFP-default cargo for both arms and does not verify it. Absolute target activity from this item must not be compared with SI panels on the real reporter. Flagged on the figure.",
   "limitations": [
-    "PRELIMINARY: one task pair, one attempt per arm, no variance estimate or general harness-effect claim.",
-    "Harness scores were harvested after a six-hour timeout; the agent did not synthesize a final report or select a final design.",
-    "Baseline completed; the comparison uses different endpoint-selection processes and different realized computation.",
-    "Harness faithfulness_scorable=False; its stored precision 1.0 is omitted from quantitative comparison.",
-    "Legacy by date; reporter cargo unverified and prediction scale is not transferable to a real-scaffold assay.",
+    "PRELIMINARY: one task pair, one attempt per arm, no variance estimate and no general harness-effect claim in either direction.",
+    "THE TREATMENT ARM FAILED. success=false, completed_full_run=false, agent_completed_synthesis=false, harvested_from_csv_after_timeout=true. The harness endpoint was harvested post hoc from round 20 after a six-hour wall; the agent never selected a design.",
+    "Computation was not matched: 5.2 h of recorded ISM optimization in the harness arm against a 60.2 min whole run in the baseline. The arms also used different endpoint-selection processes.",
+    "The plotted trajectory is one of six concurrent seeds, the one the record names as harvested. The other five are not in the frozen data.",
+    "The ISM trajectory clock's origin relative to run start is not recorded anywhere in the archive, so the 6 h run wall is drawn as the interval it falls inside and not as a rule at x = 6.",
+    "Harness faithfulness_scorable=False. Both arms store precision_strict=1.0 over different denominators: 3 declared tools from a final report against 1 recovered from reasoning traces.",
+    "Legacy by date; reporter cargo unverified and the prediction scale is not transferable to a real-scaffold assay.",
     "The five-row consolidated CSV repeats run_id values; the displayed pilot maps uniquely to physical CSV lines 4 and 5 using per-run scorer records.",
-    "Historical compare_2a2b.py treats sequence presence as completed_design; its comparison output is excluded.",
+    "Historical compare_2a2b.py treats sequence presence as completed_design; its comparison output is excluded and panel b is the correction.",
+    "The model identifier claude-opus-4-8 is preserved as the stored string, without external identity verification.",
     "Only local surviving archives were audited; absence claims are scoped to these locations."
   ],
   "panels": [
     {
       "label": "a",
-      "title": "Recorded endpoint predictions",
-      "evidence": "REAL_DATA: target/background means from preserved full_exec3 design_result.json records; ON values verified against final trajectory row."
+      "title": "Still improving at the last recorded round",
+      "evidence": "REAL_DATA: all 20 recorded rounds of the harvested seed, drawn individually. The y axis is labelled as the ISM optimizer's own objective, because a search that maximizes log-gap produces a rising log-gap by construction and a reader who knows what the axis IS cannot read the rise as evidence about the harness. The title says 'at the last recorded round' and not 'when the wall stopped it', because the record only shows improvement through round 20 and the wall's position on this clock is unresolved. Log-gap re-derived at eps = 0.1 and asserted against the stored specificity field; round numbering asserted contiguous, the clock asserted monotonic, and converged=false asserted at round 20. The 6 h wall is drawn as the interval it provably falls in (after the last round, at or before 6 h) under a capped bracket on the lightest fill in the style, not as a rule, because the optimizer clock's origin inside the run is not recorded. The ringed endpoint is annotated 'post-timeout harvest / round 20, 1 of 6 seeds'. The harness-OFF endpoint is deliberately NOT on this axis: drawn as a reference line it read as a harness victory, and the two endpoints are not comparable."
     },
     {
       "label": "b",
-      "title": "Sequence presence does not establish completion",
-      "evidence": "REAL_DATA: scorer completion and scorability flags, source design metadata and historical run report."
+      "title": "A recorded sequence is not a completed run",
+      "evidence": "REAL_DATA: completion, synthesis, harvest and scorability flags read from the frozen design_result.json and faithfulness.json, plus both endpoint log-gaps at eps = 0.1. Two independent records are reconciled on whether a final report exists (the design file's agent_completed_synthesis against the scorer's intended_source). A status stamp under each column header carries the completion state at the title size, one cut heavier than the table: 'completed' against 'FAILED: 6 h timeout'. THE ENDPOINT BLOCK NOW PUTS THE WARNING ABOVE THE NUMBERS. Round 2 of the review read the pair in normal order and reached 0.564 and 1.701 before the line that disqualifies them, which weight alone could not fix: a reader goes down the page before they weigh the ink. NOT COMPARABLE is the first line of the block and the largest type in the table, each number's provenance sits on that line above its own column in the status cut, and the two numbers come last in grey. The columns are walked in ARM_ORDER, the same constant the footer's eps = 0 pair is generated from."
     },
     {
       "label": "c",
-      "title": "Tool-claim metrics are scorable for the completed baseline only",
-      "evidence": "REAL_DATA: baseline precision/recall/F1 from consolidated CSV physical line 4; ON line 5 marked not scorable."
+      "title": "The harness arm's precision 1.000 counts 1 declared tool, not the 16 it used",
+      "evidence": "REAL_DATA: one square per DISTINCT tool the arm used, 9 for OFF and 16 for ON, asserted to be a set rather than a call log, so the row length is the denominator. Precision is re-derived from the match/intended counts and asserted against the stored scorer value; coverage (match + silent = actual) is asserted to sum. THE TITLE AND THE ROW SPLIT THE FINDING AND NEITHER REPEATS THE OTHER. The earlier title read 'Not scorable: the harness arm's precision 1.000 is 1 declared tool of 16 used', which did two wrong things: it attached precision to the fraction 1/16 although the row beside the squares correctly calls 1/16 the RECALL and 1/1 the stored precision, and it opened with a status word the ON row already carries at the same size nine lines below. The title now names the denominator precision actually has and says what the 16 is not; the ON row keeps 'NOT SCORABLE: no final report' at the title size and the OFF row's counterpart is the single word 'scorable'. That lead quotes the record rather than this figure's reading: the scorer's own caveat field says there is no final_text and that precision_strict is NOT comparable to completed runs, and build.py asserts both halves of it. Both ratios are printed beside each row, fraction first then value: recall (match over tools used, which the squares also carry) and precision (match over tools declared, which they cannot). Recall is printed to four decimals, the precision the scorer stored, so 1/16 reads 0.0625 rather than disagreeing with its own source file at 0.062. A ONE-LINE KEY under the panel title says what fill means: two rounds of review asked, and the earlier answer -- that 'recall 3 of 9' beside three filled squares teaches the convention -- is an inference the reader has to make unaided when 'filled = the call succeeded' reads just as naturally. The declared tool names stay in the caption. The title's three numbers are formatted from the same arithmetic, so no number on this page is typed."
     }
   ],
-  "regenerate": "python build.py",
-  "synthetic_data": false
+  "style": "agstyle (agenticCRE/analysis/manuscript-figs/harness/agstyle.py), the same locked module Figures 1 and 2 use. One accent, WONG vermillion, meaning the harness-ON arm and the claims resting on it; nothing else on the page takes it, and in particular every status word (PRELIMINARY, FAILED, NOT COMPARABLE, NOT SCORABLE) is black. The licensed Avenir is Light and Roman and nothing above, so emphasis is ONE cut and build.py asserts that the status face resolves to a different file from the body face; where a status word has to outweigh a number, the second channel is size (BODY against SMALL), never a local font size.",
+  "figure_size_mm": [
+    170,
+    118.9
+  ],
+  "regenerate": "/home/yang-joon.kim/.conda/envs/litemind_env/bin/python build.py",
+  "output": "<MANUSCRIPT>/figures/SI/SI-X2.{png,pdf,svg}",
+  "brief": "<AGENTICCRE>/analysis/manuscript-figs/harness/briefs/six2.txt",
+  "synthetic_data": false,
+  "review": "Three independent Codex (gpt-6-astra) reviews, scores 52, 64 then 68 (the score is noisy by about six points and was not a target). Acted on in the first two rounds: the OFF reference line left panel a, which had read as a harness victory; the header compares run against run; panel a's title no longer claims improvement AT the timeout; the squares are distinct tools, not tool calls; recall is printed beside precision; the accent came off the PRELIMINARY line and the table cells; six row rules and the panel-c key row were deleted. Acted on in round 3: PRELIMINARY has its own line and the status sentence under it names the failure, the missing report and the harvest; NOT COMPARABLE moved into panel b's endpoint row with each number labelled by provenance, and the numbers are now quieter than the provenance; panel c leads the ON row with NOT SCORABLE and demotes the stored precision; the table labels, caveats and footer moved to body ink and a check holds it; the wall band became the lightest fill with a bracket and a horizontal label, and the rotated sentence inside it is gone; the footer rule is gone; the two CHECK notes are short and sit inside panel a's width, with a check that holds that too; the panel-c tool names moved to the caption; and the word budget came down from 260 to 230 with the axis labels now charged against it. Argued with rather than accepted: the wall interval, called 'unsupported', is a derived bound that check_wall_bound holds at both ends; and the two endpoint log-gaps stay on the page, since hiding both numbers from a reader who is being told this is not evidence is the worse answer, so the row carries the warning instead. Not fixable within the house style: everything a reader must read is 6 pt in a light face, which the review called borderline at 170 mm; the fix was tone and size, not a local type scale. Round 4 (independent score 83, acted on): the footer's eps = 0 pair printed '1.906 and 0.746' bare while panel b's columns ran OFF then ON, so a reader following the table's order took both numbers backwards -- fixed at the cause, with one ARM_ORDER constant now driving panel b's columns and the footer pair, arm labels on every printed pair, check_report_quotes returning a dict instead of a positional tuple, and a new check_arm_order asserting the first column is the completed arm. Panel b's endpoint block was inverted so NOT COMPARABLE and the two provenance labels come above the numbers rather than below, with the warning raised to the title size. Panel c's title stopped attaching precision to the 1/16 fraction and stopped repeating the row's status word. A one-line key was added under panel c's title, paid for by shortening panel a's x axis label, both head lines and panel c's OFF status, with the word budget cut from 230 to 224 rather than raised. SCAFFOLD NOT VERIFIED leads the footer alone at the title size, because at the small size one cut cannot lift a stamp out of four lines of the same size. Asserts went from 52 across 18 checks to 53 across 19; none was weakened."
 }
