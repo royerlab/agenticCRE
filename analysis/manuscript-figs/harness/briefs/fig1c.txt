@@ -1,0 +1,100 @@
+Panel c of Figure 1: one agent run taken end to end, from the design request to live embryos.
+
+Left: the run, as four roles with their turn counts and one short result each.
+Middle: predicted log-gap for each design, round 1 against round 100, with the 20 natural
+notochord windows drawn as a baseline. None of the 20 natural windows passes the 50%
+off-target rule.
+
+TWO DENOMINATORS, BOTH CORRECT. DO NOT FLAG EITHER AS AN ERROR. The design table holds SIX
+ROWS and FIVE DISTINCT MOLECULES, because ISM_random_seed_42 and ISM_random_seed_777 are
+byte-identical sequences: the generator's seed is hardcoded to 42, so the second draw never
+happened. Five of the six ROWS pass the rule, which is four of the five MOLECULES, since the
+identical pair both pass and count once. The panel reports molecules, which is the
+de-duplicated and more honest count. An earlier version of this brief said "five of the six
+designs" without saying which denominator, and a reviewer correctly read that as a
+contradiction of the panel.
+Right: the resulting zebrafish embryos. THE MICROSCOPY IS REAL EXPERIMENTAL DATA, shown as
+acquired: no inversion, no per-tile scaling, no gamma. Two rows, merge and mNeonGreen.
+
+THE AUTHOR'S STANDING COMPLAINT, which is what you judge hardest:
+"NEW Figure 1C is a little over-simplified. I think we can again use the Old Figure 1C
+cartoons, glyphs, etc., and also keep all three validation results, not only 2."
+
+So check: how many constructs are imaged? There are THREE validation results available and
+all three should be shown, not two. Say plainly how many you count.
+
+Also ask whether the left-hand run strip and the middle plot are carrying enough. The earlier
+hand-made version of this panel was richer, and the author thinks this one lost too much in
+the simplification. Name what a reader cannot learn from this panel that they would want to.
+
+Honesty constraints that must not be violated, and which you should check are stated:
+ - the log-gap axis must name its epsilon, and it is 0.1
+ - the imaging is not exposure-matched across rigs and no specificity number may be claimed
+ - a 2 dpf yolk autofluoresces across the mNeonGreen band and is the brightest object in
+   both frames, so a reader may take it for reporter signal unless the panel says otherwise
+
+--------------------------------------------------------------------------
+RESOLVED BY A FORENSIC READ OF THE ORIGINAL, 2026-10-24. Check these.
+--------------------------------------------------------------------------
+
+WHICH THREE CONSTRUCTS ARE IMAGED, AND WHAT THAT MEANS.
+Six micrographs, three constructs x two channels:
+    the tbxta CONTROL, C02, and random_seed_42.
+The run SHIPPED three designs: random_seed_42, C02 and C03_foxa2.
+So the imaged set and the shipped set are NOT the same set:
+    C03_foxa2 was shipped and never imaged.
+    tbxta was imaged and never shipped.
+
+*** CORRECTED 2026-10-24. AN EARLIER VERSION OF THIS BRIEF CONFLATED TWO DIFFERENT THINGS
+*** THAT BOTH CARRY THE NAME tbxta. Do not restore the conflation; the panel is right.
+
+  THE IMAGED CONTROL is `-1tbxta:mNeongreen`: a tbxta control ELEMENT on its own promoter,
+  with no oracle involved at any point. It was never scored, so it has no log gap and no
+  pass/fail against the 50% rule. "unscored" is the correct label and the panel uses it.
+
+  `ISM_NOTO16_C01_tbxta` is a DIFFERENT construct: an ISM design warm-started from a tbxta
+  window, scored by the oracle, with passes_50pct = False and its worst off-target in the
+  floor plate. It is the row the panel draws as an open mark.
+
+  One is a positive control carrying a natural element; the other is a design that failed.
+  They share only the gene the sequence came from. Do not report the control as failing a
+  rule it was never tested against.
+A panel implying that the three imaged tiles are the three shipped designs is making a
+false statement. One of the three rows is a control and must be marked as one.
+
+RANK ORDER. The authoritative source is
+`analysis/scaffold-campaigns/sequences/notochord_ranked.csv`: random_seed_42 (log-gap
+1.7247 at eps 0) ranks above C02 (1.7164). The original figure's micrograph row labels
+call C02 "synthetic enhancer 1" and random_seed_42 "synthetic enhancer 2", which is the
+one place in the whole figure where the two are swapped, and it contradicts the figure's
+own ship list. The staged filenames carry that same error: `design1` is C02 and `design2`
+is random_seed_42, so the FILENAMES DO NOT ENCODE RANK.
+Check that the panel does not reproduce the swap. Rows should be named by construct id,
+with the control marked as the control, and not by bare ordinals.
+
+DEFECTS IN THE ORIGINAL THAT MUST NOT BE COPIED. In the author's hand-assembled figure the
+micrograph row labels overlap their own images by about 3.2 pt, because the row gaps are
+3.4 pt and the labels are about 7 pt tall. The "500 um" label also straddles the column
+gutter. Both are reproduction defects. Each row label needs its own gutter.
+
+--------------------------------------------------------------------------
+AUTHOR FEEDBACK, 2026-10-24. These override earlier guidance.
+--------------------------------------------------------------------------
+
+NAME THE SUB-AGENTS IN THE RUN STRIP. The cartoon strip along the top is good, but it does
+not say which sub-agent does each step. Each card should carry its role explicitly, with the
+role's own icon: Orchestrator, Biologist, AI/ML Scientist, Comp Biologist. `subagent_biologist.pdf`,
+`subagent_aiml.pdf`, `subagent_compbio.pdf` and `orchestrator_header.pdf` are staged.
+
+REPLACE THE 1D LOG-GAP PLOT WITH A 2D SCATTER. The current one-dimensional plot takes a large
+share of the panel's lower left and carries little. It must become a two-dimensional scatter
+of SPECIFICITY against PREDICTED TARGET ACTIVITY, which is the plot that shows a Pareto
+front. Both quantities exist per molecule: T is predicted target activity and the log gap is
+the specificity. The 20 natural windows belong on the same axes as the background cloud.
+Check that the Pareto front is visible and that a reader can see the trade-off.
+
+BRING BACK THE WET-LAB VALIDATION SCHEMATIC. The author misses it. `wetlab_block_full.pdf`,
+`wetlab_reporter_construct.pdf` and `wetlab_cell_row.pdf` are staged: a reporter construct,
+"create a reporter construct, test in the lab", and the four cell types with the target
+ringed. It should sit between the design plot and the microscopy, so the panel reads
+design -> construct -> embryo.

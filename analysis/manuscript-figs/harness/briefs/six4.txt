@@ -1,0 +1,129 @@
+SI-X4. The k-mer out-of-distribution (OOD) naturalness score: what it can and cannot tell apart.
+
+THE SENTENCE THE FIGURE MUST MAKE A READER BELIEVE:
+  "The k-mer OOD score separates grossly degenerate sequences almost perfectly (AUROC
+   0.999) and composition-matched negatives only modestly (0.61 to 0.68), so its pooled
+   discrimination (0.7644 and 0.7503) falls below the 0.80 bar the validation run set for
+   itself. It is a gross-artifact filter, not a naturalness certifier."
+
+  WHAT THE FIGURE DOES NOT CLAIM, AND MUST NOT BE READ AS CLAIMING. It does not say the
+  composition-matched negatives are indistinguishable. They are not: AUROC 0.68 and 0.61
+  are above chance, and the blue curve in panel a reaches a true-positive rate of about
+  0.82 at a false-positive rate of 0.50. Panel a's title therefore says "separate cleanly",
+  a bar that 0.68 does not meet, rather than any claim that the separation is absent or
+  weak at every cutoff. An earlier round said "separate weakly at every cutoff" and that
+  was wrong for exactly this reason. Panel c prints both values to four decimals beside the
+  chance tick so a reader can see what "not cleanly" amounts to.
+
+WHAT THE EXPERIMENT WAS. For each of two reference sets, 500 held-out in-distribution
+200 bp sequences were scored against three 500-sequence negative sets, and AUROC was
+computed with label 1 = negative. The two references are the zebrafish CRE catalog
+(`zebrafish_cre_catalog`, printed "CRE catalog") and the DanioDecima training windows
+(`decima_fullwindow`, printed "DanioDecima full-window"). The three negative sets are
+GC-matched random, dinucleotide-shuffled, and homopolymer / low complexity. Seed 42, k = 6,
+CPU, 2026-09. Eight AUROC values in total: six per-type and two pooled.
+
+THE FORM. Three panels across 170 mm, 77.7 mm tall.
+
+  a  ROC, CRE catalog reference. Three curves, 0-1 on both axes with a small equal margin
+     so the near-perfect curve is not drawn on top of a spine. Dotted chance diagonal,
+     labelled "chance" along itself. One line at the lower right names the reference.
+  b  ROC, DanioDecima full-window reference. Identical treatment. a and b are a
+     small-multiple pair: the claim they carry together is that the split does not depend
+     on which reference the score was built from.
+  c  One AUROC axis, 0.5 to 1.0. A one-line frameless key at the top gives the
+     filled/open convention, then four rows: the three negative types ordered by
+     DESCENDING separation, then a rule, then the pooled value. Each row carries both
+     references as a filled circle (catalog) above an open circle (full-window) joined by a
+     hairline, with each value printed to four decimals beside its own marker. The shared
+     denominator is stated once under the rows.
+
+  THE CRITERION IS NAMED ON THE SCALE, NOT IN THE PANEL. The x-axis tick at 0.8 reads
+  "0.8 / criterion", the way the tick at 0.5 reads "0.5 / chance", and a grey hairline rises
+  from that tick through the rows. There is no floating criterion label. This replaces a
+  round-1 arrangement in which the rule ran through a row name and through both pooled
+  values; the build now measures every label against the rule and fails if one crosses it.
+
+  WHY THE ROWS RUN DESCENDING. The longest row name is "homopolymer / low complexity" and
+  its AUROC is about 1.00, so its name runs from the left edge past 0.80 while its markers
+  sit at the far right. With that row in the middle the criterion rule had to cross it. At
+  the top, the rule stops below it and nothing is read across a rule. Reading downward also
+  runs from the easiest negative set to the hardest and lands on the pooled value, which is
+  where the argument lands. The build asserts the laid-out order against the derived order
+  on both references, so a change in the data breaks the build rather than the claim.
+
+PANEL TITLES, written from the derived record:
+  a  "Only degenerate negatives separate cleanly (AUROC 0.999)"
+  b  "A second reference gives the same AUROC ordering"   (the rank order is asserted; the
+     curves cross, so the claim is about AUROC ordering and not about ordering at every
+     threshold)
+  c  "Pooled AUROC 0.76 and 0.75, below the 0.80 criterion"
+Each title is measured against its own panel width on the rendered page and the build fails
+if one overruns.
+
+COLOUR. Three negative-set hues from Okabe-Ito, declared once and used in both the curves
+and panel c's row names: GC-matched random = blue, dinucleotide-shuffled = purple,
+homopolymer / low complexity = amber. The two cool hues are the two composition-matched
+negatives, which are the finding; the warm hue is the degenerate control. The pooled row is
+black, because it is an aggregate and not a fourth category. Chrome is grey only.
+
+THE COLOUR KEY LIVES IN PANEL c, NOT IN a AND b. Panel c names all three negative sets in
+their own colours beside their own marks, so a and b carry shape only and hold no legend.
+This is deliberate: three 6 pt labels will not sit inside a 44 mm ROC square without
+colliding with the curves or each other, and the build gates label collisions, so a legend
+box would be the only alternative. Do not read the absence of labels in a and b as an
+oversight.
+
+THE SCORE IS NAMED ONCE. "k-mer OOD score" appears in panel c's x-axis label and nowhere
+else. Panels a and b name only their reference. An earlier round repeated the score name in
+both ROC panels, which spent two lines of type on a constant.
+
+WHAT IS DERIVED AT BUILD TIME. All eight AUROC values. The per-sequence `ood_percentile`
+arrays were never exported by the validation run, so the build parses the run's stored
+VECTOR composite, lifts the six ROC polylines out of the PDF content stream, calibrates
+device to data coordinates against the chance diagonal (whose endpoints are (0,0) and
+(1,1) by construction), and integrates each curve by trapezoid. Three independent views of
+the same numbers are reconciled on every build, and any disagreement fails the build:
+  1. the trapezoidal integration,
+  2. the two-decimal AUROC the original figure prints in its own legend, read back from the
+     same content stream,
+  3. the four-decimal table in the frozen data/source_README.md.
+The criterion (0.80), the per-set sizes (500 positives, 500 per negative set, 1500 pooled)
+and the reference-to-panel assignment are all parsed from frozen sources too, not typed in.
+
+THE POOLED AUROC IS THE MEAN OF THE THREE PER-TYPE VALUES, AND THAT IS NOW PROVEN, NOT
+ASSUMED. The identity is exact when each negative set is n = 500 ranked against one shared
+set of 500 positives, because the 750,000 pooled pairs are then the disjoint union of three
+equal blocks of 250,000. Round 1 printed this condition on the page as an unresolved CHECK.
+The run's own script is frozen under data/ and settles it: `pos_scores` is computed once per
+reference and is the first argument of every per-type AUROC and of the pooled AUROC, the
+pooled negative set is the concatenation of the three, and every negative set is sized to
+the positive set. The build reads those four facts out of the frozen script and asserts
+them, so a replacement script that re-drew positives per negative type would fail the build
+instead of letting the figure print a mean that is no longer an identity. The CHECK note is
+gone from the page and the design fact is stated in the caption.
+
+WHAT IS ON THE PAGE AS AN UNCERTAINTY. Two grey note lines, the second half-width. Line one
+states that no sequence was re-scored, because the per-sequence scores were never exported,
+and that every AUROC is re-derived at build time from the run's stored vector ROC curves.
+Line two states that the 0.80 bar is the validation run's own, quoted from a task brief that
+is not in this tree. Neither is a conditional on the result; both are provenance limits a
+reader is entitled to.
+
+WHAT THE ORIGINAL COMPOSITE CARRIED AND THIS FIGURE DROPS.
+  - Two score-distribution panels. They said the positive and composition-matched negative
+    distributions overlap, which is the same statement as a ROC curve lying near the chance
+    diagonal. Redundant encoding, removed.
+  - The 146-sequence ISM/AutoDesign query set. It is unlabelled, so it is not evidence
+    about discrimination; drawn beside labelled positives and negatives it reads as a third
+    arm. Removed, and the caption says it is not shown.
+
+WHAT THIS FIGURE DOES NOT CLAIM. Nothing about enhancer function, about whether any
+designed sequence is natural, or about a usable cutoff. No log-gap and no target activity
+appear anywhere in this item, so no epsilon and no reporter scaffold apply to it, and none
+is printed.
+
+GEOMETRY. 170.0 x 77.7 mm. Type floor 6 pt, gated on the rendered page. Panel titles 8 pt
+and state findings, not variables. No legend boxes, no frames, hairline spines on the left
+and bottom only. Every direct label is measured on the rendered page: inside its own axes,
+clear of its neighbours, and clear of the criterion rule.

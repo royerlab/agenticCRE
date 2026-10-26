@@ -1,37 +1,178 @@
 {
   "id": "SI-X3",
-  "title": "Real-scaffold temporal predictions",
+  "title": "Cross-checkpoint temporal specificity on the real reporter",
   "status": "REAL_DATA",
-  "claim": "Three historical notochord leads on the real reporter, designed at 16 hpf on Zebrahub, show stage-dependent predicted activity and off-target burden on the independent DanioCell checkpoint.",
+  "claim": "Three notochord designs optimised at 16 hpf on the Zebrahub-Decima checkpoint keep a measurable notochord preference on the independent DanioCell-Decima checkpoint through 48-58 hpf, and that preference WEAKENS from 60 hpf without disappearing: ln(T/B) is 1.70-2.04 at 48-58 hpf and 0.75-1.07 at 60-70 hpf, and is above zero in all 30 rows (minimum 0.465). Across that transition the target falls to 0.38-0.49x while the background rises to 1.23-1.27x, so of a total lost ln(T/B) of 0.95-1.21 natural-log units the target supplies 75-81%, at epsilon = 0. Off-target burden is 4.1-8.6% from 14-21 to 48-58 hpf and 20.2-38.7% from 60 hpf, on a moving threshold.",
+  "claim_history": "Rounds 1-3 said the designs 'hold their specificity' and then 'lose it'. An independent review was right that this is a categorical claim no panel defines and that the data does not support it, because ln(T/B) never changes sign. The claim is now operational and quotes the quantity, its two bin-anchored ranges and its sign. Round 1 had also claimed the loss came from the background rising rather than the target falling; that was confirmed wrong and corrected.",
   "sources": [
     "analysis/scaffold-campaigns/sequences/noto_temporal_daniocell.csv",
+    "analysis/scaffold-campaigns/noto_temporal_daniocell.py",
     "analysis/scaffold-campaigns/plot_temporal.py",
-    "analysis/scaffold-campaigns/README.md"
+    "analysis/scaffold-campaigns/README.md",
+    "src/agenticcre/data/stage_vocabularies.py",
+    "src/agenticcre/report_integrity.py",
+    "configs/constructs.yaml",
+    "data/{fluorescent_proteins,minimal_promoters,utr_sequences}.fa"
   ],
+  "style": "agstyle (analysis/manuscript-figs/harness/agstyle.py), the locked manuscript style shared with Figures 1 and 2",
+  "render": "figures/SI/SI-X3.{png,pdf,svg} in the manuscript repository, 170 x 223 mm. The page was 230 mm until round 8, when a prose row in panel a and a line of footer text were cut and the recovered 7 mm came off the page instead of going into a taller plot.",
+  "epsilon": "The source table's log_gap column is ln(T/B) at epsilon = 0. The pipeline's canonical definition in src/agenticcre/report_integrity.py is ln((T+0.1)/(B+0.1)). Over these 30 rows the two differ by up to 0.9183 natural-log units, median 0.3145. Both halves of that distinction are asserted on every build. The headline, the footer and panel c's title each state the epsilon beside a log-gap. The headline did not until round 8, and the project's rule is that every log-gap carries the epsilon it was computed at.",
+  "scaffold": "pIGLET14a reporter, the real wet-lab construct. Absolute target activity is about ten times lower than on the legacy chr4+EBFP scaffold used by SI-01, SI-02 and SI-04, so no absolute activity may be compared across the two. That ten-fold factor comes from those items, NOT from these inputs, and the figure marks it '(not measured here)'.",
+  "checkpoints": {
+    "design": "Zebrahub-Decima, 304 heads, 10 timepoints, 10 hpf to 10 dpf; designs optimised at 16 hpf",
+    "scoring": "DanioCell-Decima, 1047 heads, 14 stage bins, 3-4 hpf to 120 hpf (5 dpf); ten of those bins scored here"
+  },
   "limitations": [
     "Optional promotion candidate; no existing SI number assigned.",
-    "Predictions are not wet-lab validation; no lead recommendation is made.",
-    "Historical lead selection and QC/naturalness claims remain subject to the documented Polygraph contamination concern. Only temporal prediction columns are used.",
-    "DanioCell bins end at 120 hpf; they are categorical bins, not uniformly spaced times.",
-    "The off-target cell-type denominator varies from 12 to 111 across bins.",
-    "The original plotting script depends on a local figure-style helper and hard-coded scratch path; this replacement uses the frozen tracked CSV."
+    "Predictions are not wet-lab validation; no lead is recommended.",
+    "Polygraph, naturalness and composite QC columns are excluded; the documented QC contamination concern is unresolved.",
+    "n = 1 prediction per design per stage bin, so no interval is drawn.",
+    "The burden metric counts cell types above half of THAT BIN'S OWN target, so the threshold falls when the target falls. Part of the rise from 60 hpf is the threshold moving, not new off-target expression.",
+    "The off-target denominator varies from 12 to 111 cell types. The fall in panel d at 14-21 hpf coincides with a 6.1x denominator jump, so the burdens either side of it are fractions of different populations. Across the 60 hpf transition the COUNT is flat (105 then 104); equal counts do not prove equal membership, which this table does not record.",
+    "Four of DanioCell's fourteen canonical stage bins (3-4, 5-6, 72-82, 96-106) were not scored in this run and are drawn as empty slots.",
+    "The original plotting script depends on a user-specific style helper and a scratch path; this build uses the frozen tracked CSV and the shared agstyle module."
+  ],
+  "unverified": [
+    "Which cell types each stage bin holds. The table records counts, not membership, and the membership is not recoverable from the frozen inputs. Every background mean and every burden on the page therefore averages an unknown set, and panel c's decomposition is exact for the recorded aggregates but not for matched cell types. Printed on the figure in vermillion under the heading MEMBERSHIP.",
+    "The ten-fold difference against the legacy chr4+EBFP scaffold. It comes from other SI items, not from these inputs, and the footer says '(not measured here)'."
   ],
   "panels": [
     {
-      "label": "A",
-      "title": "Reporter context",
-      "evidence": "Conceptual construct schematic from source documentation; not an experimental readout."
+      "label": "a",
+      "title": "Designed on Zebrahub-Decima, scored on DanioCell-Decima without retraining",
+      "evidence": "One symbolic strip of four equal segments with the CRE accented and carrying '(ISM)' inside it, a TSS tick at 8 pt in the body colour, 'pIGLET14a reporter' naming the strip at 6 pt, and two ALIGNED FIELDS: DESIGNED with Zebrahub's 10 timepoints and the 16 hpf design stage; SCORED with DanioCell's 14 bins, the 10 run, and the statement that 16 hpf falls in 14-21. Stage-bin counts are read from stage_vocabularies.py and part lengths from the construct registry, both at build time; the containment of each requested hour in its bin is parsed from the scoring script and asserted numerically. Head counts moved to the caption at round 4; the prose row carrying the genomic coordinate and 'ISM mutates the CRE only' went at round 8, the coordinate to the caption and the scope into the segment it applies to. Not an experimental readout. Round 8 also made the two checkpoint SPANS derived: '10 hpf-10 dpf' and '3-4 to 120 hpf = 5 dpf' were literals printed beside counts that were read, and both checkpoints have ten of something while ending five days apart. The endpoints now come from stage_vocabularies.py with the counts, the unit is parsed, and the build asserts DanioCell's last bin is a whole number of days."
     },
     {
-      "label": "B",
-      "title": "Temporal target activity",
-      "evidence": "30 recorded model predictions, three leads across ten bins."
+      "label": "b",
+      "title": "Target peaks at 48-58 hpf and falls to 0.38-0.49x by 60-70 hpf",
+      "evidence": "30 recorded target_mean and bg_mean predictions on a log axis. The dashed rule at 0.1 is the pipeline's log-gap epsilon, labelled a REFERENCE: an additive pseudocount is not a floor and the predictions cross below it. Both series lie below it at 7-9 and 10-12, which is asserted. The background's monotone rise to 108-118 and its fall at 120 are derived and asserted, and they guard the caption. The two bins the transition rule parts are named in the panel at the shared axis's own 6 pt. The right-hand key stacks a blue sample over a grey one per design, so the three line styles are seen to name the same designs in both series. The triangle key sits outside the plot, on the subtitle row, and the stage markers sit in their own row below the axis. The unrun-bin convention left this panel at round 8: as a sentence it asked a reader to match a description of tone to faint sections of six curves, and as a drawn sample inside the axes it put a dotted grey stroke at a readable activity, where it could be taken for a seventh background series. It is now a sample on the shared stage axis's caption row, outside every plotting rectangle."
     },
     {
-      "label": "C",
-      "title": "Temporal off-target burden",
-      "evidence": "Recorded fractions checked against above-threshold counts / available cell types."
+      "label": "c",
+      "title": "The target's fall supplies three quarters of the lost ln(T/B), 48-58 -> 60-70 hpf, at epsilon = 0",
+      "evidence": "One stacked bar per design: |d ln T| in accent, d ln B in grey, together the lost ln(T/B). Re-derived per design and asserted to reconcile with the recorded log_gap column to within 0.005, and the title's 'three quarters' is asserted against the minimum share (75.1%). Both segment labels name the MEAN, because the grey segment is the rise of an average over whatever cell types a bin holds. The ruler runs to the end of the LONGEST BAR with ticks every 0.4, so no quantity lies off its own scale. The bars start at the same figure x as the transition rule in b, d and e, and the build asserts the four land together to within 0.004 in. That x is drawn here as a SOLID baseline, not as a copy of the dashed rule: the dashed stroke names a stage boundary in the three panels with a stage axis, and this panel's axis is natural-log units, where the same x is zero lost ln(T/B). The alignment is kept and the glyph stops meaning two things, which round 8 reported."
+    },
+    {
+      "label": "d",
+      "title": "Off-target burden is 4.1-8.6% from 14-21 to 48-58 hpf, then 20.2-38.7% from 60 hpf",
+      "evidence": "100 x n_above_50pct / n_celltypes_bg, re-derived and checked against the recorded frac_50pct on every build. The threshold is half of each bin's own target, so it moves with b; the 8 pt subtitle carries the definition and that consequence, and the y-axis names the quantity once rather than repeating the definition six points smaller. The late off-target claim is set in the body colour because the accent names a designed sequence everywhere else on this figure; the per-lineage tally moved to the caption at round 4."
+    },
+    {
+      "label": "e",
+      "title": "12 -> 73 cell types at 14-21 hpf: d's burdens either side describe different populations",
+      "evidence": "n_celltypes_bg per bin, asserted identical across the three designs within each bin. The title names WHY the comparison is unavailable: a larger denominator does not by itself invalidate a proportion, but 12 cell types and 73 cell types are not the same set, and the build asserts the two counts differ. It quotes the two COUNTS rather than their 6.1x ratio, from round 8: the panel prints both under its own bars, and the claim rests on the populations differing, not on the size of the jump. The 105 -> 104 count across the 60 hpf transition is carried by the footer's MEMBERSHIP note."
     }
   ],
-  "regenerate": "python build.py"
+  "regenerate": "/home/yang-joon.kim/.conda/envs/litemind_env/bin/python build.py",
+  "budget": "The build counts every visible string and prints the eight largest before it asserts. 339 prose words at 8 pt plus 80 labels at 6 pt = 419 visible tokens. The prose ceiling is a RATCHET, not a target: 400 -> 372 -> 364 -> 361 -> 336 over rounds 3 to 8. Round 8 then spent three of the twenty-five words it had freed on the headline's epsilon and paid a fourth out of the membership note, for 339. A round may spend only words it frees, and only on something the project requires.",
+  "review": {
+    "round1": {
+      "model": "gpt-6-astra via codex_review.sh",
+      "score": 57,
+      "blocker": "The claim 'the background rises, not the target collapses' was unsupported. Confirmed wrong: the target carries 75-81% of the lost ln-gap. Brief, panel title and annotation corrected."
+    },
+    "round2": {
+      "model": "gpt-6-astra via codex_review.sh",
+      "score": 64,
+      "blockers": 0,
+      "disputed": "It called the RPE / pigment attribution unsupported. The frozen table carries a worst_offtarget column, so it is supported; the panel now prints the claim and the caption the counts."
+    },
+    "round3": {
+      "model": "gpt-6-astra via codex_review.sh",
+      "score": 70,
+      "blockers": 0,
+      "fixed": [
+        "Gap spans kept a pale solid line for every design, discarding the dotted/solid/dashed identity where trajectories converge.",
+        "Explanatory text sat at the 6 pt floor. Every sentence is now 8 pt.",
+        "Panel c (now d) could be read as independent evidence that off-target expression rose; the moving threshold is now an 8 pt subtitle.",
+        "The 75-81% attribution was prose inside panel b. It is now panel c, a three-bar decomposition.",
+        "The orange TO CHECK block left target_mean and the construct unresolved; three of its four lines are answered from the generating script and the construct registry.",
+        "Panel a's four filled boxes, two rules and second arrow are gone."
+      ]
+    },
+    "round4": {
+      "model": "gpt-6-astra via codex_review.sh",
+      "score": 73,
+      "blockers": 0,
+      "fixed": [
+        "Panel e claimed the denominator jump showed the fall in d 'is not better specificity'.",
+        "Panel c's bars sat 2.1 mm right of the transition rule; both routes now go through one stage_frac() helper and the alignment is asserted.",
+        "The epsilon rule in b was labelled a 'floor', which an additive pseudocount is not.",
+        "About 500 visible words competed across the page; a headline now states the finding on line one and on-page prose fell to 393 words against an asserted ceiling.",
+        "Pale gap spans approached the tone of the construction hairlines.",
+        "Panel c spent its left half on three design names under long hairline leaders.",
+        "The vermillion footer was headed TO CHECK and read as a production instruction."
+      ]
+    },
+    "round5": {
+      "model": "gpt-6-astra via codex_review.sh",
+      "score": 77,
+      "blockers": 0,
+      "fixed": [
+        "The headline claimed the designs 'hold their specificity' and then 'lose it' while no panel defined either state. The data does not support a categorical loss: ln(T/B) is positive in all 30 rows, minimum 0.465. The headline now quotes the quantity and its sign, both derived and asserted.",
+        "Panel b's filled triangle sat on the DanioCell 14-21 column under the words 'optimised here', which reads as optimisation on the scoring axis. The key now says '16 hpf design stage, mapped to its bin', and the build parses the scoring script's REQUESTED map and asserts each requested hour falls numerically inside the bin its marker is drawn at.",
+        "The membership caveat named only d. It now names background means and burdens together, so it covers b, c and d, and states that c is exact for the recorded aggregates but not for matched cell types.",
+        "About 480-500 visible tokens competed with the result. a's four prose lines became aligned fields, d's y-axis stopped repeating its subtitle, c lost 'the two moves add exactly', the background's definition moved to the grey curves' own label, and every plot grew.",
+        "a's TSS annotation and c's ruler label were the smallest, palest text while carrying essential interpretation; both moved up to 8 pt and the body colour.",
+        "The full-width vermillion footer was louder than the headline; only its heading is vermillion now."
+      ]
+    },
+    "round6": {
+      "model": "gpt-6-astra via codex_review.sh",
+      "score": 85,
+      "blockers": 0,
+      "fixed": [
+        "e's title said the denominator's SIZE made the burdens incomparable. A larger denominator does not by itself invalidate a proportion; what 12 against 73 establishes is that the two populations differ. The title says that, and the build asserts the two counts differ.",
+        "b carried the main temporal result with no stage names of its own. The two bins the rule parts are named in b, at the shared axis's own 6 pt.",
+        "b's right-hand key was blue only, so nothing said the three line styles name the same designs in the grey series. Each row now stacks a blue sample over a grey one; laid side by side they read as one two-tone line.",
+        "d's subtitle ended 'falling with b's target', which could attach to the burden, and the burden rises at the transition.",
+        "c's ruler stopped at 1.0 while the longest bar reached 1.21. It now ends at the longest bar.",
+        "b's stage markers sat on the axis line and merged with the ticks; they are in their own row below it.",
+        "The headline's two ranges were not anchored to bins, and 0.7-1.1 is false for 84-94 (minimum 0.465). The ranges now name 48-58 and 60-70, and the sign statement is separate.",
+        "The footer notes ended on their prohibitions instead of leading with them, and referred to three panels by letter.",
+        "The heading NOT VERIFIED read as an unresolved production flag; it is now MEMBERSHIP, which names what is unknown. A build assert now catches any footer heading wider than its column."
+      ]
+    },
+    "round7": {
+      "model": "gpt-6-astra via codex_review.sh",
+      "score": 86,
+      "blockers": 0,
+      "fixed": [
+        "Three rounds said the headline had no typographic priority over the five finding titles. It was in the heavier cut but at the same 8 pt; it is now 9 pt, the house size for a panel letter, and costs no words.",
+        "The grey background curves merged where they converge and only the blue series carried markers, so thirty of the sixty plotted predictions were inferred from a line rather than seen. The grey series now carries small dots at every measured point."
+      ],
+      "declined": [
+        "Adding a second set of stage labels inside b. The same review's first finding is that the page carries too many visible tokens, and b already names the two bins the transition rule parts. The complete fourteen-position axis stays under e, where one copy serves b, d and e."
+      ],
+      "standing": "Every round since round 2 has called the page text-dense. On-page prose has fallen from about 600 words to 361 and total visible tokens from 483 to 438 while every plot grew. What remains is the three honesty notes, the two checkpoint fields, the five panel titles and two subtitles. None of it can go without dropping a caveat the project committed to printing."
+    },
+    "round8": {
+      "model": "gpt-6-astra via codex_review.sh, run by the builder on the new render",
+      "score": 89,
+      "blockers": 0,
+      "responds_to": "the round 7 review, score 86, whose one major finding was that text dominates the reading sequence and which named four cuts",
+      "fixed": [
+        "Panel a's third prose row. The genomic coordinate went to the caption and 'ISM mutates the CRE only' became '(ISM)' inside the CRE segment. The strip is named 'pIGLET14a reporter' at 6 pt.",
+        "The footer's scaffold note is 28 words instead of 32 and its membership note 26 instead of 35, both two lines. Both prohibitions and both unknowns survive; the clause 'exact for those aggregates, not for matched cell types' is the same statement read the other way and is in the caption.",
+        "b's 'pale: spans a bin not run' became a drawn sample. It is on the shared stage axis's caption row, outside every plotting rectangle, after the round 8 review found an in-plot sample sitting at a readable activity on a live log axis where it could pass for a seventh background series.",
+        "The four unrun bin names and the four 'not run' marks print in the body colour. Nothing on the page now says 'absent' with a tint.",
+        "e's title quotes the two counts, 12 -> 73, instead of their 6.1x ratio.",
+        "c's bar origin is a solid baseline. It was a copy of the dashed transition rule, which names a stage boundary in b, d and e while meaning zero lost ln(T/B) here.",
+        "The headline states the epsilon beside the four log-gap numbers it quotes. The project requires every log-gap to carry its epsilon and the headline did not.",
+        "Panel a's two checkpoint spans are read from stage_vocabularies.py instead of typed beside the counts that were already read."
+      ],
+      "declined": [
+        "Weakening c's title from 'three quarters' to 'most'. The share is derived per design, asserted at or above 75.0, and printed inside each bar; the project's own rule is that a claim carries a number. The two words it would save are not worth the quantification."
+      ],
+      "page": "339 prose words + 80 labels = 419 visible tokens, 170 x 223 mm."
+    }
+  },
+  "construct": "CRE 200 bp + beta-globin minP 129 bp upstream of the TSS; 6 bp leader + mNeonGreen 711 bp + SV40 polyA 135 bp downstream; at pIGLET14a chr14:32,826,253. Read at build time from configs/constructs.yaml and data/*.fa, the registry build_scaffold() reads and the scoring run placed. Panel a draws the four parts as EQUAL symbolic segments and says so, because the real lengths span 129 to 711 bp and a width encoding would be false.",
+  "definitions": "Re-read and asserted on every build from analysis/scaffold-campaigns/noto_temporal_daniocell.py. target_mean is the mean over every DanioCell track whose identity.super is 'notochord' in that stage bin. bg_mean is the mean over the other cell types, each averaged first. n_celltypes_bg counts those cell types. The burden threshold is 0.5 x that bin's own target_mean, so it falls when the target falls. 16 hpf is the single optimisation stage; 24 and 48 hpf are stages the temporal check was asked to report.",
+  "resolved": [
+    "target_mean averages several notochord heads: it is a mean over every track whose identity.super is 'notochord' in that bin (noto_temporal_daniocell.py). Printed as panel b's subtitle.",
+    "24 and 48 hpf were reporting requests for the temporal check, not optimisation targets; 16 hpf is the single design stage. Panel b separates them with a filled and two open triangles, and the key says the filled one is the design stage mapped onto the scoring axis.",
+    "Construct part lengths come from configs/constructs.yaml and data/*.fa, not from the campaign README, and are asserted against the default selection on every build."
+  ],
+  "review_scores": "57, 64, 70, 73, 77, 85, 86, 89 over eight rounds"
 }

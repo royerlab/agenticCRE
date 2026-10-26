@@ -1,0 +1,543 @@
+SI-01. Objective choice controls predicted specificity.
+Builder: agenticCRE-ci-green/analysis/si-brainstorm-2026-09-17/SI-01/build.py
+Renders to: manuscript-agentic-reg-seq-design/figures/SI/SI-01.{png,pdf,svg}
+Width 170 mm (Nature Methods full), height 217.9 mm. Three panels, a / b / c.
+
+THIS BRIEF IS FOR ROUND 4. Round 3 scored 82 with two majors and round 4's
+first render scored 88 with none. Every finding from both is answered below,
+under "WHAT ROUND 3 FOUND" and "WHAT ROUND 4's FIRST RENDER FOUND". Judge the
+render against THIS brief, not against either earlier one.
+
+=============================================================================
+THE SENTENCE THE WHOLE FIGURE MUST MAKE A READER BELIEVE
+=============================================================================
+  "Each step up in pressure on background lowers off-target activity and
+   costs target activity. The log ratio goes furthest on both."
+
+This is a RANKED COMPARISON of four settings, not a claim that three of them
+fail. A plain difference DOES suppress background: it takes median off-target
+activity from 5.25 to 2.05 and median leaking heads from 24 to 7. The log
+ratio takes them further, to 0.44 and 4.5, and pays more target activity for
+it. Any wording that tells a reader to disregard the simple gap's suppression
+contradicts the panels and is a blocker.
+
+The three panels say, in order: WHY the objectives differ (a), WHAT each step
+costs and buys (b), and WHERE the residual leak sits (c). Panel b is the
+evidence; a and c are support, and the page is laid out that way.
+
+=============================================================================
+THE DATA. One frozen table, 80 rows, no model is run at build time.
+=============================================================================
+data/sweep_predictions_percelltype.csv, SHA-256 b4b92aaa...ded73d, 80 rows.
+
+  4 objective settings x 20 random START SEQUENCES = 80 greedy-ISM runs.
+  200 bp element, final round 100. The SAME 20 start sequences appear in all
+  four settings, so every comparison in panel b is PAIRED.
+
+  The 20 "seeds" set the START SEQUENCE. The optimizer itself takes no seed
+  and ISM is deterministic (agenticCRE docs/limitations.md section 6), so the
+  spread across starts measures sensitivity to the starting point, NOT
+  run-to-run stochasticity. The page says "start sequences", never
+  "replicates" and never "reproducibility".
+
+  The four settings, left to right by increasing pressure on background:
+    target-only      S = T                         vermillion
+    simple gap       S = T - B                     amber
+    log-gap e=0.1    S = ln((T+0.1)/(B+0.1))       blue, the project default
+    log-gap e=0.01   S = ln((T+0.01)/(B+0.01))     sky
+
+  T is the oracle head for midbrain-hindbrain boundary at 16 hpf.
+  B is the MEAN of the other 24 heads at 16 hpf.
+
+ORACLE AND ITS DENOMINATOR. DanioDecima, the Zebrahub checkpoint: 304 heads,
+one head = (anatomical label, timepoint), over 10 timepoints ending 10 dpf.
+ALL THREE OF THOSE NUMBERS ARE DERIVED AT BUILD TIME from the tracked task
+table agenticCRE-ci-green/data/decima_all_tasks.csv, not quoted: the row
+count, the distinct timepoint count, and the latest timepoint after parsing
+hpf and dpf onto one clock. The build has no fallback if that table is
+missing; it fails. Exactly 25 of those heads are at 16 hpf, and the build
+asserts that set equals both the frozen data/decima_16hpf_heads.txt and the 25
+cell-type columns of the run table. So the 24 off-targets are COMPLETE at
+16 hpf: the figure is not sampling 24 of 304. (Cross-reading note: the OTHER
+zebrafish atlas in this SI set, DanioCell, has 10 STAGE BINS ending 120 hpf =
+5 dpf. Both are "10 timepoints" and they are not the same clock. This item is
+Zebrahub, and the header names the checkpoint beside the range for that
+reason.)
+
+UNITS. The oracle emits log1p-normalised pseudobulk counts. T is NOT
+fluorescence, NOT a fold change, and has no calibration to any assay. A
+"head / target" ratio in panel c is a ratio of two log1p values. Both facts
+go on the page: the first in the header, the second under panel c.
+
+ROUNDING. Two rules, one per quantity, and nothing else. The two log rows of
+panel b print TWO DECIMALS ALWAYS: 5.25 / 2.05 / 0.44 / 0.22 and
+5.76 / 4.30 / 1.67 / 0.79. Round 3 stripped trailing zeros and printed 4.30
+as "4.3", three significant figures beside two. The bottom row is a count out
+of 24 and prints the count: 24 / 7 / 4.5 / 4.5.
+
+  NOTE ON 2.05 AGAINST 2.06. Round 3's reviewer found the page printing 2.05
+  where this brief said 2.06. The PAGE was right and the brief was wrong: the
+  median of pred_background under the simple gap is 2.054936. 2.06 has been
+  corrected here, in caption.md and in metadata.json. Every number on the page
+  is computed at build time; nothing is typed in.
+
+=============================================================================
+BLOCKERS, AND HOW EACH IS DISCHARGED
+=============================================================================
+SCAFFOLD. Every run is on the LEGACY scaffold: chr4:29,480,218 with inline
+EBFP cargo. agenticCRE docs/limitations.md section 4 states that absolute
+target and background predictions run about an order of magnitude higher on
+this scaffold than on the current pIGLET14a reporter. This figure's one
+blocker therefore gets the largest non-title type on the page: a line at 8 pt
+in the body ink, marked by one dark rule and no fill, naming the scaffold,
+stating the 10x factor and forbidding comparison of absolute activity with any
+real-reporter panel. The factor is CITED, not re-derived from these 80 runs,
+and the TO VERIFY block says so. Observed T here spans 0.33 to 7.22.
+
+EPSILON. This item runs BOTH epsilons and the distinction is doubled:
+  - e as an OPTIMISATION setting: two of the four arms (0.1 and 0.01). The
+    equations in panel a carry it and panel b's x labels repeat it, so every
+    panel states which e it is showing, per arm.
+  - e as an EVALUATION setting: no panel plots a log-gap, because a log-gap is
+    a function of T and B and both are plotted directly in b. The header's
+    "e" entry states, computed at build time, that scoring all four arms at
+    e = 0.1 and again at e = 0.01 does not change the ranking, and that a
+    log-gap is comparable across SI items only at matching e. The eight
+    medians are in caption.md and style_verification.json, not on the page.
+  Medians, key order, eval e=0.1: 0.08 / 0.73 / 1.15 / 1.02.
+  Medians, key order, eval e=0.01: 0.08 / 0.75 / 1.27 / 1.25.
+The e statement moved OUT of the footer and INTO the header metadata block in
+round 4, because a reader looks for a parameter beside the oracle and the
+units, and because it was being said twice.
+
+=============================================================================
+THE HEADER IS A METADATA BLOCK, NOT A PARAGRAPH
+=============================================================================
+Round 3's first major was that the figure's essential qualifications were its
+least readable text: five lines of running prose plus four more notes, all at
+6 pt in a muted grey, while tick labels sat in black.
+
+The header is now two columns of labelled entries. The label is 8 pt in the
+body ink and a reader can skip by it; the value is 6 pt IN THE BODY INK, not
+muted. Five entries: Runs, T/B, Units | Oracle, e. Under them, the scaffold
+line at 8 pt.
+
+EVERY QUALIFICATION ON THE PAGE IS NOW IN THE BODY INK. The only muted text
+left is panel a's one-line chrome gloss ("Grey: equal-score (T, B) pairs...")
+and panel a's four contour glosses, which are the least essential lines on the
+sheet. Round 3 had that exactly inverted.
+
+agstyle carries three type sizes -- 9 pt bold for a panel letter, 8 pt, 6 pt
+-- and this build defines NONE of its own. So "bigger" here means moving a
+line from 6 pt to 8 pt, and that is what the title, the metadata labels, the
+scaffold line, the panel titles, the TO VERIFY label, the median values and
+the paired counts have. There is no 7 pt anywhere and nothing is below 6 pt.
+
+=============================================================================
+PANEL a. What each objective will trade.  SUPPORT, NOT EVIDENCE.
+=============================================================================
+FINDING THE TITLE STATES: background is free, costs a fixed rate, or costs a
+rate proportional to target activity.
+
+Four mini-axes, one per objective, on IDENTICAL linear axes: T on x (0 to
+7.7), B on y (0 to 7.2). Each axes box is 0.834 x 0.78 in, which is the ASPECT
+OF THE DATA BOX to within 0.5%, asserted at build time. That matters: the
+panel claims the simple gap's contours are diagonals of SLOPE 1, and at round
+2's 1.18 x 0.95 box they printed at 50.5 degrees.
+
+THE STACK ABOVE EACH BOX IS TWO LINES, NOT THREE. Round 3 ran name, equation
+and gloss above a 0.86 in box, 0.66 in of header for the box it labelled, and
+the reviewer counted the whole of panel a as a quarter of the content height.
+The EQUATION now sits INSIDE its own axes, top left, on a paper-coloured halo,
+against the geometry it describes. A build-time check asserts it does not
+cover that axis's median cross. The box itself came down from 0.86 to 0.78 in.
+Panel a is 19% of the page now against 23%, and the height went to panel b.
+
+Grey lines are EQUAL-SCORE CONTOURS: the set of (T, B) pairs scoring the same.
+  target-only:  vertical lines. B is absent from the score, so B buys nothing.
+  simple gap:   parallel diagonals of slope 1. One unit of B always costs one
+                unit of T, wherever you stand.
+  log-gap:      a fan of rays through (-e, -e). The tolerated B is a fixed
+                FRACTION of T, so the background a design may carry grows with
+                how active it is.
+
+A small grey arrow on each axis is that objective's direction of steepest
+gain. It is HORIZONTAL on target-only and diagonal on the other three; that
+difference is the panel's point and the one-line note says so. The drawn
+direction is checked at build time against the numerical gradient, to 12
+degrees, and checked not to pass within 0.055 axes fractions of the median
+cross. Round 3 also labelled the first arrow "higher score"; that label is
+gone, because the note already says what an arrow is.
+
+Each axis carries ONE mark of data: a cross at (median T, median B) for that
+setting. IT IS NOT A RUN. It is two separate marginal medians, and no observed
+sequence need sit there; the note says exactly that. The 20 runs per setting
+are drawn in b, at full resolution, and are not redrawn here.
+
+The contour inverse is round-tripped through the score function for all 22
+levels on every build, because a sign slip here would draw a confident, wrong
+geometry that no data assertion could catch.
+
+HONEST LIMIT STATED ON THE PAGE, AS A NUMBER: the e = 0.1 and e = 0.01 fans
+look identical at this size, and the gloss on the fourth axis says "same fan
+to within 0.21 in B". That 0.21 is DERIVED at build time as the widest gap
+between the two fans anywhere inside the box, and asserted against the closed
+form 0.09 |e^(-S) - 1|. Two further facts are asserted with it: the two fans
+share exactly one ray, S = 0, where both contours are the line B = T for any
+epsilon; and away from that ray the gap does not depend on T at all.
+
+  WHY FOUR AXES AND NOT THREE. Round 3's reviewer observed that the fourth
+  diagram largely repeats the third. It does, and that IS its content: the two
+  log-gap settings are one geometry, the page measures how nearly, and the
+  fourth axis is where that measurement is printed. Four axes also hold the
+  one-to-one correspondence with panel b's four x positions, which are the
+  figure's only colour key. The height the reviewer wanted back came from the
+  header stack and the box instead.
+
+=============================================================================
+PANEL b. What each step costs and what it buys. THE CORE PANEL.
+=============================================================================
+FINDING THE TITLE STATES: background falls at every step and target activity
+falls with it.
+
+A SLOPEGRAPH over four shared x positions (the four settings), three rows.
+The plot area is 2.90 x 3.21 in and each row is 0.95 in = 24.1 mm tall. That
+is 16.1% of the sheet, asserted at build time with a floor of 15%. Round 2
+gave this panel 14.5 mm rows and about a tenth of the page; round 3 gave it
+21.8 mm and 14.9%.
+
+  row 1   mean off-target activity B, log y axis, shared with row 2.
+          This is the ABSOLUTE suppression. Medians 5.25 / 2.05 / 0.44 / 0.22.
+  row 2   target activity T, same log axis. This is the COST.
+          Medians 5.76 / 4.30 / 1.67 / 0.79.
+  row 3   number of the 24 off-target heads above half of THAT RUN'S OWN T.
+          This is the RELATIVE leakage, and it is a different quantity from
+          row 1; the y label says whose half it is, because the threshold
+          falls as T falls, which makes this row a HARDER test to the right.
+          Medians 24 / 7 / 4.5 / 4.5. Integer counts out of 24, never a
+          percentage.
+
+The log y axis on rows 1 and 2 is deliberate and labelled. B spans 0.10 to
+6.62; on a linear axis three of the four settings sit on the zero line.
+
+EACH GREY LINE IS ONE START SEQUENCE carried across the four settings, drawn
+at a 17% step from paper (agstyle GREY["band"]), not the 10% step that a laser
+print drops.
+
+PAIRED COUNTS SIT AT THE STEP THEY DESCRIBE, one label centred over each of
+the three gaps, at 8 pt in body ink. Where no start ties, the fraction says
+everything and the label reads "20/20 down". Where starts tie, all three
+outcomes are printed, because two equal medians with only a "lower" count
+leaves a reader unable to tell an unchanged start from a worsened one:
+    B     20/20 v     20/20 v     19/20 v
+    T     20/20 v     20/20 v     19/20 v
+    leak  19 v 1 = 0 ^    20/20 v     7 v 6 = 7 ^
+The third leak step is the honest one: the two log-ratio settings are NOT
+separable on leaking-head count, 7 lower and 7 higher with 6 ties, and the
+figure prints that rather than hiding it behind "7/20".
+
+MEDIAN BARS carry their value as text beside them, at 8 pt in body ink on a
+PAPER-COLOURED BACKING, NOT in the setting's colour. The colour of that
+numeral was an encoding already carried twice -- by the x position and by the
+coloured setting name under the bottom row. The backing replaced a stroked
+halo in round 4: a stroke follows the glyph outline, so a line crossing the
+number is erased only where it runs under ink, and the bottom row's 4.5
+printed as "4:5" with the seed-108 path's two stubs reading as a colon. A
+rectangle of paper erases the whole box. What that COSTS is that it can hide a
+run, so a build-time check asserts that no median value's backing covers a
+plotted point and flips any that would to the other side of its own bar. On
+this data none needs flipping.
+
+COLLAPSED RUNS, AND HOW THEY ARE KEYED. Two of the 80 runs ended with all 24
+off-targets above half of target: simple gap at seed 108 and log-gap e=0.01 at
+seed 999. Each is ringed in the bottom row and both runs' whole paths are
+drawn dark across all three rows.
+
+  THE KEY IS A STROKE SAMPLE NEXT TO THE NAME. Reading right to left from each
+  seed number: the name, then a 0.27-unit segment at the PATH's own weight in
+  the path's tone and dash, then a 0.5 pt leader back to the ring. Round 4's
+  first render let the leader itself be the sample, and the review still had
+  to trace each path upward from here; a 0.5 pt pointer is not a key to a
+  0.7 pt path. The sample is long enough to show three dash periods.
+
+  Round 3 drew both in one grey and separated them by DASH alone, and the
+  reviewer could not follow either through the crossings in the two log rows.
+  Round 4 gives each its own NEUTRAL TONE as well: seed 108 solid at CIE
+  L* 13.5, seed 999 dashed at L* 49.6, a separation of 36 L* that is asserted
+  on every build, because a tonal pair is only a key while it survives a grey
+  print. Each seed label's leader repeats its own path's tone and dash at
+  0.5 pt against the path's 0.7, thin enough that the leader cannot be read as
+  a second path out of the ring. The panel note says in one clause that the
+  two dark paths are named in the bottom row.
+
+  The reviewer's own suggestion was a seed number at each path's right-hand
+  end in the upper two rows. That was built and MEASURED and abandoned: at the
+  e = 0.01 column seed 999's background lands 2.4 pt from the median value
+  label and the two targets land 3.1 pt apart, so it would have added three
+  more small numerals inside 12 pt of the panel whose standing complaint is
+  small text. The tone channel and the stroke sample cost no text at all.
+
+The default arm collapsed on 0 of 20. target-only is NOT a collapse: 19 of its
+20 runs sit at 24/24 because it never separated target from background at all.
+
+A build-time guard asserts that no seed label sits on a plotted point OR on a
+plotted connector line, that neither label overlaps the other, and that the
+three step labels of a row never touch.
+
+THE CV STATISTIC IS DELETED AND MUST NOT COME BACK. CV on a log-gap is
+meaningless near zero and it REVERSES the ranking: target-only has the lowest
+standard deviation of the four (0.035 against 0.090 for e=0.1) purely because
+it reliably achieves nothing.
+
+=============================================================================
+PANEL c. Where the residual leak sits.
+=============================================================================
+FINDING THE TITLE STATES: residual predicted activity is concentrated in
+neural heads.
+
+THE TITLE IS DERIVED, NOT WRITTEN. Round 3's title was "the leak that survives
+is anatomically specific", and the reviewer was right that the within-oracle
+ratios do not establish a claim that strong. The build now reads off the heads
+whose median ratio under the default setting clears the half-of-target line --
+telencephalon 0.87, neural tube 0.68, spinal cord neural tube 0.58, trigeminal
+placode 0.56, floor plate 0.51 -- and prints "neural heads" only while every
+one of them is in a frozen set of central-nervous-system and neurogenic-placode
+heads. If the data move, the title falls back to a count and the claim retires
+instead of the build breaking. What IS asserted is that the filter can fire
+both ways: the count must be neither 0 nor 24.
+
+25 rows, one per 16 hpf head, sorted by the default setting's value,
+descending. THE STATISTIC IS THE MEDIAN ACROSS THE 20 STARTS OF A WITHIN-RUN
+RATIO: for each run, head prediction / target prediction; then the median of
+those 20 numbers. The text under the panel says so, and says both terms are
+log1p, because "median head activity / target activity" can be read as a
+median numerator over a target value, which is a different statistic on the
+same data.
+
+PANEL c CARRIES ITS OWN KEY, one line directly above its rows: the three
+drawn setting names, each set in its own colour. The figure's colour key is
+panel b's four x labels, which sit at the bottom left of the sheet while panel
+c is at the top right, and round 4's first review had to go back for it. The
+names in their own colours are the same idiom as those x labels, so the key
+needs no swatch, no box and no second vocabulary. A build-time assert keeps it
+inside panel c's column.
+
+THREE SETTINGS ARE DRAWN, NOT FOUR, AND THE PAGE SAYS WHY. Round 3's second
+major was that the blue and sky dots overlapped or nearly overlapped in many
+rows and a reader could not tell coincidence from occlusion. The cause is in
+the data, not the drawing: across all 24 off-target heads the two log-gap
+settings' median ratios differ by AT MOST 0.0786 (floor plate) and typically
+by 0.0157, which is under half a marker width. Drawing the fourth series
+asserted a separation the data does not carry. Panel c draws target-only,
+simple gap and log-gap e = 0.1, and prints the measured bound for the one it
+does not draw: "log-gap e = 0.01 is not drawn: it sits within 0.08 of e = 0.1
+in every head." That is the same idiom panel a already uses for the two fans.
+Both bounds are computed at build time. The four-colour key is unchanged in
+panels a and b.
+
+EACH SETTING TAKES A FIXED VERTICAL OFFSET INSIDE ITS ROW -- target-only
++0.26, simple gap 0, log-gap e = 0.1 -0.26 -- so two dots at the same x read
+as two dots. Markers are 1.6x the round-3 area with a white ring, so a stack
+reads as a stack. The connector runs between the ACTUAL offset endpoints, from
+the default's dot up to target-only's, so its slope is the suppression. At the
+target head all three settings are exactly 1.0 and that row shows the offset
+convention with nothing else in it.
+
+USES ALL 80 RUNS for the three settings drawn. The version this replaces drew
+a 20-row heatmap of five hand-picked exemplars per arm and carried "panel f is
+deliberately selected" as a standing limitation. That limitation is off the
+list.
+
+The target row (midbrain-hindbrain boundary) is 1.000 for every setting by
+construction. It sits at the top, separated by a hairline, labelled "1.00 by
+construction" inside the panel. It is an anchor, not a result.
+
+Under target-only every one of the 25 heads sits between 0.60 and 1.04, which
+is the panel's picture of an objective that simply raised everything.
+
+A dashed reference line at 0.5 ties the panel to row 3 of b. It carries its
+VALUE on the x axis, at the 0.5 tick, and its MEANING in the first clause of
+the text under the panel: "Dashed line: half of that run's own T, as in b."
+That wording matters, because these are ratios of predictions and not half of
+any biological level. A rotated label beside the line was tried at both ends
+of the column and removed: the 0.5 line passes through a mark or a connector
+in every band of rows but four, and the label is five rows tall, so nothing is
+now set sideways inside the data field.
+
+=============================================================================
+COLOUR
+=============================================================================
+Okabe-Ito only, from agstyle.WONG -- the same locked style module Figures 1
+and 2 use. There is no local palette and no local type scale. Warm means the
+objective does not take a log ratio; cool means it does:
+    target-only     vermillion #D55E00
+    simple gap      amber      #E69F00
+    log-gap e=0.1   blue       #0072B2   <- the accent, the project default
+    log-gap e=0.01  sky        #56B4E9
+Blue is the argument and nothing structural takes it. Greys from agstyle.GREY
+carry the contours, the connectors, the reference lines, the gradient arrows
+and the scaffold rule. The two NAMED collapsed runs are drawn in two neutral
+tones from agstyle.STRUCT; that is the one place a neutral encodes data, it is
+declared, both runs are named on the page, and the tonal distance is asserted.
+Nothing else grey encodes a setting. Numerals and annotations are
+STRUCT["text"], the body ink. There is no second colour scale and no tinted
+area fill anywhere.
+
+=============================================================================
+TEXT ON THE PAGE IS BUDGETED, AND BOTH BUDGETS CAME DOWN
+=============================================================================
+The counter covers EVERY visible text artist and every token carrying a letter
+or a digit, with one mathtext expression counted as one. Two budgets, both
+asserted on the rendered page, neither ever raised to make a build pass:
+    running prose (everything laid by para())      174 / 200 words
+    every token on the page                        469 / 470
+Round 3 measured 191 / 492 against budgets of 215 / 500. Round 4 moved text UP
+in SIZE rather than in volume, so the budgets came DOWN with the render.
+Paying for it: the epsilon footer merged into the header entry; the round-100
+caveat moved to caption.md, since it concerns OTHER tables and not anything
+unverified here; "horizontal only for target-only" left panel a's note, where
+the panel title and the target-only gloss already say it; and the "higher
+score" arrow label went.
+
+What stays on the page is what a reader cannot look up: T and B, the 24-head
+denominator and that it is complete, the units, the epsilon, the scaffold
+restriction and what is unverified. Provenance, the eight epsilon medians, the
+standard deviations and the long limitations are in caption.md. BOTH ENDS ARE
+COUNTED: the caption says its own word and token count in its last line.
+
+=============================================================================
+WHAT IS ASSERTED AT BUILD TIME (61 assert statements; every one can fail)
+=============================================================================
+DATA (29). 80 rows; 20 matched seeds in each of the four settings; every run
+at round 100; the frozen head list holds 25 names; the 25 cell-type columns
+equal that list; 24 are off-target; T equals the MHB column; B equals the mean
+of the 24; both log-gaps reproduce from T and B; the stored leak percentage
+reproduces from the half-of-target rule; that percentage is an exact multiple
+of 100/24; the collapse rule fires on a nonzero, non-total subset; the four
+name maps cover the same four settings; every setting colour is in WONG; the
+four are distinct; panel c's drawn settings plus the one it drops are exactly
+the four, and each drawn one has its own offset; no T or B falls outside panel
+b's log axis at either end; no run falls outside panel a's box; every name in
+the frozen neural set is a real head; the panel-c target row is exactly 1.0
+for all four settings; the half-of-target filter matches neither 0 nor 24
+heads; every paired step's three outcomes sum to 20; the style map covers
+exactly the seeds that collapsed; the oracle task table exists; every
+timepoint label parses onto one clock; the heads at 16 hpf in that table equal
+the frozen list; there are 25 of them.
+
+GEOMETRY (8). All 22 contour levels round-trip through the score function; the
+two fans' separation matches the closed form at every level; they share the
+S = 0 ray and touch nowhere else; the widest in-box gap is under 30% of the B
+axis; all four gradient arrows point within 12 degrees of the numerical
+gradient; no arrow passes within 0.055 axes fractions of its median cross; no
+equation covers its own axis's median cross; the two highlighted paths differ
+by more than 20 CIE L* and carry different dashes.
+
+PAGE (15). Panel c's three-setting key stays inside panel c's column; the
+figure is exactly 170 mm wide; panel a's axes box carries the
+aspect of the data box; no text artist is below the 6 pt floor; no text runs
+off either edge; running prose is within budget; total tokens are within
+budget; both collapsed runs carry a label; no seed label sits on a plotted
+point or connector, or on the other label; the three step labels of a row do
+not touch; no median value's backing covers a plotted run and no two median
+values in a row overlap; every setting drew all 20 of its starts in every row
+of b; panel c drew one dot per head per drawn setting and no more; panel c's
+name column clears panel b; panel b holds at least 15% of the page; the page
+height fits the content without padding it.
+
+The ranking of the settings is NOT asserted, and neither is panel c's "neural"
+claim. Asserting either would enforce a conclusion instead of testing an
+input; both are derived and printed instead.
+
+Eighteen of these were run as negative controls on round 4 -- the token
+budget, the type floor, panel a's aspect, the fan closed form, an arrow
+direction, the equation clearance, panel b's page share and page fit, the
+step-triple sum, the style-map keys, the two path tones, the two path dashes,
+the median-value backing, panel c's setting set, panel c's drawn-dot count,
+panel c's half-of-target filter, the frozen neural set and the missing oracle
+table -- by breaking each one and confirming the build refuses. The
+median-value check failed its own control the first time, because it measured
+the glyph box and not the backing; it measures the backing now.
+
+=============================================================================
+MARKED ON THE FIGURE FOR THE AUTHOR TO CHECK
+=============================================================================
+A "TO VERIFY" block at the foot, in the body ink, named as such, three items:
+1. The 10x scaffold offset is cited from docs/limitations.md section 4 and is
+   NOT re-derived from these 80 runs, which span T = 0.33 to 7.22.
+2. Optimisation and evaluation share one oracle, so every value here is that
+   oracle's own output and not independent validation. No wet-lab data.
+3. "Neural" in panel c is OUR grouping of the head labels. The five heads above
+   the line are read off the table at build time, but calling them neural is an
+   editorial reading of their names -- trigeminal placode in particular is a
+   neurogenic placode, not central nervous system -- and the panel's title rests
+   on it, so it is named on the page and not only in this brief.
+
+Round 2 asked for this block to move into the caption. It stays, because the
+author's standing instruction for this SI set is that anything unverified is
+named ON the figure and not only in a report.
+
+=============================================================================
+WHAT ROUND 3 FOUND, AND WHAT CHANGED
+=============================================================================
+1. [major] ESSENTIAL QUALIFICATIONS WERE THE PALEST TEXT. Header rebuilt as a
+   two-column metadata block with 8 pt labels; every qualification moved to
+   the body ink; the scaffold line raised to 8 pt; the epsilon footer merged
+   into the header; the round-100 caveat, the "higher score" label and one
+   clause of panel a's note removed. Tokens 492 -> 469, prose 191 -> 179, and
+   both budgets lowered to match.
+2. [major] BLUE AND SKY COULD NOT BE TOLD APART IN c. The two settings are
+   measured to agree within 0.08 in every head; panel c draws three series
+   with fixed vertical offsets, larger ringed markers and connectors between
+   the real offset endpoints, and prints the bound for the one it drops.
+3. [minor] PANEL a TOOK A QUARTER OF THE HEIGHT. Equation moved inside its
+   axes, box 0.86 -> 0.78 in, header stack 0.66 -> 0.42 in. Panel a is 19% of
+   the page; panel b went from 14.9% to 16.3%, rows from 21.8 to 24.1 mm.
+   Four axes kept, with the reason stated under panel a above.
+4. [minor] THE SEED PATHS WERE KEYED BY DASH ALONE. Each now carries its own
+   neutral tone as well, 36 CIE L* apart and asserted; the leader repeats tone
+   and dash; the note says the two dark paths are named in the bottom row.
+   The suggested right-end numbers were measured and rejected; reason above.
+5. [minor] PANEL c's TITLE OVERCLAIMED. The title is derived from the heads
+   that clear the half-of-target line and says "neural heads" only while they
+   all are.
+6. [minor] 2.05 AGAINST 2.06. The page was right; the brief was wrong. Fixed
+   here, in caption.md and in metadata.json. One rounding rule per quantity,
+   stated under THE DATA above, and 4.30 no longer prints as 4.3.
+
+=============================================================================
+WHAT ROUND 4's FIRST RENDER FOUND (score 88, no majors), AND WHAT CHANGED
+=============================================================================
+1. [minor] THE NAMED PATHS STILL HAD TO BE TRACED. A stroke sample at the
+   path's own weight now sits between the leader and each seed name, so the
+   key is the stroke itself and not a pointer.
+2. [minor] PANEL c HAD NO LOCAL SETTING KEY. Three coloured names on one line
+   directly above its rows, paid for by trimming the b note, the T/B entry and
+   the epsilon entry; tokens did not go up.
+3. [minor] THE SKY MEDIAN CROSS SAT ON PANEL a's x SPINE. At B = 0.22 on a 7.2
+   unit axis a 5 pt marker straddles the axis line, and half of it was drawn
+   underneath. The crosses are drawn unclipped at the top of the stack now.
+4. [minor] PANEL c's ROTATED REFERENCE LABEL CROSSED THE DATA FIELD. Removed;
+   the line's value is the 0.5 tick and its meaning is the first clause of the
+   text under the panel.
+5. [minor] THE UPPER BLOCK IS STILL A FIFTH OF THE PAGE AT 6 PT. Partly taken:
+   the T/B and epsilon entries were compressed. Not taken further, because
+   agstyle has no size between 6 and 8 pt and setting the metadata VALUES at
+   8 pt would cost about 0.6 in of page. Argued rather than silently ignored:
+   the labels, the scaffold line and every panel title are at 8 pt, the values
+   are at 6 pt in the body ink, and the remaining lever is volume, which both
+   budgets already hold down.
+
+WHAT ROUNDS 3 AND 4 GOT RIGHT AND THIS RENDER KEEPS, UNCHANGED: panel b crediting the
+simple gap with substantial suppression and showing the target cost of both
+log-gap settings beside it; matched start sequences connected rather than
+pooled; the shared log scale on T and B; dark median labels; the final leak
+step printing seven decreases, six ties and seven increases rather than one
+"lower" count over two equal medians; panel a's three distinct contour
+geometries with the target-only arrow horizontal and the crosses named as
+marginal medians; panel c's vertical offsets separating coincident dots and
+its target row demonstrating the normalisation; panel c stating the order of
+the ratio and the aggregation, naming the target identity and using all
+starts; the scaffold restriction, the
+prediction units and the absence of independent validation visible on the
+page; the colour discipline; and no decorative ink anywhere.

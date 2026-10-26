@@ -1,0 +1,436 @@
+SI-05. Changing the objective moves the design, and epsilon is part of the objective.
+
+THE SENTENCE THIS FIGURE MUST MAKE A READER BELIEVE:
+  "Inside ONE matched sweep -- one oracle, one insertion locus, one search, 20 random
+   seeds per objective -- changing the optimisation objective is enough to move every
+   design to a different place on the activity-specificity plane. The epsilon inside the
+   log-gap objective is part of that choice, not a display convention: it shrinks every
+   reported log gap, by up to 2.12x, and moves one candidate 38 places out of the 130 on
+   the matched locus."
+
+WHAT THIS FIGURE DOES NOT CLAIM, and must not be read as claiming:
+  * NOT that the objective is the ONLY thing that decides where a design lands. One
+    matched sweep cannot support "alone".
+  * NOT that this generalises across oracles, scaffolds, searches or loci. One of each.
+  * NOT any statement about regulatory function. Everything is a model prediction.
+  * NOT any absolute-activity comparison with another item of this supplement.
+  * NOT that a rank order pooled over both insertion loci means anything. Epsilon is an
+    ADDITIVE constant, so what it does to a log ratio depends on the scale T and B sit
+    on. Every rank on the page is computed inside the 130 matched-locus candidates and
+    says so; the pooled figure is an audit number and lives in the caption.
+
+Figure is 170 x 148 mm, four panels in two rows, plus a three-sentence footer. Everything
+below is re-derived from frozen CSVs at build time. No number on the page is typed in.
+Eighty-four assert statements guard the build and nothing is written if one fails.
+
+WHAT THE PAGE ASKS A READER TO READ IS MEASURED, NOT ESTIMATED. count_tokens() walks every
+Text artist the figure holds and fails the build above TOKEN_BUDGET word and number tokens
+outside the axis ticks. The budget fell from 300 to 265 this round and this build measures
+264, plus 92 in the tick scales. Round 4's reviewer counted about 350; round 5 measured
+294 and asked for about 230. THAT NUMBER IS NOT REACHED AND THE SHORTFALL IS REPORTED
+RATHER THAN BOUGHT: the three disclosures this page is required to carry -- the epsilon
+definition, the scaffold provenance and the model-prediction scope -- are 61 tokens
+between them after the rewrite, and deleting one of them to reach 230 would trade an
+honesty requirement for a reading-load target. What was cut instead: five tokens of
+restatement from panel a's statistic, six from panel c's slash-joined numbers, fourteen
+from the footer, and "n counts candidate sequences", which explained a symbol the page no
+longer uses. The build also now PRINTS A CENSUS of its heaviest text blocks on every run,
+because round 5 cut by guessing which blocks were heavy and re-measuring only the total.
+The budget is a ceiling to cut against, and raising it is not a way to pass.
+
+GEOMETRY. Row 1 carries the claim and carries the page: panel a is 3.26 x 2.32 in and
+panel b 2.10 x 2.10, so row 1 holds 11.3 square inches of plotting area against row 2's
+3.3. ROW 2 IS ALSO SUBORDINATED TYPOGRAPHICALLY this round: its titles are set at 6 pt in
+the style's heavier cut rather than at the 8 pt row 1 uses, so they read as titles against
+6 pt body text without competing with the two panels that carry the page. No size is
+invented; both come from agstyle. Panel b is shorter than panel a because it is square, so the two are BOTTOM-aligned:
+one x-axis rule across the row. Panels c and d stay on this page rather than moving to a
+figure of their own: they are the recorded outcome of this same sweep, and splitting them
+would create a supplementary item that nothing else in this set -- not the manifest, not
+the caption, not the review tracker -- knows about. That is a decision for the author, and
+it is written down here rather than taken quietly.
+
+-------------------------------------------------------------------------------
+THE DATA. Four frozen CSVs in SI-05/data/. No model calls, no random numbers.
+
+  metrics.csv              146 DEDUPLICATED candidate sequences, each with a predicted
+                           target mean T, a predicted background mean B, a native locus,
+                           and a sub_source naming the campaign arm that produced it.
+  manifest.csv             161 rows BEFORE deduplication. Used for two things: to derive
+                           why the T - B arm shows 17 own-identifier rows, and to prove
+                           that each of the four arms ran exactly 20 seeds.
+  picked3_summary.csv      the three recorded picks, joined to metrics.csv by exact
+                           seq_id AND exact 200 bp DNA sequence.
+  all_seqs_mhb_score.csv   per-candidate FIMO motif-hit counts in 12 named families,
+                           plus an "other" bucket, plus the stored heuristic score.
+                           NOTE: its first column is NAMED "sequence" but HOLDS seq_ids.
+
+WHAT THESE TABLES RECORD AND WHAT THEY DO NOT. They record the INSERTION LOCUS, in a
+native_locus column. They do NOT name the reporter construct: no column of any frozen
+input does, and sweep_stats() asserts that none has appeared. The legacy EBFP reporter
+identity reaches this item from the prior audit. Round 4 ran the two together under the
+word "scaffold", so panel a stated as fact the same thing the footer flagged as inherited,
+and an independent reviewer called that out as an unresolved condition. The page now
+separates them: panel a's scope line prints the LOCUS, which is derived, and the footer
+prints which of the two these tables hold and which they do not.
+
+-------------------------------------------------------------------------------
+PANEL a. The matched sweep.
+
+TITLE: "Changing the objective separates designs in one matched sweep". SCOPE LINE:
+"One ISM sweep, one oracle, chr4 / MHB_default, 20 seeds per objective." Both
+the locus name and the seed count are interpolated from sweep_stats(), not typed.
+
+FORM: scatter, x = log gap at eps = 0.1, y = predicted target activity.
+130 candidates on the chr4 / MHB_default insertion locus. The 16 cross-locus candidates
+(pIGLET14a, pIGLET24b) are EXCLUDED from this panel because they sit in a different
+landing pad and their absolute T is not comparable.
+
+FOUR ARMS, ONE SEED SET. The sweep varied only the objective: target only, T - B, log gap
+at eps = 0.01, log gap at eps = 0.1. Each ran 20 seeds. The arm labels carry NO count,
+because that denominator is uniform and the scope line states it once; the build asserts
+the pre-deduplication manifest holds 20 runs for each of the four arms.
+
+THE STATISTIC IS BOUND TO ITS TWO ARMS BY COLOUR, not only by wording. Round 4 named the
+two arms in words and a reviewer still read "every pair moves" as a claim over all four
+objectives. Two lines sit above the clouds:
+
+  line 1   "target only"  ->  "log gap, eps = 0.1"
+           with each ARM NAME set in a darkened cut of that arm's own hue -- the same
+           colours that label the two clouds -- so the sentence cannot be read over the
+           other two arms.
+  line 2   "all 20 shared seeds: activity falls, log gap rises", set one cut heavier
+           than the rest of the page.
+
+Round 5 ended line 1 with ":  the two seed-matched arms". Those five tokens restate what
+the word "shared" on line 2 already says, and the colour binding, not the wording, is what
+restricts the claim to these two arms.
+
+Both arm names come from one dict, the same one the direct labels read, so the statistic
+and the labels cannot drift apart.
+
+THE TEST NAME AND THE P-VALUES MOVED TO THE CAPTION. The on-page claim is a COUNT, which
+paired_stats() asserts directly: the two arms are the same ISM-pareto-sweep scheme over an
+IDENTICAL 20-seed set, every one of the 20 seed-wise differences has the same sign on both
+axes (target only higher in activity by 2.95 to 5.39 model units, lower in log gap by 0.89
+to 1.10), Wilcoxon signed rank W = 0 and p = 1.907e-06 on each axis as two separate tests.
+The build still asserts W = 0 and the 20-for-20 pairing. The UNPAIRED result is also still
+asserted and also lives in the caption: U = 400 of a possible 400 on T, U = 0 on log gap,
+p = 6.8e-8. A count is what a reader of this panel can check against the marks; a p-value
+is not, and round 4 spent two dense lines printing both.
+
+THE FOUR RANGE BARS ARE GONE. Round 4 drew each extreme arm's min-max on both axes as a
+thick coloured bar just inside the spines. A reviewer read them as rugs or marginal
+summaries, could not recover what their thickness meant, and noted that they repeated
+separation the two clouds already show. The MEASUREMENT did not go anywhere: sweep_stats()
+still derives both intervals (target only 0.031-0.156 in log gap and 4.828-7.221 in
+activity; log gap eps = 0.1, 0.926-1.229 and 0.881-2.052) and panel_a still asserts that
+neither pair touches, so the claim keeps its guard. The four numbers are in the caption.
+
+DEDUPLICATION, AND WHY THREE POINTS WEAR A RING. Three of the T - B arm's 20 runs (seeds
+0, 42 and 999) produced sequences byte-identical to three rows already present under the
+earlier seed-exploration campaign, and the deduplicated master table files them there.
+They are drawn as a MID-GREY disc inside a full-strength T - B AMBER RING: the fill is the
+colour of the table that records them, the ring is the colour of the arm that produced
+them. Round 4 explained that in three lines hanging off the T - B arm label, at the busiest
+edge of the panel. The explanation now sits with the GREY NOTE, beside the grey cloud the
+ringed marks are drawn in, which is where a reader meets the mark:
+
+  "grey: 50 candidates / outside the sweep"   (grey, context, over two lines)
+  "ringed: 3 T - B runs filed there"          (dark ink, argument)
+
+Round 5 read "50 unmatched campaigns" as fifty independent campaigns. The marks are
+candidate sequences and the note now says so. The correction is three words longer and one
+line of it reached a T - B observation at (0.57, 2.98); check_labels_clear caught that on
+the first build, so the note is set over two short lines in the column left of x = 0.5,
+which carries no observation between y = 1.9 and y = 3.6.
+
+Both counts are derived; the build asserts 3 and 50 and fails if either moves. It recovers
+each of the three by exact 200 bp sequence and asserts the mapping; if any were genuinely
+absent from the master table it would be a lost run and the build fails and says so. A
+consequence worth knowing: ISMps-simple-seed_42 IS pick 1, ISM-random_seed42, of panel c.
+The four arms' statistical tests still use the deduplicated table as recorded (20, 17, 20,
+20 rows). The ring is an encoding of membership, not a re-partition of the data.
+
+DIRECT LABELLING, no legend box, one label per arm and nothing else on it. Each label is
+set in a DARKENED cut of that arm's own hue, found by a loop that walks the lightness down
+until the type clears 7:1 on paper. Every label is checked after it is drawn:
+check_labels_clear converts each label's box into data coordinates and fails the build if
+any plotted point falls inside; check_no_text_overlap fails if two labels touch; and a
+spill check measures every label against the AXES BOX and fails if one reaches past its
+own panel on ANY edge. That last check tested only x in round 4. When round 5 pulled the
+top limit down to take back the empty paper above the clouds, the statistics block stayed
+at its old data coordinate and was drawn in the gutter above the panel, and nothing
+failed. It tests all four edges now, and it caught that.
+
+ONE LEADER, for the eps = 0.01 arm only, because its cloud sits in the densest part of the
+panel and no label fits beside it. The leader ends beside that arm's point NEAREST the
+label, found in display space, and stops a fixed 5 px short of the marker.
+
+-------------------------------------------------------------------------------
+PANEL b. Epsilon moves the number, and it moves the order.
+
+TITLE: "eps is not a display choice". SCOPE LINE: "the same 146 candidates rescored, not
+redesigned" -- this panel rescores a FIXED set of sequences; it does not rerun the search,
+and the scope line says so in those words. The two epsilons are on the two axis labels, so
+the scope line no longer repeats them.
+
+FORM: scatter, x = log gap at eps = 0.1, y = log gap at eps = 0, all 146 candidates, with
+the y = x identity line labelled "no change" on the line itself. The vertical drop of each
+point off the identity line IS the epsilon effect. Square axes, equal limits.
+
+Both coordinates are recomputed from the SAME stored T and B, so the panel compares one
+candidate against itself and mixing loci here is safe. No T axis appears, so this panel
+cannot invite a cross-scaffold activity comparison.
+
+THE RANK IS NOT POOLED ACROSS LOCI, AND THIS IS ROUND 6'S MAIN CHANGE. Round 5's reviewer
+found that the 45-place rank move was computed over all 146 candidates while the footer
+forbids comparing activity across scaffolds, and that removing the activity axis does not
+remove the dependence: epsilon is an ADDITIVE constant, so multiplying T and B by a
+constant leaves the eps = 0 ratio alone and changes the eps = 0.1 ratio. That objection is
+correct. A rank pooled over the 130 chr4 candidates and the 16 pIGLET ones is numerically
+defined and is not a statement about comparable specificity.
+
+So the rank THE PAGE PRINTS is computed inside the 130 matched-locus candidates and names
+that denominator in its own first line. The same candidate is still the largest mover and
+the finding survives the restriction: rank 6 at eps = 0 to rank 44 at eps = 0.1, down 38
+of 130. The POOLED result -- 11 to 56 of 146, down 45 -- is kept as an explicitly labelled
+numerical audit in the build log and the caption, and nowhere on the page.
+
+The scatter still draws all 146, because each point is one candidate compared with itself
+and that comparison is scale-free. The 16 are open rings and the page says "open ring: 16
+cross-locus, unranked".
+
+THE FINDING: eps = 0.1 shrinks the reported log gap for every candidate -- all 146, which
+is also scale-free, since adding a positive epsilon to a ratio above 1 can only lower it.
+Median shrink 1.11x, worst 2.12x. Spearman within the 130 is 0.967, so the top is stable,
+but one candidate falls 38 places of 130.
+
+THE POOLED MEDIAN IS PROVEN HARMLESS, NOT ASSERTED TO BE. The page quotes "median 1.11x"
+over all 146. The build recomputes the median inside the 130 and FAILS if the two differ
+by more than 0.005. They agree to four decimals (1.1122 both ways), so pooling the median
+is a measured fact on this page rather than a convenience.
+
+TWO CANDIDATES, MARKED SEPARATELY. The largest fold reduction and the largest rank move
+are NOT the same sequence, and the build asserts the two indices differ. It also asserts
+BOTH are matched-locus candidates, because marking an off-locus point would put an epsilon
+on a scale this panel never establishes.
+  largest fold       AD-V9p1-seed_005               2.12x, located by a hairline span
+  reduction                                         between two end ticks, labelled
+                                                    "largest fold reduction 2.12x /
+                                                    0.495 -> 0.234"
+  largest rank move  ISMps-log_gap_eps001-seed_108  ringed, with the annotation
+                     "largest rank fall, 130 chr4 candidates / rank 6 at eps = 0 -> 44
+                     at eps = 0.1, down 38"
+
+THE SPAN LOCATES A CANDIDATE; ITS LENGTH DOES NOT MEASURE THE QUOTED NUMBER. Round 5 read
+the 1.2 pt bar as the magnitude and objected that longer drops sit elsewhere on the panel.
+That is right, and the build now derives the proof: the largest ABSOLUTE difference
+(0.458) belongs to ISMps-log_gap_eps001-seed_7, a different candidate from the largest
+FOLD reduction. So the bar became a 0.6 pt span between two end ticks, the label prints
+BOTH endpoint values -- 0.495 and 0.234, whose ratio is the quoted 2.12x -- and the span
+and its ticks were moved BELOW the observations in z-order, because at zorder 4 the ticks
+were drawn across four neighbouring candidates and annotation ink was hiding data.
+
+The rank annotation is set one cut heavier than the rest of the page, because it is the
+one annotation in this panel that carries a finding rather than context.
+
+THE LIMITS LEAVE AN EMPTY BAND ABOVE EVERY OBSERVATION, and the build asserts it is empty.
+Round 4's limits stopped a hair above the largest log gap, so the only corner the rank
+annotation could occupy was barely wider than the two numbers it printed. The band is what
+lets the annotation be as long as it needs to be.
+
+THE LEADER IS A PLAIN LINE, NOT AN ANNOTATION ARROW, and this is a correctness fix rather
+than a style one. An Annotation reports the union of its text and its arrow as ONE box, so
+a label in the band with a leader down to the ring claims a box most of the panel wide and
+check_labels_clear can no longer tell a covered point from a leader passing between
+points. The text's box is now the text's box, and a new check, check_leader_clear,
+measures the distance from every observation to the leader SEGMENT in display pixels and
+fails if the leader runs within 4 px of a point it does not name.
+
+-------------------------------------------------------------------------------
+PANEL c. The three recorded picks.
+
+FORM: three rows, one per pick. A dumbbell joining background mean B to target mean T, B
+as an open grey dot, T as a filled accent dot. n = 3, so every observation is drawn and no
+bar or summary statistic appears. The words "background" and "target" sit over row 1's two
+glyphs, each nudged a fraction of a mark outward, because centred exactly on their own
+marks they measured a thirtieth of an inch apart and read as one phrase; the build
+measures that gap and fails below a sixteenth of an inch.
+
+At the right of each row, that pick's log gap printed at ALL THREE epsilons, in dark ink,
+because a single number there would be the exact unlabelled quantity panel b is about. The
+three values sit in THREE RIGHT-ALIGNED COLUMNS under a two-line header -- "log gap at
+eps =" above, then "0", "0.01" and "0.1" heading their own columns -- rather than as one
+slash-joined string per row.
+
+  page label   sequence identifier        T       B       eps = 0   0.01    0.1
+  pick 1       ISM-random_seed42          4.9402  2.3430  0.746     0.744   0.724
+  pick 2       ISMps-simple-seed_888      3.1160  1.4477  0.767     0.763   0.731
+  pick 3       AD-exploit-her5_c1_C       2.8507  1.0334  1.015     1.009   0.957
+
+THE SEQUENCE IDENTIFIERS ARE IN THE CAPTION, NOT ON THE PAGE. Round 5 found that three
+long identifiers and nine slash-joined three-decimal numbers took more horizontal space
+than the activity marks, so the right-hand block read as a compact table and the dumbbells
+read as an afterthought. The rows are labelled "pick 1", "pick 2", "pick 3"; the 0.43 in
+that the short labels and the column layout freed went to the dumbbells, which are 1.27 in
+wide against round 5's 0.84. The build measures every label in this panel against every
+other and against the hit census beside it, and fails on a collision or a crowded edge.
+
+These are RECORDED SELECTIONS. They are not the three highest log gaps, not the three
+highest grammar scores, and not a claim of optimality. The overall maximum log gap in the
+set belongs to ISMloc-pIGLET14a-endogenous_sox19a, a different locus, and is not shown as
+a winner. The panel title says "not a ranking".
+
+-------------------------------------------------------------------------------
+PANEL d. What the archived heuristic score is made of, and how little of the scan it
+touches. TWO QUANTITIES, drawn as two groups of marks on panel c's three rows.
+
+TITLE, SCOPED TO THE THREE PICKS: "12 families carry 14-17% of hits in these picks".
+Round 4 titled it "The 12 recorded families carry 14-17% of motif hits", which reads as a
+property of the scanner rather than of these three scans. The 12 and the 14-17 are both
+derived at build time, from len(WEIGHT) and from 13/77, 14/88 and 12/83. The title is set
+at 6 pt in the style's heavier cut, as panel c's is, because round 5 found that row 2's
+titles carried the reading weight of row 1's while neither panel is needed to establish
+the objective-change claim.
+
+SCOPE LINE, in dark ink, directly under the title where panels a and b put theirs:
+"Hand-set patterns, not validated effects; this is a floor." It is a floor because
+the archived scanner also defines an IRX family at weight +1 for which the frozen score
+table has no column, so any IRX hit fell into "other".
+check_weights_against_scanner() DERIVES that on every build by parsing the scanner source,
+and the build asserts the column's absence. WHY it is a floor is in the caption; the word
+that changes how the number reads stays beside the number. Round 4 put the whole
+explanation in the footer, four inches from the panel it qualifies.
+
+FORM 1, the hit census, at the left: one strip per pick. Strip LENGTH is that pick's total
+FIMO hit count, which differs between the picks, and the dark run at its left is the part
+any weight applies to. The counts are printed on the strip: 13 of 77, 14 of 88, 12 of 83.
+The census has its OWN BOTTOM SPINE, with ticks at 0, 40 and 80 hits, on the same baseline
+as panel d's own axis, under the heading "FIMO hits". It is visibly a plot inside panel d.
+No data colour: a census is not a signed quantity, and vermillion on this page means one
+thing only.
+
+FORM 2, the contributions, at the right: three diverging stacked bars, AT MOST TWO
+SEGMENTS A SIDE. Each segment is a signed contribution = hit count x hand-set weight.
+collapse() reduces each side to the single largest family and ONE named remainder, and
+names the largest family only where it is STRICTLY largest, because calling one of two
+equal families "the largest" is an assertion the data does not make:
+
+  pick 1  negative:  HOX -4.0   +  "3 more" -5.5        (HOX is strictly largest)
+  pick 1  positive:  "3 families" +7.0                  (LEF/TCF and SOX tie at +3.0)
+  pick 2  positive:  "7 families" +22.5                 (PAX and HES/BHLH tie at +6.0)
+  pick 3  positive:  HES/BHLH +12.0  +  "4 more" +7.0   (HES/BHLH is strictly largest)
+
+Seven segments in all, every one labelled. check_all_segments_named fails the build if any
+segment is drawn without a name, measured after the renderer has had its say. The collapse
+may not change the arithmetic: the build asserts each side's segments still sum to that
+side's contribution and the two sides to the stored score.
+
+Negative-weight families lie left of zero in vermillion, positive right of it in grey,
+each as a TINT of its own colour with a full-strength stroke. Column headings are
+"negative weight" and "positive weight" -- NOT "anti-MHB" and "MHB-relevant", which let a
+hand-assigned weight read as a measured regulatory effect.
+
+THE NET COLUMN IS HEADED "12-family net", not "net". The net is the sum over the twelve
+families the frozen table records, and the scanner defines a thirteenth it has no column
+for, so the heading names its own denominator. The net is printed in its own column at the
+far right, because the net is NOT either end of a diverging stack and cannot be labelled
+at a bar end without lying about which mark it belongs to.
+
+Weights are VERIFIED against the archived scanner, not copied from it.
+check_weights_against_scanner() parses MHB_POSITIVE and MHB_ANTI out of
+reference_scripts/05_mhb_grammar_scan.py on every build, restores the sign, and compares
+family by family: PAX +3, MEIS_PKNOX +2, HES_BHLH +2, LEF_TCF +1.5, BARHL +1.5, LHX_ISL
++1, POU +1, SOX +1; HOX -2, GATA -1.5, RHOX_GFI -1, IRF_NFKB -1. It fires on a changed
+weight and fires again if a thirteenth family is ever adopted silently; both were tested
+by corrupting the dict. The recomputed totals reproduce the stored scores exactly: -2.5,
++22.5, +19.0.
+
+-------------------------------------------------------------------------------
+HONESTY REQUIREMENTS THIS FIGURE MEETS ON THE PAGE, NOT ONLY IN THE CAPTION.
+
+The footer is THREE sentences over four physical lines, 61 measured word and number
+tokens, down from 74 in round 5 and 98 in round 4.
+
+EPSILON. Every log gap on the page carries its epsilon in the axis label or beside the
+number. Footer line 1 prints log gap = ln[(T + eps)/(B + eps)] and states that eps differs
+between items of this supplement, so log gaps do not compare across them. SI-05 is an
+eps = 0.1 item; panel b additionally shows eps = 0 and panel c shows all three.
+
+SCAFFOLD, footer line 2, as a factual scope statement rather than an instruction to the
+reader: "Scaffold: chr4 / MHB_default locus, from the tables; legacy EBFP reporter
+inherited from the prior audit, not re-derived here. Absolute activity does not compare
+across scaffolds." THIS IS THE PAGE'S VISIBLE UNVERIFIED-ITEM MARKER: the reporter
+construct is the one thing on this figure that no frozen input can confirm, and the page
+names it rather than leaving it to the caption. Round 4 headed this line "AUTHOR TO CHECK" and ran the
+locus and the construct together under one word, which left panel a confidently asserting
+something the footer called unresolved. The disclosure is unchanged in substance: what
+this item cannot re-derive is still named on the page. scaffold_check() STILL derives both
+loci's activity ranges on every build and still asserts the two medians are not a factor
+of ten apart, so if that ever changes the build fails; the numbers go to the build log and
+to the caption. For the record they are chr4 0.11-7.22 (median 1.82) against pIGLET
+1.07-2.39 (median 1.64), on unmatched sequences, which neither confirms nor refutes the
+"10x inflated" figure quoted elsewhere in this supplement. They are NOT printed side by
+side on the page: two absolute-activity ranges together are an invitation to make exactly
+the cross-scaffold comparison this figure exists to prevent.
+
+Panel a is chr4 / MHB_default only; the 16 pIGLET14a / pIGLET24b candidates are excluded
+from every axis that carries T, and panel b marks them as open rings on an axis pair that
+carries no T at all.
+
+RECOMPUTED, NOT QUOTED. Every log gap is recomputed from the stored T and B. The stored
+claimed_log_gap column is never read: of its 45 populated rows, 28 hold T - B and 17 hold
+a log ratio at eps = 0.1. The build asserts that mixture; the figure says "recomputed from
+the stored T and B" and the caption carries the 28-of-45 split.
+
+POLYGRAPH / NATURALNESS -- THE BLOCKER, AND IT IS CLOSED. A naturalness score of 0.924
+computed against a 5-sequence reference was RETRACTED on 2026-09-17 as invalid, and
+anything predating the 2026-07-23 fail-closed fix used a synthetic fallback reference.
+check_no_polygraph guards the frozen inputs three ways:
+  1. no column name may contain polygraph / natural / ood / composite_score;
+  2. every numeric column outside the six declared activity / gap / score columns must be
+     integer-valued, so a continuous score in [0, 1] cannot arrive whatever it is called;
+  3. every value within 0.005 of 0.924 is ENUMERATED and each must sit in a column this
+     build independently recomputes from the stored T and B.
+Guard 3 fires on real values and clears them: FOUR values near 0.924 exist in these inputs
+-- 0.9264 and 0.9231, each appearing in metrics.csv and again in the motif table. All four
+are log gaps of eps = 0.1-arm candidates, and check_integrity has already reproduced the
+whole log_gap column from T and B to 4.4e-16, which a naturalness score could not pass.
+The build also asserts that at least one near-0.924 value was found, so guard 3 cannot
+pass by matching nothing. ALL FOUR GUARDS WERE RE-TESTED THIS ROUND by injecting a banned
+column name, an undeclared continuous column, a near-match in a column the build does not
+recompute, and a table with every near-0.924 value removed; each fired. The retracted
+0.924-family values belong to the notochord-16hpf campaign, whose sequences do not appear
+in these frozen tables.
+
+NO TIMEPOINT CLAIM. This figure quotes no developmental time range, so no Zebrahub or
+DanioCell checkpoint applies. MHB_default is a spatial domain, not a stage.
+
+WHAT IS MARKED ON THE PAGE AS NOT DERIVED HERE: the legacy EBFP reporter identity (footer
+line 2) and the fact that panel d's 14-17% is a floor (panel d's scope line). What remains
+genuinely unknown from the frozen table, and is in the caption because the table cannot
+say either way, is whether any IRX-matching motif was present in these three scans at all.
+The identifier collision -- pick 1 "ISM-random_seed42" is a DIFFERENT 200 bp sequence from
+"ISM_random_seed_42" of the notochord-16hpf campaign, which is the one carrying the
+retracted 0.924 -- is in the caption, because it is a VERIFIED fact and the page keeps its
+space for what is not.
+
+-------------------------------------------------------------------------------
+INK. House style from agstyle: Avenir Light, 8 pt titles in row 1, 6 pt titles in row 2
+and 6 pt everything smaller, nothing below 6 pt. One cut heavier, from the same module, for the two annotations that carry
+findings: panel a's result line and panel b's rank move. Hairline spines, no gridlines, no
+legend boxes, no frames, no banner. Okabe-Ito only. One accent carries the argument in
+each panel and nothing else in that panel takes it; vermillion means "a reduction" in
+panels b and d and nowhere else.
+
+CONTRAST IS CHECKED, not assumed. check_contrast measures the relative luminance of every
+essential annotation against WHAT IT ACTUALLY SITS ON -- paper, or the tint of the bar it
+is drawn inside -- and fails the build below 7:1. Forty-six annotations pass it. Grey
+is left to three context notes only: "grey: 50 candidates outside the sweep", "open ring:
+16 cross-locus, unranked" and the identity line's own "no change". Panel titles state findings; the
+caption carries the explanation.
+
+Width 170 mm (Nature Methods full width), height 148 mm. All placement in absolute inches
+from the top-left; the height is a sum, not a guess, and the build asserts the content
+ends inside it, at 5.76 in of 5.82.

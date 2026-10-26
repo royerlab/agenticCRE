@@ -1,8 +1,19 @@
 {
   "id": "SI-X1",
-  "title": "Cross-locus ISM and score transfer",
+  "title": "Cross-locus ISM: same score, different sequence, route-dependent score transfer",
   "status": "REAL_DATA",
-  "claim": "Similar native objective scores can accompany divergent final sequences and locus-sensitive predicted score transfer.",
+  "claim": "A near-identical endpoint objective score at three insertion loci hides a locus effect that both the sequence and the transferred score reveal: endpoints from one shared start share a mean PAIRWISE 54.5% of positions, 3.0 points above a retention-conditioned null, and a design re-scored at another locus keeps between a median 6% and a median 88% of its own log gap by route, pooling to 30% (midbrain-hindbrain boundary) and 66% (adaxial cell), with 3 of 96 observations below zero.",
+  "epsilon": 0.1,
+  "scaffold": "provisionally legacy chr4/EBFP-at-TSS on all three loci, assigned from the run date (2026-03-24, before the 2026-07-03 default change to minP + mNeonGreen) and recorded in no run. Stated once on the figure, qualified, inside the UNVERIFIED block. T and B are not plotted.",
+  "oracle": "zebrafish Decima, Zebrahub task set (304 heads, 10 timepoints, 10 hpf to 10 dpf), stage 16hpf. Atlas family derived from the stage string, which no DanioCell stage group spells.",
+  "checkpoint_verified": false,
+  "render": "/hpc/projects/data.science/yangjoon.kim/github_repos/manuscript-agentic-reg-seq-design/figures/SI/SI-X1.{png,pdf,svg}",
+  "size_mm": [
+    170.0,
+    149.6
+  ],
+  "style": "agenticCRE/analysis/manuscript-figs/harness/agstyle.py (apply())",
+  "brief": "agenticCRE/analysis/manuscript-figs/harness/briefs/six1.txt",
   "sources": [
     "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/cross_locus_summary.csv",
     "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/cross_locus_transfer_matrix.csv",
@@ -10,30 +21,47 @@
     "sources_manifest.json (58 exact source paths)"
   ],
   "limitations": [
+    "BLOCKER, open: no run record names the Decima checkpoint file, and none names the reporter cargo. The build asserts both absences, so a re-freeze that adds either field fails the build and says to print it. The atlas family is derived from the recorded stage string; the checkpoint and the cargo are flagged in vermillion on the figure for the author to confirm.",
+    "The construct is stated ONCE on the figure, as provisionally assigned from the run date, inside the UNVERIFIED block. The provenance strip does not assert it: round 2 stated it as fact there and withdrew it in the flag below, which was a contradiction on one page.",
+    "Locus is present in only 32 of the 48 raw records. The build joins each raw record to the summary CSV through its endpoint sequence (unique across the 48) and derives that the 16 locus-free records are exactly the chr4 runs. The figure states the count; the join that establishes it is in the caption.",
     "Optional cross-locus promotion; no existing numbered SI slot.",
-    "Legacy EBFP experiment context according to historical provenance; endpoint metadata does not independently encode the full cargo sequence.",
     "Five random and three endogenous starts per target are a heterogeneous design set, not eight biological replicates.",
     "Chr4 runs are reused historical runs; loci have different convergence histories, so this is not a matched-compute comparison.",
-    "Identities compare optimized 200-bp elements at corresponding positions; the three locus pairs per start are not independent replicates.",
+    "The three locus pairs from one start are dependent. The signed-rank test averages them into one value per start and runs over the 16 starts, not the 48 pairs. Its result is reported in the caption, not on the panel: it qualifies the excess rather than carrying the panel's claim.",
+    "The retention-conditioned expectation in panel b is a null model, not a measurement. Its inputs (each run's identity to the shared start) are measured from these sequences. The panel states its two assumptions beside the marks they govern, as 'runs change positions independently; each replacement uniform among the other 3 bases'; the 1/3 weight written as a formula, and the measured retention it conditions on, are in the caption. The null is drawn per group, not pooled, because it is computed per pair. Proximity to it does not establish equivalence, so the panel does not say 'only 3.0 points'.",
+    "Panel b is descriptive. Proximity to the null does not isolate locus from each run's own optimization history, because the null conditions on how much that run changed. The locus claim rests on panel c.",
+    "Panel b's y axis starts at 22% because 200 bp of DNA has a hard floor near 25%, which the lower reference line measures on these endpoints.",
+    "Panel c plots a within-design ratio of log gaps. The absolute log gaps differ about three-fold between the two targets and are shown in panel a.",
+    "Panel c's 6% is the weakest ROUTE median and 88% the strongest; neither is a limit on retention. Three of the 96 off-diagonal scores are negative, the lowest at -3.4%; the panel keeps them visible and the zero line's own label counts them.",
     "Predicted log-gap transfer is not full-profile expression correlation or wet-lab transfer.",
-    "Mean transfer heatmaps summarize eight designs per cell; per-design data are supplied."
+    "The page carries 225 words of prose outside tick and axis labels, asserted at build time against a 226-word budget. Round 2 carried 318 and read as a methods sheet; round 3 carried 266; round 4 carried 237 and the review read the lower margin as crowded. The footer holds 75 of the 225 and clears panel c's axis label by a measured 0.186 in, asserted at 0.15 in. Raising either budget instead of cutting a sentence is the failure these asserts exist to prevent.",
+    "Panel c's pooled-median rules are labelled '30% pooled' and '66% pooled' at the left end of each rule, and the two route medians the title names carry '6%' and '88%' beside their own bars. The denominator of 48 transfers per target does not vary between them and is given in the caption and asserted at build time, not printed twice on the page.",
+    "Placement is measured, not judged: check_clearance asserts that no in-panel annotation's rendered box contains a plotted point, check_ylabel_fits asserts that a rotated axis label fits inside the height of its own panel, and check_footer_gap asserts the inches between panel c's axis label and the first footer line.",
+    "Every point in panels b and c is placed by a collision-aware swarm keyed on the printed marker diameter: no two centres in a column are closer than 1.22 diameters, and the build raises rather than stacking a point it cannot place within the column's half-width. Round 4 used a fixed x ladder that ignored y, so two observations with similar values printed as one mark and a reader could not count eight.",
+    "Panel c's twelve route columns are clustered in pairs by the locus each route starts from. The grouping variable is therefore carried by position, and the twelve tick labels no longer read as one unbroken line of type at 170 mm."
   ],
   "panels": [
     {
-      "label": "A / D",
-      "title": "Native objective scores",
-      "evidence": "48 recorded endpoints across 2 targets \u00d73 loci \u00d78 starts."
+      "label": "a",
+      "title": "Locus barely changes the mean endpoint score",
+      "evidence": "48 recorded endpoints, 2 targets x 3 loci x 8 starts. Per-locus means differ by <= 0.26 log units; one start swings up to 0.61. The three mean values print in a reserved row above the data."
     },
     {
-      "label": "B / E",
-      "title": "Sequence identity",
-      "evidence": "Identity recalculated from 48 archived best sequences; common start sequence checked within every condition."
+      "label": "b",
+      "title": "One start, three loci, three different sequences",
+      "evidence": "48 PAIRWISE identities recomputed from the 48 archived endpoints; shared start checked within every target/condition. Mean 54.5% against a per-group retention-conditioned null (49.3-52.8% across the six groups) and a 25.1% unrelated-start floor (n = 168). Wilcoxon signed-rank over 16 starts, p = 9e-05, 15/16 positive, reported in the caption. The eight points of each group are swarmed, so all eight are countable at print size."
     },
     {
-      "label": "C / F",
-      "title": "Transferred scores",
-      "evidence": "144 saved cross-locus predictions; 8 designs per heatmap cell."
+      "label": "c",
+      "title": "Score transfer depends on the route: medians run 6% to 88%",
+      "evidence": "96 off-diagonal predictions from the 144 saved cross-locus scores, 8 designs per route, each expressed against that same design's own native log gap. Columns are clustered in pairs by the locus the route starts from. Route medians 5.97% (14a->chr4) to 87.85% (24b->14a), both labelled beside their own bars. Each target's pooled median over its 48 transfers is DRAWN as a dotted rule and labelled on the rule: 30% MHB, 66% adaxial. 3 of 96 fall below zero, the lowest at -3.4%."
     }
   ],
-  "regenerate": "python build.py"
+  "regenerate": "/home/yang-joon.kim/.conda/envs/litemind_env/bin/python build.py",
+  "words_on_page": {
+    "prose": 225,
+    "axis_furniture": 86,
+    "total": 311,
+    "prose_budget_asserted": 226
+  }
 }

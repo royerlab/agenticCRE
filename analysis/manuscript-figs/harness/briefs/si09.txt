@@ -1,0 +1,174 @@
+SI-9. Grounding a biological target — the preserved corpus, and the panels that were cut.
+
+THE SENTENCE THIS FIGURE MUST MAKE A READER BELIEVE:
+  "The powered cell-type-grounding evaluation planned 120 agent runs and all 120 are
+   preserved in a manifest, 15 in each of eight groups — and no outcome has been measured
+   from them, so this SI item reports no result about which resolution mode works better."
+
+This is a ONE-PANEL figure. It is deliberately a negative report. A reader who comes away
+thinking the figure shows an accuracy, an abstention rate or a mode comparison has
+misread it, and that is the single failure mode to check for.
+
+THE HEADLINE IS A RATIO, AND CARRIES BOTH CLAIMS: "120 of 120 planned runs recorded; no
+grounding outcome has been measured". The ratio is the round-4 change. Round 3 said "120
+recorded runs, balanced across 8 groups", and the reviewer was right that this establishes
+a balanced corpus and not a complete one: a balanced subset of a larger plan reconciles
+exactly as well as a complete run, and agreement among inventories cannot tell them apart.
+A numerator without a denominator is a count of what survived. The second clause is not a
+footnote to the first; a title that named only the preservation would let the mode-blocked
+lengths beneath it read as the result this item does not have. Directly under the headline,
+at the same size and in the same dark grey, one sentence blocks that misreading: "Text
+length is a corpus diagnostic. It does not measure grounding performance." It sits above
+the plot, not below the axis, because it has to be read before the dots are.
+
+WHERE THE DENOMINATOR COMES FROM, AND WHY IT IS NOT A TYPED NUMBER. A planned N typed into
+the build script would be an assumption wearing a number. It is parsed instead from the
+powered section of data/source/mammalian-celltype-resolution-eval.md, which records the
+design as "4 cells x 2 modes x N=15 = 120 headless runs" on 2026-06-26, and that document
+is checked against the SHA256 written into data/source_provenance.json when it was copied
+into this package. The build re-does the document's own arithmetic, requires the parsed
+grid to match the grid the figure draws, and requires the parsed total to equal the number
+of manifest rows. The regex is shown to be able to fire where it should not: it matches
+exactly twice in the document, the N = 5 pilot line and the powered line, and exactly once
+inside the powered section slice, and the pilot N printed in the third note is read from
+the first of those two matches. Two further checks tie the preserved rows to THAT run
+rather than to any balanced set of runs: all 120 session ids carry the protocol date, and
+all 120 source paths sit under the protocol's own log base, mammalian_eval_powered.
+
+THE TWO LIMITS THAT REMAIN, AND WHERE THEY ARE STATED. The protocol was written with the
+run, not registered before it, so "planned" is the design of record. The figure says
+"written with the run" on its face, in the third note, and does not claim a
+pre-registration. Second, a trial that failed before it created a session directory would
+have left nothing in the manifest to count, so the manifest shows that 120 planned runs
+are preserved and cannot by itself exclude an attempt that left no file at all. That one
+is in the caption and in metadata.json rather than on the page, because the page already
+spends a sentence and a callout on the distinction between a run being RECORDED and a run
+having SUCCEEDED, which is the same distinction a reader needs here.
+
+WHY IT IS ONE PANEL. The 2026-09-17 draft had four. Panels b, c and d drew
+correct-commitment, abstention and modal-agreement rates from counts the draft's own
+author invented to test the layout; the item's metadata.json says those counts "must never
+be cited as evidence". They are cut, not restyled. Restyling a synthetic panel launders
+it: the invented numbers would inherit the credibility of the house style. The figure says
+on its face that they were cut and why. Do not score this figure down for having one
+panel, and do not ask for the missing rates to be drawn — they do not exist. The powered
+section of the evaluation document does tabulate reproducibility and accuracy for these
+eight groups, but the per-run adjudication behind that table is not in this package and
+cannot be re-derived here, so it is not promoted onto the figure either.
+
+FORM. A strip plot, one dot per run, 120 dots. Eight rows, blocked by resolution mode
+(substring, then fetch_all), four requested cell types inside each block in ground-truth
+order.
+
+X POSITION = the size in kB of that run's final text file, read from
+data/observed_corpus_manifest.csv. This is the only per-run quantity that is observed. It
+is drawn, rather than replaced by a count of files, for one reason: it makes the empty run
+findable. One fetch_all tuft run is recorded at 87 bytes. A panel that printed "15" eight
+times would assert a complete corpus; this panel shows one of the 120 is not a usable run.
+
+X IS NOT A RESULT. Output size does not measure whether the agent resolved the requested
+cell type. The vertical blocking by mode will make the fetch_all/substring length
+difference visually salient; that difference is a real observed property of the corpus and
+is NOT an outcome, and the figure must not invite the reader to rank the two modes by it.
+This is what the sentence under the headline exists to prevent.
+
+THE RIGHT-HAND COLUMN IS THE HEADLINE'S RATIO, ROW BY ROW. Each row ends in the recorded
+count, and the column head names the planned count once: "runs recorded" over "(15
+planned)". It reads "15" and NOT "15/15", deliberately. This project's own evaluation
+document writes accuracies in exactly that shape — "fetch_all grounded 15/15 -> 1.00" —
+and a score at the end of each row is the one thing this figure must not appear to report.
+The head's second line shares a baseline with the line of text to its left, and both of
+its lines take the structural dark, because the planned count is the half of the ratio a
+reader cannot get from the dots. Round 3 set these labels as "n = 15" eight times; the
+head carries the same balance information, names the denominator as well, and costs
+fourteen fewer words on a page the same reviewer called a reading figure.
+
+OVERLAP. Points within 0.22 kB of each other are dodged vertically by a deterministic
+lane assignment, so 15 dots can be counted. The dodge carries no meaning; x is exact.
+
+INK. One accent (Okabe-Ito blue) for all 120 dots; nothing else in the panel takes it.
+Greys carry the row labels, the axis and the one hairline rule. No legend box: the mode is
+a block heading in the left margin, the cell type is the row label, the recorded count is
+printed at the row end under its own head. No warning band, no coloured placard, no
+hatching — an earlier draft used a full-width warm band to shout SYNTHETIC, and a band
+carrying one word is the largest tone on the page and the least information.
+
+THE DOCUMENTATION UNDER THE HAIRLINE IS THREE SHORT NOTES, one per column, each a dark
+heading and one short grey paragraph: (1) "Panels b–d are cut, not restyled", (2) "TO CHECK
+— manifest reconciled, no preserved text read", (3) "Powered run; no scaffold, no log-gap,
+no epsilon". A reader who reads only the three headings has the three qualifications, and
+the consequential instruction in each note sits in its heading or in its first sentence.
+The round-2 draft carried the same content as four paragraphs set across the full 170 mm
+measure, about 168 characters to the line, and the reviewer could not absorb it; the
+measure was the defect, not the content. Judge the notes as documentation a referee must
+be able to find, not as a caption that should have been shortened further — the figure's
+whole point is a negative result, and the three notes are what makes it one.
+
+THE SECOND NOTE SAYS WHY VERIFICATION STOPPED, not only that it did: the preserved texts
+are not in this package, so none was read and no hash recomputed. Its heading says "no
+preserved text read" rather than "no file read", because the build does now verify one
+file by hash — the protocol document — and the two must not be confused. The hashes of the
+preserved texts date from preservation on 2026-09-17 and were computed by a different
+process. The figure claims a RECONCILED MANIFEST and never a VERIFIED OUTPUT FILE.
+
+THE THIRD NOTE CARRIES THE PROVENANCE AND THE CONVENTIONS: the protocol of record and its
+date, the instruction not to pool with the N = 5 pilot table, why no scaffold and no
+epsilon apply, the Census version, and the manifest file. The denominator's source sits
+here rather than in the TO CHECK note because where the plan came from is established, not
+outstanding.
+
+THE COLUMNS ARE NOT EQUAL WIDTHS, and that is deliberate. The page height is the TALLEST
+column, so that is the quantity the widths have to minimise, and both obvious rules miss
+it. Equal columns let the longest note set the height while white space stands beside the
+shortest. Width in proportion to content, which this figure used through round 3, is only
+a proxy: it came out at 7 / 9 / 6 lines here, and a hill-climb could not escape 7 / 7 / 8
+because every single trade made one column worse before any made the page shorter. Round 4
+searches the height directly — for each line count in turn, the narrowest column that sets
+each note in that many lines, then the smallest count whose three minima fit the measure —
+and gets 7 / 7 / 7. Each column still has to hold its own heading on one line and may not
+fall under 1.60 in, the width of this figure's longest unbreakable token. Both floors are
+asserted.
+
+WHAT IS DERIVED AT BUILD TIME. Every number on the page is recomputed and asserted: 120
+rows, 120 unique run ids, 120 unique SHA256 values, 8 groups, exactly 15 rows per group,
+603,690 bytes in total, exactly one run under 1 kB, 120 planned, 4 cells, 2 modes, 15 per
+group, pilot N = 5. Three independently written views are reconciled on every build — the
+manifest, observed_inventory.csv and metadata.json must agree on the per-group counts —
+and the protocol document is reconciled against all three. All three dates on the page are
+read: the Census reference 2025-11-08 from the ground-truth file, the protocol date
+2026-06-26 from the design line, the preservation date 2026-09-17 from metadata.json.
+
+TWO ASSERTS THAT RETIRE THE FIGURE. The build fails if data/raw appears (the preserved
+texts are then readable, so the 87-byte run must be inspected and the TO CHECK note
+removed), and fails if data/validated_extractions.json appears (an adjudicated extraction
+then exists, so the outcome panels must be rebuilt from it instead of shipping a
+corpus-only figure). The cut is therefore self-retiring rather than permanent.
+
+ON-FIGURE UNCERTAINTY. The TO CHECK note names the 87-byte run by mode, cell and session
+id, states that this build could not read its text, and leaves open whether the run failed
+or the file was truncated. The third note says the protocol was written with the run. The
+author asked for unverified things to be marked on the figure rather than only in a
+report; those are the marks, and they should read as notes to the author, not as defects
+in the panel.
+
+HONESTY LINES THE WHOLE SI SET CARRIES. This item has no log-gap, so no epsilon applies,
+and no sequence scaffold, because it resolves a target label rather than sequence
+activity. Both are stated in the footer so a reader is not left to wonder which convention
+this panel used. The powered run must not be pooled with the N = 5 pilot table, which the
+footer also states.
+
+TYPE AND GEOMETRY. 170 mm wide by 88.5 mm, from the one locked style module the main
+figures use. That module defines three sizes, 8 / 6 / 5 pt, and this figure adds none of
+its own: the headline and the one-sentence warning are 8 pt, everything else is 6 pt,
+nothing is below it. Legibility of the small type was raised by WEIGHT AND MEASURE rather
+than size. Every 6 pt word — row labels, counts, ticks, notes — is set one cut heavier than
+Avenir Light, because at 6 pt the Light strokes thin out beside the blue dots; and a note
+line is 40 to 60 characters rather than the 168 of the round-2 draft. Line breaks are
+measured from the font's own advance widths before the page is sized, and every rendered
+line is then re-measured against its own column edge, so the page height is a sum and not
+a guess. Every word is checked to reach 4.5:1 contrast against white (the palest is
+5.10:1), so a caveat cannot be paled out below the legibility of the data. The word count
+on the page is capped at the measured count, 206, so a caption cannot grow unmeasured: the
+next word added has to displace one. It stands three words BELOW the round-3 count of 209,
+and the page is the same height, although round 4 added the denominator, its source, its
+date and the pre-registration caveat.

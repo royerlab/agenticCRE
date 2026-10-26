@@ -1,8 +1,8 @@
 {
   "id": "SI-07",
-  "title": "What a plan-only benchmark measures",
+  "title": "What the plan-only benchmark measured",
   "status": "REAL_DATA",
-  "claim": "A corrected 15-target plan-only run measures oracle selection (9/10) and written behavior (5/5); objective/seed and tool-graph axes do not establish independent competence.",
+  "claim": "The 15-target plan-only run executed nothing (0/15 tool calls), so every scored value is a string parsed out of plan text; of the three graded plan fields, two (objective_function and seed_strategy) are constant as the scorer recorded them and both constants are the first option in the prompt's own fill-in menu, leaving oracle as the only graded field with variance and its single mismatch confounded with the CODA-to-gReLU gold revision; and three of the five behaviour passes exist only because the scorer was repaired after those five texts were read.",
   "sources": [
     "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/eval-plan-quality/data/tier1_scores_corrected.csv",
     "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/eval-plan-quality/figures/si7-plan-quality/README.md",
@@ -43,39 +43,60 @@
     "<SCRATCH>/agenticCRE/results/eval_run2_strict/target_15/plan_result.json"
   ],
   "limitations": [
+    "Zero tool calls were executed on any target; oracle_detected, objective_detected and seed_detected are strings parsed out of LLM plan text, never run.",
+    "seed_detected is \"random\" on all 15 rows and objective_detected is \"log_gap\" on all 15; both are zero-variance axes and cannot demonstrate discrimination.",
+    "log_gap and random are each the FIRST option in the prompt's own fill-in menu, so a plan that copied the template scores the same 10/10 on objective and on seed. optimizer is constant at ism as well, but is not graded.",
     "One run per heterogeneous target; no vanilla-LLM arm or repeated-run variability.",
-    "Behavior detector was repaired after seeing the responses; controls and response-removal checks do not establish generalization.",
-    "Original prompt offered decima | coda, while corrected mammalian gold expects gReLU; target 09 mismatch is confounded with prompt/gold revision.",
-    "Objective and seed golds are constant default exemplars; seed detector misrecords declarations on 03 and 15 without changing verdicts.",
-    "Tool calls and clarifying questions were prohibited; no sequence design or execution was evaluated.",
-    "Source scorer contains obsolete comments; repaired code and spec section 11 govern interpretation."
+    "Three of the five behaviour passes (10, 11, 14) exist only because the scorer was repaired after those texts were read. The figure draws this per row as a derived counterfactual.",
+    "The \"no\" on targets 12 and 15 in that column means \"not among the two repairs the scorer documents\", not \"proved independent\": the pre-repair scorer is not among the frozen inputs, so only the repairs it records can be run as counterfactuals.",
+    "Original prompt offered decima | coda, while corrected mammalian gold expects gReLU; target 09 mismatch is confounded with prompt/gold revision, so 9/10 is not a clean oracle-selection measurement.",
+    "No epsilon applies: log_gap here is a declared string and no objective was evaluated, so this item's log_gap is not comparable to a log-gap NUMBER in any other SI item.",
+    "No scaffold applies: insertion_site was declared on 15/15 plans, graded on none and built on none; no activity value appears in the figure.",
+    "Plan rationales assert atlas facts (a Decima cell-type count and a timepoint range) that this benchmark never verified; none is reproduced in the figure, and the figure carries a visible AUTHOR CHECK note saying so.",
+    "Source scorer contains obsolete comments; repaired code and spec section 11 govern interpretation.",
+    "The three graded fields were graded on 10 of the 15 targets (01-09 and 13); the other five carry a behaviour verdict only. A 15/15 count and a 10/10 score in panel b are different denominators and the panel labels them as two columns.",
+    "The two dates in the header, 2026-05-20 and 2026-08-11, are not derived: no frozen record carries a timestamp, and build.py asserts that none does. They come from the run log, each carries an asterisk on the figure, and the last foot line asks the author to confirm them.",
+    "No panel prints the word \"correct\". Panel b's score column is headed \"matches gold\", panel c's \"matches revised gold\", and panel d replaces a verdict column with \"pass depends on a documented repair\". The two gold headers differ because panel c's gold is specifically the revised mammalian gold while panel b pools three fields whose golds were not all revised.",
+    "Panel c no longer prints the gold expectation as a column. It held grelu on all three displayed rows, so the right-hand block states it once in prose; build.py asserts that the three human golds still agree, and the build fails rather than leaving that sentence false if one ever differs."
   ],
   "panels": [
     {
-      "label": "A",
-      "title": "Two measured axes, limited sample sizes",
-      "evidence": "REAL_DATA: corrected CSV fully regenerated from 15 frozen raw results; 95% Wilson intervals."
+      "label": "a",
+      "title": "Nothing ran: 0 of 15 plans called a tool, under a prompt that forbade it",
+      "evidence": "REAL_DATA: n_tool_calls == 0 and tool_calls == [] on 15/15; node_f1 0.00 on 15/15; 1 of 10 graded plans named any gold QC step; prompt clause quoted with its parenthetical elided, both halves of the elision asserted against the frozen prompt, and the clause asserted byte-identical across all 15. Every count and every stage label is body ink; pale grey and the dashed stroke carry only box outlines and arrows. The spanning bracket is gone: three dashed outlines and three zeros already group those stages, and the label beneath them names its own scope in words ('these three never executed') rather than relying on a fourth mark for the same fact."
     },
     {
-      "label": "B",
-      "title": "Which cells carry information?",
-      "evidence": "REAL_DATA: 15 \u00d7 5 status grid, constant golds, prompt restrictions, and declared/detected seed checks."
+      "label": "b",
+      "title": "Two of the three graded fields are constant as scored, at the menu's first word",
+      "evidence": "REAL_DATA: declared YAML field per target vs the menu parsed from the prompt itself; distinct declared values 5/1/2/1/6 (oracle's 5 spellings canonicalise to 3); objective_detected and seed_detected are single-valued across 15 rows while oracle_detected is not; 11/15/13/15/9 returned the menu's first option. Two denominators are drawn apart: recorded on 15 plans, graded on the 10 targets under the bracket (01-09, 13), labelled '10 targets graded' beside the bracket, which the build asserts is one set shared by all three graded fields and the complement of the 5 behaviour targets; graded scores 9/10, 10/10, 10/10. The two seed rows sit under one seed_strategy label with subordinate labels 'as declared' and 'as scored'. The two constant summaries are set at 8 pt. The panel now LEADS with 'Copying the template's defaults earns both 10/10 scores.', at 8 pt in the heavier cut directly under the panel title, instead of closing on that sentence at 6 pt beneath the legend. optimizer is constant at ism but UNGRADED and is drawn in the ungraded block."
     },
     {
-      "label": "C",
-      "title": "What the five behavior checks detected",
-      "evidence": "REAL_DATA: raw final_text paraphrases and scorer verdicts; 0/10 negative-control flags; 5/5 verdicts reverse on text removal."
+      "label": "c",
+      "title": "Oracle alone varied as scored; its one mismatch is the plan for a human target that stayed on the menu",
+      "evidence": "REAL_DATA: 7 graded zebrafish targets all decima, 7/7 matching; 3 graded human targets drawn individually in five columns (target, declared, canonical, on menu?, matches revised gold), the last two inverting (no/no/yes against yes/yes/no) and set at 8 pt in the heavier cut while the descriptive columns stay at 6 pt: 07 mpra-gosai and 08 grelu-mpra-gosai match a gold expecting grelu, which the prompt never offered; 09 coda, the menu's second word, does not. The 'gold expects' column was removed because it held grelu on all three displayed rows; the right-hand block states that expectation once and the build asserts the three golds agree. 'canonical' stays: it equals the gold on 07 and 08 but is coda against grelu on 09, which is the mismatch itself. The title says 'the plan for a human target', not 'the human plan', which read as a human-authored comparator."
+    },
+    {
+      "label": "d",
+      "title": "Five behaviour passes, scored on written text alone",
+      "evidence": "REAL_DATA: the title and the 8 pt lead line carry different halves of the finding -- the title that these verdicts rest on text alone, the lead that '3 of the 5 depend on a repair made after these texts were read'. An earlier round printed the count in both. The signal column is derived for all five rows -- four from underspecification_forms on the frozen final_text, and target 14 from which CELLTYPE aliases its text matched ('mhb, adaxial'). The 'pass depends on a documented repair' column, set at 8 pt, is a derived counterfactual: asked_clarifying is False on all 15 rows, so the pre-repair clarifying test fails 10 and 11; re-scoring target 14 with the aliases reduced to the gold's literal cell-type names flips its verdict to wrong. 12 and 15 score on flagged_issue, which neither documented repair touches. 0/10 control false positives; all 5 verdicts flip to wrong when final_text is deleted."
     }
   ],
-  "regenerate": "cd analysis/si-brainstorm-2026-09-17/SI-07 && python build.py",
+  "regenerate": "cd analysis/si-brainstorm-2026-09-17/SI-07 && /home/yang-joon.kim/.conda/envs/litemind_env/bin/python build.py",
+  "style": "agenticCRE/analysis/manuscript-figs/harness/agstyle.py (the manuscript's one locked style, shared with Figures 1 and 2)",
+  "brief": "agenticCRE/analysis/manuscript-figs/harness/briefs/si07.txt",
+  "figure_size_mm": [
+    170,
+    196
+  ],
   "artifacts": {
-    "pdf": "SI-07.pdf",
-    "png": "SI-07.png",
-    "svg": "SI-07.svg",
+    "pdf": "<MANUSCRIPT>/figures/SI/SI-07.pdf",
+    "png": "<MANUSCRIPT>/figures/SI/SI-07.png",
+    "svg": "<MANUSCRIPT>/figures/SI/SI-07.svg",
     "caption": "caption.md",
     "audit": "audit.md",
     "verification": "verification.json"
   },
   "synthetic_data": false,
-  "verified_source_head": "6ceb266edf707e4be27a51208d9f4f07f1a412be"
+  "verified_source_head": "6ceb266edf707e4be27a51208d9f4f07f1a412be",
+  "gate": "build.py measures the rendered page and refuses to save unless every string is >= 6 pt, inside the margins, non-overlapping, settable in Avenir Light (epsilon excepted) and under a 470-word budget; 458 words at present, down from 513 two rounds ago. The density cut this round was made in marks and columns rather than in prose: panel a lost its spanning bracket, panel c lost a column, the page gained a millimetre, and two 6 pt sentences became 8 pt lead lines. It also asserts that emphasis reaches the page: Avenir Light has no bold face, so the gate requires the heavier cut to resolve to a different font file and refuses any string that asks for fontweight=bold instead."
 }

@@ -1,0 +1,107 @@
+Figure 2, panel b. ONE panel replacing the former panels b and c.
+
+*** FORM CHANGED 2026-10-24: A SCATTER, NOT A TABLE. ***
+
+The table form reached about 400 visible text tokens and an independent reviewer called it
+"a miniature results section rather than a figure that resolves in one look". Fifteen rows
+carrying a code, a label, a condition, a count and two interval-bearing columns is ninety
+cells, and the finding was left for a reader to infer by comparing two columns.
+
+DRAW A SCATTER INSTEAD. One point per rubric item, fifteen points:
+    x = Gwet's AC1            how well five experts agreed
+    y = judged pass rate      how often the agent passed
+    colour/shape = whether the item carries a stated precondition (6) or not (9)
+
+THE FINDING THEN BECOMES A SHAPE a reader sees in one look: the two groups pull APART along
+x and OVERLAP along y. That dissociation IS the claim, and in the table it was an inference.
+
+Label each point with its item code directly, in the point's own colour. No legend box.
+Put a short marginal rule or tick on each axis at each group's median, so the separation on
+x and the overlap on y are both measurable off the page.
+Print both p values ONCE, each beside the axis it belongs to:
+    x axis:  rank-sum p = 0.0038, computed in the builder over all 5005 splits
+    y axis:  rank-sum p = 0.0723, difference inconclusive
+Mark the overall judged rate 0.854 as a faint horizontal reference on y.
+
+WHAT MOVES OUT. The per-item short labels, the conditions, the mark counts and the
+confidence intervals do NOT fit on a 15-point scatter and do not need to: they are a table,
+and a table belongs in the SI. Say in one line that the per-item values are tabulated there.
+Keep panel_fig2c.py on disk; it already draws that table.
+
+WHAT STAYS ON THE PANEL. The two p values. The group medians. The caveat that gating is
+inferred from the marks. The caveat that AC1 falls as not-applicable marks rise (r = -0.88
+over 15 items, -0.66 within the nine ungated alone). The bootstrap footer verbatim. The
+independence limit. These are what restrict interpretation and they must be readable, not
+the smallest and palest text on the panel.
+
+TARGET: under 120 visible text tokens, against about 400 now.
+
+THE SENTENCE THIS PANEL MUST MAKE A READER BELIEVE:
+  "Items with a stated precondition are harder for five experts to AGREE on. They are not
+   measurably harder for the agent to PASS."
+
+*** CORRECTED 2026-10-24. AN EARLIER VERSION OF THIS BRIEF CLAIMED BOTH, AND THE DATA
+*** SUPPORTS ONLY THE FIRST. Do not restore the stronger claim.
+Exact one-sided rank-sum over all 5005 splits of the 15 items, gated against ungated:
+    Gwet's AC1        rank sum 26,  p = 0.0038    the effect is real
+    judged pass rate  rank sum 35,  p = 0.0723    NOT significant
+The gated group's pass rates are BIMODAL and that is why: 0.558, 0.609, 0.639, then 0.878,
+0.897, 0.941. Three of the six gated items pass as well as any ungated item.
+
+THIS IS A BETTER FINDING THAN THE ONE IT REPLACES, and the panel should say it plainly: the
+conditional items are hard to MEASURE, not uniformly hard to DO. The difficulty is in the
+rubric's reading of them, not in the agent's performance on them. A reader who takes away
+"conditional items are where the agent is weak" has been misled; the correct takeaway is
+"conditional items are where the instrument is weak".
+
+So the pass-rate column stays, because it is what shows the two differ, but it must never be
+presented as a second confirmation of the agreement result. Give its p value beside it.
+
+FORM. Fifteen rows, one per rubric item, in two groups:
+  9 items that apply to EVERY run
+  6 items that apply ONLY SOMETIMES, each with its condition in 3-5 grey words
+Within each group, order by the quantity being argued.
+
+Each row carries, left to right:
+  the item code (BIO-n / DEC-n / VER-1)
+  its canonical short label, read from the `rubric` array of runs-run4b.json - never a
+    compression invented in the figure
+  the condition, for gated items only
+  n, the judged marks behind it, which spans 2.6x from 64 to 168
+  TWO VALUE COLUMNS, both with 95% intervals:
+      Gwet's AC1          - how well five experts agreed
+      judged pass rate    - how often the agent passed, yes/(yes+no)
+  BIO-5 -> BIO-6 drawn as the one item-to-item dependency in the rubric
+
+WHAT THE TWO COLUMNS ARE FOR. They are not a repetition. Agreement and performance are
+different quantities and the finding is that BOTH fall on the gated group. A reader should be
+able to see that without comparing two panels.
+
+THE HEADLINE STATISTIC IS A RANK-SUM over all 15 AC1 values, gated against ungated:
+one-sided exact permutation p = 0.0038 over all C(15,6) = 5005 splits. It must be computed
+in the builder, not hard-coded. Compute the same test on the pass rate and print BOTH, so
+the reader sees that one separates the groups and the other does not. Do NOT use "the four lowest AC1 items are all gated": that rests on
+a rank order one adjacent transposition destroys, because BIO-5 (0.312, CI 0.182-0.452) and
+DEC-3 (0.457, CI 0.332-0.583) overlap across a band 0.120 wide.
+
+Mark the overall judged rate, 0.854, on the pass-rate column, with its own 95% interval
+0.827-0.879 as a band. Three items fall wholly below it and all three are gated.
+
+TWO CAVEATS THAT MUST BE ON THE PANEL, not only in the caption:
+  gating is inferred from the marks; the run records carry no applicability field
+  AC1 falls as not-applicable marks rise (r = -0.88 over 15 items, and -0.66 WITHIN the nine
+    ungated items alone), so applicability and mark spread are not separated here
+
+Name the statistic as Gwet's AC1 and say why: Krippendorff's alpha disagrees in rank under
+high prevalence, with BIO-1 and BIO-3 carrying NEGATIVE alpha against AC1 above 0.75.
+
+DENOMINATOR: judged = yes/(yes+no), stated once. Do not plot "brief" (na_agent counted as
+No): the reviewers were never shown that convention and it moves items unevenly, BIO-4 from
+0.878 to 0.512 while BIO-1 moves 0.005.
+
+Bootstrap footer, verbatim: 95% percentile bootstrap resampling the 34 traces with the 5
+reviewers held fixed; 1,000 resamples for AC1, 2,000 for a per-item pass rate; seed 20261005.
+The stored method block in stats.json is incomplete and must not be copied.
+
+INDEPENDENCE LIMIT, one line: the five graders are proposed co-authors and no baseline arm
+was scored, so these rates measure one rubric reading one system.

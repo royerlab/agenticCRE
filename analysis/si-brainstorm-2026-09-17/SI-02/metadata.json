@@ -1,8 +1,17 @@
 {
   "id": "SI-02",
-  "title": "Per-cell-type profiles",
+  "title": "A mean-background summary hides where a design leaks",
   "status": "REAL_DATA",
-  "claim": "Per-cell-type predictions reveal off-target distributions obscured by mean-background summaries in selected simple-gap and log-gap designs.",
+  "claim": "A specificity score keeps one mean-background number; the per-cell-type predictions behind it show that the objective with the larger raw gap is the one whose designs put off-targets above their own target, and that each objective ranks first on its own score.",
+  "epsilon": 0.1,
+  "epsilon_provenance": "Recovered at build time, not assumed: log(T+0.1) - log(mean B+0.1) reproduces the optimizer score recorded with every log-gap design to within 2e-3, while eps = 0 and eps = 0.01 miss it by more than 0.1. The build asserts both directions.",
+  "scaffold": "Legacy insertion scaffold with inline EBFP cargo. Absolute target activity is specific to this scaffold and must not be compared with SI items on the current reporter.",
+  "oracle": "Zebrahub Decima, 16 hpf, 1 target head and 24 background heads of 304 (timepoint and head counts read from the frozen length_experiment_summary.json).",
+  "design_ids": "S1-S5 are the simple-gap designs and L1-L5 the log-gap designs, numbered by rank under their own objective. The same id is used in all three panels. S1 and L1 are the designs panel a traces from mean background to largest off-target; L4 is the sox19a-seeded design in panel c; S2, S4 and S5 are the three rings in panel b.",
+  "style": "agenticCRE/analysis/manuscript-figs/harness/agstyle.py",
+  "render": "manuscript-agentic-reg-seq-design/figures/SI/SI-02.{png,pdf,svg}",
+  "size_mm": [170.0, 223.3],
+  "brief": "agenticCRE/analysis/manuscript-figs/harness/briefs/si02.txt",
   "sources": [
     "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-simple-gap/predictions/per_celltype_activities.csv",
     "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-simple-gap/predictions/specificity_metrics.csv",
@@ -17,27 +26,36 @@
   ],
   "limitations": [
     "Legacy chr4:29,480,218 scaffold with EBFP cargo; absolute predictions do not transfer to the current reporter scaffold.",
-    "Selected top-five sets have different starting designs and are not a matched-seed causal objective benchmark.",
+    "Selected top-five sets have different seed sequences and are not a matched-seed causal objective benchmark. One log-gap design is seeded from an endogenous sox19a element; the other nine are random seeds.",
     "The missing bent_mean_gap experiment is not reconstructed.",
     "Predictions from the optimizer oracle are not in vivo measurements.",
     "CSV-only regeneration is self-contained; raw NPZ reinterpretation needs the original checkpoint head annotations."
   ],
+  "author_checks": [
+    "ON THE FIGURE: the quoted T of about 10.4 for the legacy chr4 + EBFP scaffold, traced to SI-X3/data/source_README.md, cannot be reproduced here. The build derives the highest target activity over ALL 21 conditions in this run, not only the ten plotted designs, and gets 6.02; among the plotted designs T is 4.43 to 4.94 (simple gap) and 1.34 to 1.72 (log gap). The figure prints both the derived 6.0 and the quoted 10.4 side by side. Check which construct the tenfold figure refers to. The build asserts 6.02 < 10.4, so the note fails rather than goes stale if a later freeze reaches the quoted value.",
+    "CAPTION ONLY: the chr4:29,480,218 insertion coordinate is recorded in audit.md but is absent from the frozen inputs in this folder. It was a figure note in round 2 and moved to the caption, because the figure never prints the coordinate. The build still asserts the coordinate stays absent, so freezing the tools module will fail the build and demand the locus be derived instead of quoted."
+  ],
   "panels": [
     {
-      "label": "A",
-      "title": "Full activity profiles",
-      "evidence": "REAL_DATA: 25 cell types \u00d710 selected 200-bp designs; individual values and objective-specific means."
+      "label": "a",
+      "title": "A design's largest off-target reaches 3.3x its own mean background",
+      "evidence": "REAL_DATA: 25 cell types x 10 selected 200-bp designs, every value drawn. A summary band below the rows holds one tick per design at its own mean background. S1 and L1, rank 1 under each objective, are traced from that mean to their largest off-target; the arrow carries the ratio and names its denominator (2.1x mean, 3.3x mean). Round 4: each vertical is named where it ends, inside the band. The solid mean line is labelled above its lane ('S1 mean', 'L1 mean') and the dotted largest-off-target leader below its lane with the cell type it descends from, so the chain is followable without leaving the band. The dotted pattern went to a round 1.0 pt dot at full saturation against the 0.6 pt continuous mean line."
     },
     {
-      "label": "B",
-      "title": "Off-target activity relative to MHB",
-      "evidence": "REAL_DATA: exact activity/target for all 250 predictions, with off-target exceedance markers."
+      "label": "b",
+      "title": "3 simple-gap designs put an off-target above their own target; no log-gap design does",
+      "evidence": "REAL_DATA: the same 250 predictions divided by each design's own target, no pseudocount. Three of 240 off-target predictions exceed their target, all simple-gap; each is ringed and labelled with the design that made it (S2 neural tube, S4 and S5 telencephalon). The band below holds each design's largest off-target over its own target. Row guides bridge the gutter to panel a, which carries the row labels. Round 4: the two rows that hold the crossings, telencephalon and neural tube, carry a 10 per cent tint running unbroken from the row's name in panel a across both panels; the tinted rows are derived from the crossings and the build refuses to tint more than five of 24."
     },
     {
-      "label": "C",
-      "title": "Selected-design summary",
-      "evidence": "REAL_DATA: median gap 2.52 vs 1.22; median leakage 6 vs3/24; any off-target above target in 3/5 vs0/5."
+      "label": "detail",
+      "title": "Panel b detail: 3 of 240 off-targets above target",
+      "evidence": "REAL_DATA: the same three off-target predictions, drawn as excess over that design's own target in per cent (0.5, 1.1, 6.9) at about 8x panel b's x scale. Each row names its cell type, its design and the exact ratio (1.005x, 1.011x, 1.069x). Added in round 3: in panel b alone, two of the three crossings sit a fraction of a millimetre past the 1.0 rule at 170 mm and the three-design claim was readable only from text. Round 4: the heading names its parent panel and moved into its own row 1.5 mm above the three rows, because the round-3 reviewer read the block as an independent fourth panel."
+    },
+    {
+      "label": "c",
+      "title": "Simple-gap designs win on simple gap, log-gap designs on log gap",
+      "evidence": "REAL_DATA: all ten designs scored on both objectives. Median simple gap 2.52 vs 1.22; median log gap at eps 0.1 0.76 vs 1.16. L4, the endogenous-seeded design, is an open diamond. L1-L4 fall within one marker width of each other; the build measures that in inches of the rendered axes and prints the ids, so a reader is told which marks are hidden rather than left to miscount. Round 4: the selection caveat moved from the margin column to the one line under this panel's axis label, because it qualifies this comparison and nothing else."
     }
   ],
-  "regenerate": "python build.py"
+  "regenerate": "/home/yang-joon.kim/.conda/envs/litemind_env/bin/python build.py"
 }

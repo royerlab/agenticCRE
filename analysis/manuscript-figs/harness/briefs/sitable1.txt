@@ -1,0 +1,110 @@
+SI Table 1 of the AgenticCRE manuscript: the agent's tool registry, as a figure.
+
+THE SENTENCE THIS PANEL MUST MAKE A READER BELIEVE:
+  "At one named commit, six in-process MCP server factories register 62 uniquely named
+   tools. Four of them read a `model` argument and call the oracle it names, and four
+   Decima-specific tools are deprecated aliases of those four."
+
+This replaces a hand-typed LaTeX table in sections/supplementary.tex. That table said
+thirty-nine tools across four servers, listed three coda_* tools that no longer exist, and
+marked two rows [placeholder]. Everything here is re-derived from source instead.
+
+FORM. A two-column reference table, 170 x 197.5 mm. Six blocks, one per server factory,
+each a header carrying the server name and its tool count, a hairline rule, clear air, and
+then one row per tool: the tool name on the left in the heavier cut, a sentence of that
+tool's own description on the right, running to a second INDENTED line where it does not
+fit. Blocks are assigned to the two columns so the columns come out closest in height;
+within a column they run largest-first. A block is never split across a column, so the
+shorter column ends about 17 mm above the taller one. That white is the cost of not
+breaking a server across a column break, not slack.
+
+HOW A TWO-LINE ENTRY IS HELD TOGETHER. Three cues, and the first two are new in round 2.
+The second line is indented 0.070 in under the first, which costs no height. The step
+between two tools is 0.110 in and the step inside one is 0.081 in, a difference of 1.9 pt
+rather than the 0.7 pt of round 1. The name column still anchors the left edge. The build
+asserts the two steps differ by at least a third and that the indent is non-zero.
+
+ONE ACCENT, AND IT MEANS ONE THING. Blue marks a dispatcher: a tool whose input schema
+declares a `model` property and which calls the oracle that argument names. There are
+four, and nothing else on the page is blue. They are named directly, in blue, on the first
+subtitle line, which is also the line that says what makes them blue. There is no legend
+box. Everything else is the house greys and near-black.
+
+TONE. Round 1 set the 62 function texts in a light grey at 6 pt beside near-black names.
+Both fields now print at full strength and the name carries the heavier cut instead. Tone
+was encoding "this is the name", which the column edge already encodes; the free channel
+went to legibility. Muted grey is now reserved for labels: "Pinned to", "commit", the
+per-server "N tools", and the two note labels.
+
+WHAT IS DERIVED AT BUILD TIME, AND THEREFORE WHAT A WRONG NUMBER WOULD MEAN:
+  - every tool name, and the per-server counts, by AST over the frozen server modules
+  - the registry total, 62, and the head total, 64
+  - the four deprecation arrows, read out of each handler's own DeprecationWarning text
+  - that each of the four dispatchers declares a `model` property in its input schema,
+    and that all four offer the same set of model values
+  - "Decima-specific" and the spellings "gReLU" and "mammalian", read off the tool name
+    prefixes and then off the cased spelling the descriptions themselves use
+  - the risk-tier coverage figure, 48 of 62
+  - the name column's width, measured from the longest tool name in the cut it prints in
+  - the figure's height, summed from its parts
+Nothing in the figure is transcribed. If a number here is wrong, the source is wrong.
+
+THE PIN, AND WHAT CHECKS IT. The tag, the commit and the commit date are on the figure.
+Every frozen input is re-hashed to git's own blob id on each build. Separately, when the
+working clone is on the machine, the build resolves the tag to a commit, reads that
+commit's date, and asks git for the blob id of all 14 recorded paths; the line under the
+subtitle says which of the two states the build ran in ("tag, commit and 14 blobs verified
+in the repository" against "repository absent at build: blob ids checked against
+data/PIN.json only"). A self-test proves the second branch can fire. If the pin line is
+not legible, that is a defect.
+
+THINGS TO JUDGE HARDEST
+  1. Does a two-line row read as ONE tool? Round 1 was told it did not: in discovery,
+     atlas_info through atac_check_availability ran together as a paragraph. Say plainly
+     whether the indent and the wider row step fixed it, and whether any block still runs
+     together.
+  2. Is the function text as readable as the tool name beside it? Round 1 was told it was
+     "substantially harder to read". Both now print at the same strength.
+  3. Can you tell the four blue dispatchers apart from each other by their function text?
+     optimize_sequence now carries "Dispatches to Decima for zebrafish or to gReLU for
+     human/mouse" rather than its opening sentence, which was a shorter copy of what three
+     ISM optimizers in the same block say.
+  4. Is the type floor held? Everything a reader must read is 6 pt; the title is 8 pt.
+     Nothing is 5 pt.
+  5. Area against information. Name any region that is paying rent: the white at the foot
+     of the right column, a rule that separates nothing, a word repeated six times that
+     carries nothing.
+  6. The two notes at the foot. They are 6 lines, 7.2% of the panel height, down from 8
+     lines and three notes in round 1. Their labels are now quieter than their bodies. Are
+     they too loud for what they say, or not loud enough?
+
+HONESTY CONSTRAINTS, AND WHERE THEY LAND HERE
+  - This figure has NO log-gap, so there is no epsilon to state. Do not ask for one.
+  - It has NO reporter scaffold and NO absolute activity, so there is nothing to compare
+    across constructs. Do not ask for a scaffold name.
+  - It DOES have a provenance pin, and the pin is the thing an epsilon would be elsewhere.
+  - A quoted count must say what it counts. The build asserts that no description quotes a
+    bare number of timepoints without naming an atlas, because Zebrahub (304 cell-type
+    heads, 10 timepoints to 10 dpf) and DanioCell (10 stage bins to 120 hpf = 5 dpf) both
+    have ten. It also asserts that "304" never appears without "zebrafish". No drawn row
+    quotes either.
+  - The subtitle deliberately does NOT say how many oracles the dispatchers can call. The
+    `model` enum offers five values and two of them, decima and daniodecima, name one
+    oracle, so "one of five" would be a number the figure cannot stand behind.
+
+TWO NUMBERS THAT DISAGREE, AND BOTH ARE CORRECT. DO NOT FLAG EITHER AS AN ERROR.
+62 is the pin. 64 is the branch head commit the delta is frozen from, which adds
+write_session_report and read_session_report; the synthesis factory IMPORTS those two from
+mcp/session_reports.py rather than defining them, which is exactly why an earlier builder
+could not see them. Both counts are derived from frozen source and both are printed. Which
+pin the manuscript cites is the author's decision and not a defect in the panel.
+
+WHAT IS KNOWN TO BE IMPERFECT, SO DO NOT SPEND THE REVIEW ON IT
+  - Some function text is cut with an ellipsis. The full text is in
+    data/tool_registry.csv and the figure says so.
+  - The risk tier is not drawn, because only 48 of 62 tools set one and the rest take a
+    silent MEDIUM default. Drawing a tier that is half default would be a fabricated
+    column.
+  - The AUTHOR CHECK note is addressed to the author and will be removed for submission
+    (DRAFT_NOTES = False) once the manuscript's registry size and pin are settled. It is
+    on the figure on purpose: the manuscript currently contradicts it three ways.

@@ -1,20 +1,117 @@
 {
-  "pooled": [
-    {
-      "model": "zebrahub",
-      "n": 140,
+  "pooled": {
+    "zebrahub": {
       "rho": 0.02184076447049048,
-      "p": 0.7978449913273697
-    },
-    {
-      "model": "daniocell",
+      "p": 0.7978449913273697,
       "n": 140,
+      "lo": -0.1446059691860266,
+      "hi": 0.18708548855378812,
+      "within_rho": -0.09731471535982814,
+      "within_p": 0.2526911589592842,
+      "within_lo": -0.26356005331896587,
+      "within_hi": 0.07454450430465674,
+      "within_n": 140,
+      "within_n_eff": 133,
+      "within_n_groups": 7,
+      "within_mean_of_tissues": -0.09731471535982815
+    },
+    "daniocell": {
       "rho": 0.42517329601364506,
-      "p": 1.6386390412191913e-07
+      "p": 1.6386390412191913e-07,
+      "n": 140,
+      "lo": 0.2721043845557852,
+      "hi": 0.5572564025095209,
+      "within_rho": 0.07862513426423201,
+      "within_p": 0.35580139414389156,
+      "within_lo": -0.09310746259447035,
+      "within_hi": 0.2458146929362996,
+      "within_n": 140,
+      "within_n_eff": 133,
+      "within_n_groups": 7,
+      "within_mean_of_tissues": 0.078625134264232
     }
+  },
+  "epsilon": 0.01,
+  "epsilon_alternative": 0.1,
+  "background_tasks": {
+    "daniocell/14-21": 73,
+    "zebrahub/16hpf": 24,
+    "zebrahub/19hpf": 26
+  },
+  "checkpoint_heads": {
+    "daniocell": 1047,
+    "zebrahub": 304
+  },
+  "coverage": {
+    "zebrahub": {
+      "heads": 304,
+      "n_stages": 10,
+      "first": "10hpf",
+      "last": "10dpf",
+      "first_h": 10.0,
+      "last_h": 240.0
+    },
+    "daniocell": {
+      "heads": 1047,
+      "n_stages": 14,
+      "first": "3-4",
+      "last": "120",
+      "first_h": 3.0,
+      "last_h": 120.0
+    }
+  },
+  "sensitivity": {
+    "zebrahub": {
+      "eps": {
+        "eps": 0.01,
+        "rho": 0.02184076447049048,
+        "lo": -0.9099186164432451,
+        "hi": 0.9982005478266296
+      },
+      "alt": {
+        "eps": 0.1,
+        "rho": 0.012228029126850497,
+        "lo": -0.5830304253229389,
+        "hi": 0.8860381108421927
+      }
+    },
+    "daniocell": {
+      "eps": {
+        "eps": 0.01,
+        "rho": 0.42517329601364506,
+        "lo": -1.861701196132255,
+        "hi": 2.1504390526535477
+      },
+      "alt": {
+        "eps": 0.1,
+        "rho": 0.45305372723098125,
+        "lo": -0.6498638594271746,
+        "hi": 1.8890245128563055
+      }
+    }
+  },
+  "row_order": [
+    "hatching_gland",
+    "hemangioblasts",
+    "optic_cup",
+    "epidermis",
+    "hindbrain",
+    "neural_crest",
+    "midbrain_hindbrain_boundary"
   ],
   "within_tissue_tests": 14,
+  "n_per_tissue": 20,
   "nominal_p_lt_005": 1,
   "bh_q_lt_005": 0,
-  "method": "scipy.stats.spearmanr, two-sided asymptotic p-values; BH across 14 within-tissue tests"
+  "min_q": 0.44242327772762724,
+  "scaffold": {
+    "insertion_site": "pIGLET14a",
+    "cargo": "EBFP",
+    "cargo_bp": 717,
+    "minimal_promoter_bp": 0,
+    "run_date": "2026-04-30",
+    "realistic_scaffold_added": "2026-07-03",
+    "evidence": "data/asrun_decima_tools.py.txt, data/asrun_03_validate_seeds_decima.py.txt"
+  },
+  "method": "scipy.stats.spearmanr, two-sided asymptotic p; BH across 14 within-tissue tests; Fisher-z (Bonett-Wright SE) intervals throughout, at n = 20 for a tissue row, n = 140 for the pooled row and n = 140 - 7 = 133 for the ranked-within-tissue row"
 }

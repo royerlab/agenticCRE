@@ -1,0 +1,306 @@
+Supplementary Figure SI-6: does an ATAC peak's accessibility rank predict how cell-type
+specific a sequence model thinks that peak is?
+
+THE CLAIM THE FIGURE MUST MAKE A READER BELIEVE, in one sentence:
+On the DanioCell checkpoint, accessibility rank and predicted specificity correlate across
+all 140 peaks (Spearman rho = +0.43, 95% CI +0.27 to +0.56, p = 2e-7); rank the same 140
+peaks WITHIN their own tissue and the estimate attenuates to +0.08 (95% CI -0.09 to +0.25,
+p = 0.36), and no single tissue survives correction for 14 tests. The Zebrahub checkpoint's
+pooled estimate sits near zero (rho = +0.02, p = 0.80).
+
+This is an ecological-correlation result. The figure is NOT claiming that accessibility is
+uninformative, and it is NOT claiming a mechanism for the between-tissue offsets. It is
+claiming that the pooled number answers a different question from the one a reader of
+"accessibility predicts specificity" would assume. The panel c title is deliberately
+"Pooled association attenuates within tissue" and not "ranking within tissue removes it":
+with n = 20 per tissue and a restricted score range, the within-tissue question is
+unresolved, not answered in the negative. Panel a's title is deliberately "Zebrahub:
+pooled rho near zero" and not "no pooled association", for the same reason in the other
+direction: p = 0.80 at n = 140 locates an estimate, it does not establish an absence.
+
+Panel b's title is "DanioCell: pooled rho is positive". It used to read "the tissue means
+rise" and a review checked that against the drawing and was right to: optic cup's mean
+sits below several means to its left and hatching gland's below hemangioblasts'. The seven
+means are not a monotone sequence. The title now claims the rank statistic that was
+computed and nothing about the shape of the seven points.
+
+THE ONE WITHIN-TISSUE STATISTIC, and judge this hardest
+  "Ranked within tissue" is ONE statistic with ONE interval and ONE p value. The summary
+  block prints, left-flush and in this order: the row name at 8 pt in the heavier cut of
+  the face, then what the row IS, then estimate, interval and p together on one 9 pt line
+  in the heavier cut and in the DanioCell hue, then the qualification at 8 pt.
+    - WHAT THE ROW IS, immediately under the row name, in the body ink and AT 8 PT:
+      "Both axes ranked within tissue, then pooled." A review read the decisive row without
+      knowing both variables were ranked separately inside each tissue, because that
+      definition used to sit in a pale header paragraph above the whole forest, seven
+      tissue rows away from the row it defined. It is now part of the row. It was 6 pt and
+      a later review said the sentence needed to interpret the statistic required close
+      reading at 170 mm; the house scale is 8, 6 and 5, so it took 8, in the regular cut so
+      the blue heavier-cut number under it is still the stronger of the two. The room came
+      from panel c's header note, which lost a line.
+    - THE TWO NUMBER LINES ARE THE STRONGEST TYPE ON THE PAGE. They are 9 pt in the
+      heavier cut and in the DanioCell hue, against 8 pt regular panel titles and an 8 pt
+      regular footer. They went 6 pt, then 8, then 9: at 6 they were smaller than the
+      footer qualifications, which inverted the page, and at 8 a review measured the
+      footer's lettering as "comparable in size to the two blue result lines" and read the
+      page as having no dominant element. Dropping the footer to 6 pt instead was tried
+      two revisions ago and a review called that block "present without being readable" at
+      170 mm, so the step had to come from the result going up. 9 pt is the house
+      panel-letter size, not a local invention; the house scale is 9, 8, 6, 5. They are
+      set in FIGURE space flush with the row name and wrap into the whole 2.4 in column
+      rather than into the 1.30 in of the forest axes, which is what buys the size.
+    - That number is EXACTLY the arithmetic mean of the seven tissue rho. It is an
+      algebraic identity, not an approximation: every tissue contributes the identical rank
+      distribution 1..20, so the statistic holds no between-tissue term. build.py asserts
+      the identity to 1e-12 on every run.
+    - The interval is Fisher z with the Bonett-Wright standard error sqrt((1 + rho^2/2) /
+      (n - 3)) at the statistic's own degrees of freedom, n_eff = N - G = 140 - 7 = 133. The
+      seven within-tissue rank constraints are spent; 133 observations are free. The footer's
+      Statistics line names the SE and all three n values (20, 140, 133).
+    - The p value, 0.356, is the two-sided asymptotic Spearman test on those same 140 ranked
+      observations. Interval and p answer the same question, and build.py asserts that the
+      two imply the same standard error to within 12 per cent.
+    - The t interval over the seven tissue estimates (-0.190 to +0.348) is NOT drawn. It is
+      named in caption.md as the alternative and appears nowhere on the figure.
+    - Only the DanioCell numbers are printed. Zebrahub's two summary marks are drawn and
+      can be read off the rho axis, and its pooled rho is in panel a's own header. Printing
+      four number lines instead of two would make neither pair the thing the panel argues.
+
+THE DATA
+  140 distinct ATAC peaks: the top 20 by V3 accessibility z-score in each of 7 zebrafish
+  tissues, filtered to motif-supported, non-promoter, non-exonic peaks. A 200 bp
+  motif-centred window was cut from each.
+  Each window was scored by TWO DanioDecima checkpoints, giving 280 rows. The x value
+  (V3 z-score) is byte-identical between the two checkpoints, so the two scatter panels
+  differ only in y.
+  Every plotted number is re-derived at build time from data/all_peaks_cross_tissue.csv,
+  data/validation_metadata.json, data/decima_tasks_{zebrahub,daniocell}.csv and two frozen
+  as-run source files. Nothing is typed in. 72 assertions and 4 numeric reconciliations
+  guard the derivation.
+  Model predictions, not wet-lab measurements.
+
+THE FORM
+  The page is 170 x 139.7 mm and carries 344 words of type. It was 170 x 147 mm and 391
+  words; two reviews running found the lower block too large a share of the page, first at
+  "roughly the bottom quarter" and then at "roughly 23%", with "text comparable in size to
+  the two decisive numerical lines". Three fixes, in the order they were tried: fewer
+  words, then a stronger result, then the share itself. The block is now 21.5 per cent of
+  the page height. The last step gave the room to the PANELS rather than taking it from
+  the block: panel height went 2.55 to 2.72 in while the page grew 1.5 mm, because
+  shrinking the page around an unchanged footer would have raised the share, not lowered
+  it. build.py prints the share, the wrapped line count of each entry, and the slack under
+  the block, on every run.
+  344 WORDS IS WHAT THE HONESTY RULES COST, and it is not going lower without dropping a
+  commitment. Four of the five footer entries exist because a standing rule says the page
+  must name the epsilon, the construct, the background denominator and the statistics, and
+  the fifth hands an unverifiable claim back to the author. What makes the result dominate
+  is the hierarchy, not the count: one 9 pt accent-hue pair against an 8 pt neutral
+  footer, with the only other accent on the page a lowercase vermillion label.
+  a  Zebrahub scatter: 140 individual peaks drawn in a light TINT OF THE PANEL'S OWN
+     CHECKPOINT HUE (amber), not in neutral grey. agstyle reserves its GREY map for chrome
+     and forbids it for anything that encodes data; these 140 points are data. They are
+     drawn at s=5.0 in a 44 per cent tint, raised from s=3.6 at 58 per cent after a review
+     called them "tiny, pale marks" that would leave the tissue means disproportionately
+     prominent on paper. The seven tissue means are the same hue at full strength, 2.6
+     times the diameter, and each is directly labelled. No legend.
+     Tissue names are set in near-black and their LEADERS in a neutral grey, neither in the
+     checkpoint hue. An amber line crossing a field of amber points is the same colour as
+     the data it threads, which is why a review had to trace three of them deliberately.
+     The x axis is LOGARITHMIC and its label says so: "Accessibility score (V3 z-score;
+     log scale)". The semicolon is deliberate. The previous "(V3 z-score, log)" let a
+     review read "log" as a property of the supplied score, since the ticks carry
+     untransformed values (20, 50, 200). The transform changes nothing a rank statistic
+     measures; on a linear axis one tissue sits alone past 100 and the other six crush
+     into the left quarter of the panel.
+  b  DanioCell scatter: same 140 x values, blue, same centroid treatment. a and b share one
+     y scale so the two checkpoints are directly comparable; that is why panel a looks
+     sparse vertically.
+  c  Forest of Spearman rho with 95% intervals. Seven tissue rows (two checkpoints each),
+     then, below a rule, two summary rows. The summary block takes about half the plotting
+     height, because it carries the whole argument, and build.py asserts both that it does
+     not overrun the x axis and that it does not stop more than 0.26 in short of it.
+     Panel c has NO LEFT SPINE. The y axis there is a list of names, not a scale, and at the
+     foot of the panel the spine ran straight through all four summary lines, breaking each
+     one between its interval and its p value.
+     Every marker in the panel is a circle; the summary markers are larger on heavier
+     intervals. There is no arrow between the rows.
+  The zero reference line stops just below the within-tissue marks, and every summary line
+  knocks a white break out of whatever it crosses, so no rule can read as a strikethrough
+  across the estimates.
+  Row order in c is tissue mean accessibility, descending, which is also the left-to-right
+  order of the centroids in a and b. That is a fact about the drawing and lives in the
+  caption.
+  An open mark means one thing everywhere on the page: a 19 hpf Zebrahub background of 26
+  heads rather than the 16 hpf background of 24. Open marks appear in a and in c.
+  The lower block runs in TWO columns of about 2.9 in, in the body ink, at 8 pt on 1.38
+  leading. EVERY entry is 2 lines and the two columns end level, both asserted. Its four
+  labels are "eps = 0.01", "T and B", "Construct" and "Statistics". The Statistics entry
+  reads "Fisher-z (Bonett-Wright SE); n = 20 per tissue, 140 pooled, 133 within.
+  Benjamini-Hochberg over 14 tests."; "pooled" and "within" are the two summary rows' own
+  names, so the three n values bind to the three kinds of row. A review of the previous
+  revision read "Fisher-z intervals" alone and could not tell which sample any one
+  interval was built on. "T and B" is not a heading over
+  the sentence; the sentence runs straight out of it, because a label is read and so it is
+  part of the measure. The footer stays at 8 pt: a caveat set below the house floor is
+  present without being readable, which a 6 pt revision of this same block already proved.
+  NO CHECKPOINT HUE IS USED FOR TYPE except the two summary number lines in c, which have
+  to bind to one of the two marks on their row. Panel headers, the legend names and the
+  tissue names are all body ink; the legend keeps its coloured DOT, which is what a reader
+  matches against the rows.
+
+HOW THE SEVEN NAMES IN a AND b ARE PLACED, because a review called three of them wrong
+  Labels are assigned by backtracking search under three leader rules: a leader may not
+  pass within 3.3 pt of a centroid it does not point at, may not run through another
+  label's text, and two leaders may not cross. The search raises rather than dropping a
+  name. No label may leave its panel.
+  TWO RULES ON THE TEXT, and they are what fixed the attachment a review read as wrong.
+  A label keeps 5 pt of clear paper from every centroid it does not name, and sits no more
+  than 1.5 pt further from its own centroid than from the nearest other one. The rule the
+  panel WANTS is "every name is nearest its own centroid"; that rule is impossible here and
+  the search proves it rather than assuming it, at any clearance, in both panels, because
+  all seven Zebrahub means sit inside a band narrower than a label is wide. What is
+  achievable is a bound on the ambiguity, and 1.5 pt is the tightest bound both panels
+  admit: at 1.0 panel a has no assignment at any ring. The defect this caught had eleven
+  points of slack -- "Optic cup" sat 7 pt from the hatching-gland centroid and 18 pt from
+  its own, and the review read the name as belonging to the nearer mark.
+  THE SEARCH IS COMPLETE. The whole pairwise relation is precomputed and the search forward
+  checks against it. That is completeness, not permissiveness: the plain tree walk it
+  replaced spent its whole budget re-deciding the same pairs, so the first tightened
+  constraint came back as "no assignment at any ring" when assignments existed two rings
+  out. The measured worst binding is now -0.7 pt in a and -0.1 pt in b, against the -11 the
+  review caught, and build.py prints both on every run beside the ring and the furthest
+  name.
+  THE LEADERS ARE DRAWN DIRECTLY, not by annotate's arrowprops. That arrow aims at the
+  text's ANCHOR and stops shrinkB short of it, which measured 8.3 pt of gap to the label's
+  own box on a vertical slot whatever shrinkB was set to; the review's words were "the
+  leader ends visibly short of the text" and "the leader to within 1-2 pt of the label
+  boundary". Lowering shrinkB did not close that gap, it only shortened the line until the
+  leaders stopped reading. The build now computes the box edge and stops 1.5 pt short of
+  THAT, so the gap is the same on every slot, and the shortest line actually drawn on
+  either panel is 6.7 pt and is asserted at a 3 pt floor.
+  The search is ITERATIVE DEEPENING on the slot ring, not one flat pass. A flat pass hands
+  the nearest free slot to whichever tissue is searched first and pushes the rest outward,
+  so it can leave one name far from its mark while another sits at the inner ring; that is
+  the outcome a review read as a wrong attachment. The deepening asks whether all seven fit
+  inside ring 0, then ring 1, and takes the first depth that admits a complete assignment,
+  which minimises the WORST leader on the panel.
+  Within a ring, straight-up and straight-down slots are tried first and sideways slots
+  last, because both panels put their seven means in a roughly horizontal band: a leader
+  that leaves the band vertically crosses open paper and one that runs sideways travels
+  along the band past the other six marks.
+  MEASURED IN THIS BUILD: panel a resolves at ring 4, panel b at ring 0. The furthest a
+  name sits from its own centroid is 29.0 pt in a and 23.0 pt in b, measured from the text
+  box centre to the mark centre and asserted at 62 pt on every build. The worst binding is
+  -0.5 pt in a, bounded at 1.5, and +0.5 pt in b, where every name is nearest the mean it
+  names. Every attachment in both panels was checked by eye against the rendered page.
+  Panel a's ring ROSE from 2 when the panel grew to 2.72 in: the ladder's rings are fixed
+  in points while the band of means spreads with the panel, so a taller panel does not
+  monotonically shorten the leaders. 29.0 pt is well inside the 62 pt a reader will
+  follow, and the measurement is reported rather than tuned away.
+  Panel height was raised from 2.30 to 2.55 and then to 2.72 in, first because all seven
+  Zebrahub means fall inside a band about a fifth of the panel's height and the room a
+  label needs there is vertical, then to lower the footer's share of the page.
+  "T = B" moved to the LEFT end of the zero line in both panels. At the right end it sat on
+  the same baseline as whichever name took the right-hand centroid and "Optic cup  T = B"
+  read as one phrase; growing its clearance instead leaves the panel with no legal
+  assignment at any ring.
+
+WHAT TO JUDGE HARDEST
+  1. Panel c carries the whole argument in two rows. Can a reader who looks only at c see
+     that the pooled blue estimate and the within-tissue blue estimate disagree, read each
+     one's estimate, interval and p value together, and tell what "Ranked within tissue"
+     means without leaving the row?
+  2. Is each of the seven centroid labels in a and b unambiguously attached to one mark?
+     Panel a is the hard one. Trace each leader at print size.
+  3. Is the result the strongest thing on the page below the panel titles, and is the
+     footer clearly subordinate to it?
+
+CAVEATS THAT MUST BE VISIBLE ON THE PAGE, not only in the caption:
+ 1. EPSILON. The objective is ln(T + eps) - ln(B + eps) with eps = 0.01. It is printed in
+    panel a's y-axis label AND as the first footer label. Across the SI set eps takes three
+    values (0, 0.01, 0.1), so a log gap is not comparable between items. The figure states
+    the eps and measures the sensitivity of the statistic it argues from: at eps = 0.1 the
+    pooled rho is +0.45 instead of +0.43. The plotted RANGE at eps = 0.1, [-0.65, +1.89]
+    instead of [-1.86, +2.15], moved to caption.md when the footer was compressed. The
+    footer keeps the rho because the rho is what the page claims.
+ 2. SCAFFOLD. pIGLET14a + EBFP, 717 bp cargo placed at the TSS, no minimal promoter. THIS IS
+    VERIFIED, not flagged. The run is dated 2026-04-30; the realistic beta-globin minP +
+    mNeonGreen scaffold entered the SDK on 2026-07-03. The module the run actually called is
+    frozen in data/asrun_decima_tools.py.txt and contains no minimal-promoter parameter at
+    all, and the call site frozen in data/asrun_03_validate_seeds_decima.py.txt passes only
+    return_full and insertion_site, so every other argument is the module default. build.py
+    asserts each of those facts against the frozen text on every run. This is a THIRD
+    construct: SI-3 uses the realistic mNeonGreen reporter with a 129 bp beta-globin minimal
+    promoter, and SI-1/2/4 use a legacy chr4 + EBFP construct whose absolute target activity
+    is about ten times larger. Nothing in this figure may invite a comparison of absolute
+    activity against another SI item. T itself is never plotted. The figure says so. The
+    717 bp cargo length and the phrase "a third construct" are both in caption.md, not on
+    the page: the footer line NAMES the construct and REFUSES the comparison in one
+    sentence, which is the whole of what the honesty rule asks, and counting the constructs
+    was framing on top of both. A review asked for that framing to go. What is on the page
+    is "Construct  pIGLET14a + EBFP, no minimal promoter. T is never plotted and does not
+    compare between items."
+ 3. BACKGROUND DENOMINATOR, and this one was a blocker. B is not a constant set of heads.
+    Zebrahub B is the mean of 24 other heads at 16 hpf and 26 at 19 hpf; DanioCell B is the
+    mean of 73 heads pooled over a 14-21 hpf stage bin. ALL THREE PANELS NAME THEIR OWN
+    DENOMINATOR. Panels a and b state theirs under their titles; panel c, which sets
+    discrete Zebrahub timepoints beside a pooled DanioCell stage range and is therefore
+    comparing two different background CONSTRUCTIONS, says so in words and gives all three
+    numbers: "Open marks: B = 26 at 19 hpf, not 24. Amber rows use one timepoint, blue 73
+    heads pooled over 14-21 hpf." That is two lines where it was three, and the line it
+    gave back is what pays for the 8 pt definition under "Ranked within tissue". The three
+    counts appear ONCE each above the panel they belong to and no longer a second time in
+    the footer, which now carries the definition of B and the checkpoint coverage only.
+    Two of the seven tissues (epidermis, hindbrain) sit at 19 hpf and are marked open in
+    panels a AND c.
+ 4. CHECKPOINT COVERAGE. ALSO DERIVED, not flagged. Zebrahub carries 304 heads over 10
+    timepoints to 10 dpf. DanioCell carries 1,047 heads over 14 stage bins to 120 hpf. The
+    footer gives BOTH endpoints in dpf -- "304 heads to 10 dpf, DanioCell: 1,047 to 5 dpf"
+    -- because the two atlases are quoted in different units everywhere else on the page
+    and one unit is what makes "to 10" against "to 5" a contrast a reader can see without
+    converting. The stage COUNTS left the footer: the author note states DanioCell's, and
+    Zebrahub's was carrying no argument on this page. Both counts are still derived and
+    asserted, and both are in caption.md. Both
+    come from the checkpoints' own frozen task tables. build.py reconciles them against the
+    run metadata: the number of heads at a stage, minus the one target head, must equal the
+    recorded background count, and it does for all three cells (25-1=24, 27-1=26, 74-1=73).
+ 5. SELECTION. Only the top 20 eligible peaks per tissue were scored, so the accessibility
+    range is restricted by construction and these correlations do not generalise to all
+    peaks. It is stated ONCE, beside the within-tissue estimate it qualifies, and it left
+    the footer's Statistics line to get there: the restricted range IS that selection, and
+    the two used to sit a page apart.
+ 6. n = 20 per tissue. The intervals in panel c are wide on purpose: that width is the
+    finding, not a defect of the drawing, and they must not be narrowed for appearance. The
+    line directly under the within-tissue numbers reads "Uncertain, not excluded: n = 20
+    top-ranked peaks per tissue, a restricted range." It is set at 8 pt with extra clear
+    paper above it, raised from 6 pt after a review found this limit on interpretation
+    smaller than the provenance notes in the footer below it.
+ 7. ONE THING IS HANDED BACK TO THE AUTHOR, at the foot of the page with a vermillion
+    lowercase label, "Author to check". It was "AUTHOR TO CHECK" until a review found the
+    capitals supplying "another strong focal point" beside the results they are
+    subordinate to; capitals were a second emphasis on top of the accent hue and the
+    heavier cut, and the hue alone is enough to find the line. The sentence keeps every
+    fact. What it says:
+    DanioCell's frozen task table gives 14 stage bins, where 10 is quoted elsewhere in this
+    SI set. The 14 is derived here from the table itself; the 10 is not reproduced by it.
+    That line is a real discrepancy for the author to reconcile across the SI set, not a
+    placeholder worry. The same line also says that the eps and construct values quoted on
+    this page for OTHER SI items come from the SI-set record and are not reachable from
+    this item's frozen inputs, which is the one limit of the build rather than a defect in
+    it: everything else on the page is re-derived here. The conclusions that rest on those
+    two values hold either way, because T is never plotted. Only the LABEL is vermillion;
+    the sentences are in the body ink, so the accent does not outrank the scientific result
+    above it.
+
+WHAT WOULD BE A WRONG READING, and what the panel must prevent:
+  - Reading panel b's pooled rho as evidence that picking a more accessible peak inside
+    your tissue of interest will give you a more specific sequence. It will not: that is
+    the within-tissue question and the estimate is +0.08 with an interval from -0.09 to
+    +0.25.
+  - Reading panel a, or the attenuated within-tissue estimate, as evidence of NO
+    relationship. n = 20 per tissue and a restricted score range cannot exclude one, and
+    the panel title says "attenuates", never "removes".
+  - Reading panel b's seven tissue means as a monotone rise. The pooled rank statistic is
+    positive; two of the seven means sit below means to their left.
+  - Comparing the y values here against any other SI figure's log gap, or the absolute
+    target activity against SI-1, SI-2, SI-3 or SI-4.

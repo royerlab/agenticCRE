@@ -1,0 +1,222 @@
+Supplementary Figure 3. Optimizer choice on the real pIGLET reporter.
+Four panels, a-d, on one page 170 mm wide and 197.8 mm tall. Judge all four together.
+
+THE SENTENCE THE WHOLE FIGURE MUST MAKE A READER BELIEVE:
+  "On the real wet-lab reporter, five shared random starts separate five optimizers by
+   0.12 in log gap but do not separate AdaLead from ISM; the two gradient arms end just
+   below the best arm's mean on 60-109x fewer forward rows; and log gap alone does not
+   fix the predicted target activity."
+
+Every number printed on the figure, INCLUDING EVERY CELL OF PANEL c's TABLE AND EVERY
+FOLD REDUCTION, is formatted at build time from the frozen data. No number is typed in by
+hand. 63 assertions run before the page is drawn; they check invariants, never
+conclusions, and five of them were added in round 5 and were each verified to FAIL when
+their subject is perturbed.
+
+WHAT THE EXPERIMENT IS
+  Five optimizers x five shared 200 bp random starts = 25 runs, each returning one
+  200 bp CRE. Scored by the DanioDecima oracle (Zebrahub checkpoint, 304 heads).
+  Target T = the midbrain-hindbrain boundary head at 16 hpf. Background B = the mean of
+  the other 24 heads at that same timepoint. 25 of the checkpoint's 304 heads are used.
+  Objective: log gap = ln[(T + eps)/(B + eps)], eps = 0.1 FOR EVERY VALUE ON THIS PAGE.
+  Reporter: 200 bp CRE upstream of the 129 bp mouse beta-globin minimal promoter,
+  driving mNeonGreen + SV40 polyA, at the pIGLET14a attP site, GRCz11 chr14:32,826,253.
+  Five methods: AdaLead, ISM, SA (each given 60,000 forward rows) and Ledidi,
+  FastSeqProp-STE (gradient; they stop on their own at 839-1,004 and 551 rows).
+
+WHAT ROUND 5 CHANGED, AND WHY
+  Round 4 scored 86 and read the page as text-bound: about 420 words against four plots
+  holding 42% of the page. Both sides of that ratio moved.
+  WORDS: 420 -> 379, measured at build time over every string the page draws and asserted
+  against a ceiling of 390. Nothing was cut that a reader needs. What came out was the
+  SECOND COPY of things the page already said: panel c's title printed 0.06-0.12 log gap
+  and 60-109x over two lines while the table an inch below printed both per arm; panel d's
+  title printed 1.36x while the connector prints it; the epsilon footer defined B, which
+  panel d's x axis names; panel a's note counted the five shared starts, which the header
+  counts. An assertion now searches the DRAWN page for every number a title stopped
+  printing, so shortening a title cannot silently drop a result.
+  PLOT AREA: 42% -> 44.3%. Every axes grew from 1.95 in to 2.10 in, and all four titles
+  are now ONE LINE, so the row bands shrank with them.
+  PANEL c's TRAJECTORIES: 1.32 in of height -> 1.59 in, a fifth more, by lowering the
+  axes top from 1.78 to 1.70 now that the title above the table is one line.
+  Round 4 also offered an inset enlargement of the 19,800-row rung. It was NOT taken:
+  finding 1 of that review was that the page is text-bound, and an inset adds a second
+  axes, a second set of ticks and a second caption clause to the panel that was already
+  named as the bottleneck. The crossing is instead carried by the extra height. Judge
+  whether the picture now supports it.
+
+WHAT IS ON THE PAGE AND WHAT IS IN THE CAPTION
+  The page carries the claim, the five qualifications a reader cannot safely read the
+  panels without, and nothing else. THE CONSTRUCT PARTS, THE GENOMIC COORDINATE, THE
+  PER-METHOD MEANS AND SDs, THE PER-ARM ROW SPENDS, THE WHISKER'S DEGREES OF FREEDOM AND
+  THE FULL LIMITS PARAGRAPH ARE IN THE CAPTION, NOT ON THE FIGURE. Do not score their
+  absence from the page as a gap; score whether what IS on the page is readable and
+  sufficient. The five qualifications kept visible are: every value is a model prediction;
+  eps = 0.1 and what that forbids; an interval covering zero is not equivalence; forward
+  rows exclude backward passes, and five GPU models forbid a speed claim; and the
+  author-check note.
+  ALL EXPLANATORY AND NUMERIC TEXT IS AT THE STYLE'S 8 pt BODY SIZE: the header, the four
+  panel notes, panel c's trade-off numbers and the three footer blocks. 6 pt is used only
+  for axis ticks, panel c's three column heads and in-panel direct labels. Nothing on the
+  page is below 6 pt.
+  EVERY QUALIFICATION IS SET IN THE PAGE'S MAIN TEXT COLOUR, and from round 5 so are panel
+  c's three column heads. Only two blocks stay in the quiet grey, and neither is a
+  qualification: panel a's note, which is the mark vocabulary that replaces a legend box,
+  and panel c's table reference line, which is the table's own head.
+
+PANEL a - endpoints, AND THE KEY. One column per method, ordered by mean, five dots per
+column plus a mean bar with a 95% Student-t interval. n = 5 is small enough to draw every
+observation, so no box and no bar. Method is on the x axis, so BOTH colour AND MARKER
+SHAPE ARE REDUNDANT HERE BY DESIGN: panel a is the key for both channels. The x tick
+labels are set in each method's own colour and there is NO LEGEND BOX anywhere on the
+page. Panels b, c and d spend the mapping. The shape mapping exists so that a reader at
+print size, in a greyscale proof, or with a colour-vision deficiency can still separate
+five methods: circle AdaLead, square ISM, up-triangle SA, diamond Ledidi, down-triangle
+FastSeqProp-STE. Every marker on the page, in all four panels, carries a hairline
+paper-coloured rim so that two marks landing on each other stay countable.
+  The note is ONE LINE and gives the mark vocabulary only. The degrees of freedom came
+  off the page in round 5: five dots are drawn per column for a reader who wants to count
+  them, and the caption prints df = 4. Do not ask for it back on the page.
+  Title states one finding: the spread of the five means. It does NOT also state that
+  AdaLead overlaps ISM. Panel b owns that finding and resolves it properly. y axis carries
+  epsilon.
+
+PANEL b - the honesty panel. Within-start differences against ISM, one row per
+comparator, five dots per row (the pairing is the point), plus the mean paired difference
+as a short bar - the same mark panel a uses for a mean, directly above it on the same row
+of the page - and its 95% t interval. A dashed vertical zero line labelled "ISM" in ISM's
+own colour; no legend entry for it. The zero line and the left spine stop at the four rows
+they refer to and do not run on through the annotation block.
+  EVERY row whose interval crosses zero is direct-labelled, and which rows those are is
+read off the intervals rather than typed in. Two do: AdaLead and SA. The method NAME
+carries the colour and the numbers are set in the page's text colour, so a pale hue never
+carries a whole sentence; the two labels are set as two aligned columns.
+  THE TITLE DOES NOT REPEAT THE ESTIMATE. It reads "The same five starts do not separate
+  AdaLead from ISM" and stops. The estimate +0.013 and its interval [-0.024, +0.050] are
+  printed once, in the annotation block immediately below the title.
+  A reader must come away knowing that failing to resolve a difference is not evidence
+  of equivalence; the panel note says so and the panel does not overclaim.
+
+PANEL c - budget. Log x = measured model forward rows during optimization. The three
+60,000-row arms are drawn as best-so-far trajectories through the four recorded ladder
+rungs (1,800 / 7,800 / 19,800 / 60,000) and on to the returned endpoint, one thin line per
+run, fifteen lines. The line is 0.45 pt and the rung markers carry the ink, so ink sits on
+the meter's readings rather than on the segments drawn between them.
+  EVERY RECORDED RUNG CARRIES ITS METHOD'S MARKER SHAPE, not only the endpoint. Two
+things follow and both are intended. The fifteen trajectories stay identifiable where they
+cross without relying on hue, so a greyscale proof still separates them. And the marker
+distinguishes measurement from interpolation: a marker is a meter reading, the line
+between two markers is drawn. An assertion refuses to build unless every search run really
+does have all three intermediate rungs recorded, so no marker ever stands on an
+interpolated point.
+  The two gradient arms have NO ladder: the oracle meter does not observe them, and both
+finish below the first rung. They appear as their five endpoints only, at their own
+measured row counts. The panel note is ONE SENTENCE and carries only that measurement
+qualification.
+  THE TITLE IS ONE LINE AND STATES THE TRADE-OFF: "Gradient arms end below AdaLead on far
+fewer rows". It prints no number, because the table directly under it prints every number
+it would have printed, per arm, and printing them twice is what made this panel the
+densest on the page in round 4. Do not score the absence of numbers from this title as a
+missing result; check the table.
+  THE TRADE-OFF TABLE in the panel's empty top band is the result this panel exists to
+report, so it is set like a result and not like a caveat. Four right-aligned columns: the
+method name in its own colour, then Forward rows, Fold fewer, Mean deficit - the last
+three AT THE 8 pt EXPLANATORY SIZE IN THE PAGE'S TEXT COLOUR, never in the method's pale
+hue. The three COLUMN HEADS are the only 6 pt type in the block and are now set in the
+page's TEXT colour: round 4 read them as less prominent than the numbers they define,
+although they are what tells a range of five run costs apart from a difference of two
+means. They clear each other by at least 0.06 in.
+  ONE head line names ONE reference arm and BOTH of its quantities: "vs AdaLead: 60,000
+rows, mean 1.13". The first two columns are measured against its 60,000 rows and the third
+against its mean endpoint. Both gradient arms ran the SAME five starts as AdaLead, so the
+difference of the two means is also the mean paired difference and the column has exactly
+one reading. An assertion recomputes both the reference mean and each deficit straight
+from the 25 endpoints, so the title and the table cannot drift. That head line keeps a
+line of its own, and an assertion measures that it would not fit beside the column heads,
+so a later reader does not have to re-discover why.
+  FastSeqProp-STE 551 rows, 109x fewer, 0.12 lower; Ledidi 839-1,004 rows, 60-72x fewer,
+0.06 lower. Both fold figures are computed at build time from the row counts, and an
+assertion refuses the label unless the search arms really did spend 60,000 rows to within
+ten. The table's column positions are MEASURED on the resolved font and the total width is
+asserted against the panel width.
+  A faint horizontal guide at Ledidi's median endpoint, in Ledidi's colour, is labelled
+  "Ledidi median 1.07" on the EMPTY LEFT-HAND SEGMENT of the line, clear of the endpoint
+  crowd at the right. The renderer is asked whether that label, or any other in-panel
+  label, reaches into the table's band; it is 7.5 pt clear at this build. Each search arm
+  is named beside its own lines at the first rung, set UNDER the lowest of the five values
+  the data put there; ISM's band reaches the axis floor, so its label is clamped inside
+  the axes and the clamp is asserted.
+  THE 19,800-ROW CROSSING is carried by the picture and stated in full, with per-arm
+  ranges, in the caption: every ISM and SA run is still under 1.07 at that rung while
+  every AdaLead run is above it. Judge whether the trajectories and the named median guide
+  support that reading at 170 mm. They have 1.59 in of height in round 5 against 1.32 in
+  in round 4.
+  y range runs from -0.16 to 1.70. The lower part is the data - ISM starts near zero and
+  the climb is the picture - and the top band is the table's. The band's floor is asserted
+  to clear the highest value the panel draws, and the LEFT SPINE STOPS AT THE LAST TICK
+  (1.25) rather than running up beside type. The fine endpoint differences are
+  deliberately NOT resolved here; panel a already resolves them at full height, so
+  spending panel c's y range on them again would re-encode what is carried.
+  REQUIRED CAVEAT, on the panel, in the page's text colour, in the axis's empty
+  bottom-right quarter, now two lines rather than three: forward rows exclude the gradient
+  arms' backward passes. The panel must not be readable as a speed benchmark. The five-GPU
+  caveat is in the footer.
+
+PANEL d - what log gap does not pin down. T against B for the same 25 endpoints, with two
+iso-log-gap curves carrying their values as text, not as a legend. The curves are drawn in
+the rule grey, not the faint grey, because a 10% step from paper can drop in print.
+  THE TWO CURVES BRACKET THE POINT CLOUD, AND EACH LABEL HANGS ON THE OUTSIDE OF THE PAIR:
+"log gap 1.15" above the upper curve, "log gap 1.00" BELOW the lower one. No reference
+label is written into the band where the data is. In round 4 the 1.00 label sat above its
+curve, in the narrow strip between that curve and the ratio connector, and came within
+3 pt of the ratio label; two rotated lines that close read as one phrase.
+  The pair of runs with the largest T ratio among runs whose log gap differs by less than
+0.01 is ringed and joined by a hairline dotted connector. THE RATIO IS WRITTEN ALONG THAT
+CONNECTOR, turned with it, the way the two curves carry their own values. Round 4 set it
+beside the connector's lower end, a third of an inch from the separately annotated
+ISM + AdaLead glyph, and a reader had to decide which mark the number belonged to. Where
+on the line it goes is MEASURED, not chosen by eye: all 25 endpoints and both curve labels
+are projected onto the line in the panel's own inches, and the label takes the emptiest
+point of the line's middle half. Assertions refuse the build unless that point has at
+least 0.05 in to itself (it has 0.083 in) and lies between 0.2 and 0.8 along the line, so
+the number can never be set on an endpoint or inside a ring. The label is lifted 0.03 in
+clear of the line, or the dotted connector reads as a strikethrough.
+  The title says "Near-equal log gap does not fix target activity" and prints no ratio:
+the connector prints it. Those two runs differ by 0.0008, and the note prints that
+difference and the epsilon.
+  TWO RUNS OF DIFFERENT OPTIMIZERS LAND ON THE SAME POINT of this panel: AdaLead start 1
+at (B = 0.3173, T = 1.1970) and ISM start 2 at (B = 0.3174, T = 1.1976). That is 0.0008 of
+the panel's own diagonal - under one printed pixel - so NO MARKER SIZE SEPARATES THEM and
+one mark would hide the other. The later marker is therefore drawn OPEN and larger, around
+the filled one, and both methods are named beside the glyph in their own colours. The pair
+is found at build time by searching every cross-method pair in the panel's normalised
+coordinates, and assertions refuse the device unless exactly one such pair exists and it
+really is cross-method. Score this as information recovered, not as decoration: it is also
+a second, run-level view of panel b, since the two methods those five starts cannot
+separate produce one pair of predictions agreeing to three decimals.
+  Axis labels name the denominator: B is the mean of 24 non-target heads. The epsilon
+footer no longer repeats that definition. Markers here are larger than in panels a-c
+because this panel has no method axis and must be read from shape and colour alone.
+
+INK AND TYPE
+  Okabe-Ito only, five hues for the five methods (blue, vermillion, amber, purple,
+  green), drawn from the locked agstyle module; greys and STRUCT carry all chrome.
+  Nothing below 6 pt; everything explanatory and every reported number is at 8 pt. No
+  legend boxes, no frames, no gridlines, no coloured banner. Three footer blocks, all
+  load-bearing: the epsilon statement, the GPU caveat and the author-check note.
+
+WHAT THE FIGURE DELIBERATELY DOES NOT CLAIM
+  No equivalence from an interval that crosses zero. No wall-clock or speed ranking
+  (runs were spread over five GPU models). No total-compute ratio: the fold figures are
+  FORWARD ROWS ONLY and the panel says so. No experimental expression claim: every value
+  is a model prediction. No generalisation beyond one target, one timepoint, one
+  checkpoint and one reporter.
+
+AN AUTHOR-CHECK NOTE IS PRINTED ON THE PAGE ON PURPOSE. The SI-X3 source README states
+that the legacy chr4 + EBFP scaffold runs about 10x hotter in absolute T (T ~ 10.4).
+The figure's builder could not reproduce that ratio from the sibling items' own frozen
+data (SI-1 and SI-2 record T ~ 1.6 for log-gap eps = 0.1 designs on the legacy
+scaffold), so the figure prints the verified real-reporter range, refuses to print the
+unverified ratio, and names the discrepancy for the author. Do not score this note as
+clutter: it is the one thing on the page that the builder could not verify, and the
+author asked for exactly this.

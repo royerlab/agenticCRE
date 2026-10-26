@@ -1,16 +1,100 @@
 {
-  "n_candidates": 14,
+  "font_resolved": {
+    "font": "Avenir Light",
+    "avenir": true
+  },
+  "figure_mm": [
+    170.0,
+    134.3
+  ],
+  "on_figure_words": 262,
+  "on_figure_required_strings": [
+    "Zebrahub",
+    "\u03b5 = 0.01",
+    "natural log",
+    "chr4",
+    "EBFP",
+    "inferred",
+    "not a specificity test",
+    "model predictions",
+    "UNVERIFIED"
+  ],
+  "checkpoint": "Zebrahub Decima (file names say daniocell; contents are Zebrahub)",
+  "n_tasks": 304,
+  "n_timepoints": 10,
+  "last_timepoint": "10dpf",
   "prediction_array_shape": [
     14,
     304
   ],
   "target_heads": 1,
   "background_heads": 24,
-  "target_greater_than_background": 4,
-  "jaccard_reported": [
-    0.808,
-    0.923
+  "background_neural_heads": [
+    "brain",
+    "floor plate",
+    "neural crest",
+    "neural tube",
+    "optic vesicle",
+    "spinal cord neural tube",
+    "telencephalon"
   ],
-  "max_background_reconstruction_error": 2.980232241545089e-08,
+  "n_candidates_neural_background_lower": 12,
+  "n_positive_against_non_neural_background": 3,
+  "log_gap_epsilon": 0.01,
+  "log_gap_base": "natural",
+  "log_gap_max_reconstruction_error": 1.2490009027033011e-15,
+  "n_log_gap_positive": 4,
+  "n_candidates": 14,
+  "n_anchor_genes": 7,
+  "pax2a_funnel": {
+    "total": 33,
+    "dropped_side": 28,
+    "dropped_peak_type": 1,
+    "dropped_distance": 0,
+    "dropped_min_z": 0,
+    "returned": 4
+  },
+  "curated_fragments_overlapped": "2/2",
+  "returned_regions_overlapping": "2/4",
+  "overlap_is_not_exact": "both windows are offset from the curated boundaries; see window_offsets_bp",
+  "jaccard": {
+    "Candidate1_distal": 0.8083,
+    "Candidate2_proximal": 0.9231
+  },
+  "window_offsets_bp": {
+    "Candidate1_distal": -53,
+    "Candidate2_proximal": -20
+  },
+  "panel_b_candidates": [
+    "mhb_16hpf_enh_008",
+    "mhb_16hpf_enh_009"
+  ],
+  "panel_b_candidate_rank_of_14": {
+    "mhb_16hpf_enh_008": 13,
+    "mhb_16hpf_enh_009": 3
+  },
+  "panel_c_selection": {
+    "status": "UNVERIFIED -- no frozen input records the cohort's selection rule",
+    "association_in_the_frozen_inputs": "the 2 scored pax2a regions are exactly the 2 whose top-ranked cell type is midbrain_hindbrain_boundary",
+    "included_mhb_z": [
+      3.778,
+      2.546
+    ],
+    "excluded_mhb_z_upper_bound": [
+      1.692,
+      2.048
+    ],
+    "excluded_top1_celltype": [
+      "neural_crest",
+      "neural_posterior"
+    ],
+    "bound_reason": "the peaks cache stores only top1-top3 cell types per peak",
+    "confounded_at_pax2a": "those 2 are also exactly the 2 with a hand-curated counterpart, so top-cell-type and curated-overlap pick the same regions here and cannot be separated",
+    "curated_overlap_not_required": "12 of 14 designs come from 6 anchor genes with no hand-curated fragment",
+    "cohort_rule_column_is_empty": "cand.v3_top1_celltype is null for all 14 rows",
+    "cohort_min_v3_z": 1.759,
+    "cohort_designs_below_z2": 1
+  },
+  "scaffold": "legacy chr4 TSS (4, 29480218) + EBFP cargo -- INFERRED from insertion_site: null plus the frozen wrapper default",
   "synthetic_data": false
 }

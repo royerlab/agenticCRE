@@ -1,59 +1,860 @@
-"""Preserve the original vector composite, adding review framing; do not rescore."""
-from pathlib import Path
-import io
+"""SI-X4 — k-mer OOD discrimination, rebuilt so that every number is derived at build time.
+
+What changed and why
+--------------------
+The previous version of this script asserted nothing about the science. It reused the
+already-rendered ``ood_discrimination_validation.{pdf,png}`` composite from
+``analysis/polygraph-validation/``, hash-checked the two files, and pasted a title and four
+hand-typed lines of interpretation around the raster. Not one number on the page was
+computed by the build, so nothing on the page could ever disagree with the data.
+
+The per-sequence ``ood_percentile`` arrays that the validation run scored were never
+exported; only the rendered composite survives. The composite is vector, so the ROC curves
+themselves survive as polylines. This build parses the PDF content stream, lifts the six
+ROC curves out of it, calibrates device coordinates against the chance diagonal (whose
+endpoints are data (0,0) and (1,1) by construction), and integrates each curve. Every AUROC
+printed on the figure comes out of that integration.
+
+Three independent views of the same eight numbers are reconciled on every build:
+
+1. trapezoidal integration of the extracted curve,
+2. the two-decimal AUROC the original figure prints in its own legend, read from the same
+   content stream,
+3. the four-decimal table in the frozen ``data/source_README.md``.
+
+The pooled AUROC is the mean of the three per-type AUROCs. That identity is exact here
+because each of the three negative sets is n = 500 scored against the same 500 held-out
+positives, so the 750,000 positive-negative pairs the pooled AUROC ranks are the disjoint
+union of three equal blocks of 250,000. The build asserts the identity against the run's
+own pooled figures, and ``assert_one_shared_positive_set`` proves the precondition out of
+the run's own frozen script rather than taking the README's prose for it.
+
+What the figure no longer shows
+-------------------------------
+The original composite carried two score-distribution panels beside the ROC panels. They
+said that the score distributions of positives and composition-matched negatives overlap,
+which is the same statement as a ROC curve lying on the chance diagonal. They are dropped.
+They also carried the 146-sequence ISM/AutoDesign query set, which is unlabelled and
+therefore is not evidence about discrimination; drawing it beside labelled positives and
+negatives invites a reader to read it as a third arm. It is dropped too, and the caption
+says so.
+
+Regenerate::
+
+    /home/yang-joon.kim/.conda/envs/litemind_env/bin/python build.py
+"""
+from __future__ import annotations
+
 import hashlib
-import matplotlib
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt
-from pypdf import PdfReader,PdfWriter,Transformation
-P=Path(__file__).resolve().parent
-plt.rcParams.update({'font.family':'DejaVu Sans','font.size':10,'pdf.fonttype':42,'svg.fonttype':'none'})
-SOURCE_HASHES = {'pdf': '4d4fd65a6c7f290d34ac2f8605ca692a29b914dc5a4426d768c75e1841b28fe2', 'png': 'aa1f258755694a3d4521c0bbb3ef8d33d107616840c5ead5108720ae6e836c39'}
+import re
+import sys
+from pathlib import Path
 
-SOURCE_DIR = P.parents[2]/'analysis/polygraph-validation'
+import numpy as np
 
-def source_panel(ext):
-    name = f'ood_discrimination_validation.{ext}'
-    local = P/'data'/name
-    path = local if local.is_file() else SOURCE_DIR/name
+sys.path.insert(0, "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/"
+                   "analysis/manuscript-figs/harness")
+from agstyle import (apply, ax_at, tint, width_in, save_all, panel_letter,  # noqa: E402
+                     WONG, GREY, STRUCT, BODY, SMALL, TINY, tidy)
+
+import matplotlib                                                          # noqa: E402
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt                                            # noqa: E402
+from matplotlib.lines import Line2D                                        # noqa: E402
+
+P = Path(__file__).resolve().parent
+OUT = Path("/hpc/projects/data.science/yangjoon.kim/github_repos/"
+           "manuscript-agentic-reg-seq-design/figures/SI/SI-X4")
+
+#: sha256 of the audited snapshot of the rendered validation composite. The PNG that the
+#: previous build also hash-checked is no longer an input: this build reads the vector PDF
+#: only, and a guard over a file nothing reads guards nothing.
+SOURCE_PDF_SHA = "4d4fd65a6c7f290d34ac2f8605ca692a29b914dc5a4426d768c75e1841b28fe2"
+SOURCE_DIR = P.parents[2] / "analysis/polygraph-validation"
+
+# --------------------------------------------------------------------------------------
+# Naming. One term per thing, used on the figure, in the caption and in the asserts.
+# --------------------------------------------------------------------------------------
+
+#: Negative-set key in the validation run -> what the figure prints.
+NEG_NAME = {
+    "gc_matched_random": "GC-matched random",
+    "dinuc_shuffle": "dinucleotide-shuffled",
+    "homopolymer_lowcomplex": "homopolymer / low complexity",
+}
+
+#: Negative-set key -> colour. The two composition-matched negatives are the finding and
+#: take two cool Okabe-Ito hues so they read as one family; the degenerate control takes
+#: the warm hue. Nothing else on this page uses either map, so there is no collision with
+#: the agent colours Figures 1 and 2 carry.
+NEG_INK = {
+    "gc_matched_random": WONG["blue"],
+    "dinuc_shuffle": WONG["purple"],
+    "homopolymer_lowcomplex": WONG["amber"],
+}
+
+#: Reference key in the validation run -> what the figure prints. ``decima_fullwindow`` is
+#: built from DanioDecima training windows; the manuscript spells that oracle DanioDecima.
+REF_NAME = {
+    "zebrafish_cre_catalog": "CRE catalog",
+    "decima_fullwindow": "DanioDecima full-window",
+}
+REF_ORDER = ["zebrafish_cre_catalog", "decima_fullwindow"]
+
+POOLED_INK = WONG["black"]
+
+#: Rows of panel c, top to bottom: the three negative types by DESCENDING separation, then
+#: the pooled value below a rule. Set here rather than sorted from the data, and asserted
+#: against the derived order, so that a change in the data breaks the build instead of
+#: silently reordering the panel.
+#:
+#: Descending, not ascending, for a layout reason that is also a reading reason. The longest
+#: row name is "homopolymer / low complexity", and its AUROC is ~1.00, so its markers sit at
+#: the far right while its name runs from the left edge past 0.80. With that row in the
+#: middle, the 0.80 criterion rule had to cross it. Put it at the top and the rule starts
+#: below it, so no text and no rule ever touch. Reading downward then also runs from the
+#: easiest negative set to the hardest and lands on the pooled value, which is the argument.
+ROW_ORDER = ["homopolymer_lowcomplex", "gc_matched_random", "dinuc_shuffle"]
+
+CHECKS: list[str] = []
+
+
+def finding(msg: str) -> None:
+    """Record a derived number for the build log. Findings print; invariants assert."""
+    CHECKS.append(msg)
+    print("  " + msg)
+
+
+# --------------------------------------------------------------------------------------
+# 1. The frozen source composite
+# --------------------------------------------------------------------------------------
+
+def source_pdf() -> Path:
+    """The audited vector composite, local copy preferred over the project copy."""
+    name = "ood_discrimination_validation.pdf"
+    local = P / "data" / name
+    path = local if local.is_file() else SOURCE_DIR / name
     if not path.is_file():
         raise FileNotFoundError(
-            f'SI-X4 re-frames the polygraph OOD panel; it does not recompute it. '
-            f'Neither copy of {name} is present.\n'
-            f'  local copy:   {local}\n'
-            f'  source panel: {SOURCE_DIR/name}\n'
-            f'{SOURCE_DIR} holds the panel and the script that writes it '
-            f'(run_validation.py). Restore that folder, or copy {name} into {P/"data"}.')
-    if hashlib.sha256(path.read_bytes()).hexdigest() != SOURCE_HASHES[ext]:
-        raise ValueError(f'Original panel differs from the audited snapshot: {path}')
+            f"SI-X4 re-derives its numbers from the vector curves of {name}.\n"
+            f"  local copy:   {local}\n"
+            f"  source panel: {SOURCE_DIR / name}\n"
+            f"{SOURCE_DIR} holds the composite and the script that wrote it "
+            f"(run_validation.py). Restore that folder, or copy {name} into {P / 'data'}.")
+    got = hashlib.sha256(path.read_bytes()).hexdigest()
+    assert got == SOURCE_PDF_SHA, (
+        f"source composite differs from the audited snapshot: {path}\n"
+        f"  expected {SOURCE_PDF_SHA}\n  got      {got}")
     return path
 
-def require_sources():
-    """Resolve both panels before any rendering, so a missing one fails up front.
 
-    Checked here because the PNG is read only at the end. Without this, a tree
-    that holds the PDF but not the PNG writes SI-X4.pdf and then dies.
+# --------------------------------------------------------------------------------------
+# 2. Parse the PDF content stream into ordered stroke and text events
+# --------------------------------------------------------------------------------------
+
+_TOK = re.compile(
+    rb"(?P<num>-?\d+\.?\d*)"
+    rb"|\[(?P<arr>[^\]]*)\]"
+    rb"|/(?P<name>[A-Za-z0-9#]+)"
+    rb"|\((?P<str>(?:\\.|[^()\\])*)\)"
+    rb"|(?P<op>[A-Za-z'\"*]+)")
+
+_ESC = {b"n": b"\n", b"r": b"\r", b"t": b"\t", b"b": b"\b",
+        b"f": b"\f", b"(": b"(", b")": b")", b"\\": b"\\"}
+
+
+def _unescape(raw: bytes) -> bytes:
+    out, i = bytearray(), 0
+    while i < len(raw):
+        c = raw[i:i + 1]
+        if c == b"\\" and i + 1 < len(raw):
+            nxt = raw[i + 1:i + 2]
+            if nxt in _ESC:
+                out += _ESC[nxt]
+                i += 2
+                continue
+            if nxt.isdigit():                      # octal, up to three digits
+                j = i + 1
+                while j < len(raw) and j < i + 4 and raw[j:j + 1].isdigit():
+                    j += 1
+                out.append(int(raw[i + 1:j], 8))
+                i = j
+                continue
+        out += c
+        i += 1
+    return bytes(out)
+
+
+def parse_stream(data: bytes):
+    """Return (strokes, texts), each item carrying its position in the stream.
+
+    A stroke is {seq, clip, colour, pts}; a text is {seq, x, y, s}. matplotlib writes the
+    page in device space with no CTM on paths, so path coordinates are page points and only
+    text carries a translation matrix.
     """
-    for ext in SOURCE_HASHES: source_panel(ext)
+    strokes, texts = [], []
+    state = dict(clip=None, ink=None, cm=(1, 0, 0, 1, 0, 0))
+    stack, ops = [], []
+    pending_rect = None
+    path, cur = [], []
+    runs, in_text = [], False
+    seq = 0
 
-def frame():
-    fig=plt.figure(figsize=(12,10.5),facecolor='white')
-    fig.text(.045,.96,'Optional SI | K-mer OOD discrimination is limited',fontsize=20,weight='bold',color='#203440')
-    fig.text(.045,.925,'DISCUSSION DRAFT  •  EXISTING REAL VALIDATION PANELS  •  original curves preserved',fontsize=10,color='#8A551A')
-    fig.text(.045,.061,'Pooled AUROC: catalog 0.7644; full-window 0.7503. Both are below the stated 0.8 criterion.',fontsize=10,color='#8A551A')
-    fig.text(.045,.039,'Strong discrimination of gross low complexity; weak separation of composition-matched negatives. Advisory QC only.',fontsize=9,color='#516675')
-    fig.text(.045,.019,'146 designed sequences are an unlabelled query set, not an independent positive/negative validation cohort.',fontsize=9,color='#516675')
-    return fig
-require_sources()
-fig=frame();buf=io.BytesIO();fig.savefig(buf,format='pdf');plt.close(fig);buf.seek(0)
-page=PdfReader(buf).pages[0]
-source=PdfReader(source_panel('pdf')).pages[0]
-sw,sh=float(source.mediabox.width),float(source.mediabox.height)
-w,h=12*72,10.5*72
-scale=min(.94*w/sw,.805*h/sh);dx=(w-sw*scale)/2;dy=.10*h+(.805*h-sh*scale)/2
-page.merge_transformed_page(source,Transformation().scale(scale).translate(dx,dy))
-writer=PdfWriter();writer.add_page(page)
-with (P/'SI-X4.pdf').open('wb') as f:writer.write(f)
-fig=frame();ax=fig.add_axes([.03,.10,.94,.805]);ax.imshow(plt.imread(source_panel('png')));ax.axis('off')
-fig.savefig(P/'SI-X4.png',dpi=180);fig.savefig(P/'SI-X4.svg');plt.close(fig)
-print('Preserved source PDF vectors; PNG/SVG preview embeds original raster.')
+    for m in _TOK.finditer(data):
+        if m.group("num") is not None:
+            ops.append(float(m.group("num")))
+            continue
+        if m.group("str") is not None:
+            if in_text:
+                runs.append(_unescape(m.group("str")))
+            continue
+        if m.group("arr") is not None:
+            if in_text:
+                for s in re.finditer(rb"\((?:\\.|[^()\\])*\)", m.group("arr")):
+                    runs.append(_unescape(s.group()[1:-1]))
+            ops.append(None)
+            continue
+        if m.group("name") is not None:
+            ops.append(m.group("name").decode())
+            continue
+
+        op = m.group("op").decode()
+        if op == "q":
+            stack.append(dict(state))
+        elif op == "Q":
+            if stack:
+                state = stack.pop()
+        elif op == "cm":
+            state["cm"] = tuple(ops[-6:])
+        elif op == "re":
+            pending_rect = tuple(ops[-4:])
+        elif op == "W":
+            state["clip"] = pending_rect
+        elif op == "RG":
+            state["ink"] = tuple(round(v, 4) for v in ops[-3:])
+        elif op == "G":
+            state["ink"] = (round(ops[-1], 4),) * 3
+        elif op == "m":
+            if cur:
+                path.append(cur)
+            cur = [tuple(ops[-2:])]
+        elif op in ("l", "c"):
+            if cur:
+                cur.append(tuple(ops[-2:]))
+        elif op in ("S", "s", "f", "F", "n", "B", "b", "f*", "B*", "b*"):
+            if cur:
+                path.append(cur)
+                cur = []
+            if op in ("S", "s"):
+                for sub in path:
+                    seq += 1
+                    strokes.append(dict(seq=seq, clip=state["clip"],
+                                        ink=state["ink"], pts=sub))
+            path = []
+        elif op == "BT":
+            in_text, runs = True, []
+        elif op == "ET":
+            in_text = False
+            seq += 1
+            try:
+                txt = b"".join(runs).decode("utf-16-be")
+            except UnicodeDecodeError:
+                txt = b"".join(runs).decode("latin1")
+            texts.append(dict(seq=seq, x=state["cm"][4], y=state["cm"][5], s=txt))
+            runs = []
+        ops = []
+    return strokes, texts
+
+
+# --------------------------------------------------------------------------------------
+# 3. Lift the ROC curves and re-derive every AUROC
+# --------------------------------------------------------------------------------------
+
+def auroc(fpr: np.ndarray, tpr: np.ndarray) -> float:
+    """Trapezoidal area under a ROC curve, written out so the numpy version cannot move it."""
+    return float(np.sum(np.diff(fpr) * (tpr[1:] + tpr[:-1]) / 2.0))
+
+
+def extract_curves(pdf: Path) -> dict:
+    """Return {reference_key: {negative_key: dict(fpr, tpr, auroc, printed)}}.
+
+    A ROC axes is found by its chance diagonal: the only two-vertex mid-grey stroke that
+    sits inside a clip rectangle. The diagonal's endpoints are data (0,0) and (1,1), which
+    is what calibrates the axes; nothing here assumes a margin or an axis limit.
+    """
+    from pypdf import PdfReader
+    strokes, texts = parse_stream(PdfReader(str(pdf)).pages[0].get_contents().get_data())
+
+    diagonals = [s for s in strokes
+                 if s["clip"] is not None and len(s["pts"]) == 2
+                 and s["ink"] is not None and s["ink"][0] == s["ink"][1] == s["ink"][2]
+                 and 0.4 < s["ink"][0] < 0.6]
+    assert len(diagonals) == 2, (
+        f"expected one chance diagonal per ROC axes, found {len(diagonals)}")
+
+    ink_to_neg = legend_bindings(strokes, texts)
+    assert set(ink_to_neg.values()) == set(NEG_NAME), (
+        f"legend did not bind all three negative sets: {sorted(ink_to_neg.values())}")
+    assert len(ink_to_neg) == len(NEG_NAME), (
+        f"a stroke colour binds to more than one negative set: {ink_to_neg}")
+
+    out = {}
+    for diag in diagonals:
+        clip = diag["clip"]
+        (x0, y0), (x1, y1) = diag["pts"]
+        assert x1 > x0 and y1 > y0, f"chance diagonal is not increasing: {diag['pts']}"
+
+        ref = axes_reference(texts, clip)
+        assert ref not in out, f"two ROC axes resolved to the same reference: {ref}"
+
+        curves = [s for s in strokes
+                  if s["clip"] == clip and s["ink"] in ink_to_neg and len(s["pts"]) > 3]
+        assert len(curves) == 3, (
+            f"{ref}: expected 3 ROC curves inside the axes, found {len(curves)}")
+
+        per_neg = {}
+        for c in curves:
+            neg = ink_to_neg[c["ink"]]
+            pts = np.asarray(c["pts"], dtype=float)
+            fpr = (pts[:, 0] - x0) / (x1 - x0)
+            tpr = (pts[:, 1] - y0) / (y1 - y0)
+            assert abs(fpr[0]) < 1e-6 and abs(tpr[0]) < 1e-6, (
+                f"{ref}/{neg}: curve does not start at (0,0): "
+                f"({fpr[0]:.2e}, {tpr[0]:.2e})")
+            assert abs(fpr[-1] - 1) < 1e-6 and abs(tpr[-1] - 1) < 1e-6, (
+                f"{ref}/{neg}: curve does not end at (1,1): "
+                f"({fpr[-1]:.6f}, {tpr[-1]:.6f})")
+            assert np.all(np.diff(fpr) >= -1e-9), f"{ref}/{neg}: FPR is not monotone"
+            assert np.all(np.diff(tpr) >= -1e-9), f"{ref}/{neg}: TPR is not monotone"
+            a = auroc(fpr, tpr)
+            assert 0.5 < a <= 1.0, f"{ref}/{neg}: AUROC {a:.4f} outside (0.5, 1.0]"
+            per_neg[neg] = dict(fpr=fpr, tpr=tpr, auroc=a)
+        assert set(per_neg) == set(NEG_NAME), f"{ref}: negative sets {sorted(per_neg)}"
+        out[ref] = per_neg
+
+    assert set(out) == set(REF_NAME), f"references resolved: {sorted(out)}"
+
+    # The original figure prints its own AUROC to two decimals in the legend and its pooled
+    # AUROC in the axes title. Both are read back and checked against the integration.
+    for ref, per_neg in out.items():
+        for neg, rec in per_neg.items():
+            rec["printed"] = printed_auroc(texts, out_clip(diagonals, ref, texts), neg)
+    return out
+
+
+def legend_bindings(strokes, texts) -> dict:
+    """Map stroke colour -> negative-set key, read from the original figure's own legend.
+
+    Each legend row is a three-vertex horizontal sample stroke followed immediately by its
+    label. Walking the stream in order binds the two without naming a colour by hand.
+    """
+    bind, last_ink = {}, None
+    events = sorted([("s", s) for s in strokes] + [("t", t) for t in texts],
+                    key=lambda e: e[1]["seq"])
+    for kind, ev in events:
+        if kind == "s":
+            ys = {round(p[1], 4) for p in ev["pts"]}
+            if ev["clip"] is None and len(ev["pts"]) == 3 and len(ys) == 1:
+                last_ink = ev["ink"]
+            continue
+        label = ev["s"]
+        if "auroc=" not in label or last_ink is None:
+            continue
+        key = label.split("(")[0].strip()
+        if key in NEG_NAME:
+            if last_ink in bind:
+                assert bind[last_ink] == key, (
+                    f"colour {last_ink} binds to both {bind[last_ink]} and {key}")
+            bind[last_ink] = key
+        last_ink = None
+    return bind
+
+
+def axes_reference(texts, clip) -> str:
+    """Which reference the axes under *clip* belongs to, read from its own title text."""
+    x, y, w, h = clip
+    above = [t for t in texts if x <= t["x"] <= x + w and y + h <= t["y"] <= y + h + 24]
+    joined = " ".join(t["s"] for t in above)
+    hits = [k for k in REF_NAME if k in joined]
+    assert len(hits) == 1, (
+        f"axes title did not name exactly one reference; title text was {joined!r}")
+    return hits[0]
+
+
+def out_clip(diagonals, ref, texts):
+    for d in diagonals:
+        if axes_reference(texts, d["clip"]) == ref:
+            return d["clip"]
+    raise AssertionError(f"no axes for {ref}")
+
+
+def printed_auroc(texts, clip, neg) -> float:
+    """The two-decimal AUROC the original figure printed for *neg* inside *clip*."""
+    x, y, w, h = clip
+    for t in texts:
+        if not (x <= t["x"] <= x + w and y <= t["y"] <= y + h):
+            continue
+        if t["s"].split("(")[0].strip() == neg and "auroc=" in t["s"]:
+            return float(re.search(r"auroc=([\d.]+)", t["s"]).group(1))
+    raise AssertionError(f"no printed AUROC for {neg} in axes {clip}")
+
+
+def pooled_printed(texts, clip) -> float:
+    """The pooled AUROC the original figure printed in the axes title."""
+    x, y, w, h = clip
+    for t in texts:
+        if x <= t["x"] <= x + w and y + h <= t["y"] <= y + h + 24 and "pooled" in t["s"]:
+            return float(re.search(r"auroc=([\d.]+)", t["s"]).group(1))
+    raise AssertionError(f"no printed pooled AUROC in axes {clip}")
+
+
+# --------------------------------------------------------------------------------------
+# 4. The frozen run README: the independent view of the same eight numbers
+# --------------------------------------------------------------------------------------
+
+def read_source_table() -> dict:
+    """Parse the AUROC table, the per-set sizes and the criterion from the frozen README."""
+    md = (P / "data" / "source_README.md").read_text()
+
+    crit = re.search(r'Bar for "discriminates": AUROC > ~?(\d+\.?\d*)', md)
+    assert crit, "the frozen README no longer states the discrimination criterion"
+    criterion = float(crit.group(1))
+
+    pooled_n = re.search(r"pooled \(all 3, n=(\d+)\)", md)
+    assert pooled_n, "the frozen README no longer states the pooled sample size"
+
+    rows = {}
+    for ref in REF_ORDER:
+        pat = (rf"\(`{ref}`\) \| ([\d.]+) \| ([\d.]+) \| ([\d.]+) \| \*\*([\d.]+)\*\*")
+        m = re.search(pat, md)
+        assert m, f"the frozen README no longer carries an AUROC row for {ref}"
+        rows[ref] = dict(zip(["gc_matched_random", "dinuc_shuffle",
+                              "homopolymer_lowcomplex"], map(float, m.groups()[:3])))
+        rows[ref]["pooled"] = float(m.group(4))
+
+    sizes = set()
+    for ref in REF_ORDER:
+        m = re.search(rf"^\|[^|\n]*\|\s*`{ref}`\s*\|[^\n]*?\|\s*(\d+)\s*\|\s*$",
+                      md, re.MULTILINE)
+        assert m, f"the frozen README no longer states a positive-set size for {ref}"
+        sizes.add(int(m.group(1)))
+    assert len(sizes) == 1, f"the two references hold different positive-set sizes: {sizes}"
+    n_pos = sizes.pop()
+    assert re.search(r"N = #positives per tool", md), (
+        "the frozen README no longer states that each negative set is matched N-for-N to "
+        "the positives; the pooled AUROC may no longer be the mean of the three")
+    return dict(auroc=rows, criterion=criterion,
+                n_pos=n_pos, n_neg=n_pos, n_pooled=int(pooled_n.group(1)))
+
+
+def assert_one_shared_positive_set() -> str:
+    """Prove from the run's own code that all four AUROCs share one positive-score array.
+
+    Round 1 printed this as an unresolved CHECK on the page, because the README states the
+    design in prose and prose is not proof. The run's script is frozen under ``data/`` and
+    settles it: ``pos_scores`` is computed once per reference and is the first argument of
+    every per-type AUROC and of the pooled AUROC. Three negative sets of equal size ranked
+    against one positive set make the pooled AUROC the exact mean of the three, because the
+    pooled pair set is the disjoint union of three equal blocks. The build reads the lines
+    rather than trusting the memory of them, so if the frozen script is ever replaced by one
+    that re-draws positives per negative type, this fails instead of the figure quietly
+    printing a mean that is no longer an identity.
+    """
+    src = (P / "data" / "original_run_validation.py").read_text()
+    per_type = re.search(
+        r"per_negtype_auroc\s*=\s*\{[^}]*?auroc\(\s*(\w+)\s*,", src)
+    pooled = re.search(r"pooled_auroc\s*=\s*auroc\(\s*(\w+)\s*,\s*(\w+)\s*\)", src)
+    one_pass = re.search(r"^\s*(\w+)\s*=\s*fast_ood_percentiles\(\s*positives\s*,", src,
+                         re.MULTILINE)
+    assert per_type and pooled and one_pass, (
+        "the frozen run script no longer shows how the AUROCs were computed; the pooled "
+        "value can no longer be presented as the mean of the three per-type values")
+    name = one_pass.group(1)
+    assert per_type.group(1) == name == pooled.group(1), (
+        f"per-type AUROC ranks against {per_type.group(1)!r} and pooled against "
+        f"{pooled.group(1)!r}, but the positives were scored into {name!r}; the three "
+        f"negative sets are no longer ranked against one shared positive set")
+    assert re.search(r"all_neg_scores\s*=\s*np\.concatenate\(list\(neg_scores\.values\(\)\)\)",
+                     src), (
+        "the pooled negative set is no longer the concatenation of the three negative "
+        "sets, so the pooled AUROC is no longer their equal-weight mean")
+    assert re.search(r"def build_negatives\(positives[^)]*\)", src) and re.search(
+        r"n,\s*length\s*=\s*len\(positives\),", src), (
+        "the frozen run script no longer sizes every negative set to the positive set; "
+        "unequal blocks would make the pooled AUROC a weighted mean, not a plain one")
+    return name
+
+
+# --------------------------------------------------------------------------------------
+# 5. Reconcile, then hand the drawing a record it cannot argue with
+# --------------------------------------------------------------------------------------
+
+def build_record() -> dict:
+    pdf = source_pdf()
+    curves = extract_curves(pdf)
+    doc = read_source_table()
+    shared = assert_one_shared_positive_set()
+
+    assert doc["n_neg"] * len(NEG_NAME) == doc["n_pooled"], (
+        f"three negative sets of {doc['n_neg']} do not pool to {doc['n_pooled']}; "
+        f"the pooled AUROC may no longer be the mean of the three")
+
+    rec = {}
+    for ref in REF_ORDER:
+        per_neg = curves[ref]
+        vals = {}
+        for neg, c in per_neg.items():
+            derived, printed, documented = c["auroc"], c["printed"], doc["auroc"][ref][neg]
+            assert abs(round(derived, 2) - printed) < 1e-9, (
+                f"{ref}/{neg}: integrated AUROC {derived:.4f} does not round to the "
+                f"{printed:.2f} the original figure printed")
+            assert abs(derived - documented) < 2e-4, (
+                f"{ref}/{neg}: integrated AUROC {derived:.4f} disagrees with the run's "
+                f"own table value {documented:.4f}")
+            vals[neg] = derived
+        pooled = float(np.mean([vals[k] for k in NEG_NAME]))
+        assert abs(pooled - doc["auroc"][ref]["pooled"]) < 2e-4, (
+            f"{ref}: pooled AUROC as the mean of three is {pooled:.4f}, the run reported "
+            f"{doc['auroc'][ref]['pooled']:.4f}")
+        rec[ref] = dict(curves=per_neg, auroc=vals, pooled=pooled)
+        finding(f"{REF_NAME[ref]:<24s} " +
+                "  ".join(f"{NEG_NAME[k].split(' /')[0]} {vals[k]:.4f}" for k in ROW_ORDER) +
+                f"  |  pooled {pooled:.4f}")
+
+    for ref in REF_ORDER:
+        order = sorted(ROW_ORDER, key=lambda k: -rec[ref]["auroc"][k])
+        assert order == ROW_ORDER, (
+            f"panel c lays its rows out {ROW_ORDER}, but {ref} now ranks them {order} by "
+            f"descending AUROC")
+
+    strong = {ref: [k for k in NEG_NAME if rec[ref]["auroc"][k] >= doc["criterion"]]
+              for ref in REF_ORDER}
+    assert all(strong[r] == strong[REF_ORDER[0]] for r in REF_ORDER), (
+        f"the two references no longer clear the criterion on the same negative sets: "
+        f"{strong}")
+    rec["_strong"] = strong[REF_ORDER[0]]
+    rec["_doc"] = doc
+    finding(f"criterion AUROC > {doc['criterion']:.2f}; cleared by "
+            f"{len(rec['_strong'])} of {len(NEG_NAME)} negative sets on both references")
+    finding(f"n = {doc['n_pos']} held-out positives vs {doc['n_neg']} per negative set; "
+            f"pooled n = {doc['n_pooled']}")
+    finding(f"per-type and pooled AUROC both rank against the same {shared!r} array in the "
+            f"frozen run script, so pooled = mean of three is an identity, not an "
+            f"assumption")
+    return rec
+
+
+# --------------------------------------------------------------------------------------
+# 6. Draw
+# --------------------------------------------------------------------------------------
+
+W = width_in("full")
+H = 3.06
+AX_TOP, AX_H = 0.66, 1.72
+A_X, A_W = 0.46, 1.72
+B_X, B_W = 2.58, 1.72
+C_X, C_W = 4.64, 1.86
+LEFT = A_X - 0.38                     # text column: flush with the panel letters
+
+NOTE_Y, NOTE_STEP = AX_TOP + AX_H + 0.40, 0.115   # note strip, inches from the page top
+
+#: ROC axes run a little past the unit square so that the near-perfect curve, which traces
+#: the left and top edges, is not drawn on top of a spine. The margin is identical on every
+#: curve and on both panels, and the ticks still read 0, 0.5 and 1.
+PAD = 0.035
+
+#: Width of a six-character 6 pt value label, in data units of panel c's AUROC axis
+#: (0.5 to 1.0 across C_W inches). Used only to choose a side before the page is rendered;
+#: check_page measures the real box afterwards and fails if the choice was wrong.
+VALUE_W = 0.075
+
+#: Direct labels, collected as they are placed and gated in check_page: each must sit
+#: inside its own axes and must not collide with another label in that axes.
+LABELS: list = []
+
+#: Panel titles, collected as they are placed: each line must fit inside its own panel.
+TITLES: list = []
+
+#: (axes, panel width) for every axes carrying an x-axis label, gated the same way.
+AXIS_LABELS: list = []
+
+#: The criterion rule in panel c, recorded as (axes, x_data, y_lo, y_hi) when it is drawn.
+#: Round 1 let the rule run through a row name and through both pooled values, which are
+#: the two numbers the panel's conclusion rests on. check_page now measures it.
+RULE: list = []
+
+
+def placed(ax, *args, **kw):
+    t = ax.text(*args, **kw)
+    LABELS.append((ax, t))
+    return t
+
+
+def fig_text(fig, x_in, y_in, s, **kw):
+    """Place type by absolute inches from the top-left, like ax_at."""
+    kw.setdefault("fontsize", SMALL)
+    kw.setdefault("va", "top")
+    kw.setdefault("color", STRUCT["text"])
+    return fig.text(x_in / W, 1 - y_in / H, s, **kw)
+
+
+def title_at(fig, x_in, w_in, s, color=STRUCT["text"]):
+    t = fig_text(fig, x_in, AX_TOP - 0.40, s, fontsize=BODY, color=color, linespacing=1.3)
+    TITLES.append((t, x_in, w_in))
+    return t
+
+
+def roc_panel(fig, x_in, w_in, ref, rec):
+    ax = ax_at(fig, x_in, AX_TOP, w_in, AX_H, frame=True)
+    ax.set_xlim(-PAD, 1 + PAD)
+    ax.set_ylim(-PAD, 1 + PAD)
+    ax.set_aspect("equal", adjustable="box")
+    ax.plot([0, 1], [0, 1], lw=0.4, ls=(0, (1.6, 1.6)), color=GREY["rule"], zorder=1)
+    ax.text(0.68, 0.635, "chance", fontsize=SMALL, color=GREY["text"],
+            rotation=45, rotation_mode="anchor", ha="center", va="bottom", zorder=2)
+    for neg in ROW_ORDER:
+        c = rec[ref]["curves"][neg]
+        ax.plot(c["fpr"], c["tpr"], lw=1.0, color=NEG_INK[neg],
+                solid_joinstyle="round", zorder=3)
+    ax.set_xticks([0, 0.5, 1.0])
+    ax.set_yticks([0, 0.5, 1.0])
+    ax.set_xticklabels(["0", "0.5", "1"])
+    ax.set_yticklabels(["0", "0.5", "1"])
+    ax.set_xlabel("false positive rate", fontsize=SMALL, labelpad=1.5)
+    ax.set_ylabel("true positive rate", fontsize=SMALL, labelpad=1.5)
+    # One line naming the reference, not two naming the score as well. The score is named
+    # once on the page, on panel c's AUROC axis; repeating it here spent two lines of type
+    # on a constant.
+    placed(ax, 0.985, 0.0, f"{REF_NAME[ref]} reference", fontsize=SMALL,
+           color=STRUCT["text"], ha="right", va="bottom")
+    AXIS_LABELS.append((ax, w_in))
+    return ax
+
+
+def summary_panel(fig, rec):
+    """One AUROC axis. Each row carries both references, so 'the two agree' is visible."""
+    doc = rec["_doc"]
+    ax = ax_at(fig, C_X, AX_TOP, C_W, AX_H, frame=True)
+    ax.set_xlim(0.5, 1.0)
+    ax.set_ylim(-0.15, 5.55)
+    ax.set_yticks([])
+    ax.set_xticks([0.5, 0.6, 0.7, 0.8, 0.9, 1.0])
+    # The criterion is named on the scale, under its own tick, the way chance is. That
+    # removes a floating grey label from the middle of the panel and ties the rule to the
+    # number it marks: the rule now rises from this tick.
+    ax.set_xticklabels(["0.5\nchance", "0.6", "0.7", "0.8\ncriterion", "0.9", "1.0"])
+    ax.set_xlabel("AUROC, k-mer OOD score (label 1 = negative)", fontsize=SMALL,
+                  labelpad=1.0)
+    tidy(ax, keep=("bottom",))
+
+    # The criterion rule rises from the axis, so it reads off the 0.80 tick, and stops
+    # below the top row's markers. The top row is the near-perfect one at ~1.00: it needs
+    # no rule to be read as above 0.80, and its name is the one long enough to reach past
+    # 0.80. Stopping there is what keeps every piece of type clear of the rule.
+    crit = doc["criterion"]
+    #: The rule rises from the 0.80 tick and stops under the top row's name, which is the
+    #: one long enough to reach past 0.80. check_page re-measures every label against it.
+    rule_hi = 4.52
+    ax.plot([crit] * 2, [-0.15, rule_hi], lw=0.4, color=GREY["rule"], zorder=1)
+    RULE.append((ax, crit, -0.15, rule_hi))
+
+    # A row's name sits nearer its own markers than the row above, so the eye groups the
+    # label with the pair it names rather than with the pair above it.
+    rows = [(k, 4.25 - 1.05 * i, NEG_INK[k], NEG_NAME[k])
+            for i, k in enumerate(ROW_ORDER)]
+    rows.append(("pooled", 1.06, POOLED_INK, f"pooled ({doc['n_pooled']} negatives)"))
+    ax.plot([0.5, 1.0], [1.82, 1.82], lw=0.4, color=GREY["faint"], zorder=1)
+
+    for key, y, ink, name in rows:
+        vals = [rec[r]["pooled"] if key == "pooled" else rec[r]["auroc"][key]
+                for r in REF_ORDER]
+        ax.plot(vals, [y + 0.16, y - 0.16], lw=0.4, color=GREY["rule"], zorder=2)
+        marker(ax, vals[0], y + 0.16, ink, filled=True)
+        marker(ax, vals[1], y - 0.16, ink, filled=False)
+        placed(ax, 0.505, y + 0.34, name, fontsize=SMALL, color=ink,
+               ha="left", va="bottom")
+        # A value sits to the right of its marker only where the whole label still fits
+        # between the marker and the criterion rule. The pooled pair at 0.75-0.76 does not,
+        # so it reads leftward; round 1 printed it rightward and the rule ran through both
+        # digits. VALUE_W is a 6 pt six-character label measured in data units of this
+        # axes, and check_page re-measures the rendered box against the rule.
+        right = max(vals) + 0.016 + VALUE_W < crit
+        for v, dy in zip(vals, (0.16, -0.16)):
+            placed(ax, v + (0.016 if right else -0.016), y + dy, f"{v:.4f}",
+                   fontsize=SMALL, color=STRUCT["text"],
+                   ha="left" if right else "right", va="center")
+
+    # Frameless key, drawn with the marks it explains, ABOVE the rows: a reader meets the
+    # filled/open convention before meeting the first pair that uses it. The three negative
+    # rows share one denominator, so it is stated once rather than four times.
+    for kx, ref, filled in ((0.512, REF_ORDER[0], True), (0.672, REF_ORDER[1], False)):
+        marker(ax, kx, 5.35, STRUCT["text"], filled=filled)
+        placed(ax, kx + 0.016, 5.35, REF_NAME[ref], fontsize=SMALL,
+               color=STRUCT["text"], ha="left", va="center")
+    # Two lines, not one. On one line this ran past 0.80 and the criterion rule crossed it.
+    placed(ax, 0.505, 0.22, f"n = {doc['n_pos']} held-out positives,\n"
+                            f"{doc['n_neg']} per negative set",
+           fontsize=SMALL, color=STRUCT["text"], ha="left", va="center",
+           linespacing=1.3)
+    AXIS_LABELS.append((ax, C_W))
+    return ax
+
+
+def marker(ax, x, y, ink, filled):
+    ax.plot([x], [y], marker="o", ms=3.4, ls="none", color=ink, clip_on=False,
+            mfc=ink if filled else "white", mec=ink,
+            mew=0.6 if filled else 0.8, zorder=4)
+
+
+def draw(rec) -> dict:
+    """Titles are written from the derived record, so a change in the data rewrites them."""
+    doc = rec["_doc"]
+    weak = [k for k in NEG_NAME if k not in rec["_strong"]]
+    below = all(rec[r]["pooled"] < doc["criterion"] for r in REF_ORDER)
+
+    fig = plt.figure(figsize=(W, H))
+
+    roc_panel(fig, A_X, A_W, REF_ORDER[0], rec)
+    roc_panel(fig, B_X, B_W, REF_ORDER[1], rec)
+    summary_panel(fig, rec)
+
+    # Two earlier titles for panel a were both wrong, in opposite directions. "Only
+    # homopolymer negatives leave the chance line" denied the 0.61 and 0.68 bows
+    # altogether. "Separate weakly at every cutoff" denied them too, more quietly: the blue
+    # curve reaches a true-positive rate of about 0.82 at a false-positive rate of 0.50, so
+    # there are cutoffs at which it is not weak. The claim the panel can carry is the one
+    # about the amber curve, where "cleanly" is a bar that 0.68 plainly does not meet, and
+    # the two composition-matched values are printed in panel c beside the chance tick.
+    assert len(weak) == 2, f"panel a's title assumes two weak negative sets, not {len(weak)}"
+    assert len(rec["_strong"]) == 1, (
+        f"panel a's title names a single clean negative set, the data now clears the "
+        f"criterion on {len(rec['_strong'])}")
+    clean = rec["_strong"][0]
+    assert clean == ROW_ORDER[0], f"the top row of panel c is not the clean set {clean}"
+    title_at(fig, A_X - 0.02, A_W,
+             f"Only degenerate negatives\n"
+             f"separate cleanly (AUROC {rec[REF_ORDER[0]]['auroc'][clean]:.3f})")
+    title_at(fig, B_X - 0.02, B_W, "A second reference gives\nthe same AUROC ordering")
+    title_at(fig, C_X - 0.02, C_W,
+             f"Pooled AUROC {rec[REF_ORDER[0]]['pooled']:.2f} and "
+             f"{rec[REF_ORDER[1]]['pooled']:.2f},\n"
+             f"{'below' if below else 'at or above'} the {doc['criterion']:.2f} criterion")
+
+    for x_in, letter in ((A_X - 0.38, "a"), (B_X - 0.38, "b"), (C_X - 0.38, "c")):
+        panel_letter(fig, letter, x=x_in / W, y=1 - 0.06 / H)
+
+    # One line, because the second one is now a fact rather than a question. Round 1
+    # printed a vermillion CHECK asking the author to confirm that the three negative sets
+    # were ranked against one shared positive set; the run's own frozen script settles it,
+    # the build asserts it, and the caption states it. What remains genuinely limited is
+    # that no sequence was re-scored, and that is what the note says.
+    notes = [
+        "No sequence was re-scored: per-sequence scores were never exported, so every "
+        "AUROC is re-derived at build time from the run's stored vector ROC curves.",
+        f"The {doc['criterion']:.2f} bar is the validation run's own, quoted from a task "
+        f"brief that is not in this tree.",
+    ]
+    for i, line in enumerate(notes):
+        fig_text(fig, LEFT, NOTE_Y + NOTE_STEP * i, line, color=GREY["text"])
+    return fig, notes
+
+
+# --------------------------------------------------------------------------------------
+# 7. Gate the rendered page
+# --------------------------------------------------------------------------------------
+
+def check_page(fig, notes):
+    """Type floor, text width and page width, measured on the rendered page."""
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    small = [t for t in fig.findobj(matplotlib.text.Text)
+             if t.get_text() and t.get_fontsize() < SMALL]
+    assert not small, (
+        "type below the 6 pt floor: " +
+        "; ".join(f"{t.get_text()[:28]!r} at {t.get_fontsize()} pt" for t in small[:4]))
+
+    limit = (W - 2 * LEFT) * fig.dpi
+    for t in fig.findobj(matplotlib.text.Text):
+        if t.get_text() in notes:
+            got = t.get_window_extent(renderer).width
+            assert got <= limit, (
+                f"note line overruns the text column by {(got - limit) / fig.dpi:.2f} in: "
+                f"{t.get_text()[:60]!r}")
+
+    # A panel title that runs wider than its panel reads as belonging to the panel beside
+    # it. Round 1's titles fitted by luck; they are written from the data now, so a change
+    # in the numbers can lengthen one, and this is what catches that.
+    for t, x_in, w_in in TITLES:
+        got = t.get_window_extent(renderer).width / fig.dpi
+        assert got <= w_in + 0.10, (
+            f"title overruns panel {x_in:.2f}-{x_in + w_in:.2f} in by {got - w_in:.2f} in: "
+            f"{t.get_text()!r}")
+    for ax, w_in in AXIS_LABELS:
+        got = ax.xaxis.label.get_window_extent(renderer).width / fig.dpi
+        assert got <= w_in + 0.04, (
+            f"x-axis label is {got:.2f} in wide inside a {w_in:.2f} in panel: "
+            f"{ax.get_xlabel()!r}")
+
+    # Nothing may be read across the criterion rule. This is the defect round 1 shipped:
+    # the rule ran through the end of a row name and through both pooled values, which are
+    # the two numbers the panel's conclusion rests on.
+    for ax, x_data, y_lo, y_hi in RULE:
+        x_px = ax.transData.transform((x_data, 0))[0]
+        lo_px, hi_px = (ax.transData.transform((x_data, y))[1] for y in (y_lo, y_hi))
+        for lab_ax, t in LABELS:
+            if lab_ax is not ax:
+                continue
+            bb = t.get_window_extent(renderer)
+            if bb.y1 < lo_px or bb.y0 > hi_px:
+                continue
+            assert bb.x1 <= x_px - 2 or bb.x0 >= x_px + 2, (
+                f"the {x_data:.2f} criterion rule runs through "
+                f"{t.get_text()[:40]!r}")
+
+    # Direct labelling only works if the labels land where they were meant to. Each one is
+    # measured on the rendered page: inside its own axes, and clear of its neighbours.
+    # Glyph ink sits well inside a text bbox, so a collision is called at a third of the
+    # smaller box rather than at first contact.
+    boxes = [(ax, t, t.get_window_extent(renderer)) for ax, t in LABELS]
+    for ax, t, bb in boxes:
+        ab = ax.get_window_extent(renderer)
+        assert (bb.x0 >= ab.x0 - 1 and bb.x1 <= ab.x1 + 1
+                and bb.y0 >= ab.y0 - 1 and bb.y1 <= ab.y1 + 1), (
+            f"label {t.get_text()[:40]!r} leaves its axes by "
+            f"{max(ab.x0 - bb.x0, bb.x1 - ab.x1, ab.y0 - bb.y0, bb.y1 - ab.y1):.0f} px")
+    for i, (ax_i, t_i, b_i) in enumerate(boxes):
+        for ax_j, t_j, b_j in boxes[i + 1:]:
+            if ax_i is not ax_j:
+                continue
+            ov = (max(0, min(b_i.x1, b_j.x1) - max(b_i.x0, b_j.x0))
+                  * max(0, min(b_i.y1, b_j.y1) - max(b_i.y0, b_j.y0)))
+            small = min(b_i.width * b_i.height, b_j.width * b_j.height)
+            assert ov <= 0.33 * small, (
+                f"labels collide ({100 * ov / small:.0f}% of the smaller box): "
+                f"{t_i.get_text()[:34]!r} and {t_j.get_text()[:34]!r}")
+
+    allowed = {c.lower() for c in list(WONG.values()) + list(GREY.values())
+               + list(STRUCT.values())} | {"white", "none", "#ffffff"}
+    for line in fig.findobj(Line2D):
+        if not line.get_visible():        # gridlines exist even with the grid switched off
+            continue
+        for col in (line.get_color(), line.get_markeredgecolor()):
+            if isinstance(col, str) and col.lower() not in allowed:
+                raise AssertionError(f"colour {col} is outside the locked palette")
+
+    w_mm = fig.get_size_inches()[0] * 25.4
+    assert abs(w_mm - 170.0) < 0.2, f"page is {w_mm:.2f} mm wide, not the 170 mm full width"
+    return w_mm, fig.get_size_inches()[1] * 25.4
+
+
+if __name__ == "__main__":
+    font = apply()
+    print(f"SI-X4  font={font['font']}  avenir={font['avenir']}")
+    record = build_record()
+    figure, note_lines = draw(record)
+    w_mm, h_mm = check_page(figure, note_lines)
+    paths = save_all(figure, OUT)
+    plt.close(figure)
+    print(f"  page {w_mm:.1f} x {h_mm:.1f} mm")
+    for ext, path in paths.items():
+        print(f"  wrote {path}")

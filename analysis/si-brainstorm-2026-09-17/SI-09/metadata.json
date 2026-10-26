@@ -1,71 +1,83 @@
 {
   "id": "SI-09",
-  "title": "Grounding a biological target",
-  "status": "MIXED",
-  "scientific_status": "NEEDS_REDERIVATION",
-  "claim": "Compare correct target commitment, equivalent-class consistency and abstention across resolution modes; no outcome claim is established by this mockup.",
+  "title": "Grounding a biological target: the preserved corpus",
+  "status": "REAL_DATA",
+  "scientific_status": "NO_OUTCOME_DERIVED",
+  "claim": "The protocol of record plans 120 runs of the powered cell-type-grounding evaluation (4 cell types x 2 resolution modes x N = 15) and the manifest records all 120, balanced 15 per group; one run is recorded at 87 bytes. No outcome is derived: correctness, abstention and label consistency stay unmeasured.",
   "sources": [
     "<WORKTREES>/agenticCRE-headless-grounding/logs/mammalian_eval_powered",
-    "scripts/eval/score_mammalian_resolution.py",
-    "scripts/e2e-tests/mammalian_resolution_ground_truth.json",
-    "scripts/e2e-tests/mammalian_resolution_eval.py",
-    "docs/evaluation/mammalian-celltype-resolution-eval.md",
+    "data/source/mammalian-celltype-resolution-eval.md (protocol of record)",
+    "data/source_provenance.json",
     "data/observed_corpus_manifest.csv",
     "data/observed_inventory.csv",
-    "data/synthetic_placeholder_counts.csv"
+    "data/source/mammalian_resolution_ground_truth.json",
+    "scripts/eval/score_mammalian_resolution.py",
+    "scripts/e2e-tests/mammalian_resolution_eval.py",
+    "docs/evaluation/mammalian-celltype-resolution-eval.md"
   ],
   "limitations": [
-    "Only corpus inventory in panel A is observed. Every result in B\u2013D is synthetic and must never be cited as evidence.",
-    "No authoritative adjudicated extraction located in the audited original logs/docs/scripts/analysis directories.",
-    "Regex triage is not publication-grade; 14 UNRESOLVED outputs are not scored outcomes.",
-    "Pilot, strict-label, and synonym-equivalent tables must not be conflated.",
-    "Modal agreement can include abstention as a class. It is shown descriptively without intervals; only correctness carries Wilson intervals.",
-    "No scaffold applies to target-label resolution."
+    "No outcome is reported. The 120 final texts have no adjudicated extraction, so correct commitment, abstention and label consistency are unmeasured for this evaluation.",
+    "The planned denominator is the design of record, not a pre-registration: the protocol document was written with the run on 2026-06-26. The build verifies that document by hash and re-does its arithmetic, but it cannot establish that the plan predates the corpus. The figure says 'written with the run' on its face.",
+    "A trial that failed before it created a session directory would have left nothing in the manifest to count. The manifest therefore shows that 120 planned runs are preserved and cannot by itself exclude an attempt that left no file at all.",
+    "The three synthetic result panels of the 2026-09-17 draft (correct commitments, abstention, modal-class agreement) are CUT, not restyled. Their counts were invented to exercise the layout and must never be cited as evidence.",
+    "Horizontal position is the size of a run's final text. It is observed, and it does not measure whether the agent resolved the requested cell type. Do not read the substring/fetch_all length difference as a mode comparison.",
+    "No preserved file is read and no hash is recomputed by the build. data/raw/ is absent from this package and the build asserts that it is absent, so every statement about the corpus rests on the manifest, not on the files. The recorded hashes date from preservation on 2026-09-17. The 87-byte run in particular could not be inspected. Both facts are marked TO CHECK on the figure.",
+    "data/NONPUBLICATION_regex_triage_scores.json is real but its author marked it non-publication-grade, and it disagrees with the historic summary table it would replace (substring cardiomyocyte 0.80 against 1.00; substring pneumocyte 0.40 against 0.67). It is not plotted.",
+    "This is the powered run, 15 repeats per group. The N = 5 pilot table and the strict-label and synonym-equivalent tables use different target sets and metric definitions; none of them may be pooled with this one.",
+    "The scorer counts NONE and UNRESOLVED as classes when it computes modal agreement, so an all-abstaining group can score as highly consistent. Decide whether a committed-target-only statistic is preferable before any outcome panel is built.",
+    "The powered section of the evaluation document tabulates reproducibility and accuracy for these eight groups, but the per-run adjudication behind that table is not in this package and cannot be re-derived here. Those numbers are not promoted onto the figure."
   ],
   "panels": [
     {
-      "label": "A",
-      "title": "Balanced source corpus",
-      "evidence": "OBSERVED: 120 files, 15 per group, 603690 bytes; not outcome evidence"
-    },
-    {
-      "label": "B",
-      "title": "Correct target commitments",
-      "evidence": "SYNTHETIC PLACEHOLDER \u2014 NOT EVIDENCE"
-    },
-    {
-      "label": "C",
-      "title": "Abstention, unresolved and wrong-target counts",
-      "evidence": "SYNTHETIC PLACEHOLDER \u2014 NOT EVIDENCE"
-    },
-    {
-      "label": "D",
-      "title": "Consistency after synonym grouping",
-      "evidence": "SYNTHETIC PLACEHOLDER \u2014 NOT EVIDENCE"
+      "label": "single",
+      "title": "120 of 120 planned runs recorded; no grounding outcome has been measured",
+      "evidence": "OBSERVED: the protocol of record (data/source/mammalian-celltype-resolution-eval.md, hash-checked against data/source_provenance.json) plans 4 cells x 2 modes x N = 15 = 120 headless runs on 2026-06-26; the manifest records 120 runs, 15 per group, 603690 bytes, one SHA256 per run, every session id carrying the protocol date and every source path under the protocol log base. Corpus inventory, not outcome evidence."
     }
   ],
-  "regenerate": "<HOME>/.conda/envs/gReLu/bin/python build.py",
+  "regenerate": "/home/yang-joon.kim/.conda/envs/litemind_env/bin/python build.py",
   "artifacts": [
-    "SI-09.pdf",
-    "SI-09.png",
-    "SI-09.svg",
-    "draft_synthetic_results.pdf",
-    "draft_synthetic_results.png",
-    "draft_synthetic_results.svg"
+    "<MANUSCRIPT>/figures/SI/SI-09.pdf",
+    "<MANUSCRIPT>/figures/SI/SI-09.png",
+    "<MANUSCRIPT>/figures/SI/SI-09.svg"
   ],
   "observed_inventory": {
     "n_files": 120,
     "n_groups": 8,
     "per_group": 15,
-    "total_bytes": 603690
+    "total_bytes": 603690,
+    "planned_runs": 120,
+    "planned_source": "data/source/mammalian-celltype-resolution-eval.md, powered section, 2026-06-26"
   },
   "validation": [
-    "Rendered PDF/PNG/SVG",
-    "Visually inspected PNG",
-    "Verified all 120 source SHA256 hashes during preservation",
-    "Executed retained scorer for nonpublication triage only",
-    "Verified validated-extraction exporter rejects PENDING template rows"
+    "Rendered PNG/PDF/SVG at 170.0 x 88.5 mm; PDF carries editable TrueType text",
+    "Read the rendered PNG and a 2x crop of the strip plot; 15 dots are separable in every row",
+    "The headline is a RATIO, 120 of 120 planned runs recorded, and both of its numbers are derived. The denominator is parsed from the powered section of the protocol document after that document is checked against the SHA256 in data/source_provenance.json, and the document's own arithmetic (4 x 2 x 15 = 120) is re-done by the build",
+    "Two checks tie the preserved rows to that run rather than to any balanced set of runs: all 120 session ids carry the protocol date 2026-06-26, and all 120 source paths sit under the protocol log base mammalian_eval_powered",
+    "The design pattern is shown to be able to fire outside the powered section: the build asserts it matches exactly twice in the document (the N = 5 pilot line and the powered line) and exactly once inside the section slice. The pilot N on the page is read from the first of those matches",
+    "Per-row counts read '15' under a column head 'runs recorded (15 planned)', not '15/15'. This project's own evaluation document writes accuracies in that shape ('fetch_all grounded 15/15'), and a score is the one thing this figure must not appear to report",
+    "The documentation under the hairline is three columned notes, 7 lines each on one baseline. Line breaks are measured from the font's advance widths before the page is sized, and every rendered line is re-measured against its own column edge: two independent measurements of the same quantity, and the second one fired on the first columned draft at an overrun of 0.21 mm",
+    "Column widths are searched, not apportioned. For each line count in turn the build finds the narrowest column that sets each note in that many lines and takes the smallest count whose three minima fit the measure; the leftover is shared out, which cannot cost a line because it only widens columns. Width in proportion to content gave 7/9/6 lines and a hill-climb stuck at 7/7/8; the search gives 7/7/7 and holds the page at 88.5 mm while the page carries 2 more words than round 3 did",
+    "Every word at 6 pt - row labels, counts, tick labels, notes - is set one cut heavier than the house Avenir Light. The locked style module defines 8 / 6 / 5 pt and this figure adds no size of its own: small-type legibility was raised by weight and measure, not by size",
+    "Every count and total on the page re-derived from data/observed_corpus_manifest.csv on each build and reconciled against two independently written views (data/observed_inventory.csv and this file's observed_inventory block)",
+    "All three dates on the page are read, not typed: the Census reference 2025-11-08 from the ground-truth file, the protocol date 2026-06-26 from the design line of the evaluation document, the preservation date 2026-09-17 from this file's created field",
+    "The build reads NO preserved text and recomputes NO hash of one: data/raw/ is absent and the build asserts it is absent. It checks that the 120 recorded hashes are 120 distinct values, which is a manifest check, not a file check. Those hashes were computed at preservation on 2026-09-17 by a separate process. The one file this build does verify by hash is the protocol document. The figure says so in its TO CHECK note, whose heading reads 'no preserved text read' rather than 'no file read'",
+    "Each assertion was shown to fire by perturbing its input (2026-10-25). Round 1-3 guards, sixteen of them: file count, group count, per-group count, byte total, near-empty run count, Census version, cell-label resolution, dot dodge, text overflow, column overrun, both column-width floors, type floor, word budget, text contrast, inventory disagreement, and both retirement guards. Round 4 guards, fifteen more: provenance entry present, provenance tracked, protocol hash, powered section present, two design lines in the document, one in the section, protocol arithmetic, pilot N distinct from powered N, one date on the design line, other dates still present in the section, one log base, plan grid against figure grid, planned against recorded, session dates, source log base. Thirty-one guards, thirty-one fired",
+    "Build fails if data/raw/ or data/validated_extractions.json appears, so the cut retires itself when the material to replace it exists",
+    "Every word on the page measures at least 4.5:1 contrast against white, asserted on each build; the palest type is 5.10:1"
   ],
   "scaffold": "NOT_APPLICABLE",
-  "created": "2026-09-17"
+  "epsilon": "NOT_APPLICABLE",
+  "scaffold_note": "This item resolves a target label, not sequence activity. There is no reporter construct and no log-gap, so no epsilon applies.",
+  "census_version": "2025-11-08",
+  "style": "agstyle (shared with Figures 1 and 2)",
+  "created": "2026-09-17",
+  "rebuilt": "2026-10-25",
+  "protocol_of_record": {
+    "document": "data/source/mammalian-celltype-resolution-eval.md",
+    "section": "Powered eval (N=15)",
+    "date": "2026-06-26",
+    "design": "4 cells x 2 modes x N = 15 = 120 headless runs",
+    "log_base": "mammalian_eval_powered",
+    "note": "Written with the run, not registered before it. Verified by SHA256 against data/source_provenance.json on every build."
+  }
 }

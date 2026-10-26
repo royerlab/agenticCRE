@@ -2,8 +2,102 @@
   "rows": 25,
   "shared_starts": 5,
   "source_summaries_verified": 25,
+  "ratio_epsilon": 0.1,
+  "scaffold": "pIGLET14a / GRCz11 chr14:32,826,253 / beta_globin_min 129 bp / mNeonGreen + SV40 polyA",
   "score_formula_max_abs_error": 4.440892098500626e-16,
   "real_scaffold_verified": true,
   "ledidi_corrected_setpoint": 5.0,
-  "synthetic_values": false
+  "synthetic_values": false,
+  "mean_spread_log_gap": 0.1164314062795948,
+  "adalead_minus_ism": [
+    0.01327771962908999,
+    -0.02380472320611403,
+    0.050360162464294006
+  ],
+  "ledidi_median_endpoint": 1.0740882626497732,
+  "search_arms_below_ledidi_at_19800": [
+    "ism",
+    "sa"
+  ],
+  "gradient_forward_rows": {
+    "ledidi": [
+      839,
+      1004
+    ],
+    "fastseqprop_ste": [
+      551,
+      551
+    ]
+  },
+  "gradient_fold_fewer_rows_vs_60000": {
+    "ledidi": [
+      59.8,
+      71.5
+    ],
+    "fastseqprop_ste": [
+      108.9,
+      108.9
+    ]
+  },
+  "gradient_fold_fewer_rows_combined_printed_in_panel_c_title": "60\u2013109\u00d7",
+  "panel_c_reference_arm": {
+    "method": "adalead",
+    "budget_rows": 60000,
+    "mean_endpoint": 1.1309802568000404,
+    "note": "columns 1-2 are against its 60,000 rows, column 3 against its mean endpoint; over these five shared starts the difference of means is the mean paired difference."
+  },
+  "gradient_log_gap_below_adalead_mean": {
+    "ledidi": 0.063,
+    "fastseqprop_ste": 0.1164
+  },
+  "max_target_ratio_at_equal_log_gap": 1.3632375169127897,
+  "coincident_pair_panel_d": {
+    "runs": [
+      "adalead s1",
+      "ism s2"
+    ],
+    "target_mean": [
+      1.196978,
+      1.197571
+    ],
+    "background_mean": [
+      0.317312,
+      0.317418
+    ],
+    "log_gap_difference": 0.000203
+  },
+  "target_prediction_range": [
+    0.8411977887153625,
+    1.5258677005767822
+  ],
+  "panel_d_ratio_label": {
+    "t_along_connector": 0.545,
+    "clearance_in": 0.083
+  },
+  "figure_mm": [
+    170.0,
+    197.8
+  ],
+  "plot_area_fraction": 0.443,
+  "words_on_page": 379,
+  "panel_c_table_band_in": 0.509,
+  "panel_c_data_height_in": 1.592,
+  "panel_title_lines": {
+    "00": 1,
+    "10": 1,
+    "01": 1,
+    "11": 1
+  },
+  "measured_wrap_chars": {
+    "figure_body": 126,
+    "panel_note": 53,
+    "in_panel": 71
+  },
+  "font_resolved": {
+    "font": "Avenir Light",
+    "avenir": true
+  },
+  "unverified_on_page": [
+    "legacy chr4 + EBFP T ~ 10.4 (SI-X3 source README); SI-1/SI-2 record T ~ 1.6 at eps = 0.1, so the ~10x ratio is flagged on the figure for the author."
+  ]
 }

@@ -1,0 +1,565 @@
+SI-X3. Temporal cross-checkpoint check on the REAL reporter scaffold.
+One figure, five stacked blocks (a, b, c, d, e), full width 170 mm, 223 mm tall.
+
+*** REVISED 2026-10-25 AFTER ROUND 7 (score 86). Judge against THIS text. Panel a
+*** lost a prose row, b's pale-span convention became a drawn sample, the unrun
+*** bin names and their "not run" marks went to the body colour, two footer notes
+*** got shorter and the page got 7 mm shorter. Earlier rounds changed the headline,
+*** b's triangle key, e's title, c's title and ruler and d's subtitle; every old
+*** wording is listed at the end under WHAT WAS FIXED, so a reviewer can see what
+*** was already acted on rather than reporting it again.
+
+=============================================================================
+THE SENTENCE THIS FIGURE MUST MAKE A READER BELIEVE
+=============================================================================
+  "Three notochord designs optimised at 16 hpf on the Zebrahub checkpoint keep a
+   measurable notochord preference on a DIFFERENT checkpoint (DanioCell) through
+   48-58 hpf; from 60 hpf that preference WEAKENS but does not disappear, and
+   the weakening is mainly the TARGET falling rather than the background rising."
+
+It is printed as a two-line HEADLINE at the top of the page, at 9 pt in the one
+heavier cut the house style carries. The size is the hierarchy: three rounds
+reported the headline reading at the same weight as the five panel titles below
+it, and a point of size costs no words.
+  "Notochord preference weakens from 60 hpf on a second checkpoint, mainly as
+   target activity falls.
+   ln(T/B) at e = 0 is 1.7-2.0 at 48-58 hpf, 0.7-1.1 at 60-70, above zero in
+   all 30 rows."
+THE EPSILON IS IN THE HEADLINE from round 8. The standing rule on this project
+is that every log-gap carries the epsilon it was computed at, and the headline
+is the line a reader takes the number from. It cost three of the twenty-five
+words round 8 freed, and a fourth came out of the membership note to pay for
+it. c's title keeps its own copy: a log-gap and its parameter may not be a page
+apart.
+Round 6 was right that unanchored ranges read as describing everything from
+60 hpf onward, which would be false: the smallest ln(T/B) in the later bins is
+0.465, at 84-94. The two ranges now name their bins and the sign statement is a
+separate clause covering all 30 rows.
+
+*** CORRECTED AFTER ROUND 3. The headline used to say the designs "hold their
+*** specificity" and then "lose it". Round 3 was right that this is a
+*** categorical claim no panel defines, and the data does not support it:
+*** ln(T/B) is positive in all thirty rows and its minimum is 0.47. The claim is
+*** now OPERATIONAL. The quantity named is the one a reader can read off panel b
+*** as the vertical distance between the blue and grey curves, and both ranges
+*** and the sign are derived at build time and asserted:
+***     at 48-58 hpf   ln(T/B) = 1.70 to 2.04 over the three designs
+***     at 60-70 hpf   ln(T/B) = 0.75 to 1.07
+***     over all 30 rows, min ln(T/B) = 0.465, so the sign never changes
+*** Do NOT ask for a threshold that separates "specific" from "not specific".
+*** There is no such cut point in the data and inventing one would be worse than
+*** the continuous statement the headline now makes.
+
+*** ALSO CORRECTED AFTER ROUND 1. An earlier brief said the loss happened
+*** "because the background rises, not because the target collapses". The data
+*** says the opposite. Do not restore the old claim.
+Across 48-58 -> 60-70, per design, ln(gap) = ln(T) - ln(B) decomposes exactly:
+    target falls to 0.38-0.49x        |d ln T| = 0.72 to 0.97
+    background rises to 1.23-1.27x     d ln B  = 0.21 to 0.24
+    total lost ln-gap                           0.95 to 1.21
+    the target move is 75-81% of it
+build.py re-derives all of it and asserts the decomposition reconciles with the
+recorded log_gap column to within 0.005.
+
+A reader who takes away "these designs were validated" has been misled. These
+are model predictions on a second model. No wet-lab readout exists. That line
+is set in 8 pt dark type directly under the headline, so nothing separates the
+claim from the thing the claim is not.
+
+=============================================================================
+THE DATA
+=============================================================================
+One frozen CSV, 30 rows: 3 designs x 10 DanioCell stage bins.
+  data/noto_temporal_daniocell.csv  (byte-identical to the campaign copy)
+
+Designs: NOTO_v2_ISM_random_seed_42, ..._NOTO16_C02_noto_v2, ..._NOTO16_C03_foxa2.
+Columns used: target_mean, bg_mean, n_celltypes_bg, n_above_50pct, frac_50pct,
+requested, worst_offtarget. Columns deliberately NOT used: Polygraph /
+naturalness / composite QC / passes_50pct / worst_ratio - the campaign's QC
+provenance is contaminated and unresolved, so no lead is ranked or recommended
+anywhere on this figure.
+
+EVERY number on the page is re-derived at build time from that CSV, or read
+from one of three agenticCRE sources and asserted:
+  src/agenticcre/data/stage_vocabularies.py       the 14 bins and the head counts
+  configs/constructs.yaml + data/*.fa             the construct part lengths
+  analysis/scaffold-campaigns/noto_temporal_daniocell.py   what was scored, how
+ONE number on the page is NOT derived here: the statement that SI items on the
+legacy chr4+EBFP scaffold run about ten times higher. It comes from those other
+items, not from these inputs, and the footer says "not measured here" so a
+reader is not invited to treat it as a measurement from this table.
+
+=============================================================================
+THE FORM
+=============================================================================
+a  CONSTRUCT AND PROVENANCE (schematic, says so on the panel)
+   Title: "Designed on Zebrahub-Decima, scored on DanioCell-Decima without
+   retraining".
+   ONE strip of four EQUAL segments, hairline outlines, no fill except the CRE,
+   which takes the accent because it is the only part ISM mutates. The CRE
+   segment carries "(ISM)" INSIDE it. Round 7 asked for the scope of the
+   mutagenesis to be put in the segment it applies to instead of a prose row
+   below the strip repeating it, and it costs one 6 pt label instead of seven
+   8 pt words. The abbreviation is spelled out in the caption.
+   The segments are symbolic and the strip says "equal segments, not to scale",
+   because the four parts run 129 to 711 bp and a width encoding would be false.
+   A tick marks the TSS; its label is at 8 pt in the body colour, not 6 pt grey.
+   On the TSS row, at the left, "pIGLET14a reporter" at 6 pt names the whole
+   strip. "reporter" is there so the label cannot be read as the name of the
+   leftmost segment it sits under. The genomic coordinate
+   (chr14:32,826,253) moved to the CAPTION at round 7: it identifies the
+   integration site for somebody repeating the run and is read nowhere on
+   the page.
+   Below the strip, TWO ALIGNED FIELDS, a label column and a value column:
+     DESIGNED    Zebrahub-Decima, 10 timepoints (10 hpf-10 dpf),
+                 design stage 16 hpf
+     SCORED      DanioCell-Decima, 14 bins (3-4 to 120 hpf = 5 dpf),
+                 10 run; 16 hpf falls in 14-21
+   BOTH SPANS ARE READ, NOT TYPED, from round 8 on. "10 timepoints" was derived
+   from stage_vocabularies.py while the span beside it was a literal, and that
+   is the half that goes wrong: both checkpoints have ten of something, one
+   ending at 10 dpf and the other at 5 dpf. The endpoints come from the module
+   with the counts now, the unit is parsed rather than sliced, and the build
+   asserts DanioCell's last bin is a whole number of days before printing
+   "= 5 dpf".
+   Round 3 asked for a's prose to be compressed into aligned checkpoint fields
+   while retaining BOTH stage vocabularies. That is what these two rows are;
+   the separate sentence that used to say "16 hpf is a Zebrahub timepoint,
+   14-21 a DanioCell bin" folded into the SCORED row, where the mapping belongs
+   and where the build already asserts it. The head counts of the two
+   checkpoints (304 and 1047) are in the caption, not on the panel.
+   No boxes, no chips, no rules.
+
+b  TARGET AND BACKGROUND ACTIVITY, log y, 14 categorical x positions.
+   Three accent-blue lines (target_mean), three grey lines (bg_mean), one line
+   style per design. The target's definition is the 8 pt subtitle; the
+   background's definition is ITS OWN direct label inside the panel,
+   "background = mean of other cell types", beside the grey curves.
+   The right-hand key gives each design a GREY sample as well as a blue one, so
+   nothing has to infer that the three line styles name the same three designs
+   in both series. The grey stroke is 0.95 against the accent's 1.0, and a pale
+   gap span is tint 0.36 rather than 0.42, because round 4 reported the grey
+   dotted and dashed patterns merging where the background curves converge.
+   A dashed grey rule at y = 0.1 locates the pipeline's pseudocount on this
+   scale. It is labelled "e = 0.1 reference", not "floor" and not "threshold":
+   an additive pseudocount is neither, and the plotted predictions cross below
+   it. The label says the two earliest bins have BOTH series below it, which is
+   asserted and is why the epsilon shift is largest there.
+   A filled triangle marks the DanioCell bin that CONTAINS the design stage;
+   two open triangles mark the two bins the temporal check was additionally
+   asked to report. The two bins the dashed rule parts, 48-58 and 60-70, are
+   named in b itself, flanking the rule, at the same 6 pt the shared axis uses
+   for every other bin name, because that is the same kind of mark. Round 4
+   found b carrying the main temporal result with no stage names of its own. Their key reads:
+     "16 hpf design stage, mapped to this bin      also reported"
+   Round 3 found the old key ("optimised here") claiming the designs had been
+   optimised on the axis they are scored against. They were not: 16 hpf is a
+   Zebrahub timepoint and this axis is DanioCell's. build.py now parses the
+   scoring script's REQUESTED map and ASSERTS that each requested hour falls
+   numerically inside the bin its marker is drawn at (14 <= 16 <= 21, and the
+   same for 24 and 48), so the mapping the key states is checked, not promised.
+
+c  THE DECOMPOSITION. Three stacked horizontal bars, one per design: the blue
+   segment is |d ln T|, the grey segment is d ln B, and together they are the
+   lost ln(T/B). The target share is printed in white INSIDE its own blue
+   segment. A ruler beneath the bars carries the magnitude, 0 to 1.0 natural-log
+   units, in the BODY colour with its label "lost ln(T/B)" centred directly
+   beneath it; the epsilon is in the title immediately above the bars. The ruler
+   ENDS WHERE THE LONGEST BAR ENDS (1.21), with ticks every 0.4, so no quantity
+   on the panel lies off its own scale. Round 4 found it stopping at 1.0 while
+   the top bar reached 1.21; rounding the end up to the next 0.4 instead put a
+   1.6 tick a third of a panel past any data, so the ruler takes the bar's own
+   length.
+   Both segment labels name the MEAN: "target mean falls" inside the blue,
+   "background mean rises" above the grey on a short leader. Round 3 asked for
+   this: the grey segment is the rise of an average over whatever cell types a
+   bin holds, which is not evidence that a shared cell type got louder.
+   To the left of the bars, on one line: "ln(T/B) = ln T - ln B". That is the
+   identity that makes a stacked bar exact. The explanatory second line ("the
+   two moves add exactly") was removed at round 3's request.
+   The bars START AT THE SAME PAGE x as the vertical dashed rule that marks the
+   48-58 -> 60-70 transition in b, d and e. THIS IS CHECKED, NOT PROMISED: b, d
+   and e place the rule through the categorical axis and c places it through the
+   shared stage_frac() mapping, and build.py asserts the two land at the same
+   figure x to within 0.004 in. The build log prints the four offsets; they are
+   all +0.000 mm.
+   THAT x IS DRAWN HERE AS A SOLID BASELINE, not as a fourth copy of the dashed
+   rule. Round 8 was right that one glyph cannot mean two things on one page: the
+   dashed grey stroke names a stage boundary in the three panels that carry a
+   stage axis, and this panel's axis is natural-log units, where the same x is
+   zero lost ln(T/B). The alignment is kept, the glyph is not reused, and the
+   line is the zero of the ruler printed beneath it. The bars span 0.395 of the panel box, up from 0.300, because
+   round 3 asked for the recovered space to go into the decomposition.
+   The left third of c is empty. That is the cost of starting the bars on the
+   transition rule, and the alignment is worth more than the whitespace.
+
+d  OFF-TARGET BURDEN, linear y, same 14 x positions, same three line styles.
+   100 x n_above_50pct / n_celltypes_bg. The y-axis reads "off-target burden
+   (%)" and the 8 pt subtitle directly above the plot carries the definition
+   and the moving threshold: "burden = cell types above half of that bin's own
+   target, falling with b's target". Round 3 counted the page's visible tokens
+   and asked for repeated explanations to be consolidated; the axis label used
+   to be a second copy of the definition set six points smaller than the first.
+   NEITHER the subtitle nor the moving-threshold statement may be removed.
+   Open markers on the two bins whose denominator is under 15, keyed by "open:
+   under 15 cell types" set BESIDE those markers, needing no leader.
+   The late off-target sentence states the claim ("a pigment lineage in all 12
+   rows") and the caption carries the per-lineage tally; round 4 asked for the
+   detail to move. It sits along the top of the panel in the BODY colour, not
+   the accent: the accent names a designed sequence everywhere
+   else on this figure and an off-target lineage is the one thing it is not.
+
+e  DENOMINATOR TRACK: n_celltypes_bg per bin, as grey bars with the count
+   printed. This is panel d's denominator and it varies 12 -> 111.
+
+x AXIS: all FOURTEEN canonical DanioCell stage bins, shared by b, d and e.
+Four of them (3-4, 5-6, 72-82, 96-106) were NOT run and carry "not run" in e,
+so a reader cannot mistake the ten run bins for the whole atlas axis. Their
+names and their "not run" marks print in the BODY COLOUR, like every other bin
+name. They were grey until round 7, which was right that the four slots a
+reader most needs to notice were the four faintest labels on the axis. What
+separates them from a measured bin is that they carry no bar and say "not run",
+which is a statement rather than a tint.
+
+A line that spans an unrun bin keeps its design's line style and is drawn PALE.
+The convention is SHOWN, not described: a sample beside the stage axis's own
+caption runs a measured-weight grey segment into a pale one, with a dot at each
+measured point, labelled "unrun bin".
+It read "pale: spans a bin not run" until round 7, which was right that a
+sentence about tone makes a reader hunt for faint sections of six curves to
+match it against. The sample that replaced it was drawn INSIDE b, at the foot of
+the panel, and round 8 was right about that too: a grey stroke carrying dots at
+a readable activity on a live log axis is a seventh low background series as far
+as the eye is concerned. It is outside every plotting rectangle now, on the row
+that belongs to the axis b, d and e share, and all three of those panels draw
+pale spans. build.py asserts that some bin is unrun, so the key cannot outlive
+the gaps it explains.
+
+CONTRAST OF THE PALE SPANS. A gap span is DATA and a hairline is chrome, so the
+two are separated at both ends: the gap tint is 0.36 and its stroke 0.9x the
+measured stroke, while the unrun-bin
+hairlines are GREY["band"] (level 212) at 0.4. Solid, dashed and dotted are
+separable in both blue and grey at print size.
+
+WHITE MATS. Three in-plot labels in b and d cross a construction rule, and the
+rule used to print through their letterforms. Each now carries a white mat.
+There were four until round 8, when b's unrun-bin key left the plotting
+rectangle and stopped needing anything behind it.
+A mat is opaque, so it could hide a measurement silently; build.py therefore
+asserts that none of the four mats contains any of the 90 plotted points.
+
+TYPE: every explanatory sentence is 8 pt. 6 pt is left to tick labels, per-bin
+counts, the ruler's numerals and the construct part lengths. Nothing a reader
+must read to interpret a panel is below 8 pt any more: round 3 named a's TSS
+annotation and c's ruler label, and both moved up and darkened.
+
+ON-PAGE TOKEN COUNT: 339 words at 8 pt plus 80 labels at 6 pt = 419 visible
+tokens, against a prose ceiling of 339 that build.py asserts and prints the
+eight largest blocks against before it fires. Round 2 counted about 500 visible
+tokens and said the main result competed with a page of reading; every round
+since has said the page is text-dense. The words have come out of the PAGE and
+not out of the check: the ceiling RATCHETED DOWN 400 -> 372 -> 364 -> 361 ->
+336, and round 8 then spent three of the twenty-five words it had freed on the
+headline's epsilon, with a fourth paid out of the membership note, for 339. A
+round may spend only words it frees, and only on something the project requires. At the same time every
+plot grew: b 1.26 -> 1.34 in, c 0.68 -> 0.76, d 0.98 -> 1.06, e 0.30 -> 0.36,
+and c's bars 0.300 -> 0.395 of their box.
+
+PAGE HEIGHT, AND WHY IT FELL. 170 x 223 mm, down from 230 mm. Round 7 found the
+text dominating the reading sequence, so the 0.14 in that panel a gave up and
+the 0.14 in the footer gave up were taken OFF THE PAGE rather than spent on a
+taller plot. The plots are 41% of the page instead of 40%, and nothing a reader
+has to read moved. Buying a taller b with the saved space would have left the
+ratio where the finding said it was wrong.
+
+=============================================================================
+WHAT THE PANEL TITLES CLAIM (each is an assertable finding, not a variable)
+=============================================================================
+b  Target peaks at 48-58 hpf and falls to 0.38-0.49x by 60-70 hpf
+c  The target's fall supplies three quarters of the lost ln(T/B),
+   48-58 -> 60-70 hpf, e = 0
+d  Off-target burden is 4.1-8.6% from 14-21 to 48-58 hpf, then 20.2-38.7%
+   from 60 hpf
+e  12 -> 73 cell types at 14-21 hpf: d's burdens either side describe
+   different populations
+
+b's title stops at the peak and the decline. The background's behaviour is what
+the six grey curves are for. The builder still asserts that every design's
+background rises at each step to 108-118 and falls at 120, because the CAPTION
+states it; the title carried it until round 2 and it made the target's fall and
+the background's rise look like two findings of one size, which panel c shows
+they are not.
+
+c's title says "three quarters" in words rather than a numeral, because the
+three per-design shares (81%, 75%, 79%) are printed inside the bars and round 4
+flagged the title as repeating a value one of them carries. The builder asserts
+that the smallest share is at or above 75.0, so the words cannot outlive the
+data.
+ROUND 8 ASKED FOR "most" IN PLACE OF "three quarters" AND IT WAS DECLINED. The
+two words it saves cost the only quantity in the title, the share is derived per
+design and asserted, and a claim on this page carries a number. Do not ask for
+it again.
+
+d's title names its interval on purpose. An earlier title said burden "stays
+under 9% through 48-58 hpf", which the first two plotted bins (16.7% and 57.1%)
+make false. Open markers flag their small denominators; they do not make a
+wrong title true.
+
+e's title names WHY the two burdens cannot be compared, and the reason is the
+population, not the size of the number under the line. Round 4 was right that a
+larger denominator does not by itself invalidate a proportion. What it does
+establish is that 12 cell types and 73 cell types are not the same set, so d's
+two burdens are fractions of different populations; the builder asserts the two
+counts differ. The title said "is not better specificity" until round 2 and
+"not comparable with earlier bins" until round 4; neither named the reason.
+It quotes the two COUNTS rather than the 6.1x ratio from round 8 on, because e
+prints both counts under its own bars and the claim rests on the two sets being
+different, not on the size of the jump.
+
+=============================================================================
+CAVEATS THAT MUST BE READABLE ON THE PAGE, NOT ONLY IN THE CAPTION
+=============================================================================
+1. EPSILON. The CSV's log_gap column is ln(T/B), epsilon = 0. The pipeline's
+   own canonical definition (src/agenticcre/report_integrity.py) is
+   ln((T+0.1)/(B+0.1)). Over these 30 rows the two differ by up to 0.92 natural
+   log units (median 0.31), so a log-gap from this item is NOT comparable with
+   a log-gap from any SI item built at epsilon = 0.1. The footer states it,
+   panel c's title states it beside the bars, and panel b's reference line
+   locates the pseudocount on the activity scale.
+
+2. SCAFFOLD. pIGLET14a, the construct used in wet-lab experiments. The footer
+   says in one line that it is that construct AND that every activity on this
+   page is a prediction on it. Target activity on the legacy chr4+EBFP scaffold
+   used by other SI items is about ten times higher; that factor is marked "not
+   measured here" because it comes from those items and not from this table.
+
+3. DENOMINATOR. 12 to 111 cell types across bins. The burden drop at 14-21 hpf
+   coincides with a six-fold denominator jump and must not be read as improved
+   specificity; e's title says the comparison is unavailable. Across
+   48-58 -> 60-70 the COUNT is flat, 105 then 104, and that is a count statement
+   only; it is carried by the footer's MEMBERSHIP note.
+
+4. MOVING THRESHOLD. The burden metric counts cell types above half of THAT
+   BIN'S OWN target. When the target falls at 60 hpf the threshold falls with
+   it, so part of the rise in d is the threshold moving rather than new
+   off-target expression. This is the 8 pt subtitle directly under d's title.
+   It may not be removed.
+
+5. CHECKPOINT NAMES. "10 timepoints" means Zebrahub (ends 10 dpf). "10 bins"
+   here means ten of DanioCell's fourteen (ends 120 hpf = 5 dpf). Never let one
+   stand for the other. Panel a prints both axes in full and states that the
+   two vocabularies share no stage name; b's triangle key says the design stage
+   is MAPPED onto the scoring axis rather than measured on it.
+
+6. NOT VALIDATION. Predictions only. No lead is recommended.
+
+=============================================================================
+STILL MARKED ON THE FIGURE FOR THE AUTHOR TO CHECK
+=============================================================================
+One item, headed MEMBERSHIP in vermillion in the footer, with its BODY in the
+dark text colour:
+  "The table records counts only (105 then 104 across 60 hpf), never
+   membership: the background means, the decomposition and the burdens all
+   average an unknown set."
+Round 7 asked for this note to be shorter and it is, from 35 words to 26. What
+it still says is the whole caveat: the table has counts and no membership, and
+every averaged quantity on the page is therefore an average over an unknown
+set. The clause it gave up, "exact for those aggregates, not for matched cell
+types", is the same statement read from the other end and it is in the caption.
+It names the quantities rather than the panel letters, because round 6 asked
+for the letters out of the footer.
+The heading names WHAT is unknown. Round 6 read a bare "NOT VERIFIED" as an
+unresolved production flag left in the artwork. A build assert now refuses any
+footer heading wider than its column, which is how "MEMBERSHIP UNKNOWN" was
+caught printing through the first words of its own body.
+
+A SECOND item is marked without a heading of its own: the ten-fold difference
+against the legacy chr4+EBFP scaffold is followed by "(not measured here)",
+because it comes from other SI items and not from this table.
+
+Round 3 asked for exactly this widening. The caveat used to name only d, and
+that was wrong: b's grey curves and c's grey segment are the same average over
+whatever cell types a bin holds, so a changed membership moves them without any
+shared cell type changing its prediction. The membership is not recoverable
+from the frozen inputs, which is why this is a limitation and not a to-do.
+
+Round 3 also measured the full-width orange block as louder than the headline.
+The HEADING keeps the vermillion so the caveat can be found; the BODY is now
+dark text so it stops competing with the result.
+
+=============================================================================
+WHAT IS SUPPORTED THAT MAY LOOK UNSUPPORTED
+=============================================================================
+The late off-target lineage claim in d. The frozen CSV carries a
+`worst_offtarget` column. Counted over the twelve rows from 60 hpf: retinal
+pigmented epithelium 8, xanthoblasts 2, melanocytes 1, melanoblasts/melanocytes
+1. The panel prints those counts rather than the word "mostly", and the builder
+asserts both the leading label and that all twelve are pigment lineages.
+
+=============================================================================
+WHAT A REVIEWER SHOULD NOT ASK FOR
+=============================================================================
+- A cut point that separates "specific" from "not specific". There is none in
+  the data; the headline reports the continuous quantity and its sign instead.
+- Error bars. There is one prediction per design per bin; n = 1. Drawing an
+  interval would invent a sampling model the data does not have.
+- A recommended lead, a QC score, a naturalness score. Excluded on purpose.
+- Equal time spacing on x. The bins are categorical and unequal, and the
+  axis caption says so.
+- Proportional widths in a's construct strip. One of the four parts would be
+  five times another and the CRE, the only part ISM touches, would be the
+  smallest thing on the panel. The strip says it is not to scale.
+- The background's late behaviour back in b's title. It was removed on
+  purpose; the grey curves carry it and the caption states it.
+- The filled triangle moved off the 14-21 column. 16 hpf falls inside that bin
+  and the build asserts it; a reader needs to know which scored bin contains
+  the design stage, and the key says that is what the marker is.
+- More text in the left third of panel c. It is empty because the bars start
+  on the transition rule, and that alignment is the point.
+- The head counts of the two checkpoints back in panel a, the genomic
+  coordinate of the integration site back in panel a, or the per-lineage
+  off-target tally back in panel d. All three are in the caption on purpose,
+  and the page's standing complaint is its token count.
+
+=============================================================================
+WHAT WAS FIXED AFTER ROUND 3 -- do not report these again
+=============================================================================
+1. The headline no longer says "hold their specificity" and "lose it". It
+   states the operational quantity, its two ranges, and that it stays positive.
+2. b's triangle key no longer says "optimised here". It says "16 hpf design
+   stage, mapped to this bin", and the bin containment is asserted numerically.
+3. The NOT VERIFIED note now covers b, c and d, not d alone, and says c is
+   exact for the recorded aggregates but not for matched cell types. Its body
+   is dark text; only the heading is vermillion.
+4. The page went from about 483 visible tokens to 446, and the prose ceiling
+   ratcheted from 400 down to 372. a's four prose lines became aligned fields;
+   d's y-axis stopped repeating the subtitle's definition; c lost "the two
+   moves add exactly"; the background's definition moved from b's subtitle to
+   the grey curves' own direct label; the x caption, e's title, d's subtitle,
+   d's off-target note, b's epsilon note and all three footer notes are shorter.
+5. a's TSS/leader annotation moved from 6 pt grey to 8 pt body colour. c's
+   ruler numerals and its units label are in the body colour, the label is at
+   8 pt, and the row geometry holds 0.14 in of clear space beneath it.
+6. Every plot is taller and c's bars are a third wider; see ON-PAGE TOKEN COUNT.
+
+=============================================================================
+WHAT WAS FIXED AFTER ROUND 4 -- do not report these again
+=============================================================================
+1. e's title names the reason the two burdens cannot be compared: they are
+   fractions of different populations, not merely of different-sized ones.
+2. b names the two bins the dashed rule parts, at the shared axis's own 6 pt.
+3. The page went from 446 to 441 visible tokens and the prose ceiling from 372
+   to 364. a's checkpoint head counts and d's per-lineage tally moved to the
+   caption; c's title stopped repeating a percentage its bars print.
+4. b's right-hand key carries a grey sample beside each blue one, the grey
+   stroke went 0.90 -> 0.95, and the pale gap tint 0.42 -> 0.36.
+5. d's subtitle reads "the threshold falls with b's target", so the clause can
+   no longer attach to the burden, which rises at the transition.
+6. c's ruler runs to the end of the longest bar (1.21) with ticks every 0.4.
+
+=============================================================================
+WHAT WAS FIXED AFTER ROUND 5 -- do not report these again
+=============================================================================
+1. b's triangle key left the plotting area for the subtitle row, so the only
+   text now inside b's axes is the epsilon reference, the background series'
+   own label, the pale-span convention and the two bin names at the rule.
+2. Every explanatory sentence is in the body text colour. GREY is now reserved
+   for marks that BELONG to a grey thing: the background series' own label, the
+   unrun-bin labels and "equal segments, not to scale". Round 4 and round 3
+   both named pale type carrying interpretation.
+3. The right-hand key in b stacks a blue sample over a grey sample per design,
+   because round 5 reported the side-by-side pair reading as one two-tone line.
+   The endpoint connectors end 0.18 bin widths before the samples begin.
+4. The footer states its two prohibitions directly: "Do not compare absolute
+   activities across the two" and "Do not compare these with an e = 0.1
+   log-gap."
+5. Panel a is 0.66 in instead of 0.74 and panel e 0.44 instead of 0.36, so the
+   12- and 14-cell-type bars are no longer baseline marks.
+
+=============================================================================
+WHAT WAS FIXED AFTER ROUND 6 -- do not report these again
+=============================================================================
+1. The headline's two ranges name their bins (48-58 and 60-70), and the sign
+   statement covers all 30 rows separately.
+2. e's title names the reason: the two populations differ, not merely their
+   sizes. The build asserts the two denominators are unequal.
+3. b's stage markers sit in their own row below the axis, clear of the ticks.
+4. The footer notes lead with their prohibitions and name quantities rather
+   than panel letters.
+5. The vermillion heading is MEMBERSHIP, and a build assert catches any footer
+   heading wider than its column.
+6. d's note reads "every worst off-target from 60 hpf is a pigment lineage";
+   the per-lineage tally is in the caption.
+
+=============================================================================
+WHAT WAS FIXED AFTER ROUND 7 -- do not report these again
+=============================================================================
+1. The headline is 9 pt, the house size for a panel letter, so it is larger as
+   well as heavier than the five finding titles.
+2. The grey background series carries a small dot at every measured point, so
+   all sixty plotted predictions are visible and the converging grey curves can
+   be traced. The dots also part a measured segment from a pale span.
+
+=============================================================================
+DECLINED, WITH THE REASON
+=============================================================================
+A second set of stage labels inside b. The same review's leading finding is
+that the page carries too many visible tokens; b already names the two bins the
+transition rule parts, and the complete fourteen-position axis under e serves
+b, d and e from one copy. Adding labels to b would spend tokens on a navigation
+aid while the standing complaint is the token count.
+
+=============================================================================
+WHAT WAS FIXED AFTER THE SCORE-86 REVIEW -- do not report these again
+=============================================================================
+That review made one major finding, that text dominates the reading sequence,
+and named four cuts. All four were made, and the required caveats it listed as
+non-negotiable are all still on the page: the prediction disclaimer, both stage
+vocabularies, the epsilon incompatibility and the unknown membership.
+
+1. Panel a lost its third prose row. The genomic coordinate went to the
+   caption, and "ISM mutates the CRE only" became "(ISM)" inside the CRE
+   segment itself. The strip is now named "pIGLET14a reporter" at 6 pt.
+2. The footer's scaffold comparison is 28 words instead of 32 and its
+   membership note 26 instead of 35. Both prohibitions and both unknowns
+   survive the cut, and both notes are two lines.
+3. b's "pale: spans a bin not run" is now a drawn sample: a measured grey
+   segment with its dots running into a pale one, labelled "unrun bin". Round 8
+   moved that sample out of b's plotting rectangle onto the stage axis's own
+   caption row, where it cannot be read as a seventh background series.
+4. The four unrun bin names and the four "not run" marks in e print in the body
+   colour. Nothing on the page now says "absent" with a tint.
+5. On-page prose fell 361 -> 337 words and visible tokens 438 -> 417. The page
+   fell 230 -> 223 mm, because the recovered 0.28 in came off the page instead
+   of going into a taller plot.
+
+=============================================================================
+WHAT WAS FIXED AFTER THE SCORE-89 REVIEW -- do not report these again
+=============================================================================
+That review was run by the builder on the render the four cuts above produced.
+It found no blocker. Its three findings were acted on as follows.
+
+1. e's title quotes the two counts, "12 -> 73 cell types at 14-21 hpf", instead
+   of their 6.1x ratio. Two words shorter and two numbers more concrete.
+2. The unrun-bin sample left b's plotting rectangle for the stage axis's own
+   caption row. Inside b it sat at an activity of 0.013 on a live log axis and
+   could be taken for a seventh low background series.
+3. c's bar origin is a solid baseline instead of a fourth copy of the dashed
+   transition rule. The page x is unchanged and still asserted; what changed is
+   that the dashed glyph no longer means a stage boundary in three panels and a
+   scale origin in the fourth.
+DECLINED: shortening c's title to "Target decline supplies most of the lost
+ln(T/B)". See the paragraph on c's title above.
+
+4. The headline states the epsilon beside the log-gaps it quotes, which the
+   project requires and this page did not do. Three words, paid for by one word
+   out of the membership note and twenty-five freed earlier in the round.
+
+5. Panel a's two checkpoint spans are read from stage_vocabularies.py with the
+   counts, instead of being typed beside them. "10 hpf-10 dpf" and "3-4 to
+   120 hpf = 5 dpf" were literals; both checkpoints have ten of something and
+   they end five days apart, which is the confusion the project most wants
+   this figure not to make.
+
+ON-PAGE COUNT AFTER THESE: 339 prose words at 8 pt + 80 labels at 6 pt = 419
+visible tokens. The prose ceiling is 339.

@@ -1,10 +1,123 @@
 {
-  "optimization_rows": 48,
-  "transfer_rows": 144,
-  "sequence_rows": 48,
-  "mean_pairwise_identity_percent": {
-    "MHB": 53.895833333333336,
-    "adaxial": 55.104166666666664
+  "figure_size_in": [
+    6.6929,
+    5.89
+  ],
+  "figure_size_mm": [
+    170.0,
+    149.6
+  ],
+  "font_resolved": {
+    "font": "Avenir Light",
+    "avenir": true
   },
-  "common_start_sequences_confirmed": true
+  "words_on_page": {
+    "prose": 225,
+    "axis_furniture": 86,
+    "total": 311,
+    "prose_budget": 226
+  },
+  "footer_gap_in": 0.1858,
+  "marker_clearance_in": 0.0508,
+  "epsilon": 0.1,
+  "stage": "16hpf",
+  "checkpoint_verified": false,
+  "cargo_recorded": false,
+  "atlas_family_derived_from_stage": "Zebrahub Decima",
+  "run_day": "2026-03-24",
+  "records_with_locus": 32,
+  "records_without_locus_all_chr4": true,
+  "records_with_timestamp": 32,
+  "native_log_gap_mean": {
+    "MHB": {
+      "MHB_default": 1.1404,
+      "pIGLET14a": 1.1483,
+      "pIGLET24b": 0.978
+    },
+    "adaxial": {
+      "MHB_default": 2.9074,
+      "pIGLET14a": 3.1634,
+      "pIGLET24b": 3.1454
+    }
+  },
+  "native_log_gap_spread": {
+    "MHB": 0.1703,
+    "adaxial": 0.2559
+  },
+  "identity_observed_pairwise_mean": 54.5,
+  "identity_expected_mean": 51.4649,
+  "identity_excess_points": 3.0351,
+  "identity_per_group": {
+    "MHB chr4 vs 14a": {
+      "observed": 53.62,
+      "null": 50.77
+    },
+    "MHB chr4 vs 24b": {
+      "observed": 52.62,
+      "null": 49.3
+    },
+    "MHB 14a vs 24b": {
+      "observed": 55.44,
+      "null": 52.82
+    },
+    "adaxial chr4 vs 14a": {
+      "observed": 55.94,
+      "null": 52.58
+    },
+    "adaxial chr4 vs 24b": {
+      "observed": 53.88,
+      "null": 52.15
+    },
+    "adaxial 14a vs 24b": {
+      "observed": 55.5,
+      "null": 51.18
+    }
+  },
+  "native_log_gap_max_single_start_swing": 0.6112,
+  "identity_wilcoxon": {
+    "n_starts": 16,
+    "W": 2.0,
+    "p": 9.1552734375e-05,
+    "n_positive": 15
+  },
+  "endpoint_to_start_identity_mean": 69.5521,
+  "endpoint_to_start_identity_range": [
+    59.5,
+    80.0
+  ],
+  "unrelated_start_control": {
+    "mean": 25.131,
+    "n": 168
+  },
+  "retained_median_percent": {
+    "MHB": 30.02,
+    "adaxial": 66.31
+  },
+  "retained_transfers_per_target": {
+    "MHB": 48,
+    "adaxial": 48
+  },
+  "retained_route_median_range": [
+    5.97,
+    87.85
+  ],
+  "retained_worst_route": {
+    "celltype": "MHB",
+    "optimized_at": "pIGLET14a",
+    "evaluated_at": "MHB_default",
+    "median_percent": 5.97
+  },
+  "retained_best_route": {
+    "celltype": "MHB",
+    "optimized_at": "pIGLET24b",
+    "evaluated_at": "pIGLET14a",
+    "median_percent": 87.85
+  },
+  "retained_negative_count": 3,
+  "retained_minimum_percent": -3.38,
+  "outputs": {
+    "png": "/hpc/projects/data.science/yangjoon.kim/github_repos/manuscript-agentic-reg-seq-design/figures/SI/SI-X1.png",
+    "pdf": "/hpc/projects/data.science/yangjoon.kim/github_repos/manuscript-agentic-reg-seq-design/figures/SI/SI-X1.pdf",
+    "svg": "/hpc/projects/data.science/yangjoon.kim/github_repos/manuscript-agentic-reg-seq-design/figures/SI/SI-X1.svg"
+  }
 }

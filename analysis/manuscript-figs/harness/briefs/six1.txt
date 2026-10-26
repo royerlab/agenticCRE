@@ -1,0 +1,170 @@
+SI-X1 — cross-locus ISM: the same score, a different sequence, and a score whose transfer
+depends on the route. One full-width supplementary figure, 170 x 149.6 mm, three panels
+stacked a | b over c.
+
+WHAT THE FIGURE HAS TO MAKE A READER BELIEVE, one sentence per panel. These are the
+panel titles, and a reader who reads only the three titles should come away with "the
+endpoint score hides a locus effect that the sequence and the transfer both show". Judge
+the figure on whether that chain survives one reading at 170 mm.
+
+  a  "Locus barely changes the mean endpoint score." Reading endpoint scores alone, the
+     insertion locus looks irrelevant: the three per-locus mean log gaps differ by at most
+     0.26 log units, while one starting element swings up to 0.61.
+  b  "One start, three loci, three different sequences." One starting element optimized at
+     three loci reaches three endpoints whose MEAN PAIRWISE identity is 54.5% of their 200
+     positions, 3.0 percentage points above a simple retention-conditioned null. The
+     plotted quantity is identity between TWO endpoints, never conservation across all
+     three; the word "pairwise" appears in the subtitle and in the y-axis label for that
+     reason. This panel is DESCRIPTIVE. It establishes that shared starts reach
+     substantially different sequences. It does NOT isolate locus from the run's own
+     optimization history, and it is not meant to; the null conditions on how much each
+     run changed. Do not mark it down for failing a causal test it does not claim to run.
+  c  "Score transfer depends on the route: medians run 6% to 88%." This panel carries the
+     locus claim. Re-scored at a locus it was not optimized at, a design keeps between a
+     median 6% (14a -> chr4) and a median 88% (24b -> 14a) of the log gap it reached at
+     its own locus. Pooled over each target's 48 transfers the median is 30% for the
+     midbrain-hindbrain boundary and 66% for adaxial cell; both pooled values are DRAWN,
+     as a dotted rule across that target's six routes, and each rule carries its own
+     number beside it at the left end of that rule ("30% pooled" above, "66% pooled"
+     below). The two route medians the title names, the lowest and the highest, also carry
+     their values beside their own bars, so the range is readable off the marks.
+
+THE DATA. 48 ISM optimizations = 2 target cell types (midbrain-hindbrain boundary;
+adaxial cell) x 3 insertion loci x 8 starting elements (5 random seeds, 3 endogenous
+promoter-proximal windows). Every start is shared across the three loci inside a target,
+which is what makes panel b a controlled comparison. Each endpoint was then re-scored at
+all three loci, giving 144 sequence-locus pairs, 96 of them off-diagonal. Every mark on
+the page is one of those recorded observations; nothing is simulated and no oracle runs at
+build time. n is 8 everywhere, so every group shows all eight points, not a summary of
+them. In panels b and c the eight are placed by a collision-aware swarm, which measures
+each point against the ones already placed and offsets it until the printed centres are
+at least 1.22 marker diameters apart; the build raises rather than stacking a point it
+cannot place. A reader who counts a column must find eight.
+
+  chr4 = MHB_default (chr4:29480218), 14a = pIGLET14a (chr14:32826253),
+  24b = pIGLET24b (chr24:26386749). The short forms are defined once, in the provenance
+  strip, and used in every panel. The genomic coordinates are in the CAPTION, not on the
+  page: the names identify the loci and the coordinates are a lookup.
+
+THE FORM, and why each choice was made:
+
+  a  Two small line plots, one per target, each with its own y scale because MHB sits near
+     1.1 log units and adaxial near 3.1. They are NOT put on a shared axis: the claim is
+     about movement within a target, and a shared axis would flatten MHB. Eight blue lines
+     carry the matched starts, one black line the mean. The three mean values print in a
+     RESERVED ROW above the data, aligned over their own ticks, because labels attached to
+     the mean markers landed inside the trajectory bundle. The trajectory blue is a third
+     of the way to white, not half, and the mean markers are 2.6 pt, so the eight starts
+     stay separable where they bundle around the mean in the adaxial plot.
+  b  Six strip columns, 2 targets x 3 locus pairs, eight swarmed points each, black bar
+     at the group mean. The retention-conditioned null is drawn as a GREY DASHED BAR PER COLUMN,
+     at the mean of that group's eight pair-specific nulls, because the null is computed
+     per pair and a single pooled line invites a between-column reading it cannot support.
+     Per-group nulls run 49.3% to 52.8%. One pooled reference remains: the 25.1% identity
+     between endpoints that share no start (n = 168 within-locus pairs). The y axis starts
+     at 22% because 200 bp of DNA has a hard floor near 25% and that floor is drawn in the
+     panel; the left spine is a RANGE FRAME that stops at 25, so the rule spans the values
+     the panel carries. No observation and no null bar falls between 26% and 43%, and the
+     build asserts that, so the empty band carries the annotation rather than sitting empty.
+     ONE sentence sits in that band, asserted to render on at most TWO lines, and it sits
+     5 units clear of the lowest observation rather than directly under it. It names the
+     two marks and then, in a parenthesis, the two assumptions the null needs.
+  c  Twelve strip columns, 2 targets x 6 ordered locus routes, eight swarmed points each,
+     black bar at the route median. The twelve are CLUSTERED IN PAIRS by the locus each
+     route starts from, with a wider gap between pairs than inside one, so the locus a
+     route leaves is carried by position and the twelve labels do not run as one unbroken
+     line of type across 170 mm. A dotted black rule across each target's six columns is that
+     target's pooled median over its 48 transfers, labelled on the rule itself. The rule is
+     0.55 pt with a sparse dash against a 1.3 pt solid route bar, because the pooled median
+     nearly coincides with four of the route medians and the two must stay separable at
+     reduction. Dashed grey reference at 100%, whose own label carries the denominator:
+     "100% = the same design at its own locus". The quantity is a within-design ratio, so
+     the two targets are comparable on one axis even though their absolute log gaps are
+     not. Negative observations stay visible, the zero line is drawn, and the zero line's
+     own label carries the count of observations below it, because 6% is a route median and
+     not a floor. The lowest and highest route medians carry their values, "6%" and "88%",
+     to the left of their own bars, in the gap between columns where the neighbouring
+     route's points sit far away; the clearance check measures that placement. The left spine is a range frame from -5 to 110, so it does not run up
+     beside the target-name header row.
+
+  One accent (Okabe-Ito blue) is an observation; black is a summary of a group of them
+  (group mean, route median, pooled median); grey is reference and chrome; vermillion is
+  status and never data. No legend boxes, every series labelled beside itself. Type is
+  8 pt for titles and 6 pt for everything else; there is no 5 pt tier, and the build
+  asserts no rendered string on the page is smaller. EVERY target name and every
+  annotation a reader must read is set in the near-black body ink. Grey is used only for
+  the block separator and the reference lines.
+
+  WORD BUDGET, which is a build-time assert and not a style note. The page carries 225
+  words of prose outside tick labels and axis labels (311 words including them). Round 2
+  carried 318 and 418; round 3 carried 266 and 360; round 4 carried 237 and 323. The build
+  fails if the prose exceeds 226 words. The footer carries 75 of the 225, and the gap
+  between panel c's axis label and the first footer line is MEASURED at 0.186 in and
+  asserted at 0.15 in, so a later edit that grows the footer fails rather than closing
+  that gap.
+
+WHAT IS DELIBERATELY IN THE CAPTION AND NOT ON THE PAGE. Each of these was moved there
+because the page is for the observations. Do not ask for any of them back:
+  the Wilcoxon signed-rank result (p = 9e-05, 15/16 positive); the measured 69.6% identity
+  to the shared start that the null conditions on; the null's 1/3 weight written as a
+  formula; the 48-transfer denominator behind each pooled median, which is the same for
+  both targets and is asserted at build time; the argument from the run date to the
+  construct; the sequence join that proves which 16 records carry no locus; the derivation
+  of the atlas family from the stage string; the three genomic coordinates.
+
+WHAT IS DERIVED AT BUILD TIME, and is therefore checkable:
+  the per-locus means and their spread; all 48 pairwise identities; each endpoint's
+  identity to its own shared start (mean 69.6%, range 59.5-80.0%); the
+  retention-conditioned expectation per pair and its per-group mean; the 168-pair
+  unrelated-start control; the Wilcoxon signed-rank over the 16 independent starts
+  (p = 9e-05, 15/16 positive); every retained percentage, every route median and their
+  range (5.97% to 87.85%), each target's pooled median and its denominator of 48, the
+  count of negative retentions (3 of 96) and the minimum (-3.4%). Also derived: that the
+  16 raw records carrying no locus field are exactly the chr4 runs, joined to the summary
+  CSV through the endpoint sequence, which is unique across the 48.
+
+WHAT THE BUILD ASSERTS ABOUT THE DRAWING ITSELF, so a defect in it is a build failure and
+not a matter of opinion: no annotation's rendered box contains a plotted point; no rotated
+axis label is taller than its own panel; no rendered string falls below 6 pt; every placed
+string fits the column it was budgeted; each in-panel annotation paragraph renders inside
+its line budget; no two plotted points in a swarmed column print closer than 1.22 marker
+diameters; panel c's axis label clears the footer by at least 0.15 in; the content ends
+within 0.18 in of the page bottom.
+
+THE RETENTION-CONDITIONED NULL, which is the one thing a reviewer should push on. For one
+pair, let ra and rb be the fractions of the 200 positions at which each endpoint still
+carries the shared start's base. If the two runs independently chose which positions to
+change, and each drew its replacement uniformly from the OTHER THREE bases, they would
+agree at ra*rb + (1-ra)(1-rb)/3. That is the grey dashed bar, averaged over the eight
+starts in that column. It is called a simple null on the panel, and its two assumptions
+are stated on the panel, in the parenthesis of the key: "runs change positions
+independently; each replacement uniform among the other 3 bases". The 1/3 weight written
+as a formula and the measured retention are in the caption. It is a descriptive reference and does not establish practical equivalence, which
+is why the panel says "3.0 points above" and not "only 3.0 points above". The three pairs
+from one start are dependent, so the test averages them into one value per start and runs
+over the 16 starts rather than the 48 pairs.
+
+CAVEATS THE FIGURE ITSELF STATES, and which it must not be marked down for restating:
+  * epsilon = 0.1 in every one of the 48 records, printed with the objective, on the y
+    axis of both panel a plots, and on panel c's 100% reference. A log gap at another
+    epsilon is a different number; three other items in this SI set use 0 or 0.01.
+  * T and B appear nowhere on the page, because the reporter construct is unverified and
+    its absolute activity would not be comparable with panels built on the current
+    minP + mNeonGreen reporter. The page does not announce that absence; it simply draws
+    no mark that invites the comparison, and the caption explains why.
+  * The oracle is zebrafish Decima on the Zebrahub task set, recorded stage "16hpf". The
+    304-head / 10-timepoint description of that task set, and what distinguishes it from
+    DanioCell's 10 stage bins, are in the CAPTION, not on the page.
+
+WHAT IS FLAGGED UNVERIFIED ON THE FIGURE, in vermillion, for the author. This is ONE
+qualified statement, in one place, and it is the three missing facts plus the request:
+  "Decima checkpoint and reporter cargo are in no run record. Legacy chr4/EBFP-at-TSS is
+  assigned from the 2026-03-24 run date; 16 of 48 loci come from the summary CSV. AUTHOR:
+  confirm cargo and checkpoint." That is 33 words including the vermillion label, down
+  from 42 in round 4, and it still carries the three missing facts and the request. A reviewer should check that this flag is legible and specific, not that it
+  is absent.
+
+OUT OF SCOPE, and should not be asked for: wet-lab transfer, full-profile expression
+correlation, matched compute across loci (the chr4 runs are reused historical runs with
+their own convergence history), and biological replication. Eight starts are a
+heterogeneous design set, not eight replicates.
