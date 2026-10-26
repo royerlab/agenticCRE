@@ -23,11 +23,16 @@ CODA/Malinois tools are deprecated as of 2026-04-23 — superseded by
 import asyncio
 import json
 import warnings
-from typing import Any, Dict
+from typing import Any, Dict, List, Tuple
 
 from claude_agent_sdk import tool
 from agenticcre.mcp.server_factory import create_sdk_mcp_server
 
+from agenticcre.mcp.dispatch_args import (
+    PREDICTION_KEYS,
+    drop_other_backend_args,
+    report_ignored_args,
+)
 from agenticcre.mcp.schema_utils import enrich_description
 from agenticcre.mcp.slurm_wrapper import execute_with_slurm
 # Stage defaults and stage validation live in ONE place,
@@ -346,60 +351,90 @@ _GRELU_MODELS = {
 }
 
 
-def _dispatch_predict(args: Dict[str, Any]) -> Dict[str, Any]:
-    """Core dispatch for predict_activity (sync, called via to_thread)."""
+def _resolve_predict(args: Dict[str, Any]) -> Tuple[str, Dict[str, Any], List[str]]:
+    """Pick the function for predict_activity and build its keyword arguments.
+
+    Both routes call this. _dispatch_predict runs the function in this process.
+    predict_activity_mcp sends the payload to a scheduler job, and the job calls
+    the function by name without passing through _dispatch_predict.
+
+    Returns (tool_name, payload, dropped). The keys in ``dropped`` belong to the
+    other backend. They are already removed from ``payload``.
+    """
     model = args.get("model", "decima")
     payload = {k: v for k, v in args.items() if k != "model"}
 
     if model in ("decima", "daniodecima"):
         # daniodecima is the zebrafish checkpoint name; decima_predict
         # already loads the appropriate weights based on environment.
-        return _get_decima().decima_predict(**payload)
-    if model in _GRELU_MODELS:
+        tool_name = "decima_predict"
+    elif model in _GRELU_MODELS:
         # Schema clients can materialize false defaults for Decima-only controls.
+        # A false value is removed without a report. A true value raises.
         for key in ("legacy_scaffold", "return_full"):
             if payload.pop(key, False):
                 raise ValueError(f"{key}=True is supported only for Decima predictions")
+        tool_name = "grelu_predict"
+    else:
+        raise ValueError(
+            f"Unknown model={model!r}. Choices: 'decima', 'daniodecima', "
+            f"'grelu-borzoi', 'grelu-catlas', 'grelu-mpra-gosai'."
+        )
+
+    dropped = drop_other_backend_args(model, payload, PREDICTION_KEYS)
+    if tool_name == "grelu_predict":
         payload["model"] = _GRELU_MODELS[model]
-        return _get_grelu().grelu_predict(**payload)
-    raise ValueError(
-        f"Unknown model={model!r}. Choices: 'decima', 'daniodecima', "
-        f"'grelu-borzoi', 'grelu-catlas', 'grelu-mpra-gosai'."
-    )
+    return tool_name, payload, dropped
+
+
+def _dispatch_predict(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Core dispatch for predict_activity (sync, called via to_thread)."""
+    tool_name, payload, dropped = _resolve_predict(args)
+    if tool_name == "decima_predict":
+        result = _get_decima().decima_predict(**payload)
+    else:
+        result = _get_grelu().grelu_predict(**payload)
+    return report_ignored_args(result, dropped, args.get("model", "decima"))
 
 
 def _dispatch_filter_celltypes(args: Dict[str, Any]) -> Dict[str, Any]:
     """Core dispatch for filter_celltypes."""
     model = args.get("model", "decima")
     payload = {k: v for k, v in args.items() if k != "model"}
+    dropped = drop_other_backend_args(model, payload, PREDICTION_KEYS)
 
     if model in ("decima", "daniodecima"):
-        return _get_decima().decima_filter_tasks(**payload)
-    if model in _GRELU_MODELS:
+        result = _get_decima().decima_filter_tasks(**payload)
+    elif model in _GRELU_MODELS:
         # gReLU surfaces filtering through list_celltypes(contains=...)
         # which returns the filtered tracks subset. Map there.
         payload["model"] = _GRELU_MODELS[model]
-        return _get_grelu().grelu_list_celltypes(**payload)
-    raise ValueError(
-        f"Unknown model={model!r}. Choices: 'decima', 'daniodecima', "
-        f"'grelu-borzoi', 'grelu-catlas', 'grelu-mpra-gosai'."
-    )
+        result = _get_grelu().grelu_list_celltypes(**payload)
+    else:
+        raise ValueError(
+            f"Unknown model={model!r}. Choices: 'decima', 'daniodecima', "
+            f"'grelu-borzoi', 'grelu-catlas', 'grelu-mpra-gosai'."
+        )
+    return report_ignored_args(result, dropped, model)
 
 
 def _dispatch_list_celltypes(args: Dict[str, Any]) -> Dict[str, Any]:
     """Core dispatch for list_celltypes."""
     model = args.get("model", "decima")
     payload = {k: v for k, v in args.items() if k != "model"}
+    dropped = drop_other_backend_args(model, payload, PREDICTION_KEYS)
 
     if model in ("decima", "daniodecima"):
-        return _get_decima().decima_list_celltypes(**payload)
-    if model in _GRELU_MODELS:
+        result = _get_decima().decima_list_celltypes(**payload)
+    elif model in _GRELU_MODELS:
         payload["model"] = _GRELU_MODELS[model]
-        return _get_grelu().grelu_list_celltypes(**payload)
-    raise ValueError(
-        f"Unknown model={model!r}. Choices: 'decima', 'daniodecima', "
-        f"'grelu-borzoi', 'grelu-catlas', 'grelu-mpra-gosai'."
-    )
+        result = _get_grelu().grelu_list_celltypes(**payload)
+    else:
+        raise ValueError(
+            f"Unknown model={model!r}. Choices: 'decima', 'daniodecima', "
+            f"'grelu-borzoi', 'grelu-catlas', 'grelu-mpra-gosai'."
+        )
+    return report_ignored_args(result, dropped, model)
 
 
 @tool(
@@ -502,18 +537,13 @@ def _dispatch_list_celltypes(args: Dict[str, Any]) -> Dict[str, Any]:
     },
 )
 async def predict_activity_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
-    model = args.get("model", "decima")
-    payload = {key: value for key, value in args.items() if key != "model"}
-    if model in ("decima", "daniodecima"):
-        tool_name = "decima_predict"
-    elif model in _GRELU_MODELS:
-        tool_name = "grelu_predict"
-        payload["model"] = _GRELU_MODELS[model]
-    else:
-        raise ValueError(f"Unknown model={model!r}")
+    tool_name, payload, dropped = _resolve_predict(args)
     result = await execute_with_slurm(
         tool_name, payload, direct_handler=lambda name, data: _dispatch_predict(args),
     )
+    # A scheduler job never saw the filter, so report the dropped keys here. The
+    # in-process route has reported the same keys already.
+    result = report_ignored_args(result, dropped, args.get("model", "decima"))
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 

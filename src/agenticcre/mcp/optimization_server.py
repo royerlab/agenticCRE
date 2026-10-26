@@ -40,6 +40,11 @@ _pending_seed_meta: Dict[str, Dict[str, Any]] = {}  # run_id -> metadata
 from claude_agent_sdk import tool
 from agenticcre.mcp.server_factory import create_sdk_mcp_server
 
+from agenticcre.mcp.dispatch_args import (
+    OPTIMIZATION_KEYS,
+    drop_other_backend_args,
+    report_ignored_args,
+)
 from agenticcre.mcp.schema_utils import enrich_description
 from agenticcre.mcp.slurm_wrapper import execute_with_slurm, execute_direct
 from agenticcre.sdk.tools._opt_cap import clamp_opt_inits
@@ -1237,23 +1242,8 @@ _GRELU_OPTIMIZE_MODELS = {
 }
 
 
-# Keys that belong to exactly one backend. The dispatcher forwards its payload
-# verbatim, and neither decima_optimize nor grelu_optimize accepts **kwargs, so
-# an unrecognised key becomes an unexpected-keyword TypeError that the tool
-# registry converts into a soft {"error": ...} dict — a partial-looking result
-# rather than a rejected call. Drop the other backend's keys instead.
-_DECIMA_ONLY_KEYS = frozenset({
-    "timepoint", "cargo_seq", "fp_name", "insertion_site", "include_utr",
-    "legacy_scaffold", "softmin_beta", "temporal_pattern", "timepoints",
-    "lambda_offtarget", "lambda_pattern", "lambda_smooth", "lambda_magnitude",
-    # grelu_optimize has no ratio_epsilon parameter (checked against its
-    # signature), so passing it through would be a TypeError. It is dropped and
-    # reported in ignored_args like every other Decima-only key.
-    "peak_timepoint", "ratio_epsilon",
-})
-_GRELU_ONLY_KEYS = frozenset({
-    "organism", "off_target_celltypes", "element_window", "batch_size", "seed", "device",
-})
+# The keys that only one backend takes live in agenticcre.mcp.dispatch_args,
+# which this dispatcher shares with the prediction dispatchers.
 
 
 @tool(
@@ -1379,12 +1369,7 @@ async def optimize_sequence_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 
     # Report what was dropped rather than discarding it silently: a caller who
     # passed seed= to Decima should learn that Decima has no seed.
-    if model in ("decima", "daniodecima"):
-        dropped = sorted(k for k in payload if k in _GRELU_ONLY_KEYS)
-    else:
-        dropped = sorted(k for k in payload if k in _DECIMA_ONLY_KEYS)
-    for k in dropped:
-        payload.pop(k)
+    dropped = drop_other_backend_args(model, payload, OPTIMIZATION_KEYS)
 
     if model in ("decima", "daniodecima"):
         # decima_optimize uses ``objective_mode``; rename ``objective`` ->
@@ -1402,12 +1387,7 @@ async def optimize_sequence_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             f"'grelu-borzoi', 'grelu-catlas', 'grelu-mpra-gosai'."
         )
 
-    if dropped and isinstance(result, dict):
-        result["ignored_args"] = dropped
-        result["ignored_args_reason"] = (
-            f"not supported by model={model!r} and dropped before the call; "
-            "passing them had no effect"
-        )
+    result = report_ignored_args(result, dropped, model)
 
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 

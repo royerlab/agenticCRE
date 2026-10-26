@@ -522,10 +522,8 @@ def test_no_duplicate_field_when_there_are_none():
 # --- Fix 2: dispatcher must not forward the other backend's kwargs ----------
 
 def test_decima_only_and_grelu_only_key_sets_are_disjoint():
-    from agenticcre.mcp.optimization_server import (
-        _DECIMA_ONLY_KEYS, _GRELU_ONLY_KEYS,
-    )
-    assert not (_DECIMA_ONLY_KEYS & _GRELU_ONLY_KEYS)
+    from agenticcre.mcp.dispatch_args import OPTIMIZATION_KEYS
+    assert not (OPTIMIZATION_KEYS.decima_only & OPTIMIZATION_KEYS.grelu_only)
 
 
 def test_grelu_optimize_does_not_accept_softmin_beta():
