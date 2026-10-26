@@ -22,8 +22,39 @@ _CELLTYPE_TO_MARKERS: Optional[Dict[str, List[str]]] = None
 _CELLTYPE_TO_GROUP: Optional[Dict[str, str]] = None
 _GROUP_DATA: Optional[dict] = None
 
-_DATA_DIR = Path(__file__).resolve().parents[3] / "data"
-_TISSUE_GROUPS_PATH = _DATA_DIR / "celltype_tissue_groups_refined.json"
+_TISSUE_GROUPS_FILE = "celltype_tissue_groups_refined.json"
+
+
+def _resolve_tissue_groups_path(package_root: Optional[Path] = None) -> Path:
+    """Locate the tissue-groups JSON for a wheel or a source checkout.
+
+    setup.py copies the file into ``agenticcre/_resources``, so an installed
+    package reads it from there first. A source or editable checkout keeps the
+    canonical copy at the repository root. The checkout branch confirms that
+    the candidate root holds this package, as
+    ``ConstructRegistry._get_project_root`` does, so a stray ``data``
+    directory two levels above a wheel cannot supply the file.
+    """
+    if package_root is None:
+        package_root = Path(__file__).resolve().parents[1]
+    else:
+        package_root = Path(package_root)
+
+    bundled = package_root / "_resources" / "data" / _TISSUE_GROUPS_FILE
+    if bundled.is_file():
+        return bundled
+
+    source_root = package_root.parent.parent
+    if (source_root / "src" / "agenticcre").resolve() == package_root.resolve():
+        checkout = source_root / "data" / _TISSUE_GROUPS_FILE
+        if checkout.is_file():
+            return checkout
+
+    raise FileNotFoundError(
+        f"{_TISSUE_GROUPS_FILE} is missing from this installation. Reinstall "
+        "agenticcre so setup.py copies it into agenticcre/_resources, or run "
+        "from a source checkout that keeps it under data/."
+    )
 
 
 def _normalize_celltype(name: str) -> str:
@@ -41,32 +72,38 @@ def _load_tissue_groups() -> dict:
     """Load tissue groups JSON."""
     global _GROUP_DATA
     if _GROUP_DATA is None:
-        with open(_TISSUE_GROUPS_PATH) as f:
+        with open(_resolve_tissue_groups_path()) as f:
             _GROUP_DATA = json.load(f)
     return _GROUP_DATA
 
 
 def _build_indices() -> None:
-    """Build all reverse-index caches once."""
+    """Build all reverse-index caches once.
+
+    Build into locals and publish the module caches only after both sources
+    have loaded. A source that raises therefore leaves the caches at None, so
+    the next call retries and raises again instead of answering from a
+    half-built index (issue #473).
+    """
     global _GENE_TO_CELLTYPE, _CELLTYPE_TO_MARKERS, _CELLTYPE_TO_GROUP
 
     if _GENE_TO_CELLTYPE is not None:
         return
 
-    _GENE_TO_CELLTYPE = {}
-    _CELLTYPE_TO_MARKERS = {}
-    _CELLTYPE_TO_GROUP = {}
+    gene_to_celltype: Dict[str, str] = {}
+    celltype_to_markers: Dict[str, List[str]] = {}
+    celltype_to_group: Dict[str, str] = {}
 
     # --- Source 1: KNOWN_MARKERS (most specific) --------------------------
     known = _load_known_markers()
     for ct_key, info in known.items():
         ct_norm = _normalize_celltype(ct_key)
         markers = [m.lower() for m in info.get("markers", [])]
-        _CELLTYPE_TO_MARKERS[ct_norm] = markers
+        celltype_to_markers[ct_norm] = markers
         for gene in markers:
             # First writer wins → KNOWN_MARKERS takes priority
-            if gene not in _GENE_TO_CELLTYPE:
-                _GENE_TO_CELLTYPE[gene] = ct_norm
+            if gene not in gene_to_celltype:
+                gene_to_celltype[gene] = ct_norm
 
     # --- Source 2: tissue groups JSON (group-level) -----------------------
     data = _load_tissue_groups()
@@ -77,7 +114,7 @@ def _build_indices() -> None:
         # Map each celltype in this group to the group name
         for ct in group.get("celltypes", []):
             ct_norm = _normalize_celltype(ct)
-            _CELLTYPE_TO_GROUP[ct_norm] = group_key
+            celltype_to_group[ct_norm] = group_key
 
         # Add group-level markers as gene→celltype (lower priority)
         # Use the first celltype in the group as the representative
@@ -85,8 +122,13 @@ def _build_indices() -> None:
         if celltypes_in_group:
             representative = _normalize_celltype(celltypes_in_group[0])
             for gene in group_markers:
-                if gene not in _GENE_TO_CELLTYPE:
-                    _GENE_TO_CELLTYPE[gene] = representative
+                if gene not in gene_to_celltype:
+                    gene_to_celltype[gene] = representative
+
+    # Publish only now that every source has loaded.
+    _GENE_TO_CELLTYPE = gene_to_celltype
+    _CELLTYPE_TO_MARKERS = celltype_to_markers
+    _CELLTYPE_TO_GROUP = celltype_to_group
 
 
 # ---------------------------------------------------------------------------

@@ -13,6 +13,7 @@ RUNTIME_RESOURCES = (
     "data/utr_sequences.fa",
     "data/minimal_promoters.fa",
     "data/task_to_celltype_mapping.json",
+    "data/celltype_tissue_groups_refined.json",
 )
 
 
