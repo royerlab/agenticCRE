@@ -98,6 +98,32 @@ fetches them at model-load time. Backends: `hf_model`/`hf_dataset` →
 `hf_hub_download`; `url` → streaming HTTP (+gunzip); `zenodo` → DOI→file;
 `census_api` → no download. Gated HF repos honor `HF_TOKEN`.
 
+### Naming the zebrafish checkpoint: `$AGENTICCRE_ZEBRAFISH_CHECKPOINT`
+
+There are two zebrafish Decima checkpoints and they share **no** stage strings.
+A design call that omits `timepoint` needs to know which one will load. When
+the checkpoint is unknown the tools refuse: a guessed stage matches zero heads
+and returns a green zero-target result that reads like a successful run.
+
+The identity is worked out in this order:
+
+1. `$AGENTICCRE_ZEBRAFISH_CHECKPOINT` — set it to `daniocell` or `zebrahub`.
+   Anything else is ignored, so a typo cannot pick a vocabulary.
+2. `n_tasks` in the `hparams.yaml` beside the checkpoint: 1047 DanioCell,
+   304 Zebrahub.
+3. The `n_tasks` the manifest records for the artifact staged at that path.
+   `fetch-data` downloads the `.ckpt` alone and stages no `hparams.yaml`, so on
+   a downloaded cache this is what names the checkpoint. An `hparams.yaml` that
+   disagrees wins, and the disagreement is reported.
+
+```bash
+export AGENTICCRE_ZEBRAFISH_CHECKPOINT=zebrahub   # or daniocell
+```
+
+Set it when you point `DECIMA_CHECKPOINT_DIR` at a directory whose
+`hparams.yaml` is missing or unreadable, and whenever you want a run to record
+the checkpoint explicitly.
+
 ## Roadmap
 
 **Phase 1 — scaffolding (this branch).** `agenticcre/paths.py`, the draft

@@ -48,6 +48,18 @@ artifacts:
     # `dest`, so the layout is readable here instead of implied by a .parent call.
     # Mirrors the HPC `version_0/` layout. Must be a prefix of `dest`.
     dest_dir: "models/daniodecima/version_0"
+    # WHICH of the two zebrafish Decima checkpoints this record fetches, written
+    # as the head count that separates them: 304 Zebrahub, 1047 DanioCell.
+    # `sdk.prompts.detect_zebrafish_checkpoint` reads it, because fetch-data
+    # stages the .ckpt alone and the detector's hparams.yaml probe then finds
+    # nothing, which costs every stage-omitting call its default (issue #451).
+    # This is a CLAIM about the file. An hparams.yaml next to the checkpoint
+    # outranks it and the detector reports the disagreement.
+    # 304 confirmed two ways: the legacy_default directory below holds
+    # `hparams.yaml` with `n_tasks: 304` (line 4), and docs/limitations.md §10
+    # plus docs/reference/objective-harness.md record 304 task heads for this
+    # checkpoint.
+    n_tasks: 304
     env_var: DECIMA_CHECKPOINT_DIR
     legacy_default: "/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
     # Zenodo publishes MD5, so record it in Zenodo's own "<algo>:<hex>" spelling

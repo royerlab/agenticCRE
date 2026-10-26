@@ -272,6 +272,13 @@ ATAC peaks, the peak-metadata cache, two sets of sequence embeddings and three m
 `TBD`). The genome and GTF entries (`zebrafish_grcz11_*`, `human_grch38_*`, `mouse_grcm39_*`,
 `mouse_mm10_*`) carry real Ensembl, GENCODE and UCSC URLs.
 
+There are two zebrafish Decima checkpoints and they share no stage strings, so a call that omits
+`timepoint` has to know which one will load. It is read from the checkpoint's `hparams.yaml`, or
+from the manifest record for a staged artifact when `fetch-data` left no `hparams.yaml` behind.
+Name it yourself with `export AGENTICCRE_ZEBRAFISH_CHECKPOINT=zebrahub` (or `daniocell`) when
+neither is readable. See
+[external data & model setup](docs/reference/external-data-setup.md#naming-the-zebrafish-checkpoint-agenticcre_zebrafish_checkpoint).
+
 #### macOS (Apple Silicon) with `uv`, no conda
 
 This gives the CPU environment. GPU forward passes and the SLURM-routed optimizers still need a
