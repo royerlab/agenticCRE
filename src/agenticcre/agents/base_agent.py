@@ -1,28 +1,76 @@
 """
-Base agent class that extends Virtual Lab's Agent with autonomous tool calling.
+Base agent classes for AgenticCRE.
 
-This module provides the foundation for all biological agents in AgenticCRE.
-It extends the simple Virtual Lab Agent (which is just metadata + prompt) with:
-- Tool registration and management
-- Reasoning-based tool selection
-- Autonomous execution capabilities
+This module provides the foundation for all biological agents in AgenticCRE:
+- Agent: metadata (title, expertise, goal, role, model) plus a derived prompt
+- BiologicalAgent: adds tool registration, tool selection and execution
 
 Supports multiple LLM providers via the backend abstraction layer.
 """
 
 from typing import Any, Callable, Dict, Optional, TYPE_CHECKING
 
-from virtual_lab.agent import Agent
-
 if TYPE_CHECKING:
     from agenticcre.llm import LLMBackend
 
 
+class Agent:
+    """
+    Base agent with metadata.
+
+    This is a simple container for agent attributes.
+    Subclasses add functionality like tool calling, memory, etc.
+    """
+
+    def __init__(
+        self,
+        title: str,
+        expertise: str,
+        goal: str,
+        role: str,
+        model: str = "claude-sonnet-4"
+    ):
+        """
+        Initialize base agent.
+
+        Args:
+            title: Agent's title (e.g., "Design Specialist")
+            expertise: Agent's domain expertise
+            goal: Agent's primary objective
+            role: Agent's role in the team
+            model: LLM model to use for reasoning
+        """
+        self.title = title
+        self.expertise = expertise
+        self.goal = goal
+        self.role = role
+        self.model = model
+
+        # Build agent prompt from metadata
+        self.prompt = self._build_prompt()
+
+    def _build_prompt(self) -> str:
+        """Construct agent's system prompt from metadata."""
+        return f"""You are {self.title}.
+
+Expertise: {self.expertise}
+
+Goal: {self.goal}
+
+Role: {self.role}
+
+You should act according to your expertise and goal while fulfilling your role.
+"""
+
+    def __repr__(self) -> str:
+        return f"Agent(title='{self.title}', model='{self.model}')"
+
+
 class BiologicalAgent(Agent):
     """
-    Extends Virtual Lab Agent with autonomous tool calling capabilities.
+    Extends Agent with autonomous tool calling capabilities.
 
-    Virtual Lab agents are just metadata (title, expertise, goal, role).
+    Agent holds just metadata (title, expertise, goal, role).
     We add: tools dict and reasoning-based execution.
 
     Supports multiple LLM providers via the backend abstraction layer.

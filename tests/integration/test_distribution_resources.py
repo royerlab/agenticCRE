@@ -97,6 +97,12 @@ def test_installed_distribution_retains_runtime_resources(distributions, artifac
         from agenticcre.design.temporal_objective import TemporalSpecificityObjective
         objective = TemporalSpecificityObjective("blood cell", ["2dpf", "3dpf"])
         assert objective.target_tasks_by_timepoint == {"2dpf": [146], "3dpf": [185]}
+        # The legacy agents carry their own Agent base class, so they import
+        # without the separately distributed virtual-lab package.
+        from agenticcre.agents import BiologicalAgent, DesignAgent, MetaAgent
+        assert BiologicalAgent("t", "e", "g", "r").prompt.startswith("You are t.")
+        assert DesignAgent is not None and MetaAgent is not None
+        assert "virtual_lab" not in sys.modules
         servers = []
         for name in ("prediction", "optimization", "analysis", "discovery", "synthesis", "mammalian"):
             module = importlib.import_module(f"agenticcre.mcp.{name}_server")
@@ -107,6 +113,20 @@ def test_installed_distribution_retains_runtime_resources(distributions, artifac
     ''')
     output = _run(["-I", "-c", smoke, str(target)], outside, env)
     assert '"skills": 13' in output
+
+
+def test_wheel_claims_only_the_agenticcre_top_level_package(distributions):
+    # virtual-lab is a separate PyPI distribution (zou-group/virtual-lab) whose
+    # wheel writes virtual_lab/__init__.py and virtual_lab/agent.py. Claiming the
+    # same paths makes pip overwrite one distribution's files with the other's,
+    # silently, and makes `pip uninstall agenticcre` delete files it does not own.
+    _, _, wheel, _ = distributions
+    with zipfile.ZipFile(wheel) as archive:
+        names = archive.namelist()
+        top_level_name = next(name for name in names if name.endswith('.dist-info/top_level.txt'))
+        top_level = archive.read(top_level_name).decode().split()
+    assert top_level == ['agenticcre'], top_level
+    assert [name for name in names if name.startswith('virtual_lab/')] == []
 
 
 def test_wheel_copies_canonical_runtime_files_without_changes(distributions):

@@ -8,9 +8,8 @@ Tests that:
 4. Hooks importable
 
 Note: Some legacy imports (AgenticCREClient, MetaAgentCompat) trigger
-the `agenticcre.agents` package which has a virtual_lab SyntaxError
-in Python 3.10. Those are tested via lazy __getattr__ and work at runtime
-but are skipped in unit tests.
+the `agenticcre.agents` package and its LLM backend chain. Those are
+tested via lazy __getattr__ and work at runtime but are skipped in unit tests.
 """
 
 import pytest
