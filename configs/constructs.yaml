@@ -88,11 +88,50 @@ insertion_sites:
   # a 200bp designed element.
   AAVS1_human:
     chromosome: "19"
-    position: 55627143
+    position: 55115775
     species: "human"
     assembly: "hg38"
     description: "AAVS1 safe harbor (PPP1R12C intron 1) — canonical human knock-in site"
-    source: "DeKelver et al. 2010 Genome Res (hg38 coordinate)"
+    source: >-
+      GRCh38 position for the GRCh37 point 19:55,627,143 of DeKelver et al. 2010
+      Genome Res. The paper predates GRCh38 and gives a GRCh37 coordinate, so
+      this entry converts that point instead of citing it directly.
+
+      Coordinate convention: every number below is 1-based inclusive unless the
+      text labels it 0-based.
+
+      The conversion is reported in issue #453 and is quoted from there, not
+      re-derived for this entry. Issue #453 anchored the GRCh37 point by
+      sequence, taking a 401 bp window from around it and finding that window
+      once in GRCh38 chr19, and it reports that single exact hit as starting at
+      0-based 55,115,574. That start is 1-based 55,115,575, and the centre of a
+      401 bp window lies 200 bases further on, which gives the 1-based 55,115,775
+      recorded here. Read the two numbers in one convention or this looks off by
+      one: 55,115,574 + 200 = 55,115,774 adds a 1-based offset to a 0-based
+      start. Sequence anchoring was used because an inter-build offset varies
+      along a chromosome wherever an assembly gained or lost bases. No GRCh37
+      FASTA is reachable on the lab filesystem, so that liftover step is
+      attributed rather than reproduced.
+
+      The checks below were run against GRCh38 alone, on
+      /hpc/reference/sequencing_alignment/alignment_references/GRCH38.gencode.v47.primary_assembly_Cellranger_20250321.
+      The AAVS1-T2 sgRNA protospacer GGGGCCACTAGGGACAGGAT has exactly one chr19
+      match, on the minus strand, spanning 1-based 55,115,752 to 55,115,771. Its
+      start is 23 bp from the position recorded here. GENCODE v47 MANE Select
+      ENST00000263433.8 puts PPP1R12C exon 1 at 1-based 55,117,223 to 55,117,637
+      and exon 2 at 1-based 55,112,665 to 55,112,795 on the minus strand, so
+      intron 1 spans 1-based 55,112,796 to 55,117,222 and contains this position.
+      PPP1R12C is the only gene that overlaps it.
+
+      WAS 55627143 until 2026-10. The GRCh37 value shipped under an hg38 label.
+      On GRCh38 that point sits 511,368 bp away and no GENCODE v47 gene overlaps
+      it. build_borzoi_context centred its 524 kb window there, at 1-based
+      chr19:55,364,999 to 55,889,286, which holds 45 GENCODE v47 genes, 8 of them
+      ZNFs, and no PPP1R12C. The corrected window, 1-based chr19:54,853,631 to
+      55,377,918, holds 51 genes, no ZNFs, and PPP1R12C. Every human Borzoi
+      prediction taken at the default insertion site before this fix scored that
+      zinc-finger cluster and reported it as AAVS1. The gene counts and both
+      window intervals were recomputed from the GTF named above.
   Rosa26_mouse:
     chromosome: "6"
     position: 113076028

@@ -58,7 +58,7 @@ a logarithmic ratio. Zebrafish Decima's `log_gap` is a different objective.
 
 | Parameter | Default | Notes |
 |---|---|---|
-| ``flank_construct`` | ``AAVS1_human`` (hg38 chr19:55,627,143) | mouse: ``Rosa26_mouse`` (mm10 chr6:113,076,028); see ``configs/constructs.yaml``. |
+| ``flank_construct`` | ``AAVS1_human`` (hg38 chr19:55,115,775) | mouse: ``Rosa26_mouse`` (mm10 chr6:113,076,028); see ``configs/constructs.yaml``. |
 | ``max_iterations`` (ISM) | 100 | Same heuristic as Decima; gReLU's effective receptive field (~196 kb) means a 200 bp ISM step has comparable signal-to-noise. |
 | ``objective`` | ``difference`` | Native-output target mean minus maximum off-target; no epsilon. |
 | ``conda env`` | ``gReLu`` | gReLU's HuggingFace zoo loads the Borzoi weights on first call. |
