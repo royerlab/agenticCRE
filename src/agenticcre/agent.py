@@ -2624,6 +2624,11 @@ class AgenticCREAgent:
             error = None
             if pending:
                 error = "Headless delegation did not complete synchronously: " + ", ".join(pending)
+            elif completion["failed_delegations"] and not completion["completed_delegations"]:
+                # Every delegation died. One unrelated scientific call used to
+                # be enough to clear orchestration_only and report success.
+                error = ("Every headless delegation failed: "
+                         + ", ".join(completion["failed_delegations"]))
             elif completion["orchestration_only"]:
                 error = "Headless run performed no completed work beyond orchestration"
             previous_error = self._headless_guard_error

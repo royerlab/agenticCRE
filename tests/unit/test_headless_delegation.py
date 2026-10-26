@@ -6,6 +6,7 @@ import pytest
 from claude_agent_sdk import AssistantMessage, ResultMessage, ToolUseBlock, UserMessage, ToolResultBlock
 
 from agenticcre.agent import AgenticCREAgent
+from agenticcre.cli.main import _result_exit_code
 from agenticcre.sdk.headless_guard import deny_background_delegation, headless_completion
 
 
@@ -166,3 +167,65 @@ def test_noop_guard_preserves_existing_failure_diagnosis(status, diagnostic):
     assert result.status == status
     assert result.success is False
     assert result.error_message == diagnostic
+
+
+def _delegations(*outcomes):
+    """One Task call per role, plus one unrelated scientific call that works."""
+    calls = []
+    for index, (role, failed) in enumerate(outcomes):
+        output = {"error": f"{role} crashed"} if failed else {"report": f"{role} analysis"}
+        calls.append(call("Task", output, {"subagent_type": role},
+                          tool_use_id=f"task-{index}", is_error=failed))
+    calls.append(call("mcp__discovery__atlas_search", {"results": ["peak-1"]}, tool_use_id="science-1"))
+    return calls
+
+
+def test_run_where_every_delegation_failed_is_not_a_success():
+    """A successful scientific call must not absorb three dead sub-agents."""
+    agent = AgenticCREAgent(verbose=False)
+    agent._result.tool_calls = _delegations(
+        ("biologist-agent", True), ("ai-ml-scientist", True), ("comp-biologist", True),
+    )
+
+    result = agent.get_design_result()
+
+    assert result.success is False
+    assert result.status == "failed"
+    assert _result_exit_code(result) != 0
+    completion = result.metadata["headless_completion"]
+    assert completion["failed_delegations"] == [
+        "biologist-agent", "ai-ml-scientist", "comp-biologist",
+    ]
+    assert completion["completed_delegations"] == 0
+    for role in ("biologist-agent", "ai-ml-scientist", "comp-biologist"):
+        assert role in result.error_message
+
+
+def test_run_where_every_delegation_succeeded_still_reports_success():
+    """The mirror case: a fix that fails everything must not pass test one."""
+    agent = AgenticCREAgent(verbose=False)
+    agent._result.tool_calls = _delegations(
+        ("biologist-agent", False), ("ai-ml-scientist", False), ("comp-biologist", False),
+    )
+
+    result = agent.get_design_result()
+
+    assert result.success is True
+    assert result.status == "completed"
+    assert _result_exit_code(result) == 0
+    assert result.error_message is None
+    completion = result.metadata["headless_completion"]
+    assert completion["failed_delegations"] == []
+    assert completion["completed_delegations"] == 3
+
+
+def test_one_surviving_delegation_keeps_the_run_recoverable():
+    """A sub-agent that came back with work is the existing retry path."""
+    state = headless_completion(_delegations(("biologist-agent", True), ("comp-biologist", False)))
+    assert state["failed_delegations"] == ["biologist-agent"]
+    assert state["completed_delegations"] == 1
+
+    agent = AgenticCREAgent(verbose=False)
+    agent._result.tool_calls = _delegations(("biologist-agent", True), ("comp-biologist", False))
+    result = agent.get_design_result()
+    assert result.success is True and result.status == "completed"
