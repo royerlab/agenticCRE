@@ -1254,24 +1254,50 @@ class AgenticCREClient:
             result.metadata["unexpected_motifs"] = tool_output.get("unexpected_motifs", [])
             result.metadata["missing_expected"] = tool_output.get("missing_expected", [])
 
-    def predict(self, sequence: str, cargo_seq: str = "") -> Dict[str, Any]:
+    def predict(
+        self,
+        sequence: str,
+        cargo_seq: Optional[str] = None,
+        timepoint: Optional[str] = None,
+        target_celltype: Optional[Union[str, List[str]]] = None,
+    ) -> Dict[str, Any]:
         """
         Directly predict activity for a sequence (bypasses agent).
 
         This is a convenience method for quick predictions without
         going through the full agent workflow.
 
+        An argument left as None is OMITTED from the tool payload rather than
+        forwarded. That matters for cargo_seq: ``decima_predict`` reads its own
+        ``EBFP_CARGO_SEQ`` default as the sentinel for "no explicit cargo", and
+        any other value -- an empty string included -- drops the minimal
+        promoter and scores the legacy bare element instead of the realistic
+        reporter. This method used to default cargo_seq to "" and forward it,
+        so every prediction made here scored a construct no other entry point
+        scores, and the scores were not comparable (issue #458).
+
         Args:
             sequence: DNA sequence to predict
-            cargo_seq: Optional cargo sequence
+            cargo_seq: Cargo sequence. Omit it for the default realistic
+                      reporter scaffold. Pass "" to ask for the legacy
+                      bare-element placement on purpose.
+            timepoint: Developmental stage for the target-vs-background split.
+                      Omit it to take the configured checkpoint's default.
+            target_celltype: Target cell type, or a list of them. When given,
+                      the result carries target_mean / background_mean /
+                      log_gap alongside the whole-panel aggregates.
 
         Returns:
             Prediction results dict
         """
-        return self._execute_tool("decima_predict", {
-            "sequence": sequence,
-            "cargo_seq": cargo_seq,
-        })
+        tool_input: Dict[str, Any] = {"sequence": sequence}
+        if cargo_seq is not None:
+            tool_input["cargo_seq"] = cargo_seq
+        if timepoint is not None:
+            tool_input["timepoint"] = timepoint
+        if target_celltype is not None:
+            tool_input["target_celltype"] = target_celltype
+        return self._execute_tool("decima_predict", tool_input)
 
     def optimize(
         self,

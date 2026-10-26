@@ -720,33 +720,75 @@ def predict(
         "--organism", "-o",
         help="Target organism"
     ),
-    timepoint: str = typer.Option(
-        "16hpf",
+    timepoint: Optional[str] = typer.Option(
+        # No literal default. "16hpf" is a Zebrahub label and the DanioCell
+        # checkpoint carries no such string, so a hardcoded default would be
+        # refused on one of the two checkpoints. Omitting the flag lets
+        # decima_predict take the CONFIGURED checkpoint's own default stage.
+        None,
         "--timepoint", "-t",
-        help="Developmental timepoint"
+        help="Developmental stage for the target-vs-background split. "
+             "Omit to use the configured checkpoint's default.",
+    ),
+    celltype: Optional[str] = typer.Option(
+        None,
+        "--celltype", "-c",
+        help="Target cell type. Adds target/background means and log_gap "
+             "to the result; --timepoint shapes that split.",
     ),
 ):
     """
     Predict activity for a DNA sequence.
 
+    The stage vocabulary belongs to the configured checkpoint: Zebrahub spells
+    stages '16hpf', DanioCell spells them as hpf ranges such as ' 14-21'. Run
+    list-celltypes to read the vocabulary before passing --timepoint.
+
     Example:
-        agenticcre predict ATCGATCGATCG... --timepoint 24hpf
+        agenticcre predict ATCGATCGATCG... --celltype notochord
     """
     from agenticcre.sdk.client import AgenticCREClient
 
     console.print(f"[dim]Predicting activity for {len(sequence)} bp sequence...[/dim]")
 
     client = AgenticCREClient(organism=organism, verbose=False)
-    result = client.predict(sequence)
+    result = client.predict(
+        sequence,
+        timepoint=timepoint,
+        target_celltype=celltype,
+    )
 
     if "error" in result:
         console.print(f"[red]Error: {result['error']}[/red]")
         raise typer.Exit(1)
 
-    console.print(Panel(
-        f"Mean: {result.get('mean', 'N/A'):.4f}\n"
-        f"Max: {result.get('max', 'N/A'):.4f}\n"
+    lines = [
+        f"Mean: {result.get('mean', 'N/A'):.4f}",
+        f"Max: {result.get('max', 'N/A'):.4f}",
         f"Min: {result.get('min', 'N/A'):.4f}",
+    ]
+    if "log_gap" in result:
+        lines += [
+            "",
+            f"Target ({result.get('target_celltype')}): "
+            f"{result.get('target_mean', float('nan')):.4f} "
+            f"over {result.get('target_count')} heads",
+            f"Background: {result.get('background_mean', float('nan')):.4f} "
+            f"over {result.get('background_count')} heads",
+            f"log_gap: {result['log_gap']:.4f}",
+        ]
+    # A score is meaningless without the construct it was measured on: this
+    # project forbids comparing scores across scaffolds.
+    if result.get("scaffold"):
+        lines += [
+            "",
+            f"Scaffold: {result['scaffold']} "
+            f"(minimal promoter {result.get('minimal_promoter_bp')} bp, "
+            f"cargo {result.get('cargo_bp')} bp, "
+            f"site {result.get('insertion_site')})",
+        ]
+    console.print(Panel(
+        "\n".join(lines),
         title="[bold]Prediction Results[/bold]",
         border_style="cyan",
     ))
