@@ -52,7 +52,7 @@ HERE = Path(__file__).resolve().parent
 DATA = HERE / "data"
 OUT_STEM = Path(
     "/hpc/projects/data.science/yangjoon.kim/github_repos/"
-    "manuscript-agentic-reg-seq-design/figures/SI/SI-03"
+    "manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/FigS_optimizer/SI-03"
 )
 
 # Methods in the order every panel uses: descending mean endpoint. The order is checked

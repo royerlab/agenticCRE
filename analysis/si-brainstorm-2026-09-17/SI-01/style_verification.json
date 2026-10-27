@@ -25,7 +25,8 @@
   "height_mm": 217.93,
   "font": {
     "font": "Avenir Light",
-    "avenir": true
+    "avenir": true,
+    "base": "/home/yang-joon.kim/.claude/plugins/cache/yangjun9095-plugins/figure-style/1.0.0/scripts"
   },
   "min_font_pt": 6.0,
   "n_text_artists": 140,
@@ -165,8 +166,8 @@
     "log_gap_eps001": 1
   },
   "outputs": {
-    "png": "/hpc/projects/data.science/yangjoon.kim/github_repos/manuscript-agentic-reg-seq-design/figures/SI/SI-01.png",
-    "pdf": "/hpc/projects/data.science/yangjoon.kim/github_repos/manuscript-agentic-reg-seq-design/figures/SI/SI-01.pdf",
-    "svg": "/hpc/projects/data.science/yangjoon.kim/github_repos/manuscript-agentic-reg-seq-design/figures/SI/SI-01.svg"
+    "png": "/hpc/projects/data.science/yangjoon.kim/github_repos/manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/FigS_objective/SI-01.png",
+    "pdf": "/hpc/projects/data.science/yangjoon.kim/github_repos/manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/FigS_objective/SI-01.pdf",
+    "svg": "/hpc/projects/data.science/yangjoon.kim/github_repos/manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/FigS_objective/SI-01.svg"
   }
 }

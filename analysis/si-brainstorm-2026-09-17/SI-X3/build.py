@@ -63,7 +63,7 @@ from agstyle import (  # noqa: E402
 HERE = Path(__file__).resolve().parent
 CSV = HERE / "data" / "noto_temporal_daniocell.csv"
 OUT = Path("/hpc/projects/data.science/yangjoon.kim/github_repos/"
-           "manuscript-agentic-reg-seq-design/figures/SI/SI-X3")
+           "manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/FigS_real_scaffold_temporal/SI-X3")
 
 AGCRE = Path("/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE")
 VOCAB = AGCRE / "src/agenticcre/data/stage_vocabularies.py"

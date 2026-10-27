@@ -85,7 +85,7 @@ from agstyle import (apply, ax_at, tint, width_in, save_all, panel_letter,  # no
 
 D = Path(__file__).resolve().parent
 OUT = Path("/hpc/projects/data.science/yangjoon.kim/github_repos/"
-           "manuscript-agentic-reg-seq-design/figures/SI/SI-09")
+           "manuscript-agentic-reg-seq-design/supp_figures/Fig2_evaluation/FigS_grounding/SI-09")
 
 MODES = ["substring", "fetch_all"]
 #: Ground-truth order. The four cells the powered run covers; hepatocyte is the pilot

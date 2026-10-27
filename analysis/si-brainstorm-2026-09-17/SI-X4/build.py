@@ -64,7 +64,7 @@ from matplotlib.lines import Line2D                                        # noq
 
 P = Path(__file__).resolve().parent
 OUT = Path("/hpc/projects/data.science/yangjoon.kim/github_repos/"
-           "manuscript-agentic-reg-seq-design/figures/SI/SI-X4")
+           "manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/FigS_polygraph_ood/SI-X4")
 
 #: sha256 of the audited snapshot of the rendered validation composite. The PNG that the
 #: previous build also hash-checked is no longer an input: this build reads the vector PDF

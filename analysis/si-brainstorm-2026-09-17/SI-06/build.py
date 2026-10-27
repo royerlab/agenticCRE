@@ -54,7 +54,7 @@ RESULT = PANEL_LETTER_PT
 HERE = Path(__file__).resolve().parent
 DATA = HERE / 'data'
 OUT = Path('/hpc/projects/data.science/yangjoon.kim/github_repos/'
-           'manuscript-agentic-reg-seq-design/figures/SI/SI-06')
+           'manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/FigS_accessibility/SI-06')
 
 # --- the objective's pseudocount.  It is 0.01 for this item and it is NOT 0.01 across the
 # --- SI set, so it is printed beside every log gap this script draws.

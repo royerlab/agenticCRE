@@ -44,7 +44,7 @@ count, the wall-clock ratio, both precisions and both recalls are read or recomp
 the frozen records under ``data/``. Nothing is typed into a label.
 
 Rebuild:  /home/yang-joon.kim/.conda/envs/litemind_env/bin/python build.py
-Writes:   <manuscript>/figures/SI/SI-X2.{png,pdf,svg}
+Writes:   <manuscript>/supp_figures/Fig1_agent-architecture/FigS_harness_ablation/SI-X2.{png,pdf,svg}
 """
 from __future__ import annotations
 
@@ -69,7 +69,7 @@ from agstyle import (apply, ax_at, tint, width_in, save_all, panel_letter,
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
 OUT = Path("/hpc/projects/data.science/yangjoon.kim/github_repos/"
-           "manuscript-agentic-reg-seq-design/figures/SI/SI-X2")
+           "manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/FigS_harness_ablation/SI-X2")
 
 #: The one accent. It means "harness ON, and the claims resting on it", nowhere else.
 ON = WONG["vermillion"]

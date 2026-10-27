@@ -18,6 +18,8 @@
     "agenticCRE-ci-green data/decima_all_tasks.csv (read at build time, 304 rows)"
   ],
   "limitations": [
+    "PANEL COUNT CHANGED, six panels to three, and one input file was removed with them. Recorded here because a cut panel that is not recorded is indistinguishable from a panel that was quietly lost. The 2026-09-17 draft drew a Objective definitions, b Objective response curves, c Specificity-activity trade-off, d Seed variation, e Log-gap and leakage covary, f Cell-type leakage profiles. MAPPING: old a and b became new a, which draws the equal-score contours of all four objectives on identical axes, so the definition and its response are one picture rather than two. Old c, d and e became new b, a slopegraph over the four settings with one line per matched start sequence: the trade-off, the seed-to-seed variation and the covariation of background with target are all properties of those same paired lines, and drawing them three times said one thing three ways. Old f became new c. NOTHING WAS DROPPED WITHOUT REPLACEMENT.",
+    "EXEMPLAR SELECTION WAS REMOVED, and data/panel_f_selected_designs.csv was deleted with it. Old panel f drew the 'top five final-round designs per setting by own score', which ranks designs by the very quantity the panel then compares across settings, so each setting was represented by its own best cases. New panel c takes the median across ALL 20 runs of each setting and states 'uses every run; no exemplar selection' on the panel. The deleted file held only the five-per-setting selection and has no other reader; the underlying per-run predictions it was drawn from are unchanged and still in data/.",
     "Legacy chr4:29,480,218 + inline EBFP scaffold; absolute activity runs about an order of magnitude above the current pIGLET14a reporter (agenticCRE docs/limitations.md section 4). That factor is cited from the project record and is NOT re-derived here. Observed T spans 0.33 to 7.22.",
     "One target (midbrain-hindbrain boundary), one timepoint (16 hpf), one DanioDecima oracle; every value is a model prediction, not a wet-lab measurement.",
     "Activity is log1p-normalised pseudobulk output: not fluorescence, not a fold change, with no calibration to any assay. The panel c ratio is a ratio of two log1p values.",
@@ -150,5 +152,23 @@
     "The 10x scaffold offset is cited from agenticCRE docs/limitations.md section 4, not re-derived; T here spans 0.33 to 7.22.",
     "One oracle optimises and evaluates: no independent validation, no wet-lab data.",
     "'Neural' in panel c is our grouping of the head labels."
-  ]
+  ],
+  "panel_history": {
+    "2026-09-17": [
+      "a Objective definitions",
+      "b Objective response curves",
+      "c Specificity-activity trade-off",
+      "d Seed variation",
+      "e Log-gap and leakage covary",
+      "f Cell-type leakage profiles"
+    ],
+    "2026-10-25": [
+      "a (from old a+b)",
+      "b (from old c+d+e)",
+      "c (from old f, selection removed)"
+    ],
+    "removed_inputs": {
+      "data/panel_f_selected_designs.csv": "held the top-five-by-own-score selection old panel f drew; new panel c uses every run, so the file has no reader. Per-run predictions are unchanged."
+    }
+  }
 }

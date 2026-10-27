@@ -55,7 +55,7 @@ CSV = SOURCES / 'analysis/eval-plan-quality/data/tier1_scores_corrected.csv'
 #: The manuscript's SI figure directory. Renders are gitignored in the SI tree, so the
 #: figure is written where the LaTeX build reads it.
 OUT = Path('/hpc/projects/data.science/yangjoon.kim/github_repos/'
-           'manuscript-agentic-reg-seq-design/figures/SI/SI-07')
+           'manuscript-agentic-reg-seq-design/supp_figures/Fig2_evaluation/FigS_plan_accuracy/SI-07')
 
 # ---------------------------------------------------------------------------
 # Colour. ONE accent, and it means exactly one thing on every panel:

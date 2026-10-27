@@ -95,7 +95,8 @@
   },
   "font_resolved": {
     "font": "Avenir Light",
-    "avenir": true
+    "avenir": true,
+    "base": "/home/yang-joon.kim/.claude/plugins/cache/yangjun9095-plugins/figure-style/1.0.0/scripts"
   },
   "unverified_on_page": [
     "legacy chr4 + EBFP T ~ 10.4 (SI-X3 source README); SI-1/SI-2 record T ~ 1.6 at eps = 0.1, so the ~10x ratio is flagged on the figure for the author."

@@ -5,7 +5,7 @@ Run:
     /home/yang-joon.kim/.conda/envs/litemind_env/bin/python build.py
 
 Renders to the manuscript SI directory, not beside this script:
-    manuscript-agentic-reg-seq-design/figures/SI/SI-01.{png,pdf,svg}
+    manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/FigS_objective/SI-01.{png,pdf,svg}
 
 Every number on the page is re-derived here from one frozen table of 80 greedy-ISM
 runs.  No model is loaded and nothing is typed in by hand.
@@ -81,7 +81,7 @@ from agstyle import (  # noqa: E402
 ROOT = Path(__file__).resolve().parent
 OUT = Path(
     "/hpc/projects/data.science/yangjoon.kim/github_repos/"
-    "manuscript-agentic-reg-seq-design/figures/SI/SI-01"
+    "manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/FigS_objective/SI-01"
 )
 
 EMPH = ["Avenir", "Nunito Sans", "Arial", "DejaVu Sans"]
