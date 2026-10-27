@@ -9,7 +9,8 @@
   ],
   "font_resolved": {
     "font": "Avenir Light",
-    "avenir": true
+    "avenir": true,
+    "base": "/home/yang-joon.kim/.claude/plugins/cache/yangjun9095-plugins/figure-style/1.0.0/scripts"
   },
   "words_on_page": {
     "prose": 225,
@@ -116,8 +117,8 @@
   "retained_negative_count": 3,
   "retained_minimum_percent": -3.38,
   "outputs": {
-    "png": "/hpc/projects/data.science/yangjoon.kim/github_repos/manuscript-agentic-reg-seq-design/figures/SI/SI-X1.png",
-    "pdf": "/hpc/projects/data.science/yangjoon.kim/github_repos/manuscript-agentic-reg-seq-design/figures/SI/SI-X1.pdf",
-    "svg": "/hpc/projects/data.science/yangjoon.kim/github_repos/manuscript-agentic-reg-seq-design/figures/SI/SI-X1.svg"
+    "png": "/hpc/projects/data.science/yangjoon.kim/github_repos/manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/FigS_cross_locus_ism/SI-X1.png",
+    "pdf": "/hpc/projects/data.science/yangjoon.kim/github_repos/manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/FigS_cross_locus_ism/SI-X1.pdf",
+    "svg": "/hpc/projects/data.science/yangjoon.kim/github_repos/manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/FigS_cross_locus_ism/SI-X1.svg"
   }
 }

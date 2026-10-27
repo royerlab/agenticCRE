@@ -41,7 +41,7 @@ assert TINY < SMALL < MID < BODY, "MID must sit inside the house scale, not besi
 
 ROOT = Path(__file__).resolve().parent
 OUT = Path("/hpc/projects/data.science/yangjoon.kim/github_repos/"
-           "manuscript-agentic-reg-seq-design/figures/SI/SI-02")
+           "manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/FigS_celltype_profiles/SI-02")
 
 TARGET = "midbrain hindbrain boundary"
 ARMS = ["simple-gap", "log-gap"]

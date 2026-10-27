@@ -1,7 +1,8 @@
 {
   "font_resolved": {
     "font": "Avenir Light",
-    "avenir": true
+    "avenir": true,
+    "base": "/home/yang-joon.kim/.claude/plugins/cache/yangjun9095-plugins/figure-style/1.0.0/scripts"
   },
   "figure_mm": [
     170.0,

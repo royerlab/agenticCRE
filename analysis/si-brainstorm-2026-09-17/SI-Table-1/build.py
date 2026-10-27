@@ -59,7 +59,7 @@ from agstyle import EMPH_CHAIN                                        # noqa: E4
 
 ROOT = Path(__file__).resolve().parent
 OUT = Path("/hpc/projects/data.science/yangjoon.kim/github_repos/"
-           "manuscript-agentic-reg-seq-design/figures/SI/SI-Table-1")
+           "manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/TableS_tool_registry/SI-Table-1")
 
 #: Factory order in the source tree. The figure lays the blocks out largest-first instead,
 #: so a reader meets the denominators in order; this list only fixes which modules exist.
