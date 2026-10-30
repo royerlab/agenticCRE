@@ -98,3 +98,92 @@ BRING BACK THE WET-LAB VALIDATION SCHEMATIC. The author misses it. `wetlab_block
 "create a reporter construct, test in the lab", and the four cell types with the target
 ringed. It should sit between the design plot and the microscopy, so the panel reads
 design -> construct -> embryo.
+
+--------------------------------------------------------------------------
+AUTHOR FEEDBACK, 2026-10-27. These override everything above.
+--------------------------------------------------------------------------
+
+THE TOP SCHEMATIC IS SETTLED. "The top schematic looks great." The run strip and its tag
+row are not up for review. Do not spend findings on them.
+
+THE LOWER HALF IS TOO BIG FOR WHAT IT SAYS. Three measurements the author asked for:
+
+ 1. THE SCATTER MUST BE SQUARE. x:y at 1:1, not the tall shape it has now. An earlier
+    round asserted a 2:1 ceiling for this plot; the author has overruled it. The assert
+    may be re-pointed, but it must still be able to fail.
+ 2. THE MICROGRAPHS MUST COME DOWN. "the fish images can be a bit smaller." They occupy
+    86 mm of an 170 mm page.
+ 3. PANEL c'S LOWER HALF MUST NOT OUTWEIGH PANEL b. Those two blocks set panel c's height
+    and the author reads the result as out of proportion with the panel above it.
+
+Earlier rounds pushed the microscopy the other way, twice, on review findings that asked
+for bigger tiles. The author has now ruled against those findings. Do not re-raise them.
+
+THE CHOSEN SEQUENCES MUST BE VISIBLE ON THE SCATTER. "we can highlight some sequences on
+the scatter plot that we decided to test." Two designs reached an embryo, C02 v2 and
+random start 42, and a third shipped and did not. Today the plot names all five and a
+reader cannot see which ones became an experiment. Mark the tested ones on the plot
+itself, so the scatter answers "which of these did you build?" without the middle column.
+
+BRING BACK THE INJECTION STEP. "I want to bring back the injection schema for the
+zebrafish testing (unless there's a really good reason not to?)."
+
+There is no injection cartoon in the asset library. What an earlier round REMOVED from
+this column was a row of four cell cartoons, taken out because a reviewer read it as a
+cell assay that never happened. That reason does not carry over to an injection drawing:
+a needle at a one-cell embryo depicts the step that was actually done, and the method is
+already named on the page as Tol2 F0 mosaics. So draw it, and judge it on whether a reader
+reads "this plasmid was injected into an embryo" without a caption.
+
+Anything newly drawn here is NOT the author's art. It must be recorded as agent-made in
+the provenance record and flagged for the author to check.
+
+WHAT THE REVIEWER IS BEING ASKED THIS ROUND. Three layouts are built, not one. Judge each
+on the three measurements above, then say which single one you would publish and what it
+still gets wrong. Do not average them.
+
+--------------------------------------------------------------------------
+CORRECTIONS, 2026-10-27. Verified against the run data and the bench record.
+--------------------------------------------------------------------------
+
+THIS BRIEF WAS WRONG ABOUT THE YOLK. An earlier section says the yolk "is the brightest
+object in both frames". It is not, and the panel's own code already refuses that claim.
+Measured yolk-core green against whole-frame mean: 1.13x, 1.60x, 1.39x. A faint haze. In
+every tile the reporter puncta are several-fold brighter than the yolk.
+
+What the panel may say is that the yolk interior glows above the frame mean and holds no
+reporter puncta. Both are measured. What is NOT measured is the word "autofluorescence":
+it names a mechanism, no reporter-free specimen was ever imaged, and the bench record
+(c03-negative-result.md) leaves the question open, calling it "most likely" autofluorescence
+rather than settled. Treat the printed word as unsupported and say so. A defensible
+replacement is "yolk: diffuse signal, not reporter expression".
+
+The mark around the yolk is an ANCHOR CIRCLE, not a traced outline. Do not describe it, or
+let the panel imply it, as a segmentation.
+
+"C03 NOT IMAGED" IS FALSE AND MUST COME OFF THE PANEL. C03 was imaged: four Leica series,
+2.41-2.47x, 6-10 embryos per field, all rendered and inspected, recorded in
+analysis/wetlab-validation-imaging/c03-negative-result.md. The result was yolk-coincident
+fluorescence with no resolvable axial signal. By eye it scored 12 GFP-positive of 35
+healthy, the HIGHEST rate of any design. Only the figure omits it.
+
+As printed, the panel asserts an experiment was never done when it was done and came out
+negative. That is the worst class of defect available to a figure. Change it to "C03 not
+shown". Do not quietly drop the row.
+
+"ROUND 100" IS THE WRONG LABEL FOR THE FILLED DISCS. The discs read their values from
+notochord_ranked.csv, which holds each run's BEST-SCORING iterate, not its hundredth. Checked
+against the per-round trace for C01:
+
+    round 1    T=0.4274  B=0.2084  gap=0.5366
+    round 65   T=0.7998  B=0.1711  gap=1.1998   <- what the CSV holds (0.8004, 0.1712)
+    round 100  T=0.8441  B=0.1854  gap=1.1963
+
+No round in the trace carries the CSV's value except round 65. The discs are correct; the
+legend is not. "best of 100 rounds" is the honest label.
+
+The crosses have the same problem one step smaller: "round 1" is the state AFTER the first
+accepted substitution, not the starting sequence, which no file scores. If the label can
+carry it, say so; if not, do not claim the cross is the start.
+
+The reviewer should judge against THIS section where it conflicts with anything above.
