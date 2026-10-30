@@ -4259,7 +4259,13 @@ HELIX_LW = (1.0, 0.7)                   # front strand, back strand
 #: ever stood in this strip. What the strip holds now is the AI/ML column's caption,
 #: which is one line of the two the other columns print, so the panel gives back the
 #: 2.41 mm the curve cost it.
-ROW_GAP = 0.100
+#: ROUND 24 TAKES IT TO 0.045, and what it costs is nothing a floor asked for. The strip
+#: separates band 1's captions from band 2's ceiling and nothing stands IN it, so the only
+#: quantity it owes is the white a reader needs to stop reading the caption and start
+#: reading the glyph. 1.14 mm is wider than the 0.85 mm this panel prints between two
+#: lines of one caption, which is the comparison that matters: the strip has to read as a
+#: bigger break than a line break, and it does.
+ROW_GAP = 0.045
 CEIL2 = CAP_TOP + CAP_H + ROW_GAP
 #: BAND 2'S HEIGHT IS SOLVED FROM THE MATRIX, NOT DECLARED, and its flow line is NOT the
 #: band's mid-height. The first build of this layout made it the mid-height, which is
@@ -4268,7 +4274,12 @@ CEIL2 = CAP_TOP + CAP_H + ROW_GAP
 #: about it paid for 14 mm of paper above the matrix that nothing stands in. Band 2 takes
 #: no step arrow on a rail -- the link into it comes DOWN from band 1 -- so its flow line
 #: is free to sit where the matrix needs it. That alone is 10.8 mm of panel height.
-ISM_WEDGE_H = 0.140
+#: ROUND 24 TAKES THE WEDGE FROM 0.140 TO 0.100. It is the dashed pair that says the
+#: matrix is a magnified stretch of the bar above it, and what it owes is that reading,
+#: not a length. At 2.54 mm the two dashes still open from the bar's keyed span to the
+#: matrix's full width, which is the shape that carries the claim; 3.56 mm of it was
+#: paper between two marks that are already joined.
+ISM_WEDGE_H = 0.100
 #: HOW FAR RIGHT OF CENTRE BAND 2'S GLYPH STANDS IN ITS ROW, and this is a claim rather
 #: than a concession.
 #:
