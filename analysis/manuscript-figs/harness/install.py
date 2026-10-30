@@ -16,12 +16,15 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 BUILD = HERE.parent / "figures"
+ASSETS = HERE.parent / "assets"
 MS = Path("/hpc/projects/data.science/yangjoon.kim/github_repos/"
           "manuscript-agentic-reg-seq-design")
 FIGROOT = MS / "figures"
@@ -108,17 +111,81 @@ The figure that was here before was assembled by hand. It was moved, not deleted
 """
 
 
+def guard_provenance_roots():
+    """Refuse to install over a file the build reads back as the source of the author's art.
+
+    This exists because it happened. On 2026-10-28 an install wrote the rebuilt composite
+    over `figures/Fig_agent_architecture/Fig_agent_architecture.pdf`, which both asset
+    manifests named as their `source_pdf`. Nothing was corrupted, because the art had long
+    since been extracted and every digest still matched -- but `plate_scale` re-reads that
+    PDF on each build to re-derive the scale bar from the author's own plate, and it was one
+    build away from deriving panel c's scale bar from panel c's own previous render.
+
+    A circular provenance root does not announce itself: the figure would have kept building
+    and the number would have kept looking reasonable. So the check is here, at the only
+    step that can create the loop, and it names the manifest that would break.
+    """
+    roots = {}
+    for man in sorted(ASSETS.glob("*/manifest*.json")):
+        try:
+            rec = json.loads(man.read_text())
+        except Exception:
+            continue
+        # A manifest pinned to a git blob cannot be clobbered by an install, because the
+        # build resolves it by content and never opens a working-tree path. That is the
+        # whole point of pinning, so such a manifest has no root to protect here.
+        if rec.get("source_pdf_blob"):
+            continue
+        # Otherwise: `source_pdf_path` is where the build READS, while `source_pdf` is the
+        # logical identity of the author's figure and may name a path the installer owns.
+        where = rec.get("source_pdf_path") or rec.get("source_pdf")
+        if where:
+            roots.setdefault(os.path.realpath(where), []).append(f"{man.parent.name}/{man.name}")
+
+    clashes = []
+    for spec in TARGETS.values():
+        for ext in ("pdf", "png"):
+            dest = os.path.realpath(FIGROOT / spec["dirname"] / f"{spec['basename']}.{ext}")
+            if dest in roots:
+                clashes.append((dest, roots[dest]))
+    if clashes:
+        lines = [f"  {p}\n      named by {', '.join(sorted(set(m)))}" for p, m in clashes]
+        raise SystemExit(
+            "refusing to install: an install target is a manifest's provenance root, so the "
+            "build would read its own output back as the author's source.\n"
+            + "\n".join(lines)
+            + "\n  Fix: point that manifest's source_pdf_path at an immutable copy "
+              "(an _archive/ name install.py never writes), and record source_pdf_sha256.")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--apply", action="store_true", help="write; otherwise report only")
+    # One figure at a time is the normal case rather than the exception. The figures reach
+    # the manuscript on their own schedules, and installing one whose scope is still open
+    # puts a build in front of a co-author that is about to be superseded.
+    ap.add_argument("--only", action="append", metavar="STEM",
+                    help="install just this figure; repeatable. One of: "
+                         + ", ".join(sorted(TARGETS)))
     args = ap.parse_args()
+
+    targets = dict(TARGETS)
+    if args.only:
+        unknown = [s for s in args.only if s not in TARGETS]
+        if unknown:
+            ap.error(f"unknown figure(s) {unknown}; known: {sorted(TARGETS)}")
+        targets = {k: v for k, v in TARGETS.items() if k in args.only}
+        held = sorted(set(TARGETS) - set(targets))
+        print(f"installing {', '.join(sorted(targets))}; holding {', '.join(held) or 'nothing'}")
+
+    guard_provenance_roots()
 
     today = datetime.date.today().isoformat()
     sha = git_sha(HERE)
     act = "install" if args.apply else "would install"
     missing, planned = [], 0
 
-    for stem, spec in TARGETS.items():
+    for stem, spec in targets.items():
         src = BUILD / f"{stem}.pdf"
         if not src.exists():
             missing.append(f"{stem}.pdf has not been built")

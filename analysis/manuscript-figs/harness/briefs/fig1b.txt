@@ -52,3 +52,226 @@ What it should show, in order: several candidate DNA sequences as coloured block
 magnifying-glass mark for the scan itself, the transcription-factor motifs found reported per
 sequence, and then a human check of those motifs against the literature, plus a sequence
 naturalness read-out. Judge whether the drawing tells that story.
+
+--------------------------------------------------------------------------
+AUTHOR FEEDBACK, 2026-10-27. These override everything above.
+--------------------------------------------------------------------------
+
+THE DIFFERENTIAL EXPRESSION PLOT IS TOO TALL AND DOES NOT READ AS A TEST.
+"the differential gene expression is a little too stretched over the y-axis, and hard to
+see if it's really a DE testing or others."
+
+Four things it must gain:
+ 1. an aspect ratio near 1:1, not the tall narrow strip it is now
+ 2. visible axes, so it reads as a statistical test rather than a cloud of dots
+ 3. a short title naming the test, or axis names that do the same work
+ 4. a DOTTED CIRCLE around the genes that are most differentially expressed
+
+The circled genes are the ones the next step takes, so the drawing must carry the eye from
+the circle to the gene models and their upstream windows on the right. That link is the
+whole argument of the column: these genes, therefore these windows.
+
+The author's own art, volcano_plot_annotated.pdf, already does all four. It is a proper
+volcano with log2 FC on x, -log10(p) on y, a dotted circle and cell cartoons. The current
+code refuses to place it and asserts WHY: at the narrow box it is drawn in, the art's type
+would print under the panel's cap-height floor. A squarer, larger box may clear that floor.
+If it does, place the author's art and delete the redraw. If it does not, say by how much.
+
+THE SEQUENCE-TO-FUNCTION MODEL LOST ITS FLOW.
+"The concept of sequence to function model is a bit fuzzy, as we lost the previous flow,
+like the input and output are not super clear. Let's use the previous, original version of
+the cartoon as much as possible."
+
+The original is seq2func_full.pdf and seq2func_titled.pdf: a LEFT-TO-RIGHT chain of three
+labelled stages, with an explicit arrow between each.
+
+    Input DNA  ->  Deep Learning Model  ->  Functional Genomics Tracks
+
+The current drawing breaks that chain. It runs the string down into the one-hot matrix,
+then the matrix sits above the network with NO connector, then a short arrow reaches the
+traces. A reader cannot tell what goes in and what comes out. Restore the original's
+three-stage horizontal reading with a connector at every join.
+
+"Also, the ISM can be done using the next panel." The mutagenesis matrix next door already
+carries the optimization. The sequence-to-function block does not have to show it too, so
+spend the recovered room on making input and output legible.
+
+THE MOTIF ARROWS ARE CONFUSING.
+"the SOX/FOX factors with arrows/directions are confusing. Perhaps a grey strand, and find
+a couple of sites with yellow or blue (Sox for yellow and Fox for blue), or maybe TF1 and
+TF2, to make them more generic."
+
+Drop the direction arrows. What should stand there is a GREY STRAND carrying a small number
+of coloured SITES, which is the author's own motif_scan_track.pdf. Judge whether a reader
+can see, without a legend, that the strand is a sequence and the blocks are binding sites.
+
+A NOTE ON THE SITE COLOURS, which the reviewer should weigh rather than assume. Blue in
+this figure already means the AI/ML Scientist, the target track and the specificity scale.
+A blue motif site in the Comp Biologist column would be the only mark in the figure that
+takes another owner's colour. Reused art keeps the author's own colours, so placing the
+author's track sidesteps the clash. Say which reading the render supports.
+
+The rest of the column is good: "Comp Biologist is pretty decent", "AI scientist is good".
+Do not trade away what already works to fix what does not.
+
+--------------------------------------------------------------------------
+CORRECTION TO THIS BRIEF, 2026-10-27. Verified against the run data.
+--------------------------------------------------------------------------
+
+THIS BRIEF WAS WRONG ABOUT THE CANDIDATE WINDOWS, in two ways, and the panel inherited
+both. Re-derived from the exemplar run's own biologist_report.json:
+
+    15 candidates, 15 DISTINCT genes, every sequence EXACTLY 200 bp,
+    every one labelled source = "tss_proximal", meta.element_length_bp = 200
+    genes: chrd col11a1b col15a1b col2a1b col9a1a col9a1b col9a2 col9a3
+           foxa2 foxa3 noto shha sox9a tbxta tbxtb
+
+1. "200-500 bp" IS FALSE. Every window is 200 bp. No code anywhere fixes a 200-500 range.
+   The number must come off the panel. Do not replace it with another number.
+
+2. "UPSTREAM windows" IS THE WRONG WORD. These are TSS-proximal: they straddle the start
+   site rather than sitting upstream of it. The correct description is a window AT the
+   transcription start site.
+
+WHAT IS STILL TRUE, and is still a blocker if the drawing breaks it: the windows come from
+SEVERAL DIFFERENT genes, one window per gene. Fifteen genes, fifteen windows. A drawing
+showing one gene with several windows tiled around it is still wrong.
+
+So the panel's text changes from "200-500 bp" and "upstream windows" to a window at the TSS,
+with no length. The arrangement does not change.
+
+The reviewer should judge the panel against THIS, not against the earlier sections, and
+should not raise the missing length as a defect.
+
+==========================================================================
+ROUND 23. THE AUTHOR'S SIX RULINGS, 2026-10-30. These SUPERSEDE every
+section above where the two disagree.
+==========================================================================
+
+The author read the round-22 render and gave six instructions. The panel has been
+rebuilt to them. Judge the render against THESE, and do not raise as a defect
+anything this section says was removed on purpose.
+
+1. THINNER START-SITE ARROWS. "Make the arrows in the TSS a little thinner. I think
+   in general, the line width should be 0.5." The author's bent start-site arrow is
+   grown by 1 source pixel now rather than 3, which prints its stroke near 0.17 mm,
+   or 0.5 pt. Rounds 17 to 19 had made it heavier at a REVIEWER's request. The author
+   has overruled that. Do not ask for it back.
+
+2. THE AI/ML COLUMN IS TWO ROWS AND NOTHING ELSE. "The AI/ML Scientist cartoon is a
+   little too much." What the column must say, in the author's own words: a deep
+   learning sequence-to-function model that predicts tracks over different cell types,
+   used EITHER to predict expression for the Biologist's recommended sequences OR to
+   run in silico mutagenesis to optimise a sequence. Two uses of one model, in
+   parallel.
+
+   REMOVED, and not to be raised as missing: the dashed return path; the author's
+   rounds curve (target against off-target over iterations); the revised-sequence
+   strip with one keyed base pair; every mark that made the column a loop.
+
+3. THE ORACLE IS RENAMED. "Rename it as sequence-to-function model." The phrase
+   prints 26.6 mm at 6 pt and the middle stage has about 14.6 mm, so it captions the
+   whole chain instead of standing over the network. The middle stage carries no title.
+   "Frozen" has left the panel with it; that claim belongs to the figure caption now.
+
+4. THE MOTIF ROWS ARE A PRESENCE TABLE. "The top one only has Sox, second one only has
+   Fox, and the bottom one has all, so it was picked." Design 1 returns SOX only,
+   design 2 FOX only, design 3 both, and design 3 is the one ringed and ticked. A
+   family keeps its column in the report, so a gap in a row is as readable as a name.
+   The motif scan and the literature check stay; the author asked for both kept.
+
+5. NO ARROWS BETWEEN THE THREE SUB-AGENTS. The author ruled twice: first that any such
+   arrow should be horizontal rather than at 45 degrees, then that the panel does not
+   need them at all, "given that we already explained the high-level architecture in
+   A". Both gutter arrows are gone. The three columns group on white alone. Do NOT
+   report the missing links as a defect, and do not ask for a connector between the
+   AI/ML column's two rows either: the two rows are parallel uses, not a sequence.
+
+6. PANEL B AND PANEL C MUST USE ONE VISUAL LANGUAGE. "I want some consistency between
+   the glyphs in B and C ... use the style in C(top) as the default style." Two changes:
+
+   - The mutagenesis matrix takes the author's own diverging ramp, measured off their
+     ism_heatmap_with_key.pdf: blue-violet #8585BB at "lower", salmon #E37262 at
+     "higher", white at no change. Panel c places that clip whole; panel b draws its own
+     in the same colours and with the author's own two key words.
+   - The Biologist's selected window is a GREY slab with a GREEN RULE under it, which is
+     how panel c draws the same object. Until now panel b tinted the slab green, so one
+     object appeared in one figure two ways.
+
+ONE KNOWN DIFFERENCE BETWEEN THE TWO MATRICES, stated so it is not reported as a bug.
+Panel b's matrix prints darker than panel c's placed clip. The author's clip has a
+median grey of 234 over its field; panel b holds every glyph's median inside a 36-level
+band so no one glyph dominates the panel, which caps this glyph near 189. The HUES are
+the author's and the intensity is panel b's. If the render shows the two as different
+colour keys rather than one key at two intensities, say so -- that would be a real
+finding.
+
+--------------------------------------------------------------------------
+ROUND 23, SECOND PASS. One finding from the first pass was acted on.
+--------------------------------------------------------------------------
+
+The first round-23 review reported, as major: "several columns of the A/C/G/T matrix
+contain multiple grey squares; the first column appears filled in A, C and G."
+
+The DIAGNOSIS was wrong. The author's clip is a correct one-hot -- exactly one cell per
+column, on the diagonal A C G T A C G T -- and the panel draws it unaltered.
+
+What the reviewer SAW was real. The author fills those cells in four base COLOURS, and
+those four sit anywhere in luminance: periwinkle C at 0.576, purple G at 0.612, salmon T
+at 0.634, teal A at 0.711. This panel drops hue from every imported clip on purpose, so
+the four printed as four different greys and the palest stood 25 levels off white paper
+while the cell outlines around it stood at 130. A cell that pale is not readably filled.
+
+Fixed by flattening: every one of the author's fills now prints at ONE tone, grey 170,
+85 levels off the page, and the cell outlines keep their own darker tone. The hue carried
+which base a cell is; the row label carries that, so nothing was lost. The shape, the
+positions and the artwork are the author's and untouched.
+
+Judge whether the one-hot now reads as one filled cell per column.
+
+--------------------------------------------------------------------------
+STILL OPEN AFTER ROUND 23, AND WHY EACH IS LEFT. Do not re-raise 1 and 2.
+--------------------------------------------------------------------------
+
+1. THE NATURALNESS READ-OUT. Flagged in six consecutive reviews: a ringed marker on a
+   short scale beside the word "natural", with no stated direction. The author was asked
+   directly on 2026-10-29 and chose "Keep what's there now". It is frozen by an author
+   decision, not by an argument, and a reviewer cannot overturn it.
+
+2. THE LITERATURE-CHECK CONNECTOR. Flagged in five consecutive reviews: the riser from
+   the reviewer and the reference page into the selected design's report is pale and its
+   endpoint is hard to resolve at 170 mm. Frozen by the same author decision.
+
+3. THE REFERENCE-BASE MARKS, FOR WHOEVER WRITES THE CAPTION. One cell per column of the
+   mutagenesis matrix is left unfilled and carries a short grey dash: it is the base the
+   design ALREADY has, and a base cannot be substituted for itself, so there is no score
+   to draw. The round-23 reviewer read those dashes as missing-data marks, which is a
+   fair reading, because white is also the middle of a diverging ramp -- "no change".
+   The drawing cannot separate the two on its own at 1 mm a column.
+
+   CORRECTED 2026-10-30 BY THE CAPTION AUTHOR, who read the code instead of this brief.
+   The cell is NOT blank. ``glyph_ism`` draws a short grey rule in it, in every column,
+   at ``ISM_REF_W`` of a cell's width. A caption that calls it "the unfilled cell" sends
+   a reader looking for something that is not there. The clause they wrote, which is the
+   one to keep:
+
+       "Dash, the base the design already carries at that position: a base cannot be
+        substituted for itself, so three substitutions are scored in each column and one
+        cell is left unscored."
+
+   The author's own clip in panel c fills every cell and marks no reference base, so
+   panel b is making a distinction panel c does not. That is deliberate: panel b teaches
+   the matrix and panel c shows one in a run strip.
+
+4. THE BLACK-OUTLINED CELL ALSO NEEDS NAMING, and this brief missed it until the caption
+   author raised it. ``glyph_ism`` rings the highest-scoring substitution in
+   ``STRUCT["text"]`` and ties it to its position in the bar above with a dotted hairline.
+   Nothing on the page names either mark. An unnamed heavy black box on a schematic
+   matrix is the next reviewer's finding. Their clause:
+
+       "Black outline, the highest-scoring substitution, joined by the dotted line to its
+        position in the sequence above."
+
+   THE GENERAL LESSON, which is the third time this brief has been the error source: a
+   caption written from a summary of the panel inherits whatever the summary left out.
+   Write it from the render and the code.

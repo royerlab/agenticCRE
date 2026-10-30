@@ -2548,5 +2548,10 @@
    ],
    "note": "Every added glyph was rendered to PNG and read before staging. All crops are trimmed to their ink with zero margin; add padding when placing."
   }
- ]
+ ],
+ "source_pdf_sha256": "dcc1161e84d06e88673e9425077b247c188d80b8566f6d48cf7c9b23bd410f93",
+ "source_pdf_note": "PINNED TO A GIT BLOB, NOT A PATH, and that is deliberate.\nThis is the author's hand-assembled figure: the provenance root of every piece of their art here, and the file plate_scale re-reads each build to derive the scale bar from the author's own '500 um' TEXT.\nTwo things overwrote it at its canonical path in one day. On 2026-10-28 an Overleaf round-trip (commit b1bd5cf) replaced it with a re-export in which the scale-bar label is FLATTENED INTO AN IMAGE -- same six micrographs at the same pixel sizes, 19 images against 18, no text to read. Hours later install.py wrote the rebuilt composite over the same path. Neither announced itself; the second was caught only because the build refused to derive a scale bar from zero labels.\nA path is not an identity. The blob below is the 2026-10-16 vintage every successful build of this panel read, it carries the label as text, and no sync, install or checkout can change what it points at.",
+ "source_pdf_repo": "/hpc/projects/data.science/yangjoon.kim/github_repos/manuscript-agentic-reg-seq-design",
+ "source_pdf_blob": "8c319518b21e483e8160370272190fc256669059",
+ "source_pdf_commit": "6462add"
 }

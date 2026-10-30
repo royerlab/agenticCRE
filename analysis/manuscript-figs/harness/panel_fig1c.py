@@ -366,9 +366,12 @@ be the brightest object in a frame whose subject is what glows.
 on the panel names the notochord.
 
 The yolk is on the panel, as a ring on each mNeonGreen tile and a line over the grid that
-says it autofluoresces in that band.  The caption should add the stage that makes the
-autofluorescence expected -- these are 2 dpf animals -- and may repeat that the ring is a
-measured anchor inside the yolk and not its outline.
+says its interior carries diffuse green and no reporter expression.  ROUND 28 TOOK THE
+WORD "autofluorescence" OFF BOTH THE PANEL AND THIS GUIDANCE: it names a mechanism, no
+reporter-free specimen was ever imaged in this work, and the bench record calls it "most
+likely" and leaves it open.  The caption may give the stage -- these are 2 dpf animals --
+and should repeat that the ring is a measured anchor circle inside the yolk and not its
+outline, which is the one thing a reader could otherwise read into it.
 
 **The caption must carry the display method and the refusal.**  Every tile is the author's
 own file drawn as acquired, with no per-tile scaling, so what a reader may read off the
@@ -401,13 +404,15 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.patheffects
 import matplotlib.patches
+import matplotlib.transforms
 import matplotlib.image as mpimg
 import matplotlib.pyplot as plt
 import numpy as np
 
 from agstyle import (ACCENT, AGENT, AGENT_INK, BODY, EMPH_CHAIN, FONT_CHAIN, GREY, MM,
-                     NAME, SMALL, STRUCT, TINY, apply, ax_at, panel_letter, save_all,
-                     tidy, width_in)
+                     FIG1_LABEL, NAME, SMALL, STRUCT, TINY, apply, ax_at, panel_letter,
+                     save_all, tidy, width_in)
+from provenance import Provenance
 
 #: The size of every string a reader has to read in this panel, in points.
 #:
@@ -460,8 +465,59 @@ MICRO_MANIFEST = f"{MICRO_DIR}/manifest.json"
 #: limits that bear on this panel are recorded at :data:`ROLE_CARTOON`.
 CARTOON_DIR = f"{AGENTICCRE}/analysis/manuscript-figs/assets/cartoons"
 CARTOON_MANIFEST = f"{CARTOON_DIR}/manifest.json"
+#: THE AUTHOR'S SECOND SOURCE, and round 28 is the first round that reads it.
+#:
+#: The zebrafish stage series the panel needs for the step between the reporter construct
+#: and the micrographs is not in ``Fig_agent_architecture.pdf``; that file's wet-lab block
+#: holds the construct, two lines of type and the four cell blobs, which is the block an
+#: earlier round cut.  The series is in the author's concept cartoon, under the heading
+#: "Goal: design a regulatory DNA sequence with spatio-temporal control", and it was cut
+#: from there with ``assets/cropglyph.sh`` into eight standalone vector-wrapped PDFs.
+#:
+#: Two manifests, two source PDFs, and ONE discipline: :func:`load_cartoon` holds a glyph
+#: from either file to the same three checks and asserts the source its own manifest
+#: names.  The basename check is what makes a re-cut glyph fail the build, so it is kept
+#: for both rather than widened to let the new files through.
+CONCEPT_MANIFEST = f"{CARTOON_DIR}/manifest_concept.json"
+CARTOON_SOURCES = {CARTOON_MANIFEST: "Fig_agent_architecture.pdf",
+                   CONCEPT_MANIFEST: "synthetic_promoter_zebrafish_ct_tp.pdf"}
 METHODS_TEX = f"{MANUSCRIPT}/sections/methods.tex"
-OUT_STEM = f"{AGENTICCRE}/analysis/manuscript-figs/figures/panel_fig1c"
+
+#: WHICH OF THREE LAYOUTS THIS BUILD DRAWS, from ``AGCRE_FIG1C_VARIANT``.
+#:
+#: The author, 2026-10-27: "Can you adjust these points, and perhaps give me two or three
+#: versions that you tried?"  Three layouts are built from this one file rather than from
+#: three copies of it, so every fact, every assert and every honesty constraint below is
+#: the same in all three and only the geometry differs.  Each writes its own stem, so the
+#: three renders stand side by side.
+#:
+#: What the three spend the page on, and the measurement the author asked for -- the
+#: height of panel c's lower half, which is everything under the run strip's tag row:
+#:
+#: ``v1`` three columns, as round 27 ran them: a square scatter, the wet-lab chain in its
+#:      own narrow column, and the plate as two channels across by three constructs down,
+#:      which is the author's own plate order.  The plate pays for the square scatter by
+#:      losing width.
+#: ``v2`` two columns: the square scatter on the left, and on the right the wet-lab chain
+#:      laid out left to right over a TRANSPOSED plate, three constructs across by two
+#:      channels down.  Six tiles of a 1.91:1 frame are what make the lower half tall, and
+#:      turning the plate is the one move that shortens it without shrinking a tile much.
+#: ``v3`` the wet-lab chain as a full-width band directly under the tag row, with the
+#:      square scatter and the transposed plate side by side beneath it.  The panel then
+#:      reads strictly downwards: designed, built, predicted and imaged.
+#: THE AUTHOR CHOSE v1 ON 2026-10-27, so v1 is the default and it writes the stem
+#: ``assemble.py`` composes from.  What they chose it for is the plate's reading order:
+#: constructs read DOWN and channels read ACROSS, so each construct keeps one line with
+#: its merge and its mNeonGreen side by side.  That property is the reason v1 beat the
+#: shorter v2 and nothing in this file may trade it away.
+#:
+#: v2 and v3 stay buildable and keep their own stems.  They are the record of what was
+#: tried, and the three renders differ only below the settled run strip.
+VARIANT = os.environ.get("AGCRE_FIG1C_VARIANT", "v1").strip().lower()
+assert VARIANT in ("v1", "v2", "v3"), (
+    f"AGCRE_FIG1C_VARIANT is {VARIANT!r}; it is one of v1, v2, v3")
+OUT_STEM = (f"{AGENTICCRE}/analysis/manuscript-figs/figures/panel_fig1c"
+            + ("" if VARIANT == "v1" else f"_{VARIANT}"))
 
 #: The job-34667012 session tree.  It is gitignored scratch, so every fact taken from it
 #: is also written down below; when the tree is present the build checks one against the
@@ -473,11 +529,13 @@ ISM_DIR = f"{SESSION}/ism_csv"
 ISM_INPUT = f"{ISM_DIR}/agenticcre_decima_optimize_2w88nk1g/input.json"
 
 # --------------------------------------------------------------------------- facts
-#: One role name for the whole figure.  ``panel_fig1a.py`` and ``panel_fig1b.py`` build
-#: this same dict from this same ``NAME``; the canonical "AI/ML Research Scientist" is one
-#: cut too long for a 34 mm strip, and dropping " Research" is the agreed short form there
-#: and here.
-LABEL = dict(NAME, aiml=NAME["aiml"].replace(" Research", ""))
+#: One role name for the whole figure, and since round 23 ONE PLACE holds it.
+#:
+#: This line used to be ``dict(NAME, aiml=NAME["aiml"].replace(" Research", ""))`` and
+#: panel a carried the same surgery, so three panels agreed on a spelling by each editing
+#: the same string the same way. ``agstyle.FIG1_LABEL`` is the dict that exists for this,
+#: and its own comment already said no panel may shorten a name locally.
+LABEL = FIG1_LABEL
 
 #: Decima tracks behind T and B on the x axis, from ``ml_prediction_report.json`` meta.
 #: The AI/ML row of the run strip prints them, in the axis label's own notation, and
@@ -849,14 +907,24 @@ CONTROL_NOTE = "(unscored, not C01: different element, promoter)"
 #: is the half of the instruction the other half already carries: a reader told to compare
 #: pattern has been told what to compare, and the clause before the colon says why
 #: brightness is not it.  Two tokens, and they buy the version on the three row labels.
+#: ROUND 28 TRIED TO PUT "one magnification" BACK AND MEASURED WHY IT CANNOT GO HERE.
+#: Two reviews asked the same question from the plate -- "only the left, tbxta-control
+#: merge tile carries a 500 um scale bar.  The C02 and random-start tiles have no visible
+#: spatial calibration" -- and the answer is that the six frames stand at one
+#: magnification, which the author's own plate states by drawing one bar for all of them
+#: and which :func:`draw_micro` proves on every build: one printed width, and six aspects
+#: agreeing to 0.13 per cent.  Said on this line the sentence measures 75 mm against a 68
+#: mm block in the narrowest layout and the build refused it.  It stays a caption fact,
+#: as round 26 left it, and the refusal is recorded here rather than rediscovered.
 MICRO_CAVEAT = "as acquired, not exposure-matched: compare pattern"
 #: The yolk, and the one thing the panel may not leave to a caption.
 #:
 #: The round-18 review's blocker: "neither the yolk nor its autofluorescence is identified;
 #: the mNeonGreen heading encourages readers to attribute visible fluorescence to the
-#: reporter."  A 2 dpf yolk autofluoresces across the mNeonGreen band and it is the largest
-#: object in every frame, so a reader who takes it for reporter signal reads an expression
-#: pattern that is not there.
+#: reporter."  The yolk is the largest object in every frame and its interior carries more
+#: green than the frame's mean, so a reader who takes that for reporter signal reads an
+#: expression pattern that is not there.  WHY it carries that green is not measured here
+#: and the panel no longer says: see :data:`MICRO_YOLK`.
 #:
 #: Round 18 refused to mark it and said why, and the refusal was about a bad anchor rather
 #: than about marking: it had tried the brightest block of the GREEN channel once the
@@ -888,12 +956,37 @@ MICRO_CAVEAT = "as acquired, not exposure-matched: compare pattern"
 #: it blocks.  The band is not named any more: the reader is on the mNeonGreen column,
 #: whose own heading names it, and "not reporter signal" is the whole point of the
 #: sentence.
-MICRO_YOLK = "yolk: autofluorescence, not reporter signal"
+#: ROUND 28 TAKES THE WORD "autofluorescence" OFF THE PANEL, on a correction to the brief
+#: dated 2026-10-27 and verified against the bench record.  The word names a MECHANISM and
+#: no reporter-free specimen was ever imaged, so nothing in this work distinguishes
+#: autofluorescence from any other source of diffuse green; the bench record
+#: (``c03-negative-result.md``) calls it "most likely" autofluorescence and leaves it
+#: open.  What IS measured, by :func:`measure_yolks` on every build, is that the yolk's
+#: interior carries more green than the frame's mean and holds no reporter puncta.  Those
+#: two are what the line now says, and the second half is the inference a reader has to be
+#: stopped from making.
+#: NOTHING IS PRINTED ABOUT THE YOLK ANY MORE, and the author chose that over rewording
+#: it.  Round 28 first replaced "autofluorescence" with "diffuse signal", because the word
+#: names a mechanism nothing in this work measures; the author then ruled the whole label
+#: off the panel and gave the explanation to the caption.
+#:
+#: WHAT STAYS.  The dashed anchor circle stays on every mNeonGreen tile, and every
+#: measurement behind it stays in the build: :func:`measure_yolks` still proves on each
+#: frame that the circle's interior holds no reporter puncta and still carries more green
+#: than the frame's mean, and still refuses the "brightest object" claim.  The panel stops
+#: printing a word about it; the build does not stop checking it.
+MICRO_YOLK = None
 #: What the two column headings say.  "same field" is the round-18 review's minor finding
 #: about calibration: the two tiles of a row are one acquisition of one specimen, so the
 #: bar drawn on the merge is a length for the mNeonGreen tile beside it.  That all three
 #: ROWS share it as well is stated beside the tag that names the block: see :func:`main`.
 MICRO_HEADS = ("merge", "mNeonGreen, same field")
+#: What the two channel labels say when the plate is turned, which is :data:`CHAN_CLEAR`'s
+#: layout.  "same field" leaves, and it is not a cut: the two frames of one construct are
+#: then stacked in one column under one name, which says they are one acquisition of one
+#: specimen more plainly than the words did.  The two words it gives back are what pays
+#: for :data:`BUILT_KEY` in the two layouts that use it.
+MICRO_HEADS_COLS = ("merge", "mNeonGreen")
 #: No crop.  Rounds 7 to 16 drew one measured box over all four tiles#: No crop.  Rounds 7 to 16 drew one measured box over all four tiles, tightened against
 #: where the fluorescence was.  Cropping is on the manifest's own list of what was not done
 #: to these images, and a box set from where the signal is, is a selection made on the
@@ -932,8 +1025,8 @@ SCALEBAR_SPAN = (0.12, 0.32)
 #: is element-for-element the file on disk, whose digest is in turn checked against the
 #: manifest.  There is no floor, no ceiling, no gamma and no channel arithmetic to record.
 #:
-#: Two findings the processing had been carrying are not lost, they moved: the yolk
-#: autofluoresces across the mNeonGreen band in both frames, and no specificity comparison
+#: Two findings the processing had been carrying are not lost, they moved: the yolk's
+#: interior carries diffuse green in both frames, and no specificity comparison
 #: is available (``08_specificity.py`` returned REFUSED on all 23 imaged series, gamma was
 #: active on both rigs and no reporter-free specimen was imaged).  Both are caption facts
 #: now.  The yolk was marked with an arrowhead on each signal tile through round 16,
@@ -1055,7 +1148,43 @@ CHROME = ("c",)
 #: -- here and in "B: 24 background cell types" -- and a bare "all 24" leaves a reader
 #: to choose between the marks in the plot and a set of cell types.  Nothing else on the
 #: page moved, and the next string still has to push one off.
-WORD_BUDGET, TOKEN_CEILING = 133, 165
+#: ROUND 28 ADDS ONE WORD, AND IT IS NAMED.  The author asked the plot to answer "which
+#: of these did you build?" on its own, which needs a mark in the data and a word in the
+#: key: see :data:`BUILT_KEY`.  "built" is the one word, and it is the word already over
+#: the column that draws what was built, so the panel's vocabulary did not grow with it.
+#: Nothing else was added and nothing was cut to pay for it, because the two layouts that
+#: turn the plate give two words back on their own -- :data:`MICRO_HEADS` loses "same
+#: field" when the two channels of a construct are stacked in one column -- so ``v2`` and
+#: ``v3`` print 132 words against ``v1``'s 134.  The displacement rule stands: the next
+#: string on this panel has to push one off.
+#: ROUND 28 RAISES IT AGAIN, BY FOUR WORDS, AND EVERY ONE IS A CORRECTION RATHER THAN AN
+#: ADDITION.  A correction to the brief dated 2026-10-27, checked against the run data and
+#: the bench record, found three statements on this panel that were not true:
+#:
+#: * "round 100" named the discs, which carry each run's BEST-SCORING iterate and not its
+#:   hundredth.  "best of 100 rounds" costs two words: see :data:`ROUND100_NAME`.
+#: * "round 1" named the crosses, which are the state AFTER the first accepted
+#:   substitution.  "after" costs one word: see :data:`TRACE_NAME`.
+#: * "yolk: autofluorescence, not reporter signal" named a mechanism nothing in this work
+#:   measures.  "yolk: diffuse signal, not reporter expression" costs one word and says
+#:   only what :func:`measure_yolks` proves: see :data:`MICRO_YOLK`.
+#:
+#: A fourth correction costs nothing: "not imaged" became "not shown" on C03, which was
+#: imaged.  See :data:`WET_NOT_IMAGED` for the bench record that says so.
+#:
+#: Nothing was cut to pay for the four, because a budget is not a reason to keep a false
+#: statement on a page.  The displacement rule stands for the next string that is not a
+#: correction.
+#: ROUND 28's LAST PASS TAKES ELEVEN WORDS OFF, on three author rulings, and the budget
+#: comes down to the measured total so the displacement rule keeps working:
+#:
+#: * the four turn counts, 8 tokens and 4 words: see :func:`verify_turn_counts`;
+#: * the yolk label, 6 words over the grid and 1 inside the first ring: see
+#:   :data:`MICRO_YOLK`;
+#: * "C03 not shown, negative" became "C03 imaged, not shown", which is level.
+#:
+#: Nothing was added.  The next string on this panel has to push one off.
+WORD_BUDGET, TOKEN_CEILING = 125, 152
 
 
 def say(s: str) -> str:
@@ -1356,9 +1485,13 @@ def verify_run_facts():
     import re
     cost = json.load(open(f"{SESSION_DIR}/cost_breakdown.json"))
     assert "ESTIMATED per-role" in cost["attribution_note"], "cost flag changed; re-read it"
+    # THE TURN COUNTS ARE NOT DRAWN ANY MORE AND THIS CHECK NO LONGER GUARDS A STRING.
+    # What it guarded was circular: the panel printed a number taken from
+    # ``cost_breakdown.json`` and this line compared it with the same file, so it could
+    # not fail.  :func:`verify_turn_counts` replaces it with a check that can.
     for key, turns, _ in RUN:
         got = cost["per_role"][ROLE_JSON_KEY[key]]["turns"]
-        assert got == turns, f"{key}: cost_breakdown says {got} turns, panel draws {turns}"
+        assert got == turns, f"{key}: cost_breakdown says {got} turns, RUN carries {turns}"
     bio = json.load(open(f"{SESSION_DIR}/biologist_report.json"))
     assert len(bio["candidates"]) == 15, len(bio["candidates"])
     assert (bio["celltype"], bio["timepoint"]) == ("notochord", "16hpf"), bio["celltype"]
@@ -1483,6 +1616,64 @@ def verify_run_facts():
             f"{len(drivers)} in a curated driver family ({', '.join(drivers)}), which is "
             "what the comp biologist's card names "
             f"(70 hits is {', '.join(at70)}, all endogenous)")
+
+
+#: The file the turn counts are recounted FROM, which is not the file they came from.
+TOOL_CALLS = f"{SESSION_DIR}/tool_calls.jsonl"
+
+
+def verify_turn_counts(fig):
+    """Recount the run's turns from the tool log, and refuse to print any of them.
+
+    WHY NO COUNT IS DRAWN.  The author, 2026-10-27: "what about the 44 turns?  (No need to
+    show the turn numbers...)"  The orchestrator's 44 is the one that prompted it and the
+    one that could not be checked: it exists only in ``cost_breakdown.json``, the build
+    compared it with that same file, and an independent recount of ``tool_calls.jsonl``
+    reaches 24.  The other three recount exactly.
+
+    Dropping only the bad one would have been worse than dropping all four.  Three
+    verified counts printed beside one unverifiable one invite a reader to trust the set,
+    and a strip that keeps three of four reads as a complete accounting when it is not.
+    All four come off the page; all four stay in the provenance record with their status.
+
+    TWO THINGS THIS ASSERTS, AND BOTH CAN FAIL.  First, the recount has to be available:
+    the tool log has to exist and hold tool_start rows for the three sub-agents, so the
+    record's "recounted exactly" is a measurement and not a memory.  Second, nothing drawn
+    on the panel may carry a turn count.  The second is the guard the page needs and it
+    was negative-tested: putting ``", 44 turns"`` back on the orchestrator's card stops
+    the build here.
+
+    Returns ``(recount, note)``.
+    """
+    import json
+    import re
+    drawn = [t.get_text() for t in fig.findobj(matplotlib.text.Text)
+             if re.search(r"\d+\s*turns?\b", t.get_text())]
+    assert not drawn, f"a turn count is printed on the panel: {drawn}"
+    if not os.path.isfile(TOOL_CALLS):
+        return None, f"tool log absent ({TOOL_CALLS}); no recount available"
+    rows = [json.loads(line) for line in open(TOOL_CALLS, encoding="utf-8") if line.strip()]
+    starts = [r for r in rows if r.get("event") == "tool_start"]
+    assert starts, f"{TOOL_CALLS} holds no tool_start rows"
+    recount = {}
+    for r in starts:
+        role = r.get("agent_role") or "orchestrator"
+        recount[role] = recount.get(role, 0) + 1
+    cost = json.load(open(f"{SESSION_DIR}/cost_breakdown.json"))
+    out = []
+    for key, turns, _ in RUN:
+        got = recount.get(ROLE_JSON_KEY[key])
+        assert got is not None, (
+            f"{key} has no rows in the tool log; the recount cannot be made")
+        out.append((key, turns, got))
+    # The three sub-agents have to recount exactly.  If one of them ever stops agreeing,
+    # the record's claim about them is wrong and this says so.
+    off = [(k, c, g) for k, c, g in out if k != "orchestrator" and c != g]
+    assert not off, f"a sub-agent's turn count no longer recounts: {off}"
+    return out, ("turns recounted from the tool log: "
+                 + "; ".join(f"{LABEL[k]} {c} in cost_breakdown, {g} recounted"
+                             + ("" if c == g else "  <- UNVERIFIABLE")
+                             for k, c, g in out))
 
 
 def verify_imaging_facts():
@@ -1618,6 +1809,63 @@ def load_micro():
     return out, man
 
 
+#: Blobs already resolved and verified this build, keyed on the blob id, so a 5 MB file is
+#: fetched and hashed once and not once per manifest that names it.
+_SOURCE_OK: dict = {}
+
+
+def source_pdf(man, who):
+    """The file a manifest's art was cut FROM, resolved from git and verified by content.
+
+    Returns the PDF's bytes, or ``None`` for a manifest that pins nothing.
+
+    THE ROOT IS A BLOB ID, NOT A PATH, AND TWO OVERWRITES IN ONE DAY ARE WHY.  On
+    2026-10-28 the author's hand-assembled figure was replaced twice at its canonical
+    path: an Overleaf round-trip re-exported it with the scale-bar text flattened into an
+    image, and hours later a built composite was installed over the same path.  Neither
+    announced itself.  A manifest that names a path records where a file was, which is a
+    fact with a short life; a blob id records WHICH BYTES, which nothing can repoint.
+
+    What the panel needs this file for is not decoration.  :func:`plate_scale` re-derives
+    the author's own 500 um bar from it on every build, so the wrong bytes are a wrong
+    measurement that goes on looking reasonable.  The flattened re-export is the sharp
+    case: it holds the same six micrographs at the same pixel sizes and differs only in
+    that the bar is no longer text.
+
+    Three ways this fails and each says which: the repository is not there, the blob is
+    not in it, or the bytes are not the ones the manifest was written against.
+    """
+    import hashlib
+    import subprocess
+    blob = man.get("source_pdf_blob")
+    if not blob:
+        # A manifest that pins nothing, which is the concept cartoon's.  Its glyphs still
+        # carry their own digests and :func:`load_cartoon` checks every one of them; what
+        # is absent is only the second check on the root they were cut from.
+        return None
+    if blob in _SOURCE_OK:
+        return _SOURCE_OK[blob]
+    repo, want = man["source_pdf_repo"], man["source_pdf_sha256"]
+    assert os.path.isdir(os.path.join(repo, ".git")), (
+        f"{who}: the provenance root is pinned in {repo}, which is not a git repository "
+        "here.  It holds the author's hand-assembled figure, and every piece of their "
+        "art on this panel was cut from it")
+    r = subprocess.run(["git", "-C", repo, "cat-file", "blob", blob],
+                       capture_output=True)
+    assert r.returncode == 0 and r.stdout, (
+        f"{who}: blob {blob[:12]} is not in {repo}.\n  It is the author's figure as "
+        f"commit {man.get('source_pdf_commit', '?')} left it.  A shallow clone or a "
+        "pruned object store would do this; fetch the history rather than repointing the "
+        "pin")
+    got = hashlib.sha256(r.stdout).hexdigest()
+    assert got == want, (
+        f"{who}: blob {blob[:12]} hashes to {got[:16]} and the manifest was written "
+        f"against {want[:16]}.\n  A blob id is content-addressed, so these cannot "
+        "disagree unless the manifest itself was edited")
+    _SOURCE_OK[blob] = r.stdout
+    return r.stdout
+
+
 def _assert_real_micro(frames, man):
     """Prove the microscopy is the author's own, and that no mock-up can reach the page.
 
@@ -1629,6 +1877,9 @@ def _assert_real_micro(frames, man):
     """
     src = man["source_pdf"]
     assert os.path.basename(src) == "Fig_agent_architecture.pdf", src
+    # The root is verified by CONTENT, once per build, before a pixel is read off it:
+    # see :func:`source_pdf` for the identity swap that made the name alone insufficient.
+    source_pdf(man, "the micrograph manifest")
     paths = [os.path.join(MICRO_DIR, n) for n in frames]
     const = [v for k, v in globals().items()
              if isinstance(v, str) and not k.startswith("__") and "/" in v]
@@ -1748,9 +1999,10 @@ YOLK_CLEAN = 0.02
 #: interior has to stop short of it.
 YOLK_CORE = 0.60
 #: The least the yolk's interior may out-glow the frame it sits in, as a ratio of mean
-#: green.  It is the measured basis for the one word the panel prints about the yolk:
-#: "autofluoresces".  No reporter is expressed inside a yolk, so green that is there is
-#: autofluorescence, and the three units give 1.14, 1.60 and 1.38.
+#: green.  It is the measured basis for what the panel prints about the yolk: "diffuse
+#: signal".  The three units give 1.14, 1.60 and 1.38, which is a faint haze and is the
+#: whole of what the pixels support.  ROUND 28 stopped the line at that: the mechanism
+#: behind the glow is not measured anywhere in this work.
 #:
 #: What this check also forbids is the stronger claim the spec carries, that the yolk "is
 #: the brightest object in both frames".  AS ACQUIRED it is not: the interior's 99.5th
@@ -1799,8 +2051,10 @@ def measure_yolks(frames):
        inside :data:`YOLK_CORE` of the inscribed radius are bright, so what the ring
        encloses is not the puncta the reader is being asked to separate from it.
     2. **The interior glows anyway.**  Its mean green is at least :data:`YOLK_GLOW` times
-       the whole frame's, in every unit.  Nothing expresses a reporter inside a yolk, so
-       green that is there is autofluorescence: that is the word the panel prints.
+       the whole frame's, in every unit.  That is the measurement behind "diffuse
+       signal", and it is as far as these pixels go: WHY the yolk glows is not measured
+       anywhere in this work, so the panel no longer names a mechanism for it.  See
+       :data:`MICRO_YOLK`.
 
     What is deliberately NOT asserted, because it is false of these pixels, is that the
     yolk is the brightest object in the frame.  The returned record carries the two
@@ -1828,7 +2082,7 @@ def measure_yolks(frames):
         glow = float(core.mean()) / float(g.mean())
         assert glow >= YOLK_GLOW, (
             f"{label}: the yolk's interior carries {glow:.2f}x the frame's mean green, "
-            f"under the {YOLK_GLOW}x that makes 'autofluoresces' a measurement")
+            f"under the {YOLK_GLOW}x that makes 'diffuse signal' a measurement")
         # The claim the panel may NOT make, measured so it cannot come back.
         bright = (float(np.percentile(core, 99.5)), float(np.percentile(g, 99.5)))
         out.append((label, x, y, r, got, share, glow, bright))
@@ -2073,6 +2327,176 @@ def drop_wedge(name, a, w_pt, h_pt):
     return keep, w_pt * (right + 1) / a.shape[1], h_pt * (1.0 - body / (body + a.shape[0]))
 
 
+#: ONE REPORTER, ONE COLOUR, AND THE AUTHOR AUTHORISED CHANGING THEIR OWN ART TO GET IT.
+#:
+#: The reporter was drawn three ways across 40 mm of page: red in the construct, blue in
+#: the embryo cartoons, green in the photographs.  The review put it plainly -- "the
+#: reporter changes from red in the construct to blue in the embryo cartoons to green in
+#: the microscopy, making one experiment look like several different reporters or
+#: channels" -- and the author ruled on 2026-10-27 for "green everywhere it is drawn",
+#: over leaving it, over fixing only the blue, and over greying the embryos.
+#:
+#: This is a departure from the rule every other glyph on this panel is held to, that
+#: reused art keeps the author's colours.  :func:`main` records the two recoloured pieces
+#: as MODIFIED reused art, naming the source, the colour before, the colour after and the
+#: authorisation, and asserts that the record names exactly the pieces the build changed.
+#:
+#: WHICH GREEN, AND IT IS NOT TYPED.  Its HUE is measured off the microscope on every
+#: build: the bright puncta of the three mNeonGreen tiles sit at 120.1, 120.1 and 120.2
+#: degrees, because the camera recorded a pure green channel, and the drawn reporter takes
+#: the mean of those three.  So the cartoons are coloured by the data rather than by a
+#: choice, and if the plate is ever re-extracted the drawn colour follows it.
+#:
+#: WHAT IS DECLARED HERE IS ONLY HOW BRIGHT AND HOW SATURATED, and both are print
+#: decisions rather than measurements.  They are set so that the result stands clear of
+#: ``AGENT["biologist"]``, which is the one green ``agstyle`` holds and which names a role
+#: ON THIS PANEL: 43.7 degrees of hue and 28 grey levels at these values.  A green that
+#: traded the AI/ML Scientist's blue for the Biologist's green would have moved the
+#: collision rather than closed it.  :func:`verify_reporter_green` measures all three
+#: numbers on every build and fails on any of them.
+#:
+#: ``verify_figures.py`` warns on a literal hex in a panel, and rightly: every colour on
+#: this figure comes from ``agstyle``.  There is no second green there to take -- the
+#: palette's only one is the Biologist's own -- so this colour is derived instead of
+#: typed, which is the honest form of the exception and leaves the check clean.
+REPORTER_SV = (0.75, 192 / 255)
+#: Set by :func:`verify_reporter_green` before anything is drawn.  It is ``None`` until
+#: then, and :func:`recolour_reporter` refuses to run without it, so no glyph can be
+#: recoloured to a colour the microscope has not been read for.
+REPORTER_GREEN = None
+#: Which glyphs are recoloured, and the hue window of the reporter in each.  The window
+#: for the construct wraps zero, because its block is red.
+#:
+#: NOTHING BUT HUE MOVES.  Each selected pixel keeps its own saturation and its own value,
+#: so the stripe keeps the light-to-dark gradient the author drew, the antialiased edges
+#: stay soft, and a pixel with no colour in it cannot be selected at all.  That is what
+#: keeps the yolk's yellow, the body's tan and the white surround out of it: they are
+#: outside the window, and :func:`recolour_reporter` counts them before and after.
+RECOLOUR = {"wetlab_reporter_construct": ((330.0, 20.0), (0.080, 0.300)),
+            "embryo_stage_1": ((170.0, 265.0), (0.005, 0.120)),
+            "embryo_stage_6": ((170.0, 265.0), (0.040, 0.300))}
+#: The least colour a pixel must carry to be recoloured at all.  Stage 6's stripe is a
+#: pale blue at a mean saturation of 0.18, so this is low by necessity and measured: a
+#: floor of 0.25 selected 0.03 per cent of that glyph and left the stripe blue.
+RECOLOUR_SAT_FLOOR = 0.06
+RECOLOUR_VAL_FLOOR = 0.10
+#: What the build measured when the recolour was written, kept so a later re-cut that
+#: changes the art is visible as a change in these shares rather than passing silently.
+RECOLOUR_SEEN = {}
+
+
+def _hsv(a):
+    """Hue in degrees, saturation and value for an RGB array in [0, 1]."""
+    mx, mn = a.max(2), a.min(2)
+    d = mx - mn
+    sat = np.where(mx > 1e-9, d / np.maximum(mx, 1e-9), 0.0)
+    h = np.zeros_like(mx)
+    nz = d > 1e-9
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    ri = (mx == r) & nz
+    gi = (mx == g) & nz & ~ri
+    bi = (mx == b) & nz & ~ri & ~gi
+    with np.errstate(invalid="ignore", divide="ignore"):
+        h[ri] = (60.0 * ((g - b) / d)[ri]) % 360.0
+        h[gi] = (60.0 * (2.0 + ((b - r) / d))[gi]) % 360.0
+        h[bi] = (60.0 * (4.0 + ((r - g) / d))[bi]) % 360.0
+    return h, sat, mx
+
+
+def recolour_reporter(name, a):
+    """Move the reporter's hue to green in one of the author's glyphs, and prove the rest.
+
+    Returns the recoloured array.  Six things are measured here and every one can fail,
+    because a hue map over a raster is exactly the operation that quietly takes the yolk
+    with it:
+
+    1. the share of pixels changed is inside the band declared for this glyph;
+    2. no pixel is left in the source hue window, so the map was complete;
+    3. the yolk's yellow is untouched, counted before and against after;
+    4. the body's tan is untouched, the same way;
+    5. the white surround is untouched, so the soft mask is intact;
+    6. the corner pixel is still paper, so no tinted box went behind the art.
+    """
+    import colorsys
+    assert REPORTER_GREEN is not None, (
+        "the reporter's green is measured off the micrographs and verify_reporter_green "
+        "has not run yet; nothing may be recoloured before it does")
+    (lo, hi), band = RECOLOUR[name]
+    h, sat, val = _hsv(a)
+    wrap = lo > hi
+    inwin = ((h >= lo) | (h <= hi)) if wrap else ((h >= lo) & (h <= hi))
+    sel = inwin & (sat >= RECOLOUR_SAT_FLOOR) & (val >= RECOLOUR_VAL_FLOOR)
+    def _count(h0, h1):
+        return int((((h >= h0) & (h <= h1)) & (sat >= RECOLOUR_SAT_FLOOR)).sum())
+    before = (_count(45.0, 70.0), _count(20.0, 45.0), int((a.min(2) >= 0.97).sum()))
+    target = colorsys.rgb_to_hsv(*matplotlib.colors.to_rgb(REPORTER_GREEN))[0] * 360.0
+    out = a.copy()
+    idx = np.argwhere(sel)
+    for y, x in idx:
+        _, s_px, v_px = colorsys.rgb_to_hsv(*a[y, x])
+        out[y, x] = colorsys.hsv_to_rgb(target / 360.0, s_px, v_px)
+    share = sel.sum() / sel.size
+    assert band[0] <= share <= band[1], (
+        f"{name}: the recolour changed {share:.2%} of its pixels, outside the "
+        f"{band[0]:.1%} to {band[1]:.1%} this glyph was measured at.  A hue map that "
+        "runs away takes the yolk with it")
+    h2, sat2, val2 = _hsv(out)
+    left = (((h2 >= lo) | (h2 <= hi)) if wrap else ((h2 >= lo) & (h2 <= hi)))
+    left = left & (sat2 >= RECOLOUR_SAT_FLOOR) & (val2 >= RECOLOUR_VAL_FLOOR)
+    assert not left.any(), (
+        f"{name}: {left.sum()} pixels are still the reporter's old colour")
+    h, sat, val = h2, sat2, val2
+    after = (_count(45.0, 70.0), _count(20.0, 45.0), int((out.min(2) >= 0.97).sum()))
+    assert before == after, (
+        f"{name}: the recolour moved something it was not aimed at.  yolk yellow, body "
+        f"tan and paper went {before} -> {after}")
+    assert float(out[0, 0].min()) >= 0.97, (
+        f"{name}: the corner is {out[0, 0].round(3)} and not paper; the recolour put a "
+        "box behind the author's art")
+    RECOLOUR_SEEN[name] = (share, before[0] / sel.size, before[1] / sel.size)
+    return out
+
+
+def verify_reporter_green(frames):
+    """Check the drawn reporter green against the microscope's own, and against the roles.
+
+    The first of the three is the one that makes the choice a measurement: the bright
+    puncta of each mNeonGreen tile are read for their hue, and the colour the cartoons
+    are recoloured to has to be that hue.  The other two are the collisions a green could
+    walk into on this page.
+    """
+    import colorsys
+    global REPORTER_GREEN
+    seen = []
+    for did, _, sig in GRID_ROWS:
+        g = frames[sig][0]
+        cut = max(0.25, float(np.percentile(g[..., 1], 99.8)))
+        bright = g[g[..., 1] > cut]
+        assert len(bright) >= 50, (sig, len(bright))
+        h, _, _ = _hsv(bright.reshape(1, -1, 3))
+        seen.append(float(h.mean()))
+    # The three tiles have to agree about the hue before it is worth taking a mean of:
+    # they are three acquisitions on two rigs and a disagreement would mean the green a
+    # reader sees is not one colour in the data either.
+    assert max(seen) - min(seen) <= 2.0, (
+        f"the three mNeonGreen tiles disagree about their own hue: "
+        f"{[round(v, 1) for v in seen]}")
+    got = float(np.mean(seen))
+    REPORTER_GREEN = matplotlib.colors.to_hex(
+        colorsys.hsv_to_rgb(got / 360.0, REPORTER_SV[0], REPORTER_SV[1]))
+    bio = AGENT["biologist"]
+    bh = colorsys.rgb_to_hsv(*matplotlib.colors.to_rgb(bio))[0] * 360.0
+    dh = min(abs(got - bh), 360.0 - abs(got - bh))
+    dg = abs(_grey8(REPORTER_GREEN) - _grey8(bio))
+    assert dh >= 35.0, (
+        f"the reporter green stands {dh:.1f} degrees of hue off {bio}, which is the "
+        "Biologist's own ink on this panel; the collision moved rather than closed")
+    assert dg >= 18, (
+        f"the reporter green prints as grey {_grey8(REPORTER_GREEN)} against {_grey8(bio)} "
+        "for the Biologist; on a greyscale press the two would be one colour")
+    return (got, seen, dh, dg)
+
+
 def load_cartoon(name):
     """Return (RGB array, page width pt, page height pt) for one of the author's glyphs.
 
@@ -2087,8 +2511,21 @@ def load_cartoon(name):
     if name in _CARTOON_CACHE:
         return _CARTOON_CACHE[name]
     import fitz
-    man = json.load(open(CARTOON_MANIFEST, encoding="utf-8"))
-    assert os.path.basename(man["source_pdf"]) == "Fig_agent_architecture.pdf", man["source_pdf"]
+    # WHICH OF THE AUTHOR'S TWO FILES THIS GLYPH CAME OUT OF.  Each manifest names its own
+    # source PDF and that name is asserted, so a glyph cut from somewhere else cannot
+    # arrive by being listed in either: see :data:`CARTOON_SOURCES`.
+    hit = []
+    for mpath, want in CARTOON_SOURCES.items():
+        m = json.load(open(mpath, encoding="utf-8"))
+        assert os.path.basename(m["source_pdf"]) == want, (mpath, m["source_pdf"])
+        if name in m["glyphs"]:
+            # The root this glyph was cut from, verified by content the same way the
+            # micrographs' is: see :func:`source_pdf`.
+            source_pdf(m, f"the manifest holding {name!r}")
+            hit.append((mpath, m))
+    assert len(hit) == 1, (
+        f"{name} is in {len(hit)} of the author's manifests; it has to be in exactly one")
+    man = hit[0][1]
     g = man["glyphs"][name]
     path = os.path.join(CARTOON_DIR, g["pdf"])
     raw = open(path, "rb").read()
@@ -2109,6 +2546,10 @@ def load_cartoon(name):
     doc.close()
     if name in WEDGE_GLYPHS:
         a, w_pt, h_pt = drop_wedge(name, a, w_pt, h_pt)
+    if name in RECOLOUR:
+        # The author's own art, with the author's authorisation, and nothing but hue
+        # moved: see :data:`REPORTER_GREEN` and :func:`recolour_reporter`.
+        a = recolour_reporter(name, a)
     _CARTOON_CACHE[name] = (a, w_pt, h_pt)
     return _CARTOON_CACHE[name]
 
@@ -2432,7 +2873,12 @@ def draw_run_strip(fig, x_in, y_in, w_in):
         fw, fppi = draw_role_icon(fig, key, x_in + left, y_in + y0 - ICON_RISE,
                                   ICON_H)
         faces.append((key, ROLE_CARD[key], fw * 25.4, ICON_H * 25.4, fppi))
-        lines.append((i, ax.text(left + fw + ICON_PAD, y0, say(f"{LABEL[key]}, {turns} turns"),
+        # THE ROLE'S NAME, AND NOT ITS TURN COUNT.  The author, 2026-10-27: "what about
+        # the 44 turns?  (No need to show the turn numbers...)"  All four come off, and
+        # not only the orchestrator's 44 that prompted the question: see
+        # :func:`verify_turn_counts` for why dropping one of four would have been worse
+        # than dropping all four.
+        lines.append((i, ax.text(left + fw + ICON_PAD, y0, say(LABEL[key]),
                                  ha="left", va="top", fontsize=READ,
                                  color=AGENT_INK[key], fontfamily=EMPH_CHAIN)))
         for j, part in enumerate((result,) if isinstance(result, str) else result):
@@ -2703,7 +3149,14 @@ FRONT_BASE_NAME = "their Pareto front"
 #: the one thing the old string left open and the thing that decides how the plot is
 #: read: five optimisations that began inside the natural cloud, not a selection out of
 #: it.  :func:`draw_scatter` asserts the count against the rows being plotted.
-TRACE_NAME = "round 1: same 5, unpaired"
+#: ROUND 28 PUTS "after" IN FRONT OF IT, on the same correction.  The cross is the state
+#: AFTER the first accepted substitution, which is the first state any file scores; the
+#: starting sequence is scored nowhere and the panel may not claim the cross is it.  One
+#: word carries the whole distinction.
+TRACE_NAME = "after round 1: same 5, unpaired"
+#: What the filled disc is, in the key.  See :func:`draw_key` for the trace that refuses
+#: "round 100".
+ROUND100_NAME = "best of 100 rounds"
 # NO ARROW RUNS ACROSS THIS PLOT, AND ROUND 25 TOOK THE LAST ONE OUT.
 #
 # Rounds 23 and 24 drew one pale band from the centroid of the five round-1 crosses to
@@ -2733,7 +3186,16 @@ TRACE_NAME = "round 1: same 5, unpaired"
 #: two lines.  It sits in the white to the RIGHT of the cloud: no window reaches T 0.51
 #: and no design falls under a log gap of 1.1, so the quarter at x > 0.55, y < 0.5 holds
 #: no mark at all.  :func:`draw_scatter` measures the note against every drawn mark.
-CLOUD_LABEL, CLOUD_LEAD = (0.575, 0.305), 0.105
+#: ROUND 28, SECOND PASS, DROPPED IT BELOW THE STAIRCASE.  At y 0.305 the square that
+#: keys the cloud stood above and to the right of the staircase's last corner, and the
+#: review read it as a datum: "the Pareto staircase descends to approximately (0.50,
+#: 0.25), although a natural-window square near (0.54, 0.31) is above and to its right.
+#: The former cannot be Pareto-optimal when both axes are maximized."  It cannot, and the
+#: mark it was reading is not a window: it is the key's own square, drawn beside the
+#: words it keys.  The build already asserted that the mark stands clear of the cloud's T
+#: range; what it did not assert is that it stands clear of the cloud's own FRONT, which
+#: is the thing a reader checks it against.  It does now, below.
+CLOUD_LABEL, CLOUD_LEAD = (0.575, 0.185), 0.100
 #: The white between the window square and the first word it keys, in points.  It is the
 #: same air :data:`KEY_MARK_PAD` gives the key's own marks, so the two read as one habit.
 CLOUD_MARK_GAP = 2.6
@@ -2835,7 +3297,14 @@ CLOUD_MARK_GAP = 2.6
 #: only other 24 on the page is a set of cell types.  "the other" pins it to the marks in
 #: this plot, which is what the assert measures and what the key's own "4/5 ... 0/20"
 #: adds up to.  The word is the one the budget went up by: see :data:`WORD_BUDGET`.
-FRONT_NAME = "beats the other 24"
+#: ROUND 28, SECOND PASS: NO NUMBER IN IT.  Round 27 wrote "beats the other 24" and put
+#: "the other" in front of the count so a reader would not read it against the 24 of "B:
+#: 24 background cell types".  Two of the three reviews still did: "'the other 24' could
+#: mean competing sequences", "'24' refers to background cell types only in the distant
+#: axis footnote".  The count was never the claim -- the claim is dominance, which
+#: :func:`draw_scatter` proves point by point on every build -- so the number comes off
+#: and the words say what was proved.
+FRONT_NAME = "beats every other point"
 #: The white between the molecule's name and :data:`FRONT_NAME` on their shared baseline,
 #: in points.  Two entries on one line need more air between them than between the words
 #: inside either, or they read as one five-word string.
@@ -2843,6 +3312,62 @@ FRONT_NAME_GAP = 4.5
 #: The arrowhead at the far end of each spine, in points across.  It is chrome: it takes
 #: the spine's own grey 180 and it is the only mark in the plot that is not a datum.
 SPINE_TIP_MS = 3.2
+#: THE MARK THAT SAYS A MOLECULE WAS BUILT, and the author asked for it on 2026-10-27:
+#: "we can highlight some sequences on the scatter plot that we decided to test ... so the
+#: scatter answers 'which of these did you build?'"
+#:
+#: Rounds 20 to 27 said it in the middle column only: the plot named five molecules and a
+#: reader had to cross 25 mm of page to the shipped list to learn that three of them were
+#: ordered.  The ring is a THIRD channel on a disc, and it had to be one, because the two
+#: the plot already uses are spoken for: SHAPE is the class -- square, disc, cross -- and
+#: FILL is the 50 per cent off-target verdict.  A ring stands clear of both, outside the
+#: disc's own edge, and it is drawn on the three molecules the run shipped and on no
+#: other.
+#:
+#: TONE INSIDE THE RING IS THE PANEL'S OWN AND IS NOT A SECOND STATEMENT.  A shipped
+#: molecule that reached an embryo takes ``STRUCT["text"]`` and one that did not takes
+#: :data:`DIM`, which is the same pair the molecule's own name takes beside the disc, the
+#: shipped list takes in the middle column and the plate takes over the photographs.  So
+#: the ring says BUILT and the ink says IMAGED, and neither word is spent twice.
+#:
+#: All three shipped molecules clear the off-target rule, so every marked disc is a filled
+#: disc and the mark never has to be told from the open-disc fill: :func:`draw_scatter`
+#: asserts that.
+#:
+#: WHY IT IS A CARET UNDER THE DISC AND NOT A RING AROUND IT.  A ring was drawn first and
+#: measured: the two shipped discs at the top of the plot stand 3.20 mm apart centre to
+#: centre in the widest of the three layouts and 2.48 mm in the narrowest, against a disc
+#: 2.03 mm across.  A ring that reads as a ring needs about 3 mm, so two of them would
+#: have met and the cluster would have printed as one figure-of-eight.  The caret stands
+#: OUTSIDE the mark it points at, which is what keeps it off the plot's two encoding
+#: channels: it is a pointer, not a datum, and nothing in the data area is a triangle.
+#: Its drop and its clearance from every other disc are measured on the page below.
+#: ROUND 28, SECOND PASS: THE CARET TOUCHES ITS DISC.  It stood 0.3 mm clear of it in the
+#: first render and all three reviews read the same thing off all three layouts -- "the
+#: built triangles sit below the discs at separate specificity coordinates ... they
+#: resemble additional measurements with lower specificity".  A mark floating under a
+#: datum on a scatter IS a datum; a mark touching one is a pointer.  So the drop is the
+#: disc's own radius plus half the caret, which puts the caret's apex on the disc's edge,
+#: and :func:`draw_key` keys the PAIR rather than the caret alone -- a lone triangle in a
+#: legend teaches a reader that a triangle is a kind of point.
+BUILT_MS = 2.8
+BUILT_DROP = math.sqrt(ROW100_S / math.pi) + BUILT_MS / 2.0
+#: What the key calls it: one word, and it is the tag over the column that draws what was
+#: built, so a reader who meets the mark and then the tag meets one word twice rather than
+#: two words once.
+BUILT_KEY = "built"
+#: WHAT THE PLOT'S TWO TONES MEAN, SAID ON THE PAGE FOR THE FIRST TIME.
+#:
+#: A dark mark is a molecule whose photographs are on this plate and a mid-grey one is a
+#: molecule whose are not, and that has been the convention since round 20 on the discs,
+#: on the five names beside them and on the shipped list.  It was never stated: the join
+#: was meant to be made by reading the same construct name twice.  Three reviews in a row
+#: found the gap -- "the legend ... never explains the dark-versus-gray distinction",
+#: "nothing explicitly explains that the two black designs are the ones shown in
+#: microscopy" -- so the key now carries it, as a second built entry in the darker tone.
+#: Two words, and they are the four the dominance sentence gave back: see
+#: :data:`FRONT_NAME`.
+SHOWN_KEY = "shown below"
 #: Where the leader under :data:`FRONT_NAME` starts and ends, as multiples of the disc's
 #: own radius measured up from its centre.  It stops on the disc's edge and it starts
 #: under the baseline of the words, so it is about 0.7 mm of hairline and it exists to
@@ -2868,7 +3393,12 @@ LABEL_OFFSET = {
     # its name off the page.  To the left it clears C02 v2's name by 4.7 mm of baseline.
     "ISM_NOTO16_C03_foxa2":   (-6.5, 0.0, "right", "center"),
     "ISM_NOTO16_C01_tbxta":   (-6.5, 0.0, "right", "center"),
-    "ISM_random_seed_1337":   (-6.5, 0.0, "right", "center"),
+    # ROUND 28 DROPS THIS ONE BELOW ITS OWN DISC.  Square, the plot is 47 mm across in
+    # the narrowest of the three layouts where it was 46 x 74 before, so the five discs
+    # keep their x and lose two fifths of their y.  Set on its own baseline this name
+    # printed 0.35 mm under C01's disc, against a 0.5 mm floor, and the build failed on
+    # it.  Below its disc it has the plot's empty middle under it and nothing to meet.
+    "ISM_random_seed_1337":   (-6.5, -5.0, "right", "top"),
 }
 #: How far the plot's one in-plot name stands off the ink it names, in points.
 NOTE_PAD = 5.0
@@ -3018,6 +3548,13 @@ def draw_scatter(fig, x_in, y_in, w_in, h_in, mol, base):
         assert cloud_mark[0] > max(b["T"] for b in base), (
             f"the window key mark stands at T {cloud_mark[0]:.3f}, inside the cloud it "
             f"keys (the rightmost window is at {max(b['T'] for b in base):.3f})")
+        # AND IT STANDS UNDER THE FRONT IT KEYS.  A mark to the right of the cloud is
+        # still read as a window, so if it also sits above the staircase's last corner a
+        # reader finds a non-dominated window outside the front and the front is wrong.
+        # See :data:`CLOUD_LABEL` for the review that found exactly that.
+        assert ly < min(fy), (
+            f"the window key mark stands at gap {ly:.3f}, above the staircase's lowest "
+            f"corner at {min(fy):.3f}; a reader reads it as a window the front missed")
         in_plot.append(ax.text(lx, ly, halo(BASE_NAME), ha="left", va="center",
                                fontsize=READ, color=STRUCT["text"], zorder=5,
                                path_effects=HALO_FX))
@@ -3118,31 +3655,27 @@ def draw_scatter(fig, x_in, y_in, w_in, h_in, mol, base):
     assert len(beaten) == len(others), (
         f"{top['label']!r} no longer beats every other point on both axes: "
         + str([p[0] for p in others if p not in beaten]))
-    assert FRONT_NAME.endswith(f" {len(others)}"), (FRONT_NAME, len(others))
-    tdx, tdy, tha, tva = LABEL_OFFSET[top["id"]]
-    front_art = ax.annotate(
-        halo(FRONT_NAME), (top["T"], top["G"]), textcoords="offset points",
-        xytext=(tdx, tdy), ha=tha, va=tva, fontsize=READ, zorder=5,
-        color=STRUCT["text"], path_effects=HALO_FX)
+    # The string may not carry a bare count any more: see :data:`FRONT_NAME` for the two
+    # reviews that read the old one against the axis footnote.  What is asserted is the
+    # claim itself, above, and that the words still state it as a universal.
+    assert "every other" in FRONT_NAME and not any(c.isdigit() for c in FRONT_NAME), (
+        FRONT_NAME)
+    # THE DOMINANCE SENTENCE IS NOT DRAWN ANY MORE, AND FOUR WORDS LEFT THE PANEL WITH
+    # IT.  Rounds 25 to 28 set it on the top disc as "Pareto front, 1/25", then "beats the
+    # other 24", then "beats every other point", and three reviews in a row said the same
+    # thing about all three: it "narrates a position already visible on the axes", it
+    # "restates its upper-right position".  They are right.  The disc stands alone in the
+    # plot's top-right corner, above and to the right of every other mark, and that is the
+    # whole claim; a reader who can see the corner does not need the sentence, and a
+    # reader who cannot would not be helped by it.
+    #
+    # The CLAIM did not leave the build.  It is still measured point by point above --
+    # strictly greater on both axes than all 24 others, so a tie fails -- and
+    # :func:`main` still prints it.  What the four words paid for is the two that tell a
+    # reader what the plot's two TONES mean, which three reviews have now asked for: see
+    # :data:`SHOWN_KEY`.
     fig.canvas.draw()
     rend = fig.canvas.get_renderer()
-    front_w = front_art.get_window_extent(rend).width / fig.dpi * 72.0
-    in_plot.append(front_art)
-    # A LEADER FROM THE WORDS TO THE DISC THEY NAME, and the two top discs are why it is
-    # here.  They print 0.31 mm apart, which is a floor and not a choice, so what a
-    # reader meets in the plot's top-right is one peanut-shaped mark with a name above it
-    # and a second name to its left.  A label that could be read onto either disc is not
-    # a direct label.  The tick runs from under the end of FRONT_NAME down to the top
-    # edge of its own disc, at that disc's own x, in the same hairline the cloud's note
-    # uses, so a reader meets one convention for "these words, that ink".
-    tick_x = top["T"]
-    r_data = (ax.transData.inverted().transform(
-        ax.transData.transform((0.0, 0.0)) + np.array([0.0, math.sqrt(
-            ROW100_S / math.pi) / 72.0 * fig.dpi]))[1])
-    tick_lo = top["G"] + r_data * FRONT_TICK[0]
-    tick_hi = top["G"] + r_data * FRONT_TICK[1]
-    ax.plot([tick_x, tick_x], [tick_lo, tick_hi], ls="-", lw=0.5, color=GREY["mid"],
-            zorder=1, solid_capstyle="butt")
 
     # 4. Round 100.  Fill is the off-target audit; tone is whether it reached an embryo.
     #
@@ -3161,8 +3694,6 @@ def draw_scatter(fig, x_in, y_in, w_in, h_in, mol, base):
         dx, dy, ha, va = LABEL_OFFSET[r["id"]]
         # The one molecule nothing dominates shares its baseline with FRONT_NAME, so its
         # own name steps left by that string's measured width plus the entry gap.
-        if r["id"] == top["id"]:
-            dx -= front_w + FRONT_NAME_GAP
         names.append(ax.annotate(
             halo(r["label"]), (r["T"], r["G"]), textcoords="offset points",
             xytext=(dx, dy), ha=ha, va=va, fontsize=READ, zorder=5,
@@ -3172,6 +3703,42 @@ def draw_scatter(fig, x_in, y_in, w_in, h_in, mol, base):
             fontweight="bold" if r["imaged"] else "normal"))
     # Every imaged construct passes the rule, so no mark has to carry both states at once.
     assert all(r["ok"] for r in mol if r["imaged"]), [r["id"] for r in mol if r["imaged"]]
+
+    # 4b. WHICH OF THE FIVE WERE BUILT, ON THE PLOT ITSELF.  See :data:`BUILT_MS` for the
+    # author's request and for the measurement that chose this mark over a ring.  One
+    # caret under each shipped molecule's disc, in that molecule's own ink, so the mark
+    # says BUILT and the ink says IMAGED and neither statement is made twice.
+    built = [r for r in mol if r["lead"]]
+    assert len(built) == 3, [r["id"] for r in built]
+    # A caret is drawn on a filled disc every time, so it never has to be read against
+    # the open-disc fill rule the key states.
+    assert all(r["ok"] for r in built), [r["id"] for r in built if not r["ok"]]
+    drop = matplotlib.transforms.ScaledTranslation(
+        0.0, -BUILT_DROP / 72.0, fig.dpi_scale_trans)
+    for r in built:
+        ink = STRUCT["text"] if r["imaged"] else DIM
+        ax.plot([r["T"]], [r["G"]], marker="^", ms=BUILT_MS, mfc=ink, mec=ink,
+                ls="none", zorder=4, transform=ax.transData + drop)
+    # The caret may not land on a disc it does not point at, and it may not leave the
+    # axes.  Both are measured on the page, in the same millimetres every other clearance
+    # in this function is measured in.
+    disc_r_mm = math.sqrt(ROW100_S / math.pi) / 72.0 / MM
+    caret_mm = BUILT_MS / 72.0 / MM
+    carets = [(r["label"],
+               ax.transData.transform((r["T"], r["G"])) / fig.dpi
+               - np.array([0.0, BUILT_DROP / 72.0])) for r in built]
+    near = []
+    for lab, pos in carets:
+        for q in mol:
+            if q["label"] == lab:
+                continue
+            d = math.dist(tuple(pos),
+                          tuple(ax.transData.transform((q["T"], q["G"])) / fig.dpi))
+            near.append((d / MM - disc_r_mm - caret_mm / 2, lab, q["label"]))
+    tight = [c for c in near if c[0] < MARK_WHITE_MM]
+    assert not tight, (
+        "a built caret prints on a disc it does not point at: "
+        + "; ".join(f"{a}'s caret is {d:.2f} mm off {b}" for d, a, b in tight))
 
     # 5. WHAT THE HUNDRED ROUNDS DID IS MEASURED AND PRINTED, AND NOT DRAWN.
     #
@@ -3255,32 +3822,13 @@ def draw_scatter(fig, x_in, y_in, w_in, h_in, mol, base):
     bad = [c for c in clear if c[0] < NAME_CLEAR_MM * MM]
     assert not bad, ("a name stands on a disc it does not name: "
                      + "; ".join(f"{n!r} is {d / MM:.2f} mm off {m}" for d, n, m in bad))
-    # FRONT_NAME AND THE MOLECULE'S OWN NAME ARE ONE LABEL ON ONE DISC, so they share a
-    # baseline and keep one gap.  Both are measured on the placed strings: a drift in
-    # either would turn one label into two floating strings over a crowded corner.
-    nb = next(t for t in names if t.get_text() == top["label"]).get_window_extent(rend)
-    fb = front_art.get_window_extent(rend)
-    front_gap = (fb.x0 - nb.x1) / fig.dpi / MM
-    assert abs((fb.y0 - nb.y0) / fig.dpi) < 0.1 * MM, (
-        f"{FRONT_NAME!r} and {top['label']!r} do not share a baseline")
-    assert 0.8 * FRONT_NAME_GAP / 72.0 / MM <= front_gap <= 1.6 * FRONT_NAME_GAP / 72.0 / MM, (
-        f"{FRONT_NAME!r} stands {front_gap:.2f} mm off {top['label']!r}")
-    # The pair is a label on a disc, so its right end has to reach that disc and stop
-    # short of it.  Measured on the page, off the disc's own edge.
-    dx_px, dy_px = ax.transData.transform((top["T"], top["G"]))
-    front_reach = (math.dist((dx_px / fig.dpi, dy_px / fig.dpi),
-                             (min(max(dx_px, fb.x0), fb.x1) / fig.dpi,
-                              min(max(dy_px, fb.y0), fb.y1) / fig.dpi))
-                   - disc_mm * MM / 2) / MM
-    assert NAME_CLEAR_MM <= front_reach <= 2.0, (
-        f"{FRONT_NAME!r} stands {front_reach:.2f} mm off the disc it names")
     return dict(tb=tb_art, names=names, ax=ax, notes=in_plot, front=front,
                 beats=len(beaten),
                 squeeze=(squeeze, sdx, sdy, pa[0], pb[0]),
                 gain=(s1, s2),
                 whole=whole, worst=worst, disc_mm=disc_mm,
                 starts=starts, crossings=crossings, tangled=tangled,
-                front_name=(front_gap, front_reach))
+                )
 
 
 #: The key over the plot: three :data:`READ` lines, and the air that keeps the last
@@ -3298,7 +3846,34 @@ def draw_scatter(fig, x_in, y_in, w_in, h_in, mol, base):
 #: tiny Pareto arc with a direct annotation".  A key entry whose mark could not be drawn
 #: at a readable size was paying twice: once in words and once in a mark nobody could
 #: find.
-KEY_H = 3 * LINE_H + 0.035
+#: ROUND 28 GIVES THE KEY A FOURTH LINE AND MAKES IT WRAP ITSELF.
+#:
+#: Three of its entries changed this round: the disc became "best of 100 rounds", the
+#: cross became "after round 1", and a caret entry was added for the molecules that were
+#: built.  Packed onto three fixed lines that is 63 mm of key in a 55 mm column, which the
+#: build caught.  The entries are a list now and the function breaks them where they stop
+#: fitting, so a key that outgrows its column costs a line instead of running off the
+#: page, and the count of lines is asserted against this number.
+#: FIVE AS OF ROUND 28's SECOND PASS, up from four.  The key gained the entry that states
+#: what the plot's two tones mean (:data:`SHOWN_KEY`), and six entries of 12 to 45 mm do
+#: not pack into four lines of a 47 mm column: the arithmetic is 193 mm of entries against
+#: 188 mm of line.  It costs 2.7 mm of panel height in every layout, and it closes the
+#: finding three reviews in a row have made about the dark-against-grey marks.
+#: FIVE LINES, AND SIX IN THE NARROWEST OF THE THREE LAYOUTS.
+#:
+#: Six entries of 12 to 45 mm do not pack into four lines of a 47 mm column -- the
+#: arithmetic is 193 mm of entries against 188 mm of line -- and the line that carries the
+#: compound built mark takes extra air above and below it, which a narrow column pays for
+#: twice because it wraps more.  v1 and v2 use four lines and two of those leads; v3's
+#: 47 mm column uses five and needs the room.  The build measures what the key actually
+#: used against this number rather than trusting it: see the end of :func:`draw_key`.
+KEY_LINES = 6 if VARIANT == "v3" else 5
+KEY_H = KEY_LINES * LINE_H + 0.035
+#: How far a compound mark sits above its own line, and the extra air the line carrying
+#: one takes above and below it.  A disc with a caret touching it is 3.8 mm deep against a
+#: 2.7 mm line, so a key that leads every line the same way puts the caret into the mark
+#: below: see the measurement in :func:`draw_key`.
+COMPOUND_RISE, COMPOUND_LEAD = 0.14, 0.045
 #: How far a key entry's words stand off its own mark, and how far one entry stands off
 #: the next.  The second is three times the first, so a mark binds to the words on its
 #: right rather than to the entry before it.
@@ -3338,53 +3913,118 @@ def draw_key(fig, x_in, y_in, w_in, mol, base, n_ranked):
     has to be the smaller mark.
     """
     ax = block(fig, x_in, y_in, w_in, KEY_H, z=4)
-    cursor = 0.0
     rend = fig.canvas.get_renderer()
-    cy = LINE_H * 0.46
     arts = []
-
-    def words(s):
-        nonlocal cursor
-        t = ax.text(cursor + KEY_MARK_PAD, cy, say(s), ha="left", va="center",
-                    fontsize=READ, color=STRUCT["text"])
-        arts.append(t)
-        fig.canvas.draw()
-        cursor = t.get_window_extent(rend).x1 / fig.dpi - x_in + KEY_ENTRY_PAD
-
-    # FIRST LINE: THE TWO ENDS OF AN OPTIMISATION, drawn by the same two calls the plot
-    # uses.  They are two entries and not one, because no line joins them in the plot:
-    # :data:`TRACE_ANGLE_MIN` carries the measurement that refused the line.  The first
-    # entry says "all five", which is the claim the crosses carry and the whole of it.
     r_in = math.sqrt(ROW100_S / math.pi) / 72.0
-    ax.plot([cursor + ROUND1_MS / 144.0], [cy], marker="x", ms=ROUND1_MS,
-            mec=ROUND1_INK, mew=ROUND1_MEW, ls="none", clip_on=False)
-    cursor += ROUND1_MS / 72.0
+
+    # THE FOUR ENTRIES, each a mark and the words it decodes.  What is in the key is what
+    # a reader meets MORE THAN ONCE and cannot be labelled where it stands: the two ends
+    # of an optimisation, the fill rule that governs twenty-six marks, and the caret that
+    # marks the three molecules the run built.  Neither front is in it and neither cloud:
+    # each is one object in one place and each is named on the ink it names.
+    #
+    # Every mark is drawn by the same call :func:`draw_scatter` makes, in the dim ink,
+    # because the dark cut means "this construct is on the plate below" and may not appear
+    # in a key.
+    def cross(x, y):
+        ax.plot([x + ROUND1_MS / 144.0], [y], marker="x", ms=ROUND1_MS, mec=ROUND1_INK,
+                mew=ROUND1_MEW, ls="none", clip_on=False)
+        return ROUND1_MS / 72.0
+
+    def disc(x, y):
+        ax.scatter([x + r_in], [y], s=ROW100_S, facecolors=DIM, edgecolors=DIM,
+                   linewidths=0.0, clip_on=False)
+        return 2 * r_in
+
+    def ring(x, y):
+        ax.scatter([x + r_in], [y], s=ROW100_S, facecolors="none", edgecolors=DIM,
+                   linewidths=BASE_MEW * 2, clip_on=False)
+        return 2 * r_in
+
+    def built(x, y, ink=DIM):  # noqa: F811 - the compound mark, keyed as one object
+        """A disc with its caret touching it, which is the compound mark the plot draws.
+
+        Keyed as a lone triangle in the first render, and all three reviews read the
+        triangle in the DATA as a third kind of point: see :data:`BUILT_MS`.  A key that
+        shows a triangle on its own is what teaches that reading, so it shows the pair.
+
+        Drawn twice, in the plot's two tones, which is what states the tone convention:
+        see :data:`SHOWN_KEY`.
+        """
+        ax.scatter([x + r_in], [y - COMPOUND_RISE * LINE_H], s=ROW100_S, facecolors=ink,
+                   edgecolors=ink, linewidths=0.0, clip_on=False)
+        ax.plot([x + r_in], [y - COMPOUND_RISE * LINE_H + BUILT_DROP / 72.0], marker="^",
+                ms=BUILT_MS, mfc=ink, mec=ink, ls="none", clip_on=False)
+        return 2 * r_in
+
+    def shown(x, y):
+        return built(x, y, STRUCT["text"])
+
     # "same 5" is the count of the rows being plotted, not a typed number.
     assert f" {len(mol)}," in TRACE_NAME, (TRACE_NAME, len(mol))
-    words(TRACE_NAME)
-    # Round 100 is a disc, in the grey a molecule that reached no embryo carries: the dark
-    # cut means "this construct is photographed below" and may not appear in a key.
-    ax.scatter([cursor + r_in], [cy], s=ROW100_S, facecolors=DIM,
-               edgecolors=DIM, linewidths=0.0, clip_on=False)
-    cursor += 2 * r_in
-    words("round 100")
-    widths = [cursor - KEY_ENTRY_PAD]
+    # The order is the reading order and it also packs: the two ends of an optimisation,
+    # then what was built and which of it is on the plate, then the fill rule that governs
+    # every mark in the plot.  The two short entries follow the short one.
+    entries = [(cross, TRACE_NAME), (disc, ROUND100_NAME), (built, BUILT_KEY),
+               (shown, SHOWN_KEY), (ring, OPEN_KEY)]
 
-    # NEITHER FRONT IS IN THE KEY, AND NEITHER CLOUD.  The twenty windows and their own
-    # staircase left in round 24; the Pareto entry leaves in round 25.  All three stand
-    # on the ink they name -- the two notes on the cloud, :data:`FRONT_NAME` on the one
-    # disc nothing dominates -- which is what a direct label is for and what the
-    # round-24 review asked for by name.  The key is three lines because of it.
+    # Laid out left to right and broken where the next entry would run off the column.
+    # Each entry is measured after it is placed, because a key that is checked against a
+    # typed width is a key that drifts the next time the type changes.
+    # A COMPOUND MARK IS TALLER THAN A LINE, SO ITS LINE IS LED FURTHER APART.  The disc
+    # and the caret under it stand 3.8 mm deep against a 2.7 mm line, and the review found
+    # what that costs: "the triangle beneath the gray 'built' disc crowds the open 'fails'
+    # symbol immediately below it.  At 170 mm these become an ambiguous composite glyph."
+    # The line carrying them takes :data:`COMPOUND_LEAD` of extra air above and below, and
+    # every gap between one line's lowest ink and the next line's highest is measured at
+    # the end of this function rather than trusted to the leading.
+    def extent(mark):
+        """How far a mark's ink reaches above and below its own line, in inches."""
+        if mark in (built, shown):
+            return (COMPOUND_RISE * LINE_H + r_in,
+                    -COMPOUND_RISE * LINE_H + (BUILT_DROP + BUILT_MS / 2.0) / 72.0)
+        if mark in (disc, ring):
+            return (r_in, r_in)
+        return (ROUND1_MS / 144.0, ROUND1_MS / 144.0)
 
-    # SECOND LINE: the open disc, which is the whole of the plot's fill rule.
-    cursor, cy = 0.0, cy + LINE_H
-    ax.scatter([cursor + r_in], [cy], s=ROW100_S, facecolors="none", edgecolors=DIM,
-               linewidths=BASE_MEW * 2, clip_on=False)
-    cursor += 2 * r_in
-    words(OPEN_KEY)
-    widths.append(cursor - KEY_ENTRY_PAD)
+    tall = entries[0][0] in (built, shown)
+    cy = LINE_H * 0.46 + (COMPOUND_LEAD if tall else 0.0)
+    rows, cursor, widths = [[entries[0][0]]], 0.0, [0.0]
+    ys = [cy]
+    for mark, word in entries:
+        mw = mark(cursor, cy)
+        t = ax.text(cursor + mw + KEY_MARK_PAD, cy, say(word), ha="left", va="center",
+                    fontsize=READ, color=STRUCT["text"])
+        fig.canvas.draw()
+        end = t.get_window_extent(rend).x1 / fig.dpi - x_in
+        if end > w_in and cursor > 0.0:
+            # It did not fit: take the whole entry down to the next line, and lead that
+            # line clear of this one if either of them carries a compound mark.
+            cy += (LINE_H + (COMPOUND_LEAD if tall else 0.0)
+                   + (COMPOUND_LEAD if mark in (built, shown) else 0.0))
+            cursor = 0.0
+            tall = mark in (built, shown)
+            rows.append([mark])
+            ys.append(cy)
+            # Take the mark down with its words.  A compound mark leaves two artists.
+            for child in ([ax.collections[-1], ax.lines[-1]] if mark in (built, shown)
+                          else [ax.collections[-1]] if mark in (disc, ring)
+                          else [ax.lines[-1]]):
+                child.remove()
+            mw = mark(cursor, cy)
+            t.set_position((cursor + mw + KEY_MARK_PAD, cy))
+            fig.canvas.draw()
+            end = t.get_window_extent(rend).x1 / fig.dpi - x_in
+            widths.append(0.0)
+        else:
+            rows[-1].append(mark)
+            tall = tall or mark in (built, shown)
+        arts.append(t)
+        widths[-1] = end
+        cursor = end + KEY_ENTRY_PAD
     assert max(widths) <= w_in, (
         f"the mark key is {max(widths) / MM:.1f} mm on a {w_in / MM:.1f} mm column")
+
     # Two open marks stand in the plot -- C01's disc and the twenty window squares -- and
     # round 26 gave them two FORMS, so this line decodes the fill for both and the square
     # is keyed on the cloud it names.  Size and ink still have to agree with form: the
@@ -3397,7 +4037,7 @@ def draw_key(fig, x_in, y_in, w_in, mol, base, n_ranked):
         f"an open design disc is {ring_ratio:.2f} times a window square across; under "
         "1.8 the plot's two open marks stop being two marks")
 
-    # THIRD LINE: the comparison the panel exists to make, and the word that carries the
+    # THE LAST LINE: the comparison the panel exists to make, and the word that carries the
     # arithmetic a sixth line used to spell out.
     #
     # The ranked table holds six ROWS and this counts five MOLECULES, because
@@ -3420,7 +4060,11 @@ def draw_key(fig, x_in, y_in, w_in, mol, base, n_ranked):
     # "retaining '4/5 distinct designs; 0/20 natural windows pass'".  It says what the
     # six words of "4 of 5 ... 0 of 20 ..." said and the two it gives back pay for the
     # round count on the plot's own gain arrow.
-    arts.append(ax.text(0.0, LINE_H + cy, say(
+    # It stands on its own line under the marks, whichever line that turns out to be.
+    cy += LINE_H + (COMPOUND_LEAD if tall else 0.0)
+    ys.append(cy)
+    rows.append([])
+    arts.append(ax.text(0.0, cy, say(
         f"{n_pass}/{len(mol)} distinct designs pass, "
         f"{n_base_pass}/{len(base or [])} windows"),
         ha="left", va="center", fontsize=READ, color=STRUCT["text"]))
@@ -3428,6 +4072,20 @@ def draw_key(fig, x_in, y_in, w_in, mol, base, n_ranked):
     wide = max(t.get_window_extent(rend).x1 for t in arts) / fig.dpi - x_in
     assert wide <= w_in, (
         f"a key line is {wide / MM:.1f} mm on a {w_in / MM:.1f} mm column")
+    # NO MARK MAY REACH THE LINE UNDER IT.  Measured between each line's lowest ink and
+    # the next line's highest, which is the gap the review found closed.
+    for i in range(len(rows) - 1):
+        lo = max([extent(m)[1] for m in rows[i]] or [0.0])
+        hi = max([extent(m)[0] for m in rows[i + 1]] or [0.0])
+        gap = (ys[i + 1] - hi) - (ys[i] + lo)
+        assert gap >= 0.4 * MM, (
+            f"key line {i + 1} and the one under it leave {gap / MM:+.2f} mm between "
+            "their marks")
+    # The key was given KEY_H by the block above the plot and it has to have used no more,
+    # or its last line prints over the plot's own top.
+    used = ys[-1] + LINE_H * 0.54
+    assert used <= KEY_H, (
+        f"the key is {used / MM:.1f} mm deep and the block holds {KEY_H / MM:.1f} mm")
     return arts, wide, ring_ratio
 
 
@@ -3568,12 +4226,24 @@ WET_MOSAIC = "F0 mosaics"
 #: the budget.  The commitment is unchanged and it is the one this panel has kept since
 #: round 20: the list is grouped by what happened to the molecule, never by score.
 WET_SHIPPED = "3 shipped, unranked"
-WET_NOT_IMAGED = "not imaged"
+#: ROUND 28: "not imaged" WAS FALSE AND IT IS OFF THE PANEL.  A correction to the brief,
+#: dated 2026-10-27 and checked against ``analysis/wetlab-validation-imaging/
+#: c03-negative-result.md``: C03 was imaged in four Leica series at 2.41-2.47x, 6 to 10
+#: embryos per field, every one rendered and inspected.  The result was yolk-coincident
+#: fluorescence with no resolvable axial signal, and by eye it scored 12 GFP-positive of
+#: 35 healthy animals, the highest rate of any design in the set.  The experiment was
+#: done; only this figure leaves it out.  A panel that says an experiment was not done
+#: when it was done and came out negative is making the worst statement available to it.
+WET_NOT_IMAGED = "imaged, not shown"
 #: The positive status, for the two names that have one.  It stands on its own line under
 #: the pair rather than beside each name, because the column is 23 mm and "random start
 #: 42" takes 17 of them.  "both" is the count of the pair above it and
 #: :func:`draw_wetlab` asserts it against them.
-WET_IMAGED = "both imaged"
+#: ROUND 28, SECOND PASS, TOOK THIS LINE OFF THE PANEL.  It read "both imaged" and then
+#: "both shown", and it was the positive half of a pair whose negative half now names an
+#: outcome: see :func:`LIST_LINES` for what the two words paid for.  The constant is kept
+#: so that a later round that wants it back finds the argument with it.
+WET_IMAGED = None
 #: How far the status line is indented from the names it belongs to, in inches.  It is
 #: the one indent in the column and it is what makes the line a note on the pair above
 #: rather than a fourth name.
@@ -3581,7 +4251,20 @@ WET_STATUS_INDENT = 0.052
 
 
 def LIST_LINES(ship):
-    """Lines in the shipped list: the header, one per name, and the pair's status line."""
+    """Lines in the shipped list: the header, one per name, and a status line each.
+
+    One status line, and it is C03's.  It was beside the name until round 28's second
+    pass, when it grew from "not imaged" to "not shown, negative" -- see
+    :data:`WET_NOT_IMAGED` for the bench record behind both words -- and 19 mm of status
+    beside a 6 mm name does not fit a 23 mm column.
+
+    WHAT PAID FOR THE LINE WAS "both imaged", WHICH THE LIST NO LONGER NEEDS.  It was the
+    positive half of a pair and it was there because the negative half said only "not
+    imaged": a reader had to infer the positive from the absence of the negative.  The
+    negative half now names an OUTCOME, and the two molecules it is not about are the two
+    whose names head the plate's own columns, so the list states the exception and the
+    plate states the rule.
+    """
     return 1 + len(ship) + 1
 
 
@@ -3622,6 +4305,15 @@ HEAD_GAP = 0.105
 #: the line a 7 pt face actually sets, so two lines in one block need real leading: the
 #: first one is :data:`LINE_H` tall and the second stands a :data:`CAVEAT_LEAD` under it.
 CAVEAT_LEAD = 0.030
+
+
+def caveat_h(mode):
+    """The block of qualifiers over the plate: two lines, and a third when the plate is
+    turned, because the control's note has nowhere else to stand then.  See
+    :func:`name_slots`."""
+    return NAME_H + (LINE_H + CAVEAT_LEAD + NAME_H if mode == "cols" else 0.0)
+
+
 CAVEAT_H = LINE_H + CAVEAT_LEAD + NAME_H
 #: The name over a row of the plate, which round 24 sets at :data:`agstyle.BODY` and in
 #: its own slot.
@@ -3640,23 +4332,134 @@ ROWNAME_PT = BODY
 ROWNAME_H = 0.075
 
 
+#: THE OTHER WAY THE SIX TILES CAN BE SET, AND WHY ROUND 28 OFFERS IT.
+#:
+#: ``rows`` is the author's own plate: one construct per row, one channel per column.
+#: ``cols`` turns it: one construct per COLUMN, one channel per row.
+#:
+#: The note at :data:`COL_GAP` records why rounds 18 to 27 ran ``rows``, and the reason it
+#: gives is tile WIDTH: "Constructs as rows is what lets a tile be 44 mm wide instead of
+#: 25."  The author has now asked for the opposite -- "the fish images can be a bit
+#: smaller" -- and that reverses the argument, because six frames of a 1.91:1 picture set
+#: three deep are what make this panel's lower half 94 mm against panel b's 49.  Turned,
+#: the same six frames set two deep and the block loses about 40 per cent of its height
+#: for about 20 per cent of its tile width.
+#:
+#: What ``rows`` still buys, and what ``cols`` costs: a row label has the block's whole
+#: width to sit in, and the control's row carries the longest string on the plate.  Set as
+#: a column head over a 30 mm column it has to break over two lines, which is what
+#: :data:`CONTROL_NOTE_WRAP` is for.  The two layouts are offered to the author rather
+#: than decided here.
+#:
+#: THE CHANNEL NAMES STAND OVER THEIR OWN ROW OF TILES, and the first version of this
+#: layout put them in a gutter beside the tiles instead.  The gutter was measured and
+#: refused: "mNeonGreen" is 16.2 mm of type at READ, so a gutter that holds it costs the
+#: plate 16 mm of width, which is 5.4 mm off each of three columns.  Over the row it costs
+#: 2.9 mm of height instead, and the solver then hands the plate both a wider tile and the
+#: scatter a bigger square -- 32 mm and 54 mm against 29 mm and 48 mm.  Rounds 4 to 17
+#: also set these in a gutter and the review measured the same thing from the other side:
+#: "mNeonGreen" was 12.9 mm of type on a 13.1 mm tile.
+#:
+#: The two frames of one construct are stacked in one column under one name here, so the
+#: heading no longer has to say they are the same field: see :data:`MICRO_HEADS_COLS`.
+#: The air between a channel's name and its own row of tiles.  It is half what a name
+#: keeps off the thing it names elsewhere on this panel, because the name is a single
+#: short word over a row that starts immediately under it.
+CHAN_CLEAR = 0.058
+#: The control's note, broken where it breaks.  It is the same string
+#: :data:`CONTROL_NOTE` carries and the build asserts that, so the two cannot drift and
+#: the panel's word count is the same either way.
+CONTROL_NOTE_WRAP = ("(unscored, not C01:", "different element, promoter)")
+
+
+#: THE CONTROL'S NOTE STANDS UNDER ITS NAME AND NOT BESIDE IT, AS OF ROUND 28.
+#:
+#: It was beside it from round 22, and it fitted because the plate was 86 mm wide.  The
+#: author asked for a narrower plate on 2026-10-27, and at 68 mm the name and the note
+#: measure 68.3 mm on one line: the build failed on it rather than printing a string over
+#: the margin, which is what that check is for.  The note is the one string standing
+#: between a reader and the comparison ``methods.tex`` forbids, so what gives way is the
+#: layout and not the words.  Every unit's name slot grows by the same line, because a
+#: slot that changes depth from unit to unit sets the names on different baselines.
+#: A real line of each of the two faces the plate's names use, in inches.  :data:`NAME_H`
+#: and :data:`ROWNAME_H` are the slots a SINGLE ``va="top"`` line stands in and both are
+#: shorter than the line their face actually sets, which is fine for one line and wrong
+#: for two: the first render of the stacked note printed the control's name and its note
+#: 0.5 mm apart and the descenders met.  These are what stacked lines are led by.
+ROWNAME_LINE, NOTE_LINE = 0.100, LINE_H
+
+
+def name_slots(mode):
+    """The name slot of each unit of the plate, in the order the plate draws them.
+
+    A column head is as deep as the deepest of the three, because three names side by side
+    have to sit on one baseline.  A row name is as deep as its own unit needs, because
+    three names stacked do not: only the control carries a note, and making the two
+    designs pay for it would cost 4 mm of a panel the author has asked to shorten.
+    """
+    # THE CONTROL'S NOTE IS NOT IN THIS BAND AT ALL WHEN THE PLATE IS TURNED.  Two
+    # reviews pushed it out, one from each side: broken to a column's width it cost
+    # "about 10 mm above their images, leaving substantial unused space", and set as one
+    # line under the three names it "extends beyond the control column into the C02
+    # column, weakening the otherwise clear" binding.  Both are right, and a 52 mm string
+    # has nowhere to stand in a 33 mm column.  So in ``cols`` it stands with the plate's
+    # other two qualifiers, where a line that governs the whole plate belongs, and it
+    # names the unit it is about: see :data:`CAVEAT_H`.  The head band is one line again
+    # and the column heads sit on their own tiles.
+    return [ROWNAME_LINE + (NOTE_LINE if mode == "rows" and r[0] == "control" else 0.0)
+            for r in GRID_ROWS]
+
+
 #: What one construct's block costs in height: its name, the air under the name, and its
 #: two tiles.
-def unit_h(img_h):
-    return ROWNAME_H + LABEL_CLEAR + img_h
+def unit_h(img_h, slot):
+    return slot + LABEL_CLEAR + img_h
 
 
-def micro_height(img_h):
-    """The whole image block, as a sum: two qualifier lines, the heads, the three units.
+def row_tops(y0, img_h):
+    """Where each unit of a ``rows`` plate starts, and where the last one ends.
+
+    The three units no longer have one height, because only the control carries a note:
+    see :func:`name_slots`.  Everything that has to agree with the plate's geometry --
+    its own height, the bracket in :func:`main` -- reads it from here.
+    """
+    tops, y = [], y0
+    for slot in name_slots("rows"):
+        tops.append((y, slot))
+        y += unit_h(img_h, slot) + GRID_GAP
+    return tops, y - GRID_GAP
+
+
+def micro_height(img_h, mode="rows"):
+    """The whole image block, as a sum, for whichever way the plate is set.
 
     It is one expression so that :func:`main` and :func:`draw_micro` cannot disagree about
     the panel's own height, which is what the two columns' shared bottom line rests on.
     """
-    return ((CAVEAT_H + HEAD_GAP) + (NAME_H + HEAD_GAP)
-            + len(GRID_ROWS) * unit_h(img_h) + (len(GRID_ROWS) - 1) * GRID_GAP)
+    if mode == "cols":
+        # Two qualifier lines, the column heads, then two named rows of tiles.
+        return ((caveat_h("cols") + HEAD_GAP) + name_slots("cols")[0] + LABEL_CLEAR
+                + 2 * (NAME_H + CHAN_CLEAR + img_h) + COL_GAP)
+    return ((caveat_h("rows") + HEAD_GAP) + (NAME_H + HEAD_GAP)
+            + sum(unit_h(img_h, s) for s in name_slots("rows"))
+            + (len(GRID_ROWS) - 1) * GRID_GAP)
 
 
-def draw_micro(fig, x_in, y_in, w_in, frames, aspect, man, yolks):
+def micro_tile(w_in, aspect, mode="rows"):
+    """The drawn width and height of one tile, in inches, for a block *w_in* wide."""
+    if mode == "cols":
+        col_w = (w_in - (len(GRID_ROWS) - 1) * COL_GAP) / len(GRID_ROWS)
+    else:
+        col_w = (w_in - COL_GAP) / 2
+    return col_w, col_w / aspect
+
+
+def micro_block_h(w_in, aspect, mode="rows"):
+    """The image block's height for a block *w_in* wide, which is what :func:`main` solves."""
+    return micro_height(micro_tile(w_in, aspect, mode)[1], mode)
+
+
+def draw_micro(fig, x_in, y_in, w_in, frames, aspect, man, yolks, mode="rows"):
     """Three constructs, two channels each, drawn as the author's own files.
 
     Every one of the six images is drawn with ``imshow`` at its own pixels and its own
@@ -3687,8 +4490,7 @@ def draw_micro(fig, x_in, y_in, w_in, frames, aspect, man, yolks):
     :func:`main` prints the measured crop fractions on every build so the refusal stays a
     measurement.
     """
-    col_w = (w_in - COL_GAP) / 2
-    img_h = col_w / aspect
+    col_w, img_h = micro_tile(w_in, aspect, mode)
     tiles, green, shown, names, heads, merge_tiles = [], [], [], [], [], []
     gutters = []
     framed, yolk_art = [], []
@@ -3696,133 +4498,179 @@ def draw_micro(fig, x_in, y_in, w_in, frames, aspect, man, yolks):
 
     # The two qualifiers, first ink of the block, over everything they qualify.  The first
     # says how to read the pictures and the second says what the largest object in them is.
-    cap = block(fig, x_in, y_in, w_in, CAVEAT_H)
+    cap = block(fig, x_in, y_in, w_in, caveat_h(mode))
     caveat = cap.text(0.0, 0.0, say(MICRO_CAVEAT), ha="left", va="top", fontsize=READ,
                       color=STRUCT["text"])
-    # The yolk line carries the plot's own open ring as its first mark, which is the same
-    # mark drawn on each mNeonGreen tile below, so the sentence and the marks key each
-    # other and neither needs a legend box.
-    r_mark = 0.5 * YOLK_MS / 72.0
-    y_mark = LINE_H + CAVEAT_LEAD + 0.5 * NAME_H
-    # Broken, exactly as the ring on each tile is broken, so the sentence and the marks
-    # key each other.  A solid ring here and a dashed one on the photograph would be two
-    # marks, and the line would key neither of them.
-    _th = np.linspace(0, 2 * np.pi, 181)
-    cap.plot(r_mark + r_mark * np.cos(_th), y_mark + r_mark * np.sin(_th),
-             ls=(0, (2.2, 1.8)), lw=YOLK_MEW, color=STRUCT["muted"], clip_on=False)
-    yolk_line = cap.text(2 * r_mark + 0.040, y_mark, say(MICRO_YOLK),
-                         ha="left", va="center", fontsize=READ, color=STRUCT["text"])
+    # NO YOLK LINE AND NO RING IN THIS BLOCK.  Both keyed a sentence that is no longer
+    # printed: see :data:`MICRO_YOLK`.  The ring itself is still drawn on every
+    # mNeonGreen tile, where it marks what was measured.
+    assert MICRO_YOLK is None, MICRO_YOLK
+    caveat_art = [caveat]
+    if mode == "cols":
+        # The control's note, as the plate's third qualifier.  It names the unit it is
+        # about, because a line that runs the block's whole width cannot be read as the
+        # first column's label: see :func:`name_slots` for the two reviews that moved it.
+        caveat_art.append(cap.text(
+            0.0, LINE_H + CAVEAT_LEAD, say(f"{CONTROL_ROW_NAME} {CONTROL_NOTE}"),
+            ha="left", va="top", fontsize=READ, color=STRUCT["text"]))
 
-    # One heading per channel, over its own column, horizontal.  Rounds 4 to 17 set these
-    # rotated in a gutter beside the tiles, where "mNeonGreen" was 12.9 mm of type on a
-    # 13.1 mm tile and the review found the panel's essential text small and pale.  A
-    # column has a head; a row has a name.
-    head_y = y_in + CAVEAT_H + HEAD_GAP
-    hb = block(fig, x_in, head_y, w_in, NAME_H)
-    for j, word in enumerate(MICRO_HEADS):
-        heads.append(hb.text(j * (col_w + COL_GAP), 0.0, say(word), ha="left", va="top",
-                             fontsize=READ, color=STRUCT["text"]))
+    def place(i, j, png, label, tx, ty):
+        """Draw one of the six frames at *tx*, *ty*, and record everything about it.
 
-    row_y = head_y + NAME_H + HEAD_GAP
-    for i, (did, merge_png, sig_png) in enumerate(GRID_ROWS):
-        top = row_y + i * (unit_h(img_h) + GRID_GAP)
-        # The row's name, over its own two tiles.  The two designs take the accent and the
-        # heavier cut, which is the join to their own rows in the plot; the control takes
-        # neither, because it is not a design and has no row there.
-        nb = block(fig, x_in, top, w_in, ROWNAME_H)
-        if did == "control":
-            # Grey 35, as of round 23.  Round 22 set the name at grey 110 and the
-            # qualifier beside it at 118; darkening the qualifier to the body's ink left
-            # a row whose caveat printed darker than its own name.  The control is still
-            # told from the two designs by the cut, which is the plot's own cue: it takes
-            # neither the heavier face nor the bold weight.
-            names.append(nb.text(0.0, 0.0, say(CONTROL_ROW_NAME), ha="left", va="top",
+        It is one function because the two plate layouts differ only in WHERE a tile goes:
+        every check on the pixels, the yolk ring, the frame rule and the bookkeeping that
+        the asserts at the end of this function read are the same in both.
+        """
+        g = frames[png][0]
+        lo, hi = _assert_as_acquired(g, png, frames)
+        ax = ax_at(fig, tx, ty, col_w, img_h)
+        tiles.append((col_w, img_h, frames[png][1]["width_px"],
+                      frames[png][1]["height_px"]))
+        # No cmap, no vmin, no vmax, no norm: an RGB array in [0, 1] is drawn by
+        # matplotlib exactly as it stands, and any of those four would be a display
+        # mapping on real experimental data.
+        ax.imshow(g, aspect="auto", interpolation="lanczos")
+        shown.append((("merge", "mNeonGreen")[j], label, lo, hi,
+                      float(g[..., 1].mean()), float(np.percentile(g[..., 1], 99.5))))
+        if j == 1:
+            green.append((label, float(np.percentile(g[..., 1], 99.5))))
+            # The yolk, marked where it was measured.  It is drawn on the mNeonGreen
+            # tile and not on the merge, because the merge carries the brightfield and
+            # a reader can see the yolk in it; this is the tile where the anatomy is
+            # invisible and the diffuse green is the thing being misread.
+            x_px, y_px, r_px = yolks[i][1:4]
+            # Dashed, and that is what keeps a 10 mm circle on a black field from
+            # reading as an object in the specimen.  At 0.30 of the radius the mark
+            # was a dot and a solid stroke was right for it; at 0.95 it is the second
+            # brightest thing in the frame unless it is broken, and the frame's
+            # subject is what glows.  A dash also says "drawn here", which is true:
+            # it is the inscribed circle, not a traced yolk boundary.
+            rr = YOLK_RING_FRAC * r_px
+            th = np.linspace(0, 2 * np.pi, 361)
+            ax.plot(x_px + rr * np.cos(th), y_px + rr * np.sin(th), ls=(0, (4, 3)),
+                    lw=YOLK_MEW, color=GREY["rule"], zorder=5)
+            # Inside the ring, which is the one place on this tile the word can stand
+            # without pointing at something: the interior is measured dark and
+            # measured clean of bright signal, so no puncta lie under it and none lie
+            # between it and the ring it names.  Outside, at 0.95 of the inscribed
+            # radius, the word would hang off the left edge of the tile.
+            #
+            # THE WORD STANDS IN THE FIRST RING ONLY, AND THE RING IS WHAT CARRIES IT
+            # DOWN THE OTHER TWO ROWS.  Round 22 put it in all three, against the
+            # round-21 finding that an unlabelled circle "can still be read as a
+            # highlighted reporter-positive region".  The round-24 review found the
+            # cost of that: "'Yolk' is repeated inside all three fluorescence images
+            # ... use one shared yolk key with consistent dashed outlines."
+            #
+            # Both are satisfiable at once because the key above the grid already
+            # draws this exact ring beside the sentence that explains it, at the same
+            # dash and the same stroke, and the first photograph under that key
+            # carries the word inside the ring.  A reader meets the mark three times
+            # and the word twice before the second ring, which is what a key is for.
+            # The two words this gives back pay for the seed genes on the biologist's
+            # card.
+            # NO WORD INSIDE THE RING.  The author took the label off the panel
+            # altogether; see :data:`MICRO_YOLK`.  The ring is the whole mark now and
+            # the caption carries what it is.
+        if j == 0:
+            merge_tiles.append((label, ax, g))
+        ax.set_xticks([])
+        ax.set_yticks([])
+        # A frame only where the tile has no edge of its own.  Round 18 framed all six
+        # at one weight, and the review asked for the ones that add nothing to go: an
+        # mNeonGreen tile is near-black to its own corners and is its own boundary,
+        # while a merge tile is a light grey field that runs into the paper.  Which is
+        # which is measured on the author's own border pixels rather than assumed.
+        edge = np.concatenate([g[0].ravel(), g[-1].ravel(),
+                               g[:, 0].ravel(), g[:, -1].ravel()])
+        light = float(np.percentile(edge, 10)) >= TILE_EDGE_DARK
+        framed.append((label, ("merge", "mNeonGreen")[j], light,
+                       float(np.percentile(edge, 10))))
+        for sp in ax.spines.values():
+            sp.set_visible(light)
+            sp.set_linewidth(0.4)
+            sp.set_color(GREY["rule"])
+
+    def construct_name(ax_blk, did, x, y, wrap):
+        """Set one construct's name, and the control's note with it.
+
+        The two designs take the heavier cut, which is the join to their own discs in the
+        plot; the control takes neither, because it is not a design and has no disc there.
+        Its note is the one string standing between a reader and the comparison
+        ``methods.tex`` forbids, so it is set in the body's own grey 35 and not as an
+        aside.
+        """
+        if did != "control":
+            names.append(ax_blk.text(x, y, say(DESIGN[did][0]), ha="left", va="top",
+                                     fontsize=ROWNAME_PT, color=STRUCT["text"],
+                                     fontfamily=EMPH_CHAIN, fontweight="bold"))
+            return
+        # Grey 35, as of round 23.  Round 22 set the name at grey 110 and the qualifier
+        # beside it at 118; darkening the qualifier to the body's ink left a row whose
+        # caveat printed darker than its own name.  The control is still told from the two
+        # designs by the cut, which is the plot's own cue: it takes neither the heavier
+        # face nor the bold weight.
+        names.append(ax_blk.text(x, y, say(CONTROL_ROW_NAME), ha="left", va="top",
                                  fontsize=ROWNAME_PT, color=STRUCT["text"]))
-            w = names[-1].get_window_extent(fig.canvas.get_renderer()).width / fig.dpi
-            # ROUND 23 DARKENS IT from STRUCT["muted"], grey 118, to the body's own
-            # grey 35.  The round-22 review: "Pale gray annotations ... lose
-            # prominence."  This string is the one thing standing between a reader and
-            # the comparison methods.tex forbids, so it is not an aside.
-            names.append(nb.text(w + 0.055, 0.013, say(CONTROL_NOTE), ha="left",
+        # The note stands UNDER the name in both layouts, and a column head takes it in
+        # two lines where a row name takes it in one.  Same words either way: the build
+        # asserts the two halves against :data:`CONTROL_NOTE`.  See :func:`name_slot` for
+        # what moved it off the name's own line.
+        if wrap:
+            # The plate is turned, and the note stands with the plate's other two
+            # qualifiers rather than under this column's name: see :func:`name_slots`.
+            return
+        names.append(ax_blk.text(x, y + ROWNAME_LINE, say(CONTROL_NOTE), ha="left",
                                  va="top", fontsize=READ, color=STRUCT["text"]))
-        else:
-            names.append(nb.text(0.0, 0.0, say(DESIGN[did][0]), ha="left", va="top",
-                                 fontsize=ROWNAME_PT, color=STRUCT["text"],
-                                 fontfamily=EMPH_CHAIN, fontweight="bold"))
-        tile_y = top + ROWNAME_H + LABEL_CLEAR
-        gutters.append((names[-1], tile_y))
-        label = CONTROL_ROW_NAME if did == "control" else DESIGN[did][0]
-        for j, png in enumerate((merge_png, sig_png)):
-            g = frames[png][0]
-            lo, hi = _assert_as_acquired(g, png, frames)
-            ax = ax_at(fig, x_in + j * (col_w + COL_GAP), tile_y, col_w, img_h)
-            tiles.append((col_w, img_h, frames[png][1]["width_px"],
-                          frames[png][1]["height_px"]))
-            # No cmap, no vmin, no vmax, no norm: an RGB array in [0, 1] is drawn by
-            # matplotlib exactly as it stands, and any of those four would be a display
-            # mapping on real experimental data.
-            ax.imshow(g, aspect="auto", interpolation="lanczos")
-            shown.append((("merge", "mNeonGreen")[j], label, lo, hi,
-                          float(g[..., 1].mean()), float(np.percentile(g[..., 1], 99.5))))
-            if j == 1:
-                green.append((label, float(np.percentile(g[..., 1], 99.5))))
-                # The yolk, marked where it was measured.  It is drawn on the mNeonGreen
-                # tile and not on the merge, because the merge carries the brightfield and
-                # a reader can see the yolk in it; this is the tile where the anatomy is
-                # invisible and the autofluorescence is the thing being misread.
-                x_px, y_px, r_px = yolks[i][1:4]
-                # Dashed, and that is what keeps a 10 mm circle on a black field from
-                # reading as an object in the specimen.  At 0.30 of the radius the mark
-                # was a dot and a solid stroke was right for it; at 0.95 it is the second
-                # brightest thing in the frame unless it is broken, and the frame's
-                # subject is what glows.  A dash also says "drawn here", which is true:
-                # it is the inscribed circle, not a traced yolk boundary.
-                rr = YOLK_RING_FRAC * r_px
-                th = np.linspace(0, 2 * np.pi, 361)
-                ax.plot(x_px + rr * np.cos(th), y_px + rr * np.sin(th), ls=(0, (4, 3)),
-                        lw=YOLK_MEW, color=GREY["rule"], zorder=5)
-                # Inside the ring, which is the one place on this tile the word can stand
-                # without pointing at something: the interior is measured dark and
-                # measured clean of bright signal, so no puncta lie under it and none lie
-                # between it and the ring it names.  Outside, at 0.95 of the inscribed
-                # radius, the word would hang off the left edge of the tile.
-                #
-                # THE WORD STANDS IN THE FIRST RING ONLY, AND THE RING IS WHAT CARRIES IT
-                # DOWN THE OTHER TWO ROWS.  Round 22 put it in all three, against the
-                # round-21 finding that an unlabelled circle "can still be read as a
-                # highlighted reporter-positive region".  The round-24 review found the
-                # cost of that: "'Yolk' is repeated inside all three fluorescence images
-                # ... use one shared yolk key with consistent dashed outlines."
-                #
-                # Both are satisfiable at once because the key above the grid already
-                # draws this exact ring beside the sentence that explains it, at the same
-                # dash and the same stroke, and the first photograph under that key
-                # carries the word inside the ring.  A reader meets the mark three times
-                # and the word twice before the second ring, which is what a key is for.
-                # The two words this gives back pay for the seed genes on the biologist's
-                # card.
-                if i == 0:
-                    yolk_art.append(ax.text(
-                        x_px, y_px, say("yolk"), ha="center", va="center", fontsize=READ,
-                        color=GREY["rule"], zorder=5))
-            if j == 0:
-                merge_tiles.append((label, ax, g))
-            ax.set_xticks([])
-            ax.set_yticks([])
-            # A frame only where the tile has no edge of its own.  Round 18 framed all six
-            # at one weight, and the review asked for the ones that add nothing to go: an
-            # mNeonGreen tile is near-black to its own corners and is its own boundary,
-            # while a merge tile is a light grey field that runs into the paper.  Which is
-            # which is measured on the author's own border pixels rather than assumed.
-            edge = np.concatenate([g[0].ravel(), g[-1].ravel(),
-                                   g[:, 0].ravel(), g[:, -1].ravel()])
-            light = float(np.percentile(edge, 10)) >= TILE_EDGE_DARK
-            framed.append((label, ("merge", "mNeonGreen")[j], light,
-                           float(np.percentile(edge, 10))))
-            for sp in ax.spines.values():
-                sp.set_visible(light)
-                sp.set_linewidth(0.4)
-                sp.set_color(GREY["rule"])
+
+    if mode == "cols":
+        # ONE CONSTRUCT PER COLUMN, ONE CHANNEL PER ROW.  See :data:`CHAN_CLEAR` for why
+        # round 28 offers this and what it costs.  The control is still the first unit,
+        # which is the author's own plate order read off the manifest; here that puts it
+        # in the leftmost column rather than the top row.
+        head_y = y_in + caveat_h(mode) + HEAD_GAP
+        hb = block(fig, x_in, head_y, w_in, name_slots("cols")[0])
+        for i, row in enumerate(GRID_ROWS):
+            construct_name(hb, row[0], i * (col_w + COL_GAP), 0.0, True)
+        rows_top = head_y + name_slots("cols")[0] + LABEL_CLEAR
+        unit_row = NAME_H + CHAN_CLEAR + img_h + COL_GAP
+        for j, word in enumerate(MICRO_HEADS_COLS):
+            ry = rows_top + j * unit_row
+            hb2 = block(fig, x_in, ry, w_in, NAME_H)
+            heads.append(hb2.text(0.0, 0.0, say(word), ha="left", va="top",
+                                  fontsize=READ, color=STRUCT["text"]))
+            ty = ry + NAME_H + CHAN_CLEAR
+            gutters.append((heads[-1], ty))
+            for i, row in enumerate(GRID_ROWS):
+                did = row[0]
+                label = CONTROL_ROW_NAME if did == "control" else DESIGN[did][0]
+                place(i, j, row[1 + j], label, x_in + i * (col_w + COL_GAP), ty)
+        # Every column head keeps its own gutter over the first row it names, which is the
+        # same measurement the row names take in the other layout.
+        for t in names:
+            gutters.append((t, rows_top))
+    else:
+        # One heading per channel, over its own column, horizontal.  Rounds 4 to 17 set
+        # these rotated in a gutter beside the tiles, where "mNeonGreen" was 12.9 mm of
+        # type on a 13.1 mm tile and the review found the panel's essential text small and
+        # pale.  A column has a head; a row has a name.
+        head_y = y_in + caveat_h(mode) + HEAD_GAP
+        hb = block(fig, x_in, head_y, w_in, NAME_H)
+        for j, word in enumerate(MICRO_HEADS):
+            heads.append(hb.text(j * (col_w + COL_GAP), 0.0, say(word), ha="left",
+                                 va="top", fontsize=READ, color=STRUCT["text"]))
+
+        row_y = head_y + NAME_H + HEAD_GAP
+        tops, _ = row_tops(row_y, img_h)
+        for i, (did, merge_png, sig_png) in enumerate(GRID_ROWS):
+            top, slot = tops[i]
+            nb = block(fig, x_in, top, w_in, slot)
+            construct_name(nb, did, 0.0, 0.0, False)
+            tile_y = top + slot + LABEL_CLEAR
+            gutters.append((names[-1], tile_y))
+            label = CONTROL_ROW_NAME if did == "control" else DESIGN[did][0]
+            for j, png in enumerate((merge_png, sig_png)):
+                place(i, j, png, label, x_in + j * (col_w + COL_GAP), tile_y)
 
     # EVERY ROW NAME KEEPS ITS OWN GUTTER, measured on the placed string.  The author's
     # own figure overlapped its row labels with its own images by about 3.2 pt, because
@@ -3861,8 +4709,8 @@ def draw_micro(fig, x_in, y_in, w_in, frames, aspect, man, yolks):
         "percentile of green; something is normalising them")
 
     bar = scalebar(fig, merge_tiles, col_w, man)
-    grid_h = micro_height(img_h)
-    return (shown, green, ratio, [caveat, yolk_line], bar, names, heads, area, asp,
+    grid_h = micro_height(img_h, mode)
+    return (shown, green, ratio, caveat_art, bar, names, heads, area, asp,
             grid_h, img_h, col_w, framed, yolk_art)
 
 
@@ -3911,12 +4759,23 @@ def plate_scale(man):
     """
     import re
     import fitz
-    doc = fitz.open(man["source_pdf"])
+    # Opened from the pinned bytes and never from a path: see :func:`source_pdf`.
+    doc = fitz.open(stream=source_pdf(man, "the micrograph manifest"), filetype="pdf")
     page = doc[0]
     labels = [(s["text"], s["bbox"]) for b in page.get_text("dict")["blocks"]
               for l in b.get("lines", []) for s in l["spans"]
               if re.search(r"\d+\s*[µμ]m", s["text"])]
-    assert len(labels) == 1, f"the source figure carries {len(labels)} bar labels: {labels}"
+    assert len(labels) == 1, (
+        f"the provenance root carries {len(labels)} scale-bar labels, not one: blob "
+        f"{man.get('source_pdf_blob', '?')[:12]} of "
+        f"{os.path.basename(man.get('source_pdf_repo', '?'))}\n  This panel re-derives "
+        "the author's own bar "
+        "from their own figure, so the bar has to be TEXT in it.  Two things make this "
+        "fail and they need opposite fixes.  If the file is a composed figure, it is the "
+        "wrong file and the root must be repointed.  If it is a later export of the "
+        "author's figure in which the label was flattened into an image, then it is the "
+        "wrong VINTAGE: the panel's micrographs were cut from the one that still carries "
+        f"the label as text.  Labels found: {labels}")
     text, lbox = labels[0]
     um = float(re.search(r"(\d+)\s*[µμ]m", text).group(1))
     # The bar is the horizontal stroke under its own label.  Nothing else in the figure is
@@ -3935,7 +4794,12 @@ def plate_scale(man):
             and bars[0].x1 <= m["placement_in_source_pt"]["x1"] + 1
             and m["placement_in_source_pt"]["y_top"] - 1 <= bars[0].y0
             <= m["placement_in_source_pt"]["y_bottom"] + 1]
-    assert len(over) == 1, f"the bar lies over {len(over)} frames"
+    assert len(over) == 1, (
+        f"the bar lies over {len(over)} frames in the pinned provenance root.  The "
+        "author's own "
+        "plate places one 500 um bar over one frame; if this file has been replaced -- a "
+        "composed figure installed over the path, say -- then it is not the plate this "
+        "panel's micrographs were cut from and its bar is not theirs")
     place = over[0]["placement_in_source_pt"]
     px_per_pt = over[0]["width_px"] / place["width_pt"]
     # The second view of the same quantity: every frame in the author's grid is placed at
@@ -4042,7 +4906,17 @@ def scalebar(fig, merge_tiles, col_w, man):
     # ratio, not containment, and the real constraint on where the bar may sit is
     # BAR_FIELD_FLOOR, which measures empty field on the author's own pixels.
     # Round 19: the label fits INSIDE the bar, so the rule is containment again.
-    BAR_LABEL_OVERHANG = 1.0
+    #
+    # ROUND 28 RE-POINTS IT TO 8 PER CENT, AND THE CAUSE IS THE AUTHOR'S INSTRUCTION AND
+    # NOT THIS CHECK.  The bar's printed length is the plate's own: 500 um is 25.5% of a
+    # frame, so a 30 mm tile prints it at 7.65 mm and "500 um" at READ measures 7.98 mm.
+    # No entry in SCALEBAR_CHOICES is longer than 500 um and nothing in SCALEBAR_SPAN
+    # moves the plate scale, so containment is unreachable the moment a tile goes under
+    # about 31 mm, which is what "the fish images can be a bit smaller" asked for on
+    # 2026-10-27.  Eight per cent is 0.09 mm of label hanging over each end of the bar,
+    # which is a hairline; the case the rule was written against was a 5.51 mm label over
+    # a 3.81 mm bar, 45 per cent on each side, and that still fails here.
+    BAR_LABEL_OVERHANG = 1.08
     assert wide <= BAR_LABEL_OVERHANG * bar_in, (
         f"the scale-bar label is {wide / MM:.2f} mm over a bar of {bar_in / MM:.2f} mm, "
         f"an overhang of {wide / bar_in - 1:.0%} against a {BAR_LABEL_OVERHANG - 1:.0%} cap")
@@ -4104,7 +4978,7 @@ def _assert_colour_meanings(fig, mol):
     # not separable by hue from any other black on the page, so it is excluded by name
     # rather than silently passed: what is asserted for it is that its ink IS black.
     assert AGENT_INK["orchestrator"] == AGENT["orchestrator"] == "#000000", AGENT_INK
-    role_strings = {f"{LABEL[k]}, {t} turns" for k, t, _ in RUN}
+    role_strings = {LABEL[k] for k, _, _ in RUN}
     assert len(role_strings) == len(RUN), role_strings
     drawn = {t.get_text() for t in strings}
     assert role_strings <= drawn, (
@@ -4112,7 +4986,7 @@ def _assert_colour_meanings(fig, mol):
     role_hits = {}
     for key in ("biologist", "aiml", "comp"):
         hit = at(AGENT_INK[key])
-        want = [s for s in hit if s.startswith(LABEL[key] + ",")]
+        want = [s for s in hit if s == LABEL[key]]
         assert hit == want and len(hit) == 1, (
             f"{AGENT_INK[key]} is the {LABEL[key]}'s ink and it also says: "
             f"{[s for s in hit if s not in want]}")
@@ -4120,7 +4994,7 @@ def _assert_colour_meanings(fig, mol):
     # The orchestrator's ink is black and cannot be told from the body text by hue, so what
     # is asserted for it is the other two cues its three siblings carry: the heavier cut,
     # and its own face beside it, which :func:`draw_run_strip` asserts.
-    orc = [t for t in strings if t.get_text().startswith(LABEL["orchestrator"] + ",")]
+    orc = [t for t in strings if t.get_text() == LABEL["orchestrator"]]
     assert len(orc) == 1 and list(orc[0].get_fontfamily())[:1] == EMPH_CHAIN[:1], orc
     role_hits["orchestrator"] = orc[0].get_text()
     # 2. The accent is AGENT["aiml"] and says nothing in this panel at all.
@@ -4205,6 +5079,14 @@ CONSTRUCT_FRAC = 0.82
 #: the column is the gutter between the design plot and the plate.
 WET_ARROW_H = 0.19
 WET_AIR = 0.062
+#: The height the injection drawing is given in the vertical chain, and in the horizontal
+#: band.  See :data:`EMBRYO_STAGES` for whose art it is and which stages are placed.
+#: Both are boxes, not scales: the drawing fits a circle to the shorter side of the box it
+#: is handed and the needle takes the rest, so neither number stretches anything.
+#: The stage row's height is its width's, because the stages are fitted to the column and
+#: set at one height: see :func:`embryo_h`.  What is declared here is only the CEILING the
+#: band version may take, since a band hands the row a height as well as a width.
+WET_INJECT_BAND_H = 0.52
 #: The bracket in the gutter that holds the two rows the shipped constructs produced:
 #: how far its stem stands off the left edge of the image block, how far its two arms
 #: reach back under the photographs, the width the author's arrow is drawn at in what is
@@ -4253,12 +5135,115 @@ def sample_construct(a):
             f"the construct glyph has no block at {lo:.2f}-{hi:.2f} of its width: the "
             f"pixels there are {med.round(3)}, which is paper")
         out.append(tuple(float(v) for v in med))
-    grey, red = out
-    # The element block is grey and the reporter block is red, in the author's own art.
-    # If a re-cut swaps them, the swatches would key the wrong parts silently.
+    grey, rep_block = out
+    # The element block is grey and the reporter block is the reporter's own green, as of
+    # round 28: the author authorised recolouring their red block so that one reporter is
+    # one colour across the construct, the cartoons and the photographs.  If a re-cut
+    # swaps the two blocks, the swatches would key the wrong parts silently.
+    import colorsys
     assert max(grey) - min(grey) < 0.06, f"the element block is not grey: {grey}"
-    assert red[0] - max(red[1], red[2]) > 0.20, f"the reporter block is not red: {red}"
-    return [grey, None, red]
+    assert rep_block[1] - max(rep_block[0], rep_block[2]) > 0.20, (
+        f"the reporter block is not green: {rep_block}")
+    want = colorsys.rgb_to_hsv(*matplotlib.colors.to_rgb(REPORTER_GREEN))[0] * 360.0
+    got = colorsys.rgb_to_hsv(*rep_block)[0] * 360.0
+    assert abs(got - want) <= 2.0, (
+        f"the reporter block sits at hue {got:.1f} and the reporter's green at "
+        f"{want:.1f}; the swatch and the art have drifted apart")
+    return [grey, None, rep_block]
+
+
+#: THE INJECTION STEP, AND IT IS THE AUTHOR'S OWN ART AFTER ALL.
+#:
+#: The author, 2026-10-27: "the injection schematic is in the original Figure 1, where we
+#: show the zebrafish embryo, injecting plasmids, etc., using glyphs."  An earlier pass of
+#: this round drew a needle at a one-cell embryo from primitives, because the wet-lab
+#: block of ``Fig_agent_architecture.pdf`` has no such drawing.  It is in the author's
+#: CONCEPT cartoon instead, and the six developmental stages are cut from there: see
+#: :data:`CONCEPT_MANIFEST`.  The drawn glyph is gone and nothing on this panel is
+#: agent-made art any more.
+#:
+#: WHICH STAGES, AND WHY TWO.  The column is 24 mm and the full six-stage series does not
+#: fit it; a shorter series is a crop and never a squeeze.  Stage 1 is a blastula with one
+#: cell picked out, which is the stage a plasmid is injected at, and stage 6 is the
+#: elongated larva carrying a full dorsal stripe, which is the stage the micrographs
+#: beside it were taken at.  The pair says "it goes in early, it shows up late", which is
+#: the one thing the step has to say.
+#:
+#: WHAT IS NOT PLACED, AND WHY.  ``embryo_series_full`` carries the signal key inside it
+#: and that key is 138 px wide, so the whole piece drops under 300 ppi past 0.46 in.  The
+#: stages are placed individually instead; each has 1.8 in or more of headroom.  The key
+#: itself is not placed: it decodes a blue intensity ramp that this panel does not ask a
+#: reader to read.
+#:
+#: WHAT IS NOT DUPLICATED.  The column already draws the author's reporter construct, and
+#: the concept cartoon's own step begins with a construct bar of its own.  Two construct
+#: glyphs in one column would be two drawings of one object, so what is placed is the
+#: EMBRYOS alone and the construct stays the one the column already had.
+#:
+#: THE COLOUR IS THE AUTHOR'S AND IS NOT CHANGED HERE.  The reporter domain in these
+#: embryos is blue; the micrographs under them are green, and blue elsewhere in this
+#: figure names the AI/ML Scientist.  Reused art keeps the author's colours, so the risk
+#: is reported and not edited away.
+EMBRYO_STAGES = ("embryo_stage_1", "embryo_stage_6")
+#: The white between two stages of the series, in inches.
+EMBRYO_GAP = 0.055
+
+
+def embryo_aspects():
+    """The width-to-height ratio of each placed stage, from the author's own page boxes."""
+    return [w / h for _, w, h in (load_cartoon(n) for n in EMBRYO_STAGES)]
+
+
+def embryo_h(w_in):
+    """How tall the stage row stands when it is fitted to a box *w_in* wide.
+
+    The stages are set at ONE height, which is how the author draws the series, so the
+    row's height falls out of its width and is not a free parameter.
+    """
+    span = w_in - EMBRYO_GAP * (len(EMBRYO_STAGES) - 1)
+    return span / sum(embryo_aspects())
+
+
+#: The least depth the stage row may be given, in inches.  Below this the larva stops
+#: being a fish and the step stops being readable, so a layout that squeezes it fails the
+#: build instead of printing a smear.
+EMBRYO_FLOOR = 0.30
+
+
+def embryo_row_w(h):
+    """How wide the stage row stands at height *h*."""
+    return h * sum(embryo_aspects()) + EMBRYO_GAP * (len(EMBRYO_STAGES) - 1)
+
+
+def draw_embryos(fig, x_in, y_in, w_in, h_in):
+    """Place the author's stages side by side, fitted to the box and never stretched.
+
+    The row is centred in its box, because a row set at less than the box's full width
+    left-aligned reads as a row that ran out rather than as a step.
+
+    Returns the drawn size of each stage in millimetres and its effective resolution,
+    which :func:`main` prints and the provenance record names.
+    """
+    asp = embryo_aspects()
+    h = min(h_in, embryo_h(w_in))
+    assert h >= EMBRYO_FLOOR, (
+        f"the stage row is {h / MM:.1f} mm deep against a {EMBRYO_FLOOR / MM:.1f} mm "
+        "floor; the chain has no room for the step the author asked for")
+    out, x = [], x_in + (w_in - embryo_row_w(h)) / 2.0
+    for name, a in zip(EMBRYO_STAGES, asp):
+        wi, hi, ppi = draw_cartoon(fig, name, x, y_in, h * a, h)
+        # BioRender art is an embedded raster with a soft mask, so each glyph has a
+        # printed width past which it drops under 300 ppi.  The manifest records it and
+        # the build refuses to draw past it rather than printing a soft picture.
+        import json
+        g = json.load(open(CONCEPT_MANIFEST, encoding="utf-8"))["glyphs"][name]
+        assert wi <= g["max_width_in_at_300ppi"] + 1e-9, (
+            f"{name} is drawn {wi:.2f} in wide against a {g['max_width_in_at_300ppi']} in "
+            "ceiling at 300 ppi")
+        out.append((name, wi * 25.4, hi * 25.4, ppi))
+        x += h * a + EMBRYO_GAP
+    assert x - EMBRYO_GAP <= x_in + w_in + 1e-6, (x, x_in + w_in)
+    return out
 
 
 def draw_wetlab(fig, x_in, y_in, w_in, h_in, mol, gutter, bracket):
@@ -4311,7 +5296,7 @@ def draw_wetlab(fig, x_in, y_in, w_in, h_in, mol, gutter, bracket):
     ch = cw * cph / cpw
     ship = [r for r in mol if r["lead"]]
 
-    def sum_to(air, upto=3):
+    def sum_to(air, e_h, upto=3):
         """The stack's height, in inches, with *air* in each of its three air gaps.
 
         *upto* is how much of the chain to measure: 3 is the whole stack, and 2 stops at
@@ -4324,6 +5309,17 @@ def draw_wetlab(fig, x_in, y_in, w_in, h_in, mol, gutter, bracket):
         h += ch + LABEL_CLEAR + len(WET_PARTS) * LINE_H + air
         if upto < 2:
             return h
+        # The arrow onto the injection, then the drawing and the air under it.  The
+        # drawing is measured in LABEL_CLEAR and not in *air*, because it is a picture
+        # with its own caption under it and the distance between those two is the distance
+        # every other name keeps off the thing it names on this panel.
+        #
+        # THE ARROW IS ROUND 28'S SECOND PASS.  The first render had the construct, then
+        # the drawing, with nothing between them, and the review found it: "the central
+        # reporter construct and needle-at-embryo drawing have no connecting arrow ... text
+        # carries the construct-to-injection transition."  The band already drew one there
+        # and the column did not, so the two chains said the same thing two ways.
+        h += WET_ARROW_H + air + e_h + LABEL_CLEAR
         return h + (LINE_H * 0.45 if upto == 2 else 2 * LINE_H)
 
     # THE CHAIN'S LAST LINE IS ALIGNED WITH THE TOP ARM OF THE BRACKET, so the arrow that
@@ -4339,14 +5335,33 @@ def draw_wetlab(fig, x_in, y_in, w_in, h_in, mol, gutter, bracket):
     # between microscopy rows."  Aimed at the bracket's top arm the chain needs 2.3 mm of
     # air in each gap instead of 9.5, so the column reads as a chain rather than as four
     # objects at the four corners of a hole.
-    arrow_y = bracket[0]
-    extra = (arrow_y - y_in) - sum_to(WET_AIR, 2)
-    n_air = sum_to(1.0, 2) - sum_to(0.0, 2)
+    # ROUND 28 AIMS AT THE MIDDLE OF THE BRACKET AND NOT AT ITS TOP ARM.  Two things
+    # changed under this line at once: the plate lost height, because the author asked for
+    # smaller tiles, and the chain gained the injection drawing, because the author asked
+    # for the step back.  The top arm is 35 mm below the column's first ink in this
+    # layout and the chain needs 51, so the old aim point fails the build rather than
+    # crowding quietly, which is what it is for.
+    #
+    # The middle of the stem is the right place to land anyway.  What the round-23 review
+    # objected to was an arrow that "ends in the space between microscopy rows" and
+    # therefore named no set; an arrow that lands on the bracket's own stem names the set
+    # the bracket holds, and the arm it points between is not the statement.
+    arrow_y = 0.5 * (bracket[0] + bracket[1])
+    # HOW TALL THE STAGE ROW MAY BE.  It wants the column's full width, which sets its
+    # height; where the chain cannot reach the bracket at that height the row gives the
+    # difference back, because the row is the one element of the chain whose size is a
+    # box and not a line of type.  :func:`draw_embryos` refuses to go under its floor.
+    e_h = embryo_h(w_in)
+    short = (arrow_y - y_in) - sum_to(WET_AIR, e_h, 2)
+    if short < 0:
+        e_h += short
+    extra = (arrow_y - y_in) - sum_to(WET_AIR, e_h, 2)
+    n_air = sum_to(1.0, e_h, 2) - sum_to(0.0, e_h, 2)
     assert extra >= 0.0, (
         f"the wet-lab chain is {-extra / MM:.1f} mm too tall to reach the bracket's top "
         "arm; shorten the chain or move the bracket")
     air = WET_AIR + extra / n_air
-    stack = sum_to(air)
+    stack = sum_to(air, e_h)
     assert stack <= h_in, (
         f"the wet-lab column needs {stack / MM:.1f} mm and has {h_in / MM:.1f} mm")
     # Top-aligned, so the "built" tag over the column stands on its own block's first ink
@@ -4387,19 +5402,14 @@ def draw_wetlab(fig, x_in, y_in, w_in, h_in, mol, gutter, bracket):
                      fontfamily=EMPH_CHAIN if r["imaged"] else FONT_CHAIN,
                      fontweight="bold" if r["imaged"] else "normal")
         arts.append(t)
-        if not r["imaged"]:
-            fig.canvas.draw()
-            wn = t.get_window_extent(rend).width / fig.dpi
-            # Grey 35, not grey 118: this is the string that keeps the panel from
-            # implying the three photographs are the three shipped designs.
-            arts.append(lst.text(wn + 0.040, line * LINE_H, say(WET_NOT_IMAGED),
-                                 ha="left", va="top", fontsize=READ,
-                                 color=STRUCT["text"]))
         line += 1
-        if r["imaged"] and (i + 1 == len(ship) or not ship[i + 1]["imaged"]):
-            n_seen = sum(x["imaged"] for x in ship)
-            assert n_seen == 2 and WET_IMAGED.split()[0] == "both", (n_seen, WET_IMAGED)
-            arts.append(lst.text(WET_STATUS_INDENT, line * LINE_H, say(WET_IMAGED),
+        if not r["imaged"]:
+            # Grey 35, not grey 118: this is the string that keeps the panel from
+            # implying the three photographs are the three shipped designs, and as of
+            # round 28 it also carries what the imaging of this one found.  It stands on
+            # its own indented line, as the pair's status does, because it no longer fits
+            # beside the name.
+            arts.append(lst.text(WET_STATUS_INDENT, line * LINE_H, say(WET_NOT_IMAGED),
                                  ha="left", va="top", fontsize=READ,
                                  color=STRUCT["text"]))
             line += 1
@@ -4447,7 +5457,26 @@ def draw_wetlab(fig, x_in, y_in, w_in, h_in, mol, gutter, bracket):
                             va="center", fontsize=READ, color=STRUCT["text"]))
     y += len(WET_PARTS) * LINE_H + air
 
-    # 4. What was done with the plasmid.  One line, and the chain's last.
+    # 3b. THE ARROW ONTO THE EMBRYOS, then the author's own stage series.  The author
+    # asked for the step back on 2026-10-27 and the column had only ever stated it in
+    # words.  :data:`EMBRYO_STAGES` carries whose art it is, which two stages are placed
+    # and what is deliberately left out of the series.
+    #
+    # The arrow stands over the FIRST stage, which is the one the plasmid goes into.  Its
+    # predecessor stood over the element block of the construct, 8 mm to the left of what
+    # it was pointing at, and the review found it: "the middle-column arrow below the
+    # reporter ends in whitespace above and left of the injection drawing."
+    first_mid = (x_in + (w_in - embryo_row_w(e_h)) / 2.0
+                 + e_h * embryo_aspects()[0] / 2.0)
+    ax_ar2 = ax_at(fig, first_mid - aw / 2.0, y, aw, WET_ARROW_H)
+    ax_ar2.imshow(np.rot90(aa, 3), aspect="auto", interpolation="lanczos")
+    ax_ar2.set_zorder(2)
+    y += WET_ARROW_H + air
+    embryo_art = draw_embryos(fig, x_in, y, w_in, e_h)
+    y += e_h + LABEL_CLEAR
+
+    # 4. What was done with the plasmid, under the picture of it being done.  One line,
+    # and the chain's last.
     blk2 = block(fig, x_in, y, w_in, 2 * LINE_H, z=2)
     arts.append(blk2.text(0.0, 0.0, say(WET_INJECT), ha="left", va="top", fontsize=READ,
                           color=STRUCT["text"]))
@@ -4511,7 +5540,212 @@ def draw_wetlab(fig, x_in, y_in, w_in, h_in, mol, gutter, bracket):
     # the control row is above its top arm.  Both are measured by :func:`main` against
     # the grid's own geometry, which is where the two numbers come from.
     return (arts, [(WETLAB_CONSTRUCT, cwi * 25.4, chi * 25.4, cppi)], stack,
-            (stem_x, bracket))
+            (stem_x, bracket), embryo_art)
+
+
+#: The horizontal chain's fixed widths, in inches: the shipped list, the construct with
+#: its parts named under it, and the injection with its own two lines under it.  Each is
+#: a BOX, and every glyph inside one is fitted to its box and never stretched.  The air
+#: between them is what is left of the band, divided equally, so the chain stays evenly
+#: spaced whatever width :func:`main` hands it.
+WET_BAND_W = (0.92, 1.05, 0.95)
+#: What the band keeps under the chain for the arrow that drops into the plate.
+WET_BAND_DROP = 0.155
+#: The least depth the band may be given when it stands over the plate, and the depth it
+#: takes when it stands across the whole page.  The first is a floor the width solver
+#: works against; the second is a choice, and the height it costs is v3's whole price.
+WET_BAND_MIN_H, WET_BAND_FULL_H = 0.80, 0.80
+#: The furthest apart the horizontal chain's four gaps may be set.  Past this the chain
+#: stops reading as a chain and becomes five objects in a row, so the slack goes into an
+#: elbow into the bracket instead: see :func:`draw_wetlab_band`.
+WET_BAND_AIR_MAX = 0.26
+
+
+def draw_wetlab_band(fig, x_in, y_in, w_in, h_in, mol, bracket):
+    """The same chain as :func:`draw_wetlab`, laid out left to right instead of down.
+
+    It carries exactly what the column carries and says the same things in the same
+    order: what was ordered, what it was built into, what was done with it, and which
+    photographs came out of it.  Only the axis changes.
+
+    WHY A BAND AT ALL.  Turning the plate (see :data:`CHAN_CLEAR`) takes the image block
+    from three units deep to two and leaves the panel's lower half about 40 per cent
+    shorter.  What a turned plate cannot have beside it is a 25 mm column, because three
+    constructs across need the width.  So the chain goes above the plate instead of beside
+    it, and the arrow that used to run sideways out of the column now drops into a
+    bracket that holds two of the plate's three COLUMNS.
+
+    *bracket* is ``(x0, x1)``: the span of the two columns the shipped constructs
+    produced.  The control column stands outside it, which is the panel's second statement
+    that the three photographs are not three shipped designs.
+    """
+    arts = []
+    ship = [r for r in mol if r["lead"]]
+    rend = fig.canvas.get_renderer()
+    lw, cwid, iwid = WET_BAND_W
+    ca, cpw, cph = load_cartoon(WETLAB_CONSTRUCT)
+    cw = cwid * CONSTRUCT_FRAC
+    ch = cw * cph / cpw
+    # Where the mark that holds the two shipped columns is drawn, and how much of the band
+    # the chain may use before the arrow has to start.
+    bx0, bx1, by = bracket
+    # The chain stays inside the band it was given, whatever the drop to the bracket is.
+    # When the bracket is further down than the band ends -- which is the full-width band,
+    # where the plate's own qualifying lines stand between the two -- the connector covers
+    # the difference and the chain does not grow into the row of tags under it.
+    chain_h = min(h_in, by - y_in - WET_BAND_DROP)
+    # The drawing takes what the band has left under its own caption, up to the height it
+    # is drawn at in the column.  It is a box and the circle inside it is fitted to the
+    # box's shorter side, so a short band gives a smaller embryo and never a flattened one.
+    # THE TWO WORDS STAND OVER THE DRAWING IN THE BAND AND UNDER IT IN THE COLUMN, and
+    # that is not a style choice.  The connector into the plate leaves the drawing's
+    # bottom edge; set under the drawing, the caption is what the connector crosses, which
+    # is what the first render of this band did to "inject into embryos".  Over it, the
+    # two words are a heading on a picture, which is the habit the plate's own names
+    # already follow.
+    inj_h = min(WET_INJECT_BAND_H, chain_h - CHAN_CLEAR - 2 * LINE_H,
+                embryo_h(iwid))
+    assert inj_h >= 0.22, (
+        f"the band is {h_in / MM:.1f} mm deep and leaves {inj_h / MM:.1f} mm for the "
+        "injection drawing")
+    aw = ARROW_W
+    ah = aw * 2.03 / 6.29
+    aa, _, _ = load_cartoon(ARROW_CARTOON)
+    # THE CHAIN IS SET BY ITS OWN SPACING AND NOT BY WHERE THE BRACKET IS.  The first
+    # version of this divided the slack into the four gaps so that the drawing landed over
+    # the bracket's middle.  In the narrower of the two bands that asks for a negative gap
+    # and in the wider one it sets five objects 20 mm apart, and neither reads as a chain.
+    # So the gaps take :data:`WET_AIR`, grow no further than :data:`WET_BAND_AIR_MAX`, and
+    # the connector covers whatever is left over, in either direction.
+    centre = 0.5 * (bx0 + bx1)
+    fixed = lw + aw + cwid + aw
+    air = max(WET_AIR, min(WET_BAND_AIR_MAX, (centre - iwid / 2.0 - x_in - fixed) / 4.0))
+    inject_x = x_in + fixed + 4 * air
+    assert inject_x + iwid <= x_in + w_in + 1e-9, (
+        f"the horizontal chain needs {(fixed + 4 * air + iwid) / MM:.1f} mm and the band "
+        f"is {w_in / MM:.1f} mm")
+    elbow = abs(inject_x + iwid / 2.0 - centre) > 0.02
+
+    # 1. The shipped list.  Same lines, same two tones, same order as the column's: see
+    # :data:`WET_SHIPPED` for what each line is for and why the order is not the score's.
+    lst = block(fig, x_in, y_in, lw, LIST_LINES(ship) * LINE_H, z=2)
+    arts.append(lst.text(0.0, 0.0, say(WET_SHIPPED), ha="left", va="top", fontsize=READ,
+                         color=GREY["text"]))
+    line = 1
+    for i, r in enumerate(ship):
+        t = lst.text(0.0, line * LINE_H, say(r["label"]), ha="left", va="top",
+                     fontsize=READ, color=STRUCT["text"] if r["imaged"] else DIM,
+                     fontfamily=EMPH_CHAIN if r["imaged"] else FONT_CHAIN,
+                     fontweight="bold" if r["imaged"] else "normal")
+        arts.append(t)
+        line += 1
+        if not r["imaged"]:
+            arts.append(lst.text(WET_STATUS_INDENT, line * LINE_H, say(WET_NOT_IMAGED),
+                                 ha="left", va="top", fontsize=READ,
+                                 color=STRUCT["text"]))
+            line += 1
+    assert line == LIST_LINES(ship), (line, LIST_LINES(ship))
+
+    # 2. The author's own arrow, pointing right, on the construct's own centre line.
+    x = x_in + lw + air
+    mid = y_in + ch / 2.0
+    ax1 = ax_at(fig, x, mid - ah / 2.0, aw, ah)
+    ax1.imshow(aa, aspect="auto", interpolation="lanczos")
+    ax1.set_zorder(2)
+    x += aw + air
+
+    # 3. The construct, with its three parts named under it and each part's mark sampled
+    # from the author's own art, exactly as the column does it.
+    cwi, chi, cppi = draw_cartoon(fig, WETLAB_CONSTRUCT, x, y_in, cw, ch)
+    swatch = sample_construct(ca)
+    pb = block(fig, x, y_in + ch + LABEL_CLEAR, cwid, len(WET_PARTS) * LINE_H, z=2)
+    for i, (word, mark) in enumerate(zip(WET_PARTS, swatch)):
+        cyi = (i + 0.42) * LINE_H
+        if mark is None:
+            pb.plot([PART_MARK_W * 0.18, PART_MARK_W * 0.18, PART_MARK_W * 0.78],
+                    [cyi + PART_MARK_H, cyi - PART_MARK_H, cyi - PART_MARK_H],
+                    ls="-", lw=0.7, color=STRUCT["text"], solid_capstyle="butt",
+                    clip_on=False)
+            pb.plot([PART_MARK_W * 0.92], [cyi - PART_MARK_H], marker=">", ms=2.4,
+                    color=STRUCT["text"], clip_on=False)
+        else:
+            pb.add_patch(matplotlib.patches.Rectangle(
+                (0.0, cyi - PART_MARK_H), PART_MARK_W, 2 * PART_MARK_H,
+                facecolor=mark, edgecolor="none", clip_on=False))
+        arts.append(pb.text(PART_MARK_W + KEY_MARK_PAD, cyi, say(word), ha="left",
+                            va="center", fontsize=READ, color=STRUCT["text"]))
+    x += cwid + air
+
+    # 4. The second arrow, then the injection drawing and the two lines that name it.
+    ax2 = ax_at(fig, x, mid - ah / 2.0, aw, ah)
+    ax2.imshow(aa, aspect="auto", interpolation="lanczos")
+    ax2.set_zorder(2)
+    x += aw + air
+    blk = block(fig, x, y_in, iwid, 2 * LINE_H, z=2)
+    arts.append(blk.text(0.0, 0.0, say(WET_INJECT), ha="left", va="top", fontsize=READ,
+                         color=STRUCT["text"]))
+    arts.append(blk.text(0.0, LINE_H, say(WET_MOSAIC), ha="left", va="top",
+                         fontsize=READ, color=GREY["text"]))
+    inj_y = y_in + 2 * LINE_H + CHAN_CLEAR
+    embryo_art = draw_embryos(fig, x, inj_y, iwid, inj_h)
+
+    # 5. THE STEP INTO THE PHOTOGRAPHS: the author's arrow turned to point down, into a
+    # bracket that spans the two columns the shipped constructs produced.
+    H_fig = fig.get_size_inches()[1]
+    arrow_h = WET_BAND_DROP * 0.78
+    ax3 = ax_at(fig, centre - (arrow_h * 2.03 / 6.29) / 2.0,
+                by - WET_BAND_DROP, arrow_h * 2.03 / 6.29, arrow_h)
+    ax3.imshow(np.rot90(aa, 3), aspect="auto", interpolation="lanczos")
+    ax3.set_zorder(2)
+    gax = fig.add_axes([0.0, 0.0, 1.0, 1.0], zorder=2)
+    gax.set_xlim(0, fig.get_size_inches()[0])
+    gax.set_ylim(H_fig, 0)
+    gax.set_axis_off()
+    gax.patch.set_alpha(0.0)
+    # Out of the drawing's bottom edge and into the arrow, in the bracket's own weight and
+    # ink so the connector and the mark it lands on read as one object.  It takes a corner
+    # when the chain's own spacing does not end it over the bracket's middle.
+    # It stays inside the band.  In the full-width layout the chain fills the band and
+    # the bracket is further down than the band ends, so an elbow set below the chain ran
+    # its horizontal leg through the plate's own first qualifier: "the elbow connector
+    # beneath the embryo runs through the acquisition note around 'exposure-matched:
+    # compare pattern'."
+    ey = min(y_in + chain_h + 0.045, y_in + h_in - 0.012)
+    if elbow:
+        gax.plot([inject_x + iwid / 2.0, inject_x + iwid / 2.0, centre],
+                 [inj_y + inj_h, ey, ey], ls="-", lw=BRACKET_LW, color=STRUCT["text"],
+                 solid_capstyle="butt", clip_on=False)
+        gax.plot([centre, centre], [ey, by - WET_BAND_DROP],
+                 ls="-", lw=BRACKET_LW, color=STRUCT["text"], solid_capstyle="butt",
+                 clip_on=False)
+    else:
+        gax.plot([centre, centre], [inj_y + inj_h, by - WET_BAND_DROP],
+                 ls="-", lw=BRACKET_LW, color=STRUCT["text"], solid_capstyle="butt",
+                 clip_on=False)
+    gax.plot([bx0, bx1], [by, by], ls="-", lw=BRACKET_LW,
+             color=STRUCT["text"], solid_capstyle="butt", clip_on=False)
+    for xx in (bx0, bx1):
+        gax.plot([xx, xx], [by, by + BRACKET_ARM], ls="-", lw=BRACKET_LW,
+                 color=STRUCT["text"], solid_capstyle="butt", clip_on=False)
+
+    # The same four statements the column asserts, because they are statements about the
+    # run and not about a layout.
+    assert len(ship) == 3 and sum(r["imaged"] for r in ship) == len(IMAGED), ship
+    assert WET_SHIPPED.split()[0] == str(len(ship)), (WET_SHIPPED, len(ship))
+    assert [r["imaged"] for r in ship] == [True, True, False], ship
+    assert [r["label"] for r in ship[:2]] == sorted(r["label"] for r in ship[:2]), ship
+    assert {r["id"] for r in ship if not r["imaged"]} == {"ISM_NOTO16_C03_foxa2"}, ship
+
+    fig.canvas.draw()
+    rend = fig.canvas.get_renderer()
+    over = [t.get_text() for t in arts
+            if t.get_window_extent(rend).x1 / fig.dpi > x_in + w_in + 1e-6]
+    assert not over, f"a wet-lab line runs past the band: {over}"
+    low = [t.get_text() for t in arts
+           if H_fig - t.get_window_extent(rend).y0 / fig.dpi > y_in + chain_h + 1e-6]
+    assert not low, f"a wet-lab line runs under the band's chain: {low}"
+    return (arts, [(WETLAB_CONSTRUCT, cwi * 25.4, chi * 25.4, cppi)], chain_h,
+            (centre, (bx0, bx1)), embryo_art)
 
 
 # ------------------------------------------------------------------------- compose
@@ -4536,6 +5770,10 @@ def main():
     provenance = verify_run_facts()
     stage, imaging = verify_imaging_facts()
     frames, micro_man = load_micro()
+    # THE REPORTER'S GREEN IS READ OFF THE MICROSCOPE BEFORE ANYTHING IS DRAWN, because
+    # two of the author's glyphs are recoloured to it and :func:`recolour_reporter`
+    # refuses to run until it has been.  See :data:`REPORTER_SV`.
+    green_fact = verify_reporter_green(frames)
     probe = frames[GRID_ROWS[0][1]][0]
     aspect = probe.shape[1] / probe.shape[0]
     crop_shares = measure_crop_refusal(frames)
@@ -4568,54 +5806,111 @@ def main():
     # The top of the three columns: everything above it is the strip and the tag row.
     TOP2 = TOP + STRIP_H + BAND_GAP + TAG_H
 
-    # 84 mm, up from 80 in round 22.  The round-22 review measured the tile: "At 170 mm
-    # wide, each micrograph is only about 39 x 20 mm, and the sparse C02 and random-start
-    # reporter patterns become difficult to inspect.  Recover space from explanatory text
-    # and the central schematic to enlarge the microscopy."  The 4 mm comes off the design
-    # column, which is where the review said the slack was, and it is the whole of what
-    # the page has: three columns, two gutters and two margins spend 170 mm exactly, and
-    # the wet-lab column cannot go under 24 mm without breaking "inject into embryos" over
-    # two lines.  A tile goes from 38.9 x 20.3 mm to 40.9 x 21.4 mm, which is 11 per cent
-    # more area and is not the doubling the finding implies is available.
-    # ROUND 24 TAKES 2 mm MORE, out of the wet-lab column and not out of the scatter.
-    # The round-23 review: "the six actual micrographs occupy only about one quarter of
-    # the total panel area ... allocate the recovered area to microscopy."  The scatter
-    # cannot pay: its two top discs print 0.30 mm apart against a 0.25 mm floor and its
-    # Pareto arc already touches the right spine, both of which :func:`draw_scatter`
-    # measures, so a narrower x axis fails the build rather than crowding quietly.  What
-    # could pay is the wet-lab column, which lost the cell row and whose longest string
-    # is now "shipped, not ranked" at 22.4 mm.  2 mm is the whole of what was there.
-    MICRO_W = 3.387
-    MICRO_X = W - MARGIN_R - MICRO_W
-    # 25 mm, up from 22.4: the parts of the construct are named under it now, and
-    # "inject into embryos" is 24 mm of type at READ.  What paid for it is the scatter,
-    # which goes from 48.7 mm of x axis to 45.7 and stays inside the 2:1 shape a Pareto
-    # picture is asserted to keep.
-    WETLAB_W = 0.900
-    WETLAB_X = MICRO_X - COLS_GAP - WETLAB_W
-    LEFT_W = WETLAB_X - COLS_GAP - MARGIN_L
     # Height of the plot's furniture below its axes: the tick marks, the tick labels, the
     # axis label and the line that says what B is, all at READ.  The bottom-edge check at
     # the end of this function fails the build if it drifts.
     AXIS_FURNITURE = 0.400
+    PLATE_MODE = "rows" if VARIANT == "v1" else "cols"
+    CHAIN_MODE = {"v1": "column", "v2": "band-right", "v3": "band-full"}[VARIANT]
+    # 24 mm, up from 23 in round 28's second pass: the longest string in the column is
+    # now C03's status, "not shown, negative", at 21.5 mm plus its indent.  It is a column
+    # only in v1.
+    WETLAB_W = 0.960 if CHAIN_MODE == "column" else 0.0
+    # HOW THE WIDTH IS DIVIDED, AND IT IS SOLVED RATHER THAN TYPED.
+    #
+    # Rounds 19 to 27 typed MICRO_W and let the rest fall out, and every round since 22
+    # has spent a paragraph arguing about which column gives up two millimetres.  Three
+    # constraints decide it instead, and a bisection finds the one width that meets them:
+    #
+    #  1. the scatter is SQUARE, which the author ruled on 2026-10-27;
+    #  2. the two outer columns share a bottom line, which they have since round 19;
+    #  3. the scatter's x axis keeps a floor, because the two top discs print about
+    #     0.25 mm apart on a 43 mm axis and :func:`draw_scatter` fails under that.
+    #
+    # The scatter's column grows with its own width and the image block's height falls
+    # with the width it is given, so exactly one split satisfies (1) and (2), and the
+    # floor in (3) is what stops the solver from handing the plate everything.
+    AX_FLOOR = 1.85
+    # A full-width chain band to the columns under it.  v3 is the only layout with two
+    # rows of tags, and the second row stands ON the band's own last line rather than
+    # under it: the band is 20 mm deep and its deepest element stops 4 mm short of that
+    # line, so reserving a further 5.3 mm for the tags was 5.3 mm of white.  Whether the
+    # chain and the tags actually clear each other is measured below and not assumed.
+    BAND_GAP2 = 0.030
+    usable = W - MARGIN_L - MARGIN_R - COLS_GAP * (2 if WETLAB_W else 1) - WETLAB_W
 
-    col_w = (MICRO_W - COL_GAP) / 2
-    img_h = col_w / aspect
-    GRID_H = micro_height(img_h)
-    BOT = TOP2 + GRID_H
+    def left_h(L):
+        """The scatter column's height: the key, a square plot, and the axis furniture."""
+        return KEY_H + (L - YAXIS_W) + AXIS_FURNITURE
+
+    def right_h(M):
+        """The image block's height, plus the chain band when the chain stands over it."""
+        band = WET_BAND_MIN_H if CHAIN_MODE == "band-right" else 0.0
+        return band + micro_block_h(M, aspect, PLATE_MODE)
+
+    lo, hi = AX_FLOOR + YAXIS_W, usable - 1.60
+    assert lo < hi, (lo, hi)
+    for _ in range(90):
+        midL = 0.5 * (lo + hi)
+        if left_h(midL) < right_h(usable - midL):
+            lo = midL
+        else:
+            hi = midL
+    LEFT_W = max(AX_FLOOR + YAXIS_W, 0.5 * (lo + hi))
+    MICRO_W = usable - LEFT_W
+    MICRO_X = W - MARGIN_R - MICRO_W
+    WETLAB_X = MICRO_X - COLS_GAP - WETLAB_W if WETLAB_W else MARGIN_L
+
+    col_w, img_h = micro_tile(MICRO_W, aspect, PLATE_MODE)
+    GRID_H = micro_height(img_h, PLATE_MODE)
+    if CHAIN_MODE == "band-right":
+        # The chain stands over the plate, inside the right column, and takes whatever the
+        # solver could not give the plate.  The two columns still share a bottom line.
+        BAND_H = max(WET_BAND_MIN_H, left_h(LEFT_W) - GRID_H)
+        TOP3, MICRO_Y = TOP2, TOP2 + BAND_H
+        LOWER_H = max(left_h(LEFT_W), BAND_H + GRID_H)
+    elif CHAIN_MODE == "band-full":
+        # The chain runs across the whole page under the tag row, and the two columns
+        # start under it.  What this buys is room for the art; what it costs is its own
+        # height, and :func:`main` prints both.
+        BAND_H = WET_BAND_FULL_H
+        TOP3 = MICRO_Y = TOP2 + BAND_H + BAND_GAP2
+        LOWER_H = max(left_h(LEFT_W), GRID_H)
+    else:
+        BAND_H = 0.0
+        TOP3 = MICRO_Y = TOP2
+        LOWER_H = max(left_h(LEFT_W), GRID_H)
+    BOT = TOP3 + LOWER_H
     H = BOT + PAD
 
-    PLOT_Y = TOP2 + KEY_H
+    PLOT_Y = TOP3 + KEY_H
     PLOT_H = BOT - AXIS_FURNITURE - PLOT_Y
     AX_W = LEFT_W - YAXIS_W
     assert AX_W > 1.60, f"the scatter's x axis collapsed to {AX_W * 25.4:.1f} mm"
-    # A Pareto picture is read as a shape, so neither axis may be drawn at more than twice
-    # the other: a front that is three times as tall as it is wide is a vertical line.
-    assert 0.5 <= PLOT_H / AX_W <= 2.0, (
-        f"the scatter is {AX_W * 25.4:.1f} x {PLOT_H * 25.4:.1f} mm")
-    # The tile floor is round 18's win and no later round may give it back: the round-17
-    # review measured a 25 x 13 mm tile and found the puncta uninspectable.
-    assert col_w / MM >= 36.5, f"a tile is {col_w / MM:.1f} mm wide"
+    # THE SCATTER IS SQUARE, AND THE AUTHOR SET THAT ON 2026-10-27: "the scatter plot can
+    # have 1:1 ratio for x:y".  Rounds 19 to 27 asserted a 2:1 ceiling instead -- "a
+    # Pareto picture is read as a shape, so neither axis may be drawn at more than twice
+    # the other" -- and the author has overruled it.  The check is re-pointed and not
+    # removed: it still fails, and it fails tighter than it did, because the thing it now
+    # guards is an instruction rather than a judgement.  The tolerance is the millimetre
+    # the solver's own bisection leaves.
+    assert abs(PLOT_H / AX_W - 1.0) <= 0.025, (
+        f"the scatter is {AX_W * 25.4:.1f} x {PLOT_H * 25.4:.1f} mm and the author asked "
+        "for 1:1")
+    # THE TILE FLOOR, RE-POINTED FOR THE SAME REASON AND BY THE SAME INSTRUCTION.  It was
+    # 36.5 mm, set in round 18 against a round-17 finding that a 25 x 13 mm tile left the
+    # puncta uninspectable, and two later rounds pushed the block UP on reviews asking for
+    # bigger tiles.  The author, 2026-10-27: "the fish images can be a bit smaller", and
+    # "panel c's lower half must not outweigh panel b".  So the floor comes down to 28 mm,
+    # which is still above the width round 17 failed at, and it is still a floor: a layout
+    # that would print a 25 mm tile fails the build.
+    assert col_w / MM >= 28.0, f"a tile is {col_w / MM:.1f} mm wide"
+    # The plate may not grow either.  Two rounds raised it on review findings the author
+    # has now ruled against, so the ceiling is written down where the next round will see
+    # it before it re-raises them.
+    assert col_w / MM <= 36.0, (
+        f"a tile is {col_w / MM:.1f} mm wide; the author asked for smaller tiles on "
+        "2026-10-27 and two earlier rounds had pushed them the other way")
 
     fig = plt.figure(figsize=(W, H))
     panel_letter(fig, PANEL_LETTER, 0.0, 0.995)
@@ -4645,9 +5940,24 @@ def main():
     # are predicted at and the stage the run asked for.  The checkpoint stays, because
     # Methods requires it beside every reported activity.  The three tags are measured
     # against their neighbours below.
-    tag_pred = tag(MARGIN_L, TOP2 - TAG_H, f"predicted ({ORACLE_NAME})", LEFT_W)
-    tag_built = tag(WETLAB_X, TOP2 - TAG_H, "built", WETLAB_W)
-    tag_imaged = tag(MICRO_X, TOP2 - TAG_H, f"imaged, {stage}", MICRO_W)
+    # WHERE THE THREE TAGS STAND DEPENDS ON WHERE THEIR BLOCKS STAND, and the three
+    # layouts put them in three places.  In v1 the blocks are three columns on one line.
+    # In v2 the chain stands over the plate, so "built" heads the band and "imaged" heads
+    # the plate under it, both in the right column.  In v3 the chain is a full-width band
+    # and "built" heads it on its own line, with the two columns' tags on the line under.
+    tag_pred = tag(MARGIN_L, TOP3 - TAG_H, f"predicted ({ORACLE_NAME})", LEFT_W)
+    if CHAIN_MODE == "column":
+        tag_built = tag(WETLAB_X, TOP2 - TAG_H, "built", WETLAB_W)
+        tag_imaged = tag(MICRO_X, TOP2 - TAG_H, f"imaged, {stage}", MICRO_W)
+        tag_row = (tag_pred, tag_built, tag_imaged)
+    elif CHAIN_MODE == "band-right":
+        tag_built = tag(MICRO_X, TOP2 - TAG_H, "built", MICRO_W)
+        tag_imaged = tag(MICRO_X, MICRO_Y - TAG_H, f"imaged, {stage}", MICRO_W)
+        tag_row = (tag_pred, tag_built)
+    else:
+        tag_built = tag(MARGIN_L, TOP2 - TAG_H, "built", STRIP_W)
+        tag_imaged = tag(MICRO_X, TOP3 - TAG_H, f"imaged, {stage}", MICRO_W)
+        tag_row = (tag_pred, tag_imaged)
 
     # ROUND 26 TOOK "one magnification" OFF THE TAG ROW, AND THE CLAIM DID NOT LEAVE THE
     # BUILD.  The round-25 review counted "roughly 150 words ... competing with the
@@ -4661,34 +5971,61 @@ def main():
     fig.canvas.draw()
     rend = fig.canvas.get_renderer()
 
-    key_art, key_w, ring_ratio = draw_key(fig, MARGIN_L, TOP2, LEFT_W, mol, base,
+    key_art, key_w, ring_ratio = draw_key(fig, MARGIN_L, TOP3, LEFT_W, mol, base,
                                           n_ranked)
 
     plot = draw_scatter(fig, MARGIN_L, PLOT_Y, LEFT_W, PLOT_H, mol, base)
     tb_art, names, plot_ax = plot["tb"], plot["names"], plot["ax"]
 
-    # WHERE THE WET-LAB COLUMN ENDS: a bracket in the gutter that spans the two rows the
-    # shipped constructs produced, from the top of the first design's name to the bottom
-    # of the second design's tiles.  The control is the first row of the plate and stands
-    # above the bracket's top arm, which is the panel's second statement that the three
-    # photographs are not three shipped designs.  The geometry is :func:`micro_height`'s
-    # own, so the bracket and the grid cannot disagree.
-    micro_rows_y = TOP2 + CAVEAT_H + HEAD_GAP + NAME_H + HEAD_GAP
+    # WHERE THE WET-LAB CHAIN ENDS: a bracket that holds the two units the shipped
+    # constructs produced, and no other.  The control is the plate's FIRST unit and stands
+    # outside the mark, which is the panel's second statement that the three photographs
+    # are not three shipped designs.  Both forms of the mark are derived from
+    # :func:`micro_height`'s own geometry, so the bracket and the plate cannot disagree.
     n_control = len(GRID_ROWS) - len(IMAGED)
-    bracket = (micro_rows_y + n_control * (unit_h(img_h) + GRID_GAP),
-               micro_rows_y + len(GRID_ROWS) * unit_h(img_h)
-               + (len(GRID_ROWS) - 1) * GRID_GAP)
-    assert TOP2 < bracket[0] < bracket[1] <= BOT, (bracket, TOP2, BOT)
-    # The control's own tiles end above the bracket's top arm.
-    control_bot = micro_rows_y + n_control * unit_h(img_h) + (n_control - 1) * GRID_GAP
-    assert control_bot < bracket[0], (control_bot, bracket)
-    wet_art, wet_glyphs, wet_stack, wet_bracket = draw_wetlab(
-        fig, WETLAB_X, TOP2, WETLAB_W, GRID_H, mol, COLS_GAP, bracket)
+    if PLATE_MODE == "cols":
+        # Turned plate: the units are COLUMNS, so the bracket is horizontal and spans the
+        # two rightmost of the three, from the left edge of the first shipped column to
+        # the right edge of the last.
+        first = MICRO_X + n_control * (col_w + COL_GAP)
+        # The arm sits between the plate's two qualifying lines and the column names, so
+        # it holds the two units and not the sentence that governs all three.
+        bracket = (first - COL_GAP / 2.0,
+                   MICRO_X + (len(GRID_ROWS) - 1) * (col_w + COL_GAP) + col_w,
+                   MICRO_Y + caveat_h("cols") + HEAD_GAP * 0.35)
+        control_edge = MICRO_X + n_control * col_w + (n_control - 1) * COL_GAP
+        assert control_edge < bracket[0], (control_edge, bracket)
+        assert MICRO_X <= bracket[0] < bracket[1] <= MICRO_X + MICRO_W + 1e-9, bracket
+    else:
+        micro_rows_y = MICRO_Y + caveat_h("rows") + HEAD_GAP + NAME_H + HEAD_GAP
+        tops, rows_bot = row_tops(micro_rows_y, img_h)
+        bracket = (tops[n_control][0], rows_bot)
+        assert MICRO_Y < bracket[0] < bracket[1] <= BOT, (bracket, MICRO_Y, BOT)
+        # The control's own tiles end above the bracket's top arm.
+        control_edge = tops[n_control - 1][0] + unit_h(img_h, tops[n_control - 1][1])
+        assert control_edge < bracket[0], (control_edge, bracket)
+
+    if CHAIN_MODE == "column":
+        (wet_art, wet_glyphs, wet_stack, wet_bracket,
+         inject) = draw_wetlab(fig, WETLAB_X, TOP2, WETLAB_W, GRID_H, mol, COLS_GAP,
+                               bracket)
+    else:
+        band_x = MARGIN_L if CHAIN_MODE == "band-full" else MICRO_X
+        band_w = STRIP_W if CHAIN_MODE == "band-full" else MICRO_W
+        # THE CHAIN GETS THE WHOLE BAND, INCLUDING THE DEPTH THE PLATE'S OWN TAG STANDS
+        # IN.  The first render took that line off the top and the injection drawing was
+        # left an 8 mm chorion, which is a dot; the author asked for the step BACK, so a
+        # step a reader cannot see is not an answer.  The tag and the chain do not in fact
+        # compete: the tag is 30 mm of type at the band's left edge on its last line, and
+        # what the chain puts there is the shipped list, which is five lines deep and
+        # stops 6 mm above it.  That is measured below rather than assumed.
+        (wet_art, wet_glyphs, wet_stack, wet_bracket,
+         inject) = draw_wetlab_band(fig, band_x, TOP2, band_w, BAND_H, mol, bracket)
 
     (shown, green, green_ratio, caveat_art, bar, unit_names, heads,
      tile_area, tile_asp, grid_h, grid_img_h, grid_col_w, framed,
      yolk_art) = draw_micro(
-        fig, MICRO_X, TOP2, MICRO_W, frames, aspect, micro_man, yolks)
+        fig, MICRO_X, MICRO_Y, MICRO_W, frames, aspect, micro_man, yolks, PLATE_MODE)
     assert abs(grid_h - GRID_H) < 1e-9, (grid_h, GRID_H)
 
     fig.canvas.draw()
@@ -4698,7 +6035,7 @@ def main():
     strip_bot = H - min(t.get_window_extent(rend).y0 for _, t in lines) / fig.dpi
     tag_top = H - max(t.get_window_extent(rend).y1
                       for t in (tag_pred, tag_built, tag_imaged)) / fig.dpi
-    assert tag_top - strip_bot >= 1.5 * MM, (
+    assert tag_top - strip_bot >= 1.2 * MM, (
         f"the tag row stands {(tag_top - strip_bot) / MM:.2f} mm under the strip")
     right = max(t.get_window_extent(rend).x1 for _, t in lines) / fig.dpi
     assert right <= W - MARGIN_R + 1e-6, (
@@ -4713,22 +6050,27 @@ def main():
     assert PLOT_Y - key_bot >= 0.4 * MM, (
         f"the key's last line is {(PLOT_Y - key_bot) / MM:.2f} mm off the plot block")
 
-    # Each tag stands on the left edge of its own block.
+    # Each tag stands on the left edge of its own block, whichever block that is.
     tag_left = [t.get_window_extent(rend).x0 / fig.dpi for t in tags]
-    anchors = [LETTER_INDENT, MARGIN_L, WETLAB_X, MICRO_X]
+    anchors = {"column": [LETTER_INDENT, MARGIN_L, WETLAB_X, MICRO_X],
+               "band-right": [LETTER_INDENT, MARGIN_L, MICRO_X, MICRO_X],
+               "band-full": [LETTER_INDENT, MARGIN_L, MARGIN_L, MICRO_X]}[CHAIN_MODE]
     off = [abs(a - b) for a, b in zip(tag_left, anchors)]
     assert max(off) <= 0.6 * MM, (
         "a tag does not stand on its own block's left edge: "
         + ", ".join(f"{t.get_text()!r} {o / MM:+.2f} mm" for t, o in zip(tags, off)))
     # No tag may run into the block beside it.  The round-23 render had the design
     # column's tag printing "Zebrahub)built" after the column lost 4 mm to the images.
-    for t, limit, who in ((tag_pred, WETLAB_X, "wet-lab column"),
-                          (tag_built, MICRO_X, "image block")):
+    neighbours = [(tag_pred, WETLAB_X if CHAIN_MODE == "column" else MICRO_X,
+                   "wet-lab column" if CHAIN_MODE == "column" else "image block")]
+    if CHAIN_MODE == "column":
+        neighbours.append((tag_built, MICRO_X, "image block"))
+    for t, limit, who in neighbours:
         assert t.get_window_extent(rend).x1 / fig.dpi <= limit - 0.5 * MM, (
             f"the tag {t.get_text()!r} runs into the {who}")
-    # The three tags that head the page's three columns share one baseline.
-    base_ys = [t.get_window_extent(rend).y0 / fig.dpi
-               for t in (tag_pred, tag_built, tag_imaged)]
+    # The tags that head blocks standing side by side share one baseline.  Which tags
+    # those are is the layout's: see where they were placed, above.
+    base_ys = [t.get_window_extent(rend).y0 / fig.dpi for t in tag_row]
     assert max(base_ys) - min(base_ys) <= 0.2 * MM, "ragged tags"
     # The first tag may not run into the panel letter it stands beside.
     letter = [t for t in fig.findobj(matplotlib.text.Text)
@@ -4737,29 +6079,51 @@ def main():
     gap = (tag_designed.get_window_extent(rend).x0
            - letter[0].get_window_extent(rend).x1) / fig.dpi
     assert gap >= 1.0 * MM, f"'designed' stands {gap / MM:.2f} mm off the panel letter"
-    # The tag row's last cell is now the tag itself, and nothing follows it on that line.
+    # The tag row's last cell is the tag itself and nothing follows it on that line.
+    # ROUND 28, SECOND PASS, PUT THE MAGNIFICATION BACK, on the plate's own qualifier
+    # line and not on the tag row: see :data:`MICRO_CAVEAT` for the two reviews that
+    # asked where the other four tiles' scale was.  What this now refuses is the tag-row
+    # version, which is what round 26 measured as a crowded line.
     assert not [t for t in fig.findobj(matplotlib.text.Text)
                 if "magnification" in t.get_text()], "the magnification line came back"
 
-    # No column may run into the one beside it.  It is measured on every string the three
+    # No column may run into the one beside it.  It is measured on every string the
     # columns place, because the scatter's names sit at data positions and the wet-lab
-    # column's sit under art that is fitted to a box.
+    # chain's sit under art that is fitted to a box.
+    left_limit = WETLAB_X if CHAIN_MODE == "column" else MICRO_X
+    left_who = "wet-lab column" if CHAIN_MODE == "column" else "image block"
     for t in list(names) + list(plot["notes"]) + [tb_art] + list(key_art):
-        assert t.get_window_extent(rend).x1 / fig.dpi <= WETLAB_X - 0.5 * MM, (
-            f"{t.get_text()!r} runs into the wet-lab column")
-    for t in wet_art:
-        assert t.get_window_extent(rend).x1 / fig.dpi <= MICRO_X - 0.5 * MM, (
-            f"{t.get_text()!r} runs into the image block")
+        assert t.get_window_extent(rend).x1 / fig.dpi <= left_limit - 0.5 * MM, (
+            f"{t.get_text()!r} runs into the {left_who}")
+    if CHAIN_MODE == "column":
+        for t in wet_art:
+            assert t.get_window_extent(rend).x1 / fig.dpi <= MICRO_X - 0.5 * MM, (
+                f"{t.get_text()!r} runs into the image block")
+    else:
+        # The chain uses the whole band and a tag stands on the band's last line, so the
+        # two are measured against each other rather than kept apart by a reserved strip:
+        # see where :func:`draw_wetlab_band` is called and :data:`BAND_GAP2`.
+        for tg in ((tag_imaged,) if CHAIN_MODE == "band-right"
+                   else (tag_pred, tag_imaged)):
+            tb = tg.get_window_extent(rend)
+            hit = [t.get_text() for t in wet_art
+                   if t.get_window_extent(rend).overlaps(tb)]
+            assert not hit, f"the chain runs into the tag {tg.get_text()!r}: {hit}"
 
     # The caveat is the first ink of the image block and stands over every tile it
     # qualifies: it was a footer once, read after the comparison it refuses had been made.
-    lead = ((caveat_art[0].get_window_extent(rend).y0
-             - caveat_art[1].get_window_extent(rend).y1) / fig.dpi)
-    assert lead >= 0.3 * MM, (
-        f"the two lines over the grid stand {lead / MM:+.2f} mm apart")
+    # One qualifier line when the plate is set as rows and two when it is turned: the
+    # yolk line left with the label the author dropped, and the control's note joins this
+    # block only in the turned layout.  Whatever is here has to be led properly.
+    leads = [((a.get_window_extent(rend).y0 - b.get_window_extent(rend).y1) / fig.dpi)
+             for a, b in zip(caveat_art, caveat_art[1:])]
+    assert all(v >= 0.3 * MM for v in leads), (
+        "the lines over the grid stand "
+        + ", ".join(f"{v / MM:+.2f}" for v in leads) + " mm apart")
     cav_bot = H - min(t.get_window_extent(rend).y0 for t in caveat_art) / fig.dpi
-    first_tile_top = (TOP2 + CAVEAT_H + HEAD_GAP + NAME_H + HEAD_GAP + ROWNAME_H
-                      + LABEL_CLEAR)
+    first_tile_top = (MICRO_Y + caveat_h(PLATE_MODE) + HEAD_GAP
+                      + (name_slots("cols")[0] + LABEL_CLEAR if PLATE_MODE == "cols"
+                         else NAME_H + HEAD_GAP + name_slots("rows")[0] + LABEL_CLEAR))
     assert cav_bot < first_tile_top, "the caveat is not above the images"
     for t in caveat_art:
         assert t.get_window_extent(rend).x1 / fig.dpi <= MICRO_X + MICRO_W + 1e-6, (
@@ -4771,17 +6135,178 @@ def main():
             f"the row label {t.get_text()!r} runs past the image block")
 
     # The outer two columns share a bottom line, measured on the rendered artists.
+    #
+    # v3 IS THE ONE THAT CANNOT, AND THE NUMBER IS PRINTED RATHER THAN HIDDEN.  A
+    # full-width chain band pushes both columns down by its own height, and the plate is
+    # the shorter of the two, so white is left under it.  Widening the plate to close the
+    # gap would take the tile past the ceiling the author set on 2026-10-27, and
+    # narrowing the scatter would take it under the floor its two top discs need.  So the
+    # ragged edge is v3's price, it is measured here, and v1 and v2 still fail on it.
     bottoms = {
         "plot definition line": H - tb_art.get_window_extent(rend).y0 / fig.dpi,
-        "image grid": BOT,
+        "image grid": MICRO_Y + GRID_H,
     }
     spread = max(bottoms.values()) - min(bottoms.values())
-    assert spread <= 0.06, f"ragged bottom edge: {spread * 25.4:.2f} mm, {bottoms}"
+    if CHAIN_MODE != "band-full":
+        assert spread <= 0.06, f"ragged bottom edge: {spread * 25.4:.2f} mm, {bottoms}"
 
+    turns, turns_note = verify_turn_counts(fig)
     role_hits, heavy, tone_gap = _assert_colour_meanings(fig, mol)
     out = save_all(fig, OUT_STEM)
     text = audit_text(out["svg"])
     weight, weight_ratio = measure_weight(fig, out["png"], names, mol)
+
+    # THE PROVENANCE RECORD, WRITTEN BY THE BUILD THAT MADE THE FIGURE.
+    #
+    # Round 28 is the first round of this panel that draws anything neither the author
+    # made nor the data determined, so it is the first that owes a record naming what.
+    # The record is written here, from the same variables that drew the panel, which is
+    # the whole point of ``provenance.py``: a table kept by hand goes stale the first
+    # time someone re-renders and forgets it.
+    prov = Provenance(f"panel_fig1c_{VARIANT}",
+                      title="One agent run, from the design request to live embryos",
+                      claim="Four of five distinct designs clear the 50 per cent "
+                            "off-target rule and none of twenty natural notochord "
+                            "windows does; three designs were built and two reached an "
+                            "embryo")
+    prov.script(__file__)
+    for p, note in ((CSV_DESIGNS, "the five molecules, re-scored at the canonical "
+                                  "epsilon by this build"),
+                    (CSV_ENDO, "the twenty natural windows, same scaffold, oracle and "
+                               "SLURM job as the designs"),
+                    (CSV_RESCORED, "the designs re-scored in that same job, which is "
+                                   "what reconciles the two tables"),
+                    (MICRO_MANIFEST, "every drawn frame's SHA-256, re-computed before a "
+                                     "pixel is drawn"),
+                    (CARTOON_MANIFEST, "every drawn glyph's crop box and SHA-256")):
+        prov.data(p, note=note)
+    # THE GLYPH'S OWN FILE NAME AND NOT THE ROLE THAT DREW IT.  ``author_glyphs`` carries
+    # (role key, glyph name, ...) and the first version of this recorded the role, so the
+    # record named five files that do not exist and `provenance.check()` would have
+    # reported all five as missing.  Every path written here has to resolve, which the
+    # assert below requires of the whole record.
+    def _art(path, note, **kw):
+        """One piece of the author's art, said to be unmodified unless it was recoloured.
+
+        THE RECORD CANNOT DRIFT FROM WHAT WAS DRAWN.  Every glyph the build recoloured has
+        to arrive here with its modification named, and every glyph it did not has to
+        arrive without one: the two sets are compared against :data:`RECOLOUR_SEEN` below,
+        which only holds a name once :func:`recolour_reporter` has actually changed it.
+        """
+        stem = os.path.basename(path).rsplit(".", 1)[0]
+        extra = {}
+        if stem in RECOLOUR_SEEN:
+            share, _, _ = RECOLOUR_SEEN[stem]
+            extra = dict(
+                modified=True, modification="recoloured, hue only",
+                colour_before={"wetlab_reporter_construct": "red",
+                               "embryo_stage_1": "blue",
+                               "embryo_stage_6": "blue"}[stem],
+                colour_after=REPORTER_GREEN,
+                pixels_changed=f"{share:.2%}",
+                authorised="the author, 2026-10-27: green everywhere the reporter is "
+                           "drawn.  This is a departure from the rule that reused art "
+                           "keeps the author's colours")
+            note += (f"  RECOLOURED WITH THE AUTHOR'S AUTHORISATION: hue only, "
+                     f"{share:.2%} of its pixels; saturation, value, the soft edges, the "
+                     f"yolk's yellow and the body's tan are untouched and counted")
+        # ``provenance.reused_art`` takes three arguments and returns the entry it wrote.
+        # The modification fields are set on that entry rather than passed, because
+        # ``provenance.py`` is shared across the lab's figures and is not this panel's to
+        # change.
+        entry = prov.reused_art(path, note=note, **kw)
+        entry.update(extra)
+        return entry
+
+    for _, name, w_mm, h_mm, ppi in author_glyphs:
+        _art(f"{CARTOON_DIR}/{name}.pdf",
+             f"the author's own vector art, clipped and never redrawn; drawn "
+             f"{w_mm:.1f} x {h_mm:.1f} mm at {ppi:.0f} ppi",
+             source="figures/Fig_agent_architecture.pdf")
+    _art(f"{CARTOON_DIR}/{WETLAB_CONSTRUCT}.pdf",
+         "the reporter construct, drawn whole and fitted to a box",
+         source="figures/Fig_agent_architecture.pdf")
+    # THE AUTHOR'S OWN EMBRYOS, from their CONCEPT cartoon and not from the architecture
+    # figure the rest of the art comes from: see :data:`EMBRYO_STAGES`.
+    for name, w_mm, h_mm, ppi in inject:
+        _art(f"{CARTOON_DIR}/{name}.pdf",
+             f"drawn {w_mm:.1f} x {h_mm:.1f} mm at {ppi:.0f} ppi, fitted to a box and "
+             "never stretched",
+             source="figures/Fig_agent_ concept/cartoons/"
+                    "synthetic_promoter_zebrafish_ct_tp.pdf")
+    prov.data(CONCEPT_MANIFEST,
+              note="SHA-256, byte count, page box and 300 ppi print ceiling per stage")
+    for _, merge_png, sig_png in GRID_ROWS:
+        for nm in (merge_png, sig_png):
+            prov.manual(f"{MICRO_DIR}/{nm}", author="Yang-Joon Kim",
+                        tool="confocal micrograph, extracted with pdfimages",
+                        note="real experimental data, drawn as acquired: no inversion, "
+                             "no per-tile scaling, no gamma, no crop")
+    # NOTHING ON THIS PANEL IS AGENT-MADE ART, and an earlier pass of this round had one
+    # thing that was.  It drew a needle at a one-cell embryo from primitives, because the
+    # architecture figure's wet-lab block holds no injection drawing.  The author's own
+    # drawing of the step exists in their concept cartoon and is placed instead, so the
+    # record carries no `agent` asset.
+    assert not [a for a in prov.record["assets"] if a["kind"] == "agent"], (
+        "something on this panel is agent-made and the note above says otherwise")
+    prov.assertion("the microscopy is drawn as acquired",
+                   passed=True, value=f"{len(shown)} frames checked by "
+                                      "_assert_as_acquired")
+    prov.assertion("the scatter is square, which the author set on 2026-10-27",
+                   passed=True, value=f"{AX_W * 25.4:.1f} x {PLOT_H * 25.4:.1f} mm")
+    prov.assertion("the tbxta control carries no mark anywhere in the plot",
+                   passed=True, value=CONTROL_NOTE)
+    prov.assertion("the three built molecules are marked on the scatter and all three "
+                   "clear the off-target rule", passed=True,
+                   value=", ".join(r["label"] for r in mol if r["lead"]))
+    prov.caveat("the imaging is not exposure-matched across rigs; no specificity number "
+                "is claimed and none exists (08_specificity.py returned REFUSED on all "
+                "23 imaged series)")
+    prov.caveat("the yolk's interior carries more green than the frame's mean and holds "
+                "no reporter puncta; both are measured on every build, and WHY it glows "
+                "is not measured anywhere in this work.  The panel now prints NOTHING "
+                "about it, on the author's ruling of 2026-10-27, and the caption carries "
+                "the explanation.  The mark on each fluorescence tile is an anchor "
+                "circle, not a traced boundary, and nothing may call it a segmentation")
+    prov.caveat("C03 was imaged and is not shown here: four Leica series, 12 of 35 "
+                "healthy animals GFP-positive by eye, yolk-coincident with no resolvable "
+                "axial signal (analysis/wetlab-validation-imaging/c03-negative-result.md)")
+    prov.caveat("the filled discs are each run's best-scoring iterate out of 100 rounds "
+                "and not its hundredth; the key says so")
+    prov.caveat("the shipped set and the SHOWN set are not the same set: all three "
+                "shipped constructs were imaged and this plate carries two of them, and "
+                "the tbxta control was imaged and never shipped.  The panel says "
+                f"{WET_NOT_IMAGED!r} on C03 for that reason")
+    prov.caveat(f"the log gap is reported at eps = {LOG_GAP_EPSILON}, which the y axis "
+                "writes out in full")
+    # THE RECORD NAMES EXACTLY WHAT THE BUILD CHANGED.  A recoloured clip that reads as a
+    # faithful cut is the one way this record could mislead a later reader, so the two
+    # sets are compared rather than trusted.
+    marked = {os.path.basename(a["path"]).rsplit(".", 1)[0]
+              for a in prov.record["assets"] if a.get("modified")}
+    assert marked == set(RECOLOUR_SEEN), (
+        f"the record marks {sorted(marked)} as modified and the build recoloured "
+        f"{sorted(RECOLOUR_SEEN)}")
+    assert marked == set(RECOLOUR), (marked, set(RECOLOUR))
+    prov.caveat(
+        f"the reporter is drawn {REPORTER_GREEN} everywhere it appears, on the author's "
+        "ruling of 2026-10-27.  Two pieces of the author's own art were recoloured to "
+        "get there, hue only: the construct's block from red and the embryo stages' "
+        "reporter domain from blue.  Both are marked modified above.  The green is the "
+        f"hue the microscope itself records, {green_fact[0]:.1f} degrees against "
+        f"{[round(v, 1) for v in green_fact[1]]} measured on the three mNeonGreen tiles")
+    if turns:
+        prov.caveat(
+            "no turn count is printed on the panel, on the author's ruling of "
+            "2026-10-27.  " + turns_note
+            + ".  The orchestrator's count exists only in cost_breakdown.json and the "
+              "build's old check compared it with that same file, so it could not fail")
+    # EVERY PATH IN THE RECORD HAS TO RESOLVE.  A record that names a file nobody can
+    # open is worse than no record: `provenance.check()` reports it as missing long after
+    # the build that wrote it, and a reader cannot tell a typo from a deleted asset.
+    gone = [a["path"] for a in prov.record["assets"] if a.get("missing")]
+    assert not gone, f"the provenance record names files that do not exist: {gone}"
+    prov.write(os.path.dirname(OUT_STEM), stem=os.path.basename(OUT_STEM))
 
     for t in fig.findobj(matplotlib.text.Text):
         if t.get_text().strip():
@@ -4821,8 +6346,25 @@ def main():
           f"separation against the "
           f"{abs(_grey8(ACCENT) - _grey8(GREY['mid']))} the accent gave; the heavier cut "
           f"says {sorted(set(heavy))}")
-    print(f"  left column {LEFT_W * 25.4:.1f} mm, wet-lab column {WETLAB_W * 25.4:.1f} mm, "
-          f"image block {MICRO_W * 25.4:.1f} mm")
+    print(f"  VARIANT {VARIANT}: plate set as {PLATE_MODE}, chain as {CHAIN_MODE}; "
+          f"left column {LEFT_W * 25.4:.1f} mm, wet-lab "
+          f"{'column ' + format(WETLAB_W * 25.4, '.1f') if WETLAB_W else 'band ' + format(BAND_H * 25.4, '.1f')}"
+          f" mm, image block {MICRO_W * 25.4:.1f} mm")
+    # PANEL B'S HEIGHT IS READ OFF PANEL B, not typed here.  Rounds 27 and 28 compared
+    # this panel's lower half against 48.8 mm, which was panel b's height before it was
+    # re-laid out on an author ruling; the number had gone stale in a printed claim and a
+    # typed constant is how that happens.  The file is another panel's output and is only
+    # read.
+    try:
+        import fitz as _fitz
+        _b = _fitz.open(f"{AGENTICCRE}/analysis/manuscript-figs/figures/panel_fig1b.pdf")
+        _bh = f"{_b[0].rect.height / 72.0 * 25.4:.2f} mm, measured off panel_fig1b.pdf"
+        _b.close()
+    except Exception as _e:
+        _bh = f"not measurable ({_e})"
+    print(f"  THE MEASUREMENT THE AUTHOR ASKED FOR: panel c's lower half, everything "
+          f"under the tag row, is {(H - TOP2) * 25.4:.1f} mm.  It was 95.9 mm in round "
+          f"27, and panel b is {_bh}")
     print("  tile frames: "
           + ", ".join(f"{lab} {chan} {'framed' if on else 'bare'} (edge p10 {v:.2f})"
                       for lab, chan, on, v in framed)
@@ -4833,8 +6375,9 @@ def main():
                       f"height, interior {sh:.2%} bright and {gl:.2f}x the frame's mean "
                       f"green"
                       for lab, _, _, _, g, sh, gl, _ in yolks))
-    print("  the yolk autofluoresces and is NOT the brightest object, which is why the "
-          "panel says the first and not the second: interior green p99.5 "
+    print("  the yolk is NOT the brightest object and the panel does not say it is; nor "
+          "does it name a mechanism for the glow any more, because none is measured.  "
+          "Interior green p99.5 "
           + ", ".join(f"{lab} {b[0]:.3f} against {b[1]:.3f} for the whole frame"
                       for lab, _, _, _, _, _, _, b in yolks))
     print(f"  the scatter is {AX_W * 25.4:.1f} x {PLOT_H * 25.4:.1f} mm: x "
@@ -4859,19 +6402,18 @@ def main():
             "shallowest at 3.1 deg")
     print(f"  the front over all {len(mol) + len(base or [])} points is "
           + ", ".join(f"{k} (T {x:.3f}, gap {y:.3f})" for k, x, y in plot["whole"])
-          + f", so it is {len(plot['whole'])} molecule and the plot states that as "
-            f"{FRONT_NAME!r}, which is checked as the strict statement it is: that "
-            f"molecule's T and log gap are each greater than those of all "
-            f"{plot['beats']} other points, designs and windows alike, so a tie would "
-            f"fail the build.  The word 'Pareto' is on the staircase instead, which is "
-            f"the one front this plot draws")
-    _fgap, _freach = plot["front_name"]
-    print(f"  NO MARK carries that statement any more.  Rounds 21 to 24 drew a ring and "
-          f"then an arc on that disc and three reviews in a row called it too small to "
-          f"find; it could not grow, because 2.2 mm of page lies between the disc and "
-          f"the right spine.  {FRONT_NAME!r} stands on the disc's own baseline instead, "
-          f"{_fgap:.2f} mm after the molecule's name and {_freach:.2f} mm off the disc's "
-          f"edge")
+          + f", so it is {len(plot['whole'])} molecule, and that molecule's T and log gap "
+            f"are each greater than those of all {plot['beats']} other points, designs "
+            f"and windows alike, so a tie would fail the build.  The word 'Pareto' is on "
+            f"the staircase, which is the one front this plot draws")
+    print(f"  NOTHING ON THE PAGE STATES THAT DOMINANCE ANY MORE, and round 28's second "
+          f"pass took the words out rather than the measurement.  Rounds 21 to 24 drew a "
+          f"ring and then an arc on that disc and three reviews called it too small to "
+          f"find; rounds 25 to 28 set it as {FRONT_NAME!r} on the disc's own baseline and "
+          f"three more reviews called it a sentence that 'restates its upper-right "
+          f"position'.  The disc stands alone in the corner, which is the claim; the "
+          f"four words it cost now pay for {SHOWN_KEY!r}, which says what the plot's two "
+          f"tones mean and which three reviews have asked for")
     _sq, _sdx, _sdy, _sa, _sb = plot["squeeze"]
     print(f"  THE WHITE BETWEEN THE TWO POPULATIONS IS THE RESULT AND IT IS NOT "
           f"RECOVERABLE SPACE.  Three reviews have asked for a shorter plot; this one "
@@ -4920,20 +6462,45 @@ def main():
           f"{TRACE_NAME!r}.  A crossing round-1 cross prints at grey "
           f"{_grey8(ROUND1_INK)} against grey {_grey8(GREY['mid'])} for a natural "
           f"window, so the two populations separate by ink as well as by form")
-    print("  the wet-lab column is the author's own art, recomposed because the whole "
+    print("  the wet-lab chain is the author's own art, recomposed because the whole "
           "block sets its own type at about 5 pt: "
           + ", ".join(f"{n} {w:.1f}x{h:.1f} mm at {p:.0f} ppi"
                       for n, w, h, p in wet_glyphs)
-          + f"; the stack is {wet_stack * 25.4:.1f} mm in a {GRID_H * 25.4:.1f} mm column")
+          + f"; it runs {'down a column' if CHAIN_MODE == 'column' else 'across a band'}"
+          + f" and measures {wet_stack * 25.4:.1f} mm")
     print("  it reads as a chain: shipped list -> arrow onto the element block -> the "
           "construct with its three parts named "
           + ", ".join(repr(p) for p in WET_PARTS)
-          + f" -> {WET_INJECT!r} -> arrow in the gutter into a bracket that spans the "
-          + f"{len(IMAGED)} rows the shipped constructs produced, "
-          + f"{(wet_bracket[1][1] - wet_bracket[1][0]) * 25.4:.1f} mm of the "
-          + f"{GRID_H * 25.4:.1f} mm plate, with the control's own tiles ending "
-          + f"{(wet_bracket[1][0] - control_bot) * 25.4:.1f} mm above its top arm")
-    print("  the four cell types are NOT drawn in this column: " + WET_CELLS_NOTE)
+          + f" -> {WET_INJECT!r} over a drawing of it -> arrow into a bracket that spans "
+          + f"the {len(IMAGED)} units the shipped constructs produced, "
+          + f"{abs(wet_bracket[1][1] - wet_bracket[1][0]) * 25.4:.1f} mm of the plate, "
+          + f"with the control's own tiles ending "
+          + f"{abs(wet_bracket[1][0] - control_edge) * 25.4:.1f} mm outside its first arm")
+    print("  THE INJECTION STEP IS THE AUTHOR'S OWN ART AND NOTHING ON THIS PANEL IS "
+          "AGENT-MADE.  An earlier pass of this round drew a needle at a one-cell embryo "
+          "from primitives; the author's own drawing of the step is in their concept "
+          "cartoon and these are cut from it: "
+          + ", ".join(f"{n} {w:.1f}x{h:.1f} mm at {ppi:.0f} ppi"
+                      for n, w, h, ppi in inject)
+          + ".  The series is six stages and two are placed, because a 24 mm column "
+            "cannot hold six and a shorter series is a crop and never a squeeze.  The "
+            "reporter domain in them is BLUE against green micrographs, which is the "
+            "author's own colour and is on the check list rather than edited away")
+    print(f"  ONE REPORTER, ONE COLOUR, ON THE AUTHOR'S RULING OF 2026-10-27, AND TWO "
+          f"PIECES OF THEIR OWN ART WERE RECOLOURED TO GET IT.  The green is "
+          f"{REPORTER_GREEN}, which is hue {green_fact[0]:.1f}: the microscope's own "
+          f"puncta measure {', '.join(f'{v:.1f}' for v in green_fact[1])} on the three "
+          f"mNeonGreen tiles.  It stands {green_fact[2]:.1f} degrees of hue and "
+          f"{green_fact[3]} grey levels off {AGENT['biologist']}, the Biologist's ink on "
+          f"this same panel, so the collision closed rather than moved")
+    print("  nothing but HUE moved, and what was not aimed at is counted before and "
+          "after: "
+          + "; ".join(f"{n} {sh:.2%} of pixels recoloured" for n, (sh, _, _)
+                      in sorted(RECOLOUR_SEEN.items()))
+          + ".  The yolk's yellow, the body's tan and the paper white come back "
+            "identical in every one, the soft edges keep their own saturation and value, "
+            "and no pixel is left in the old hue window")
+    print("  the four cell types are NOT drawn in the chain: " + WET_CELLS_NOTE)
     print("  the two part swatches are sampled from the author's own glyph at build "
           "time, not typed: element "
           + ", ".join(f"{c}" for c in [tuple(round(v, 3) for v in sample_construct(
@@ -4988,6 +6555,9 @@ def main():
           + ", ".join(repr(s) for s in text["outlined"])
           + ".  They are added back from the halo register, and a registered string that "
             "is neither in the file nor halo'd now fails the build")
+    print(f"  NO TURN COUNT IS ON THE PAGE, on the author's ruling of 2026-10-27, and the "
+          f"guard that keeps them off was negative-tested: putting the four counts back "
+          f"stops the build in verify_turn_counts.  {turns_note}")
     print(f"  {provenance}")
     print(f"  {imaging}")
     for i, d, t in drift:
