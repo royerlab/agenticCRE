@@ -249,8 +249,29 @@ STILL OPEN AFTER ROUND 23, AND WHY EACH IS LEFT. Do not re-raise 1 and 2.
    fair reading, because white is also the middle of a diverging ramp -- "no change".
    The drawing cannot separate the two on its own at 1 mm a column.
 
-   THE CAPTION MUST THEREFORE CARRY ONE CLAUSE, something like: "the unfilled cell in
-   each column is the base already present, which cannot be substituted for itself."
+   CORRECTED 2026-10-30 BY THE CAPTION AUTHOR, who read the code instead of this brief.
+   The cell is NOT blank. ``glyph_ism`` draws a short grey rule in it, in every column,
+   at ``ISM_REF_W`` of a cell's width. A caption that calls it "the unfilled cell" sends
+   a reader looking for something that is not there. The clause they wrote, which is the
+   one to keep:
+
+       "Dash, the base the design already carries at that position: a base cannot be
+        substituted for itself, so three substitutions are scored in each column and one
+        cell is left unscored."
+
    The author's own clip in panel c fills every cell and marks no reference base, so
    panel b is making a distinction panel c does not. That is deliberate: panel b teaches
    the matrix and panel c shows one in a run strip.
+
+4. THE BLACK-OUTLINED CELL ALSO NEEDS NAMING, and this brief missed it until the caption
+   author raised it. ``glyph_ism`` rings the highest-scoring substitution in
+   ``STRUCT["text"]`` and ties it to its position in the bar above with a dotted hairline.
+   Nothing on the page names either mark. An unnamed heavy black box on a schematic
+   matrix is the next reviewer's finding. Their clause:
+
+       "Black outline, the highest-scoring substitution, joined by the dotted line to its
+        position in the sequence above."
+
+   THE GENERAL LESSON, which is the third time this brief has been the error source: a
+   caption written from a summary of the panel inherits whatever the summary left out.
+   Write it from the render and the code.
