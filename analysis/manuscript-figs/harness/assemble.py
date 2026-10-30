@@ -61,7 +61,13 @@ PAGE_W_MM = 170.0
 PAGE_W = PAGE_W_MM * MM               # 481.889764 pt
 WIDTH_TOL = 1.0                       # pt; a panel further off than this is an error
 
-FIGDIR = "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/figures"
+#: The harness resolves its own location, so a build run from a git worktree reads
+#: that worktree's assets and writes that worktree's figures. Before 2026-10-30 these
+#: were absolute paths into the main checkout, so every worktree build silently wrote
+#: into it and `assemble.py` could compose a panel another branch had just rebuilt.
+_HERE = os.path.dirname(os.path.abspath(__file__))      # .../manuscript-figs/harness
+_MFIGS = os.path.dirname(_HERE)                         # .../manuscript-figs
+FIGDIR = os.path.join(_MFIGS, "figures")
 
 # name -> (list of panel stems, output stem).  An empty panel list means "copy through".
 FIGURES = {

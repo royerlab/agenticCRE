@@ -254,7 +254,15 @@ two bound it. Every other horizontal is derived from the measured type, and ever
 is a multiple of the white between two marks, so the panel height is a sum of its rows and
 nothing is measured off a render.
 """
-import sys; sys.path.insert(0, "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/harness")
+import os
+#: The harness resolves its own location, so a build run from a git worktree reads
+#: that worktree's assets and writes that worktree's figures. Before 2026-10-30 these
+#: were absolute paths into the main checkout, so every worktree build silently wrote
+#: into it and `assemble.py` could compose a panel another branch had just rebuilt.
+_HERE = os.path.dirname(os.path.abspath(__file__))      # .../manuscript-figs/harness
+_MFIGS = os.path.dirname(_HERE)                         # .../manuscript-figs
+import sys
+sys.path.insert(0, _HERE)
 
 import collections
 import itertools
@@ -273,7 +281,7 @@ from fig2data import (load_runs, tier_by_outcome, TIER_NAME, VERDICT_ORDER,
 
 apply()
 
-OUT = "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/figures/panel_fig2a"
+OUT = os.path.join(_MFIGS, "figures/panel_fig2a")
 
 # --------------------------------------------------------------------------------------
 # Geometry, in inches.  Horizontals run from the left margin; verticals from the top.
