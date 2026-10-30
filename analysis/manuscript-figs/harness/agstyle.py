@@ -212,6 +212,24 @@ TRACK = {
 #: off-targets stay flat, so the pair is a figure-and-ground and not two equal series.
 OPTIM = {"target": WONG["blue"], "offtarget": GREY["mid"]}
 
+#: THE AUTHOR'S OWN DIVERGING RAMP FOR A SUBSTITUTION MATRIX, and the one entry here that
+#: was measured rather than chosen.
+#:
+#: Figure 1 shows an in silico mutagenesis matrix twice: panel c places the author's clip
+#: ``ism_heatmap_with_key.pdf`` whole, and panel b draws its own so it can box the accepted
+#: edit and set its own width. Until round 23 the drawn one ran the AI/ML column's blue up
+#: and the panel's grey down, so one figure showed a reader two colour keys for one object
+#: and the author read the two panels side by side and asked for the clip's.
+#:
+#: Both ends are read off the author's clip at 600 dpi: the most red-dominant and the most
+#: blue-dominant pixel inside their matrix field, which are the two ends of the ramp they
+#: drew. Their own key under it reads "lower" to "higher", so ``up`` is the salmon.
+#:
+#: It is a diverging map about ZERO and not a sequential one: a substitution that lowers
+#: the objective and one that raises it are opposite, not less and more of one thing, and
+#: white is the substitution that changes nothing.
+ISM_RAMP = {"up": "#E37262", "down": "#8585BB", "zero": "#FFFFFF"}
+
 #: The darkened cut of each agent colour, for a STROKE or for TYPE. :data:`AGENT` stays the
 #: fill, and the hue is unchanged, so a reader still carries one colour per sub-agent across
 #: the figure.
