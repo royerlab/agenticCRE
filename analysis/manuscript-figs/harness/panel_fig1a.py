@@ -481,7 +481,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.patches import Circle, FancyArrowPatch, FancyBboxPatch, Polygon, Rectangle
 
-from agstyle import (AGENT, EMPH_CHAIN, NAME, STRUCT, TINY, apply, ax_at,
+from agstyle import (AGENT, EMPH_CHAIN, FIG1_LABEL, NAME, STRUCT, TINY, apply, ax_at,
                      panel_letter, save_all, tint, width_in)
 
 apply()
@@ -1109,10 +1109,14 @@ FILL_RANK_MAX = 3
 #: them and do not survive the simulation.
 DEUT_MIN = 25.0
 
-#: One line per chip, so the four labels in the row share one baseline. The canonical
-#: "AI/ML Research Scientist" wraps at this box width and breaks that baseline; the row
-#: drops its middle word and the caption carries the full name.
-LABEL = dict(NAME, aiml=NAME["aiml"].replace(" Research", ""))
+#: One line per chip, so the four labels in the row share one baseline.
+#:
+#: ROUND 23 READS THE SHARED DICT INSTEAD OF EDITING A STRING. This line used to be
+#: ``dict(NAME, aiml=NAME["aiml"].replace(" Research", ""))``, which shortened the name
+#: locally -- the one thing ``agstyle.FIG1_LABEL``'s own comment says no panel may do.
+#: It also carried a premise that has expired: "the caption carries the full name" was
+#: true until ``manuscript#12`` merged, and the caption now says "AI/ML Scientist" too.
+LABEL = FIG1_LABEL
 
 # ------------------------------------------------- the harness band
 #: Where the band's name starts. Round 11 put it at the container's padding, which is also

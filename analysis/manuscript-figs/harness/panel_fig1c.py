@@ -410,8 +410,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from agstyle import (ACCENT, AGENT, AGENT_INK, BODY, EMPH_CHAIN, FONT_CHAIN, GREY, MM,
-                     NAME, SMALL, STRUCT, TINY, apply, ax_at, panel_letter, save_all,
-                     tidy, width_in)
+                     FIG1_LABEL, NAME, SMALL, STRUCT, TINY, apply, ax_at, panel_letter,
+                     save_all, tidy, width_in)
 from provenance import Provenance
 
 #: The size of every string a reader has to read in this panel, in points.
@@ -529,11 +529,13 @@ ISM_DIR = f"{SESSION}/ism_csv"
 ISM_INPUT = f"{ISM_DIR}/agenticcre_decima_optimize_2w88nk1g/input.json"
 
 # --------------------------------------------------------------------------- facts
-#: One role name for the whole figure.  ``panel_fig1a.py`` and ``panel_fig1b.py`` build
-#: this same dict from this same ``NAME``; the canonical "AI/ML Research Scientist" is one
-#: cut too long for a 34 mm strip, and dropping " Research" is the agreed short form there
-#: and here.
-LABEL = dict(NAME, aiml=NAME["aiml"].replace(" Research", ""))
+#: One role name for the whole figure, and since round 23 ONE PLACE holds it.
+#:
+#: This line used to be ``dict(NAME, aiml=NAME["aiml"].replace(" Research", ""))`` and
+#: panel a carried the same surgery, so three panels agreed on a spelling by each editing
+#: the same string the same way. ``agstyle.FIG1_LABEL`` is the dict that exists for this,
+#: and its own comment already said no panel may shorten a name locally.
+LABEL = FIG1_LABEL
 
 #: Decima tracks behind T and B on the x axis, from ``ml_prediction_report.json`` meta.
 #: The AI/ML row of the run strip prints them, in the axis label's own notation, and

@@ -258,12 +258,22 @@ AGENT_INK = {
 # Names.  The manuscript, Figure 1 and Figure 2 all read these.
 # ---------------------------------------------------------------------------
 
-#: Canonical display names. "AI/ML Research Scientist" is the agreed term; "ML coordinator"
-#: is wrong and must never appear.
+#: Canonical display names, and these are the strings the MANUSCRIPT uses. "ML
+#: coordinator" is wrong and must never appear.
+#:
+#: ``aiml`` changed on 2026-10-30 and the string it held is the reason this comment is
+#: long. Until then it was "AI/ML Research Scientist", on the understanding that the long
+#: form was the agreed term and the panels abbreviated it. The author ruled otherwise on
+#: 2026-10-27, and ``manuscript#12`` merged on 30 Oct: there is now NO occurrence of
+#: "AI/ML Research Scientist" anywhere in ``sections/``. This dict was mirroring a string
+#: the manuscript no longer contains, and three separate places were stripping it back
+#: out -- ``FIG1_LABEL`` here, and a ``.replace(" Research", "")`` in each of
+#: ``panel_fig1a.py`` and ``panel_fig1c.py``. One decision in four places, two of them
+#: by string surgery on a value.
 NAME = {
     "orchestrator": "Orchestrator",
     "biologist": "Biologist",
-    "aiml": "AI/ML Research Scientist",
+    "aiml": "AI/ML Scientist",
     "comp": "Comp Biologist",
     "harness": "knowledge harness",
     "bench": "CRE-DesignBench",
@@ -277,7 +287,18 @@ NAME = {
 #: Biologist" while panels a and c printed "AI/ML Scientist" and "Comp Biologist", so two
 #: of the three roles changed spelling between the panels the colour key runs across.
 #: Every Figure 1 panel reads this dict; nothing shortens a name locally.
-FIG1_LABEL = dict(NAME, aiml="AI/ML Scientist")
+#:
+#: IT CARRIES NO OVERRIDE TODAY, and the seam is kept anyway. Since ``NAME["aiml"]`` came
+#: into line with the manuscript the two dicts hold the same strings, so this is a copy --
+#: but the thing it exists to absorb has not gone away. ``NAME["comp"]`` is "Comp
+#: Biologist" while the Figure 1 caption says "Computational Biologist", and if the author
+#: rules the long form canonical, the manuscript takes it and this dict is where the
+#: panels keep the short one. A seam removed is a seam the next change has to re-cut.
+#:
+#: Round 23 made the last line of the paragraph above TRUE. It was written as an
+#: invariant and two of the three panels were breaking it, each with its own
+#: ``.replace(" Research", "")`` on a value this dict already held correctly.
+FIG1_LABEL = dict(NAME)
 
 #: Compact forms for a tick label or a glyph caption that cannot fit NAME.
 SHORT = {
