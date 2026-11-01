@@ -1288,6 +1288,9 @@ _PLACED: dict = {}
 _MOTIF: dict = {}
 #: Where the return path leaves the accepted edit and where it turns up.
 _LOOP: dict = {}
+#: The rounds trajectory's plot box, its two traces' final separation and its gap
+#: bracket, so the build can read back that the optimiser it draws optimises.
+_TRAJ: dict = {}
 #: The off-target stack: which row is keyed, and where its ink centre sits, so the two
 #: four-row stacks of this panel can be asserted to key the same row.
 _OFF: dict = {}
@@ -4244,6 +4247,99 @@ RUNG_TINT = 0.35                        # printed grey 164, 2.50:1, exactly on t
 HELIX_LW = (1.0, 0.7)                   # front strand, back strand
 
 
+#: THE GAP THE OPTIMISER MAXIMISES, drawn as a bracket rather than left to be inferred.
+#: The author asked for it by name: "make it clear that we're optimizing the delta
+#: between blue and brown curves". Two traces ending apart say the target rose and the
+#: rest did not; they do not say that the DISTANCE between them is the quantity. The
+#: bracket is that distance, and it is the only mark in this glyph that is not a trace.
+TRAJ_BRACKET_F = 0.22                   # of the glyph's width, for the bracket and its word
+TRAJ_BRACKET_ARM = 0.020                # 0.5 mm, the bracket's two end arms
+TRAJ_BRACKET_PAD = 0.014                # 0.35 mm, trace end to bracket
+TRAJ_WORD = "gap"
+#: The plot's own aspect, read off the author's clip: 110.92 by 44.28 pt is 2.50, and the
+#: box here is held within ``TRAJ_ASPECT_TOL`` of it so the curve keeps their proportion
+#: at a width this panel can afford rather than theirs.
+TRAJ_ASPECT = 110.92 / 44.28
+TRAJ_ASPECT_TOL = 0.12
+
+
+def glyph_traj(ax, x, y_base, w, h, y_flow):
+    """What repeating the mutagenesis achieves: the target rises across rounds and the
+    other cell types do not, and the bracket names the distance between them.
+
+    THE TWO TRACES CARRY NO WORDS. Green is the target cell type and grey is the rest in
+    every glyph of this panel -- the four predicted tracks two glyphs up say it first --
+    so a label here would re-state a key the reader already holds. What does need saying
+    is that the GAP is the objective, and that is the bracket.
+
+    The curve is the one round 19 drew and round 23 removed with the return path it stood
+    on; the shape constants are untouched, so this is the same claim re-laid in a box of
+    its own rather than on a loop.
+    """
+    plot_w = w * (1.0 - TRAJ_BRACKET_F)
+    box = plot_w / TRAJ_ASPECT
+    assert box <= h, \
+        f"the trajectory's plot is {25.4 * box:.2f} mm tall in a {25.4 * h:.2f} mm band"
+    # IT STANDS ON THE PANEL'S GLYPH BASELINE, not on the band's flow line. Every glyph
+    # here lands its lowest ink on one line across the panel, which ``run_build_checks``
+    # measures; centred on the flow line instead, this curve floated 8.50 mm above it.
+    # The lowest ink is a round TICK, which hangs below the axis, so the axis sits one
+    # tick above the baseline and the ticks land on it.
+    base = y_base - TRAJ_TICK
+    assert TRAJ_TICK >= 0.5 * TRAJ_HEAD, \
+        "the axis arrowhead now hangs below the round ticks, so the ticks no longer set " \
+        "this glyph's lowest ink and the baseline it is laid against is the wrong one"
+    assert base - box >= y_base - h - 1e-9, \
+        f"the trajectory's plot reaches {25.4 * (y_base - h - (base - box)):.2f} mm " \
+        "above its band"
+    t = np.linspace(0.0, 1.0, TRAJ_N)
+    rise = 1.0 / (1.0 + np.exp(-TRAJ_K * (t - TRAJ_MID)))
+    tgt = rise - TRAJ_DIP * np.exp(-0.5 * ((t - 0.16) / 0.10) ** 2)
+    tgt = 0.10 + 0.84 * (tgt - tgt.min()) / (tgt.max() - tgt.min())
+    off = (TRAJ_OFF_LEVEL
+           + TRAJ_OFF_BUMP * np.exp(-0.5 * ((t - 0.13) / 0.07) ** 2)
+           + TRAJ_OFF_RIPPLE * np.sin(9.0 * np.pi * t))
+    split = float(tgt[-1] - off[-1])
+    assert split >= TRAJ_SPLIT_MIN, \
+        f"the two traces end {100 * split:.0f} per cent of the box apart, so the glyph " \
+        "does not draw an optimiser that optimises"
+    # THE L. Two traces over a bare horizontal rule are a wiggle; an L is a plot. The
+    # round-18 reviewer read this curve as a possible second coverage track, because the
+    # four tracks one glyph up ARE drawn over a horizontal rule along a genomic
+    # coordinate. No coverage track in this panel carries a vertical axis, so the stub is
+    # what tells the two apart. It carries no tick and no number, as nothing here does.
+    ax.plot([x, x + plot_w - TRAJ_HEAD], [base, base], color=NEUTRAL, lw=LW_HAIR, zorder=2)
+    ax.add_patch(Polygon([(x + plot_w, base), (x + plot_w - TRAJ_HEAD, base - 0.5 * TRAJ_HEAD),
+                          (x + plot_w - TRAJ_HEAD, base + 0.5 * TRAJ_HEAD)],
+                         closed=True, fc=NEUTRAL, ec="none", zorder=2))
+    ax.plot([x, x], [base, base - box], color=NEUTRAL, lw=LW_HAIR,
+            solid_capstyle="butt", zorder=2)
+    ax.plot(x + t * plot_w, base - off * box, color=NEUTRAL, lw=LW_HAIR + 0.2, zorder=3)
+    ax.plot(x + t * plot_w, base - tgt * box, color=TARGET_INK, lw=LW_HAIR + 0.35, zorder=4)
+    # One marker a round, so the horizontal axis is rounds of mutagenesis rather than an
+    # unnamed continuum, and a tick under each so the count is readable off the axis.
+    tr = np.linspace(0.0, 1.0, TRAJ_ROUNDS)
+    ax.plot(x + tr * plot_w, base - np.interp(tr, t, tgt) * box, linestyle="none",
+            marker="o", ms=TRAJ_DOT, mfc=TARGET_INK, mec="none", zorder=5)
+    for xt in x + tr * plot_w:
+        ax.plot([xt, xt], [base, base + TRAJ_TICK], color=NEUTRAL, lw=LW_HAIR, zorder=3)
+    # THE BRACKET, spanning exactly the two traces' own ends.
+    y_hi = base - float(tgt[-1]) * box
+    y_lo = base - float(off[-1]) * box
+    xb = x + plot_w + TRAJ_BRACKET_PAD
+    ax.plot([xb, xb], [y_hi, y_lo], color=NEUTRAL, lw=LW_HAIR, zorder=4)
+    for ye in (y_hi, y_lo):
+        ax.plot([xb - TRAJ_BRACKET_ARM, xb], [ye, ye], color=NEUTRAL, lw=LW_HAIR, zorder=4)
+    word = say(ax, xb + TRAJ_BRACKET_PAD, 0.5 * (y_hi + y_lo), TRAJ_WORD,
+               size=SMALL, ha="left", va="center")
+    _TRAJ["box"] = (x, x + plot_w, base - box, base)
+    _TRAJ["split"] = split
+    _TRAJ["rounds"] = TRAJ_ROUNDS
+    _TRAJ["bracket"] = (xb, y_hi, y_lo)
+    _TRAJ["word"] = word
+    return h
+
+
 # ---------------------------------------------------------------------------
 # BAND 2
 # ---------------------------------------------------------------------------
@@ -5707,20 +5803,51 @@ COLUMNS = [
 ]
 
 
-#: BAND 2: one glyph, under the AI/ML column and at its width. It carries no heading,
-#: because the column it stands under already has one and a second would read as a fourth
-#: sub-agent.
-ROW2 = ("aiml", H_ISM, [(glyph_ism, ISM_W / COL_W["aiml"],
-                         ("in silico", "mutagenesis"))])
+#: BAND 2: TWO glyphs since round 24, and the row is wider than the column it hangs
+#: under. It carries no heading, because the column above it already has one and a second
+#: would read as a fourth sub-agent.
+#:
+#: The author asked for their rounds curve back, "right next to ISM loop to show the
+#: objective". It does not fit beside the matrix inside the AI/ML column: that row is
+#: 50.20 mm, the matrix glyph takes 42.85, and the 7.35 mm left is a quarter of the
+#: 27.94 mm the curve needs to keep its own proportion. So the row runs LEFT, into the
+#: blank under the Biologist, which the stacked layout had already paid for and left
+#: empty. The panel buys the curve for no height at all.
+#:
+#: THE MATRIX KEEPS ITS PLACE under the AI/ML column and the curve takes the blank, not
+#: the other way round. Neither glyph carries a connector and neither is captioned by the
+#: column above it, so what says the curve belongs to the AI/ML Scientist is that the
+#: matrix beside it does, and the matrix has not moved. Putting the curve under its own
+#: column and the matrix out in the blank would have broken that.
+ROW2_W = TRAJ_W + ARROW_W + ISM_W
+_ROW2_G = ROW2_W - ARROW_W
+#: The curve's caption is TWO WORDS and names its horizontal axis only. Its vertical axis
+#: is named by the colour key one glyph to the right -- the matrix encodes a change in the
+#: same quantity this curve plots -- and the bracket inside the glyph names the gap. Three
+#: marks, three words, no word repeated: at "specificity over rounds" the panel stood at
+#: 46 drawn words against a budget of 45, and the word that earned least was the one the
+#: key beside it already prints.
+ROW2 = ("aiml", H_ISM, [(glyph_traj, TRAJ_W / _ROW2_G, ("over rounds", "")),
+                        (glyph_ism, ISM_W / _ROW2_G, ("in silico", "mutagenesis"))])
 
 
-def draw_column(fig, ax, key, h, cells, loops, x_left, band=None, heading=True):
+def draw_column(fig, ax, key, h, cells, loops, x_left, band=None, heading=True,
+                row_w=None, steps=True):
     """Heading and mark, three glyph cells, the captions.
 
     No arrow is drawn here, and neither is the heading's mark. A step arrow is centred on
     the white between the two glyphs' RENDERED ink, and a heading mark is set off the
     rendered ink of the word beside it; neither is known until the page has been drawn
     once, so ``place_arrows`` and ``place_headings`` put both in after the first render.
+
+    ``row_w`` lets a row be WIDER THAN ITS COLUMN, which band 2 is: it carries the
+    mutagenesis matrix and the rounds trajectory side by side, and the pair needs more
+    width than the AI/ML column has. The width it takes is white the panel had already
+    paid for -- the blank under the Biologist -- so the row costs no height.
+
+    ``steps`` is False for that row, because an arrow between those two glyphs would
+    assert that the trajectory produces the matrix. It is the other way round, and the
+    row is read as the matrix's own summary rather than as a next step: see ``ROW2``.
     """
     colour = AGENT_INK[key]
     ceiling, base, cap_top, flow, tag = band or (CEIL_PLAIN, GLYPH_BASE, CAP_TOP,
@@ -5733,11 +5860,15 @@ def draw_column(fig, ax, key, h, cells, loops, x_left, band=None, heading=True):
     assert base - h >= ceiling - 1e-9, \
         f"{tag} glyphs reach {base - h:.3f} in, above its {ceiling:.3f} ceiling"
     x = x_left
-    gsum = glyph_sum(len(cells), key) if len(cells) > 1 else COL_W[key]
+    if row_w is not None:
+        gsum = row_w - (len(cells) - 1) * ARROW_W
+    else:
+        gsum = glyph_sum(len(cells), key) if len(cells) > 1 else COL_W[key]
     for i, (fn, wf, caption) in enumerate(cells):
         w = wf * gsum
         if i:
-            _STEPS.append((key, f"{tag}{i - 1}", f"{tag}{i}"))
+            if steps:
+                _STEPS.append((key, f"{tag}{i - 1}", f"{tag}{i}"))
             x += ARROW_W
         got = (fn(fig, ax, x, base, w, h, flow)
                if getattr(fn, "needs_fig", False)
@@ -5830,7 +5961,13 @@ REUSE_ALSO = {
 #: asserted NOT placed, so this list cannot become a back door for a clip that is drawn
 #: into the panel without the table saying so.
 REUSE_MEASURED = {
-    "ism0": (ISM_GLYPH,),
+    "ism1": (ISM_GLYPH,),
+    # The rounds curve is measured for the opposite result to the matrix's: the matrix's
+    # clip FAILS the cap floor at its box and the curve's CLEARS it, so the reason the
+    # curve is drawn cannot be type and the audit has to say what it is instead. Keeping
+    # the clip loaded is what keeps that answer honest -- if the box ever changed enough
+    # for type to become the binding reason, the report would say so.
+    "ism0": (TRAJ_GLYPH,),
 }
 REUSE = {
     # The merged atlas-and-differential-test glyph. Its left half places two crops of
@@ -5861,7 +5998,16 @@ REUSE = {
     # drops it from every imported cartoon on purpose, so that no reused clip can wear a
     # sub-agent's colour. A heat map through that path is a grey field. The clip's own
     # saturation is measured below rather than asserted in prose.
-    "ism0": (ISM_GLYPH, "drawn", "hue"),
+    "ism1": (ISM_GLYPH, "drawn", "hue"),
+    # The rounds curve, and it is drawn for the SAME reason as the matrix beside it. The
+    # author's clip clears the cap floor at the width this row gives it -- 6.05 pt caps
+    # in a 27.94 mm box -- so type is not what stops it. Hue is. The one claim the curve
+    # makes is that the target trace separates from the other cell types, and the clip
+    # carries that distinction in colour alone; ``_recolour`` drops hue from every
+    # imported cartoon on purpose, so a placed curve is two grey traces and the claim is
+    # gone. Drawn, the target keeps the green this panel gives the target cell type in
+    # every other glyph.
+    "ism0": (TRAJ_GLYPH, "drawn", "hue"),
     "comp0": ("motif_scan_track", "drawn", "fill"),  # the author's own motif slab
     "comp1": ("celltype_blob_row", "reused", "crop"),
 }
@@ -7387,12 +7533,19 @@ def main():
         col_x[key] = x_left
         draw_column(fig, ax, key, h, cells, loops, x_left)
         x_left += COL_W[key] + COL_GAP
-    # Band 2, under the column it belongs to and at its width.
+    # Band 2. WIDER THAN ITS COLUMN and laid out from its RIGHT edge, because what is
+    # pinned is the matrix: it stays where it has always been, centred under the AI/ML
+    # column, and the trajectory takes the blank to its left. Laying the row out from the
+    # left instead would have moved the matrix every time the curve changed width.
     k2, h2, cells2 = ROW2
-    # CENTRED IN ITS ROW, not filling it: see ``ISM_W``.
-    draw_column(fig, ax, k2, h2, cells2, False,
-                col_x[k2] + 0.5 * (COL_W[k2] - ISM_W) + ISM_ROW_SHIFT,
-                band=(CEIL2, GLYPH_BASE2, CAP_TOP2, FLOW2, "ism"), heading=False)
+    ism_x = col_x[k2] + 0.5 * (COL_W[k2] - ISM_W) + ISM_ROW_SHIFT
+    row2_x = ism_x - ARROW_W - TRAJ_W
+    assert row2_x >= MARGIN - 1e-9, \
+        f"band 2 starts {25.4 * row2_x:.2f} mm from the page edge, inside the " \
+        f"{25.4 * MARGIN:.2f} mm margin"
+    draw_column(fig, ax, k2, h2, cells2, False, row2_x,
+                band=(CEIL2, GLYPH_BASE2, CAP_TOP2, FLOW2, "ism"), heading=False,
+                row_w=ROW2_W, steps=False)
 
     # Measured with nothing on the page but the glyphs, so every edge read here is a
     # glyph's own ink. The six step arrows and the two gutter crossings are then placed
@@ -7501,13 +7654,20 @@ def main():
     # WHAT THIS PANEL NO LONGER DRAWS, printed every build so a removal is recorded
     # rather than found later by someone wondering where the loop went.
     print("  ROUND 23 REMOVED THE RETURN PATH and everything that stood on it: the "
-          "author's rounds curve (ism_target_offtarget_curve, no longer placed), the "
-          "revised-sequence strip with its one keyed base pair, the dashed run and the "
-          "lane up the matrix's right edge. The author's ruling: this column 'is a "
-          "little too much', and what it should say is a sequence-to-function model "
-          "used two ways -- score the Biologist's candidates, or run in silico "
-          "mutagenesis. The rounds story survives in panel c, whose run strip reads "
-          "'ISM: delta specificity per base, 100 rounds' over the same matrix.")
+          "author's rounds curve, the revised-sequence strip with its one keyed base "
+          "pair, the dashed run and the lane up the matrix's right edge. The author's "
+          "ruling: this column 'is a little too much', and what it should say is a "
+          "sequence-to-function model used two ways -- score the Biologist's "
+          "candidates, or run in silico mutagenesis.")
+    print("  ROUND 24 BROUGHT THE CURVE BACK WITHOUT THE PATH, which is the part worth "
+          "recording: what the author objected to was a nine-step rail through one "
+          "column, not the curve, and the curve's claim -- that repeating the "
+          "mutagenesis widens the gap -- was the one thing the column stopped making. "
+          "It returns as a glyph of its own in band 2, standing on the panel's own "
+          "baseline beside the matrix. The return path did NOT return: nothing carries "
+          "an accepted base back into the sequence, because the author ruled the "
+          "column's two uses parallel rather than sequential and a loop would assert "
+          "the order they refused.")
     print(f"  the chain is HORIZONTAL since round 22, and the author's ruling is what "
           f"bought it: the mutagenesis matrix moved to its own row, so this glyph went "
           f"from 27.02 to {25.4 * box_:.2f} mm and the three stages -- "
@@ -7620,10 +7780,21 @@ def main():
           f" mm apart (floor {25.4 * MOTIF_BEAT_WHITE:.2f})")
     print(f"  off-target brace: four twigs at one length of "
           f"{25.4 * _OFF['twig']:.2f} mm, joined at the spine's midpoint")
-    print(f"  the rounds curve is NOT in this panel. {TRAJ_GLYPH} is 110.9 by 44.3 pt "
-          f"at 6.05 pt caps, so it needs a 1.095 by 0.437 in box to keep its own four "
-          f"labels over the {REUSE_CAP_MIN} pt floor; that is the measurement a later "
-          f"round needs if the author asks for it back.")
+    print(f"  the rounds curve IS in this panel again, and it is DRAWN rather than "
+          f"placed. The author asked for it back -- 'right next to ISM loop to show the "
+          f"objective' -- and round 24 put it in band 2 beside the matrix, in the blank "
+          f"the stacked layout had left under the Biologist, so it cost the panel no "
+          f"height. Type is not why it is drawn: {TRAJ_GLYPH} is 110.9 by 44.3 pt at "
+          f"6.05 pt caps and needs a 1.095 in box to clear the {REUSE_CAP_MIN} pt floor, "
+          f"which the {25.4 * TRAJ_W:.2f} mm it gets does. HUE is why: the clip's one "
+          f"claim is that the target trace separates from the rest, it carries that in "
+          f"colour alone, and `_recolour` drops hue from every imported cartoon, so a "
+          f"placed curve would be two grey traces. Drawn, the target keeps the green "
+          f"this panel gives the target cell type everywhere else. The two traces end "
+          f"{100 * _TRAJ['split']:.0f} per cent of the box apart (floor "
+          f"{100 * TRAJ_SPLIT_MIN:.0f}) and a bracket spans exactly that gap, because "
+          f"two traces ending apart say the target rose and the rest did not; they do "
+          f"not say the DISTANCE is the quantity being maximised.")
     print("  specificity read-out: bars at " +
           ", ".join(f"{25.4 * b:.2f}" for _, b in sorted(_OFF["bars"])) +
           f" mm, the same four heights as predicted activity, keyed row {TRACK_KEY} with "
