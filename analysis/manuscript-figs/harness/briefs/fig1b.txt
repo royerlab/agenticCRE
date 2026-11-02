@@ -359,3 +359,12 @@ ROUND 27, 2026-11-02. Three changes after the first review of round 26.
    predicted tracks (they printed at 188). The windows still print darker, at 153.
 3. A drawing fault is removed: each start-site arrow in the Biologist column carried a
    hairline down from its arrowhead and a dash over its stem. Neither encoded anything.
+
+--------------------------------------------------------------------------
+ROUND 28, 2026-11-02. One change after the second review of round 26.
+--------------------------------------------------------------------------
+
+The gene model under the predicted tracks printed its outlines and intron line near
+1.2 pt, the heaviest line in the AI/ML column, on a mark that is context. Its stroke is no
+longer grown, so it prints near 0.4 pt, and it takes the Biologist's outline ink. Both
+gene models in the panel print their bodies at grey 169.
