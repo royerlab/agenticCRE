@@ -3197,7 +3197,13 @@ TRACK_GENE_GAP = 0.016
 #: Source pixels of ink the clip is grown by before it goes in. Same treatment and same
 #: reason as ``ORACLE_FATTEN``: the shape stays the author's and only the stroke gets
 #: heavier, because the model is placed at a fifth of the size the author drew it.
-TRACK_GENE_FATTEN = 1
+#: ROUND 28 TAKES IT TO ZERO. Since the column widened, the model spans the whole track
+#: field, and one source pixel prints about 0.4 pt here, so the grown stroke printed near
+#: 1.2 pt: the heaviest line in the AI/ML column, on a mark that is context. The round-28
+#: reviewer read it as "substantially heavier than the Biologist's gene models and the
+#: surrounding track axes". Unfattened, the stroke is near the 0.5 pt the author set as
+#: the panel's general line width.
+TRACK_GENE_FATTEN = 0
 #: and the two printed greys it is driven onto. They are DARKER than the gene models in
 #: column 1, which take 168 and the structural ink, because this model goes in at 6.3 mm
 #: against 5.9 to 9.0 mm there and at a fifth of the height: at column 1's tones it
@@ -3209,12 +3215,16 @@ TRACK_GENE_FATTEN = 1
 #: both are taken: the body is 22 levels darker, its stroke 15, and the clip is grown by
 #: one more source pixel before it goes in. The start-site arrow grows as well, under
 #: ``TRACK_TSS_H``, because it is the mark that says which way transcription runs.
-TRACK_GENE_DARK = 138.0
-TRACK_GENE_INK = 96.0
-#: ROUND 27: WHAT A GENE BODY PRINTS AT, here and in column 1. This model prints its body
-#: at this grey, and the Biologist's four models take the same printed tone, so the panel
-#: draws one gene model one way. Column 1 stated 160 and printed 188 until round 27.
-RANK_GENE_PRINT = _two_print(TRACK_GENE_DARK, TRACK_GENE_INK)
+#: ROUND 28: ONE GENE MODEL, ONE WAY, in both places the panel draws one. This model
+#: takes the Biologist's outline ink, the panel's structural grey, where it took 96; and
+#: both models print their bodies at ``RANK_GENE_PRINT``, which round 27 read off this
+#: model's own print (it had stated 138 and printed 169). The body grey is solved from the
+#: printed tone, so changing the ink does not move what the body prints at.
+TRACK_GENE_INK = RANK_ARROW_DARK
+#: ROUND 27: WHAT A GENE BODY PRINTS AT, here and in column 1. Column 1 stated 160 and
+#: printed 188 until round 27.
+RANK_GENE_PRINT = 169.0
+TRACK_GENE_DARK = _two_body_for(RANK_GENE_PRINT, TRACK_GENE_INK)
 #: THE START-SITE ARROW IS PLACED SEPARATELY, and that is what makes the cue read.
 #:
 #: ``gene_model_tss`` carries its own bent arrow in the upper part of the clip. Placed
