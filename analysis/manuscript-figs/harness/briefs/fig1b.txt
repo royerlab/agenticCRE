@@ -275,3 +275,73 @@ STILL OPEN AFTER ROUND 23, AND WHY EACH IS LEFT. Do not re-raise 1 and 2.
    THE GENERAL LESSON, which is the third time this brief has been the error source: a
    caption written from a summary of the panel inherits whatever the summary left out.
    Write it from the render and the code.
+
+==========================================================================
+ROUND 26, 2026-11-02. THIS SECTION SUPERSEDES EVERYTHING ABOVE where the
+two disagree. The author has approved the CONTENT of this panel. This
+review is for VISUAL INSPECTION AND AESTHETICS.
+==========================================================================
+
+WHAT THE PANEL IS NOW. Two bands.
+
+Band 1 holds three columns. Each column has a heading with its own mark, its cartoons,
+and a two-line caption under each cartoon.
+
+  Biologist        a grey cell and the ringed green target cell, a DE test (axes, a
+                   dotted circle round the green marker genes), then four gene models,
+                   each a grey window at its start site with a green rule under it.
+                   Captions: "target cell type, marker genes" and "start-site windows".
+  AI/ML Scientist  a horizontal chain: "Input DNA" (a short sequence over a one-hot
+                   grid), a deep network, "Predicted tracks" (four cell types, the green
+                   target track the tallest, a gene model under the tracks).
+                   Caption: "sequence-to-function model".
+  Comp Biologist   three designs, each scanned with a magnifying glass: SOX only, FOX
+                   only, both. The third is boxed and ticked. A naturalness marker, and
+                   a person and a reference page for the literature check. Then an
+                   off-target check: four cell types, the target ringed, one bar each.
+                   Captions: "motif scan, literature check" and "off-target check".
+
+Band 2 stands under the AI/ML column only.
+
+  The author's own in silico mutagenesis matrix, 4 rows (A C G T) by 40 positions, read
+  cell by cell off their own clip, in their own diverging ramp (blue-violet lower, salmon
+  higher, white no change). One dark frame, and a black box on the best substitution, on
+  row G. Under the matrix is the key: "lower", the ramp, "higher", and "Δ specificity".
+  To the right is a small rounds curve. Both traces start at one point. The green target
+  trace rises and levels off, with one dot per round. The grey off-target trace stays
+  low. A bracket at the right end marks the "gap", and "rounds" names the x axis.
+  The caption is one line: "in silico mutagenesis".
+
+The white under the Biologist and Comp Biologist columns, beside band 2, is APPROVED by
+the author ("leave the void"). Do not ask to fill it.
+
+REMOVED ON PURPOSE in rounds 23 to 26. Do not raise these as missing:
+  - the construct bar over the matrix, the dashed wedge, the dotted tie from the boxed
+    cell to the sequence, and the dash for the reference base in each column. The
+    author's own clip has none of these. The sections above that describe them, and the
+    caption clauses quoted above for them, are out of date.
+  - any arrow between the three sub-agents, and any arrow between band 1 and band 2.
+    The author ruled the two uses of the model PARALLEL.
+  - a y-axis label, ticks or numbers on the rounds curve. It is a schematic.
+
+SETTLED BY THE AUTHOR. Do not argue these again:
+  - both traces of the rounds curve start at one level, because a random start sequence
+    has no specificity across cell types (the author, 2026-11-02)
+  - the off-target trace keeps the early bump and gentle ripples of the author's cartoon
+  - the matrix is the author's own field. Their light-grey cells print white, because
+    white is the middle of the key. Panel c places the author's clip whole, so its zero
+    cells print light grey. This difference is KNOWN.
+  - the naturalness marker and the literature-check riser (frozen in round 23)
+  - start-site arrows at about 0.5 pt (the author's rule)
+
+WHAT TO JUDGE IN THIS ROUND. The content is settled, so judge the craft:
+  - alignment: baselines, caption rows, column edges, and band 2 against the column above
+  - spacing: even gaps, crowding, collisions, the white between the matrix and the curve
+  - stroke weights and type sizes: consistent across the three columns and band 2
+  - tone and colour: a glyph that dominates or fades, and colour discipline (green is the
+    target cell type, grey is the other cell types, each sub-agent keeps its own colour)
+  - legibility at 170 mm of the small marks: the dots, the bracket and "gap" on the
+    curve, the box and the key of the matrix, the one-hot grid, the off-target bars
+  - how panel b sits in Figure 1 with panels a and c
+A finding that changes WHAT is drawn belongs in this review only if the drawing says
+something false.
