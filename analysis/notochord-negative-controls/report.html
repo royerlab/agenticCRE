@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Notochord Negative Controls</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+
+<style>
+/* Layout: a single reading column; verdict first, evidence beneath it, provenance last. */
+:root {
+  --bg:        #f7f7f5;
+  --surface:   #fcfcfb;
+  --surface-2: #f0efeb;
+  --ink:       #16161a;
+  --ink-2:     #52514e;
+  --ink-3:     #78776f;
+  --rule:      #dedcd4;
+  --active:    #0ca30c;  /* designed enhancer — status good */
+  --inert:     #6b6a63;  /* scrambled control — deliberate neutral */
+  --warn:      #fab219;
+  --warn-ink:  #6b4a00;
+
+  --f-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --f-body:    "Source Serif 4", Georgia, "Times New Roman", serif;
+  --f-mono:    "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg:        #121213;
+    --surface:   #1a1a19;
+    --surface-2: #232321;
+    --ink:       #f0efec;
+    --ink-2:     #c3c2b7;
+    --ink-3:     #8a897f;
+    --rule:      #32322e;
+    --active:    #0ca30c;
+    --inert:     #8a897f;
+    --warn:      #fab219;
+    --warn-ink:  #fad68a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg:        #121213;
+  --surface:   #1a1a19;
+  --surface-2: #232321;
+  --ink:       #f0efec;
+  --ink-2:     #c3c2b7;
+  --ink-3:     #8a897f;
+  --rule:      #32322e;
+  --active:    #0ca30c;
+  --inert:     #8a897f;
+  --warn:      #fab219;
+  --warn-ink:  #fad68a;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--f-body);
+  font-size: 1rem;
+  line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 4rem;
+}
+.wrap { max-width: 60rem; margin: 0 auto; }
+
+h1, h2, h3, .lbl { font-family: var(--f-display); text-wrap: balance; }
+h1 { font-size: clamp(1.75rem, 1.2rem + 2.4vw, 2.6rem); font-weight: 700;
+     letter-spacing: -0.021em; line-height: 1.1; margin: 0 0 .6rem; }
+h2 { font-size: clamp(1.15rem, 1rem + .7vw, 1.4rem); font-weight: 600;
+     letter-spacing: -0.012em; margin: 0 0 .25rem; }
+h3 { font-size: 1rem; font-weight: 600; margin: 0 0 .5rem; }
+p  { margin: 0 0 .9rem; max-width: 64ch; }
+a  { color: inherit; }
+.lbl { font-size: .685rem; font-weight: 600; letter-spacing: .085em;
+       text-transform: uppercase; color: var(--ink-3); }
+.num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+
+header { padding-block: 3rem 1.75rem; border-bottom: 1px solid var(--rule); }
+.standfirst { font-size: 1.1rem; color: var(--ink-2); max-width: 58ch; margin: 0 0 1.5rem; }
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.chip { font-family: var(--f-mono); font-size: .72rem; color: var(--ink-2);
+        background: var(--surface-2); border: 1px solid var(--rule);
+        border-radius: 3px; padding: .2rem .5rem; }
+
+section { padding-block: 2.5rem; border-bottom: 1px solid var(--rule); }
+section:last-of-type { border-bottom: 0; }
+.eyebrow { display: block; margin-bottom: .75rem; }
+
+/* verdict */
+.verdicts { display: grid; gap: .75rem; grid-template-columns: repeat(3, 1fr); margin-top: 1.25rem; }
+@media (max-width: 640px) { .verdicts { grid-template-columns: 1fr; } }
+.v { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px;
+     padding: 1rem 1.1rem; min-width: 0; }
+.v-rule { border-left: 3px solid var(--active); }
+.v-rule--alt { border-left: 3px solid var(--inert); }
+.v-rule--no { border-left: 3px solid var(--warn); }
+.v .act { font-family: var(--f-display); font-size: .7rem; font-weight: 700;
+          letter-spacing: .09em; text-transform: uppercase; color: var(--ink-3); }
+.v .who { font-family: var(--f-mono); font-size: 1.22rem; font-weight: 600;
+          margin: .15rem 0 .35rem; }
+.v p { font-size: .88rem; color: var(--ink-2); margin: 0; }
+
+/* chart */
+figure { margin: 1.5rem 0 0; }
+figcaption { font-size: .85rem; color: var(--ink-3); margin-top: .9rem; max-width: 62ch; }
+.chart { display: grid; gap: .3rem; margin-top: 1rem; }
+.row { display: grid; grid-template-columns: 11.5rem 1fr 4.5rem; gap: .75rem;
+       align-items: center; padding: .18rem .25rem; border-radius: 4px; }
+.row:hover, .row:focus-visible { background: var(--surface-2); outline: none; }
+.row .name { font-family: var(--f-mono); font-size: .8rem; min-width: 0;
+             overflow-wrap: anywhere; }
+.track { position: relative; height: 1.15rem; min-width: 0; }
+.track::before { /* reference line at 1.0x = no enrichment */
+  content: ""; position: absolute; left: 22.2%; top: -.12rem; bottom: -.12rem;
+  width: 1px; background: var(--rule);
+}
+.bar { position: absolute; left: 0; top: 0; bottom: 0;
+       border-radius: 0 4px 4px 0; background: var(--inert); }
+.bar.on { background: var(--active); }
+.row .val { font-family: var(--f-mono); font-variant-numeric: tabular-nums;
+            font-size: .85rem; text-align: right; }
+.axis { display: grid; grid-template-columns: 11.5rem 1fr 4.5rem; gap: .75rem;
+        margin-top: .35rem; }
+.ticks { position: relative; height: 1.1rem; min-width: 0;
+         border-top: 1px solid var(--rule); }
+.ticks span { position: absolute; top: .2rem; transform: translateX(-50%);
+              font-family: var(--f-mono); font-size: .7rem; color: var(--ink-3); }
+@media (max-width: 640px) {
+  .row, .axis { grid-template-columns: 1fr 3.8rem; }
+  .row .name { grid-column: 1 / -1; }
+  .axis .sp { display: none; }
+}
+.key { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1rem; }
+.key div { display: flex; align-items: center; gap: .4rem; font-size: .82rem; color: var(--ink-2); }
+.sw { width: .8rem; height: .8rem; border-radius: 2px; flex: none; }
+
+/* tables */
+.scroll { overflow-x: auto; margin-top: 1.1rem; border: 1px solid var(--rule);
+          border-radius: 6px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: .85rem; }
+caption { text-align: left; font-family: var(--f-display); font-size: .78rem;
+          font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+          color: var(--ink-3); padding: .75rem .9rem .35rem; }
+th, td { padding: .5rem .9rem; text-align: right; white-space: nowrap;
+         border-top: 1px solid var(--rule); }
+th { font-family: var(--f-display); font-size: .72rem; font-weight: 600;
+     letter-spacing: .04em; color: var(--ink-3); }
+th:first-child, td:first-child { text-align: left; font-family: var(--f-mono); }
+td.n { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+tbody tr.pos td:first-child { box-shadow: inset 3px 0 0 var(--active); }
+tbody tr:hover td { background: var(--surface-2); }
+.tag { font-family: var(--f-display); font-size: .66rem; font-weight: 700;
+       letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); }
+
+/* callout */
+.callout { margin-top: 1.5rem; background: var(--surface); border: 1px solid var(--rule);
+           border-left: 3px solid var(--warn); border-radius: 6px; padding: 1.1rem 1.2rem; }
+.callout .hd { display: flex; align-items: center; gap: .5rem; margin-bottom: .4rem; }
+.callout .hd svg { flex: none; }
+.callout .hd span { font-family: var(--f-display); font-size: .74rem; font-weight: 700;
+                    letter-spacing: .08em; text-transform: uppercase; color: var(--warn-ink); }
+.callout p { margin: 0; font-size: .93rem; }
+.callout p + p { margin-top: .7rem; }
+
+ul { margin: 0 0 .9rem; padding-left: 1.1rem; max-width: 64ch; }
+li { margin-bottom: .5rem; }
+code { font-family: var(--f-mono); font-size: .86em; background: var(--surface-2);
+       border: 1px solid var(--rule); border-radius: 3px; padding: .05em .3em; }
+.meta { display: grid; gap: .6rem 1.75rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+        margin-top: 1rem; }
+.meta div { min-width: 0; }
+.meta dt { font-family: var(--f-display); font-size: .68rem; font-weight: 600;
+           letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.meta dd { margin: .1rem 0 0; font-family: var(--f-mono); font-size: .78rem;
+           color: var(--ink-2); overflow-wrap: anywhere; }
+footer { padding-block: 2rem 0; color: var(--ink-3); font-size: .82rem; }
+</style>
+
+<div class="wrap">
+
+<header>
+  <span class="lbl eyebrow">Design review · 29 October 2026</span>
+  <h1>Notochord Negative Controls</h1>
+  <p class="standfirst">Five dinucleotide-shuffled candidates, scored against the
+  validated parent enhancer on two DanioDecima checkpoints and an independent
+  motif database, before the order goes in.</p>
+  <div class="chips">
+    <span class="chip">10 sequences · 200 bp</span>
+    <span class="chip">Zebrahub n_tasks=304</span>
+    <span class="chip">DanioCell n_tasks=1047</span>
+    <span class="chip">CIS-BP v2 · 5,298 matrices</span>
+    <span class="chip">SLURM 37736586</span>
+  </div>
+</header>
+
+<section>
+  <span class="lbl eyebrow">Recommendation</span>
+  <h2>All five are dead as notochord enhancers. Order scram1.</h2>
+  <p>Both checkpoints and both motif databases agree that none of the five
+  scrambles retains notochord specificity. They differ in how inert they are
+  overall, which is what separates the three calls below.</p>
+  <div class="verdicts">
+    <div class="v v-rule">
+      <span class="act">Order</span>
+      <div class="who">scram1</div>
+      <p>Lowest motif content of the five and no predicted specificity. Confirms
+      the pick made from JASPAR, from a second database.</p>
+    </div>
+    <div class="v v-rule--alt">
+      <span class="act">Second, if wanted</span>
+      <div class="who">scram4</div>
+      <p>The quietest by absolute activity, seventeen-fold below the positives.
+      Prefer it over scram2.</p>
+    </div>
+    <div class="v v-rule--no">
+      <span class="act">Exclude</span>
+      <div class="who">scram3</div>
+      <p>Three T-box hits at three separate positions. CIS-BP and JASPAR
+      independently rank it worst.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <span class="lbl eyebrow">DanioDecima · Zebrahub · 16 hpf</span>
+  <h2>Notochord activity relative to background</h2>
+  <p>Scored at the stage the parent was designed at, on the real pIGLET14a
+  reporter scaffold. The ratio is notochord mean over the mean of the other
+  cell types at the same stage; 1.0&times; means no enrichment at all.</p>
+
+  <figure>
+    <div class="chart" id="chart"></div>
+    <div class="axis">
+      <div class="sp"></div>
+      <div class="ticks">
+        <span style="left:0%">0</span>
+        <span style="left:22.2%">1&times;</span>
+        <span style="left:44.4%">2&times;</span>
+        <span style="left:66.7%">3&times;</span>
+        <span style="left:88.9%">4&times;</span>
+      </div>
+      <div class="sp"></div>
+    </div>
+    <div class="key">
+      <div><span class="sw" style="background:var(--active)"></span> Designed notochord enhancer</div>
+      <div><span class="sw" style="background:var(--inert)"></span> Scrambled control</div>
+    </div>
+    <figcaption>The two positives sit at 3.9&times; and 4.0&times; and rise above half
+    the notochord level in none of the 24 other cell types. Every scramble sits
+    between 1.21&times; and 1.53&times; and crosses that threshold in at least 20 of 24.
+    Hover a row for the underlying values.</figcaption>
+  </figure>
+
+  <div class="scroll">
+    <table>
+      <caption>Zebrahub checkpoint, 16 hpf, pIGLET14a scaffold</caption>
+      <thead>
+        <tr><th>Sequence</th><th>Role</th><th>T</th><th>B</th><th>log gap</th>
+            <th>Noto / bg</th><th>Off-target &gt;50%</th><th>Worst off-target</th></tr>
+      </thead>
+      <tbody>
+        <tr class="pos"><td>ISM_random_seed_42</td><td class="tag">Positive</td><td class="n">1.5120</td><td class="n">0.3874</td><td class="n">+1.362</td><td class="n">3.90&times;</td><td class="n">0 / 24</td><td>floor plate</td></tr>
+        <tr class="pos"><td>NOTO16_C02_noto_v2</td><td class="tag">Positive</td><td class="n">1.5348</td><td class="n">0.3824</td><td class="n">+1.390</td><td class="n">4.01&times;</td><td class="n">0 / 24</td><td>floor plate</td></tr>
+        <tr><td>scram1</td><td class="tag">Control</td><td class="n">0.3877</td><td class="n">0.3124</td><td class="n">+0.216</td><td class="n">1.24&times;</td><td class="n">24 / 24</td><td>common myeloid progenitor</td></tr>
+        <tr><td>scram2</td><td class="tag">Control</td><td class="n">1.2267</td><td class="n">1.0171</td><td class="n">+0.187</td><td class="n">1.21&times;</td><td class="n">24 / 24</td><td>common myeloid progenitor</td></tr>
+        <tr><td>scram3</td><td class="tag">Control</td><td class="n">0.3878</td><td class="n">0.2686</td><td class="n">+0.367</td><td class="n">1.44&times;</td><td class="n">22 / 24</td><td>common myeloid progenitor</td></tr>
+        <tr><td>scram4</td><td class="tag">Control</td><td class="n">0.0887</td><td class="n">0.0579</td><td class="n">+0.426</td><td class="n">1.53&times;</td><td class="n">20 / 24</td><td>common myeloid progenitor</td></tr>
+        <tr><td>scram5</td><td class="tag">Control</td><td class="n">0.4042</td><td class="n">0.3318</td><td class="n">+0.197</td><td class="n">1.22&times;</td><td class="n">24 / 24</td><td>common myeloid progenitor</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout">
+    <div class="hd">
+      <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M8 1.6 15 14.4H1L8 1.6Z" fill="none" stroke="var(--warn)" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M8 6v3.6" stroke="var(--warn)" stroke-width="1.6" stroke-linecap="round"/>
+        <circle cx="8" cy="11.9" r="0.95" fill="var(--warn)"/>
+      </svg>
+      <span>Caveat · scram2 is not transcriptionally inert</span>
+    </div>
+    <p>Its absolute activity is T&nbsp;=&nbsp;1.23 against the positives' 1.51, with a
+    background of 1.02. It raises predicted expression across all cell types rather
+    than silencing them.</p>
+    <p>As a control for notochord-<em>specific</em> expression it is sound. As a control
+    that should show a dark embryo it is the worst of the five. scram4 sits at
+    T&nbsp;=&nbsp;0.089.</p>
+  </div>
+</section>
+
+<section>
+  <span class="lbl eyebrow">Cross-read · DanioCell · bin 14–21</span>
+  <h2>The conclusion survives a second model</h2>
+  <p>An independently fine-tuned checkpoint with 1,047 heads and denser stage
+  coverage. The margin narrows and the ordering holds.</p>
+  <div class="scroll">
+    <table>
+      <caption>DanioCell checkpoint, stage bin 14–21</caption>
+      <thead>
+        <tr><th>Sequence</th><th>Role</th><th>T</th><th>log gap</th>
+            <th>Off-target &gt;50%</th><th>Worst off-target</th></tr>
+      </thead>
+      <tbody>
+        <tr class="pos"><td>ISM_random_seed_42</td><td class="tag">Positive</td><td class="n">0.4074</td><td class="n">+1.658</td><td class="n">4 / 73</td><td>xanthoblasts</td></tr>
+        <tr class="pos"><td>NOTO16_C02_noto_v2</td><td class="tag">Positive</td><td class="n">0.5506</td><td class="n">+1.658</td><td class="n">3 / 73</td><td>xanthoblasts</td></tr>
+        <tr><td>scram1</td><td class="tag">Control</td><td class="n">0.1245</td><td class="n">+1.254</td><td class="n">14 / 73</td><td>macrophages</td></tr>
+        <tr><td>scram2</td><td class="tag">Control</td><td class="n">0.3273</td><td class="n">+1.087</td><td class="n">17 / 73</td><td>macrophages</td></tr>
+        <tr><td>scram3</td><td class="tag">Control</td><td class="n">0.1261</td><td class="n">+1.263</td><td class="n">15 / 73</td><td>macrophages</td></tr>
+        <tr><td>scram4</td><td class="tag">Control</td><td class="n">0.0749</td><td class="n">+1.012</td><td class="n">18 / 73</td><td>slow muscle</td></tr>
+        <tr><td>scram5</td><td class="tag">Control</td><td class="n">0.2677</td><td class="n">+0.754</td><td class="n">21 / 73</td><td>macrophages</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <span class="lbl eyebrow">FIMO · CIS-BP v2 Danio rerio</span>
+  <h2>Motif content, and what it can and cannot tell you</h2>
+  <p>5,298 matrices at p&nbsp;&lt;&nbsp;1e-4, uniform background, both strands. Percentile
+  is measured against 2,000 dinucleotide-shuffled 200 bp sequences, whose median
+  is 231 hits. A shuffled sequence is never motif-free; motif-poor is the target.</p>
+  <div class="scroll">
+    <table>
+      <caption>Hits per sequence, uniform background</caption>
+      <thead>
+        <tr><th>Sequence</th><th>Role</th><th>Total hits</th><th>Null percentile</th>
+            <th>Notochord-specific</th><th>T-box (ta/tb)</th><th>T-box positions</th></tr>
+      </thead>
+      <tbody>
+        <tr class="pos"><td>ISM_random_seed_42</td><td class="tag">Positive</td><td class="n">431</td><td class="n">86.9</td><td class="n">37</td><td class="n">0</td><td class="n">—</td></tr>
+        <tr class="pos"><td>NOTO16_C02_noto_v2</td><td class="tag">Positive</td><td class="n">202</td><td class="n">39.0</td><td class="n">8</td><td class="n">3</td><td class="n">125, 135</td></tr>
+        <tr><td>scram1</td><td class="tag">Control</td><td class="n">57</td><td class="n">0.2</td><td class="n">1</td><td class="n">1</td><td class="n">11</td></tr>
+        <tr><td>scram2</td><td class="tag">Control</td><td class="n">117</td><td class="n">9.1</td><td class="n">0</td><td class="n">0</td><td class="n">—</td></tr>
+        <tr><td>scram3</td><td class="tag">Control</td><td class="n">101</td><td class="n">5.4</td><td class="n">4</td><td class="n">3</td><td class="n">48, 81, 174</td></tr>
+        <tr><td>scram4</td><td class="tag">Control</td><td class="n">150</td><td class="n">19.1</td><td class="n">20</td><td class="n">0</td><td class="n">—</td></tr>
+        <tr><td>scram5</td><td class="tag">Control</td><td class="n">140</td><td class="n">15.8</td><td class="n">7</td><td class="n">0</td><td class="n">—</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 style="margin-top:1.75rem">Three limits to carry into the methods</h3>
+  <ul>
+    <li><strong>Hit count does not predict activity.</strong> The two positives score
+    within 2% of each other on DanioDecima while differing two-fold in total hits
+    and in opposite directions on T-box. Use this table to ask which scramble kept
+    notochord grammar, not to rank function.</li>
+    <li><strong>CIS-BP cannot test either designed site.</strong> There is no
+    <code>foxh1</code> matrix and no <code>rbpj</code>. At the FoxH1 window (68–75)
+    FIMO returns homeodomain matches and at the Su(H) window (78–83) it returns SOX
+    matches, neither of which is evidence about those sites. The JASPAR scan is the
+    better evidence there.</li>
+    <li><strong>Panel counts cannot carry a tissue claim.</strong> <code>noto</code>
+    maps to 706 of 5,298 matrices through homeodomain transfer. Scored against
+    unrelated panels the ranking inverts: NOTO16_C02 scores 33 on a pancreas panel
+    against 13 on notochord. Factors were filtered to those claiming under 5% of the
+    database before counting.</li>
+  </ul>
+
+  <p>One caveat belongs in any writeup. These five were chosen from 300 shuffles by
+  minimising motif content, so they are the low tail of the null rather than draws
+  from it. They still control for dinucleotide composition, which is what a shuffle
+  is for. They do not control for motif content, because that was the selection
+  criterion.</p>
+</section>
+
+<section>
+  <span class="lbl eyebrow">Provenance</span>
+  <h2>The harness reproduces a known number</h2>
+  <p>Before any control was scored, the parent was rescored and checked against its
+  committed values from job 37567063. Reconciling against
+  <code>designs_rescored_piglet14a_corrected_spacer.csv</code>, the current scaffold
+  with a 6 bp spacer and 852 bp cargo:</p>
+  <div class="scroll">
+    <table>
+      <caption>ISM_random_seed_42, Zebrahub, 16 hpf</caption>
+      <thead><tr><th>Quantity</th><th>Rescored</th><th>Committed</th><th>Difference</th></tr></thead>
+      <tbody>
+        <tr><td>T</td><td class="n">1.511980</td><td class="n">1.512471</td><td class="n">4.9e-4</td></tr>
+        <tr><td>B</td><td class="n">0.387440</td><td class="n">0.387483</td><td class="n">4.3e-5</td></tr>
+        <tr><td>log gap</td><td class="n">1.361620</td><td class="n">1.361829</td><td class="n">2.1e-4</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="margin-top:1rem">The superseded <code>designs_rescored_piglet14a.csv</code>
+  reports T&nbsp;=&nbsp;1.1200 for the same sequence. That row predates a scaffold change
+  from a 30 bp leader to the 6 bp spacer and should not be used as a reference.</p>
+
+  <dl class="meta">
+    <div><dt>Zebrahub checkpoint</dt><dd>decima_experiments_20250618_111138 / pretrained_decima-human_rep0_lr3e-05_seed42 · epoch=5-step=5514</dd></div>
+    <div><dt>DanioCell checkpoint</dt><dd>daniocell_experiments_20260406_114453 / pretrained_decima-human_rep0_lr3e-05_seed42 · epoch=8-step=7263</dd></div>
+    <div><dt>Scaffold</dt><dd>pIGLET14a chr14:32,826,253 · mouse β-globin minP 129 bp · mNeonGreen · SV40 polyA · cargo 852 bp</dd></div>
+    <div><dt>Motif scan</dt><dd>MEME 5.5.5 · fimo --thresh 1e-4 --text --bfile --uniform--</dd></div>
+    <div><dt>Shuffle null</dt><dd>/hpc/projects/data.science/yangjoon.kim/motif_nulls/cisbp_v2_danio_dinuc_shuffle_2000/</dd></div>
+    <div><dt>Compute</dt><dd>1× H200 · 52 s wall · 371 MB peak · job 37736586</dd></div>
+  </dl>
+</section>
+
+<footer>
+  Both checkpoints were verified as the pretrained arm by reading
+  <code>init_mode</code> and <code>pretrained_source</code>; <code>n_tasks</code>
+  alone does not identify it. Absent cell-type and stage pairs are recorded as
+  absent, never as zero.
+</footer>
+
+</div>
+
+<script>
+(function () {
+  var MAX = 4.5; // axis maximum, shared by bars and ticks
+  var data = [
+    { id: "ISM_random_seed_42",  pos: true,  r: 3.90, T: 1.5120, B: 0.3874, lg: "+1.362", off: "0 / 24" },
+    { id: "NOTO16_C02_noto_v2",  pos: true,  r: 4.01, T: 1.5348, B: 0.3824, lg: "+1.390", off: "0 / 24" },
+    { id: "scram1",              pos: false, r: 1.24, T: 0.3877, B: 0.3124, lg: "+0.216", off: "24 / 24" },
+    { id: "scram2",              pos: false, r: 1.21, T: 1.2267, B: 1.0171, lg: "+0.187", off: "24 / 24" },
+    { id: "scram3",              pos: false, r: 1.44, T: 0.3878, B: 0.2686, lg: "+0.367", off: "22 / 24" },
+    { id: "scram4",              pos: false, r: 1.53, T: 0.0887, B: 0.0579, lg: "+0.426", off: "20 / 24" },
+    { id: "scram5",              pos: false, r: 1.22, T: 0.4042, B: 0.3318, lg: "+0.197", off: "24 / 24" }
+  ];
+  var host = document.getElementById("chart");
+  if (!host) return;
+  data.forEach(function (d) {
+    var row = document.createElement("div");
+    row.className = "row";
+    row.tabIndex = 0;
+    row.title = d.id + "  —  T " + d.T.toFixed(4) + " · background " + d.B.toFixed(4) +
+                " · log gap " + d.lg + " · off-target >50% " + d.off;
+    var name = document.createElement("div");
+    name.className = "name";
+    name.textContent = d.id;
+    var track = document.createElement("div");
+    track.className = "track";
+    var bar = document.createElement("div");
+    bar.className = "bar" + (d.pos ? " on" : "");
+    bar.style.width = (100 * d.r / MAX).toFixed(2) + "%";
+    track.appendChild(bar);
+    var val = document.createElement("div");
+    val.className = "val";
+    val.textContent = d.r.toFixed(2) + "×";
+    row.appendChild(name);
+    row.appendChild(track);
+    row.appendChild(val);
+    host.appendChild(row);
+  });
+})();
+</script>
+</body>
+</html>

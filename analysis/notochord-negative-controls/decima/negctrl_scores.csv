@@ -1,0 +1,181 @@
+checkpoint,sequence,role,sequence_md5,stage,n_target_heads,status,n_background_celltypes,target_mean,background_mean,log_gap,n_above_50pct,passes_50pct,worst_offtarget,worst_ratio
+zebrahub,original_ISM_random_seed_42,parent_positive_lab_validated,85c88ae60aa1ece866904eb9ba1d1e2a,2dpf,1,scored,40,2.24402,1.26844,0.57048,22,False,floor plate rhombomere region,1.1591
+zebrahub,original_ISM_random_seed_42,parent_positive_lab_validated,85c88ae60aa1ece866904eb9ba1d1e2a,5dpf,1,scored,37,2.02345,1.65875,0.19874,28,False,epithelial cell,1.658
+zebrahub,original_ISM_random_seed_42,parent_positive_lab_validated,85c88ae60aa1ece866904eb9ba1d1e2a,10hpf,1,scored,11,0.38076,0.19341,0.67738,6,False,midbrain neural keel,0.6003
+zebrahub,original_ISM_random_seed_42,parent_positive_lab_validated,85c88ae60aa1ece866904eb9ba1d1e2a,12hpf,1,scored,22,0.4933,0.25007,0.67938,9,False,floor plate,0.8281
+zebrahub,original_ISM_random_seed_42,parent_positive_lab_validated,85c88ae60aa1ece866904eb9ba1d1e2a,14hpf,1,scored,24,1.19304,0.34358,1.24484,1,False,floor plate,0.5543
+zebrahub,original_ISM_random_seed_42,parent_positive_lab_validated,85c88ae60aa1ece866904eb9ba1d1e2a,16hpf,1,scored,24,1.51198,0.38744,1.36162,0,True,floor plate,0.4452
+zebrahub,original_ISM_random_seed_42,parent_positive_lab_validated,85c88ae60aa1ece866904eb9ba1d1e2a,19hpf,1,scored,26,1.32141,0.43216,1.11765,1,False,neural crest,0.7624
+zebrahub,original_ISM_random_seed_42,parent_positive_lab_validated,85c88ae60aa1ece866904eb9ba1d1e2a,24hpf,1,scored,31,1.08131,0.65214,0.50566,17,False,neural crest,1.2858
+zebrahub,scram1,negative_control_dinuc_shuffle,bac79b5d59103dcdcaf074f77db72e41,2dpf,1,scored,40,0.33356,0.66015,-0.68264,40,False,macrophage,9.9919
+zebrahub,scram1,negative_control_dinuc_shuffle,bac79b5d59103dcdcaf074f77db72e41,5dpf,1,scored,37,0.81072,1.02925,-0.23867,37,False,macrophage,3.7015
+zebrahub,scram1,negative_control_dinuc_shuffle,bac79b5d59103dcdcaf074f77db72e41,10hpf,1,scored,11,0.19267,0.21462,-0.1079,11,False,anterior axial hypoblast,1.7357
+zebrahub,scram1,negative_control_dinuc_shuffle,bac79b5d59103dcdcaf074f77db72e41,12hpf,1,scored,22,0.35756,0.24812,0.36536,21,False,yolk syncytial layer,1.4891
+zebrahub,scram1,negative_control_dinuc_shuffle,bac79b5d59103dcdcaf074f77db72e41,14hpf,1,scored,24,0.34691,0.27479,0.23305,24,False,primordial germ cell,1.2736
+zebrahub,scram1,negative_control_dinuc_shuffle,bac79b5d59103dcdcaf074f77db72e41,16hpf,1,scored,24,0.38771,0.31238,0.21602,24,False,common myeloid progenitor,2.0681
+zebrahub,scram1,negative_control_dinuc_shuffle,bac79b5d59103dcdcaf074f77db72e41,19hpf,1,scored,26,0.37871,0.34431,0.09523,26,False,immune system,4.2812
+zebrahub,scram1,negative_control_dinuc_shuffle,bac79b5d59103dcdcaf074f77db72e41,24hpf,1,scored,31,0.63728,0.51587,0.21135,25,False,blood island,4.4983
+zebrahub,scram2,negative_control_dinuc_shuffle,fce14de2998eab2b4b0b55e931e23224,2dpf,1,scored,40,1.22704,1.94189,-0.45906,40,False,macrophage,4.2639
+zebrahub,scram2,negative_control_dinuc_shuffle,fce14de2998eab2b4b0b55e931e23224,5dpf,1,scored,37,2.29735,2.69924,-0.16121,37,False,macrophage,1.9776
+zebrahub,scram2,negative_control_dinuc_shuffle,fce14de2998eab2b4b0b55e931e23224,10hpf,1,scored,11,0.67096,0.60943,0.09618,11,False,anterior axial hypoblast,1.3424
+zebrahub,scram2,negative_control_dinuc_shuffle,fce14de2998eab2b4b0b55e931e23224,12hpf,1,scored,22,1.04584,0.79701,0.27171,22,False,yolk syncytial layer,1.3921
+zebrahub,scram2,negative_control_dinuc_shuffle,fce14de2998eab2b4b0b55e931e23224,14hpf,1,scored,24,1.07219,0.83272,0.25276,24,False,endoderm,1.2478
+zebrahub,scram2,negative_control_dinuc_shuffle,fce14de2998eab2b4b0b55e931e23224,16hpf,1,scored,24,1.22667,1.01709,0.18736,24,False,common myeloid progenitor,1.3843
+zebrahub,scram2,negative_control_dinuc_shuffle,fce14de2998eab2b4b0b55e931e23224,19hpf,1,scored,26,1.33173,1.07374,0.21532,26,False,immune system,1.7952
+zebrahub,scram2,negative_control_dinuc_shuffle,fce14de2998eab2b4b0b55e931e23224,24hpf,1,scored,31,2.23111,1.5404,0.37046,25,False,blood island,1.8824
+zebrahub,scram3,negative_control_dinuc_shuffle,f0e0959b00859178cb1580ecfd25e81b,2dpf,1,scored,40,0.35678,0.67318,-0.63491,40,False,macrophage,8.7076
+zebrahub,scram3,negative_control_dinuc_shuffle,f0e0959b00859178cb1580ecfd25e81b,5dpf,1,scored,37,0.84572,1.09316,-0.25664,37,False,macrophage,3.4923
+zebrahub,scram3,negative_control_dinuc_shuffle,f0e0959b00859178cb1580ecfd25e81b,10hpf,1,scored,11,0.16909,0.18041,-0.06479,11,False,anterior axial hypoblast,1.6474
+zebrahub,scram3,negative_control_dinuc_shuffle,f0e0959b00859178cb1580ecfd25e81b,12hpf,1,scored,22,0.31538,0.21594,0.37879,19,False,yolk syncytial layer,1.5136
+zebrahub,scram3,negative_control_dinuc_shuffle,f0e0959b00859178cb1580ecfd25e81b,14hpf,1,scored,24,0.34619,0.24166,0.35947,23,False,primordial germ cell,1.1023
+zebrahub,scram3,negative_control_dinuc_shuffle,f0e0959b00859178cb1580ecfd25e81b,16hpf,1,scored,24,0.38779,0.26863,0.36713,22,False,common myeloid progenitor,1.6033
+zebrahub,scram3,negative_control_dinuc_shuffle,f0e0959b00859178cb1580ecfd25e81b,19hpf,1,scored,26,0.37691,0.30577,0.20919,24,False,immune system,3.615
+zebrahub,scram3,negative_control_dinuc_shuffle,f0e0959b00859178cb1580ecfd25e81b,24hpf,1,scored,31,0.67421,0.48011,0.33953,20,False,blood island,3.8413
+zebrahub,scram4,negative_control_dinuc_shuffle,4b8a2e249a0661e76c0a3f445eb2219b,2dpf,1,scored,40,0.08535,0.15273,-0.58183,40,False,macrophage,12.2719
+zebrahub,scram4,negative_control_dinuc_shuffle,4b8a2e249a0661e76c0a3f445eb2219b,5dpf,1,scored,37,0.254,0.32599,-0.24953,37,False,macrophage,4.9117
+zebrahub,scram4,negative_control_dinuc_shuffle,4b8a2e249a0661e76c0a3f445eb2219b,10hpf,1,scored,11,0.05158,0.06812,-0.27807,11,False,anterior axial hypoblast,2.1415
+zebrahub,scram4,negative_control_dinuc_shuffle,4b8a2e249a0661e76c0a3f445eb2219b,12hpf,1,scored,22,0.09101,0.06216,0.3812,19,False,yolk syncytial layer,1.4176
+zebrahub,scram4,negative_control_dinuc_shuffle,4b8a2e249a0661e76c0a3f445eb2219b,14hpf,1,scored,24,0.11844,0.07833,0.41351,20,False,primordial germ cell,1.1529
+zebrahub,scram4,negative_control_dinuc_shuffle,4b8a2e249a0661e76c0a3f445eb2219b,16hpf,1,scored,24,0.08868,0.0579,0.4263,20,False,common myeloid progenitor,1.6073
+zebrahub,scram4,negative_control_dinuc_shuffle,4b8a2e249a0661e76c0a3f445eb2219b,19hpf,1,scored,26,0.08248,0.07683,0.07089,25,False,immune system,5.642
+zebrahub,scram4,negative_control_dinuc_shuffle,4b8a2e249a0661e76c0a3f445eb2219b,24hpf,1,scored,31,0.0958,0.10503,-0.09205,25,False,blood island,8.7392
+zebrahub,scram5,negative_control_dinuc_shuffle,6615923d6de536a78bcd74b7af2662e8,2dpf,1,scored,40,0.38766,0.77899,-0.69788,40,False,macrophage,11.4105
+zebrahub,scram5,negative_control_dinuc_shuffle,6615923d6de536a78bcd74b7af2662e8,5dpf,1,scored,37,0.91057,1.19874,-0.27495,37,False,macrophage,3.9803
+zebrahub,scram5,negative_control_dinuc_shuffle,6615923d6de536a78bcd74b7af2662e8,10hpf,1,scored,11,0.21013,0.22583,-0.07205,11,False,anterior axial hypoblast,1.7539
+zebrahub,scram5,negative_control_dinuc_shuffle,6615923d6de536a78bcd74b7af2662e8,12hpf,1,scored,22,0.3701,0.27667,0.29098,22,False,yolk syncytial layer,1.8924
+zebrahub,scram5,negative_control_dinuc_shuffle,6615923d6de536a78bcd74b7af2662e8,14hpf,1,scored,24,0.37435,0.29851,0.2264,24,False,primordial germ cell,1.2735
+zebrahub,scram5,negative_control_dinuc_shuffle,6615923d6de536a78bcd74b7af2662e8,16hpf,1,scored,24,0.40415,0.33181,0.19721,24,False,common myeloid progenitor,2.1323
+zebrahub,scram5,negative_control_dinuc_shuffle,6615923d6de536a78bcd74b7af2662e8,19hpf,1,scored,26,0.42123,0.39079,0.07501,26,False,immune system,4.6582
+zebrahub,scram5,negative_control_dinuc_shuffle,6615923d6de536a78bcd74b7af2662e8,24hpf,1,scored,31,0.73576,0.58884,0.22275,25,False,blood island,4.9292
+zebrahub,ISM_NOTO16_C02_noto_v2,designed_notochord_positive,0f387eebf4eee8da2d8a085fa447081b,2dpf,1,scored,40,2.15042,1.23974,0.55076,22,False,floor plate rhombomere region,1.1733
+zebrahub,ISM_NOTO16_C02_noto_v2,designed_notochord_positive,0f387eebf4eee8da2d8a085fa447081b,5dpf,1,scored,37,1.92324,1.65191,0.15208,29,False,epithelial cell,1.6987
+zebrahub,ISM_NOTO16_C02_noto_v2,designed_notochord_positive,0f387eebf4eee8da2d8a085fa447081b,10hpf,1,scored,11,0.41061,0.20428,0.69815,5,False,anterior axial hypoblast,0.7343
+zebrahub,ISM_NOTO16_C02_noto_v2,designed_notochord_positive,0f387eebf4eee8da2d8a085fa447081b,12hpf,1,scored,22,0.53974,0.26228,0.72168,10,False,yolk syncytial layer,0.8094
+zebrahub,ISM_NOTO16_C02_noto_v2,designed_notochord_positive,0f387eebf4eee8da2d8a085fa447081b,14hpf,1,scored,24,1.16807,0.3523,1.19864,2,False,floor plate,0.5828
+zebrahub,ISM_NOTO16_C02_noto_v2,designed_notochord_positive,0f387eebf4eee8da2d8a085fa447081b,16hpf,1,scored,24,1.53484,0.38237,1.38979,0,True,floor plate,0.4503
+zebrahub,ISM_NOTO16_C02_noto_v2,designed_notochord_positive,0f387eebf4eee8da2d8a085fa447081b,19hpf,1,scored,26,1.40013,0.44567,1.14475,1,False,neural crest,0.7152
+zebrahub,ISM_NOTO16_C02_noto_v2,designed_notochord_positive,0f387eebf4eee8da2d8a085fa447081b,24hpf,1,scored,31,1.0473,0.62125,0.52224,15,False,neural crest,1.3967
+zebrahub,ISM_NOTO16_C03_foxa2,designed_notochord_positive,e75dc5c4961f807bb735450943024036,2dpf,1,scored,40,2.16092,1.41971,0.42008,28,False,floor plate rhombomere region,1.3017
+zebrahub,ISM_NOTO16_C03_foxa2,designed_notochord_positive,e75dc5c4961f807bb735450943024036,5dpf,1,scored,37,1.87667,1.76368,0.0621,31,False,epithelial cell,2.0654
+zebrahub,ISM_NOTO16_C03_foxa2,designed_notochord_positive,e75dc5c4961f807bb735450943024036,10hpf,1,scored,11,0.4181,0.22403,0.62394,7,False,anterior axial hypoblast,0.7674
+zebrahub,ISM_NOTO16_C03_foxa2,designed_notochord_positive,e75dc5c4961f807bb735450943024036,12hpf,1,scored,22,0.53884,0.27219,0.68292,10,False,yolk syncytial layer,0.7873
+zebrahub,ISM_NOTO16_C03_foxa2,designed_notochord_positive,e75dc5c4961f807bb735450943024036,14hpf,1,scored,24,1.16219,0.38143,1.11414,2,False,floor plate,0.5797
+zebrahub,ISM_NOTO16_C03_foxa2,designed_notochord_positive,e75dc5c4961f807bb735450943024036,16hpf,1,scored,24,1.41599,0.40333,1.25582,0,True,floor plate,0.491
+zebrahub,ISM_NOTO16_C03_foxa2,designed_notochord_positive,e75dc5c4961f807bb735450943024036,19hpf,1,scored,26,1.27719,0.50768,0.92256,3,False,neural crest,0.8917
+zebrahub,ISM_NOTO16_C03_foxa2,designed_notochord_positive,e75dc5c4961f807bb735450943024036,24hpf,1,scored,31,1.00315,0.70602,0.35126,21,False,neural crest,1.705
+zebrahub,ISM_random_seed_1337,designed_notochord_positive,39cd8f3ac2072205f757415b722b437b,2dpf,1,scored,40,2.09902,1.59542,0.27434,31,False,floor plate rhombomere region,1.3279
+zebrahub,ISM_random_seed_1337,designed_notochord_positive,39cd8f3ac2072205f757415b722b437b,5dpf,1,scored,37,2.37175,2.05941,0.14121,31,False,epithelial cell,1.6677
+zebrahub,ISM_random_seed_1337,designed_notochord_positive,39cd8f3ac2072205f757415b722b437b,10hpf,1,scored,11,0.42282,0.25562,0.50324,9,False,anterior axial hypoblast,0.8641
+zebrahub,ISM_random_seed_1337,designed_notochord_positive,39cd8f3ac2072205f757415b722b437b,12hpf,1,scored,22,0.58494,0.31606,0.61558,12,False,yolk syncytial layer,0.959
+zebrahub,ISM_random_seed_1337,designed_notochord_positive,39cd8f3ac2072205f757415b722b437b,14hpf,1,scored,24,1.20529,0.42337,1.04624,2,False,floor plate,0.5403
+zebrahub,ISM_random_seed_1337,designed_notochord_positive,39cd8f3ac2072205f757415b722b437b,16hpf,1,scored,24,1.30978,0.48487,0.99374,2,False,floor plate,0.5868
+zebrahub,ISM_random_seed_1337,designed_notochord_positive,39cd8f3ac2072205f757415b722b437b,19hpf,1,scored,26,1.29486,0.57478,0.81218,4,False,neural crest,0.8992
+zebrahub,ISM_random_seed_1337,designed_notochord_positive,39cd8f3ac2072205f757415b722b437b,24hpf,1,scored,31,1.22077,0.84906,0.36311,24,False,neural crest,1.5136
+zebrahub,ISM_NOTO16_C01_tbxta,designed_notochord_positive,9a088895855882a8ba4e787a8e074e32,2dpf,1,scored,40,2.14882,1.41162,0.42018,27,False,floor plate rhombomere region,1.2968
+zebrahub,ISM_NOTO16_C01_tbxta,designed_notochord_positive,9a088895855882a8ba4e787a8e074e32,5dpf,1,scored,37,1.93724,1.63895,0.16721,28,False,epithelial cell,1.8068
+zebrahub,ISM_NOTO16_C01_tbxta,designed_notochord_positive,9a088895855882a8ba4e787a8e074e32,10hpf,1,scored,11,0.27842,0.1363,0.71426,3,False,anterior axial hypoblast,0.7358
+zebrahub,ISM_NOTO16_C01_tbxta,designed_notochord_positive,9a088895855882a8ba4e787a8e074e32,12hpf,1,scored,22,0.36867,0.17096,0.76847,9,False,floor plate,0.7806
+zebrahub,ISM_NOTO16_C01_tbxta,designed_notochord_positive,9a088895855882a8ba4e787a8e074e32,14hpf,1,scored,24,0.93413,0.25813,1.28616,0,True,primordial germ cell,0.4693
+zebrahub,ISM_NOTO16_C01_tbxta,designed_notochord_positive,9a088895855882a8ba4e787a8e074e32,16hpf,1,scored,24,1.04636,0.29768,1.25704,1,False,floor plate,0.5289
+zebrahub,ISM_NOTO16_C01_tbxta,designed_notochord_positive,9a088895855882a8ba4e787a8e074e32,19hpf,1,scored,26,1.13412,0.37198,1.11477,1,False,neural crest,0.7758
+zebrahub,ISM_NOTO16_C01_tbxta,designed_notochord_positive,9a088895855882a8ba4e787a8e074e32,24hpf,1,scored,31,1.08886,0.61792,0.56654,14,False,neural crest,1.2122
+daniocell,original_ISM_random_seed_42,parent_positive_lab_validated,85c88ae60aa1ece866904eb9ba1d1e2a,7-9,1,scored,14,0.03234,0.01815,0.57755,7,False,periderm,1.4284
+daniocell,original_ISM_random_seed_42,parent_positive_lab_validated,85c88ae60aa1ece866904eb9ba1d1e2a,10-12,1,scored,12,0.06407,0.02118,1.10697,2,False,progenitors,0.5859
+daniocell,original_ISM_random_seed_42,parent_positive_lab_validated,85c88ae60aa1ece866904eb9ba1d1e2a,14-21,1,scored,73,0.40742,0.07765,1.6576,4,False,xanthoblasts,2.3719
+daniocell,original_ISM_random_seed_42,parent_positive_lab_validated,85c88ae60aa1ece866904eb9ba1d1e2a,24-34,1,scored,90,0.85143,0.13563,1.83701,7,False,xanthophores,1.779
+daniocell,original_ISM_random_seed_42,parent_positive_lab_validated,85c88ae60aa1ece866904eb9ba1d1e2a,36-46,1,scored,95,1.50289,0.19088,2.06348,7,False,xanthophores,0.8854
+daniocell,original_ISM_random_seed_42,parent_positive_lab_validated,85c88ae60aa1ece866904eb9ba1d1e2a,48-58,1,scored,105,1.64886,0.26612,1.8239,9,False,melanoblasts,1.2516
+daniocell,original_ISM_random_seed_42,parent_positive_lab_validated,85c88ae60aa1ece866904eb9ba1d1e2a,60-70,1,scored,104,0.69102,0.33099,0.7361,36,False,retinal pigmented epithelium,2.8267
+daniocell,original_ISM_random_seed_42,parent_positive_lab_validated,85c88ae60aa1ece866904eb9ba1d1e2a,84-94,1,scored,111,0.7848,0.40178,0.66952,41,False,retinal pigmented epithelium,4.0803
+daniocell,original_ISM_random_seed_42,parent_positive_lab_validated,85c88ae60aa1ece866904eb9ba1d1e2a,108-118,1,scored,109,1.21525,0.4778,0.93351,35,False,retinal pigmented epithelium,2.8793
+daniocell,original_ISM_random_seed_42,parent_positive_lab_validated,85c88ae60aa1ece866904eb9ba1d1e2a,120,1,scored,89,0.95848,0.36398,0.96824,24,False,retinal pigmented epithelium,2.5321
+daniocell,scram1,negative_control_dinuc_shuffle,bac79b5d59103dcdcaf074f77db72e41,7-9,1,scored,14,0.03335,0.0203,0.49645,6,False,muscle precursor cells,1.1392
+daniocell,scram1,negative_control_dinuc_shuffle,bac79b5d59103dcdcaf074f77db72e41,10-12,1,scored,12,0.0632,0.01968,1.16665,1,False,somites 1-6,0.6368
+daniocell,scram1,negative_control_dinuc_shuffle,bac79b5d59103dcdcaf074f77db72e41,14-21,1,scored,73,0.12452,0.03555,1.25361,14,False,macrophages,2.1677
+daniocell,scram1,negative_control_dinuc_shuffle,bac79b5d59103dcdcaf074f77db72e41,24-34,1,scored,90,0.15393,0.05433,1.04132,24,False,macrophages,1.9161
+daniocell,scram1,negative_control_dinuc_shuffle,bac79b5d59103dcdcaf074f77db72e41,36-46,1,scored,95,0.19084,0.07408,0.94629,29,False,macrophages,1.9785
+daniocell,scram1,negative_control_dinuc_shuffle,bac79b5d59103dcdcaf074f77db72e41,48-58,1,scored,105,0.12327,0.09125,0.30074,44,False,macrophages,6.1635
+daniocell,scram1,negative_control_dinuc_shuffle,bac79b5d59103dcdcaf074f77db72e41,60-70,1,scored,104,0.08607,0.11751,-0.31134,53,False,stromal cells,7.8922
+daniocell,scram1,negative_control_dinuc_shuffle,bac79b5d59103dcdcaf074f77db72e41,84-94,1,scored,111,0.07815,0.14882,-0.64409,69,False,macrophages,15.0059
+daniocell,scram1,negative_control_dinuc_shuffle,bac79b5d59103dcdcaf074f77db72e41,108-118,1,scored,109,0.25112,0.20945,0.18143,48,False,stromal cells,4.1872
+daniocell,scram1,negative_control_dinuc_shuffle,bac79b5d59103dcdcaf074f77db72e41,120,1,scored,89,0.15559,0.15611,-0.0033,38,False,visceral smooth muscle,8.6921
+daniocell,scram2,negative_control_dinuc_shuffle,fce14de2998eab2b4b0b55e931e23224,7-9,1,scored,14,0.06975,0.0371,0.63148,6,False,axial mesoderm,0.8485
+daniocell,scram2,negative_control_dinuc_shuffle,fce14de2998eab2b4b0b55e931e23224,10-12,1,scored,12,0.13423,0.04392,1.11714,2,False,somites 1-6,0.6488
+daniocell,scram2,negative_control_dinuc_shuffle,fce14de2998eab2b4b0b55e931e23224,14-21,1,scored,73,0.32735,0.11043,1.08669,17,False,macrophages,2.2487
+daniocell,scram2,negative_control_dinuc_shuffle,fce14de2998eab2b4b0b55e931e23224,24-34,1,scored,90,0.44393,0.18418,0.87977,29,False,macrophages,2.1564
+daniocell,scram2,negative_control_dinuc_shuffle,fce14de2998eab2b4b0b55e931e23224,36-46,1,scored,95,0.57402,0.23135,0.90874,29,False,satellite cells,1.8897
+daniocell,scram2,negative_control_dinuc_shuffle,fce14de2998eab2b4b0b55e931e23224,48-58,1,scored,105,0.38062,0.30332,0.22701,48,False,macrophages,4.8857
+daniocell,scram2,negative_control_dinuc_shuffle,fce14de2998eab2b4b0b55e931e23224,60-70,1,scored,104,0.33931,0.36383,-0.06977,53,False,stromal cells,4.4769
+daniocell,scram2,negative_control_dinuc_shuffle,fce14de2998eab2b4b0b55e931e23224,84-94,1,scored,111,0.25017,0.43105,-0.54409,80,False,macrophages,8.2172
+daniocell,scram2,negative_control_dinuc_shuffle,fce14de2998eab2b4b0b55e931e23224,108-118,1,scored,109,0.66708,0.58279,0.13508,55,False,mural cell,3.293
+daniocell,scram2,negative_control_dinuc_shuffle,fce14de2998eab2b4b0b55e931e23224,120,1,scored,89,0.44741,0.45084,-0.00763,45,False,visceral smooth muscle,5.0846
+daniocell,scram3,negative_control_dinuc_shuffle,f0e0959b00859178cb1580ecfd25e81b,7-9,1,scored,14,0.02787,0.01753,0.46349,6,False,muscle precursor cells,1.1851
+daniocell,scram3,negative_control_dinuc_shuffle,f0e0959b00859178cb1580ecfd25e81b,10-12,1,scored,12,0.05164,0.018,1.05402,2,False,somites 1-6,0.6832
+daniocell,scram3,negative_control_dinuc_shuffle,f0e0959b00859178cb1580ecfd25e81b,14-21,1,scored,73,0.12614,0.03566,1.26325,15,False,macrophages,2.2915
+daniocell,scram3,negative_control_dinuc_shuffle,f0e0959b00859178cb1580ecfd25e81b,24-34,1,scored,90,0.15532,0.05564,1.02656,26,False,macrophages,2.0324
+daniocell,scram3,negative_control_dinuc_shuffle,f0e0959b00859178cb1580ecfd25e81b,36-46,1,scored,95,0.18604,0.0778,0.87181,30,False,macrophages,2.2446
+daniocell,scram3,negative_control_dinuc_shuffle,f0e0959b00859178cb1580ecfd25e81b,48-58,1,scored,105,0.12813,0.09794,0.26862,43,False,macrophages,6.8241
+daniocell,scram3,negative_control_dinuc_shuffle,f0e0959b00859178cb1580ecfd25e81b,60-70,1,scored,104,0.08813,0.13193,-0.40351,56,False,stromal cells,8.4851
+daniocell,scram3,negative_control_dinuc_shuffle,f0e0959b00859178cb1580ecfd25e81b,84-94,1,scored,111,0.08286,0.1741,-0.74246,76,False,macrophages,17.319
+daniocell,scram3,negative_control_dinuc_shuffle,f0e0959b00859178cb1580ecfd25e81b,108-118,1,scored,109,0.28306,0.24718,0.13555,45,False,smooth muscle (likely visceral),5.0031
+daniocell,scram3,negative_control_dinuc_shuffle,f0e0959b00859178cb1580ecfd25e81b,120,1,scored,89,0.17899,0.186,-0.03842,40,False,visceral smooth muscle,10.1738
+daniocell,scram4,negative_control_dinuc_shuffle,4b8a2e249a0661e76c0a3f445eb2219b,7-9,1,scored,14,0.05468,0.03421,0.46904,6,False,muscle precursor cells,1.1831
+daniocell,scram4,negative_control_dinuc_shuffle,4b8a2e249a0661e76c0a3f445eb2219b,10-12,1,scored,12,0.07477,0.02648,1.03794,3,False,somites 1-6,0.7217
+daniocell,scram4,negative_control_dinuc_shuffle,4b8a2e249a0661e76c0a3f445eb2219b,14-21,1,scored,73,0.07486,0.02722,1.0116,18,False,slow muscle,1.9438
+daniocell,scram4,negative_control_dinuc_shuffle,4b8a2e249a0661e76c0a3f445eb2219b,24-34,1,scored,90,0.05331,0.02885,0.61409,40,False,unknown,2.6149
+daniocell,scram4,negative_control_dinuc_shuffle,4b8a2e249a0661e76c0a3f445eb2219b,36-46,1,scored,95,0.08187,0.03281,0.91447,27,False,macrophages,1.8819
+daniocell,scram4,negative_control_dinuc_shuffle,4b8a2e249a0661e76c0a3f445eb2219b,48-58,1,scored,105,0.04907,0.03652,0.29537,49,False,macrophages,5.7307
+daniocell,scram4,negative_control_dinuc_shuffle,4b8a2e249a0661e76c0a3f445eb2219b,60-70,1,scored,104,0.02757,0.0422,-0.4257,72,False,macrophages,9.1786
+daniocell,scram4,negative_control_dinuc_shuffle,4b8a2e249a0661e76c0a3f445eb2219b,84-94,1,scored,111,0.02502,0.05618,-0.80904,86,False,macrophages,17.6079
+daniocell,scram4,negative_control_dinuc_shuffle,4b8a2e249a0661e76c0a3f445eb2219b,108-118,1,scored,109,0.08613,0.07818,0.09686,60,False,stromal cells,4.4738
+daniocell,scram4,negative_control_dinuc_shuffle,4b8a2e249a0661e76c0a3f445eb2219b,120,1,scored,89,0.05852,0.05806,0.00778,50,False,macrophages,7.3257
+daniocell,scram5,negative_control_dinuc_shuffle,6615923d6de536a78bcd74b7af2662e8,7-9,1,scored,14,0.08272,0.05448,0.41768,10,False,muscle precursor cells,1.009
+daniocell,scram5,negative_control_dinuc_shuffle,6615923d6de536a78bcd74b7af2662e8,10-12,1,scored,12,0.1411,0.05667,0.91229,3,False,somites 1-6,0.6317
+daniocell,scram5,negative_control_dinuc_shuffle,6615923d6de536a78bcd74b7af2662e8,14-21,1,scored,73,0.2677,0.12593,0.75409,21,False,macrophages,5.3361
+daniocell,scram5,negative_control_dinuc_shuffle,6615923d6de536a78bcd74b7af2662e8,24-34,1,scored,90,0.24394,0.17082,0.3563,40,False,macrophages,5.6206
+daniocell,scram5,negative_control_dinuc_shuffle,6615923d6de536a78bcd74b7af2662e8,36-46,1,scored,95,0.31845,0.18657,0.53464,35,False,macrophages,4.6857
+daniocell,scram5,negative_control_dinuc_shuffle,6615923d6de536a78bcd74b7af2662e8,48-58,1,scored,105,0.19809,0.21518,-0.08274,56,False,macrophages,12.2393
+daniocell,scram5,negative_control_dinuc_shuffle,6615923d6de536a78bcd74b7af2662e8,60-70,1,scored,104,0.16625,0.23934,-0.36443,66,False,macrophages,14.0323
+daniocell,scram5,negative_control_dinuc_shuffle,6615923d6de536a78bcd74b7af2662e8,84-94,1,scored,111,0.1281,0.29026,-0.81795,97,False,macrophages,22.6866
+daniocell,scram5,negative_control_dinuc_shuffle,6615923d6de536a78bcd74b7af2662e8,108-118,1,scored,109,0.44056,0.43733,0.00736,62,False,macrophages,5.1576
+daniocell,scram5,negative_control_dinuc_shuffle,6615923d6de536a78bcd74b7af2662e8,120,1,scored,89,0.31603,0.33547,-0.0597,49,False,macrophages,8.3551
+daniocell,ISM_NOTO16_C02_noto_v2,designed_notochord_positive,0f387eebf4eee8da2d8a085fa447081b,7-9,1,scored,14,0.05999,0.03385,0.57214,7,False,periderm,1.4272
+daniocell,ISM_NOTO16_C02_noto_v2,designed_notochord_positive,0f387eebf4eee8da2d8a085fa447081b,10-12,1,scored,12,0.10682,0.03907,1.00586,2,False,progenitors,0.5896
+daniocell,ISM_NOTO16_C02_noto_v2,designed_notochord_positive,0f387eebf4eee8da2d8a085fa447081b,14-21,1,scored,73,0.55064,0.10492,1.65785,3,False,xanthoblasts,1.5903
+daniocell,ISM_NOTO16_C02_noto_v2,designed_notochord_positive,0f387eebf4eee8da2d8a085fa447081b,24-34,1,scored,90,1.11733,0.18401,1.80368,6,False,xanthophores,1.243
+daniocell,ISM_NOTO16_C02_noto_v2,designed_notochord_positive,0f387eebf4eee8da2d8a085fa447081b,36-46,1,scored,95,1.48315,0.24549,1.79866,7,False,iridoblasts,0.8707
+daniocell,ISM_NOTO16_C02_noto_v2,designed_notochord_positive,0f387eebf4eee8da2d8a085fa447081b,48-58,1,scored,105,1.56609,0.32626,1.56864,9,False,xanthoblasts,1.1828
+daniocell,ISM_NOTO16_C02_noto_v2,designed_notochord_positive,0f387eebf4eee8da2d8a085fa447081b,60-70,1,scored,104,0.8604,0.4044,0.755,40,False,xanthoblasts,1.7451
+daniocell,ISM_NOTO16_C02_noto_v2,designed_notochord_positive,0f387eebf4eee8da2d8a085fa447081b,84-94,1,scored,111,0.73185,0.44973,0.48694,44,False,melanocytes,2.8261
+daniocell,ISM_NOTO16_C02_noto_v2,designed_notochord_positive,0f387eebf4eee8da2d8a085fa447081b,108-118,1,scored,109,1.25831,0.55141,0.82504,36,False,retinal pigmented epithelium,1.996
+daniocell,ISM_NOTO16_C02_noto_v2,designed_notochord_positive,0f387eebf4eee8da2d8a085fa447081b,120,1,scored,89,1.01795,0.41295,0.90223,27,False,melanoblasts/melanocytes,1.9026
+daniocell,ISM_NOTO16_C03_foxa2,designed_notochord_positive,e75dc5c4961f807bb735450943024036,7-9,1,scored,14,0.03961,0.02605,0.41915,8,False,periderm,1.6649
+daniocell,ISM_NOTO16_C03_foxa2,designed_notochord_positive,e75dc5c4961f807bb735450943024036,10-12,1,scored,12,0.09037,0.03359,0.98952,3,False,progenitors,0.6654
+daniocell,ISM_NOTO16_C03_foxa2,designed_notochord_positive,e75dc5c4961f807bb735450943024036,14-21,1,scored,73,0.61666,0.11869,1.64779,4,False,xanthoblasts,2.0619
+daniocell,ISM_NOTO16_C03_foxa2,designed_notochord_positive,e75dc5c4961f807bb735450943024036,24-34,1,scored,90,1.51355,0.22404,1.9104,7,False,xanthophores,1.3712
+daniocell,ISM_NOTO16_C03_foxa2,designed_notochord_positive,e75dc5c4961f807bb735450943024036,36-46,1,scored,95,2.65646,0.30253,2.17257,7,False,parachordal cartilage,0.7142
+daniocell,ISM_NOTO16_C03_foxa2,designed_notochord_positive,e75dc5c4961f807bb735450943024036,48-58,1,scored,105,2.97221,0.42232,1.95129,5,False,xanthoblasts,0.8239
+daniocell,ISM_NOTO16_C03_foxa2,designed_notochord_positive,e75dc5c4961f807bb735450943024036,60-70,1,scored,104,1.43892,0.51745,1.02274,30,False,xanthoblasts,1.7356
+daniocell,ISM_NOTO16_C03_foxa2,designed_notochord_positive,e75dc5c4961f807bb735450943024036,84-94,1,scored,111,1.2207,0.61734,0.68176,40,False,retinal pigmented epithelium,2.756
+daniocell,ISM_NOTO16_C03_foxa2,designed_notochord_positive,e75dc5c4961f807bb735450943024036,108-118,1,scored,109,2.24687,0.67795,1.19822,32,False,retinal pigmented epithelium,1.6625
+daniocell,ISM_NOTO16_C03_foxa2,designed_notochord_positive,e75dc5c4961f807bb735450943024036,120,1,scored,89,1.40112,0.53579,0.96129,24,False,melanoblasts/melanocytes,2.2281
+daniocell,ISM_random_seed_1337,designed_notochord_positive,39cd8f3ac2072205f757415b722b437b,7-9,1,scored,14,0.03835,0.02716,0.34492,9,False,periderm,2.1465
+daniocell,ISM_random_seed_1337,designed_notochord_positive,39cd8f3ac2072205f757415b722b437b,10-12,1,scored,12,0.07923,0.03178,0.91338,3,False,progenitors,0.698
+daniocell,ISM_random_seed_1337,designed_notochord_positive,39cd8f3ac2072205f757415b722b437b,14-21,1,scored,73,0.55462,0.13625,1.40381,4,False,xanthoblasts,3.447
+daniocell,ISM_random_seed_1337,designed_notochord_positive,39cd8f3ac2072205f757415b722b437b,24-34,1,scored,90,1.23078,0.25496,1.57429,7,False,xanthophores,2.9225
+daniocell,ISM_random_seed_1337,designed_notochord_positive,39cd8f3ac2072205f757415b722b437b,36-46,1,scored,95,2.59135,0.35258,1.99466,7,False,melanocytes,1.2591
+daniocell,ISM_random_seed_1337,designed_notochord_positive,39cd8f3ac2072205f757415b722b437b,48-58,1,scored,105,2.37927,0.48627,1.58778,11,False,melanocytes,1.6163
+daniocell,ISM_random_seed_1337,designed_notochord_positive,39cd8f3ac2072205f757415b722b437b,60-70,1,scored,104,1.46885,0.60404,0.8886,28,False,xanthoblasts,2.8725
+daniocell,ISM_random_seed_1337,designed_notochord_positive,39cd8f3ac2072205f757415b722b437b,84-94,1,scored,111,1.33399,0.78104,0.53531,38,False,melanocytes,4.4191
+daniocell,ISM_random_seed_1337,designed_notochord_positive,39cd8f3ac2072205f757415b722b437b,108-118,1,scored,109,2.71258,0.92625,1.07452,28,False,xanthophores,1.9691
+daniocell,ISM_random_seed_1337,designed_notochord_positive,39cd8f3ac2072205f757415b722b437b,120,1,scored,89,1.86887,0.7151,0.96066,23,False,melanoblasts/melanocytes,3.1497
+daniocell,ISM_NOTO16_C01_tbxta,designed_notochord_positive,9a088895855882a8ba4e787a8e074e32,7-9,1,scored,14,0.05326,0.03058,0.55472,7,False,periderm,1.3463
+daniocell,ISM_NOTO16_C01_tbxta,designed_notochord_positive,9a088895855882a8ba4e787a8e074e32,10-12,1,scored,12,0.11746,0.03966,1.08575,2,False,prechordal plate,0.5652
+daniocell,ISM_NOTO16_C01_tbxta,designed_notochord_positive,9a088895855882a8ba4e787a8e074e32,14-21,1,scored,73,0.56711,0.09905,1.7449,3,False,xanthoblasts,0.9697
+daniocell,ISM_NOTO16_C01_tbxta,designed_notochord_positive,9a088895855882a8ba4e787a8e074e32,24-34,1,scored,90,1.19399,0.19512,1.81142,2,False,parachordal cartilage,0.8265
+daniocell,ISM_NOTO16_C01_tbxta,designed_notochord_positive,9a088895855882a8ba4e787a8e074e32,36-46,1,scored,95,1.64708,0.27241,1.79946,4,False,parachordal cartilage,0.6773
+daniocell,ISM_NOTO16_C01_tbxta,designed_notochord_positive,9a088895855882a8ba4e787a8e074e32,48-58,1,scored,105,1.72623,0.38352,1.5043,14,False,parachordal cartilage,0.8318
+daniocell,ISM_NOTO16_C01_tbxta,designed_notochord_positive,9a088895855882a8ba4e787a8e074e32,60-70,1,scored,104,1.08284,0.47031,0.83395,40,False,stromal cells,1.6467
+daniocell,ISM_NOTO16_C01_tbxta,designed_notochord_positive,9a088895855882a8ba4e787a8e074e32,84-94,1,scored,111,0.87685,0.55778,0.45237,45,False,fibroblasts,1.9838
+daniocell,ISM_NOTO16_C01_tbxta,designed_notochord_positive,9a088895855882a8ba4e787a8e074e32,108-118,1,scored,109,1.52588,0.62902,0.88616,36,False,retinal pigmented epithelium,1.4744
+daniocell,ISM_NOTO16_C01_tbxta,designed_notochord_positive,9a088895855882a8ba4e787a8e074e32,120,1,scored,89,1.12322,0.50309,0.80318,29,False,cartilage,1.6354
