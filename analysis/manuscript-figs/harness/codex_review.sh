@@ -17,6 +17,15 @@ EXTRA="${3:-}"
 [[ -f "$PNG" ]]   || { echo "{\"score\":0,\"verdict\":\"render missing: $PNG\",\"issues\":[],\"works\":[]}"; exit 0; }
 [[ -f "$BRIEF" ]] || { echo "{\"score\":0,\"verdict\":\"brief missing: $BRIEF\",\"issues\":[],\"works\":[]}"; exit 0; }
 
+# An optional second image, for CONTEXT only. CODEX_CONTEXT_PNG names it, and the extra
+# instruction must say what it is. A panel is judged against its whole figure this way,
+# because panels can each be right and still not sit together.
+IMAGES=(-i "$PNG")
+if [[ -n "${CODEX_CONTEXT_PNG:-}" ]]; then
+    [[ -f "$CODEX_CONTEXT_PNG" ]] || { echo "{\"score\":0,\"verdict\":\"context render missing: $CODEX_CONTEXT_PNG\",\"issues\":[],\"works\":[]}"; exit 0; }
+    IMAGES+=(-i "$CODEX_CONTEXT_PNG")
+fi
+
 PROMPT=$(cat <<EOF
 You are peer-reviewing one panel of a figure for a Nature Methods Brief Communication.
 You are the independent reviewer: you did not design this and you owe it nothing.
@@ -73,7 +82,7 @@ OUT=$(printf '%s' "$PROMPT" | timeout 600 codex exec \
         -c model_reasoning_effort="high" \
         --sandbox read-only \
         --skip-git-repo-check \
-        -i "$PNG" 2>/dev/null)
+        "${IMAGES[@]}" 2>/dev/null)
 
 # codex exec echoes the session header, the prompt and then the reply, and prints the reply
 # twice. Take the LAST balanced JSON object in the stream.
