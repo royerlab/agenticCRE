@@ -345,3 +345,17 @@ WHAT TO JUDGE IN THIS ROUND. The content is settled, so judge the craft:
   - how panel b sits in Figure 1 with panels a and c
 A finding that changes WHAT is drawn belongs in this review only if the drawing says
 something false.
+
+--------------------------------------------------------------------------
+ROUND 27, 2026-11-02. Three changes after the first review of round 26.
+--------------------------------------------------------------------------
+
+1. The stage titles of the AI/ML chain no longer share one line. "Predicted tracks"
+   stays on the glyph's ceiling, and "Input DNA" stands the same distance over its own
+   sequence as "Predicted tracks" stands over its track frame. The reviewer had read
+   "Input DNA" as floating 9 mm over the sequence.
+2. The one-hot grid's hairlines print darker (grey 110, was 126). The Biologist's
+   downstream exons print at grey 169, which is the tone of the gene model under the
+   predicted tracks (they printed at 188). The windows still print darker, at 153.
+3. A drawing fault is removed: each start-site arrow in the Biologist column carried a
+   hairline down from its arrowhead and a dash over its stem. Neither encoded anything.

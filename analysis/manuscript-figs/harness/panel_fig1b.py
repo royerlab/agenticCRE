@@ -1634,6 +1634,39 @@ def _recolour_two(im, body_lum, body_grey, ink_grey):
     return np.clip(np.dstack([out, out, out, t]), 0.0, 1.0)
 
 
+def _two_print(body_grey, ink_grey):
+    """The grey a body handed to :func:`_recolour_two` at *body_grey* PRINTS at on white.
+
+    The map writes a pixel's tone into its colour AND makes the pixel as transparent as
+    that tone is light, so on white paper a body stated at b, over darkest ink g, prints at
+    1 - (1 - b)^2 / (1 - g), which is lighter than b. Only the darkest ink, at alpha 1,
+    prints at the tone it is given.
+    """
+    b, g = body_grey / 255.0, ink_grey / 255.0
+    return 255.0 * (1.0 - (1.0 - b) ** 2 / (1.0 - g))
+
+
+def _two_body_for(print_grey, ink_grey):
+    """The body grey to hand :func:`_recolour_two` so that the body PRINTS at *print_grey*."""
+    q, g = print_grey / 255.0, ink_grey / 255.0
+    return 255.0 * (1.0 - np.sqrt((1.0 - q) * (1.0 - g)))
+
+
+def _print_mode(img):
+    """The commonest grey an RGBA float image PRINTS at on white paper, over its ink.
+
+    :func:`_ink_stats` weights each pixel's colour by its alpha, which is the tone of the
+    ink. This composites the colour over the page by its alpha, which is the tone a reader
+    sees; the two differ wherever a mark is partly transparent. The commonest printed grey
+    of a flat-filled mark is its fill, which is the tone a reader compares.
+    """
+    q = 255.0 - img[..., 3] * (255.0 - _grey8_img(img[..., :3]))
+    keep = q < 242.0
+    if not keep.any():
+        return 255.0
+    return float(np.bincount(np.round(q[keep]).astype(int)).argmax())
+
+
 def _keyed_cell(colour, gamma=1.0, dark=TARGET_DARK):
     """Cell 0, remapped onto one agent colour, its darkest ink printing at *dark*."""
     return _recolour(_cell(0), _floor_for(colour, dark), colour, gamma)
@@ -2080,7 +2113,12 @@ RANK_RULE_H, RANK_RULE_PAD = 0.22, 0.30
 #: and the window is itself held off the panel's 36-level band on the nine glyph medians.
 #: What makes the blocks read is their size and their own near-black stroke, which
 #: ``_recolour_two`` lands on ``RANK_ARROW_DARK``, not a darker fill.
-RANK_GENE_DARK = 160.0
+#: ROUND 27 STATES THE BODY AS IT PRINTS. ``_recolour_two`` makes a mid-tone as
+#: transparent as it is light, so the 160 stated here printed at 188 on the page, and the
+#: round-27 reviewer read the downstream exons as pale at page size. The bound above still
+#: holds, measured as printed: the body must print lighter than the window. The tone is
+#: ``RANK_GENE_PRINT``, set beside the tracks' own gene model, and ``_two_body_for``
+#: solves the body grey from it.
 #: and the printed grey of its DARKEST ink, which is the bent start-site arrow. That
 #: arrow is the one mark in this glyph fixing what "upstream" means, so it takes the
 #: panel's structural ink -- the tone the two gutter arrows carry -- rather than the tone
@@ -2381,6 +2419,12 @@ def _fatten(im, k):
     """
     if k <= 0:
         return im
+    # A roll wraps, so ink on the clip's own edge would print on the opposite edge. Round
+    # 27 found the start-site arrows of column 1 carrying exactly that: a hairline down
+    # from each arrowhead and a dash over each stem. ``_fatten_edge`` pads the clip first.
+    edge = np.concatenate([im[0], im[-1], im[:, 0], im[:, -1]])
+    assert edge.min() >= 0.97, \
+        "this clip's ink reaches its own edge, so a roll wraps it: use _fatten_edge"
     out = im.copy()
     for dy in range(-k, k + 1):
         for dx in range(-k, k + 1):
@@ -2536,7 +2580,8 @@ def glyph_candidates(fig, ax, x, y_base, w, h, y_flow):
         art, n_exon = built[k]
         # NEUTRAL, not tinted: the green is the rule drawn under it, below.
         win = _recolour(slab[..., :3], RANK_WIN_DARK / 255.0, None, RANK_GAMMA)
-        body = _recolour_two(art, body_lum, RANK_GENE_DARK, RANK_ARROW_DARK)
+        body = _recolour_two(art, body_lum, _two_body_for(RANK_GENE_PRINT, RANK_ARROW_DARK),
+                             RANK_ARROW_DARK)
 
         bar_mid = first_mid + k * pitch
         # The start site of THIS row, and the gene model hung off it. The window runs
@@ -2554,8 +2599,9 @@ def glyph_candidates(fig, ax, x, y_base, w, h, y_flow):
         _place_art(fig, body, tss - GENE_LEAD * unit_w, bar_mid - gene_h / 2.0,
                    art.shape[1] * scale, gene_h)
         # The author's own start-site arrow, once per row, standing on the intron line
-        # INSIDE the window it marks the start site of.
-        _place_art(fig, _recolour(_fatten(arrow[..., :3], TSS_FATTEN),
+        # INSIDE the window it marks the start site of. ``_fatten_edge``, because the clip
+        # is cropped to its own ink and a plain roll printed its edges on the far side.
+        _place_art(fig, _recolour(_fatten_edge(arrow[..., :3], TSS_FATTEN),
                                   RANK_ARROW_DARK / 255.0),
                    tss, bar_mid - arrow_h, arrow_w, arrow_h)
 
@@ -2569,6 +2615,7 @@ def glyph_candidates(fig, ax, x, y_base, w, h, y_flow):
             "half": win_h / 2.0,
             "end": tss - GENE_LEAD * unit_w + art.shape[1] * scale,
             "win_med": win_med, "win_dark": win_dark, "gene_med": gene_med,
+            "win_print": _print_mode(win), "gene_print": _print_mode(body),
             "win_sat": float((win[..., :3].max(axis=2) - win[..., :3].min(axis=2)).max()),
             "gene_sat": float((body[..., :3].max(axis=2)
                                - body[..., :3].min(axis=2)).max())})
@@ -2719,7 +2766,10 @@ ORACLE_GAP = 0.082
 #: own fills and keep the network a silhouette rather than a block; the realised darkest
 #: ink of each clip is read back off the published render by the ``_CELL_BOX`` check,
 #: and the seven glyph medians are held inside one 36-level band.
-ORACLE_GRID_DARK = 126.0
+#: ROUND 27 TAKES THE GRID FROM 126 TO 110. The round-27 reviewer read its borders as
+#: "pale and fine compared with the surrounding text", and at 126 the cage printed
+#: lighter than the type of the stage titles over it.
+ORACLE_GRID_DARK = 110.0
 #: WHERE A FILLED CELL OF THE ONE-HOT GRID PRINTS, and why the grid needs two stated
 #: tones where the network needs one.
 #:
@@ -3161,6 +3211,10 @@ TRACK_GENE_FATTEN = 1
 #: ``TRACK_TSS_H``, because it is the mark that says which way transcription runs.
 TRACK_GENE_DARK = 138.0
 TRACK_GENE_INK = 96.0
+#: ROUND 27: WHAT A GENE BODY PRINTS AT, here and in column 1. This model prints its body
+#: at this grey, and the Biologist's four models take the same printed tone, so the panel
+#: draws one gene model one way. Column 1 stated 160 and printed 188 until round 27.
+RANK_GENE_PRINT = _two_print(TRACK_GENE_DARK, TRACK_GENE_INK)
 #: THE START-SITE ARROW IS PLACED SEPARATELY, and that is what makes the cue read.
 #:
 #: ``gene_model_tss`` carries its own bent arrow in the upper part of the clip. Placed
@@ -3327,10 +3381,10 @@ def glyph_tracks(fig, ax, x, y_base, w, h, y_flow):
     # to 9.0 mm in column 1, and its intron line and its bent start-site arrow are one
     # pixel wide in the clip: unfattened they printed 0.13 pt and the gene read as a row
     # of loose blocks with nothing joining them.
-    _place_art(fig, _recolour_two(_fatten_edge(gene_body, TRACK_GENE_FATTEN),
-                                  model["body_lum"],
-                                  TRACK_GENE_DARK, TRACK_GENE_INK),
-               cx0, y_base - gene_h, w_full, gene_h, "tracks/gene")
+    gene_img = _recolour_two(_fatten_edge(gene_body, TRACK_GENE_FATTEN), model["body_lum"],
+                             TRACK_GENE_DARK, TRACK_GENE_INK)
+    _TRACK["gene_print"] = _print_mode(gene_img)
+    _place_art(fig, gene_img, cx0, y_base - gene_h, w_full, gene_h, "tracks/gene")
     # ``_fatten_edge`` and not ``_fatten``: the arrow clip is trimmed to its own ink on
     # all four sides, and ``_fatten`` grows ink by ROLLING the image, so three pixels of
     # the arrowhead wrapped onto the left margin and the mark read as pointing backwards.
@@ -3558,6 +3612,7 @@ def glyph_oracle(fig, ax, x, y_base, w, h, y_flow):
             f"the title {t.get_text()!r} prints {25.4 * tw_:.2f} mm over a " \
             f"{25.4 * (b_ - a_):.2f} mm stage"
     _NET["titles"] = tops
+    _NET["flow"] = y_flow
     _NET["split"] = (x + gw, x + gw + ORACLE_SPLIT_GAP)
     _NET["split2"] = (x_tr - ORACLE_SPLIT_GAP, x_tr)
     _NET["halves"] = (gw, nw, tw)
@@ -6116,6 +6171,39 @@ def word_ink(fig, buf, dpi, t, x_from):
     return box
 
 
+def seat_stage_titles(fig, buf, dpi):
+    """Seat each stage title of the AI/ML chain the same distance over its own art.
+
+    ROUND 27. The three stages are centred on the flow line, each at its own height, and
+    their titles stood on one line at the glyph's ceiling. The tracks are the tallest
+    stage, so "Predicted tracks" stood 4.1 mm over its art and "Input DNA" 8.9 mm over the
+    sequence, and the round-27 reviewer read the input title as floating in empty space.
+    The tallest stage keeps its title on the ceiling, which is where the heading check
+    reads the glyph's topmost ink. Every other title drops by the distance its own art
+    stands lower, so each title keeps one gap to the art it names.
+    """
+    rend = fig.canvas.get_renderer()
+    tops = []
+    for t, (a_, b_) in zip(_NET["titles"], _NET["stages"]):
+        if not t.get_text():
+            tops.append(None)
+            continue
+        y_low = H - t.get_window_extent(rend).y0 / dpi
+        art = ink_box(buf, dpi, a_, b_, y_low + 0.005, _NET["flow"])
+        assert art is not None, f"no art under the stage title {t.get_text()!r}"
+        tops.append(art[2])
+    ref = min(v for v in tops if v is not None)
+    _NET["title_drop"] = {}
+    for t, top in zip(_NET["titles"], tops):
+        if top is None:
+            continue
+        x_, y_ = t.get_position()
+        t.set_position((x_, y_ + (top - ref)))
+        _NET["title_drop"][t.get_text()] = top - ref
+    assert min(_NET["title_drop"].values()) == 0.0, \
+        "no stage title stayed on the glyph's ceiling"
+
+
 def place_headings(fig, ax, buf, dpi):
     """Put the three heading marks in, sized to one cap height and set one gap off the
     rendered ink of the word beside each.
@@ -6841,8 +6929,16 @@ def run_build_checks(fig, letter, ink, buf, dpi, steps):
         f"a window kept a tint: {[round(r['win_sat'], 3) for r in cand]}"
     assert all(r["gene_sat"] <= 0.015 for r in cand), \
         f"a gene body kept saturation: {[round(r['gene_sat'], 3) for r in cand]}"
-    assert all(r["win_med"] < r["gene_med"] for r in cand), \
-        "a gene body carries more ink than the window beside it"
+    # AS PRINTED, not in the colour channel. A gene body is partly transparent, so its
+    # colour is darker than what prints; since round 27 the body is stated as it prints,
+    # and its colour sits darker than the window's while its printed tone stays lighter.
+    assert all(r["win_print"] < r["gene_print"] for r in cand), \
+        "a gene body prints darker than the window beside it: " + \
+        ", ".join(f"{r['gene']} {r['win_print']:.0f}/{r['gene_print']:.0f}" for r in cand)
+    # ROUND 27: THE PANEL'S TWO GENE MODELS PRINT ONE BODY TONE.
+    assert all(abs(r["gene_print"] - _TRACK["gene_print"]) <= 2.0 for r in cand), \
+        f"the gene bodies print at {[round(r['gene_print']) for r in cand]} in column 1 " \
+        f"and at {_TRACK['gene_print']:.0f} under the predicted tracks"
     # ONE tone for the four windows. A fade down the rows would be read as rank, and
     # these rows are four genes; the guide's section 4 says so and this holds it.
     assert max(r["win_med"] for r in cand) - min(r["win_med"] for r in cand) < 1.0, \
@@ -7375,6 +7471,7 @@ def main():
     # produced, and without the two crossings the panel reads as three unrelated
     # pipelines.
     ink, buf0, dpi = measure_glyphs(fig)
+    seat_stage_titles(fig, buf0, dpi)
     place_headings(fig, ax, buf0, dpi)
     centre_captions(fig, buf0, dpi, ink)
     steps = place_arrows(fig, ax, buf0, dpi, ink)
@@ -7553,8 +7650,9 @@ def main():
     print("  gene models, exons drawn and printed length: " +
           "  ".join(f"{r['gene']} {r['exons']}ex {25.4 * (r['end'] - r['tss']):.1f}mm"
                     for r in _LOCUS["rows"]) +
-          f"; windows one tone at grey {_LOCUS['rows'][0]['win_med']:.0f}, "
-          f"gene models {_LOCUS['rows'][0]['gene_med']:.0f}")
+          f"; as printed, windows at grey {_LOCUS['rows'][0]['win_print']:.0f} and gene "
+          f"bodies at {_LOCUS['rows'][0]['gene_print']:.0f} (the tracks' gene model "
+          f"{_TRACK['gene_print']:.0f})")
     site_key = " and ".join(
         "{} at hue {:.0f} grey {:.0f}".format(f, _MOTIF["site_hue"][f],
                                               _MOTIF["site_grey"][f])
@@ -7633,6 +7731,8 @@ def main():
           f"{ISM_KEY_ROW}, column {ISM_KEY_COL}, the best cell by "
           f"{100 * _ISM_EDIT['lead']:.0f} per cent, and the deepest loss is "
           f"{_ISM_EDIT['deepest']:.2f} times the boxed gain")
+    print("  stage titles seated over their own art: " +
+          ", ".join(f"{k!r} {25.4 * v:.2f} mm down" for k, v in _NET["title_drop"].items()))
     print(f"  panel b is {25.4 * H:.2f} mm tall")
     print("  cells, median/darkest printed grey: " +
           "  ".join(f"{k} {_CELL_GREY[k]:.0f}/{_CELL_DARK[k]:.0f}"
