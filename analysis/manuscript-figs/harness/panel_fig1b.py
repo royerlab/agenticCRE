@@ -851,16 +851,28 @@ ROUND_W = 0.0
 ROUND_PAD = 0.012
 TRAJ_HEAD = 0.022
 TRAJ_N = 60
-#: Where the target trace turns and how sharply, and how far it falls before it turns.
-#: The author's own trace sits low, dips, then rises as a sigmoid from about 30 per cent
-#: across and plateaus by about 75 per cent.
-TRAJ_MID, TRAJ_K, TRAJ_DIP = 0.46, 11.0, 0.07
-#: The off-target trace: one early bump, then flat with gentle ripples. Its mean level and
-#: the size of those two features, as fractions of the box height.
-#: Round 19 lifts the level from 0.30 to 0.36 of the box. At 0.30 the flat trace ran
-#: 0.76 mm over the baseline, and the baseline, its five ticks and its arrowhead are the
-#: same grey: at 170 mm the off-target trace and the x axis read as one thickened rule.
-TRAJ_OFF_LEVEL, TRAJ_OFF_BUMP, TRAJ_OFF_RIPPLE = 0.36, 0.11, 0.030
+#: ROUND 26 STARTS THE TWO TRACES AT ONE LEVEL. The author, on 2026-11-02: "the black
+#: and green curves should start from roughly similar y-value, as these were usually
+#: random sequences, that do not have any specificity (over celltypes)". Every earlier
+#: round that drew this curve started the target under the off-target and dipped it
+#: further, so the gap began negative.
+#:
+#: The run's own per-round files agree with the author (``ism_csv/*_ism.csv`` of job
+#: 34667012, read 2026-11-02). At round 1 the five notochord optimisations sit at target
+#: 0.12 to 0.44 and background 0.06 to 0.29. At round 100 the target is 0.84 to 1.12 and
+#: the background 0.19 to 0.22. The target makes 67 to 81 per cent of its gain by round
+#: 25, so it rises fast and then levels off. The background stays between 0.06 and 0.31
+#: in all 100 rounds of all five runs.
+#: Heights are fractions of the box, and ``TRAJ_TAU`` and ``TRAJ_OFF_PEAK`` are
+#: fractions of the rounds.
+TRAJ_START = 0.22                       # both traces, at the first round
+TRAJ_TOP = 0.94                         # the target, at the last round
+TRAJ_TAU = 0.22                         # 69 per cent of the target's rise by a quarter
+#: The off-target keeps the author's own shape, one early bump and then gentle ripples,
+#: but the bump now rises out of the shared start instead of standing over it. Drawn
+#: flat, the trace was the axis's grey on a line parallel to the axis, and read as a
+#: second baseline.
+TRAJ_OFF_BUMP, TRAJ_OFF_PEAK, TRAJ_OFF_RIPPLE = 0.11, 0.13, 0.030
 #: How far the target trace must END above the off-target trace, as a fraction of the box.
 #: This is the one thing the glyph claims, and it is a claim about the OPTIMISER, not about
 #: the design: greedy ISM accepts only substitutions that raise the objective, and the
@@ -4135,8 +4147,8 @@ TRAJ_WORD = "gap"
 
 #: ROUND 25: THE ROUNDS CURVE AS A SMALL GLYPH BESIDE THE MATRIX, layout B. The
 #: author asked for it "much smaller" or not at all. At the matrix's own height it cannot
-#: keep the author's 2.5 to 1 proportion inside the AI/ML column, so it keeps their shape
-#: constants and gives up the proportion.
+#: keep the author's 2.5 to 1 proportion inside the AI/ML column, so it gives the
+#: proportion up.
 TRAJ_SMALL_W = 0.620                    # 15.7 mm: the plot, its bracket, and "gap"
 TRAJ_SMALL_BRACKET_F = 0.27
 TRAJ_SMALL_GAP = 0.100                  # 2.5 mm, the matrix's edge to the curve's axis
@@ -4146,17 +4158,25 @@ TRAJ_SMALL_AXIS = "rounds"
 def _traj_draw(ax, x, base, plot_w, box):
     """The rounds curve in a plot *plot_w* wide and *box* tall, its axis on *base*.
 
-    ``glyph_traj`` draws it in a glyph of its own at the author's proportion; layout B
-    draws it beside the matrix at the matrix's height. The shape constants are round 19's
-    in both.
+    Both traces start at ``TRAJ_START``, because a random start sequence is predicted about
+    as active in the target as in the other cell types. The target then rises and levels
+    off, the off-target stays where it started, and the gap between them opens round by
+    round.
     """
     t = np.linspace(0.0, 1.0, TRAJ_N)
-    rise = 1.0 / (1.0 + np.exp(-TRAJ_K * (t - TRAJ_MID)))
-    tgt = rise - TRAJ_DIP * np.exp(-0.5 * ((t - 0.16) / 0.10) ** 2)
-    tgt = 0.10 + 0.84 * (tgt - tgt.min()) / (tgt.max() - tgt.min())
-    off = (TRAJ_OFF_LEVEL
-           + TRAJ_OFF_BUMP * np.exp(-0.5 * ((t - 0.13) / 0.07) ** 2)
+    rise = (1.0 - np.exp(-t / TRAJ_TAU)) / (1.0 - np.exp(-1.0 / TRAJ_TAU))
+    tgt = TRAJ_START + (TRAJ_TOP - TRAJ_START) * rise
+    off = (TRAJ_START
+           + TRAJ_OFF_BUMP * (t / TRAJ_OFF_PEAK) * np.exp(1.0 - t / TRAJ_OFF_PEAK)
            + TRAJ_OFF_RIPPLE * np.sin(9.0 * np.pi * t))
+    assert tgt[0] == off[0] == TRAJ_START, "the two traces do not start at one level"
+    # Greedy ISM accepts a substitution only when it raises the objective, and the
+    # objective is this gap. A gap that closes from one drawn round to the next draws an
+    # optimiser that accepted a worse sequence.
+    tr = np.linspace(0.0, 1.0, TRAJ_ROUNDS)
+    gap_r = np.interp(tr, t, tgt) - np.interp(tr, t, off)
+    assert np.all(np.diff(gap_r) > 0.0), \
+        f"the gap at the drawn rounds is {np.round(gap_r, 2).tolist()}, and it closes"
     split = float(tgt[-1] - off[-1])
     assert split >= TRAJ_SPLIT_MIN, \
         f"the two traces end {100 * split:.0f} per cent of the box apart, so the glyph " \
@@ -4176,7 +4196,6 @@ def _traj_draw(ax, x, base, plot_w, box):
     ax.plot(x + t * plot_w, base - tgt * box, color=TARGET_INK, lw=LW_HAIR + 0.35, zorder=4)
     # One marker a round, so the horizontal axis is rounds of mutagenesis rather than an
     # unnamed continuum, and a tick under each so the count is readable off the axis.
-    tr = np.linspace(0.0, 1.0, TRAJ_ROUNDS)
     ax.plot(x + tr * plot_w, base - np.interp(tr, t, tgt) * box, linestyle="none",
             marker="o", ms=TRAJ_DOT, mfc=TARGET_INK, mec="none", zorder=5)
     for xt in x + tr * plot_w:
