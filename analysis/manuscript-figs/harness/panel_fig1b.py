@@ -3698,8 +3698,10 @@ ISM_SEED = 47
 #: clear the matrix before it climbs.
 #: and it is a FRACTION of the drawn count now, not a column index, so the edit stays
 #: where the author put it when the count changes.
-ISM_KEY_AT = 0.78
-ISM_KEY_COL = min(int(round(ISM_KEY_AT * (ISM_COLS - 1))), ISM_COLS - 5)
+#: ROUND 25 TAKES THE POSITION OFF THE AUTHOR'S PAGE rather than off a fraction: the field
+#: is theirs now, so the box is where they drew it, row G, column 32 of 40 counting from 1.
+#: ``glyph_ism`` asserts that this is the best cell of the field it reads.
+ISM_KEY_COL = 31
 ISM_KEY_ROW = 2                         # G, the row the author's own box sits on
 #: The best OTHER substitution in the drawn matrix, as a fraction of the accepted one.
 #:
@@ -3746,7 +3748,10 @@ ISM_LEAD = 0.87
 #: guard it has always been rather than the thing that sets the shape. Their strip is
 #: 1.51 times the 0.66 mm a column needs to read as a column, so nothing is being
 #: squeezed to reach it.
-ISM_ROW_H_MAX = 0.0917
+#: ROUND 25 TAKES IT TO 0.079, 2.0 mm. The author asked for a shorter panel, and the row
+#: is the one dimension of the matrix that is not theirs to keep: at 2.0 mm the four labels
+#: still stand 0.49 mm apart, and the cell is 2.0 times as tall as wide against their 2.3.
+ISM_ROW_H_MAX = 0.079
 #: The matrix's own width: the author's page box, 112.79 pt. The glyph adds its row
 #: labels and the lane the return path climbs in.
 ISM_MAT_W = 112.79 / 72.0
@@ -3988,33 +3993,82 @@ def _ism_fill(v):
     return tint(c, 1.0 - ISM_SAT * min(abs(v), 1.0) ** ISM_GAMMA)
 
 
+#: The author's field, read off their clip once per build. See ``_ism_author_field``.
+ISM_FIELD: dict = {}
+#: A cell of the author's clip reads as NO CHANGE when its three channels sit this close
+#: together. It is one of their greys or whites, and both stand at the middle of their key.
+ISM_NEUTRAL_SAT = 0.03
+#: The middle of each cell that is sampled, as a fraction of its width and its height. It
+#: keeps the sample off the frame and off the box the author draws round one cell.
+ISM_SAMPLE_F = 0.40
+
+
+def _ism_author_field():
+    """The author's own 4 by 40 field, read cell by cell off their clip, as signed values
+    on this panel's ramp.
+
+    ROUND 25 STOPS INVENTING THE FIELD. Rounds 1 to 24 filled the matrix from a seed, and
+    seeded noise draws a checkerboard in which every position matters about as much as
+    every other. The author set their clip beside round 24's matrix and asked for theirs.
+    Theirs has a structure: a block of positions where every substitution lowers
+    specificity, which is what a motif the design depends on looks like under mutagenesis,
+    a few positions to its right where one substitution raises it, and the box on the best
+    of those. That structure is the claim, so it is read off their page.
+
+    Each cell's middle is sampled and projected onto ``_ism_fill``, so the field is redrawn
+    in the ramp this panel's own key prints.
+    """
+    if ISM_FIELD:
+        return ISM_FIELD["v"]
+    im = _raster(ISM_GLYPH)[..., :3].astype(float)
+    dark = im.mean(axis=2) < 0.5
+    rows = np.nonzero(dark.sum(axis=1) > 0.6 * dark.shape[1])[0]
+    cols = np.nonzero(dark.sum(axis=0) > 0.6 * dark.shape[0])[0]
+    assert rows.size >= 2 and cols.size >= 2, \
+        "the author's matrix frame was not found in their clip"
+    n_row, n_col = ISM_AUTHOR
+    r0, c0 = rows.min(), cols.min()
+    ch, cw = (rows.max() - r0) / n_row, (cols.max() - c0) / n_col
+    lo, hi = 0.5 - 0.5 * ISM_SAMPLE_F, 0.5 + 0.5 * ISM_SAMPLE_F
+    grid = np.linspace(-1.0, 1.0, 801)
+    ramp = np.array([mcolors.to_rgb(PAGE if _ism_fill(g) == "none" else _ism_fill(g))
+                     for g in grid])
+    v = np.zeros((n_row, n_col))
+    for r in range(n_row):
+        for c in range(n_col):
+            ys = slice(int(r0 + (r + lo) * ch), int(r0 + (r + hi) * ch) + 1)
+            xs = slice(int(c0 + (c + lo) * cw), int(c0 + (c + hi) * cw) + 1)
+            rgb = np.median(im[ys, xs].reshape(-1, 3), axis=0)
+            if rgb.max() - rgb.min() < ISM_NEUTRAL_SAT:
+                continue
+            v[r, c] = grid[int(np.argmin(((ramp - rgb) ** 2).sum(axis=1)))]
+    assert (v > 0.0).any() and (v < 0.0).any(), "the author's field read as one-signed"
+    ISM_FIELD["v"] = v
+    return v
+
+
 def glyph_ism(ax, x, y_base, w, h, y_flow):
-    """In silico mutagenesis as a four-row matrix: every single-base substitution scored,
-    the one the agent accepted boxed in the column's colour.
+    """In silico mutagenesis as the author draws it: four rows, one per base, each cell a
+    single-base substitution coloured by the change it makes to specificity, and the one
+    the agent accepts boxed in black.
 
-    The designed sequence stands on the glyph's ceiling as a bar, a dashed wedge opens one
-    span of it into the matrix below, and a colour key under the matrix says which end of
-    the ramp is the improvement. All three are the author's own idiom.
+    ROUND 25 DRAWS THEIR CLIP AND NOTHING ELSE. The designed sequence over the matrix, the
+    dashed wedge that opened a span of it, the dotted tie to one column and the reference
+    dashes all go. The author's reading of round 24 was that the strip said nothing clear,
+    and none of those four marks is in their own drawing. What stays is what is: the
+    field, read off their page, their frame, their box, and their key.
 
-    One column of the matrix carries the base the design ALREADY has, drawn white, because
-    a base cannot be substituted for itself. The accepted edit is the single best cell in
-    the drawn matrix, by ``ISM_LEAD``, and it is not the matrix's largest magnitude: a
-    negative cell is.
+    In layout B the rounds curve stands to the matrix's right at the matrix's own height,
+    and this glyph draws it; see ``BAND2``.
     """
     y = y_base - h
-    mat_x0, mat_x1 = x + ISM_LAB_W, x + w - ISM_LANE_W
+    mat_x0 = x + ISM_LAB_W
+    mat_x1 = x + w - ((TRAJ_SMALL_W + TRAJ_SMALL_GAP) if BAND2_TRAJ else 0.0)
     mat_w = mat_x1 - mat_x0
     assert mat_w > 0.0, f"the matrix has {25.4 * mat_w:.2f} mm of width"
     n_row = ISM_AUTHOR[0]
-    # The author's own cell shape, measured off the FRAME they draw round their field.
     a_cell, a_fw, _ = _ism_author_cell()
     _ISM_EDIT["author_mm"] = 25.4 * a_fw / RENDER_DPI
-    # THE COUNT IS THE AUTHOR'S AND THE ROW HEIGHT IS SOLVED, which is round 21's
-    # inversion. Their matrix is 4 by 40, so the cell's width is what 40 columns divide
-    # this box into, and the row is then the tallest a cell of that width may be before
-    # the field reads as a comb: ``ISM_CELL_RATIO_MAX`` times the author's own cell
-    # shape. ``ISM_ROW_H_MAX`` caps it from the other side, so a wider box one day
-    # cannot grow the rows past the height the four labels were sized for.
     cw = mat_w / ISM_COLS
     rh = min(ISM_ROW_H_MAX, ISM_CELL_RATIO_MAX * a_cell * cw)
     mat_h = n_row * rh
@@ -4022,25 +4076,14 @@ def glyph_ism(ax, x, y_base, w, h, y_flow):
         f"the author's {ISM_COLS} columns print {25.4 * cw:.3f} mm each in a " \
         f"{25.4 * mat_w:.2f} mm matrix, under the {25.4 * ISM_CELL_W_MIN:.2f} mm a " \
         f"column needs to read as a column at 170 mm"
-    # and the four row labels still have white between them. The cap is the face's own,
-    # measured once in ``CAP_PER_PT``; the row is what the count left.
     lab_white = rh - ISM_LAB_SIZE * CAP_PER_PT / 72.0
     assert lab_white >= ISM_LAB_WHITE_MIN, \
         f"the four row labels stand {25.4 * lab_white:.2f} mm apart in a " \
         f"{25.4 * rh:.2f} mm row, under the {25.4 * ISM_LAB_WHITE_MIN:.2f} mm floor"
-    # THE MATRIX HANGS FROM THE COLUMN'S FLOW LINE, not from the colour key under it.
-    # The step arrow out of the oracle lands on that line and has to land on the matrix;
-    # with the row height derived, a key-anchored matrix moves out from under the arrow
-    # whenever the box changes width. The key keeps its own place against the glyph
-    # baseline and the white between the two is read back below.
-    mat_y0 = y_flow - ISM_FLOW_ROW * rh
+    # THE FIELD STANDS ON THE BAND'S CEILING. It hung from the column's flow line while a
+    # step arrow landed on it, and nothing lands on it now.
+    mat_y0 = y
     mat_y1 = mat_y0 + mat_h
-    assert mat_y0 > y + ISM_BAR_H + 2.0 * ISM_ZOOM_TICK, \
-        f"the matrix starts {25.4 * (mat_y0 - y):.2f} mm under the ceiling and the " \
-        f"sequence bar over it is {25.4 * ISM_BAR_H:.2f} mm deep"
-    assert mat_y0 < y_flow < mat_y1, \
-        f"the flow line is {25.4 * (y_flow - mat_y0):.2f} mm into a " \
-        f"{25.4 * mat_h:.2f} mm matrix"
     key_air = (y_base - ISM_KEY_H) - mat_y1
     assert key_air >= ISM_KEY_GAP, \
         f"the colour key stands {25.4 * key_air:.2f} mm under the matrix, against a " \
@@ -4056,144 +4099,46 @@ def glyph_ism(ax, x, y_base, w, h, y_flow):
     _ISM_EDIT["author_cols"] = ISM_AUTHOR[1]
     _ISM_EDIT["author_w"] = ISM_AUTHOR[1] * cell_author
 
-    rs = np.random.RandomState(ISM_SEED)
-    # The base the design already carries at each position. Its own cell scores nothing,
-    # because there is no such substitution, and it is drawn white.
-    ref = rs.randint(0, n_row, ISM_COLS)
-    if ref[ISM_KEY_COL] == ISM_KEY_ROW:
-        ref[ISM_KEY_COL] = (ISM_KEY_ROW + 1) % n_row
-    eff = rs.normal(0.0, 0.50, (n_row, ISM_COLS))
-    eff[ref, np.arange(ISM_COLS)] = 0.0
-    eff[ISM_KEY_ROW, ISM_KEY_COL] = 0.0
-    # Each sign is normalised on its own extreme, so the ramp reaches both ends of the
-    # key. The positives stop at ``ISM_LEAD`` and the accepted edit takes 1.0.
-    up, dn = eff > 0.0, eff < 0.0
-    assert up.any() and dn.any(), "the drawn matrix is one-signed"
-    eff[up] *= ISM_LEAD / eff[up].max()
-    eff[dn] /= -eff[dn].min()
-    eff[ISM_KEY_ROW, ISM_KEY_COL] = 1.0
-    assert ref[ISM_KEY_COL] != ISM_KEY_ROW, \
-        "the accepted edit substitutes the base the design already carries"
-
+    eff = _ism_author_field()
+    assert eff.shape == (n_row, ISM_COLS), \
+        f"the author's field is {eff.shape}, and this glyph draws {n_row} by {ISM_COLS}"
+    best = np.unravel_index(int(np.argmax(eff)), eff.shape)
+    assert tuple(int(i) for i in best) == (ISM_KEY_ROW, ISM_KEY_COL), \
+        f"the author's best substitution reads at row {best[0]}, column {best[1]}, and " \
+        f"the box is drawn at row {ISM_KEY_ROW}, column {ISM_KEY_COL}"
     others = eff.copy()
     others[ISM_KEY_ROW, ISM_KEY_COL] = -np.inf
-    best_other = float(others.max())
-    _ISM_EDIT["over"] = int((others > 1.0).sum())
-    _ISM_EDIT["lead"] = 1.0 - best_other
-    _ISM_EDIT["deepest"] = float(-eff.min())
-    assert _ISM_EDIT["deepest"] >= 1.0 - 1e-9, \
-        "the accepted edit is the largest magnitude in the matrix, not the best gain"
-
-    # The designed sequence, on the glyph's ceiling, with the magnified span marked on it.
-    # The span's end ticks stand proud of the bar, so the BAR sits that far down and the
-    # topmost ink of the glyph is still exactly on the column's ceiling.
-    z0, z1 = (x + f * w for f in ISM_ZOOM_F)
-    bar_y = y + ISM_ZOOM_TICK
-    ax.add_patch(Rectangle((x, bar_y), w, ISM_BAR_H, fc=tint(AGENT_INK["aiml"], 0.80),
-                           ec=AGENT_INK["aiml"], lw=LW_HAIR, zorder=2))
-    ax.add_patch(Rectangle((z0, bar_y), z1 - z0, ISM_BAR_H, fc=AGENT_INK["aiml"],
-                           ec="none", zorder=3))
-    # THE SPAN IS DIVIDED INTO AS MANY BASES AS THE MATRIX HAS COLUMNS, in page white, so
-    # the strip over the matrix is no longer a plain block: a reader counts the same number
-    # of divisions in the span as there are columns under it, which is the correspondence
-    # the reviewer could not find. The divisions are cut out of the saturated span rather
-    # than drawn over it, so they read as gaps between bases.
-    zseg = (z1 - z0) / ISM_COLS
-    for c in range(1, ISM_COLS):
-        ax.plot([z0 + c * zseg] * 2, [bar_y, bar_y + ISM_BAR_H], color=PAGE, lw=LW_HAIR,
-                solid_capstyle="butt", zorder=4)
-    assert zseg > 1.5 * LW_HAIR / 72.0, \
-        f"a base of the magnified span is {25.4 * zseg:.3f} mm against a " \
-        f"{25.4 * LW_HAIR / 72.0:.3f} mm division"
-    # and the span's two ends stand proud, so the two dashed legs leave a mark rather than
-    # a point on a rule.
-    for a in (z0, z1):
-        ax.plot([a, a], [bar_y - ISM_ZOOM_TICK, bar_y + ISM_BAR_H + ISM_ZOOM_TICK],
-                color=AGENT_INK["aiml"], lw=LW_HAIR + 0.2, solid_capstyle="butt",
-                zorder=4)
-    # ONE BASE OF THE SPAN IS NAMED, and it is the one the agent edited. The reviewer
-    # could not verify that the matrix is this span opened out; counting 23 divisions
-    # against 23 columns is not a check a reader performs, and a single wired pair is.
-    # The tick stands over the span at the edited base and a hairline carries it down
-    # the inside of the wedge to the top of that base's own matrix column.
-    zx = z0 + (ISM_KEY_COL + 0.5) * zseg
-    ax.plot([zx, zx], [bar_y - ISM_ZOOM_TICK, bar_y], color=AGENT_INK["aiml"],
-            lw=LW_HAIR + 0.3, solid_capstyle="butt", zorder=5)
-    ax.plot([zx, mat_x0 + (ISM_KEY_COL + 0.5) * cw],
-            [bar_y + ISM_BAR_H + ISM_ZOOM_TICK, mat_y0],
-            color=tint(AGENT_INK["aiml"], 0.55), lw=LW_HAIR, ls=(0, (1.2, 1.2)),
-            zorder=1)
-    _ISM_EDIT["tie"] = (zx, mat_x0 + (ISM_KEY_COL + 0.5) * cw)
-    # The zoom. A grey dashed wedge is a magnification and not a process step, which is
-    # the author's own distinction: they draw solid black for "feeds into" and a dashed
-    # wedge for "open this span out".
-    for a, b in ((z0, mat_x0), (z1, mat_x1)):
-        ax.plot([a, b], [bar_y + ISM_BAR_H + ISM_ZOOM_TICK, mat_y0],
-                color=tint(NEUTRAL, 0.0), lw=LW_HAIR + 0.15, ls=(0, (2.0, 1.4)),
-                zorder=1)
+    top = float(eff[ISM_KEY_ROW, ISM_KEY_COL])
+    _ISM_EDIT["over"] = int((others >= top).sum())
+    _ISM_EDIT["lead"] = 1.0 - float(others.max()) / top
+    _ISM_EDIT["deepest"] = float(-eff.min()) / top
+    _ISM_EDIT["zero"] = int((eff == 0.0).sum())
 
     for r in range(n_row):
         for c in range(ISM_COLS):
-            ax.add_patch(Rectangle((mat_x0 + c * cw, mat_y0 + r * rh), cw, rh,
-                                   fc=_ism_fill(float(eff[r, c])), ec="none", zorder=2))
-    # ONE box round the field and THREE rules across it, and no cell strokes. The
-    # author's matrix is a heatmap and their one-hot grid two glyphs to the left is a cage
-    # of rounded white cells; drawing eighty cell strokes here would give this column two
-    # four-row ACGT grids in one vocabulary. Three rules are not that. They are the row
-    # boundaries, and without them two vertically adjacent cells of similar value merge
-    # into one tall stripe: at 0.63 by 2.41 mm a cell is 3.8 times as tall as it is wide,
-    # so an unruled field reads as a comb of columns rather than as four rows of bases,
-    # which is the reading the author asked for in so many words.
-    ax.add_patch(Rectangle((mat_x0, mat_y0), mat_w, mat_h, fc="none", ec=NEUTRAL,
+            fill = _ism_fill(float(eff[r, c]))
+            if fill == "none":
+                continue
+            ax.add_patch(Rectangle((mat_x0 + c * cw, mat_y0 + r * rh), cw, rh, fc=fill,
+                                   ec="none", zorder=2))
+    # ONE DARK RULE ROUND THE FIELD AND NONE ACROSS IT, which is the author's own frame.
+    ax.add_patch(Rectangle((mat_x0, mat_y0), mat_w, mat_h, fc="none", ec=STRUCT["text"],
                            lw=LW_HAIR, zorder=4))
-    for r in range(1, n_row):
-        ax.plot([mat_x0, mat_x1], [mat_y0 + r * rh] * 2, color=tint(NEUTRAL, 0.25),
-                lw=LW_HAIR, zorder=4)
-    # The base the design already carries at each position, dashed in its own cell. Three
-    # substitutions are scored per column and one base is held; without this mark the one
-    # unscored cell is page, which is what a near-zero score also looks like, and the
-    # matrix can be read as a preference per base rather than as a score per substitution.
-    for c in range(ISM_COLS):
-        cx_ref = mat_x0 + (c + 0.5) * cw
-        cy_ref = mat_y0 + (int(ref[c]) + 0.5) * rh
-        ax.plot([cx_ref - 0.5 * ISM_REF_W * cw, cx_ref + 0.5 * ISM_REF_W * cw],
-                [cy_ref, cy_ref], color=NEUTRAL, lw=ISM_REF_LW,
-                solid_capstyle="butt", zorder=3)
-    assert len(ref) == ISM_COLS, "the reference base is not marked in every column"
-    assert not (ref[ISM_KEY_COL] == ISM_KEY_ROW), \
-        "the reference dash stands on the accepted edit"
     for r, b in enumerate(ISM_ROWS_LABEL):
         say(ax, mat_x0 - 0.016, mat_y0 + (r + 0.5) * rh, b, size=ISM_LAB_SIZE,
             ha="right", va="center")
-
-    # THE ACCEPTED SUBSTITUTION, RINGED ON ITS OWN CELL EDGE AND IN THE PANEL'S DARKEST
-    # INK, which is the one mark in this panel that does not take its column's colour.
-    #
-    # It took the column's blue through round 22, standing 0.45 mm outside the cell so it
-    # would read against the paler cells either side. Two reviews read that standoff as a
-    # SECOND outline: blue rectangle, pale ring, dark cell. Closing the standoff fixed
-    # that and broke something worse -- the keyed cell is the DARKEST BLUE in the field,
-    # because it carries the largest specificity gain, so a blue box laid on it vanished.
-    #
-    # The author's own box is black on a pale cell. This is the same choice made against
-    # a dark one: the box sits on the cell's own boundary, covering the hairline there,
-    # and is drawn in ``STRUCT["text"]``, which prints 59 grey levels off the cell it
-    # rings and reads against the pale cells beside it too. One outline, either way.
+    # The accepted substitution, boxed on its own cell edge in the panel's darkest ink, as
+    # the author boxes it.
     kx, ky = mat_x0 + (ISM_KEY_COL + 0.5) * cw, mat_y0 + (ISM_KEY_ROW + 0.5) * rh
     bw, bh = ISM_BOX_K[0] * cw, ISM_BOX_K[1] * rh
     ax.add_patch(Rectangle((kx - bw / 2.0, ky - bh / 2.0), bw, bh, fc="none",
                            ec=STRUCT["text"], lw=ISM_BOX_LW, zorder=5))
 
-    # The key: the word, the ramp, the word, as ONE GROUP centred on the matrix it
-    # explains. Rounds 15 to 20 set the two words from the glyph's own two edges inward,
-    # which at this width printed "low" and "high" about 9 mm clear of the ramp, so the
-    # three marks of a colour key read as three separate things with the panel's widest
-    # in-glyph hole between them. The ramp is still ``ISM_KEY_W_F`` of the glyph and the
-    # words stand ``KEY_GAP_W`` off its two ends; ``run_build_checks`` reads both printed
-    # boxes back and holds the white at ``KEY_WORD_WHITE``.
+    # The key: the word, the ramp, the word, centred on the matrix, and the quantity named
+    # on the line under it. The ramp keeps its round-24 width whatever the layout.
     y_txt = y_base - ISM_KEY_H
     cy_key = y_txt + ISM_KEY_CAP / 2.0
-    key_w = ISM_KEY_W_F * w
+    key_w = ISM_KEY_W_F * (ISM_MAT_W + ISM_LAB_W + ISM_LANE_W)
     kc = 0.5 * (mat_x0 + mat_x1)
     kb0, kb1 = kc - 0.5 * key_w, kc + 0.5 * key_w
     _ISM_EDIT["key_text"] = [say(ax, kb0 - KEY_GAP_W, y_txt, "lower", size=CAP_SIZE,
@@ -4212,26 +4157,20 @@ def glyph_ism(ax, x, y_base, w, h, y_flow):
     ax.add_patch(Rectangle((kb0, cy_key - ISM_KEY_BAR / 2.0), kb1 - kb0, ISM_KEY_BAR,
                            fc="none", ec=NEUTRAL, lw=LW_HAIR, zorder=3))
 
-    # Where the return path leaves, and the lane it climbs in. It leaves the BOX at its
-    # right edge, runs out of the field along the row the accepted edit sits on, and only
-    # turns up once it is clear of the matrix -- which is the author's own path: their
-    # iterate arrow leaves their highlighted cell, runs right, turns up and returns to
-    # the construct bar. It may not CLIMB over the matrix, because a dashed ascent across
-    # four rows of scores would say the matrix itself goes somewhere, and
-    # ``run_build_checks`` measures the white between the field's right edge and that
-    # ascent on the render.
-    _ISM_EDIT["xy"] = (float(kx + bw / 2.0), float(ky))
-    _ISM_EDIT["lane"] = float(mat_x1 + ISM_LANE_AT)
-    assert ISM_LANE_AT < ISM_LANE_W, "the lane stands outside the strip reserved for it"
-    _ISM_EDIT["lane_gap"] = _ISM_EDIT["lane"] - _ISM_EDIT["xy"][0]
+    # LAYOUT B: the rounds curve at the matrix's own height, its axis on the matrix's
+    # bottom edge, and the axis named on the key's line.
+    if BAND2_TRAJ:
+        cx0 = mat_x1 + TRAJ_SMALL_GAP
+        plot_w = (x + w - cx0) * (1.0 - TRAJ_SMALL_BRACKET_F)
+        _traj_draw(ax, cx0, mat_y1, plot_w, mat_h)
+        _ISM_EDIT["rounds_word"] = say(ax, cx0 + 0.5 * plot_w, y_txt, TRAJ_SMALL_AXIS,
+                                       size=CAP_SIZE, ha="center", va="top")
+
     _ISM_EDIT["mat"] = (mat_x0, mat_x1, mat_y0, mat_y1)
     _ISM_EDIT["cell"] = (cw, rh)
     _ISM_EDIT["author_cell"] = a_cell
     _ISM_EDIT["ratio"] = got
     _ISM_EDIT["box"] = (kx - bw / 2.0, kx + bw / 2.0, ky - bh / 2.0, ky + bh / 2.0)
-    _ISM_EDIT["ref_row"] = int(ref[ISM_KEY_COL])
-    _ISM_EDIT["zoom"] = (z0, z1)
-    _ISM_EDIT["zseg"] = zseg
     return h
 
 
@@ -4263,35 +4202,23 @@ TRAJ_ASPECT = 110.92 / 44.28
 TRAJ_ASPECT_TOL = 0.12
 
 
-def glyph_traj(ax, x, y_base, w, h, y_flow):
-    """What repeating the mutagenesis achieves: the target rises across rounds and the
-    other cell types do not, and the bracket names the distance between them.
+#: ROUND 25: THE ROUNDS CURVE AS A SMALL GLYPH BESIDE THE MATRIX, in layout B only. The
+#: author asked for it "much smaller" or not at all. At the matrix's own height it cannot
+#: keep the author's 2.5 to 1 proportion inside the AI/ML column, so it keeps their shape
+#: constants and gives up the proportion.
+TRAJ_SMALL_W = 0.620                    # 15.7 mm: the plot, its bracket, and "gap"
+TRAJ_SMALL_BRACKET_F = 0.27
+TRAJ_SMALL_GAP = 0.100                  # 2.5 mm, the matrix's edge to the curve's axis
+TRAJ_SMALL_AXIS = "rounds"
 
-    THE TWO TRACES CARRY NO WORDS. Green is the target cell type and grey is the rest in
-    every glyph of this panel -- the four predicted tracks two glyphs up say it first --
-    so a label here would re-state a key the reader already holds. What does need saying
-    is that the GAP is the objective, and that is the bracket.
 
-    The curve is the one round 19 drew and round 23 removed with the return path it stood
-    on; the shape constants are untouched, so this is the same claim re-laid in a box of
-    its own rather than on a loop.
+def _traj_draw(ax, x, base, plot_w, box):
+    """The rounds curve in a plot *plot_w* wide and *box* tall, its axis on *base*.
+
+    ``glyph_traj`` draws it in a glyph of its own at the author's proportion; layout B
+    draws it beside the matrix at the matrix's height. The shape constants are round 19's
+    in both.
     """
-    plot_w = w * (1.0 - TRAJ_BRACKET_F)
-    box = plot_w / TRAJ_ASPECT
-    assert box <= h, \
-        f"the trajectory's plot is {25.4 * box:.2f} mm tall in a {25.4 * h:.2f} mm band"
-    # IT STANDS ON THE PANEL'S GLYPH BASELINE, not on the band's flow line. Every glyph
-    # here lands its lowest ink on one line across the panel, which ``run_build_checks``
-    # measures; centred on the flow line instead, this curve floated 8.50 mm above it.
-    # The lowest ink is a round TICK, which hangs below the axis, so the axis sits one
-    # tick above the baseline and the ticks land on it.
-    base = y_base - TRAJ_TICK
-    assert TRAJ_TICK >= 0.5 * TRAJ_HEAD, \
-        "the axis arrowhead now hangs below the round ticks, so the ticks no longer set " \
-        "this glyph's lowest ink and the baseline it is laid against is the wrong one"
-    assert base - box >= y_base - h - 1e-9, \
-        f"the trajectory's plot reaches {25.4 * (y_base - h - (base - box)):.2f} mm " \
-        "above its band"
     t = np.linspace(0.0, 1.0, TRAJ_N)
     rise = 1.0 / (1.0 + np.exp(-TRAJ_K * (t - TRAJ_MID)))
     tgt = rise - TRAJ_DIP * np.exp(-0.5 * ((t - 0.16) / 0.10) ** 2)
@@ -4337,6 +4264,38 @@ def glyph_traj(ax, x, y_base, w, h, y_flow):
     _TRAJ["rounds"] = TRAJ_ROUNDS
     _TRAJ["bracket"] = (xb, y_hi, y_lo)
     _TRAJ["word"] = word
+
+
+def glyph_traj(ax, x, y_base, w, h, y_flow):
+    """What repeating the mutagenesis achieves: the target rises across rounds and the
+    other cell types do not, and the bracket names the distance between them.
+
+    THE TWO TRACES CARRY NO WORDS. Green is the target cell type and grey is the rest in
+    every glyph of this panel -- the four predicted tracks two glyphs up say it first --
+    so a label here would re-state a key the reader already holds. What does need saying
+    is that the GAP is the objective, and that is the bracket.
+
+    The curve is the one round 19 drew and round 23 removed with the return path it stood
+    on; the shape constants are untouched, so this is the same claim re-laid in a box of
+    its own rather than on a loop.
+    """
+    plot_w = w * (1.0 - TRAJ_BRACKET_F)
+    box = plot_w / TRAJ_ASPECT
+    assert box <= h, \
+        f"the trajectory's plot is {25.4 * box:.2f} mm tall in a {25.4 * h:.2f} mm band"
+    # IT STANDS ON THE PANEL'S GLYPH BASELINE, not on the band's flow line. Every glyph
+    # here lands its lowest ink on one line across the panel, which ``run_build_checks``
+    # measures; centred on the flow line instead, this curve floated 8.50 mm above it.
+    # The lowest ink is a round TICK, which hangs below the axis, so the axis sits one
+    # tick above the baseline and the ticks land on it.
+    base = y_base - TRAJ_TICK
+    assert TRAJ_TICK >= 0.5 * TRAJ_HEAD, \
+        "the axis arrowhead now hangs below the round ticks, so the ticks no longer set " \
+        "this glyph's lowest ink and the baseline it is laid against is the wrong one"
+    assert base - box >= y_base - h - 1e-9, \
+        f"the trajectory's plot reaches {25.4 * (y_base - h - (base - box)):.2f} mm " \
+        "above its band"
+    _traj_draw(ax, x, base, plot_w, box)
     return h
 
 
@@ -4362,6 +4321,13 @@ def glyph_traj(ax, x, y_base, w, h, y_flow):
 #: lines of one caption, which is the comparison that matters: the strip has to read as a
 #: bigger break than a line break, and it does.
 ROW_GAP = 0.045
+#: ROUND 25 DRAWS BAND 2 IN THREE LAYOUTS while the author chooses, set by the
+#: ``FIG1B_BAND2`` environment variable: A, the matrix with a one-line caption; B, A with
+#: a small rounds curve beside the matrix; C, the matrix with no caption. A is the default.
+BAND2 = os.environ.get("FIG1B_BAND2", "A")
+assert BAND2 in ("A", "B", "C"), f"FIG1B_BAND2 is {BAND2!r}, not A, B or C"
+BAND2_TRAJ = BAND2 == "B"
+BAND2_CAPTION = BAND2 != "C"
 CEIL2 = CAP_TOP + CAP_H + ROW_GAP
 #: BAND 2'S HEIGHT IS SOLVED FROM THE MATRIX, NOT DECLARED, and its flow line is NOT the
 #: band's mid-height. The first build of this layout made it the mid-height, which is
@@ -4394,17 +4360,17 @@ ISM_ROW_SHIFT = 0.000
 #: and the row has 50.2; the glyph takes the matrix's width plus its row labels and its
 #: lane, and stands centred in the row. Drawing it to the row's full width instead is
 #: what the author called too large.
-ISM_W = ISM_MAT_W + ISM_LAB_W + ISM_LANE_W
+ISM_W = COL_W["aiml"] if BAND2_TRAJ else ISM_MAT_W + ISM_LAB_W
 #: The band is derived from the parts that stand in it, PLUS one printed pixel at
 #: 300 ppi. Without it the white over the colour key comes out at exactly
 #: ``ISM_KEY_GAP`` and the floating-point comparison decides whether the build passes;
 #: the slack is a rounding allowance, not a relaxation of the floor.
 ISM_BAND_SLACK = 1.0 / 300.0
-H_ISM = (ISM_BAR_H + ISM_WEDGE_H + 4 * ISM_ROW_H_MAX + ISM_KEY_GAP + ISM_KEY_H
-         + ISM_BAND_SLACK)
+#: ROUND 25: no construct bar and no wedge, so the band is the matrix and its key.
+H_ISM = 4 * ISM_ROW_H_MAX + ISM_KEY_GAP + ISM_KEY_H + ISM_BAND_SLACK
 GLYPH_BASE2 = CEIL2 + H_ISM
 CAP_TOP2 = GLYPH_BASE2 + CAP_GAP
-FLOW2 = CEIL2 + ISM_BAR_H + ISM_WEDGE_H + ISM_FLOW_ROW * ISM_ROW_H_MAX
+FLOW2 = CEIL2 + ISM_FLOW_ROW * ISM_ROW_H_MAX
 #: The return path's horizontal run, CENTRED IN THE WHOLE STRIP BETWEEN THE TWO ROWS.
 #:
 #: That strip is 10.6 mm deep and nothing else stands in it inside this column, because
@@ -4418,7 +4384,9 @@ FLOW2 = CEIL2 + ISM_BAR_H + ISM_WEDGE_H + ISM_FLOW_ROW * ISM_ROW_H_MAX
 #: not the declaration, so the strip it is centred in is the one that ink leaves.
 ISM_CEIL_OVERSHOOT = 0.021
 APEX = 0.5 * (GLYPH_BASE + CEIL2 - ISM_CEIL_OVERSHOOT)
-H = CAP_TOP2 + CAP_H + BOTTOM_PAD
+#: Band 2's caption is ONE line since round 25, and layout C has none.
+CAP_H2 = CAP_H - CAP_LEAD
+H = (CAP_TOP2 + CAP_H2 if BAND2_CAPTION else GLYPH_BASE2) + BOTTOM_PAD
 
 
 def glyph_helix(ax, x, y_base, w, h, y_flow):
@@ -5819,20 +5787,14 @@ COLUMNS = [
 #: column above it, so what says the curve belongs to the AI/ML Scientist is that the
 #: matrix beside it does, and the matrix has not moved. Putting the curve under its own
 #: column and the matrix out in the blank would have broken that.
-ROW2_W = TRAJ_W + ARROW_W + ISM_W
-_ROW2_G = ROW2_W - ARROW_W
-#: The curve's caption is TWO WORDS and names its horizontal axis only. Its vertical axis
-#: is named by the colour key one glyph to the right -- the matrix encodes a change in the
-#: same quantity this curve plots -- and the bracket inside the glyph names the gap. Three
-#: marks, three words, no word repeated: at "specificity over rounds" the panel stood at
-#: 46 drawn words against a budget of 45, and the word that earned least was the one the
-#: key beside it already prints.
-ROW2 = ("aiml", H_ISM, [(glyph_traj, TRAJ_W / _ROW2_G, ("over rounds", "")),
-                        (glyph_ism, ISM_W / _ROW2_G, ("in silico", "mutagenesis"))])
+ROW2_W = ISM_W
+#: ROUND 25: one glyph, and its caption is one line. The third field says the two words
+#: print on one line, slanted then upright.
+ROW2 = ("aiml", H_ISM, [(glyph_ism, 1.0, ("in silico", "mutagenesis", "inline"))])
 
 
 def draw_column(fig, ax, key, h, cells, loops, x_left, band=None, heading=True,
-                row_w=None, steps=True):
+                row_w=None, steps=True, captions=True):
     """Heading and mark, three glyph cells, the captions.
 
     No arrow is drawn here, and neither is the heading's mark. A step arrow is centred on
@@ -5878,10 +5840,23 @@ def draw_column(fig, ax, key, h, cells, loops, x_left, band=None, heading=True,
         _BAND[f"{tag}{i}"] = (ceiling, base, cap_top, flow, key)
         if i == 0 and heading:
             _FIRST[key] = f"{tag}{i}"
-        head, tail = caption
-        lines = [say(ax, x + w / 2.0, cap_top, head, size=CAPTION_SIZE,
-                     slant=head in ITALIC_WORDS),
-                 say(ax, x + w / 2.0, cap_top + CAP_LEAD, tail, size=CAPTION_SIZE)]
+        if not captions:
+            x += w
+            continue
+        head, tail = caption[:2]
+        if caption[2:] == ("inline",):
+            # ONE LINE: the slanted words, then the upright ones, centred as a pair.
+            w1 = _text_w(fig, head, CAPTION_SIZE)
+            w2 = _text_w(fig, tail, CAPTION_SIZE)
+            sp = _text_w(fig, f"{head} {tail}", CAPTION_SIZE) - w1 - w2
+            x0 = x + w / 2.0 - 0.5 * (w1 + sp + w2)
+            lines = [say(ax, x0, cap_top, head, size=CAPTION_SIZE, ha="left",
+                         slant=head in ITALIC_WORDS),
+                     say(ax, x0 + w1 + sp, cap_top, tail, size=CAPTION_SIZE, ha="left")]
+        else:
+            lines = [say(ax, x + w / 2.0, cap_top, head, size=CAPTION_SIZE,
+                         slant=head in ITALIC_WORDS),
+                     say(ax, x + w / 2.0, cap_top + CAP_LEAD, tail, size=CAPTION_SIZE)]
         _CAPTIONS.append(lines)
         _CAP_NAME.append(f"{tag}{i}")
         x += w
@@ -5961,13 +5936,9 @@ REUSE_ALSO = {
 #: asserted NOT placed, so this list cannot become a back door for a clip that is drawn
 #: into the panel without the table saying so.
 REUSE_MEASURED = {
-    "ism1": (ISM_GLYPH,),
-    # The rounds curve is measured for the opposite result to the matrix's: the matrix's
-    # clip FAILS the cap floor at its box and the curve's CLEARS it, so the reason the
-    # curve is drawn cannot be type and the audit has to say what it is instead. Keeping
-    # the clip loaded is what keeps that answer honest -- if the box ever changed enough
-    # for type to become the binding reason, the report would say so.
-    "ism0": (TRAJ_GLYPH,),
+    # ROUND 25: band 2 is one glyph, and it reads the author's cell VALUES off this clip
+    # as well as their cell shape.
+    "ism0": (ISM_GLYPH,),
 }
 REUSE = {
     # The merged atlas-and-differential-test glyph. Its left half places two crops of
@@ -5998,16 +5969,7 @@ REUSE = {
     # drops it from every imported cartoon on purpose, so that no reused clip can wear a
     # sub-agent's colour. A heat map through that path is a grey field. The clip's own
     # saturation is measured below rather than asserted in prose.
-    "ism1": (ISM_GLYPH, "drawn", "hue"),
-    # The rounds curve, and it is drawn for the SAME reason as the matrix beside it. The
-    # author's clip clears the cap floor at the width this row gives it -- 6.05 pt caps
-    # in a 27.94 mm box -- so type is not what stops it. Hue is. The one claim the curve
-    # makes is that the target trace separates from the other cell types, and the clip
-    # carries that distinction in colour alone; ``_recolour`` drops hue from every
-    # imported cartoon on purpose, so a placed curve is two grey traces and the claim is
-    # gone. Drawn, the target keeps the green this panel gives the target cell type in
-    # every other glyph.
-    "ism0": (TRAJ_GLYPH, "drawn", "hue"),
+    "ism0": (ISM_GLYPH, "drawn", "hue"),
     "comp0": ("motif_scan_track", "drawn", "fill"),  # the author's own motif slab
     "comp1": ("celltype_blob_row", "reused", "crop"),
 }
@@ -6515,7 +6477,8 @@ def centre_captions(fig, buf, dpi, ink):
         mid = 0.5 * (lo + hi)
         out[name] = mid - 0.5 * (x0 + x1)
         for t in lines:
-            t.set_position((mid, t.get_position()[1]))
+            tx, ty = t.get_position()
+            t.set_position((tx + out[name], ty))
     return out
 
 
@@ -7300,22 +7263,15 @@ def run_build_checks(fig, letter, ink, buf, dpi, steps):
                                         size=t.get_fontsize(), style=want))
         assert got == want, \
             f"{t.get_text()!r} asks for {want} type and the resolved face supplies {got}"
-    assert {w for w, _ in _ITALIC_INK} == set(ITALIC_WORDS), \
+    assert {w for w, _ in _ITALIC_INK} == (set(ITALIC_WORDS) if BAND2_CAPTION else set()), \
         f"the slanted lines are {[w for w, _ in _ITALIC_INK]}, not {list(ITALIC_WORDS)}"
 
-    # The run is greedy ISM, so the accepted edit is the best cell in the drawn matrix, by
-    # a step a reader can see and not by the 1.76x round 7 drew to reach the return path.
-    # Round 9 drew two stronger marks beside it, which is an agent that passed over two
-    # better edits. The matrix's largest magnitude is still a negative cell.
+    # The run is greedy ISM, so the accepted edit is the best cell in the drawn matrix: a
+    # stronger cell beside the box would draw an agent that passed over a better edit.
+    # Since round 25 the field is the author's own, so the size of the lead is theirs and
+    # is printed rather than held to a window.
     assert _ISM_EDIT["over"] == 0, \
-        f"{_ISM_EDIT['over']} cells of the matrix score above the accepted edit"
-    assert 0.08 <= _ISM_EDIT["lead"] <= 0.20, \
-        f"the accepted edit leads the best other substitution by " \
-        f"{100 * _ISM_EDIT['lead']:.0f} per cent"
-    # A base cannot be substituted for itself, so the boxed cell may not stand on the row
-    # the design already carries at that position.
-    assert _ISM_EDIT["ref_row"] != ISM_KEY_ROW, \
-        "the accepted edit is drawn on the reference base of its own column"
+        f"{_ISM_EDIT['over']} cells of the matrix score at or above the accepted edit"
     # The two words of the colour key stay inside the glyph that draws them. A key set
     # from the glyph's two edges inward is one caption size away from running out of it.
     ism_box = _BOX[f"{COLUMNS[1][0]}{len(COLUMNS[1][2]) - 1}"]
@@ -7396,35 +7352,7 @@ def run_build_checks(fig, letter, ink, buf, dpi, steps):
     # bridge the blank runs the grouping check is read from.
     fin, fdpi = _render(fig)
 
-    # THE RETURN PATH MAY NOT CROSS THE MATRIX, and that is what replaces the weld check
-    # rounds 7 to 14 ran. With a bar profile the defect was a path lifted straight out of
-    # the keyed bar's tip in the bar's own colour: 12.5 mm of apparent bar stood over a
-    # 7.03 mm one and the picture asserted an effect size the panel has no number for. A
-    # matrix encodes nothing by height, so that defect cannot occur; the defect that can
-    # is a dashed run laid ACROSS the matrix, which says the matrix goes somewhere rather
-    # than that the accepted base is written back into the sequence.
-    #
-    # The path leaves the box sideways, clears the matrix's right edge, and climbs in its
-    # own lane. What is measured is the blank column between the two, on the render, over
-    # the rows ABOVE the accepted edit: the path's first run is a diagonal out of the box
-    # and crosses every column of this strip at the box's own row, so the strip the
-    # vertical leg climbs in is the one that has to stay white.
-    mx0, mx1, my0, my1 = _ISM_EDIT["mat"]
-    bx0, bx1, by0, by1 = _ISM_EDIT["box"]
-    lane_blank = blank_runs(fin, fdpi, my0 + 0.004, by0 - 0.004,
-                            mx1 - 0.004, _ISM_EDIT["lane"] + 0.010)
-    lane_gap = max((b_ - a_ for a_, b_ in lane_blank), default=0.0)
-    assert lane_gap >= ISM_LANE_CLEAR_MIN, \
-        f"the return path's lane leaves {25.4 * lane_gap:.2f} mm of white off the " \
-        f"matrix's right edge, against a {25.4 * ISM_LANE_CLEAR_MIN:.2f} mm floor"
-    _ISM_EDIT["lane_clear"] = lane_gap
-    # and it leaves the BOX, not the paper beside it: the row the box's right edge stands
-    # on carries ink from the box out to the lane.
-    assert ink_box(fin, fdpi, bx1 - 0.004, _ISM_EDIT["lane"], by0, by1) is not None, \
-        "the return path starts in blank paper beside the accepted edit"
     assert grey8(LOOP_INK) == grey8(HAND_INK), "the return path is not drawn in the chrome"
-    assert _ISM_EDIT["lane_gap"] >= LOOP_LANE_MIN, \
-        f"the return path climbs {25.4 * _ISM_EDIT['lane_gap']:.2f} mm from the box"
 
     # Each caption against the ink of the glyph it names, on the finished page. Round 8
     # centred every caption on its declared BOX, and "target cell type" printed 1.10 mm
@@ -7485,8 +7413,15 @@ def run_build_checks(fig, letter, ink, buf, dpi, steps):
         h_, e_ = np.histogram(gi, bins=12, range=(0, 242))
         print("  DBG comp0 ink px", gi.size, "hist",
               [(int(e_[i]), int(h_[i])) for i in range(12)])
-    assert max(greys.values()) - min(greys.values()) <= 36, \
-        f"the glyphs print across {max(greys.values()) - min(greys.values()):.0f} grey " \
+    # PER ROW since round 25, as the height ratio above has been since round 22: glyphs a
+    # reader reads across one line must not differ in weight. Band 2 holds one glyph, the
+    # author's own pale field, and the haze floor below still holds it.
+    tone_rows = {}
+    for k_, v_ in greys.items():
+        tone_rows.setdefault(round(_BAND[k_][1], 4), []).append(v_)
+    spread = max(max(v_) - min(v_) for v_ in tone_rows.values())
+    assert spread <= 36, \
+        f"the glyphs of one row print across {spread:.0f} grey " \
         f"levels: {', '.join(f'{k} {v:.0f}' for k, v in sorted(greys.items()))}"
     palest = max(greys, key=greys.get)
     assert greys[palest] <= 212, \
@@ -7514,7 +7449,7 @@ def run_build_checks(fig, letter, ink, buf, dpi, steps):
                 motif_gap=_MOTIF["stage_white"], win_off=win_off,
                 cell_dark=cell_dark, off_split=off_split, off_gaps=off_blanks,
                 name_white=min(name_white),
-                lane_clear=lane_gap, cap_off=cap_off, key_dy=key_dy, text_g=text_g,
+                cap_off=cap_off, key_dy=key_dy, text_g=text_g,
                 rails=rails, row_pitch=row_pitch[0], text_g601=text_g601,
                 flow_miss=flow_miss, cand_drop=cand_drop, off_over=_OFF["bar_over"])
 
@@ -7538,14 +7473,10 @@ def main():
     # column, and the trajectory takes the blank to its left. Laying the row out from the
     # left instead would have moved the matrix every time the curve changed width.
     k2, h2, cells2 = ROW2
-    ism_x = col_x[k2] + 0.5 * (COL_W[k2] - ISM_W) + ISM_ROW_SHIFT
-    row2_x = ism_x - ARROW_W - TRAJ_W
-    assert row2_x >= MARGIN - 1e-9, \
-        f"band 2 starts {25.4 * row2_x:.2f} mm from the page edge, inside the " \
-        f"{25.4 * MARGIN:.2f} mm margin"
+    row2_x = col_x[k2] + 0.5 * (COL_W[k2] - ROW2_W) + ISM_ROW_SHIFT
     draw_column(fig, ax, k2, h2, cells2, False, row2_x,
                 band=(CEIL2, GLYPH_BASE2, CAP_TOP2, FLOW2, "ism"), heading=False,
-                row_w=ROW2_W, steps=False)
+                row_w=ROW2_W, steps=False, captions=BAND2_CAPTION)
 
     # Measured with nothing on the page but the glyphs, so every edge read here is a
     # glyph's own ink. The six step arrows and the two gutter crossings are then placed
@@ -7680,11 +7611,6 @@ def main():
           "  ".join(f"{k.split('/')[1]} {v:.0f}" for k, v in sorted(m["cell_dark"].items())))
     print(f"  off-target stack: ring-to-cell gaps " +
           ", ".join(f"{25.4 * (b - a):.2f}" for a, b in m["off_gaps"]) + " mm")
-    print(f"  the accepted substitution is still BOXED in the matrix; what is gone is "
-          f"the path that carried it back. The lane it climbed is still reserved at "
-          f"{25.4 * _ISM_EDIT['lane_gap']:.2f} mm right of the box, clearing the matrix "
-          f"by {25.4 * _ISM_EDIT['lane_clear']:.2f} mm "
-          f"(floor {25.4 * ISM_LANE_CLEAR_MIN:.2f})")
     print("  caption off its glyph's ink: " +
           "  ".join(f"{k} {25.4 * v:+.2f}" for k, v in sorted(m["cap_off"].items())) + " mm")
     win_mm = 25.4 * (_LOCUS["rows"][0]["win"][1] - _LOCUS["rows"][0]["win"][0])
@@ -7780,21 +7706,14 @@ def main():
           f" mm apart (floor {25.4 * MOTIF_BEAT_WHITE:.2f})")
     print(f"  off-target brace: four twigs at one length of "
           f"{25.4 * _OFF['twig']:.2f} mm, joined at the spine's midpoint")
-    print(f"  the rounds curve IS in this panel again, and it is DRAWN rather than "
-          f"placed. The author asked for it back -- 'right next to ISM loop to show the "
-          f"objective' -- and round 24 put it in band 2 beside the matrix, in the blank "
-          f"the stacked layout had left under the Biologist, so it cost the panel no "
-          f"height. Type is not why it is drawn: {TRAJ_GLYPH} is 110.9 by 44.3 pt at "
-          f"6.05 pt caps and needs a 1.095 in box to clear the {REUSE_CAP_MIN} pt floor, "
-          f"which the {25.4 * TRAJ_W:.2f} mm it gets does. HUE is why: the clip's one "
-          f"claim is that the target trace separates from the rest, it carries that in "
-          f"colour alone, and `_recolour` drops hue from every imported cartoon, so a "
-          f"placed curve would be two grey traces. Drawn, the target keeps the green "
-          f"this panel gives the target cell type everywhere else. The two traces end "
-          f"{100 * _TRAJ['split']:.0f} per cent of the box apart (floor "
-          f"{100 * TRAJ_SPLIT_MIN:.0f}) and a bracket spans exactly that gap, because "
-          f"two traces ending apart say the target rose and the rest did not; they do "
-          f"not say the DISTANCE is the quantity being maximised.")
+    if BAND2_TRAJ:
+        tb = _TRAJ["box"]
+        print(f"  layout B: the rounds curve stands beside the matrix at "
+              f"{25.4 * (tb[1] - tb[0]):.1f} by {25.4 * (tb[3] - tb[2]):.1f} mm, its "
+              f"traces ending {100 * _TRAJ['split']:.0f} per cent of the box apart "
+              f"(floor {100 * TRAJ_SPLIT_MIN:.0f}), the gap bracketed")
+    else:
+        print(f"  layout {BAND2}: no rounds curve")
     print("  specificity read-out: bars at " +
           ", ".join(f"{25.4 * b:.2f}" for _, b in sorted(_OFF["bars"])) +
           f" mm, the same four heights as predicted activity, keyed row {TRACK_KEY} with "
@@ -7818,24 +7737,16 @@ def main():
     print("  widest blank inside a glyph: " +
           "  ".join(f"{k} {25.4 * v:.2f}" for k, v in sorted(m["holes"].items())))
     cw_mm, rh_mm = (25.4 * v for v in _ISM_EDIT["cell"])
-    print(f"  in silico mutagenesis: a {ISM_AUTHOR[0]} x {ISM_COLS} matrix at "
-          f"{cw_mm:.2f} x {rh_mm:.2f} mm a cell, {_ISM_EDIT['ratio']:.2f} times as tall "
-          f"as wide against the author's {_ISM_EDIT['author_cell']:.2f} (ceiling "
-          f"{ISM_CELL_RATIO_MAX:.2f}x); it is the author's own "
-          f"{_ISM_EDIT['author_cols']} columns, which at their own cell would need "
-          f"{25.4 * _ISM_EDIT['author_w']:.1f} mm of matrix against the "
-          f"{25.4 * (_ISM_EDIT['mat'][1] - _ISM_EDIT['mat'][0]):.1f} mm it has, so the "
-          f"cell is {100 * _ISM_EDIT['cell'][0] / _ISM_EDIT['cell_author']:.0f} per cent "
-          f"of theirs across (floor {25.4 * ISM_CELL_W_MIN:.2f} mm) with "
+    print(f"  in silico mutagenesis, layout {BAND2}: the author's own {ISM_AUTHOR[0]} x "
+          f"{ISM_COLS} field read cell by cell off {ISM_GLYPH} ({_ISM_EDIT['zero']} cells "
+          f"at no change), {cw_mm:.2f} x {rh_mm:.2f} mm a cell, {_ISM_EDIT['ratio']:.2f} "
+          f"times as tall as wide against the author's {_ISM_EDIT['author_cell']:.2f}; "
           f"{25.4 * _ISM_EDIT['lab_white']:.2f} mm between two row labels and "
-          f"{25.4 * _ISM_EDIT['key_air']:.2f} mm of air over the colour key; "
-          f"the accepted edit is row {ISM_KEY_ROW} of column "
-          f"{ISM_KEY_COL}, which carries base row {_ISM_EDIT['ref_row']}, and it leads "
-          f"the best other substitution by {100 * _ISM_EDIT['lead']:.0f} per cent with "
-          f"{_ISM_EDIT['over']} above it; the author's own matrix measures "
-          f"{_ISM_EDIT['author_mm']:.1f} mm on their page, and the span the wedge "
-          f"opens is cut into {ISM_COLS} bases, one per drawn column, at "
-          f"{25.4 * _ISM_EDIT['zseg']:.2f} mm each")
+          f"{25.4 * _ISM_EDIT['key_air']:.2f} mm over the key; the box is row "
+          f"{ISM_KEY_ROW}, column {ISM_KEY_COL}, the best cell by "
+          f"{100 * _ISM_EDIT['lead']:.0f} per cent, and the deepest loss is "
+          f"{_ISM_EDIT['deepest']:.2f} times the boxed gain")
+    print(f"  panel b is {25.4 * H:.2f} mm tall")
     print("  cells, median/darkest printed grey: " +
           "  ".join(f"{k} {_CELL_GREY[k]:.0f}/{_CELL_DARK[k]:.0f}"
                     for k in sorted(_CELL_GREY)))
