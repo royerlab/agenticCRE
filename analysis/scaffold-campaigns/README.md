@@ -22,11 +22,23 @@ scaffolds.
 
 | Campaign | SLURM job | Designs | Best T / log_gap | 50%-rule | QC | Bottom line |
 |---|---|--:|---|---|---|---|
-| **notochord** | 34667012 | 6 ISM | 1.119 / 1.725 (`ISM_random_seed_42`) | 5/6 pass | WARN | Specific; `ISM_random_seed_42` is the top pick. `tbxta` marginal (caveat). |
+| **notochord** | 34667012 | 6 ISM rows, 5 molecules | 1.119 / 1.725 (`ISM_random_seed_42`) | 5/6 pass | WARN | Specific; `ISM_random_seed_42` is the top pick. `tbxta` marginal (caveat). |
 | **MHB** | 34667013 | 3 ISM | 1.123 / 1.222 (`ism_seed42`) | **0/3 pass** | **FAIL** | Potent + on-target grammar, but **telencephalon > target** → not MHB-specific. Re-optimized (see below). |
 
 Notochord CisBP grammar: foxo4 + sox19b driver hits. MHB CisBP grammar: six7 / pax / irx
 (genuine midbrain families) — but those same neural TFs drive broad neural-plate leakage.
+
+**The notochord panel holds six rows and five molecules.** `ISM_random_seed_777` is the
+same 200 bp sequence as `ISM_random_seed_42`, because the greedy ISM path
+(`decima_optimize`) takes no seed argument: the two names are one deterministic search run
+twice, and the fourth-decimal difference in T (1.1187 against 1.1182) is the noise of two
+forward passes. Both `sequences/notochord_final_sequences.fasta` and
+`sequences/notochord_ranked.csv` carry a `duplicate_of` field that says so, and
+`tests/regression/test_design_panel_uniqueness.py` checks the annotation against the
+sequences on every run. The three `random_seed` names therefore cover two distinct
+molecules, `seed_42` and `seed_1337`. Do not delete the row: the Fig 1c and SI harnesses
+both read six rows and derive the five molecules themselves, and each asserts the
+duplicate pair on every build.
 
 **MHB re-optimization (min_gap, job 34680818):** switching the objective from `log_gap`
 (background *mean*) to `min_gap` (penalize top-4 *worst* off-targets, λ=1.5) removed the hard
