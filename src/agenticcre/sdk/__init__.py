@@ -81,4 +81,5 @@ __all__ = [
     "get_available_tool_names",
 ]
 
-__version__ = "0.2.0"
+# Version - re-exported from the package single source of truth.
+from agenticcre import __version__  # noqa: F401,E402

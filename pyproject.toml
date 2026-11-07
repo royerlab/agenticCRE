@@ -1,8 +1,7 @@
 [build-system]
 requires = [
   "setuptools >= 42",
-  "wheel",
-  "setuptools_scm[toml]>=3.4"
+  "wheel"
 ]
 
 [project]
@@ -12,8 +11,9 @@ readme = "README.md"
 license = {file = "LICENSE"}
 requires-python = ">=3.10, <4.0"
 
-# the dynamically determined project metadata attributes
-dynamic = ["version"]
+# The single source of truth for the package version. Keep the fallback in
+# src/agenticcre/__init__.py in step with this value.
+version = "0.1.0"
 
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -95,7 +95,6 @@ dev = [
     "build>=1.0",
     "setuptools>=42",
     "wheel",
-    "setuptools_scm[toml]>=3.4",
 ]
 notebook = [
     "jupyterlab",

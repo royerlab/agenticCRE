@@ -120,5 +120,5 @@ __all__ = [
     "get_census_tools_instance",
 ]
 
-# Version
-__version__ = "0.1.0"
+# Version - re-exported from the package single source of truth.
+from agenticcre import __version__  # noqa: F401,E402
