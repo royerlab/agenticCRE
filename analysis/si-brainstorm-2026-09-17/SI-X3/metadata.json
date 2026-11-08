@@ -15,9 +15,9 @@
     "data/{fluorescent_proteins,minimal_promoters,utr_sequences}.fa"
   ],
   "style": "agstyle (analysis/manuscript-figs/harness/agstyle.py), the locked manuscript style shared with Figures 1 and 2",
-  "render": "figures/SI/SI-X3.{png,pdf,svg} in the manuscript repository, 170 x 223 mm. The page was 230 mm until round 8, when a prose row in panel a and a line of footer text were cut and the recovered 7 mm came off the page instead of going into a taller plot.",
+  "render": "figures/SI/SI-X3.{png,pdf,svg} in the manuscript repository, 170 x 124 mm. The 2026-11-08 restyle sent the headline, the five panel titles, the two sub-titles, panel a's two checkpoint rows and the three-note footer to the legend, set everything but the panel letters at 6 pt, and closed the rows up at 3.0 mm. The page was 223 mm before it.",
   "epsilon": "The source table's log_gap column is ln(T/B) at epsilon = 0. The pipeline's canonical definition in src/agenticcre/report_integrity.py is ln((T+0.1)/(B+0.1)). Over these 30 rows the two differ by up to 0.9183 natural-log units, median 0.3145. Both halves of that distinction are asserted on every build. The headline, the footer and panel c's title each state the epsilon beside a log-gap. The headline did not until round 8, and the project's rule is that every log-gap carries the epsilon it was computed at.",
-  "scaffold": "pIGLET14a reporter, the real wet-lab construct. Absolute target activity is about ten times lower than on the legacy chr4+EBFP scaffold used by SI-01, SI-02 and SI-04, so no absolute activity may be compared across the two. That ten-fold factor comes from those items, NOT from these inputs, and the figure marks it '(not measured here)'.",
+  "scaffold": "pIGLET14a reporter, the real wet-lab construct. Methods of the manuscript (main at bf4f163, sections/methods.tex) records that the legacy chr4+EBFP scaffold used by SI-01, SI-02 and SI-04 and this reporter scaffold differ about tenfold in absolute activity, and asserts no direction and no mechanism for the difference, so no absolute activity may be compared across the two. That factor comes from those items, NOT from these inputs. An earlier version of this file said activity here is about ten times lower than on the legacy scaffold; main states no direction, and its open REVIEW 9 note reports a controlled 48-endpoint cross-locus set with T rising about 20% from chromosome 4 to pIGLET14a.",
   "checkpoints": {
     "design": "Zebrahub-Decima, 304 heads, 10 timepoints, 10 hpf to 10 dpf; designs optimised at 16 hpf",
     "scoring": "DanioCell-Decima, 1047 heads, 14 stage bins, 3-4 hpf to 120 hpf (5 dpf); ten of those bins scored here"
@@ -34,7 +34,7 @@
   ],
   "unverified": [
     "Which cell types each stage bin holds. The table records counts, not membership, and the membership is not recoverable from the frozen inputs. Every background mean and every burden on the page therefore averages an unknown set, and panel c's decomposition is exact for the recorded aggregates but not for matched cell types. Printed on the figure in vermillion under the heading MEMBERSHIP.",
-    "The ten-fold difference against the legacy chr4+EBFP scaffold. It comes from other SI items, not from these inputs, and the footer says '(not measured here)'."
+    "The tenfold difference between the legacy chr4+EBFP scaffold and this one. It comes from other SI items, not from these inputs, and its direction is unstated in manuscript main at bf4f163. The figure no longer prints it; the legend carries it."
   ],
   "panels": [
     {
@@ -64,7 +64,7 @@
     }
   ],
   "regenerate": "/home/yang-joon.kim/.conda/envs/litemind_env/bin/python build.py",
-  "budget": "The build counts every visible string and prints the eight largest before it asserts. 339 prose words at 8 pt plus 80 labels at 6 pt = 419 visible tokens. The prose ceiling is a RATCHET, not a target: 400 -> 372 -> 364 -> 361 -> 336 over rounds 3 to 8. Round 8 then spent three of the twenty-five words it had freed on the headline's epsilon and paid a fourth out of the membership note, for 339. A round may spend only words it frees, and only on something the project requires.",
+  "budget": "The build counts every visible string and prints the six largest before it asserts. 122 visible tokens, all at 6 pt except the five panel letters at 8 pt. The ceiling is a RATCHET, not a target: it counted 8 pt prose only and ran 400 -> 372 -> 364 -> 361 -> 336 over rounds 3 to 8; on 2026-11-08 it became a total-token ceiling of 122, because with the prose gone a prose ceiling would have passed at five words and stopped guarding.",
   "review": {
     "round1": {
       "model": "gpt-6-astra via codex_review.sh",
@@ -164,7 +164,7 @@
       "declined": [
         "Weakening c's title from 'three quarters' to 'most'. The share is derived per design, asserted at or above 75.0, and printed inside each bar; the project's own rule is that a claim carries a number. The two words it would save are not worth the quantification."
       ],
-      "page": "339 prose words + 80 labels = 419 visible tokens, 170 x 223 mm."
+      "page": "339 prose words + 80 labels = 419 visible tokens, 170 x 223 mm. Superseded by the 2026-11-08 restyle: 122 tokens, 170 x 124 mm."
     }
   },
   "construct": "CRE 200 bp + beta-globin minP 129 bp upstream of the TSS; 6 bp leader + mNeonGreen 711 bp + SV40 polyA 135 bp downstream; at pIGLET14a chr14:32,826,253. Read at build time from configs/constructs.yaml and data/*.fa, the registry build_scaffold() reads and the scoring run placed. Panel a draws the four parts as EQUAL symbolic segments and says so, because the real lengths span 129 to 711 bp and a width encoding would be false.",
