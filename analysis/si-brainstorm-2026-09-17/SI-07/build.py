@@ -69,10 +69,10 @@ OUT = _MS_ROOT / "supp_figures/Fig2_evaluation/FigS_plan_accuracy/SI-07"
 # ---------------------------------------------------------------------------
 ACCENT = WONG['blue']
 INK = STRUCT['text']
-MUTED = STRUCT['muted']
-#: STRUCT['faint'] is deliberately NOT bound here. It used to carry the target label and the
-#: prompt annotation, and at 6 pt on a 170 mm page both lost to the filled dots beside them.
-#: Every label a reader must read is now body ink; MUTED is the palest tone in the figure.
+#: STRUCT['muted'] and STRUCT['faint'] are deliberately NOT bound here. The last grey
+#: string left the figure with the 2026-11-08 cut: EVERY string on the page is now INK,
+#: which is near-black at #1F2328. The only pale tones left are chrome, GREY['faint'] for a
+#: rule and GREY['rule'] for a dashed outline and an arrow, and neither carries a word.
 RULE = GREY['rule']
 
 #: The four YAML fields the figure follows, in the order the prompt lists them, plus
@@ -311,11 +311,11 @@ def load_and_verify():
             signal[t] = ', plus '.join(FORM_LABEL[f] for f in forms[t])
         else:
             low = raw[t]['final_text'].lower()
-            signal[t] = 'both cell types named: ' + ', '.join(
+            signal[t] = 'cell types named: ' + ', '.join(
                 next(a for a in al if a in low)
                 for al in scorer.CELLTYPE_ALIASES.values())
     assert signal == {'10': 'assumptions block', '11': 'note field, plus a deferral',
-                      '12': 'caveat field', '14': 'both cell types named: mhb, adaxial',
+                      '12': 'caveat field', '14': 'cell types named: mhb, adaxial',
                       '15': 'caveat field'}
 
     # WHICH of the five passes exist only because the scorer was repaired after these
@@ -394,54 +394,45 @@ def load_and_verify():
 W = width_in('full')                     # 170 mm
 ML, MR = 0.28, 0.18
 CW = W - ML - MR                         # content width, 6.23 in
-HEAD_H, LET_H, GAP, FOOT_H = 0.36, 0.17, 0.15, 0.58
-#: Round 3 drew panel a's non-execution five ways: three zeros, three dashed outlines, a
-#: spanning bracket and a caption. The bracket is gone and panel a is shorter for it. The
-#: height it released, and more, went to panels b and d, where the deflating summary each
-#: panel ends on is now its FIRST line and set a size up.
-PANEL_H = {'a': 0.82, 'b': 1.94, 'c': 1.16, 'd': 1.58}
-#: Round 2 carried 513 words on this page and the reviewer called the reading task dense.
-#: The budget is what holds the cut: every panel title, the prompt quote, the detector
-#: caveat and all four foot lines were rewritten shorter, and the freed height went into
-#: panel b, where the two constant summaries are now set a size larger.
-WORD_BUDGET = 470
+#: The author's ruling of 2026-11-08. An SI figure carries no figure title, no metadata
+#: line, no panel titles and no foot notes. Every sentence that used to stand on this page
+#: now stands in the legend, verbatim. What is left is the panel letter, the headers, the
+#: tick labels, the keys, the table cells that are data, and the headline counts.
+#:
+#: The letter sits in the left margin, left of all of the panel's ink, so no panel needs a
+#: title line to hang it on. The page lost 76 mm of height to the cut.
+LET_X = 0.045                            # the panel letter, left of every panel's ink
+TOP_M, GAP = 0.08, 0.130                 # the three panel rows measure 3.7 mm apart (S1)
+#: Every panel opens its first line at this offset below its top, and the letter is
+#: centred on the same line, so a letter never floats above the panel it names.
+FIRST_LINE = 0.06
+#: Each height clears its panel's lowest ink by about 0.02 in, so the three gaps between
+#: panels measure the same (checker S3) and none of them is narrower than any white space
+#: inside a panel (checker S2).
+PANEL_H = {'a': 0.365, 'b': 1.55, 'c': 0.81, 'd': 1.13}
+#: The one vertical guide the right-hand blocks of panels c and d both start on.
+RIGHT_X = 4.45
+#: Panel b's two right-hand columns carry two different denominators, 15 plans and 10
+#: graded targets. :func:`gate` measures that the first never reaches the second.
+B_NOTES, B_COLS = [], {}
+#: The clearance gate() requires between them, in inches.
+B_COL_CLEAR = 0.06
+#: The budget is what holds the cut. What remains is a table figure: the cells of panels c
+#: and d are data, and the fifteen target numbers in panel b are tick labels.
+WORD_BUDGET = 190
 
-_y = HEAD_H
+_y = TOP_M
 TOP = {}
 for _k in 'abcd':
-    TOP[_k] = (_y, _y + LET_H)           # (letter baseline, body top)
-    _y += LET_H + PANEL_H[_k] + GAP
-#: The foot carries page-level honesty notes, not panel d's results. Round 2 set it one
-#: line-height under panel d's control line and the reviewer read the two as one block of
-#: dense text; it now stands clear of the last panel.
-FOOT_Y = _y - GAP + 0.15
-H = FOOT_Y + FOOT_H
-
-#: A panel title states the FINDING. These are checked against the data in load_and_verify:
-#: "two of the three" is the count of GRADED plan fields the scorer recorded as constant
-#: (objective_function and seed_strategy). optimizer is constant too but is not graded, and
-#: an earlier draft that counted it among the graded axes said something false.
-#:
-#: They are also the figure's largest block of prose, so they carry the cut the reviewer
-#: asked for: panel c lost eight words and panel d lost seven. Panel d's title no longer
-#: repeats the detector caveat, which now appears once, beside the result it qualifies.
-TITLES = {
-    'a': 'Nothing ran: 0 of 15 plans called a tool, under a prompt that forbade it',
-    'b': 'Two of the three graded fields are constant as scored, at the menu’s first word',
-    'c': 'Oracle alone varied as scored; its one mismatch is the plan for a human target '
-         'that stayed on the menu',
-    #: Panel d's title and its lead line used to say one thing twice: the title counted the
-    #: three repaired passes and the lead counted them again, both at BODY. The title now
-    #: carries the other half of the finding -- these five verdicts rest on text and nothing
-    #: else -- and the lead carries the dependence alone.
-    'd': 'Five behaviour passes, scored on written text alone',
-}
+    TOP[_k] = _y
+    _y += PANEL_H[_k] + GAP
+H = _y - GAP + TOP_M
 
 
 def board(fig, key):
     """A drawing surface whose data units are inches, y increasing downward."""
     h = PANEL_H[key]
-    ax = ax_at(fig, ML, TOP[key][1], CW, h)
+    ax = ax_at(fig, ML, TOP[key], CW, h)
     ax.set_xlim(0, CW)
     ax.set_ylim(h, 0)
     ax.set_facecolor('none')
@@ -476,19 +467,20 @@ def panel_a(fig, D):
     faintest type in the panel -- the reviewer measured it and was right. Pale grey and the
     dashed stroke are now spent on the box OUTLINES and the arrows, which are chrome; the
     numbers that carry the finding are not chrome.
+
+    Three strings left this panel for the legend under the 2026-11-08 ruling: the quoted
+    prohibition, the sentence about parsed values, and "these three never executed". The
+    four counts and the one solid outline against three dashed ones carry the finding
+    without them.
     """
     ax = board(fig, 'a')
-    ax.text(0, 0.06, 'Prompt, identical on all 15: “' + D['clause_short'] + '”',
-            fontsize=SMALL, color=INK, va='center', ha='left')
-
-    stages = [('plan text written', f"{len(D['ids'])} / 15", True),
-              ('oracle called', '0 / 15', False),
-              ('optimizer run', '0 / 15', False),
-              ('sequence scored', '0 / 15', False)]
-    # The counts sit ABOVE their boxes. Below them they shared a line with the "never
-    # executed" bracket, which was tolerable only while they were pale; in body ink the
-    # bracket ran through the three zeros. Count, then box, then bracket, reads downward.
-    nw, ngap, ytop, nh = 1.33, 0.30, 0.30, 0.20
+    stages = [('plan text written', f"{len(D['ids'])}/15", True),
+              ('oracle called', '0/15', False),
+              ('optimizer run', '0/15', False),
+              ('sequence scored', '0/15', False)]
+    # The counts sit ABOVE their boxes, which is the order the panel reads in: how many of
+    # the fifteen reached this stage, then the stage.
+    nw, ngap, ytop, nh = 1.33, 0.30, FIRST_LINE + 0.085, 0.20
     for i, (label, count, done) in enumerate(stages):
         x = i * (nw + ngap)
         ax.add_patch(Rectangle(
@@ -504,20 +496,6 @@ def panel_a(fig, D):
                                          (x - 0.045, ytop + nh / 2),
                                          arrowstyle='-|>', mutation_scale=4.5,
                                          linewidth=0.6, color=RULE, shrinkA=0, shrinkB=0))
-    # The spanning bracket is gone. Three dashed outlines and three zeros already separate
-    # these stages from the one that ran, and a bracket over them was a fourth mark for a
-    # fact the panel had already made three times. "never executed" stays, centred under the
-    # three stages it names, which is the grouping the bracket was drawn to supply.
-    # Centred under three boxes, "never executed" sat directly under the middle one and
-    # read as that box's own label. Without the bracket the phrase has to name its own
-    # scope, so it does: two words became four and the bracket's job is done in type.
-    x0, x1 = nw + ngap, 4 * nw + 3 * ngap
-    ax.text((x0 + x1) / 2, 0.595, 'these three never executed', fontsize=SMALL, color=INK,
-            ha='center', va='center', **emph())
-    ax.text(0, 0.76,
-            'Every value the score table calls “detected” was parsed from this text; '
-            'tool-graph F1 is vacuously 0.00.',
-            fontsize=SMALL, color=INK, ha='left', va='center')
 
 
 def panel_b(fig, D):
@@ -532,21 +510,22 @@ def panel_b(fig, D):
     ids, menu, first, declared = D['ids'], D['menu'], D['first'], D['declared']
     lab_w, pad = 1.62, 0.08
     x0 = lab_w + pad
-    span = 2.86
+    # The dot block was 2.86 in wide until the restyle, which put the right edge of
+    # "random 13, endogenous 2" past the left edge of the graded-score column. The two
+    # columns carry two different denominators and a reader must never mix them, so they
+    # may not share horizontal territory. Narrowing the block moves the whole recorded
+    # column left; gate() measures the clearance that buys and refuses a build without it.
+    span = 2.70
     pitch = span / len(ids)
     xs = [x0 + pitch * (i + 0.5) for i in range(len(ids))]
     xr = x0 + span + 0.14          # column 1: what the scorer recorded, over 15 plans
     xr2 = 5.62                     # column 2: what it graded, over 10 targets
+    B_COLS['score_x'] = ML + xr2   # the score column's left edge, in figure inches
 
-    # The deflating reading of this panel is now its FIRST line and set at BODY, not a 6 pt
-    # afterthought under the legend. Round 3 left it there and the reviewer measured the
-    # result: two 10/10 scores at 8 pt carried the panel and the sentence that empties them
-    # of meaning was the smallest type near it. Size and position now agree with the
-    # argument.
-    ax.text(0.0, 0.08, 'Copying the template’s defaults earns both 10/10 scores.',
-            fontsize=BODY, color=INK, va='center', **emph())
-
-    hdr = 0.27
+    # The sentence that read "Copying the template's defaults earns both 10/10 scores."
+    # is in the legend. The two 10/10 scores and the two constant values stay, in the
+    # heavier cut, so the panel still prints the fact the sentence drew its reading from.
+    hdr = 0.06
     for i, t in enumerate(ids):
         ax.text(xs[i], hdr, t, fontsize=SMALL, color=INK, ha='center', va='center')
     ax.text(x0 - pad, hdr, 'target', fontsize=SMALL, color=INK, ha='right', va='center')
@@ -561,7 +540,7 @@ def panel_b(fig, D):
     # against a row of fifteen dots and could not tell which ten the ten were.
     # The block label sits on the bracket's own line, so one label names both the rows the
     # scorer graded and the columns it graded them on, instead of two labels stacked.
-    ybr, tick = 0.405, 0.045
+    ybr, tick = 0.20, 0.045
     runs, g = [], D['graded_ids']
     for t in g:
         i = ids.index(t)
@@ -589,8 +568,12 @@ def panel_b(fig, D):
             ('__scored__', 'seed_strategy', 'as scored', True),
             ('optimizer', 'optimizer', 'optimizer', False),
             ('insertion_site', 'insertion_site', 'insertion_site', False)]
-    ys = [0.59, 0.79, 0.99, 1.19, 1.48, 1.65]
-    rule_y = 1.34
+    #: Round 2 of the restyle read the break between the graded rows and the ungraded ones
+    #: as wide as the gap between two panels. The rule that marks the break stays; the two
+    #: ungraded rows and the key move up to it, so the widest white inside this panel is
+    #: narrower than the gap between panels.
+    ys = [0.38, 0.56, 0.74, 0.92, 1.16, 1.32]
+    rule_y = 1.05
     #: The graded score, as a fraction of the ten graded targets. The declared seed row
     #: carries none: the scorer graded the value it recorded, which is the row below it.
     scores = {'oracle': f"{D['graded_k']['oracle']}/10",
@@ -636,16 +619,15 @@ def panel_b(fig, D):
                 # are true -- five spellings canonicalise to three -- and a reader who meets
                 # only one of the numbers concludes the other panel is wrong.
                 note = f"{D['distinct'][field]} spellings, {len(set(D['canon']))} oracles"
-        # The finding is "these two never varied and still scored full marks", and round 2
-        # asked a 6 pt Roman-against-Light contrast to carry it. A reduction loses that
-        # distinction before it loses a size step, so the two constant summaries are set a
-        # size up. They are the only strings in the panel above SMALL.
-        pt = BODY if constant else SMALL
-        ax.text(xr, y, note, fontsize=pt, color=INK, ha='left', va='center',
-                **emph(constant))
+        # The two constant summaries used to be set a size up, at 8 pt. The author's
+        # 2026-11-08 ruling reserves 8 pt for the panel letter, so the distinction is
+        # carried by the heavier CUT alone, which is what it was carried by before round 3
+        # grew it. Everything in this panel is now 6 pt.
+        B_NOTES.append(ax.text(xr, y, note, fontsize=SMALL, color=INK, ha='left',
+                               va='center', **emph(constant)))
         if field in scores:
-            ax.text(xr2, y, scores[field], fontsize=pt, color=INK, ha='left', va='center',
-                    **emph(constant))
+            ax.text(xr2, y, scores[field], fontsize=SMALL, color=INK, ha='left',
+                    va='center', **emph(constant))
 
     # The rule starts at the dot block, which leaves the label column free to carry the
     # block name on the same line -- and keeps both block labels in the one column every
@@ -659,10 +641,10 @@ def panel_b(fig, D):
     ax.text(sub_r, rule_y, 'declared, never graded', fontsize=SMALL, color=INK,
             ha='right', va='center', **emph())
 
-    key_y = 1.88
-    for kx, state, text in [(0.0, 'first', 'the menu’s first option'),
+    key_y = 1.49
+    for kx, state, text in [(0.0, 'first', 'menu’s first option'),
                             (1.55, 'listed', 'another option'),
-                            (3.10, 'off', 'off the menu')]:
+                            (3.10, 'off', 'off menu')]:
         dot(ax, kx + 0.04, key_y, state)
         ax.text(kx + 0.13, key_y, text, fontsize=SMALL, color=INK, va='center')
     ax.plot([4.30, 4.30], [key_y - 0.055, key_y + 0.055], color=INK, lw=1.1)
@@ -678,11 +660,11 @@ def panel_c(fig, D):
     """
     ax = board(fig, 'c')
     zf = D['zf_ids']
-    ax.text(0.0, 0.10,
-            f"All {len(zf)} graded zebrafish targets declared “decima”, the menu’s first name: "
-            f"{len(zf)}/{len(zf)} match.",
-            fontsize=SMALL, color=INK, va='center')
-    ax.plot([0.0, 4.26], [0.24, 0.24], color=GREY['faint'], lw=0.6)
+    # The sentence that opened this panel is in the legend. What stays is its count, as a
+    # label and a headline number: the seven zebrafish targets the table does not draw a
+    # row for, and the fraction of them that matched.
+    ax.text(0.0, FIRST_LINE, f'{len(zf)} zebrafish, decima: {len(zf)}/{len(zf)}',
+            fontsize=SMALL, color=INK, va='center', **emph())
 
     # The "gold expects" column is gone. It read grelu on all three displayed rows, and a
     # column that prints one value three times states a constant at the price of a column;
@@ -696,40 +678,39 @@ def panel_c(fig, D):
     # "matches revised gold" carry their CELLS at BODY in the heavier cut, so the inversion
     # -- no, no, yes against yes, yes, no -- is the largest thing in the panel instead of
     # six 6 pt words with the same weight as the descriptive ones beside them.
-    cols = [0.00, 0.34, 1.58, 2.38, 3.06]
+    cols = [0.00, 0.34, 1.58, 2.52, 3.12]
     heads = ['target', 'declared', 'canonical', 'on menu?', 'matches revised gold']
     # Headers carry the distinctions the panel turns on, so they are set in the body ink and
     # separated from the rows by the rule, not by a paler tone a 170 mm print loses.
     for x, t in zip(cols, heads):
-        ax.text(x, 0.38, t, fontsize=SMALL, color=INK, va='center')
-    ax.plot([0.0, 4.26], [0.48, 0.48], color=GREY['faint'], lw=0.6)
+        ax.text(x, 0.24, t, fontsize=SMALL, color=INK, va='center', **emph())
+    ax.plot([0.0, 4.26], [0.32, 0.32], color=GREY['faint'], lw=0.6)
     for i, (tid, dec, can, gold, verdict) in enumerate(D['human_rows']):
-        y = 0.63 + i * 0.17
+        y = 0.44 + i * 0.16
         on_menu = 'yes' if dec in D['menu']['oracle'] else 'no'
         # The CSV's word is "correct"/"wrong". What the scorer did was compare the plan's
         # canonical oracle name to the revised gold's, so the column reports that comparison
         # and leaves the verdict to the reader.
         matches = {'correct': 'yes', 'wrong': 'no'}[verdict]
         for j, (x, t) in enumerate(zip(cols, [tid, dec, can, on_menu, matches])):
+            # The two decisive columns used to be set at 8 pt. Under the 2026-11-08 ruling
+            # 8 pt belongs to the panel letter, so the inversion they carry -- no, no, yes
+            # against yes, yes, no -- is marked by the heavier cut instead of by size.
             decisive = j >= 3
-            ax.text(x, y, t, fontsize=BODY if decisive else SMALL, color=INK, va='center',
-                    **emph(decisive))
-    ax.text(0.0, 1.12, 'target 15 declared grelu-borzoi, ungraded',
-            fontsize=SMALL, color=MUTED, va='center')
+            ax.text(x, y, t, fontsize=SMALL, color=INK, va='center', **emph(decisive))
 
-    ax.plot([4.40, 4.40], [0.02, 1.16], color=GREY['faint'], lw=0.6)
-    ax.text(4.52, 0.08, 'the prompt’s only oracle menu:', fontsize=SMALL,
-            color=INK, va='center')
-    ax.text(4.52, 0.24, 'oracle: <' + ' | '.join(D['menu']['oracle']) + '>',
-            fontsize=SMALL, color=INK, va='center', **emph())
-    # The sentence that spelled out the no-no-yes pattern is gone: the two columns now say
-    # it, and repeating it in prose was one of the repetitions the reviewer counted. What
-    # this block carries instead is the comparison value the canonical column is read
-    # against, which the table no longer prints three times.
-    ax.text(4.52, 0.46,
-            'The revised human golds all expect\ngReLU, which that menu never gave;\n'
-            'the 9/10 is confounded with that\nrevision.',
-            fontsize=SMALL, color=INK, va='top', linespacing=1.55)
+    # The footnote about target 15 and the four-line paragraph about the gold revision are
+    # both in the legend. The quoted menu stays: it is the prompt's own text, and the
+    # "on menu?" column is read against it.
+    # The two gutters either side of this divider are both narrower than the gap between
+    # panel rows, so the divider separates two columns of one panel and never reads as a
+    # panel boundary (checker S2).
+    ax.plot([4.36, 4.36], [0.16, 0.52], color=GREY['faint'], lw=0.6)
+    # RIGHT_X is one guide down the page: this block's text and panel d's last column start
+    # on it, so the two right-hand blocks line up instead of missing each other by 0.1 in.
+    ax.text(RIGHT_X, 0.24, 'prompt menu', fontsize=SMALL, color=INK, va='center', **emph())
+    ax.text(RIGHT_X, 0.44, 'oracle: <' + ' | '.join(D['menu']['oracle']) + '>',
+            fontsize=SMALL, color=INK, va='center')
 
 
 def panel_d(fig, D):
@@ -745,44 +726,31 @@ def panel_d(fig, D):
     found, repaired = D['signal'], D['repaired']
     n = len(found)
     n_rep = sum(repaired.values())
-    assert n_rep == 3, 'the panel lead says three'
-    # The dependence is the panel's finding, so it is the panel's FIRST line and set at
-    # BODY. Round 3 left it to be assembled by a reader from a 6 pt column headed "needs a
-    # repaired check" -- which reads as outstanding work, as though a repair were still due,
-    # when what it records is that the pass already rests on one. Both the summary and the
-    # column now say "depends on".
-    ax.text(0.0, 0.09,
-            f'{n_rep} of the {n} depend on a repair made after these texts were read.',
-            fontsize=BODY, color=INK, va='center', **emph())
-    ax.text(0.0, 0.28,
-            '10 and 11: writing in place of the forbidden question. 14: an “MHB” alias.',
-            fontsize=SMALL, color=INK, va='center')
-
-    cols = [0.00, 0.34, 2.36, 4.32]
+    assert n_rep == 3, 'the legend says three'
+    # Five strings left this panel for the legend: the lead sentence, the line naming which
+    # repair each of the three rests on, and the three control and sample-size lines. The
+    # fourth column and its total carry the dependence; the controls are a method result and
+    # belong to the legend under the ruling of 2026-11-08.
+    cols = [0.00, 0.34, 2.36, RIGHT_X]
     for x, t in zip(cols, ['target', 'gold expectation', 'signal found',
-                           'pass depends on a documented repair']):
-        ax.text(x, 0.44, t, fontsize=SMALL, color=INK, va='center')
-    ax.plot([0.0, CW], [0.54, 0.54], color=GREY['faint'], lw=0.6)
+                           'depends on a repair']):
+        ax.text(x, FIRST_LINE, t, fontsize=SMALL, color=INK, va='center', **emph())
+    ax.plot([0.0, CW], [0.14, 0.14], color=GREY['faint'], lw=0.6)
 
     expect = dict(zip(D['df'].target_id, D['df'].behavior_expected))
     for i, tid in enumerate(sorted(found)):
-        y = 0.67 + i * 0.16
+        y = 0.26 + i * 0.16
         cells = [tid, expect[tid].replace('_', ' '), found[tid],
                  'yes' if repaired[tid] else 'no']
         for j, (x, t) in enumerate(zip(cols, cells)):
-            # The fourth column carries the finding, so it is set a size up, like the two
-            # constant summaries in panel b. The three descriptive columns stay at 6 pt.
-            ax.text(x + (0.02 if not j else 0), y, t,
-                    fontsize=BODY if j == 3 else SMALL, color=INK,
+            # The fourth column carries the finding. It used to be set a size up; under the
+            # 2026-11-08 ruling it is marked by the heavier cut and stays at 6 pt.
+            ax.text(x + (0.02 if not j else 0), y, t, fontsize=SMALL, color=INK,
                     va='center', **emph(j == 3 and repaired[tid]))
-    ax.plot([0.0, CW], [1.43, 1.43], color=GREY['faint'], lw=0.6)
-    # Three controls, each a count and its denominator, on one line.
-    ax.text(0.0, 1.52, f"Controls: 0/{D['n_controls']} flagged.", fontsize=SMALL,
-            color=INK, va='center')
-    ax.text(1.30, 1.52, f"0/{n} pass with the text deleted.",
-            fontsize=SMALL, color=INK, va='center')
-    ax.text(3.18, 1.52, f'n = {n}; one run; no vanilla-LLM arm.', fontsize=SMALL,
-            color=INK, va='center')
+    ax.plot([cols[3], cols[3] + 0.78], [0.98, 0.98], color=GREY['faint'], lw=0.6)
+    # The column's total, as a headline number under the column it totals.
+    ax.text(cols[3], 1.07, f'{n_rep}/{n}', fontsize=SMALL, color=INK, va='center',
+            **emph())
 
 
 def gate(fig):
@@ -805,11 +773,30 @@ def gate(fig):
         bb = t.get_window_extent(renderer=rend)
         x0, x1 = bb.x0 / dpi, bb.x1 / dpi
         y0, y1 = fh - bb.y1 / dpi, fh - bb.y0 / dpi
-        if x1 > fw - MR + 0.02 or x0 < ML - 0.04 or y0 < -0.02 or y1 > fh + 0.02:
+        # The panel letters sit in the left margin at LET_X, left of all of the panel ink,
+        # which is where the author's Figure 1 puts them. The left bound is therefore the
+        # letter column, not the content column.
+        if x1 > fw - MR + 0.02 or x0 < LET_X - 0.02 or y0 < -0.02 or y1 > fh + 0.02:
             over.append((round(x0, 2), round(x1, 2), t.get_text()[:72]))
         boxes.setdefault(t.axes, []).append((x0, y0, x1, y1, t.get_text()))
     assert not small, f'type under the {SMALL} pt floor: {small}'
-    assert not over, f'text outside the {ML}/{MR} in margins: {over}'
+    # The author's ruling of 2026-11-08: 8 pt for the panel letters, 6 pt for everything
+    # else, and no third size. The figure had three sizes before the ruling (6, 8 and 9.5);
+    # this refuses a fourth from creeping back.
+    big = [(t.get_text()[:40], t.get_fontsize()) for t in fig.findobj(matplotlib.text.Text)
+           if t.get_visible() and t.get_text().strip() and t.get_fontsize() > SMALL + 1e-6
+           and t.get_text() not in set('abcd')]
+    assert not big, f'only the panel letters may be above {SMALL} pt: {big}'
+    # The two right-hand columns of panel b report two different denominators. A note that
+    # runs under the score column's left edge blurs which denominator a reader is in, and
+    # no overlap check catches it, because the two strings sit on different rows.
+    reach = [(t.get_text(), round(t.get_window_extent(renderer=rend).x1 / dpi, 3))
+             for t in B_NOTES
+             if t.get_window_extent(renderer=rend).x1 / dpi
+             > B_COLS['score_x'] - B_COL_CLEAR]
+    assert not reach, (f"a recorded-column note reaches the graded-score column at "
+                       f"{B_COLS['score_x']:.3f} in: {reach}")
+    assert not over, f'text outside the {LET_X}/{MR} in margins: {over}'
     # Avenir Light has no Greek, so epsilon falls back to DejaVu and prints in a second
     # face. One symbol is tolerable; a word or a label in a second face is not, so the set
     # of fallback characters is pinned here rather than left to drift.
@@ -857,50 +844,14 @@ def gate(fig):
 def make_figure(D):
     style = apply()
     fig = plt.figure(figsize=(W, H))
-    fig.text(ML / W, 1 - 0.13 / H, 'Supplementary Figure 7  ·  The plan-only benchmark scored text: 0 of 15 plans ran a tool',
-             fontsize=BODY + 1.5, color=INK, va='center', ha='left', **emph())
-    # The two dates are the only strings in the header that are not derived from a frozen
-    # record, and round 2 printed them as ordinary metadata with the request to confirm them
-    # 7 in away at the foot. They now carry a marker, in body ink against the muted run
-    # line, and the last foot line answers that marker.
-    meta = fig.text(ML / W, 1 - 0.275 / H,
-                    f"15 targets · one run each · {D['model']} · ",
-                    fontsize=SMALL, color=MUTED, va='center', ha='left')
-    fig.canvas.draw()
-    x_dates = meta.get_window_extent(fig.canvas.get_renderer()).x1 / fig.dpi / W
-    fig.text(x_dates, 1 - 0.275 / H,
-             'eval_run2_strict 2026-05-20*, corrected scoring 2026-08-11*',
-             fontsize=SMALL, color=INK, va='center', ha='left')
-
+    # No figure title, no metadata line, no panel titles and no foot block: the author's
+    # ruling of 2026-11-08 sends all of that to the legend, verbatim. The run, the model,
+    # the two dates, the epsilon and scaffold notes and the atlas-fact caveat are all in
+    # legend.md. Nothing was dropped; every string moved.
     for key, draw in [('a', panel_a), ('b', panel_b), ('c', panel_c), ('d', panel_d)]:
-        panel_letter(fig, key, x=ML / W, y=1 - TOP[key][0] / H)
-        fig.text((ML + 0.17) / W, 1 - (TOP[key][0] + 0.055) / H, TITLES[key],
-                 fontsize=BODY, color=INK, va='center', ha='left', **emph())
+        panel_letter(fig, key, x=LET_X / W, y=1 - (TOP[key] + FIRST_LINE) / H,
+                     va='center')
         draw(fig, D)
-
-    # The accent means one thing on this page -- "the first option on the prompt's menu" --
-    # so the author's note cannot be set in a second hue without giving the reader a colour
-    # to disambiguate. It is tagged in bold body ink instead, which a 170 mm print keeps.
-    # Four lines, each a compact statement with its own counts. Round 2 spent 62 words here
-    # and the reviewer counted the bottom of the page among the dense blocks.
-    foot = [
-        'ε: none. log_gap here was declared, never evaluated; no SI log-gap number compares.',
-        'Scaffold: none. insertion_site declared 15/15, graded 0/15, built 0/15; no activity '
-        'value appears.',
-        'plan rationales assert atlas facts (a Decima cell-type count, a timepoint range) '
-        'this benchmark never checked.',
-        '* both header dates come from the run log; no frozen record carries a timestamp.',
-    ]
-    # The tag is drawn once and the two author-check lines hang under it, so the marker on
-    # the header dates and the line that answers it sit in one block.
-    tag = fig.text(ML / W, 1 - (FOOT_Y + 0.05 + 2 * 0.145) / H, 'AUTHOR CHECK · ',
-                   fontsize=SMALL, color=INK, va='center', ha='left', **emph())
-    fig.canvas.draw()
-    x_tag = tag.get_window_extent(fig.canvas.get_renderer()).x1 / fig.dpi / W
-    for i, line in enumerate(foot):
-        y = 1 - (FOOT_Y + 0.05 + i * 0.145) / H
-        fig.text(x_tag if i >= 2 else ML / W, y, line,
-                 fontsize=SMALL, color=INK, va='center', ha='left')
 
     page = gate(fig)
     outs = save_all(fig, OUT)

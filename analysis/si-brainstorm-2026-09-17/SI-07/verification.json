@@ -193,7 +193,7 @@
     "10": "assumptions block",
     "11": "note field, plus a deferral",
     "12": "caveat field",
-    "14": "both cell types named: mhb, adaxial",
+    "14": "cell types named: mhb, adaxial",
     "15": "caveat field"
   },
   "behavior_pass_depends_on_documented_repair": {
