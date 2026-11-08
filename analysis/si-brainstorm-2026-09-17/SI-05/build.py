@@ -78,6 +78,30 @@ Honesty constraints enforced here rather than left to the caption
   to be integer-valued, and by taking every value near the retracted 0.924 and requiring
   it to sit in a column this build independently recomputes from the stored T and B.
 
+What changed in round 6 (the author's rulings of 2026-11-08)
+------------------------------------------------------------
+The author tightened Figure 1 by hand and ruled that every supplementary figure follow
+it: 8 pt for panel letters and headers, 6 pt for everything else, no titles in an SI
+figure, and every sentence out of the figure and into the legend.
+
+* The four panel titles and the two scope lines are gone, and so is the three-line
+  footer. Every removed string is in ``legend.md`` verbatim. Nothing was dropped.
+* The sentences inside the panels are gone. Panel a's statistic line and its two grey
+  notes, panel b's rank sentence, its fold-reduction sentence and its two notes are now
+  a two-entry key, a headline number, or legend text.
+* What a mark means is still on the page, as a KEY rather than a sentence. Panel a draws
+  the grey disc and the ringed disc beside their own words; panel b draws the open ring
+  beside its own words. A mark a reader cannot decode is worse than a short key.
+* Panel b is square and now the same height as panel a, so the two are top- AND
+  bottom-aligned. Round 5 bottom-aligned a short square panel under a letter on row 1's
+  baseline, which left 12.6 mm of white inside panel b's region -- wider than the gap
+  between the rows, so a reader could not see where a panel ended.
+* The page is 111 mm tall against 148, and carries about 130 word and number tokens
+  against 304. Roughly a quarter of what is left is axis tick numbers.
+* The column heads are 8 pt, as the ruling asks of a header: panel c's epsilon heads and
+  panel d's "negative weight", "positive weight", "12-family net" and "FIMO hits".
+  "background" and "target" stay at 6 pt: they label two glyphs, not two columns.
+
 Colour, one name per colour on this page
 ----------------------------------------
 Okabe-Ito via agstyle, nothing else. Panel a gives each objective arm one hue and makes
@@ -92,7 +116,6 @@ from __future__ import annotations
 
 import re
 import sys
-import textwrap
 from pathlib import Path
 
 import matplotlib
@@ -105,7 +128,7 @@ from scipy.stats import kruskal, mannwhitneyu, spearmanr, wilcoxon
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "manuscript-figs" / "harness"))
 from agstyle import (  # noqa: E402
     apply, ax_at, tint, width_in, save_all, panel_letter,
-    WONG, GREY, STRUCT, BODY, SMALL, TINY, tidy, EMPH_CHAIN,
+    WONG, GREY, STRUCT, BODY, SMALL, TINY, tidy,
 )
 
 HERE = Path(__file__).resolve().parent
@@ -164,19 +187,15 @@ PICK_SHORT = ["ISM-random_seed42", "ISMps-simple-seed_888", "AD-exploit-her5_c1_
 #: A ceiling to cut against, never a number to raise: see :func:`count_tokens`.
 #:
 #: Round 4's reviewer counted about 350 and named the page's text as what a reader fights
-#: at 170 mm; the budget was set at 300 and round 5 measured 294. Round 5's reviewer asked
-#: for about 230. That number is not reachable while the page keeps the three disclosures
-#: it is required to carry -- the epsilon definition, the scaffold provenance and the
-#: model-prediction scope, which are 60 tokens between them even after this round's
-#: rewrite -- so the budget falls to 265 instead, a real cut of about a tenth, and the
-#: shortfall is reported rather than bought by deleting a disclosure.
-TOKEN_BUDGET = 265
-
-
-def arm_name(key):
-    """One spelling for an objective, used by its direct label and by the statistic that
-    names it. Two spellings of one arm on one panel is the drift this dict prevents."""
-    return dict((k, lab) for k, lab, _ in ARMS)[key]
+#: at 170 mm; the budget was set at 300, round 5 measured 294 and round 5's reviewer asked
+#: for about 230.
+#:
+#: Round 6 applied the author's ruling that an SI figure carries no title and no sentence,
+#: so the three disclosures that held the budget at 265 are in the legend and the budget
+#: falls with them. What is left is what the ruling says to keep: axis labels, direct
+#: series labels, two keys, the headline numbers and panel c's nine log gaps. The budget
+#: is set one above the measurement, so any text added back fails this build.
+TOKEN_BUDGET = 97
 
 
 # ---------------------------------------------------------------------------
@@ -630,41 +649,75 @@ W = width_in("full")              # 170 mm
 MARGIN_L, MARGIN_R = 0.30, 0.30
 RIGHT = W - MARGIN_R              # 6.39 in: nothing may cross this
 
+#: THE GAPS ARE THE LAYOUT. The house checker measures the blank band between two rows of
+#: panels, the blank column between two panels of one row, and the widest blank run INSIDE
+#: a panel region, and it asks for the gap between panels to be the larger of the two. A
+#: row gap sits between 2.5 and 3.9 mm and a column gap between 4.2 and 8.1 mm, so every
+#: position below is set from those two numbers rather than by eye.
+ROW_GAP = 0.142                   # 3.6 mm, inside the 2.5-3.9 mm house range
+COL_GAP = 0.252                   # 6.4 mm, inside the 4.2-8.1 mm house range
+
 # row 1 -- the matched sweep and the epsilon effect, which carry the figure's claim.
-# These two panels carry the sentence this figure exists to make, so round 4 spent on
-# them every inch row 2 could give up: 11.3 square inches of plotting area against 10.0
-# in round 3, with row 2 down from 3.5 to 3.4.
-R1_TITLE = 0.20
-R1_TOP = 0.74
+#: Letters sit on one baseline per row, lowercase and 8 pt, left of all of their panel's
+#: ink. Round 5 put them beside titles; the titles are gone and the letters stay.
+R1_LETTER = 0.04
+R1_TOP = 0.22
 R1_H = 2.32
-B_H = 2.10                        # panel b is square; its height is its width
-#: Panel b is shorter than panel a because it is square, so the two are BOTTOM-aligned:
-#: one x-axis rule across the row, rather than two a tenth of an inch apart.
-B_TOP = R1_TOP + (R1_H - B_H)
-A_X, A_W = 0.62, 3.26
-B_X, B_W = 4.29, 2.10             # square: both axes are the same quantity
+#: Panel b is square and the SAME HEIGHT as panel a, so the two are top- and bottom-
+#: aligned. Round 5 made it 2.10 in and bottom-aligned it, which left a 12.6 mm band of
+#: white between letter b and panel b -- wider than the gap between the two rows, so the
+#: page stopped saying where one panel ended and the next began.
+B_H = B_W = R1_H
+B_X = RIGHT - B_W                 # 4.07
+B_TOP = R1_TOP
+#: Panel b's leftmost ink is its y label, about 0.27 in left of its axes. Panel a ends a
+#: column gap left of that, and letter b stands at the ink edge.
+B_LETTER = B_X - 0.32
+A_X = 0.62
+A_W = B_LETTER - COL_GAP - A_X    # 2.92
 
 # row 2 -- the recorded picks and what the archived heuristic is made of
-R2_TITLE = 3.46
-R2_TOP = 3.86
-R2_H = 0.88
-# Round 5: panel c's three sequence identifiers and nine slash-joined numbers took more
-# horizontal space than its activity marks, so the right-hand block read as a table and
-# the dumbbells read as an afterthought. The identifiers moved to the caption, the numbers
-# are three right-aligned columns under three epsilon heads, and the 0.43 in those two
-# changes freed went to the dumbbells: C_W is 1.27 in against round 5's 0.84.
-C_NAME_X = 0.30                   # "pick 1", 2, 3; the seq_ids are in the caption
-C_X, C_W = 0.62, 1.27
-C_EPS_COLS = (2.50, 2.80, 3.10)   # RIGHT edge of each epsilon column, in order
-C_EPS_X = C_EPS_COLS[0] - 0.20    # "log gap at eps =", over its own first column
-E_X, E_W = 3.34, 0.52             # hit census: the denominator panel d's title claims
-D_X, D_W = 4.00, 2.39             # signed contributions
+#: Row 2's column heads sit on ONE line at the top of the panels, level with panel d's
+#: own heads. Round 5 set panel c's head over two lines above its axes, which put panel
+#: c's first ink a quarter of an inch higher than panel d's and left panel d a blank band
+#: under its letter wider than the gap between the rows.
+R2_LETTER = 2.928
+R2_TOP = 3.206
+R2_H = 0.66
+C_NAME_X = 0.34                   # "pick 1", 2, 3; the seq_ids are in the caption
+#: ROW 2 BREAKS NEARLY WHERE ROW 1 DOES. Round 6's first layout put letter d 8.2 mm left
+#: of letter b, and an independent review read the page as splitting in one place on top
+#: and another underneath. Everything on this row moved right until panel d hit its own
+#: floor, which closes the mismatch to 3.8 mm; the rest is in NOTES.md.
+#:
+#: PANEL D SETS THAT FLOOR, and it is measured rather than chosen. Every drawn segment
+#: has to be wide enough for its own name -- ``check_all_segments_named`` fails the build
+#: otherwise -- and the binding pair is HOX at 4.0 units and "3 families" at 7.0. They
+#: need 18.1 units per inch or fewer, so the 39.0-unit axis needs 2.15 in. Taking panel d
+#: below that pushes two names out from under their segments, and taking letter d further
+#: right means taking panel d below it.
+C_X, C_W = 0.62, 1.16
+C_EPS_COLS = (2.85, 3.10, 3.35)   # RIGHT edge of each epsilon column, in order
+C_EPS_X = 1.87                    # "log gap at eps =", on the head line, 8 pt
+D_LETTER = C_EPS_COLS[-1] + COL_GAP   # 3.60
+E_X, E_W = 3.66, 0.42             # hit census: the denominator panel d's heads claim
+D_X, D_W = 4.20, RIGHT - 4.20     # signed contributions
 
-# footer
-FOOT_TOP = 5.12
-FOOT_DY = 0.137
-FOOT_LS = 1.63                    # linespacing that matches FOOT_DY at 6 pt
-H = 5.82                          # the assert at the end of main() is the check
+#: The height of a row's bar, in the shared (2.6, -0.85) units. It is 0.54 and not round
+#: 5's 0.44 because this row is 0.66 in tall against 0.88: at 0.44 the bars printed 2.1 mm
+#: and their 6 pt names filled them top to bottom, which an independent review read as a
+#: boxed string rather than a labelled bar. Bar LENGTH carries the value and is untouched;
+#: this is the thickness. One constant, so the census strips and the contribution bars
+#: cannot drift apart.
+BAR_H = 0.54
+
+#: Row 2's three panels share ONE head line. The two drawn inside an axes sit at this
+#: data y of the shared (2.6, -0.85) scale; panel c's epsilon heads are placed in inches
+#: and are converted from it, so the four column heads cannot drift apart.
+HEAD_DATA_Y = -0.70
+HEAD_Y = R2_TOP + R2_H * (HEAD_DATA_Y + 0.85) / 3.45
+
+H = 4.16                          # the assert at the end of main() is the check
 
 _TEXTS: list = []                 # every figure-level text, for the overrun check
 
@@ -675,31 +728,6 @@ def ftext(fig, x_in, y_in, s, size=SMALL, color=None, va="top", ha="left", **kw)
                  color=color or STRUCT["text"], va=va, ha=ha, **kw)
     _TEXTS.append((t, f"@({x_in:.2f},{y_in:.2f}) {s[:44]!r}"))
     return t
-
-
-def wrap(fig, s, width_in_, size):
-    """Wrap *s* so that it MEASURES no wider than *width_in_* at *size*.
-
-    A characters-per-inch constant is a guess that goes stale the moment the font or a
-    number's width changes, so this renders a trial line and narrows the wrap until the
-    measurement fits. ``check_overruns`` is still the gate; this is what makes it pass.
-    """
-    r = fig.canvas.get_renderer()
-
-    def measured(txt):
-        probe = fig.text(0, 0, txt, fontsize=size)
-        w = probe.get_window_extent(r).width / fig.dpi
-        probe.remove()
-        return w
-
-    n = len(s)
-    out = s
-    while n > 8:
-        out = textwrap.fill(s, n)
-        if max(measured(line) for line in out.split("\n")) <= width_in_:
-            return out
-        n = int(n * 0.92)
-    return out
 
 
 def check_overruns(fig):
@@ -821,49 +849,68 @@ def check_contrast(fig, essential):
     return len(essential)
 
 
-def head(fig, letter, letter_x, title_x, text, scope=None, width_=None, row=1,
-         scope_color=None, scope_x=None):
-    """Panel letter, then a title that states the finding, then an optional scope line.
+def head(fig, letter, letter_x, row=1):
+    """One panel letter, and nothing else.
 
-    The letter sits in its own column to the left of the title so the two cannot
-    collide however long the title grows.
+    THIS PANEL HAS NO TITLE. The author ruled on 2026-11-08 that a supplementary figure
+    carries no title line, no scope line and no sentence over a panel: the letters, the
+    axis labels, the direct series labels, the keys and the headline numbers stay, and
+    every explanation goes to the legend. Round 5 set a title and a scope line here, and
+    both are in ``legend.md`` word for word.
 
-    ROW 2'S TITLES ARE SUBORDINATED. Round 5 found that the lower row takes about a
-    quarter of the plotting area while carrying a second argument -- what the archived
-    motif heuristic is made of -- that the figure's claim does not need, and that its
-    titles were set at the same weight as row 1's. They are now set at SMALL in the
-    style's heavier cut: still unmistakably titles against 6 pt body text, and no longer
-    competing with the two panels that carry the page. No size is invented here; both
-    come from agstyle.
+    The letter is lowercase Avenir Light at 8 pt, from ``agstyle.panel_letter``; the two
+    letters of a row take the same y, so they share one baseline.
     """
-    y = R1_TITLE if row == 1 else R2_TITLE
-    top = R1_TOP if row == 1 else R2_TOP
-    size = BODY if row == 1 else SMALL
-    dy = 0.155 if row == 1 else 0.125
-    kw = {} if row == 1 else dict(fontfamily=EMPH_CHAIN)
-    panel_letter(fig, letter, x=letter_x / W, y=1 - (y - 0.02) / H)
+    y = R1_LETTER if row == 1 else R2_LETTER
+    panel_letter(fig, letter, x=letter_x / W, y=1 - y / H)
     _TEXTS.append((fig.texts[-1], f"letter {letter}"))
-    body = wrap(fig, text, width_ or (RIGHT - title_x), size)
-    t = ftext(fig, title_x, y, body, size=size, color=STRUCT["text"], **kw)
-    n = body.count("\n") + 1
-    last = t
-    if scope:
-        # A scope line that only SITUATES the panel stays grey. One that CAVEATS it --
-        # panel d's -- is argument, and takes the page's dark ink like any other.
-        sx = scope_x if scope_x is not None else title_x
-        last = ftext(fig, sx, y + dy * n + 0.02,
-                     wrap(fig, scope, width_ if scope_x is None else (RIGHT - sx), SMALL),
-                     size=SMALL, color=scope_color or GREY["text"])
-    # A head that grows by one line walks straight into its own plot, and the overrun
-    # check only watches the page edges. Measure the block and fail if it reaches the
-    # axes: a title that no longer fits is a title to cut, not a panel to shrink.
+    return fig.texts[-1]
+
+
+def check_letters_flush(fig, letters, axes):
+    """Every panel letter stands left of all of its own panel's ink, on its row's baseline.
+
+    The author's ruling places the letter to the left of the panel it names. A letter set
+    by eye satisfies that until a y label grows a character, so this measures it: each
+    letter owns the column from its own x to the next letter's x, and nothing drawn in
+    that column may start left of it. ``axes`` are measured with their tick labels and
+    axis labels included, which is where the leftmost ink of a plot panel actually is.
+    """
     fig.canvas.draw()
-    bb = last.get_window_extent(fig.canvas.get_renderer())
-    bottom = H - bb.y0 / fig.dpi
-    assert bottom <= top - 0.02, (
-        f"panel {letter}'s heading reaches {bottom:.2f} in, past its axes at {top:.2f} in; "
-        f"shorten the title or the scope line")
-    return t
+    r = fig.canvas.get_renderer()
+    boxes = [(t, t.get_window_extent(r)) for t in letters]
+    baselines = sorted({round(bb.y0, 1) for _, bb in boxes})
+    assert len(baselines) == 2, (
+        f"the letters no longer sit on two baselines: {baselines}")
+    own = [bb for _, bb in boxes]
+    page_w = fig.get_size_inches()[0] * fig.dpi
+    ink = [(t.get_window_extent(r), f"{t.get_text()[:28]!r}") for t, _ in _TEXTS
+           if not any(t is x for x in letters)]
+    ink += [(a.get_tightbbox(r), "a plot panel") for a in axes]
+    # A REAL MARGIN, not a tie. Matplotlib reports a text's advance box and the house
+    # checker measures rendered pixels at 200 dpi, so the two disagree by a fraction of a
+    # millimetre. A letter that merely ties with its y label passes here and fails there,
+    # which is how round 6's first build drew letter b half a millimetre too far right.
+    clear = 0.02 * fig.dpi                     # 0.5 mm
+    bad = []
+    for t, bb in boxes:
+        # The letter owns the column from its own x to the next letter's x, and the band
+        # from its own top down to the next row of letters. Ink outside either belongs to
+        # another panel and says nothing about this one.
+        right = min([b.x0 for b in own if b.x0 > bb.x0 + clear] + [page_w])
+        floor_ = max([b.y1 for b in own if b.y1 < bb.y0 - clear] + [0.0])
+        for other, what in ink:
+            if other is None:
+                continue
+            mid_x, mid_y = 0.5 * (other.x0 + other.x1), 0.5 * (other.y0 + other.y1)
+            if bb.x0 <= mid_x < right and floor_ <= mid_y < bb.y1 \
+                    and other.x0 < bb.x0 + clear:
+                bad.append(f"letter {t.get_text()!r} at {bb.x0 / fig.dpi:.2f} in: "
+                           f"{what} starts at {other.x0 / fig.dpi:.2f} in, inside the "
+                           "0.02 in of clear paper the letter needs")
+    assert not bad, ("a panel letter is not left of its own panel's ink:\n  "
+                     + "\n  ".join(sorted(set(bad))))
+    return len(boxes)
 
 
 # ---------------------------------------------------------------------------
@@ -895,68 +942,25 @@ def ink(colour, ratio=7.0):
     raise ValueError(f"{colour} cannot reach {ratio}:1 on white even at black")
 
 
-def check_no_text_overlap(fig, texts, where, one_line=()):
+def check_no_text_overlap(fig, texts, where):
     """No two of these labels may be drawn on top of each other.
 
     Panel a's two statistics blocks each measured narrower than the panel and still
     collided, because each was checked alone. A pairwise test is the only one that
     catches that, and it caught it.
 
-    *one_line* names groups of texts that :func:`rich_line` laid end to end as the pieces
-    of ONE sentence. Those are meant to abut, so testing them against each other would be
-    testing the wrong thing; :func:`rich_line` asserts separately that they abut rather
-    than stack. Every other pair, including each piece against every label outside its own
-    group, is still tested.
+    Every pair is tested, including a label of one block against a label of another.
     """
     fig.canvas.draw()
     r = fig.canvas.get_renderer()
-    group = {}
-    for gi, grp in enumerate(one_line):
-        for t in grp:
-            group[id(t)] = gi
     boxes = [(t, t.get_window_extent(r)) for t in texts]
     bad = []
     for i, (t1, b1) in enumerate(boxes):
         for t2, b2 in boxes[i + 1:]:
-            if group.get(id(t1), -1) == group.get(id(t2), -2):
-                continue
             if b1.overlaps(b2):
                 bad.append(f"{t1.get_text()[:30]!r} over {t2.get_text()[:30]!r}")
     assert not bad, f"labels collide in {where}:\n  " + "\n  ".join(bad)
     return len(texts)
-
-
-def rich_line(ax, x, y, parts, size=SMALL, family=None, va="top"):
-    """One line of text whose pieces carry different colours, laid end to end.
-
-    Panel a's statistic is about TWO of four arms. Round 4 set the whole sentence in one
-    ink and named the arms in words, and an independent reviewer still read it as a claim
-    over every objective. Setting each arm's NAME in that arm's own ink binds the sentence
-    to the two clouds it is about, which no wording does as directly.
-
-    Each piece is measured after it is placed and the next starts where it ended, so the
-    line cannot gap or stack however the numbers change width. The assert is that the
-    pieces ABUT: a piece that starts left of where the previous one ended is a sentence
-    printed on top of itself.
-    """
-    fig = ax.figure
-    fig.canvas.draw()
-    r = fig.canvas.get_renderer()
-    out, cx = [], x
-    for s, col in parts:
-        kw = dict(fontsize=size, color=col, ha="left", va=va, zorder=6)
-        if family:
-            kw["fontfamily"] = family
-        t = ax.text(cx, y, s, **kw)
-        w = t.get_window_extent(r).width
-        (x0, _), (x1, _) = ax.transData.inverted().transform([[0.0, 0.0], [w, 0.0]])
-        cx += x1 - x0
-        out.append(t)
-    for a, b in zip(out, out[1:]):
-        assert b.get_window_extent(r).x0 >= a.get_window_extent(r).x1 - 1.0, (
-            f"{b.get_text()[:24]!r} is drawn back over {a.get_text()[:24]!r}; the pieces "
-            "of one line must abut, not stack")
-    return out
 
 
 def panel_a(fig, m, arms, st, pr, shared_ids):
@@ -977,15 +981,20 @@ def panel_a(fig, m, arms, st, pr, shared_ids):
         f"the deduplicated T - B outputs no longer number 3 of the unmatched {len(other)}; "
         "panel a's counts and its ring note both move")
 
-    ax.scatter(plain.log_gap, plain.target_mean, s=6, c=GREY["rule"], alpha=.6,
-               linewidths=0, zorder=2)
+    # ONE SPELLING OF EACH MARK, used by the observations and by the key below. A key
+    # whose glyph is written out a second time is a key that drifts from its own data the
+    # next time a size changes, and this panel's whole argument about the three ringed
+    # points is that the reader can find them.
+    plain_mark = dict(s=6, c=GREY["rule"], alpha=.6, linewidths=0)
     # The fill is the MID grey, not the faint one. A faint grey disc inside an amber ring
     # is the same two tones as the arm's own pale-amber disc inside an amber ring, and at
     # 300 ppi the two marks were not separable. A mid-grey centre is unmistakably the
     # grey table's colour, and the ring is unmistakably the arm's.
-    ax.scatter(shared.log_gap, shared.target_mean, s=21, facecolors=GREY["mid"],
-               edgecolors=dict((k, c) for k, _, c in ARMS)["pareto-sweep/simple"],
-               linewidths=1.1, zorder=3)
+    ring_mark = dict(s=21, facecolors=GREY["mid"],
+                     edgecolors=dict((k, c) for k, _, c in ARMS)["pareto-sweep/simple"],
+                     linewidths=1.1)
+    ax.scatter(plain.log_gap, plain.target_mean, zorder=2, **plain_mark)
+    ax.scatter(shared.log_gap, shared.target_mean, zorder=3, **ring_mark)
     for key, label, col in ARMS:
         a, acc = arms[key], key == ACCENT_ARM
         ax.scatter(a.log_gap, a.target_mean, s=16 if acc else 12,
@@ -993,16 +1002,15 @@ def panel_a(fig, m, arms, st, pr, shared_ids):
                    edgecolors=col, linewidths=.5, zorder=4 if acc else 3)
 
     ax.set_xlim(-.05, 1.33)
-    # Round 4 left 1.7 model units of empty paper between the statistic and the highest
-    # observation, which is the panel's own claim sitting a quarter of an inch away from
-    # the marks that carry it. The top limit now clears the statistic block and little
-    # else, and the clouds take the space back. check_labels_clear is what proves the
-    # block still does not reach a point.
-    ax.set_ylim(-.35, 8.50)
+    # Round 5 kept 1.3 model units of empty paper above the highest observation for a
+    # statistics block that no longer exists. The top limit now clears the key and little
+    # else. The tick scales are cut to three and four numbers: a tick a reader does not
+    # need is a word on the page, and this figure's tick numbers are a quarter of its text.
+    ax.set_ylim(-.35, 7.45)
     ax.set_xlabel("log gap,  ε = 0.1", fontsize=SMALL, labelpad=1.5)
     ax.set_ylabel("predicted target activity (model units)", fontsize=SMALL, labelpad=2)
-    ax.set_xticks([0, .25, .5, .75, 1.0, 1.25])
-    ax.set_yticks([0, 2, 4, 6, 8])
+    ax.set_xticks([0, .5, 1.0])
+    ax.set_yticks([0, 2, 4, 6])
     tidy(ax)
 
     # THE FOUR RANGE BARS ARE GONE. Round 4 drew each extreme arm's min-max on both axes
@@ -1016,38 +1024,17 @@ def panel_a(fig, m, arms, st, pr, shared_ids):
     assert st["rng"][EXTREME[0]]["x"][1] < st["rng"][EXTREME[1]]["x"][0]
     assert st["rng"][EXTREME[1]]["y"][1] < st["rng"][EXTREME[0]]["y"][0]
 
-    # The statistic, in two lines. Round 4 named the two arms in words and an independent
-    # reviewer still read "every pair moves" as a claim over all four objectives. Line 1
-    # now sets each arm's NAME in that arm's own ink, so the sentence is bound to the two
-    # clouds it is about by the same colours that label them. The test name and the
-    # p-value moved to the caption: the on-page claim is a COUNT -- every one of the 20
-    # shared seeds -- which paired_stats() asserts directly, and a count is what a reader
-    # of this panel can check against the marks.
-    arm_col = dict((k, c) for k, _, c in ARMS)
-    # Round 5 ended line 1 with ":  the two seed-matched arms", five tokens restating what
-    # the word "shared" on line 2 already says. The colour binding is what restricts the
-    # claim to these two arms, and it is unchanged.
-    stat_parts = rich_line(ax, -.04, 8.45, [
-        (arm_name(EXTREME[0]), ink(arm_col[EXTREME[0]])),
-        ("  →  ", STRUCT["text"]),
-        (arm_name(EXTREME[1]), ink(arm_col[EXTREME[1]])),
-    ])
-    assert len(EXTREME) == 2, "the statistic names two arms; EXTREME now holds more"
-    result = ax.text(-.04, 8.02,
-                     f"all {pr['n']} shared seeds: activity falls, log gap rises",
-                     fontsize=SMALL, color=STRUCT["text"], ha="left", va="top",
-                     fontfamily=EMPH_CHAIN, zorder=6)
-    notes = list(stat_parts) + [result]
-    # An axes text is not clipped, so a sentence that outgrows its panel silently runs
-    # into the gutter beside panel b. Measure the finished line and fail instead.
-    fig.canvas.draw()
-    rend = fig.canvas.get_renderer()
-    stat_w = (max(t.get_window_extent(rend).x1 for t in stat_parts)
-              - min(t.get_window_extent(rend).x0 for t in stat_parts)) / fig.dpi
-    wide = [t.get_text() for t in (result,)
-            if t.get_window_extent(rend).width / fig.dpi > A_W]
-    assert stat_w <= A_W and not wide, (
-        f"a statistics line is wider than panel a ({A_W} in): {stat_w:.2f} in, {wide}")
+    # THE STATISTIC IS IN THE LEGEND. Round 5 printed two lines above the clouds: the two
+    # arm names joined by an arrow, each set in its own arm's ink, and "all 20 shared
+    # seeds: activity falls, log gap rises". The author ruled a sentence off an SI figure
+    # on 2026-11-08, and both lines are in legend.md verbatim, with the test and the
+    # p-value the caption already carried. paired_stats() still derives the count and
+    # still asserts it, so the claim keeps its guard whether or not it is printed.
+    assert len(EXTREME) == 2, "the legend's statistic names two arms; EXTREME holds more"
+    assert pr["n"] == 20 and (pr["dT"] > 0).all() and (pr["dG"] < 0).all(), (
+        "the legend states that every one of the 20 shared seeds moves the same way; "
+        "the pairing no longer supports it")
+    notes = []
 
     # Direct labels, each beside its own cloud, each in a darkened cut of that arm's own
     # hue. The counts are gone from them: all four arms ran the same 20 seeds, the scope
@@ -1083,36 +1070,28 @@ def panel_a(fig, m, arms, st, pr, shared_ids):
             (ex, ey), = ax.transData.inverted().transform([end])
             ax.plot([x0, ex], [y0, ey], color=ink(col), lw=.5, zorder=5,
                     solid_capstyle="butt")
-    # Two notes about the grey cloud, placed where the grey cloud is. The first names what
-    # plain grey means and stays grey, because it only situates the panel. The second
-    # names what the RING means and takes the page's dark ink, because it is argument: it
-    # says three outputs of a tested arm are recorded under an earlier campaign's
-    # identifier and are still that arm's outputs. Both counts are derived and both are
-    # asserted above.
-    # "50 unmatched campaigns" counted CANDIDATES in the words of CAMPAIGNS, which round 5
-    # read as fifty independent campaigns. These marks are candidate sequences, and the
-    # note now says so. The correction is three words longer, and one line of it reached a
-    # T - B observation at (0.57, 2.98) -- check_labels_clear caught that on the first
-    # build. The block is set over two short lines instead and moved into the column left
-    # of x = 0.5, which carries no observation between y = 1.9 and y = 3.6.
-    notes.append(ax.text(.02, 2.30, f"ringed: {len(shared)} T − B runs filed there",
-                         fontsize=SMALL, color=STRUCT["text"], ha="left", va="top"))
-    notes.append(ax.text(.02, 3.42, f"grey: {len(plain)} candidates\noutside the sweep",
-                         fontsize=SMALL, color=GREY["text"], ha="left", va="top",
-                         linespacing=1.4))
+    # A KEY, NOT TWO SENTENCES. Round 5 wrote "grey: 50 candidates outside the sweep" and
+    # "ringed: 3 T − B runs filed there" beside the grey cloud. Both are in legend.md
+    # verbatim, with the deduplication they describe. What the page keeps is the smallest
+    # thing that still lets a reader decode the two grey marks: the marks themselves,
+    # drawn from the same dicts the observations use, and the count each one stands for.
+    # Why three outputs of a tested arm carry an earlier campaign's identifier is a
+    # sentence, and sentences are the legend's.
+    kx, tx = .72, .765
+    for yk, mark, label, col in ((7.25, plain_mark, f"{len(plain)} outside the sweep",
+                                  GREY["text"]),
+                                 (6.80, ring_mark, f"{len(shared)} T − B, deduplicated",
+                                  STRUCT["text"])):
+        ax.scatter([kx], [yk], zorder=4, **mark)
+        notes.append(ax.text(tx, yk, label, fontsize=SMALL, color=col, ha="left",
+                             va="center", zorder=6))
     # An axes text is not clipped, so a label that outgrew the plot would run silently
-    # into the gutter beside panel b. The statistics lines were measured against the
-    # panel width above; this measures EVERY label against the axes box itself, which is
-    # what the arm labels need -- the T - B label gained a second and third line in
-    # round 4 and now reaches within a tenth of an inch of the right spine.
+    # into the gutter beside panel b. This measures EVERY label against the axes box, in
+    # both directions: the key sits a tenth of an inch under the top limit and a fifth of
+    # an inch left of the right spine, and either edge is one number away.
     fig.canvas.draw()
     rend = fig.canvas.get_renderer()
     box = ax.get_window_extent(rend)
-    # Both directions. Round 4 tested only x, and when round 5 pulled the top limit down
-    # to take back the empty paper above the clouds, the statistics block stayed at its
-    # old data coordinate and was drawn in the gutter ABOVE the panel. Nothing failed: the
-    # page-edge check only watches the margins and the point check found no points up
-    # there. A label outside its own axes is the defect, whichever edge it leaves by.
     spill = [f"{t.get_text()[:30]!r}" for t in notes
              if t.get_window_extent(rend).x1 > box.x1 + 1
              or t.get_window_extent(rend).x0 < box.x0 - 1
@@ -1120,10 +1099,10 @@ def panel_a(fig, m, arms, st, pr, shared_ids):
              or t.get_window_extent(rend).y0 < box.y0 - 1]
     assert not spill, "a panel a label reaches past its own axes:\n  " + "\n  ".join(spill)
     check_labels_clear(ax, notes, chr4.log_gap, chr4.target_mean)
-    check_no_text_overlap(fig, notes, "panel a", one_line=(stat_parts,))
-    # The last note names the grey cloud, which is context and is allowed to stay grey.
-    # Everything above it argues, so everything above it goes to the contrast check.
-    return ax, notes[:-1]
+    check_no_text_overlap(fig, notes, "panel a")
+    # The grey key entry names the grey cloud, which is context and is allowed to stay
+    # grey. Everything else here argues, so everything else goes to the contrast check.
+    return ax, [t for t in notes if t.get_color() != GREY["text"]]
 
 
 def check_leader_clear(ax, p0, p1, xs, ys, skip=None, pad=4.0):
@@ -1157,18 +1136,17 @@ def check_leader_clear(ax, p0, p1, xs, ys, skip=None, pad=4.0):
 
 def panel_b(fig, m, ee):
     ax = ax_at(fig, B_X, B_TOP, B_W, B_H, frame=True)
-    # Round 4's limits stopped a hair above the largest log gap, so the only place the
-    # rank annotation could go was a corner barely wider than the two numbers it printed,
-    # and the annotation could not say which rank belonged to which epsilon. The limits
-    # now leave a band above every observation: nothing can be drawn there, so the
-    # annotation can be as long as it needs to be and check_labels_clear still passes. The
-    # band is asserted to be empty rather than eyeballed.
-    lim = (0, 1.72)
+    # Round 5 left a 0.20-unit band above every observation to hold a two-line rank
+    # sentence. The sentence is in the legend and the band goes with it; the limit now
+    # clears the largest log gap and the short label beside the ring, and nothing else.
+    # The identity line therefore reaches the top right corner of the panel, which is
+    # what puts panel b's first ink under its own letter rather than a band below it.
+    lim = (0, 1.58)
     ax.plot(lim, lim, color=GREY["rule"], lw=.5, zorder=1)
     # The reference line carries its own meaning; it is not a legend entry. It sits
     # BELOW the line, in the half of the panel no point can reach: eps = 0.1 never
     # raises a log gap, so every observation lies on or above the identity.
-    no_change = ax.text(1.34, 1.28, "no change", fontsize=SMALL, color=GREY["text"],
+    no_change = ax.text(1.22, 1.16, "no change", fontsize=SMALL, color=GREY["text"],
                         ha="center", va="top", rotation=45, rotation_mode="anchor")
 
     chr4 = ee["chr4"]
@@ -1198,11 +1176,17 @@ def panel_b(fig, m, ee):
     for yy in (x, y):
         ax.plot([x - .032, x + .032], [yy, yy], color=DROP, lw=.9, zorder=2,
                 solid_capstyle="butt")
-    drop_t = ax.text(x + .17, .28,
-                     f"largest fold reduction  {ee['max_ratio']:.2f}×\n"
-                     f"{g_hi:.3f} → {g_lo:.3f}",
+    # THE HEADLINE NUMBER, AND NOT THE SENTENCE AROUND IT. Round 5 printed "largest fold
+    # reduction 2.12×" over "0.495 → 0.234". The author's ruling keeps a headline number
+    # inside a panel and sends the words to the legend, so the span now carries the ratio
+    # alone and legend.md carries both endpoint values and why the span is a locator
+    # rather than a magnitude. The two endpoints are still derived and still asserted.
+    drop_t = ax.text(x + .12, .255, f"{ee['max_ratio']:.2f}×",
                      fontsize=SMALL, color=STRUCT["text"], va="center", ha="left",
-                     linespacing=1.4, zorder=6)
+                     zorder=6)
+    assert g_hi > g_lo and abs(g_hi / g_lo - ee["max_ratio"]) < 5e-3, (
+        f"the legend quotes {g_hi:.3f} → {g_lo:.3f} for the {ee['max_ratio']:.2f}× span; "
+        "the two no longer agree")
     # The leader is aimed at the span's LOWER tick, which sits on the identity line, so
     # the whole leader stays in the half-plane below it. That half-plane is empty by
     # construction -- eps = 0.1 never raises a log gap, which the build asserts -- so this
@@ -1223,18 +1207,17 @@ def panel_b(fig, m, ee):
     r_hi, r_lo = ee["worst_shift_ranks"]
     ax.scatter([sx], [sy], s=32, facecolors="none", edgecolors=DROP, linewidths=1.0,
                zorder=5)
-    # The headline number of this panel's second finding is the SIZE of the move, and
-    # round 4 printed only the two ranks and left the reader to subtract them and to guess
-    # which rank belonged to which epsilon. Both ranks now carry their own epsilon and the
-    # move is stated. It is set one cut heavier than the rest of the page, because it is
-    # the one annotation here that carries a finding rather than context. Its first line
-    # names the DENOMINATOR the ranks were computed in -- the 130 matched-locus
-    # candidates, not all 146 -- because a rank pooled over two activity scales is not a
-    # comparison of specificity. See eps_effect().
-    band = 1.72 - 0.20
-    assert ee["g0"].max() < band, (
-        f"an observation reaches {ee['g0'].max():.2f}, inside the band the rank "
-        "annotation is drawn in; raise the limits rather than moving the annotation")
+    # The ring's headline number is the move itself. Round 5 printed two lines around it:
+    # the denominator the ranks are computed in, and both ranks with their own epsilon.
+    # Both are in legend.md, which is also where the reason the denominator is 130 and
+    # not 146 belongs -- a rank pooled over two activity scales is not a comparison of
+    # specificity, and that is a sentence. See eps_effect().
+    #
+    # The limit is no longer a band reserved for an annotation, so what it has to prove
+    # is simply that nothing is clipped.
+    assert ee["g0"].max() < lim[1], (
+        f"an observation reaches {ee['g0'].max():.2f} and the panel stops at {lim[1]}; "
+        "raise the limit rather than clipping a candidate")
     # The leader is a plain line rather than an annotation arrow. An Annotation reports
     # the union of its text and its arrow as ONE box, so a label in the empty band with a
     # leader down to the ring claims a box most of the panel wide, and check_labels_clear
@@ -1242,21 +1225,31 @@ def panel_b(fig, m, ee):
     # leader separately keeps the text's box the text's box -- which is what panel a
     # already does for its one leader -- and check_leader_clear takes over the question
     # the arrow's box was answering badly.
-    shift_t = ax.text(.04, 1.70,
-                      f"largest rank fall, {ee['n_rank']} chr4 candidates\n"
-                      f"rank {r_hi} at ε = 0 → {r_lo} at ε = {EPS}, down {ee['max_shift']}",
+    # The label sits beside the ring it names, not in the far corner. Round 6's first cut
+    # kept round 5's corner position, and with the two-line sentence gone the leader was
+    # most of the panel long for a three-word label: an independent review read the leader
+    # as the loudest mark in the panel. The label now starts a quarter of the panel left
+    # of the ring, in the band the observations cannot reach, and the leader runs from its
+    # own right edge.
+    shift_t = ax.text(.52, 1.52, f"rank {r_hi} → {r_lo}",
                       fontsize=SMALL, color=STRUCT["text"], va="top", ha="left",
-                      linespacing=1.4, fontfamily=EMPH_CHAIN, zorder=6)
+                      zorder=6)
+    assert r_lo - r_hi == ee["max_shift"], (
+        f"the legend states a fall of {ee['max_shift']} places and the panel prints "
+        f"{r_hi} → {r_lo}; the two no longer agree")
     fig.canvas.draw()
     rr = fig.canvas.get_renderer()
     bb = shift_t.get_window_extent(rr)
-    p0 = np.array([bb.x0 + 0.16 * bb.width, bb.y0 - 2.0])
+    p0 = np.array([bb.x1 + 2.0, bb.y0 - 1.0])
     p_t = ax.transData.transform([[sx, sy]])[0]
     v = p_t - p0
     p1 = p0 + v * max(0.0, 1.0 - 7.0 / float(np.hypot(*v)))
     (lx0, ly0), (lx1, ly1) = ax.transData.inverted().transform([p0, p1])
     ax.plot([lx0, lx1], [ly0, ly1], color=DROP, lw=.5, zorder=5, solid_capstyle="butt")
     check_leader_clear(ax, p0, p1, ee["g1"], ee["g0"], skip=(sx, sy))
+    assert float(np.hypot(*v)) / fig.dpi < 0.5 * B_W, (
+        "the rank leader is longer than half the panel; a three-word label does not "
+        "carry a leader that reads louder than the mark it names")
 
     ax.set_xlim(*lim)
     ax.set_ylim(*lim)
@@ -1266,24 +1259,27 @@ def panel_b(fig, m, ee):
     ax.set_xlabel("log gap,  ε = 0.1", fontsize=SMALL, labelpad=1.5)
     ax.set_ylabel("log gap,  ε = 0", fontsize=SMALL, labelpad=2)
     tidy(ax)
-    # Below the identity line is the half no observation can occupy, so both notes live
-    # there and neither covers a point. check_labels_clear proves it rather than
-    # asserting it in a comment.
-    notes = [drop_t, shift_t,
-             ax.text(1.70, .60, "all %d above the line;\nmedian %.2f×"
-                     % (ee["n"], ee["med_ratio"]), fontsize=SMALL,
-                     color=STRUCT["text"], ha="right", va="top", linespacing=1.4),
-             # The 16 off-locus candidates are drawn, because each point is one candidate
-             # against itself. They are NOT ranked, and the note says so rather than
-             # leaving a reader to infer which of this panel's numbers they are in.
-             ax.text(1.70, .04, "open ring: 16 cross-locus, unranked", fontsize=SMALL,
-                     color=GREY["text"], ha="right", va="bottom")]
+    # Below the identity line is the half no observation can occupy, so every label lives
+    # there and none covers a point. check_labels_clear proves it rather than asserting
+    # it in a comment.
+    #
+    # "all 146 above the line" was the other half of round 5's note. It is a statement a
+    # reader makes from the marks, and the legend says it; what stays is the number they
+    # cannot read off the panel. The 16 off-locus candidates keep a KEY rather than the
+    # sentence "open ring: 16 cross-locus, unranked": the glyph is drawn from the same
+    # call the observations use, and why they are unranked is the legend's.
+    med_t = ax.text(1.55, .50, "median %.2f×" % ee["med_ratio"], fontsize=SMALL,
+                    color=STRUCT["text"], ha="right", va="top")
+    ax.scatter([1.09], [.14], s=8, facecolors="white", edgecolors=WONG["blue"],
+               linewidths=.5, zorder=3)
+    open_t = ax.text(1.13, .14, "16 cross-locus", fontsize=SMALL, color=GREY["text"],
+                     ha="left", va="center")
+    notes = [drop_t, shift_t, med_t, open_t]
     check_labels_clear(ax, notes, ee["g1"], ee["g0"])
-    # The rank annotation grew two words and a line this round, and the reference line's
-    # own label sits on the diagonal it has to clear. Round 4 never tested panel b for
-    # label collisions at all; it is tested now, with "no change" included.
+    # The reference line's own label sits on the diagonal every other label has to clear,
+    # so it is tested with them.
     check_no_text_overlap(fig, notes + [no_change], "panel b")
-    return ax, [drop_t, shift_t, notes[2]]
+    return ax, [drop_t, shift_t, med_t]
 
 
 def panel_c(fig, p, picks_eps):
@@ -1305,10 +1301,15 @@ def panel_c(fig, p, picks_eps):
     # and target sit furthest apart. Centred exactly on their own marks they measured a
     # thirtieth of an inch apart and read as one phrase, so each is nudged outward by a
     # fraction of a mark's width and the resulting gap is MEASURED below.
-    heads = [ax.text(p.background_mean.iloc[0] - .45, -.72, "background", fontsize=SMALL,
-                     color=STRUCT["text"], ha="center", va="bottom"),
-             ax.text(p.target_mean.iloc[0] + .15, -.72, "target", fontsize=SMALL,
-                     color=STRUCT["text"], ha="center", va="bottom")]
+    # THESE ARE HEADERS, so they take the 8 pt the author's ruling gives a header. Round
+    # 6 first set them at 6 pt, on the argument that they name two glyph types rather than
+    # two columns; they sit on the same head line as panel c's epsilon heads and panel d's
+    # net head, and an independent review read the three sizes on one line before it read
+    # anything else. They head the open rings and the filled discs, which are columns.
+    heads = [ax.text(p.background_mean.iloc[0] - .55, HEAD_DATA_Y, "background",
+                     fontsize=BODY, color=STRUCT["text"], ha="center", va="baseline"),
+             ax.text(p.target_mean.iloc[0] - .25, HEAD_DATA_Y, "target", fontsize=BODY,
+                     color=STRUCT["text"], ha="center", va="baseline")]
     fig.canvas.draw()
     r = fig.canvas.get_renderer()
     b_box, t_box = (h.get_window_extent(r) for h in heads)
@@ -1316,22 +1317,31 @@ def panel_c(fig, p, picks_eps):
     assert gap >= 0.06, (
         f"'background' and 'target' sit {gap:.3f} in apart and read as one phrase; move "
         "them, do not shrink them")
+    # And the activity display has to break from the numbers beside it. The head line
+    # carries four blocks across 3.0 in, so the one gap a reader uses to tell the plot
+    # from the table is the one between "target" and "log gap at eps =".
+    head_gap = C_EPS_X - t_box.x1 / fig.dpi
+    assert head_gap >= 0.14, (
+        f"'target' ends {head_gap:.3f} in from panel c's epsilon head; the activity "
+        "display and the numeric table read as one line. Move the words, not the sizes.")
 
     # A short row name at the left, the log gap at all three epsilons in three right-
     # aligned columns at the right. A single number there would be exactly the unlabelled
     # quantity panel b is about, so all three stay; what left is the slash-joined string,
     # which made nine numbers read as three sentences, and the sequence identifiers, which
     # are provenance the caption carries.
-    # The header is two lines because one line cannot hold it: "log gap at eps =" measures
-    # 0.54 in and the first column starts 0.55 in away, which check_no_text_overlap caught
-    # as a collision on the first build. The quantity names the block from above, the three
-    # epsilons head their own columns, and nothing is set smaller to make it fit.
+    #
+    # ONE HEAD LINE, AT 8 PT, LEVEL WITH PANEL D'S. Round 5 set the head over two lines
+    # above the axes, which put panel c's first ink a quarter of an inch higher than panel
+    # d's and left panel d a blank band under its letter wider than the gap between the
+    # rows. The quantity and its three epsilons now sit on the head line the whole row
+    # shares, at the 8 pt the author's ruling gives a header.
     essential = list(heads)
-    essential.append(ftext(fig, C_EPS_X, R2_TOP - .19, "log gap at  ε =",
-                           size=SMALL, color=STRUCT["text"], va="bottom"))
+    essential.append(ftext(fig, C_EPS_X, HEAD_Y, "log gap at  ε =",
+                           size=BODY, color=STRUCT["text"], va="baseline"))
     for cx, e in zip(C_EPS_COLS, EPS_SHOWN):
-        essential.append(ftext(fig, cx, R2_TOP - .08, f"{e:g}", size=SMALL,
-                               color=STRUCT["text"], va="bottom", ha="right"))
+        essential.append(ftext(fig, cx, HEAD_Y, f"{e:g}", size=BODY,
+                               color=STRUCT["text"], va="baseline", ha="right"))
     for i, r in p.iterrows():
         # Row i sits at data y = i inside ylim (2.6, -0.85); convert to inches so the
         # name, the dumbbell, the hit census and the grammar bar share one baseline.
@@ -1418,9 +1428,9 @@ def panel_d_census(fig, rows):
     ax.set_ylim(2.6, -.85)
     texts = []
     for i, rec in enumerate(rows):
-        ax.barh(i, rec["n_total"], height=.44, facecolor=GREY["faint"],
+        ax.barh(i, rec["n_total"], height=BAR_H, facecolor=GREY["faint"],
                 edgecolor=GREY["rule"], linewidth=.4, zorder=2)
-        ax.barh(i, rec["n_weighted"], height=.44, color=GREY["text"], linewidth=0,
+        ax.barh(i, rec["n_weighted"], height=BAR_H, color=GREY["text"], linewidth=0,
                 zorder=3)
         texts.append((ax.text(rec["n_weighted"] + .035 * hi, i,
                               f"{rec['n_weighted']} of {rec['n_total']}", fontsize=SMALL,
@@ -1429,8 +1439,8 @@ def panel_d_census(fig, rows):
     ax.set_yticks([])
     ax.set_xticks([0, 40, 80])
     tidy(ax, keep=("bottom",))
-    texts.append(ax.text(0, -.70, "FIMO hits", fontsize=SMALL, color=STRUCT["text"],
-                         ha="left", va="bottom"))
+    texts.append(ax.text(0, HEAD_DATA_Y, "FIMO hits", fontsize=BODY,
+                         color=STRUCT["text"], ha="left", va="baseline"))
     return ax, texts
 
 
@@ -1443,7 +1453,12 @@ def panel_d(fig, rows):
     also line up and can be read against each other.
     """
     ax = ax_at(fig, D_X, R2_TOP, D_W, R2_H, frame=True)
-    XLO, XHI, NET_X = -11.6, 28.2, 27.9
+    # The net column moved in by 0.8 units with the panel, which lost 0.20 in of width to
+    # the gap this row now keeps between panel c and panel d. How far it may move is set
+    # by the longest stack: the three net values are right-aligned on NET_X and sit on the
+    # SAME ROWS as the bars, so a column that creeps in prints "+22.5" on the bar that
+    # earned it. The assert below is that measurement.
+    XLO, XHI, NET_X = -11.6, 27.4, 27.1
     UNDER_R = -5.0                    # right edge of an under-label: clear of the rule
     ax.set_xlim(XLO, XHI)
     ax.set_ylim(2.6, -.85)
@@ -1451,8 +1466,8 @@ def panel_d(fig, rows):
     units_per_in = (XHI - XLO) / D_W
     r = fig.canvas.get_renderer()
 
-    def measure(text):
-        probe = fig.text(0, 0, text, fontsize=SMALL)
+    def measure(text, size=SMALL):
+        probe = fig.text(0, 0, text, fontsize=size)
         w = probe.get_window_extent(r).width / fig.dpi
         probe.remove()
         return w
@@ -1462,7 +1477,7 @@ def panel_d(fig, rows):
         segment. A character budget guesses; this asks the renderer."""
         return measure(text) + 0.04 <= abs(width_units) / units_per_in
 
-    unlabelled, texts, outside = [], [], []
+    unlabelled, texts, outside, nets = [], [], [], []
     for i, rec in enumerate(rows):
         for side, col in ((rec["pos"], GREY["mid"]), (rec["neg"], DROP)):
             run = 0.0
@@ -1472,7 +1487,7 @@ def panel_d(fig, rows):
                 # vermillion is 3.9:1 -- below the floor for a 6 pt word. The stroke
                 # carries the hue at full saturation, the tint carries the label.
                 shade = tint(col, .40 if is_family else .65)
-                ax.barh(i, v, left=run, height=.44, facecolor=shade, edgecolor=col,
+                ax.barh(i, v, left=run, height=BAR_H, facecolor=shade, edgecolor=col,
                         linewidth=.5, zorder=3)
                 if fits_in(name, v):
                     texts.append((ax.text(
@@ -1492,26 +1507,43 @@ def panel_d(fig, rows):
                 else:
                     unlabelled.append((i, name, v, run + v / 2))
                 run += v
-        texts.append(ax.text(NET_X, i, f"{rec['total']:+.1f}".replace("-", "−"),
-                             fontsize=SMALL, color=STRUCT["text"], ha="right",
-                             va="center", zorder=5))
+        nets.append(ax.text(NET_X, i, f"{rec['total']:+.1f}".replace("-", "−"),
+                            fontsize=SMALL, color=STRUCT["text"], ha="right",
+                            va="center", zorder=5))
+        texts.append(nets[-1])
     ax.set_yticks([])
-    ax.set_xticks([-10, -5, 0, 5, 10, 15, 20])
-    ax.set_xlabel("signed contribution   (hits × hand-set weight)",
-                  fontsize=SMALL, labelpad=1.5)
+    # Four tick numbers, not seven. A tick a reader does not need is a word on the page,
+    # and the arithmetic behind the axis -- a hit count times a hand-set weight -- is a
+    # definition, which the author's ruling sends to the legend with the other sentences.
+    ax.set_xticks([-10, 0, 10, 20])
+    ax.set_xlabel("signed contribution", fontsize=SMALL, labelpad=1.5)
     tidy(ax, keep=("bottom",))
     ax.spines["bottom"].set_bounds(XLO, 22.5)
-    # Column headings name the WEIGHT SIGN, not a biological role. "MHB-relevant" and
-    # "anti-MHB" let a hand-assigned weight read as a measured regulatory effect. They
-    # anchor to the zero rule and run outward, so neither can creep across it.
-    # The net column was headed "net", which reads as the scanner's whole score. It is the
-    # sum over the twelve families the frozen table records, and the scanner defines a
-    # thirteenth it has no column for, so the heading names its own denominator.
-    for x, s, ha in ((-0.9, "negative weight", "right"),
-                     (0.9, "positive weight", "left"),
-                     (NET_X, f"{len(WEIGHT)}-family net", "right")):
-        texts.append(ax.text(x, -.70, s, fontsize=SMALL, color=STRUCT["text"], ha=ha,
-                             va="bottom"))
+    # ONE HEADING, AND IT NAMES ITS OWN DENOMINATOR. The net column was headed "net",
+    # which reads as the scanner's whole score; it is the sum over the twelve families
+    # the frozen table records, and the scanner defines a thirteenth it has no column
+    # for, so the heading says so.
+    #
+    # "negative weight" and "positive weight" went to the legend. They named the WEIGHT
+    # SIGN of each side, which the axis already carries: it is labelled "signed
+    # contribution" and its ticks run from −10 to +20 across a zero rule. At the 8 pt the
+    # author's ruling gives a header they measure 0.79 and 0.75 in against the 0.68 in
+    # this panel has left of zero, so keeping them meant either 6 pt type under a ruling
+    # that asks for 8, or a wider negative limit the data does not use. The legend says
+    # which side is which.
+    headings = [ax.text(NET_X, HEAD_DATA_Y, f"{len(WEIGHT)}-family net", fontsize=BODY,
+                        color=STRUCT["text"], ha="right", va="baseline")]
+    texts.extend(headings)
+    # ONE COLUMN, ONE RIGHT EDGE. A reviewer of round 6 read the 8 pt heading as centred
+    # over its 6 pt numbers, which would detach the column from its own head. Both are
+    # set ha="right" on NET_X, and this measures that they land on one edge rather than
+    # taking it on trust.
+    fig.canvas.draw()
+    rend = fig.canvas.get_renderer()
+    edges = [t.get_window_extent(rend).x1 for t in headings + nets]
+    assert max(edges) - min(edges) < 1.0, (
+        f"the net heading and its values do not share a right edge: "
+        f"{(max(edges) - min(edges)) / fig.dpi:.3f} in apart")
 
     # A segment too narrow for its own name sits UNDER its own segment, wholly on its
     # own side of zero, with a short leader that ends at that segment's centre. Round 1
@@ -1542,13 +1574,17 @@ def panel_d(fig, rows):
     assert not over, (
         f"a label past a bar end reaches the net column at {net_left:.1f}: {over}")
 
-    # The two column headings anchor to the zero rule and run outward. Assert the
-    # negative one still fits inside the panel: it is the long one, and XLO is what
-    # gives it room.
-    hw = measure("negative weight") * units_per_in
-    assert -0.9 - hw > XLO, (
-        f"'negative weight' needs {hw:.1f} units and only has {abs(XLO) - 0.9:.1f}; "
-        "widen XLO rather than letting the heading leave the panel")
+    # The net values share their rows with the bars, so the column has to start right of
+    # the longest stack. Round 5 had 2.1 units of clearance and never measured it.
+    longest = max(sum(v for _, v, _ in rec["pos"]) for rec in rows)
+    assert net_left > longest + 0.5, (
+        f"the net column starts at {net_left:.1f} and the longest stack ends at "
+        f"{longest:.1f}; a net value is printed on its own bar. Move NET_X out.")
+    # The heading is 8 pt, as the author's ruling asks of a header, and it still has to
+    # fit inside the panel.
+    hw = measure(f"{len(WEIGHT)}-family net", BODY) * units_per_in
+    assert NET_X - hw > XLO, (
+        f"the net heading needs {hw:.1f} units and the panel is {XHI - XLO:.1f} wide")
     return ax, texts
 
 
@@ -1614,91 +1650,47 @@ def main():
 
     fig = plt.figure(figsize=(W, H))
 
-    # The scope line prints only what the frozen tables say. They record the INSERTION
-    # LOCUS, which sweep_stats() derives and asserts; they do not name the reporter
-    # construct, which the footer carries as inherited. Round 4 put both under the word
-    # "scaffold" here and flagged the pair as unverified in the footer, so the panel
-    # stated as fact the same thing the footer said was not re-derived.
-    head(fig, "a", MARGIN_L, 0.50,
-         "Changing the objective separates designs in one matched sweep",
-         f"One ISM sweep, one oracle, chr4 / {st['locus']}, "
-         f"{st['n_seed']} seeds per objective.",
-         width_=A_X + A_W - 0.50)
-
-    head(fig, "b", B_X - 0.42, B_X - 0.22,
-         "ε is not a display choice",
-         f"the same {ee['n']} candidates rescored, not redesigned",
-         width_=RIGHT - (B_X - 0.22))
-
-    head(fig, "c", MARGIN_L, 0.50,
-         "Three recorded picks, not a ranking",
-         width_=2.40, row=2)
-
-    # The title is SCOPED to the three picks: 14-17% is a property of these three scans,
-    # not of the scanner. The scope line calls the span a floor, because the archived
-    # scanner weights a thirteenth family the frozen table has no column for -- a fact
-    # check_weights_against_scanner() derives on every build. Why it is a floor is in the
-    # caption; the word that changes how the number reads stays beside the number.
-    head(fig, "d", E_X - 0.24, E_X - 0.04,
-         f"{len(WEIGHT)} families carry {span[0]}–{span[1]}% of hits in these picks",
-         "Hand-set patterns, not validated effects; this is a floor.",
-         width_=RIGHT - (E_X - 0.04), row=2, scope_color=STRUCT["text"],
-         scope_x=E_X - 0.04)
+    # FOUR LETTERS AND NOTHING ELSE AT THE TOP. The author ruled on 2026-11-08 that a
+    # supplementary figure carries no title: no figure title, no panel title, no scope
+    # line. Round 5's four titles and two scope lines, and the three-line footer that
+    # carried the epsilon definition, the scaffold provenance and the model-prediction
+    # scope, are in legend.md word for word. Every one of them is still DERIVED here --
+    # sweep_stats(), scaffold_check(), check_weights_against_scanner() and
+    # check_no_polygraph() all still run and still assert -- so what moved is where a
+    # reader reads it, not whether the build proves it.
+    letters = [head(fig, "a", MARGIN_L),
+               head(fig, "b", B_LETTER),
+               head(fig, "c", MARGIN_L, row=2),
+               head(fig, "d", D_LETTER, row=2)]
 
     _, a_ess = panel_a(fig, m, arms, st, pr, shared_ids)
-    _, b_ess = panel_b(fig, m, ee)
-    _, c_ess = panel_c(fig, p, picks_eps)
-    _, e_ess = panel_d_census(fig, rows)
-    _, d_ess = panel_d(fig, rows)
+    axb, b_ess = panel_b(fig, m, ee)
+    axc, c_ess = panel_c(fig, p, picks_eps)
+    axe, e_ess = panel_d_census(fig, rows)
+    axd, d_ess = panel_d(fig, rows)
+    axa = fig.axes[0]
 
-    # Round 3 first parked panel d's caveat in the gutter between the panels and the
-    # footer, where it read as a floating sentence belonging to neither. It is now
-    # panel d's own scope line, which is where panels a and b already put theirs.
-
-    # ---- footer: the things this figure may not leave to its caption ----
-    # Round 3's footer ran to about 135 word and number tokens over seven physical lines,
-    # and line 2 printed this item's two activity ranges beside a quoted "10× inflated"
-    # figure. Qualified or not, two ranges side by side are an invitation to compare
-    # absolute activity across scaffolds, which is the one comparison this figure exists
-    # to prevent. The page now carries the flag and the prohibition; scaffold_check()
-    # still derives both ranges and still asserts them, and they go to the build log and
-    # the caption. The identifier collision and the retraction date move to the caption
-    # too: they are VERIFIED facts, and the page keeps what is unverified.
-    y = FOOT_TOP
-    foot_texts = []
-    foot = [
-        "log gap = ln[(T + ε)/(B + ε)], recomputed from stored T and B. ε differs "
-        "across this supplement, so log gaps do not compare between items.",
-        # Round 4 headed this line "AUTHOR TO CHECK", which is an instruction to a reader
-        # who is not the author, and it ran the locus and the construct together. It now
-        # states which of the two these tables record and which they do not, which is the
-        # same disclosure as a factual sentence rather than a task.
-        f"Scaffold: chr4 / {st['locus']} locus, from the tables; legacy EBFP reporter "
-        "inherited from the prior audit, not re-derived here. Absolute activity does "
-        "not compare across scaffolds.",
-        # "n counts candidate sequences" explained a symbol this page no longer uses:
-        # every denominator on it is printed as a number beside the thing it counts.
-        "Model predictions: no replicates, no wet-lab validation.",
-    ]
-    for s in foot:
-        body = wrap(fig, s, RIGHT - MARGIN_L, SMALL)
-        foot_texts.append(ftext(fig, MARGIN_L, y, body, size=SMALL,
-                                color=STRUCT["text"], linespacing=FOOT_LS))
-        y += FOOT_DY * (body.count("\n") + 1) + 0.03
-
-    check_no_text_overlap(fig, foot_texts, "the footer")
     n_text = check_overruns(fig)
     floor = check_type_floor(fig)
+    n_let = check_letters_flush(fig, letters, [axa, axb, axc, axe, axd])
     n_ess = check_contrast(fig, a_ess + b_ess + c_ess + e_ess + d_ess)
     n_tok, n_tick, census = count_tokens(fig, TOKEN_BUDGET)
-    assert y <= H - 0.04, f"footer runs past the canvas: {y:.2f} of {H:.2f} in"
+    # The page ends at the deepest axis label, not at a footer. Measure it, and fail if
+    # the canvas carries paper the figure does not use: the author's ruling is to let a
+    # figure be shorter rather than to pad it to a page.
+    fig.canvas.draw()
+    rr = fig.canvas.get_renderer()
+    y = max(H - a.get_tightbbox(rr).y0 / fig.dpi
+            for a in (axa, axb, axc, axe, axd))
+    assert H - 0.14 <= y <= H - 0.04, (
+        f"content ends at {y:.2f} in of a {H:.2f} in canvas; set H to about {y + 0.08:.2f}")
     paths = save_all(fig, OUT)
     plt.close(fig)
 
     print(f"font: {info['font']}  (Avenir Light present: {info['avenir']})")
     print(f"figure {W*25.4:.0f} x {H*25.4:.0f} mm; {n_text} texts checked, {floor} pt floor "
-          f"held, {n_ess} essential annotations at 7:1 or better, content ends {y:.2f} "
-          f"in of {H:.2f}")
+          f"held, {n_let} letters flush left on 2 baselines, {n_ess} essential "
+          f"annotations at 7:1 or better, content ends {y:.2f} in of {H:.2f}")
     print(f"text load MEASURED: {n_tok} word/number tokens outside the ticks "
           f"(budget {TOKEN_BUDGET}), plus {n_tick} in the tick scales")
     print("         heaviest blocks: " + " | ".join(f"{k} {s}" for k, s in census[:8]))
