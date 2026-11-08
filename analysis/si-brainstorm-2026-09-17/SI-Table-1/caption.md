@@ -24,16 +24,25 @@ The figure is built by `build.py` from frozen copies of the six server modules, 
 deprecation arrow and risk-tier figure is re-derived by AST. Nothing in the figure is
 transcribed.
 
-Provenance is checked twice, and the figure says which checks ran. Each frozen file is
+Provenance is checked twice, and the build says which checks ran. Each frozen file is
 re-hashed to git's own blob id and compared with `data/PIN.json` on every build. When the
 working clone at `github_repos/agenticCRE` is present, the build additionally resolves the
 tag to its commit, reads that commit's date, and asks git for the blob id of all 14
-recorded paths. Both checks passed on the current render, and the line under the subtitle
-reads "tag, commit and 14 blobs verified in the repository". On a machine without the
-clone that line reads "repository absent at build: blob ids checked against data/PIN.json
-only", and a self-test in `build.py` proves that branch can fire.
+recorded paths. Both checks passed on the current render, and the pin line reads "tag,
+commit and 14 blobs verified in the repository". On a machine without the clone that line
+reads "repository absent at build: blob ids checked against data/PIN.json only", and a
+self-test in `build.py` proves that branch can fire.
 
-Two things the author has to settle, both printed on the draft figure under AUTHOR CHECK:
+**Restyled 2026-11-08.** The author's rulings take every sentence out of an SI figure. The
+title line, the two subtitle lines, the pin line and the two foot notes are no longer
+drawn. `build.py` still derives and asserts all six strings and writes them to
+`legend_strings.txt`, which is the file a caption writer quotes. The figure now carries the
+six group headers, the 62 tool names, their 62 function texts, and the one-word key
+`dispatcher` that defines the accent. The accent marks the four dispatcher names; it used
+to run across their whole rows.
+
+Two things the author has to settle. Both used to print on the figure under AUTHOR CHECK
+and are now in the legend:
 
 1. **The manuscript gives three registry sizes and none of them is this one.**
    `sections/results.tex` l.26 says 60 tools across six servers. The Fig. 1 caption
@@ -50,8 +59,9 @@ Two things the author has to settle, both printed on the draft figure under AUTH
 `royer_style.sty` sets letter paper with 25 mm margins, so `\textwidth` is 166 mm.
 `\includegraphics[width=\textwidth]` would scale the figure to 0.976 and take its 6 pt
 type under the 6 pt floor. Include it at its built size, or in a `\begin{adjustwidth}`.
-The figure is 197.5 mm tall, which leaves about 31 mm for the caption on the page.
+The figure is 165.0 mm tall, which leaves about 64 mm for the caption on the page. The
+caption now has to carry the method sentence and the limits that used to print at the
+foot, so it needs that room.
 
-Set `DRAFT_NOTES = False` in `build.py` to drop the AUTHOR CHECK note from the figure once
-1 and 2 are settled. The METHOD note stays: it says what the table is and what it leaves
-out.
+`DRAFT_NOTES` in `build.py` no longer puts anything on the figure. It decides whether the
+AUTHOR CHECK string reaches `legend_strings.txt`. Set it `False` once 1 and 2 are settled.

@@ -1,0 +1,6 @@
+title	Six in-process MCP server factories register 62 uniquely named tools.
+subtitle	Four dispatchers read a model argument and call the oracle it names: filter_celltypes, list_celltypes, optimize_sequence, predict_activity.
+subtitle	Four Decima-specific tools are deprecated aliases of those four; the gReLU and mammalian entry points are not deprecated.
+pin	Pinned to designbench-approved-run4b, commit fcffc69, 2026-09-09; tag, commit and 14 blobs verified in the repository.
+AUTHOR CHECK	The manuscript gives three registry sizes and none is 62: results.tex l.26 says 60 across six servers; supplementary.tex l.21 says thirty-nine across four, over a table still listing the removed coda_* tools and two [placeholder] rows. Pin to choose: this tag gives 62, commit 84a572a on main gives 64.
+METHOD	Every name, count and arrow is re-derived from frozen source by AST on each build, and each frozen file is checked against its git blob id. A row carries one sentence of the tool's own description, cut to its field; data/tool_registry.csv holds the full text and each tool's risk tier, not drawn because only 48 of 62 set one. No server was launched and no tool was called.
