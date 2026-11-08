@@ -553,31 +553,87 @@ def build_record() -> dict:
 # --------------------------------------------------------------------------------------
 
 W = width_in("full")
-H = 3.06
-AX_TOP, AX_H = 0.66, 1.72
-A_X, A_W = 0.46, 1.72
-B_X, B_W = 2.58, 1.72
-C_X, C_W = 4.64, 1.86
-LEFT = A_X - 0.38                     # text column: flush with the panel letters
 
-NOTE_Y, NOTE_STEP = AX_TOP + AX_H + 0.40, 0.115   # note strip, inches from the page top
+#: Layout in inches from the top-left of the page, written out so the page can be checked
+#: against the print without arithmetic.
+#:
+#: The author ruled on 2026-11-08 that a supplementary figure carries no title and no
+#: sentence. Three panel titles and a two-line note strip left this figure on that ruling,
+#: and they are what the old page was 3.06 in tall to hold: 0.66 in above the axes for a
+#: two-line title, and 0.68 in below for the notes. The only type above the axes now is the
+#: panel letters, so the page is as short as the three panels allow.
+MARGIN = 0.05                 #: left page margin, to the first panel letter
+LETTER_TOP = 0.06             #: top of a panel letter, from the page top
+LETTER_DX = 0.10              #: a letter stands this far left of its panel's leftmost ink
+GUTTER = 0.30                 #: y-axis label and tick labels, left of a ROC axes
+#: Panel c carries no y axis, so its letter would otherwise sit almost against its axes and
+#: the b-to-c plot boxes would read as a narrower gutter than the a-to-b pair, which is what
+#: the round-1 referee saw. This pushes panel c's axes right until the two plot-box gutters
+#: are within 2.5 mm of each other, while the white it opens between the letter and the
+#: "chance" tick label stays well under the column gap (checker S2).
+GUTTER_C = 0.27
+COL_GAP = 0.22                #: one panel's axes box to the next panel's letter
+#: Clear of the page edge beyond panel c's axes: the "1.0" tick label overhangs the axes by
+#: about 1.1 mm and the AUROC-1.00 marker by about 0.6 mm, and the round-1 referee asked for
+#: 2 mm of paper past all ink.
+RIGHT_RESERVE = 0.15
+AX_TOP = 0.26
+A_W = B_W = 1.68
+AX_H = A_W                    #: the ROC axes are square, so their height follows their width
+
+#: Columns, derived so that a change to one width moves everything downstream. The three
+#: measured column gaps come out equal, which is what checker S1 and S3 ask for; each is
+#: wider than any white space inside a panel, which is S2.
+LET_A = MARGIN
+A_X = LET_A + LETTER_DX + GUTTER
+LET_B = A_X + A_W + COL_GAP
+B_X = LET_B + LETTER_DX + GUTTER
+LET_C = B_X + B_W + COL_GAP
+C_X = LET_C + GUTTER_C
+C_W = W - RIGHT_RESERVE - C_X
+
+H = AX_TOP + AX_H + 0.44               # 0.44 holds two-line x ticks and the axis label
 
 #: ROC axes run a little past the unit square so that the near-perfect curve, which traces
 #: the left and top edges, is not drawn on top of a spine. The margin is identical on every
 #: curve and on both panels, and the ticks still read 0, 0.5 and 1.
 PAD = 0.035
 
+#: Panel c's vertical layout, in the arbitrary data units of its y axis. The key sits at the
+#: top, the three negative rows run down in ROW_ORDER, and the pooled row sits under a faint
+#: rule. One data unit is AX_H / (Y_HI - Y_LO) inches, so these move together if the panel
+#: height changes.
+Y_LO, Y_HI = -0.15, 5.55
+KEY_Y = 5.35
+ROW_TOP, ROW_STEP = 4.30, 1.10
+SEP_Y = 1.58
+POOLED_Y = 0.64
+
+#: Key spacing, in the x data units of panel c (0.5 to 1.0 across C_W inches): marker centre
+#: to the start of its label, and one label's right edge to the next marker's centre. The
+#: second is wider because it has to clear the marker's own radius.
+KEY_X0 = 0.502
+KEY_PAD = 0.016
+KEY_GAP = 0.020
+
 #: Width of a six-character 6 pt value label, in data units of panel c's AUROC axis
 #: (0.5 to 1.0 across C_W inches). Used only to choose a side before the page is rendered;
-#: check_page measures the real box afterwards and fails if the choice was wrong.
-VALUE_W = 0.075
+#: check_page measures the real box afterwards and fails if the choice was wrong. Derived
+#: from C_W rather than typed, because the restyle narrowed panel c and a hard-typed figure
+#: in data units would have gone quietly stale.
+VALUE_W = 0.28 / C_W * 0.5
 
 #: Direct labels, collected as they are placed and gated in check_page: each must sit
 #: inside its own axes and must not collide with another label in that axes.
 LABELS: list = []
 
-#: Panel titles, collected as they are placed: each line must fit inside its own panel.
-TITLES: list = []
+#: The three panel letters, collected so that check_page can prove they are the only type
+#: on the page set at 8 pt.
+LETTERS: list = []
+
+#: (axes, x_data, y_data) for every marker in panel c. Markers are drawn with clip_on off,
+#: so the pair at AUROC 1.00 overhangs its axes and is the rightmost ink on the page.
+MARKS: list = []
 
 #: (axes, panel width) for every axes carrying an x-axis label, gated the same way.
 AXIS_LABELS: list = []
@@ -591,20 +647,6 @@ RULE: list = []
 def placed(ax, *args, **kw):
     t = ax.text(*args, **kw)
     LABELS.append((ax, t))
-    return t
-
-
-def fig_text(fig, x_in, y_in, s, **kw):
-    """Place type by absolute inches from the top-left, like ax_at."""
-    kw.setdefault("fontsize", SMALL)
-    kw.setdefault("va", "top")
-    kw.setdefault("color", STRUCT["text"])
-    return fig.text(x_in / W, 1 - y_in / H, s, **kw)
-
-
-def title_at(fig, x_in, w_in, s, color=STRUCT["text"]):
-    t = fig_text(fig, x_in, AX_TOP - 0.40, s, fontsize=BODY, color=color, linespacing=1.3)
-    TITLES.append((t, x_in, w_in))
     return t
 
 
@@ -626,11 +668,13 @@ def roc_panel(fig, x_in, w_in, ref, rec):
     ax.set_yticklabels(["0", "0.5", "1"])
     ax.set_xlabel("false positive rate", fontsize=SMALL, labelpad=1.5)
     ax.set_ylabel("true positive rate", fontsize=SMALL, labelpad=1.5)
-    # One line naming the reference, not two naming the score as well. The score is named
-    # once on the page, on panel c's AUROC axis; repeating it here spent two lines of type
-    # on a constant.
-    placed(ax, 0.985, 0.0, f"{REF_NAME[ref]} reference", fontsize=SMALL,
-           color=STRUCT["text"], ha="right", va="bottom")
+    # Panels a and b used to name their own reference in the lower right, as "CRE catalog
+    # reference" and "DanioDecima full-window reference". Two rounds of independent review
+    # read that line as a panel title, which the author's 2026-11-08 ruling removes from a
+    # supplementary figure, and both readings were fair: the line names the panel rather
+    # than any one of the three curves in it. It is in the legend now, as "a, CRE catalog;
+    # b, DanioDecima full-window". Panel c's key still prints both names, so a reader still
+    # meets them on the page; what the legend now supplies is which panel is which.
     AXIS_LABELS.append((ax, w_in))
     return ax
 
@@ -640,15 +684,16 @@ def summary_panel(fig, rec):
     doc = rec["_doc"]
     ax = ax_at(fig, C_X, AX_TOP, C_W, AX_H, frame=True)
     ax.set_xlim(0.5, 1.0)
-    ax.set_ylim(-0.15, 5.55)
+    ax.set_ylim(Y_LO, Y_HI)
     ax.set_yticks([])
     ax.set_xticks([0.5, 0.6, 0.7, 0.8, 0.9, 1.0])
     # The criterion is named on the scale, under its own tick, the way chance is. That
     # removes a floating grey label from the middle of the panel and ties the rule to the
     # number it marks: the rule now rises from this tick.
     ax.set_xticklabels(["0.5\nchance", "0.6", "0.7", "0.8\ncriterion", "0.9", "1.0"])
-    ax.set_xlabel("AUROC, k-mer OOD score (label 1 = negative)", fontsize=SMALL,
-                  labelpad=1.0)
+    # "(label 1 = negative)" is a definition, so it left the axis for the legend. What the
+    # axis still has to say is which score the scale measures, and it says that.
+    ax.set_xlabel("AUROC, k-mer OOD score", fontsize=SMALL, labelpad=1.0)
     tidy(ax, keep=("bottom",))
 
     # The criterion rule rises from the axis, so it reads off the 0.80 tick, and stops
@@ -658,16 +703,21 @@ def summary_panel(fig, rec):
     crit = doc["criterion"]
     #: The rule rises from the 0.80 tick and stops under the top row's name, which is the
     #: one long enough to reach past 0.80. check_page re-measures every label against it.
-    rule_hi = 4.52
-    ax.plot([crit] * 2, [-0.15, rule_hi], lw=0.4, color=GREY["rule"], zorder=1)
-    RULE.append((ax, crit, -0.15, rule_hi))
+    rule_hi = 4.57
+    ax.plot([crit] * 2, [Y_LO, rule_hi], lw=0.4, color=GREY["rule"], zorder=1)
+    RULE.append((ax, crit, Y_LO, rule_hi))
 
     # A row's name sits nearer its own markers than the row above, so the eye groups the
     # label with the pair it names rather than with the pair above it.
-    rows = [(k, 4.25 - 1.05 * i, NEG_INK[k], NEG_NAME[k])
+    #
+    # The four rows and the rule between them were pitched for a panel whose bottom quarter
+    # held two lines of sample size. That text is in the legend now, and the restyle spreads
+    # the rows into the space it left rather than leaving the panel bottom-heavy in white.
+    rows = [(k, ROW_TOP - ROW_STEP * i, NEG_INK[k], NEG_NAME[k])
             for i, k in enumerate(ROW_ORDER)]
-    rows.append(("pooled", 1.06, POOLED_INK, f"pooled ({doc['n_pooled']} negatives)"))
-    ax.plot([0.5, 1.0], [1.82, 1.82], lw=0.4, color=GREY["faint"], zorder=1)
+    # The row is named, not sized. Every sample size on this page moved to the legend.
+    rows.append(("pooled", POOLED_Y, POOLED_INK, "pooled"))
+    ax.plot([0.5, 1.0], [SEP_Y, SEP_Y], lw=0.4, color=GREY["faint"], zorder=1)
 
     for key, y, ink, name in rows:
         vals = [rec[r]["pooled"] if key == "pooled" else rec[r]["auroc"][key]
@@ -691,30 +741,99 @@ def summary_panel(fig, rec):
     # Frameless key, drawn with the marks it explains, ABOVE the rows: a reader meets the
     # filled/open convention before meeting the first pair that uses it. The three negative
     # rows share one denominator, so it is stated once rather than four times.
-    for kx, ref, filled in ((0.512, REF_ORDER[0], True), (0.672, REF_ORDER[1], False)):
-        marker(ax, kx, 5.35, STRUCT["text"], filled=filled)
-        placed(ax, kx + 0.016, 5.35, REF_NAME[ref], fontsize=SMALL,
-               color=STRUCT["text"], ha="left", va="center")
-    # Two lines, not one. On one line this ran past 0.80 and the criterion rule crossed it.
-    placed(ax, 0.505, 0.22, f"n = {doc['n_pos']} held-out positives,\n"
-                            f"{doc['n_neg']} per negative set",
-           fontsize=SMALL, color=STRUCT["text"], ha="left", va="center",
-           linespacing=1.3)
+    #
+    # The second entry is placed from the MEASURED right edge of the first label, not from
+    # a second typed x. Both positions were typed until the restyle, and when panel c
+    # narrowed, the open marker of the second entry landed on the last letter of
+    # "CRE catalog". A measured position survives the next width change as well.
+    kx = KEY_X0
+    for i, (ref, filled) in enumerate(((REF_ORDER[0], True), (REF_ORDER[1], False))):
+        marker(ax, kx, KEY_Y, STRUCT["text"], filled=filled)
+        t = placed(ax, kx + KEY_PAD, KEY_Y, REF_NAME[ref], fontsize=SMALL,
+                   color=STRUCT["text"], ha="left", va="center")
+        if i == 0:
+            fig.canvas.draw()
+            x1 = t.get_window_extent(fig.canvas.get_renderer()).x1
+            kx = float(ax.transData.inverted().transform((x1, 0))[0]) + KEY_GAP
+    # The sample sizes used to sit here, on two lines. They are in the legend now, with
+    # every other sentence the figure carried.
     AXIS_LABELS.append((ax, C_W))
     return ax
 
 
+def align_axis_labels(fig):
+    """Put the three x-axis labels on one baseline.
+
+    Panel c's scale names its two landmarks, chance and the criterion, on a second tick
+    line, so its axis label starts one line lower than the labels of panels a and b. Three
+    axis labels in a row on three baselines is the same defect as three panel letters on
+    three baselines, and the round-2 referee read it that way.
+
+    The labels of a and b are padded down to meet panel c's rather than the other way
+    round, and that costs no height: the page bottom is panel c's either way. The drop is
+    measured on the rendered page and applied once, which is exact, because labelpad moves
+    a label by the points it is given.
+    """
+    fig.canvas.draw()
+    r = fig.canvas.get_renderer()
+    ys = {ax: ax.xaxis.label.get_window_extent(r).y0 for ax, _ in AXIS_LABELS}
+    floor = min(ys.values())
+    for ax, _ in AXIS_LABELS:
+        drop = (ys[ax] - floor) / fig.dpi * 72.0
+        if drop > 0.05:
+            ax.xaxis.labelpad += drop
+    fig.canvas.draw()
+
+
+MARK_MS = 3.4
+
+
 def marker(ax, x, y, ink, filled):
-    ax.plot([x], [y], marker="o", ms=3.4, ls="none", color=ink, clip_on=False,
+    ax.plot([x], [y], marker="o", ms=MARK_MS, ls="none", color=ink, clip_on=False,
             mfc=ink if filled else "white", mec=ink,
             mew=0.6 if filled else 0.8, zorder=4)
+    MARKS.append((ax, x, y))
 
 
-def draw(rec) -> dict:
-    """Titles are written from the derived record, so a change in the data rewrites them."""
+def draw(rec):
+    """Draw the three panels. The figure carries no title and no sentence.
+
+    Until 2026-11-08 each panel wore a two-line title written from the derived record, and
+    a two-line note strip ran under the page. The author ruled that a supplementary figure
+    carries letters, axis labels, tick labels, direct labels, keys and its headline numbers,
+    and that everything else goes to the legend. Every removed string is reproduced verbatim
+    in ``legend.md`` beside this file's packet.
+
+    The three claims those titles made are still claims this figure is responsible for, so
+    the assertions that guarded them stay. They now guard the legend instead of a printed
+    line: if the data moves, the build fails rather than leaving the legend wrong.
+    """
     doc = rec["_doc"]
     weak = [k for k in NEG_NAME if k not in rec["_strong"]]
-    below = all(rec[r]["pooled"] < doc["criterion"] for r in REF_ORDER)
+
+    # Two earlier titles for panel a were both wrong, in opposite directions. "Only
+    # homopolymer negatives leave the chance line" denied the 0.61 and 0.68 bows
+    # altogether. "Separate weakly at every cutoff" denied them too, more quietly: the blue
+    # curve reaches a true-positive rate of about 0.82 at a false-positive rate of 0.50, so
+    # there are cutoffs at which it is not weak. The claim the figure can carry is the one
+    # about the amber curve, where "cleanly" is a bar that 0.68 plainly does not meet, and
+    # the two composition-matched values are printed in panel c beside the chance tick.
+    assert len(weak) == 2, f"the legend claims two weak negative sets, not {len(weak)}"
+    assert len(rec["_strong"]) == 1, (
+        f"the legend names a single clean negative set, the data now clears the "
+        f"criterion on {len(rec['_strong'])}")
+    clean = rec["_strong"][0]
+    assert clean == ROW_ORDER[0], f"the top row of panel c is not the clean set {clean}"
+    # The printed title used to say "below" or "at or above" according to the data. The
+    # legend cannot branch, so the build asserts the branch the legend took. This figure's
+    # one caveat is that both pooled values sit under the run's own bar; a build that no
+    # longer shows that must stop rather than ship a legend that still says it does.
+    pooled_txt = ", ".join("{:.4f}".format(rec[r]["pooled"]) for r in REF_ORDER)
+    assert all(rec[r]["pooled"] < doc["criterion"] for r in REF_ORDER), (
+        f"a pooled AUROC now reaches the {doc['criterion']:.2f} criterion ({pooled_txt}); "
+        f"the legend states that both fall below it")
+    finding(f"legend claims: {NEG_NAME[clean]} alone clears the criterion; both pooled "
+            f"values fall below {doc['criterion']:.2f}")
 
     fig = plt.figure(figsize=(W, H))
 
@@ -722,82 +841,87 @@ def draw(rec) -> dict:
     roc_panel(fig, B_X, B_W, REF_ORDER[1], rec)
     summary_panel(fig, rec)
 
-    # Two earlier titles for panel a were both wrong, in opposite directions. "Only
-    # homopolymer negatives leave the chance line" denied the 0.61 and 0.68 bows
-    # altogether. "Separate weakly at every cutoff" denied them too, more quietly: the blue
-    # curve reaches a true-positive rate of about 0.82 at a false-positive rate of 0.50, so
-    # there are cutoffs at which it is not weak. The claim the panel can carry is the one
-    # about the amber curve, where "cleanly" is a bar that 0.68 plainly does not meet, and
-    # the two composition-matched values are printed in panel c beside the chance tick.
-    assert len(weak) == 2, f"panel a's title assumes two weak negative sets, not {len(weak)}"
-    assert len(rec["_strong"]) == 1, (
-        f"panel a's title names a single clean negative set, the data now clears the "
-        f"criterion on {len(rec['_strong'])}")
-    clean = rec["_strong"][0]
-    assert clean == ROW_ORDER[0], f"the top row of panel c is not the clean set {clean}"
-    title_at(fig, A_X - 0.02, A_W,
-             f"Only degenerate negatives\n"
-             f"separate cleanly (AUROC {rec[REF_ORDER[0]]['auroc'][clean]:.3f})")
-    title_at(fig, B_X - 0.02, B_W, "A second reference gives\nthe same AUROC ordering")
-    title_at(fig, C_X - 0.02, C_W,
-             f"Pooled AUROC {rec[REF_ORDER[0]]['pooled']:.2f} and "
-             f"{rec[REF_ORDER[1]]['pooled']:.2f},\n"
-             f"{'below' if below else 'at or above'} the {doc['criterion']:.2f} criterion")
+    align_axis_labels(fig)
 
-    for x_in, letter in ((A_X - 0.38, "a"), (B_X - 0.38, "b"), (C_X - 0.38, "c")):
-        panel_letter(fig, letter, x=x_in / W, y=1 - 0.06 / H)
-
-    # One line, because the second one is now a fact rather than a question. Round 1
-    # printed a vermillion CHECK asking the author to confirm that the three negative sets
-    # were ranked against one shared positive set; the run's own frozen script settles it,
-    # the build asserts it, and the caption states it. What remains genuinely limited is
-    # that no sequence was re-scored, and that is what the note says.
-    notes = [
-        "No sequence was re-scored: per-sequence scores were never exported, so every "
-        "AUROC is re-derived at build time from the run's stored vector ROC curves.",
-        f"The {doc['criterion']:.2f} bar is the validation run's own, quoted from a task "
-        f"brief that is not in this tree.",
-    ]
-    for i, line in enumerate(notes):
-        fig_text(fig, LEFT, NOTE_Y + NOTE_STEP * i, line, color=GREY["text"])
-    return fig, notes
+    for x_in, letter in ((LET_A, "a"), (LET_B, "b"), (LET_C, "c")):
+        LETTERS.append(panel_letter(fig, letter, x=x_in / W, y=1 - LETTER_TOP / H))
+    return fig
 
 
 # --------------------------------------------------------------------------------------
 # 7. Gate the rendered page
 # --------------------------------------------------------------------------------------
 
-def check_page(fig, notes):
-    """Type floor, text width and page width, measured on the rendered page."""
+def live_text(obj):
+    """Every Text on *obj* that actually prints: non-empty, visible, not whitespace."""
+    return [t for t in obj.findobj(matplotlib.text.Text)
+            if t.get_visible() and t.get_text().strip()]
+
+
+def check_page(fig):
+    """Type, word budget, label placement and page width, measured on the rendered page.
+
+    Two gates left with the 2026-11-08 restyle, because the type they measured left with
+    it: the width of a note-strip line against the text column, and the width of a panel
+    title against its own panel. The two gates below replace them and encode the author's
+    rulings instead of the old style.
+    """
     fig.canvas.draw()
     renderer = fig.canvas.get_renderer()
-    small = [t for t in fig.findobj(matplotlib.text.Text)
-             if t.get_text() and t.get_fontsize() < SMALL]
-    assert not small, (
-        "type below the 6 pt floor: " +
-        "; ".join(f"{t.get_text()[:28]!r} at {t.get_fontsize()} pt" for t in small[:4]))
 
-    limit = (W - 2 * LEFT) * fig.dpi
-    for t in fig.findobj(matplotlib.text.Text):
-        if t.get_text() in notes:
-            got = t.get_window_extent(renderer).width
-            assert got <= limit, (
-                f"note line overruns the text column by {(got - limit) / fig.dpi:.2f} in: "
-                f"{t.get_text()[:60]!r}")
+    # Type. 8 pt for a panel letter, 6 pt for everything else, and nothing between or
+    # beyond: the author ruled out 7 and 9 pt, and this figure needs no 5 pt.
+    by_pt: dict = {}
+    for t in live_text(fig):
+        by_pt.setdefault(round(t.get_fontsize(), 2), []).append(t)
+    assert set(by_pt) <= {float(SMALL), float(BODY)}, (
+        f"the page sets type at {sorted(by_pt)} pt; the rulings allow "
+        f"{float(BODY)} pt for a panel letter and {float(SMALL)} pt for the rest")
+    for t in by_pt.get(float(BODY), []):
+        assert any(t is let for let in LETTERS), (
+            f"{BODY} pt type that is not a panel letter: {t.get_text()[:40]!r}")
+    assert len(LETTERS) == 3, f"expected three panel letters, placed {len(LETTERS)}"
 
-    # A panel title that runs wider than its panel reads as belonging to the panel beside
-    # it. Round 1's titles fitted by luck; they are written from the data now, so a change
-    # in the numbers can lengthen one, and this is what catches that.
-    for t, x_in, w_in in TITLES:
-        got = t.get_window_extent(renderer).width / fig.dpi
-        assert got <= w_in + 0.10, (
-            f"title overruns panel {x_in:.2f}-{x_in + w_in:.2f} in by {got - w_in:.2f} in: "
-            f"{t.get_text()!r}")
+    # Word budget. Explanation belongs in the legend, and a budget is how that ruling stays
+    # true after the next edit. The caps are the shared brief's: 102 words on the figure and
+    # 41 in any one panel.
+    per_panel = {}
+    for ax, w_in in AXIS_LABELS:
+        per_panel[ax] = sum(len(t.get_text().split()) for t in live_text(ax))
+    total = sum(len(t.get_text().split()) for t in live_text(fig))
+    assert total <= 102, f"the figure carries {total} words; the ruling allows 102"
+    worst = max(per_panel.values())
+    assert worst <= 41, f"a panel carries {worst} words; the ruling allows 41"
+    finding(f"{total} words on the page, at most {worst} in one panel "
+            f"(ruling: 102 and 41)")
+
+    # Paper past the last ink on the right. The round-1 referee read the "1.0" tick label
+    # and the AUROC-1.00 markers as touching the page edge, and both overhang panel c's
+    # axes: the tick label by half its width, the markers by half their diameter.
+    page_r = W * fig.dpi
+    right = max([t.get_window_extent(renderer).x1 for t in live_text(fig)]
+                + [ax.transData.transform((x, y))[0] + MARK_MS / 2 / 72 * fig.dpi
+                   for ax, x, y in MARKS])
+    clear_mm = (page_r - right) / fig.dpi * 25.4
+    assert clear_mm >= 2.0, (
+        f"the rightmost ink stands {clear_mm:.2f} mm from the page edge; raise "
+        f"RIGHT_RESERVE until it clears 2 mm")
+    finding(f"{clear_mm:.1f} mm of paper right of the last ink")
+
     for ax, w_in in AXIS_LABELS:
         got = ax.xaxis.label.get_window_extent(renderer).width / fig.dpi
         assert got <= w_in + 0.04, (
             f"x-axis label is {got:.2f} in wide inside a {w_in:.2f} in panel: "
             f"{ax.get_xlabel()!r}")
+
+    # The three x-axis labels share one baseline, on the same reading as the three panel
+    # letters: a row of labels on three baselines looks like an accident. align_axis_labels
+    # sets it; this holds it to the 0.3 mm the checker allows a row of letters.
+    base = [ax.xaxis.label.get_window_extent(renderer).y0 for ax, _ in AXIS_LABELS]
+    spread = (max(base) - min(base)) / fig.dpi * 25.4
+    assert spread <= 0.3, (
+        f"the three x-axis labels sit on baselines {spread:.2f} mm apart")
+    finding(f"x-axis labels share a baseline to {spread:.2f} mm")
 
     # Nothing may be read across the criterion rule. This is the defect round 1 shipped:
     # the rule ran through the end of a row name and through both pooled values, which are
@@ -855,8 +979,8 @@ if __name__ == "__main__":
     font = apply()
     print(f"SI-X4  font={font['font']}  avenir={font['avenir']}")
     record = build_record()
-    figure, note_lines = draw(record)
-    w_mm, h_mm = check_page(figure, note_lines)
+    figure = draw(record)
+    w_mm, h_mm = check_page(figure)
     paths = save_all(figure, OUT)
     plt.close(figure)
     print(f"  page {w_mm:.1f} x {h_mm:.1f} mm")

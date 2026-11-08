@@ -42,7 +42,7 @@
   "render": "manuscript-agentic-reg-seq-design/figures/SI/SI-X4.{png,pdf,svg}",
   "size_mm": [
     170.0,
-    77.7
+    60.5
   ],
   "regenerate": "/home/yang-joon.kim/.conda/envs/litemind_env/bin/python build.py"
 }
