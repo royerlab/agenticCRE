@@ -1,8 +1,8 @@
 {
-  "_note": "Figure 2 layout, read by assemble.py and composed by compose_figure.py (the composer of the figure-main-style skill, scientific-figure plugin 1.1.0). assemble.py sets letters.font_file to the Avenir Light file that matplotlib finds and reads the panels from its --figdir. Each clip crops a panel to its ink. The white between the panels (8.0 mm) is wider than the white inside panel a (4.6 mm). Author ruling 2026-11-04: Avenir Light 8 pt lowercase letters, each with a short label.",
+  "_note": "Figure 2 layout, read by assemble.py and composed by compose_figure.py (the composer of the figure-main-style skill, scientific-figure plugin 1.1.0). assemble.py sets letters.font_file to the Avenir Light file that matplotlib finds and reads the panels from its --figdir. Each clip crops a panel to its own ink: panel a reserves 10 mm at the top for a title it hides, panel b reserves 28 mm at the foot for the caveats and the method lines it hides, and neither reservation belongs on the page. Both clips keep one left edge and one right edge, so neither panel is scaled against the other. Author rulings: 2026-11-04, Avenir Light 8 pt lowercase letters, each with a short label; 2026-11-08, 8 pt for a letter and for a header and 6 pt for everything else, and two rows of panels stand 2.5 to 3.9 mm apart.",
   "width_mm": 170,
   "max_height_mm": 235,
-  "gap_mm": 7.6,
+  "gap_mm": 5.2,
   "margin_mm": 1.0,
   "letters": {
     "position": "corner",
@@ -15,7 +15,7 @@
       "panels": [
         {
           "file": "../figures/panel_fig2a.pdf",
-          "clip_mm": [1.0, 5.8, 169.0, 57.5],
+          "clip_mm": [1.0, 7.3, 169.0, 57.5],
           "label": "CRE-DesignBench"
         }
       ]
@@ -24,7 +24,7 @@
       "panels": [
         {
           "file": "../figures/panel_fig2b.pdf",
-          "clip_mm": [1.0, 2.2, 169.0, 83.5],
+          "clip_mm": [1.0, 3.6, 169.0, 85.3],
           "label": "Human grading"
         }
       ]

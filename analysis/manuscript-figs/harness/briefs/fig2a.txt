@@ -33,4 +33,17 @@ INK. No axis, no frame, no ticks, no gridlines. Row label left, dots, n right, o
 legend row beneath. The dots carry the display.
 
 Every count re-derived at build time from runs-run4b.json and asserted against the figures
-in results.tex: 18 / 11 / 2 / 2 / 1, and 30 zebrafish, 3 human, 1 mouse.
+the manuscript prints: 18 / 11 / 2 / 2 / 1, and 30 zebrafish, 3 human, 1 mouse.
+
+*** RE-READ AGAINST MANUSCRIPT MAIN AT bf4f163, 2026-11-08. *** Both sets of figures hold.
+30 / 3 / 1 and the nine strata are in the body of results.tex and in the Figure 2 caption;
+18 / 11 / 2 / 2 / 1 is in the Figure 2 caption, which is the live source, because the body
+sentence that carried those five verdicts is commented out on main. The three declines also
+hold: the caption says "The three tasks on which the agent emitted no design, with the
+reason it recorded in each case. Two are recorded as biology impossible and one as a
+capability gap."
+
+WHAT DOES NOT HOLD, and what this brief no longer claims: that the benchmark was BUILT with
+no correct design for those three tasks. methods.tex on main says "The task table records no
+ground-truth answer for any prompt, so it does not state which prompts admit a correct
+design." Describe the three as tasks the agent declined, not as tasks with no answer.

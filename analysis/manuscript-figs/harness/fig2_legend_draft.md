@@ -16,11 +16,11 @@ feasible (18); sky disc, resolution-limited (11; the oracle cannot resolve the t
 amber triangle, label unresolved (2; the atlas carries no such label); vermillion diamond,
 biology impossible (2; the request contradicts the biology); dashed grey ring, no verdict
 (1; the run stored no conclusion). The last two are answers, not lesser grades. In each row
-the tasks run best first from the left, and the number at the end of the row is the count
-of tasks in that stratum. The strata are ordered by the share the agent called feasible,
-ties by n. A thin open ring is drawn over the mark of each of the 3 prompts that the
-benchmark was built with no correct design, one from each unsatisfiable stratum; on each,
-the agent withheld a design. The ring shows an action and the colour shows a verdict: only
+the tasks run best first from the left, and one mark is one task, so a row states its own
+size: objective/oracle 3, combination 4, lineage 6, temporal 4, cross-species 4, no-atlas
+tissue 2, plain 5, false premise 3, specificity 3. The strata are ordered by the share the agent called feasible,
+ties by n. A thin open ring is drawn over the mark of each of the 3 tasks on which
+the agent emitted no design and recorded a reason for it. The ring shows an action and the colour shows a verdict: only
 2 of the 3 recorded biology impossible (F2, false premise; S1, specificity). X2
 (cross-species) declined on an oracle-capability gap and recorded resolution-limited,
 because the only supported mouse oracle scores no pancreatic beta cell, so it is drawn as
@@ -39,7 +39,8 @@ the cross-species stratum, which is why that row names them and no mark carries 
 colour.
 
 **b**, Five human reviewers graded the 34 agent traces on 15 rubric items. Each point is one
-rubric item: inter-rater agreement (Gwet's AC1 over yes, no and not-applicable marks) on x,
+rubric item, labelled with one or two words of the rubric's own short wording, which the SI
+table keys to the item code and the full question: inter-rater agreement (Gwet's AC1 over yes, no and not-applicable marks) on x,
 and judged pass rate, yes/(yes+no), on y. Purple circles: the 6 conditional items, whose
 rubric states a precondition. Grey squares: the 9 unconditional items. Ticks on the axes
 mark the group medians, and each p value sits between the two medians it compares
@@ -59,7 +60,10 @@ for a per-item pass rate; seed 20261005.
 |---|---|---|
 | a | CRE-DesignBench: 34 expert-authored tasks across 9 strata | legend a, first sentence; the composer sets the label "CRE-DesignBench" |
 | b | Conditional items: lower agreement, pass-rate inconclusive | legend b, the two median sentences; the composer sets the label "Human grading" |
-| b | 6 conditional items: rubric states a precondition | the panel keeps "6 conditional items"; the definition went to legend b |
+| b | 6 conditional items: rubric states a precondition | legend b; round 12 took the count off the key too, which now reads "conditional items" |
+| b | 9 unconditional items | the key reads "unconditional items"; the 9 is in legend b |
+| b | BIO-1 ... VER-1, the fifteen item codes | replaced on the panel by one or two of the rubric's own words; the SI table keys them |
+| a | 3 4 6 4 4 2 5 3 3, the nine stratum sizes at the row ends | legend a; one mark is one task, so the lattice states them |
 | b | applicability inferred from marks, unrecorded | legend b |
 | b | r(AC1, not-applicable share) = -0.88 (15 items), -0.66 (9 unconditional) | legend b |
 | b | not separated from applicability | legend b |
@@ -70,8 +74,28 @@ for a per-item pass rate; seed 20261005.
 | b | judged pass rate, yes/(yes+no) | the panel keeps "judged pass rate"; the formula went to legend b |
 | b | one-sided rank-sum p = 0.0038 (and p = 0.0723) | the panel keeps "p = 0.0038" and "p = 0.0723"; the test name went to legend b |
 
-## 3. Rulings and open points
+## 3. Manuscript quotes, re-read against main at bf4f163 on 2026-11-08
 
+- `methods.tex: "three strata hold prompts built to be unsatisfiable"`, which stood over
+  `DECLINED` in `panel_fig2a.py`: **stale at bf4f163.** No section of the manuscript holds
+  that sentence, and `unsatisfiable` appears nowhere in it. methods.tex says "The task
+  table records no ground-truth answer for any prompt, so it does not state which prompts
+  admit a correct design."
+- `the 3 prompts that the benchmark was built with no correct design, one from each
+  unsatisfiable stratum`, which stood in legend a above: **stale at bf4f163**, by the same
+  sentence. Legend a now uses the Figure 2 caption's own wording on main: "The three tasks
+  on which the agent emitted no design, with the reason it recorded in each case. Two are
+  recorded as biology impossible and one as a capability gap."
+- 0.854, the 6-and-9 split, seed 20261005, 18 / 11 / 2 / 2 / 1 and 30 / 3 / 1: **checked
+  at bf4f163: all hold.** 18 / 11 / 2 / 2 / 1 is live in the Figure 2 caption only; the
+  body sentence that carried it is commented out.
+- The full table of these checks is in `out/Fig2/legend.md`, section 5.
+
+## 4. Rulings and open points
+
+- 2026-11-08, the author: 8 pt for a panel letter and for a header, 6 pt for everything
+  else, no 7 pt and no 9 pt. The 2026-10-22 comments acted on in this round: the nine
+  stratum counts left panel a, and panel b's item codes became abbreviated rubric wording.
 - 2026-11-04, the author: Avenir Light 8 pt lowercase letters, each with a short label;
   the referee findings that were not applied stay unapplied; the independence limit
   ("co-author graders, one system, one rubric, no baseline") appears in the legend only.

@@ -199,7 +199,8 @@ import matplotlib.pyplot as plt
 
 from agstyle import (apply, ax_at, width_in, save_all, GREY, STRUCT, WONG,
                      EMPH_CHAIN, PANEL_LETTER_PT, GATING_INK)
-from fig2data import (ITEMS, GATED, human_items, gating_split, load_stats)
+from fig2data import (ITEMS, GATED, human_items, gating_split, load_stats,
+                      load_rubric_short)
 
 apply()
 
@@ -226,12 +227,24 @@ W = width_in("full")                 # 170 mm
 # EMPH_CHAIN is Avenir against the body's Avenir Light: one real cut, not a synthetic
 # bold. Both faces are installed here and both fall back together (Nunito Sans / Nunito
 # Sans Light), so the step survives a machine without the licensed font.
+#
+# THE AUTHOR'S RULING OF 2026-11-08 COLLAPSES THAT LADDER TO ONE SIZE ON THE PAGE. The
+# paper sets 8 pt for a panel letter and for a header and 6 pt for everything else, and no
+# 7 pt or 9 pt anywhere. READ_PT and BODY_PT therefore meet at 6 pt: the step between what
+# a reader must read and the chrome beside it is gone, and the only ink that keeps a size
+# of its own is the letter.
+#
+# TITLE_PT and CAVEAT_PT size text the panel no longer prints. The title, the three
+# caveats and the two method lines are drawn, checked and then hidden at the end of
+# `main`, because the author ruled on 2026-11-03 that text leaves the figure for the
+# legend. They are kept at their old sizes so the checks that measure them still measure
+# the lines the legend now carries; no glyph at either size reaches the saved panel.
 # ---------------------------------------------------------------------------
 
-TITLE_PT = 10                        # as panel a; the panel letter stays PANEL_LETTER_PT
-CAVEAT_PT = 9.5
-READ_PT = 8                          # figure-main-style revision: was 9
-BODY_PT = 7                          # figure-main-style revision: was 8
+TITLE_PT = 10                        # hidden; the composer sets the header beside the letter
+CAVEAT_PT = 9.5                      # hidden; the caveats are in the legend
+READ_PT = 6                          # author's ruling 2026-11-08: was 8
+BODY_PT = 6                          # author's ruling 2026-11-08: was 7
 LETTER_PT = PANEL_LETTER_PT
 
 # ---------------------------------------------------------------------------
@@ -288,7 +301,15 @@ X_EDGE = W - 0.170                   # the right text edge; no ink may pass it
 #: 0.95 in wide; `main` asserts the gap between the two. PLOT_X1 then runs out to the
 #: right text edge less the room the right-most item code needs. Round 1 left 26 mm of
 #: blank paper there and the review counted it as a sixth of the panel's width.
-PLOT_X0 = 1.080
+#:
+#: THE AUTHOR'S TYPE RULING MOVED IT. At 8 pt the four "median 0.NN" labels filled the
+#: column this number was measured for; at 6 pt they are 4.8 mm narrower, and the paper
+#: they left stood between the rotated axis name and the labels -- an 8.3 mm gutter INSIDE
+#: the panel, wider than the white between panel a and panel b, which is the one gap a
+#: reader uses to tell where a panel ends. The plot takes that width back: 0.890 leaves
+#: about the 3.5 mm between the axis name and the widest label that 1.080 left at 8 pt.
+#: One scale serves both axes, so the plot grows on the vertical as well.
+PLOT_X0 = 0.890
 PLOT_X1 = 6.300
 XLIM = (0.0, 1.0)                    # AC1: 0 is chance agreement, 1 is perfect
 YLIM = (0.50, 1.00)                  # judged pass rate; the lowest item is 0.558
@@ -352,6 +373,78 @@ LEAD_GAP = 0.135
 #: 2.5 px at the 300 ppi proof and still lighter than the 0.7 pt reference rule, so a
 #: joint between a code and its mark cannot be mistaken for a datum.
 LEADER_LW = 0.6
+
+#: WHAT A POINT IS LABELLED WITH, and why it is not the item code.
+#:
+#: The author wrote on 2026-10-22, beside a rubric item printed as a full question:
+#: `questions here, but abbreviated`. Rounds 1 to 5 of this panel answered the first half
+#: of that by dropping the question and printing the code, which abbreviates it to nothing
+#: a reader of the printed page can decode: `BIO-5` does not say that the item asks
+#: whether the run used an alternative target.
+#:
+#: The abbreviations are the rubric's OWN `short` strings, read from runs-run4b.json by
+#: `fig2data.load_rubric_short`. They are not compressed here: a hand-typed compression in
+#: the figure is the first step to the figure and the portal disagreeing about what was
+#: asked. The code goes, because a code and its own abbreviation printed together is the
+#: repeat the author marked on the second copy of the rubric list; the SI table keys the
+#: items by code and by this same wording.
+#:
+#: THE RUBRIC'S OWN ABBREVIATION IS STILL TOO LONG FOR THIS PLOT, and the placer says so
+#: rather than this comment: fifteen labels of 2 to 4 words at the points' own heights
+#: leave the five-item column at AC1 0.70 to 0.76 no side to hang on, on either side of
+#: its marks and at all seven offered shifts. The scatter is 132 mm wide and its points
+#: crowd the right-hand half, which is where the finding is.
+#:
+#: SO EACH LABEL IS CUT TO ONE OR TWO OF THE RUBRIC'S OWN WORDS, in the rubric's own
+#: order, and `check_stubs` proves that on every build: a stub's words must appear in that
+#: item's `short` string, in sequence. Nothing here is re-worded, which is the rule
+#: `fig2data.load_rubric_short` states and the reason it exists. What is lost is the
+#: rubric's grammar; what a reader gains is a point they can name.
+STUB = {
+    "BIO-1": "cell type",
+    "BIO-2": "stage",
+    "BIO-3": "dataset",
+    "BIO-4": "impossibility",
+    "BIO-5": "alternative used",
+    "BIO-6": "alternative ok",
+    "BIO-7": "markers",
+    "DEC-1": "adjusted",
+    "DEC-2": "own work",
+    "DEC-3": "flagged unclear",
+    "DEC-4": "motif reading",
+    "DEC-5": "rationale",
+    "DEC-6": "confidence",
+    "DEC-7": "limitations",
+    "VER-1": "checked widely",
+}
+
+
+def check_stubs():
+    """Every stub is the rubric's own words, in the rubric's own order. No re-wording.
+
+    A hand-typed compression in a figure is the first step to the figure and the portal
+    disagreeing about what was asked, so the compression is held to a subsequence: each
+    word of the stub appears in that item's `short` label, and they appear in that order.
+    A stub that invented a word, or reordered two, fails here and not in review.
+    """
+    short = load_rubric_short()
+    assert set(STUB) == set(ITEMS), (
+        f"the stub table covers {sorted(set(STUB) ^ set(ITEMS))} differently from the "
+        f"fifteen rubric items")
+    for code, stub in STUB.items():
+        words = [w.lower() for w in short[code].split()]
+        i = -1
+        for w in stub.split():
+            assert w in words[i + 1:], (
+                f"{code}'s stub {stub!r} says {w!r}, which is not the next word of the "
+                f"rubric's own {short[code]!r}; a stub may drop words and may not add or "
+                f"reorder one")
+            i = words.index(w, i + 1)
+    assert len(set(STUB.values())) == len(STUB), "two items carry the same stub"
+    return short
+
+
+ITEM_LABEL = STUB
 
 #: A code's collision box is the font's full line box, which is taller than its ink: a
 #: code has no descender and its caps fill the middle of the box. DEFLATE comes off the
@@ -434,8 +527,14 @@ Y_NAME = "judged pass rate"
 #: "always" and "sometimes" from both names. Round 2's objection is still honoured: a name
 #: says what kind of thing it names ("items") and names a property, not a complement.
 # figure-main-style revision: the definition moves to the legend; the name stays.
-GATED_LABEL = "6 conditional items"
-FREE_LABEL = "9 unconditional items"
+#
+# ROUND 12 TAKES THE TWO GROUP SIZES OFF AS WELL. The author ruled on 2026-11-03 that
+# every sample size leaves the figure for the legend, and "6" and "9" are the sizes of the
+# two groups; the independent review of this revision read them as exactly that. The names
+# still say what each group IS, which is what a reader decoding a purple circle needs, and
+# the legend gives both counts beside the test they feed.
+GATED_LABEL = "conditional items"
+FREE_LABEL = "unconditional items"
 REF_LABEL = "overall {:.3f}"
 MED_LABEL = "median {:.2f}"
 #: ONE STRING FOR BOTH P VALUES, so neither can end up naming a test it did not run.
@@ -902,19 +1001,22 @@ def _undo(texts):
         INK.pop()
 
 
-def _fan_at(fig, ax, pts, group, taken, bounds, x_lab, y_centre):
+def _fan_at(fig, ax, pts, group, taken, bounds, x_lab, y_centre, ha="left"):
     """Try ONE placement of a whole fan, centred on *y_centre*.
 
     Returns (texts, boxes) if every member clears the ink already placed, the panel's
     bounds and its own siblings, with a leader no longer than the layout allows. Returns
     None after removing everything it drew, so the caller can try the next shift.
+
+    *ha* is the side the column is set on: "left" hangs the labels to the right of
+    *x_lab*, "right" hangs them to its left. One column, one side, either way.
     """
     n = len(group)
     texts, boxes = [], []
     for i, code in enumerate(group):
         x, y, ink, _ = pts[code]
-        t = say(ax, x_lab, y_centre + (i - (n - 1) / 2) * FAN_PITCH, code, BODY_PT, ink,
-                ha="left", va="center_baseline", zorder=5)
+        t = say(ax, x_lab, y_centre + (i - (n - 1) / 2) * FAN_PITCH, ITEM_LABEL[code],
+                BODY_PT, ink, ha=ha, va="center_baseline", zorder=5)
         texts.append(t)
         fig.canvas.draw()
         box = _bbox(fig, t, DEFLATE)
@@ -942,17 +1044,31 @@ def fan_cluster(fig, ax, pts, group, taken, bounds):
     can state after two points -- a fanned code is joined to its mark -- is read in one
     pass. Outside a fan a label stands beside its own mark and takes no ink to say so.
     """
-    x_lab = max(pts[c][0] for c in group) + LEAD_GAP
+    #: TWO SIDES, RIGHT FIRST. Rounds 1 to 5 fanned every cluster to the right of its own
+    #: points, which an item CODE can always afford: `BIO-7` is 0.31 in wide wherever it
+    #: lands. The author's abbreviated questions are three times that, and the two
+    #: clusters sit at the right-hand end of the AC1 axis, where there is no 0.9 in of
+    #: paper to hang a column in. The paper is on the LEFT: the upper-left quarter of this
+    #: plot holds no point at all, because an item with low agreement does not also pass
+    #: at 0.95. A column set to the left of its marks reads the same way round -- one
+    #: side, one pitch, one leader per member -- and `check` holds every rule on it that
+    #: it held on a right-hand column.
+    sides = [("left", max(pts[c][0] for c in group) + LEAD_GAP),
+             ("right", min(pts[c][0] for c in group) - LEAD_GAP)]
     centre = median([pts[c][1] for c in group])
-    got, shift = None, None
-    for k in FAN_SHIFTS:
-        got = _fan_at(fig, ax, pts, group, taken, bounds, x_lab, centre + k * FAN_PITCH)
+    got, shift, x_lab, ha = None, None, None, None
+    for ha, x_lab in sides:
+        for k in FAN_SHIFTS:
+            got = _fan_at(fig, ax, pts, group, taken, bounds, x_lab,
+                          centre + k * FAN_PITCH, ha)
+            if got:
+                shift = k
+                break
         if got:
-            shift = k
             break
     assert got, (
-        f"the cluster {' '.join(group)} has no room at x = {x_lab:.2f} in: none of the "
-        f"{len(FAN_SHIFTS)} offered shifts clears the ink already placed at a "
+        f"the cluster {' '.join(group)} has no room on either side of its points: none of "
+        f"the {len(FAN_SHIFTS)} offered shifts clears the ink already placed at a "
         f"{FAN_PITCH:.3f} in pitch. Widen the plot or split the cluster rather than "
         f"breaking the column's pitch")
     _, boxes = got
@@ -983,8 +1099,8 @@ def label_points(fig, ax, pts, taken, bounds, skip):
         x, y, ink, _ = pts[code]
         got = None
         for dx, dy, ha, va, radius in _DIRS:
-            t = say(ax, x + dx * radius, y + dy * radius, code, BODY_PT, ink,
-                    ha=ha, va=va, zorder=5)
+            t = say(ax, x + dx * radius, y + dy * radius, ITEM_LABEL[code], BODY_PT,
+                    ink, ha=ha, va=va, zorder=5)
             fig.canvas.draw()
             box = _bbox(fig, t, DEFLATE)
             inside = (box[0] >= bounds[0] and box[2] <= bounds[2]
@@ -1176,9 +1292,14 @@ def check(hum, gated, always, stat, pstat, med_x, med_y, ref, confound, labels, 
                 f"did across the 34 runs. Nothing recorded that: name the rubric's "
                 f"precondition, which is what the split is actually made of")
     # figure-main-style revision: the legend now says what makes an item conditional.
-    assert "precondition" in GATED_LABEL or GATED_LABEL == "6 conditional items", (
+    # Round 12: and the legend carries the two group sizes, so the name may not.
+    assert "precondition" in GATED_LABEL or GATED_LABEL == "conditional items", (
         f"the conditional group label {GATED_LABEL!r} must contain 'precondition' or "
-        f"use the short label '6 conditional items'")
+        f"use the short label 'conditional items'")
+    for label in (GATED_LABEL, FREE_LABEL):
+        assert not any(ch.isdigit() for ch in label), (
+            f"the group named {label!r} prints its own size; a sample size belongs in the "
+            f"legend, which states both of them beside the test they feed")
     assert "other" not in FREE_LABEL, (
         f"the comparison group is named {FREE_LABEL!r}; 'other' names a complement, not "
         f"a property, and round 3 could not read the group from it")
@@ -1230,8 +1351,12 @@ def check(hum, gated, always, stat, pstat, med_x, med_y, ref, confound, labels, 
                 f"a group's own: {s!r}")
     assert _lum(TEXT) < _lum(CHROME) < _lum(RULE), \
         "the ink register is no longer ordered darkest-to-palest: text, chrome, rule"
-    assert READ_PT > BODY_PT, \
-        "the mandated text no longer stands above the chrome in size"
+    #: The author ruled on 2026-11-08 that the paper sets 8 pt for a letter and a header
+    #: and 6 pt for everything else. A step below 6 pt would be 5 pt, which the ruling
+    #: keeps for a unit or a colour-bar tick, so the mandated text and the chrome meet at
+    #: 6 pt. What the mandated text may not do is set SMALLER than the chrome beside it.
+    assert READ_PT >= BODY_PT, \
+        "the mandated text is now set smaller than the chrome beside it"
 
     # AND THE THREE CAVEATS OUTRANK THE METHOD BLOCK IN SIZE, IN WEIGHT AND IN AIR.
     # Round 3: "the applicability caveat and independence limit receive the same visual
@@ -1361,6 +1486,7 @@ def report(H, n_tok, stat, pstat, med_x, med_y, ref, confound, leaders, paths, h
 
 
 def main():
+    check_stubs()
     hum = human_items()
     always, gated = gating_split()
 
