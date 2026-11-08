@@ -62,6 +62,12 @@ OUT_STEM = _MS_ROOT / "supp_figures/Fig1_agent-architecture/FigS_optimizer/SI-03
 METHODS = ["adalead", "ism", "sa", "ledidi", "fastseqprop_ste"]
 SEARCH = ["adalead", "ism", "sa"]           # given a 60,000-row budget
 GRADIENT = ["ledidi", "fastseqprop_ste"]    # stop on their own, far below that
+#: Panel c's trade-off table, reference arm first. Until the 2026-11-08 restyle the
+#: reference was a line of prose above the table ("vs AdaLead: 60,000 rows, mean 1.13").
+#: It is a ROW now: AdaLead's own forward rows, its fold against the budget and its zero
+#: deficit are the three readings every row below it is measured against, so the table
+#: carries its own reference and the panel carries no sentence.
+TABLE_ROWS = ["adalead"] + GRADIENT
 LABELS = {
     "adalead": "AdaLead", "ism": "ISM", "sa": "SA",
     "ledidi": "Ledidi", "fastseqprop_ste": "FastSeqProp-STE",
@@ -80,6 +86,42 @@ COLOR = {
     "fastseqprop_ste": WONG["green"],
 }
 
+# The TYPE cut of each optimizer colour. agstyle sets one for each of its three roles and
+# states the rule: scale the colour in sRGB until it prints at one greyscale level, 118 by
+# the Rec.709 conversion, which leaves the hue angle alone and puts 6 pt type at 4.5:1 or
+# better on white. agstyle has no optimizer map, so this figure applies agstyle's own rule
+# to its own five hues rather than inventing a second rule. The MARKS keep ``COLOR``; only
+# type and the one reference line that carries a method's value take ``INK``.
+#
+# THIS BELONGS IN agstyle, as an OPTIMIZER / OPTIMIZER_INK pair beside AGENT / AGENT_INK.
+# It is here because this figure may not write a shared file. Amber is the reason: at
+# #E69F00 a 6 pt method name carries about 1.9:1 on white, and two review rounds read it
+# as the weakest type on the page.
+_INK_TARGET_Y = 0.1811       # the relative luminance of 8-bit grey 118
+
+
+def _lin(c):
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def _luma(rgb):
+    return sum(k * _lin(c) for k, c in zip((0.2126, 0.7152, 0.0722), rgb))
+
+
+def ink(hex_color):
+    """agstyle's rule: scale *hex_color* in sRGB to one greyscale level."""
+    import matplotlib.colors as mcolors
+    base = mcolors.to_rgb(hex_color)
+    lo, hi = 0.0, 1.0 / max(max(base), 1e-9)
+    for _ in range(60):
+        mid = 0.5 * (lo + hi)
+        if _luma([c * mid for c in base]) < _INK_TARGET_Y:
+            lo = mid
+        else:
+            hi = mid
+    return mcolors.to_hex([min(1.0, c * lo) for c in base])
+
+
 # A second, redundant channel on the same five methods. Panel a names the method on its x
 # axis, so in panel a BOTH colour and shape are redundant - which is what makes panel a the
 # key for the two panels that have no method axis. Panels c and d spend the mapping, and a
@@ -88,6 +130,7 @@ COLOR = {
 SHAPE = {
     "adalead": "o", "ism": "s", "sa": "^", "ledidi": "D", "fastseqprop_ste": "v",
 }
+INK = {m: ink(c) for m, c in COLOR.items()}
 # Marker areas (points^2) that print at about the same ink as each other: a filled square
 # at a given area reads heavier than a filled triangle, so the shapes are not all equal.
 SHAPE_AREA = {"o": 1.00, "s": 0.86, "^": 1.26, "D": 1.10, "v": 1.26}
@@ -100,7 +143,7 @@ RIM = dict(edgecolors="white", linewidths=0.3)
 EPS = 0.1                 # the ratio epsilon of the objective, checked against the data
 N_HEADS = 304             # the checkpoint's full task set, checked against every run
 TIMEPOINT = "16hpf"       # the header's "16 hpf", checked against every run
-TARGET = "midbrain hindbrain boundary"   # panel d's y label, checked against every run
+TARGET = "midbrain hindbrain boundary"   # the one target head, checked against every run
 CHECKPOINT = "zebrahub"   # the header's checkpoint name, checked against the frozen config
 T4 = 2.7764451051977987   # two-sided 95% Student-t, df = 4
 LADDER = (1800, 7800, 19800, 60000)
@@ -270,7 +313,10 @@ D_XLIM, D_YLIM = (0.235, 0.495), (0.78, 1.62)
 # reason: at 1.78 it spent a quarter of the axes on four lines of type. Round 5 shortened
 # the table to three lines and lowered the top to 1.70, which gives the trajectories
 # 1.59 in of height instead of 1.32 in, about a fifth more, on the same page.
-YC_LO, YC_HI = -0.16, 1.70
+# The band has to clear the TOP TICK LABEL, not only the top data point. At 1.60 the
+# table's last row came level with the "1.25" label on the other side of the spine and the
+# two read as one line, which is the first thing the 2026-11-08 referee saw in this panel.
+YC_LO, YC_HI = -0.16, 1.71
 
 # The two iso-log-gap curves panel d draws, where along each one its value is written, and
 # which side of its own curve that type hangs on. The pair of curves brackets the point
@@ -321,7 +367,7 @@ def derive(df, ladder):
     # The budget each gradient arm did NOT spend, as a fold reduction against the search
     # arms' 60,000 rows, and the log gap it gave up to the best of those arms.
     rows, fold = {}, {}
-    for m in GRADIENT:
+    for m in TABLE_ROWS:
         fp = df[df.method == m].forward_passes
         rows[m] = (int(fp.min()), int(fp.max()))
         fold[m] = (BUDGET / fp.max(), BUDGET / fp.min())
@@ -364,7 +410,8 @@ def derive(df, ladder):
         ad_ism_hi=float(ps.loc[ps.method == "adalead", "ci95_high"].iloc[0]),
         led_median=led_median, below=below, below_runs=below_runs,
         ad_mean=float(st.loc["adalead", "mean"]),
-        deficit={m: float(st.loc["adalead", "mean"] - st.loc[m, "mean"]) for m in GRADIENT},
+        deficit={m: float(st.loc["adalead", "mean"] - st.loc[m, "mean"])
+                 for m in TABLE_ROWS},
         # The two ends of the trade-off, over BOTH gradient arms, for panel c's title:
         # the worst row saving and the best, and the smallest endpoint deficit and the
         # largest. Both ranges are taken over the arms the title names, not typed in.
@@ -417,103 +464,31 @@ def cols(size, avail_in, slack=0.97):
 # ---------------------------------------------------------------------------
 
 W = width_in("full")                      # 170 mm
-L_MARGIN, R_MARGIN, GUTTER = 0.44, 0.10, 0.66
+# The author's restyle of 2026-11-08 took every sentence off this page and left the four
+# plotting rectangles, their letters, their axes and the numbers they report. The margins
+# below are what the axis furniture needs and nothing more: the left margin holds panel a's
+# and panel c's y label, and the gutter holds panel b's row names plus the column gap the
+# house style asks for.
+L_MARGIN, R_MARGIN, GUTTER = 0.52, 0.06, 0.86
 PANEL_W = (W - L_MARGIN - R_MARGIN - GUTTER) / 2
 COL_X = (L_MARGIN, L_MARGIN + PANEL_W + GUTTER)
 
-TEXT_X = L_MARGIN - 0.30                  # left rule for every figure-level line
-TEXT_W = W - TEXT_X - R_MARGIN
+# Panel c's trade-off table is the only block of type left on the page. Its head line and
+# its column heads are HEADS and take 8 pt; its cells and every other label on the page
+# take 6 pt. Nothing here is set at 7 or 9 pt, and nothing is set below 6 pt.
+LINE_H = 0.132
 
-# Everything a reader must actually read - the header, the four panel notes, the panel c
-# trade-off table and the two footer blocks - is set at BODY, not at the 6 pt that ticks
-# and in-panel labels use. Round 1 put six hundred words of explanation on the page at the
-# smallest size there is. Round 2 promoted the qualifications; round 3 promotes the last
-# numbers that were still small and coloured, in panel c's table.
-LINE_H, TITLE_LEAD = 0.138, 0.128
-HEAD_TOP = 0.105
-
-# B is not defined here: panel d's x axis already names it, and the footer's formula
-# repeats it beside the symbol that needs it. The header carries only what no axis does.
-HEAD_BODY = (
-    "Five optimizers × five shared 200 bp starts = 25 runs on the real pIGLET14a "
-    f"reporter, scored by DanioDecima (Zebrahub, {N_HEADS} heads). Values are model "
-    "predictions. T = the midbrain–hindbrain boundary head at 16 hpf."
-)
-# Round 4 counted about 420 words on the page. Every block below was re-cut against one
-# test: does this clause appear somewhere else on the page already? The definition of B
-# came out of the epsilon footer because panel d's x axis names it; the five shared starts
-# came out of panel a's note because the header counts them.
-FOOT_EPS = (
-    "log gap = ln[(T + ε)/(B + ε)], ε = 0.1 for every value here. A log gap at a "
-    "different ε is a different quantity: do not read these against an SI panel at "
-    "ε = 0 or ε = 0.01."
-)
-FOOT_GPU = (
-    "Runs were spread over five GPU models, so no speed ranking is supported."
-)
-FOOT_CHECK = (
-    "AUTHOR CHECK — T here is on the real pIGLET14a reporter ({t_lo:.2f}–"
-    "{t_hi:.2f}); never compare it with the legacy chr4 + EBFP panels. The SI-X3 "
-    "README’s “T ≈ 10.4, ~10× inflated” is not reproducible from those items’ own "
-    "frozen data, which record T ≈ 1.6 at ε = 0.1 on that scaffold. Please reconcile."
-)
-
-NOTES = {
-    # One line. At 53 columns the "(df = 4)" of round 5's first cut broke across the
-    # wrap and left "= 4)." alone on a second line. Five dots per column are drawn, so a
-    # reader who needs the degrees of freedom can count them; the caption prints df = 4.
-    (0, 0): "Bar = mean, whisker = descriptive 95% t interval.",
-    (1, 0): "One dot per start. An interval covering zero is not evidence of "
-            "equivalence.",
-    (0, 1): "Gradient arms have endpoints only: the rung meter does not observe "
-            "them.",
-    (1, 1): "Curves = constant log gap, ε = 0.1. The ringed pair differs "
-            "by {gap:.4f}.",
-}
-# Round 3 found the qualifications set lighter than the headlines they qualify, so at
-# print size the thing a reader must not miss was the easier thing to miss. A note that
-# carries a QUALIFICATION now takes the page's text colour; only note a, which is the
-# mark vocabulary panel a would otherwise need a legend box for, stays in the quiet grey.
-NOTE_COLOR = {
-    (0, 0): STRUCT["muted"],
-    (1, 0): STRUCT["text"],
-    (0, 1): STRUCT["text"],
-    (1, 1): STRUCT["text"],
-}
-NOTE_BUDGET = (2, 2)        # lines per row, for both panels in it
-
-# Measured once, before the page height is a number.
-HEAD_CHARS = cols(BODY, TEXT_W)
-NOTE_CHARS = cols(BODY, PANEL_W)
-TITLE_CHARS = cols(BODY, PANEL_W)
-IN_PANEL_CHARS = cols(SMALL, PANEL_W)
-
-HEAD_LINES = len(textwrap.wrap(HEAD_BODY, HEAD_CHARS))
-FOOT_BLOCKS = [FOOT_EPS, FOOT_GPU, FOOT_CHECK.format(t_lo=0.0, t_hi=0.0)]
-FOOT_LINES = sum(len(textwrap.wrap(b, HEAD_CHARS)) for b in FOOT_BLOCKS)
-NOTE_LINES = {k: len(textwrap.wrap(v.format(gap=0.0), NOTE_CHARS)) for k, v in NOTES.items()}
-
-# The header is a standing cost on every page of the SI. Two lines is the budget; if a
-# fact has to be added, a fact comes out, rather than the budget going up. ----------- 40
-assert HEAD_LINES <= 2, (HEAD_LINES, HEAD_CHARS)
-# A note is the one caveat its panel cannot be read without, not a second caption. --- 41
-assert all(n <= NOTE_BUDGET[r] for (_, r), n in NOTE_LINES.items()), NOTE_LINES
-# The footer is the figure's honesty and is the one block allowed to be long, but it is
-# still a budget: six lines, or something comes out. -------------------------------- 42
-assert FOOT_LINES <= 6, (FOOT_LINES, HEAD_CHARS)
-
-HEAD_H = HEAD_TOP + TITLE_LEAD + 0.040 + HEAD_LINES * LINE_H + 0.105
-# Round 4 measured four plotting rectangles at 42% of the page against about 420 words of
-# type. Both sides of that ratio move in round 5: the word count comes down (see WORD_MAX)
-# and every axes grows from 1.95 in to 2.10 in, which costs 0.30 in of page and buys
-# 1.65 in^2 of plotting area.
-AX_H, ROW_GAP = 2.10, 0.18
+# The page is a sum of four numbers plus the two rows of axes. TOP_MARGIN is the band the
+# row-0 panel letters are set in; the letters are placed by MEASUREMENT after the first
+# draw (see ``place_letters``), so no panel's letter can land on top of that panel's own
+# y label.
+# ROW_GAP is the space BEYOND what row 0's tick labels need. The checker measures the
+# blank band it leaves and asks for 2.5 to 3.9 mm; at 0.15 in that band came out at
+# 6.1 mm, wider than the house range and wider than the figure needs.
+TOP_MARGIN, BOT_MARGIN = 0.12, 0.05
+AX_H, ROW_GAP = 2.05, 0.06
 XLAB_H = (0.36, 0.33)                     # panel a's tick labels take two lines
-NOTE_H = tuple(0.05 + LINE_H * max(NOTE_LINES[(c, r)] for c in (0, 1)) for r in (0, 1))
 
-# A row's title band is as tall as its tallest title and no taller. Round 2 reserved two
-# lines on every row; row 0 now states its findings in one line each, and the band
-# shrinks with them instead of printing a tenth of an inch of nothing.
 L: dict = {}
 
 # Every line of wrapped type is checked against the box it was written for, after the
@@ -527,22 +502,66 @@ _BOXED: list[tuple[object, float]] = []
 TABLE_TEXT: list[object] = []
 PANEL_C_TEXT: list[object] = []
 
-# A ceiling on the words a reader has to get through. Round 4 measured about 420 and
-# called the page text-bound. This is a real check: it fails when a block grows back.
-WORD_MAX = 390
+# Measured on the resolved font, for the record and for the in-panel width checks.
+NOTE_CHARS = cols(BODY, PANEL_W)
+IN_PANEL_CHARS = cols(SMALL, PANEL_W)
+
+# A ceiling on the words a reader has to get through. The restyle sends every sentence to
+# the legend, so what is left is axis labels, tick labels, direct series labels and the
+# trade-off table. This is a real check: it fails when a block grows back. ---------- 40
+WORD_MAX = 150
 
 
-def layout(titles):
-    """Resolve the page height from the measured titles. Heights are sums, never guesses."""
-    tl = {k: len(textwrap.wrap(t, TITLE_CHARS)) for k, t in titles.items()}
-    # A panel title is one sentence stating one finding. Two lines is the ceiling. --- 43
-    assert all(n <= 2 for n in tl.values()), tl
-    title_h = tuple(0.044 + TITLE_LEAD * max(tl[(c, r)] for c in (0, 1)) for r in (0, 1))
-    row_top = (HEAD_H,
-               HEAD_H + title_h[0] + AX_H + XLAB_H[0] + NOTE_H[0] + ROW_GAP)
-    foot_top = row_top[1] + title_h[1] + AX_H + XLAB_H[1] + NOTE_H[1] + 0.16
-    L.update(title_lines=tl, title_h=title_h, row_top=row_top, foot_top=foot_top,
-             H=foot_top + FOOT_LINES * LINE_H + 0.08)
+def layout():
+    """Resolve the page height. Heights are sums, never guesses."""
+    row_top = (TOP_MARGIN, TOP_MARGIN + AX_H + XLAB_H[0] + ROW_GAP)
+    L.update(row_top=row_top,
+             H=row_top[1] + AX_H + XLAB_H[1] + BOT_MARGIN)
+
+
+def panel_frame(fig, col, row):
+    """The plotting rectangle. The letter is placed later, by measurement."""
+    return ax_at(fig, COL_X[col], L["row_top"][row], PANEL_W, AX_H, frame=True)
+
+
+def place_letters(fig, panels):
+    """Set the four panel letters to the left of their own panel's ink.
+
+    The author's Figure 1 sets a letter flush left of everything the panel draws, and the
+    letters of one row share one baseline. Hand-set offsets cannot do that here, because
+    panel b's row names are three times as wide as panel d's y ticks. So the figure is
+    drawn once, each panel's tight bounding box is MEASURED, and the letter of a column
+    goes left of the leftmost ink in that column while the letter of a row goes level with
+    the highest ink in that row. L7 (nothing left of its letter) and L5 (one baseline per
+    row) are then true by construction rather than by a number someone tuned.
+    """
+    fig.canvas.draw()
+    rend = fig.canvas.get_renderer()
+    dpi, (w_in, h_in) = fig.dpi, fig.get_size_inches()
+    bb = {k: ax.get_tightbbox(rend) for k, ax in panels.items()}
+    # The letter's right edge stands this far left of the panel's leftmost ink. L6 asks
+    # for at least 1.0 mm; 1.8 mm reads as a gap at print size without pushing the letter
+    # off the page.
+    CLEAR = 0.070
+    left = {c: min(bb[(c, r)].x0 for r in (0, 1)) / dpi for c in (0, 1)}
+    top = {r: min(h_in - bb[(c, r)].y1 / dpi for c in (0, 1)) for r in (0, 1)}
+    letters = {(0, 0): "a", (1, 0): "b", (0, 1): "c", (1, 1): "d"}
+    drawn = {k: panel_letter(fig, ch, x=0.0, y=1 - top[k[1]] / h_in)
+             for k, ch in letters.items()}
+    fig.canvas.draw()
+    wid = {k: t.get_window_extent(rend).width / dpi for k, t in drawn.items()}
+    # The two letters of one column take one left edge, as the author's Figure 1 sets
+    # them, so the widest of the two fixes where both start.
+    col_w = {c: max(wid[(c, r)] for r in (0, 1)) for c in (0, 1)}
+    out = {}
+    for k, t in drawn.items():
+        c, r = k
+        x = left[c] - CLEAR - col_w[c]
+        # Nothing may be set off the left edge of the page. --------------------------- 41
+        assert x >= 0.01, (letters[k], x, left[c])
+        t.set_x(x / w_in)
+        out[letters[k]] = (x, top[r])
+    return out
 
 
 def ftext(fig, x_in, y_in, s, size=SMALL, color=STRUCT["muted"], **kw):
@@ -550,35 +569,6 @@ def ftext(fig, x_in, y_in, s, size=SMALL, color=STRUCT["muted"], **kw):
     kw.setdefault("va", "top")
     kw.setdefault("ha", "left")
     return fig.text(x_in / W, 1 - y_in / L["H"], s, fontsize=size, color=color, **kw)
-
-
-def wrapped(fig, x_in, y_in, s, chars, max_in, size=BODY, color=STRUCT["muted"],
-            lead=LINE_H):
-    """Write *s* wrapped to *chars* columns; return the number of lines written."""
-    lines = textwrap.wrap(s, chars)
-    for i, line in enumerate(lines):
-        _BOXED.append((ftext(fig, x_in, y_in + i * lead, line, size=size, color=color),
-                       max_in))
-    return len(lines)
-
-
-def panel_head(fig, col, row, letter, title):
-    """Panel letter and a finding-stating title, two lines at most."""
-    x, y = COL_X[col], L["row_top"][row]
-    panel_letter(fig, letter, x=(x - 0.29) / W, y=1 - (y - 0.02) / L["H"])
-    for i, line in enumerate(textwrap.wrap(title, TITLE_CHARS)):
-        _BOXED.append((ftext(fig, x, y + i * TITLE_LEAD, line, size=BODY,
-                             color=STRUCT["text"]), PANEL_W))
-    return ax_at(fig, x, y + L["title_h"][row], PANEL_W, AX_H, frame=True)
-
-
-def subnote(fig, col, row, **fmt):
-    """A note under a panel: only the caveat that panel cannot be read without."""
-    n = wrapped(fig, COL_X[col], L["row_top"][row] + L["title_h"][row] + AX_H + XLAB_H[row],
-                NOTES[(col, row)].format(**fmt), NOTE_CHARS, PANEL_W,
-                color=NOTE_COLOR[(col, row)])
-    assert n == NOTE_LINES[(col, row)]                                        # ------- 44
-    return n
 
 
 def inpanel(ax, x, y, s, color, size=SMALL, **kw):
@@ -615,7 +605,7 @@ def panel_a(ax, df, d):
     ax.set_xticks(range(5))
     ax.set_xticklabels(["AdaLead", "ISM", "SA", "Ledidi", "FastSeqProp-\nSTE"])
     for lab, m in zip(ax.get_xticklabels(), METHODS):
-        lab.set_color(COLOR[m])          # panel a IS the colour key; there is no legend
+        lab.set_color(INK[m])            # panel a IS the colour key; there is no legend
     ax.set_ylabel(f"Returned log gap, ε = {EPS}")
     ax.tick_params(axis="x", length=0, pad=2.2)
 
@@ -626,9 +616,11 @@ def panel_b(ax, d):
     # The zero line spans the four rows it refers to and stops: in round 1 it, and the
     # left spine, ran on up through the annotation block, which is chrome drawn over a
     # region that holds no rows.
-    ax.plot([0, 0], [-0.45, 3.62], color=GREY["rule"], ls=(0, (2.6, 2.0)), lw=0.5,
+    # Both of these stop below the two contrast labels. Run up past them, the dashed zero
+    # line struck through the first label's digits.
+    ax.plot([0, 0], [-0.20, 3.62], color=GREY["rule"], ls=(0, (2.6, 2.0)), lw=0.5,
             zorder=1, clip_on=False)
-    ax.spines["left"].set_bounds(-0.45, 3.62)
+    ax.spines["left"].set_bounds(-0.20, 3.62)
     for i, m in enumerate(comp):
         x = pv[m] - pv.ism
         ax.scatter(x, np.full(5, i) + np.linspace(-0.13, 0.13, 5),
@@ -642,96 +634,109 @@ def panel_b(ax, d):
         ax.plot([row.mean_delta] * 2, [i - 0.20, i + 0.20], lw=1.1, color=STRUCT["text"],
                 solid_capstyle="butt", zorder=5)
     ax.set_yticks(range(4))
-    ax.set_yticklabels([LABELS[m] for m in comp])
+    # Panel a breaks the same name over two lines on its x axis. Breaking it here too
+    # keeps one spelling across the figure and takes 6 mm out of the column gutter, which
+    # is what lets panel b's letter stand clear of panel a's ink.
+    ax.set_yticklabels([LABELS[m].replace("-", "-\n") for m in comp])
     for lab, m in zip(ax.get_yticklabels(), comp):
-        lab.set_color(COLOR[m])
+        lab.set_color(INK[m])
     ax.invert_yaxis()
-    ax.set_ylim(3.62, -0.92 - 0.40 * (len(d["crossers"]) - 1))
+    # The two unresolved contrasts used to be stacked in a block above the rows, which
+    # needed an inch of headroom and asked a reader to match a name in the block to a name
+    # on the axis. Each sits beside its own row now, so the panel keeps only the headroom
+    # the top row needs and the four rows spread over the whole axes.
+    ax.set_ylim(3.62, -0.62)
     ax.set_xlim(-0.182, 0.072)
     ax.set_xticks([-0.15, -0.10, -0.05, 0.0, 0.05])
     ax.set_xlabel(f"Paired difference in log gap, ε = {EPS} (method − ISM)")
     ax.tick_params(axis="y", length=0, pad=2.2)
-    # The reference line carries its meaning as text, not as a legend entry.
-    inpanel(ax, 0.004, 3.55, "ISM, the same start", COLOR["ism"], va="bottom")
-    # Every interval that crosses zero is direct-labelled so the title's named comparison
-    # does not hide a second unresolved one. Which rows these are is read off the
-    # intervals, not typed in. The METHOD NAME carries the colour; the numbers are set in
-    # the page's text colour, so a pale hue never has to carry a whole sentence.
-    for k, m in enumerate(d["crossers"]):
+    # The reference line is named, not described: the x axis already says the difference
+    # is taken against ISM, so the line needs the series name and nothing else. The
+    # sentence it used to carry, "ISM, the same start", is in the legend.
+    inpanel(ax, 0.004, 3.55, "ISM", INK["ism"], va="bottom")
+    # Every interval that crosses zero is direct-labelled, so a reader taking the panel's
+    # four rows at a glance still gets both unresolved contrasts as numbers. Which rows
+    # these are is read off the intervals, not typed in. The label sits above its own row,
+    # on the empty left-hand side of that row, so it needs no method name of its own: the
+    # y axis names the row and the x axis says the difference is taken against ISM. The
+    # words "crosses zero" came off these labels in the restyle, because the dashed line
+    # at zero is drawn through both intervals and says it. The legend keeps the phrase.
+    for m in d["crossers"]:
         row = ps[ps.method == m].iloc[0]
-        y = -0.60 - 0.40 * (len(d["crossers"]) - 1 - k)
-        inpanel(ax, -0.180, y, f"{LABELS[m]} − ISM", COLOR[m])
-        inpanel(ax, -0.122, y,
-                f"{signed(row.mean_delta)} [{signed(row.ci95_low)}, "
-                f"{signed(row.ci95_high)}]  crosses zero", STRUCT["text"])
+        i = comp.index(m)
+        s = (f"{signed(row.mean_delta)} [{signed(row.ci95_low)}, "
+             f"{signed(row.ci95_high)}]")
+        # Centred on its own mean. A label set beside a row that the dashed zero line runs
+        # through is pushed just clear of that line, so the line never ends inside the
+        # digits; the push is asserted to stay small enough that the label still reads as
+        # belonging to the interval under it.
+        x = row.mean_delta
+        half = 0.5 * meas(s, SMALL) / PANEL_W * (0.072 + 0.182)
+        if i - 0.36 > -0.20:
+            x = min(x, -0.004 - half)
+        assert abs(x - row.mean_delta) < 0.012, (m, x, row.mean_delta)
+        inpanel(ax, x, i - 0.36, s, STRUCT["text"], ha="center")
 
 
 def budget_table(ax, d):
     """Panel c's trade-off table, in the axes' empty top band.
 
-    Round 2 set these numbers at 6 pt, entirely in the two gradient arms' own pale hues.
-    They are the result the panel exists to report, so they are now at the explanatory
-    size in the page's text colour, in four right-aligned columns, and only the method
-    name keeps its colour. Column positions are MEASURED on the resolved font and the
-    total is asserted against the panel width, so the table cannot quietly outgrow its
-    box the way a hand-placed one would.
+    This table is what panel c reports: what each arm spent, and what it gave up. It is
+    the only block of type the restyle of 2026-11-08 left inside a panel, and it carries
+    the figure's agreed framing, quality against work.
+
+    The whole table is set at 6 pt. An SI figure under the author's 2026-11-08 ruling
+    carries no header, so 8 pt is the panel letter's size and nothing else takes it.
+
+    Every column is right-aligned on one rule, the method names included, and each column
+    is as wide as the wider of its head and its widest cell, both MEASURED on the resolved
+    font. The total is asserted against the panel width, so the table cannot outgrow its
+    box. Left-aligned names left a hole between "Ledidi" and its first number wide enough
+    that the names and the numbers read as two blocks.
     """
-    # The head line names the reference arm and BOTH of its quantities - the 60,000 rows
-    # that columns 1 and 2 are measured against, and the mean endpoint that column 3 is.
-    # Over these five shared starts the difference of the two means IS the mean paired
-    # difference, so column 3 has only one reading.
-    #
-    # Round 4 read the three column heads as less prominent than the numbers under them,
-    # although the heads are what tells a range of five run costs apart from a difference
-    # of two means. They now take the page's TEXT colour, not the quiet grey, and the
-    # longest of them is cut from "mean gap lost" to "Mean deficit", which also buys back
-    # the extra gap round 3 had to open in front of it.
-    head = f"vs AdaLead: {BUDGET:,} rows, mean {d['ad_mean']:.2f}"
     cells = {m: (fmt_rows(*d["rows"][m]), fmt_fold(*d["fold"][m]), f"{d['deficit'][m]:.2f}")
-             for m in GRADIENT}
-    heads = ("Forward rows", "Fold fewer", "Mean deficit")
+             for m in TABLE_ROWS}
+    # "Mean deficit" did not name the quantity, so the 2026-11-08 referee could not tell
+    # what was deficient. "Mean log-gap deficit" names it and is 0.05 in too wide for the
+    # panel, so the head keeps the quantity and the legend keeps the word "mean".
+    heads = ("Forward rows", "Fold fewer", "Log-gap deficit")
 
-    name_w = max(meas(LABELS[m], BODY) for m in GRADIENT)
-    col_w = [max(meas(cells[m][k], BODY) for m in GRADIENT) for k in range(3)]
-    # Each column head is set over its own column and may lean left into the gap before
-    # it; the gaps below are sized so that no head reaches the head on its left. At the
-    # 0.02 in clearance of round 3 the three heads read as one run-on phrase at print
-    # size, so the clearance is now 0.06 in and the last head is the short form, with
-    # "mean endpoint" carried once in the line above instead of once per column head.
-    HEAD_CLEAR = 0.06
-    gaps = [0.15, 0.15, max(0.16, meas(heads[2], SMALL) - col_w[2] + 0.03 + HEAD_CLEAR)]
-    right = []
-    x = name_w
-    for g, w in zip(gaps, col_w):
-        x += g + w
+    name_w = max(meas(LABELS[m], SMALL) for m in TABLE_ROWS)
+    col_w = [max(meas(h, SMALL), max(meas(cells[m][k], SMALL) for m in TABLE_ROWS))
+             for k, h in enumerate(heads)]
+    GAP = 0.11
+    right, x = [], name_w
+    for w in col_w:
+        x += GAP + w
         right.append(x)
-    # The table is drawn, not wrapped, so the width check has to be made here. ------ 45
+    # The table is drawn, not wrapped, so the width check has to be made here. ------ 42
     assert x <= PANEL_W * 0.99, (x, PANEL_W)
-    for k in range(1, 3):
-        assert right[k] - meas(heads[k], SMALL) >= right[k - 1] + HEAD_CLEAR, (
-            heads[k], right[k] - meas(heads[k], SMALL) - right[k - 1])          # ----- 46
 
-    def put(x_in, y_in, s, color, size, ha="right"):
+    def put(x_in, y_in, s, color, ha="right"):
         t = ax.text(x_in / PANEL_W, 1 - y_in / AX_H, s, transform=ax.transAxes,
-                    fontsize=size, color=color, va="top", ha=ha)
+                    fontsize=SMALL, color=color, va="top", ha=ha)
         _BOXED.append((t, PANEL_W))
         TABLE_TEXT.append(t)
 
-    # The reference line keeps a line of its own. It is 1.77 in wide at BODY and the first
-    # column head starts about 0.96 in from the left, so setting the two on one line to
-    # save a line of band would have run them together. An assertion below measures that,
-    # rather than leaving it to a later reader to notice.
-    put(0.0, 0.015, head, STRUCT["muted"], BODY, ha="left")
-    assert meas(head, BODY) + 0.06 > right[0] - meas(heads[0], SMALL), (
-        "the reference line now fits beside the column heads: put them on one line")  # 47
+    # The stub head names the reference the two comparison columns are taken against.
+    # Two review rounds read "Fold fewer" and "Log-gap deficit" as unreferenced, and the
+    # AdaLead row's 1x and 0.00 left it to be inferred. Naming it in either column head
+    # costs 0.3 in the panel does not have; the stub column is 0.3 in wider than this
+    # string, so the reference is named for nothing. --------------------------------- 44
+    stub = "vs AdaLead"
+    assert meas(stub, SMALL) <= name_w, (stub, name_w)
+    put(name_w, 0.012, stub, STRUCT["muted"])
     for k, h in enumerate(heads):
-        put(right[k], 0.147, h, STRUCT["text"], SMALL)
-    for i, m in enumerate(GRADIENT):
-        y = 0.245 + 0.132 * i
-        put(0.0, y, LABELS[m], COLOR[m], BODY, ha="left")
+        put(right[k], 0.012, h, STRUCT["text"])
+    for i, m in enumerate(TABLE_ROWS):
+        y = 0.130 + 0.106 * i
+        put(name_w, y, LABELS[m], INK[m])
         for k in range(3):
-            put(right[k], y, cells[m][k], STRUCT["text"], BODY)
-    return 0.245 + 0.132 * len(GRADIENT)      # inches of band used, from the axes top
+            put(right[k], y, cells[m][k], STRUCT["text"])
+    # The reference row reads 1x and 0.00 by construction, and a reader who cannot see
+    # that has been given a table whose reference is implicit. --------------------- 43
+    assert cells["adalead"][1] == "1\u00d7" and float(cells["adalead"][2]) == 0.0, cells["adalead"]
+    return 0.130 + 0.106 * len(TABLE_ROWS)    # inches of band used, from the axes top
 
 
 def panel_c(ax, df, ladder, d):
@@ -775,7 +780,9 @@ def panel_c(ax, df, ladder, d):
     # table and no data, and a spine drawn beside type is a scale offered for reading
     # something that is not on a scale.
     ax.spines["left"].set_bounds(-0.16, 1.25)
-    ax.set_xlabel("Measured model forward rows (log scale)")
+    # "(log scale)" came off this label in the restyle: the four rungs are unevenly
+    # spaced on the axis and say it, and the legend states it in words.
+    ax.set_xlabel("Measured model forward rows")
     ax.set_ylabel(f"Best-so-far log gap, ε = {EPS}")
 
     # Where Ledidi's median endpoint sits, so a reader can see each search trajectory
@@ -788,9 +795,9 @@ def panel_c(ax, df, ladder, d):
     # has to say WHAT it is rather than only what it reads: a reader who can name the
     # line can see for themselves which trajectories are still under it at 19,800.
     ax.plot([d["rows"]["ledidi"][1] * 1.12, 92000], [d["led_median"]] * 2, lw=0.5,
-            ls=(0, (2.2, 1.8)), color=COLOR["ledidi"], alpha=0.95, zorder=2)
+            ls=(0, (2.2, 1.8)), color=INK["ledidi"], alpha=0.95, zorder=2)
     inpanel(ax, 1240, d["led_median"] + 0.062,
-            f"Ledidi median {d['led_median']:.2f}", COLOR["ledidi"])
+            f"Ledidi median {d['led_median']:.2f}", INK["ledidi"])
 
     # The three search arms are named beside their own lines at the first rung, under the
     # LOWEST of the five values the data put there, so the name never runs into the arm
@@ -799,15 +806,11 @@ def panel_c(ax, df, ladder, d):
     for m in SEARCH:
         y = max(d["first_min"][m] - 0.062, YC_LO + 0.06)
         assert YC_LO < y < YC_HI, (m, y)
-        inpanel(ax, 1520, y, LABELS[m], COLOR[m], ha="right")
+        inpanel(ax, 1520, y, LABELS[m], INK[m], ha="right")
 
-    # The x axis's own caveat, in the axis's own empty bottom-right quarter rather than
-    # exiled to the footer, because it qualifies this x axis and nothing else. Three
-    # lines in round 4, two now: "only" carries what the colon and the first line used to
-    # spend a line saying.
-    for i, line in enumerate(("forward rows only; the gradient arms",
-                              "also run uncounted backward passes")):
-        inpanel(ax, 92000, 0.07 - 0.085 * i, line, STRUCT["text"], ha="right")
+    # The x axis's own caveat, "forward rows only; the gradient arms also run uncounted
+    # backward passes", used to sit in this axes' empty bottom-right quarter. It is a
+    # sentence, so the restyle moved it verbatim to the legend.
 
     PANEL_C_TEXT.extend(t for t in ax.texts if t not in TABLE_TEXT)
     return budget_table(ax, d)
@@ -927,8 +930,8 @@ def panel_d(ax, df, d):
                    linewidths=0.8, zorder=4)
         x_r = (c.background_mean - x0) / (x1 - x0) - 0.022
         y_r = (c.target_mean - y0) / (y1 - y0) + 0.012
-        for s, col in ((LABELS[c.method], COLOR[c.method]), (" + ", STRUCT["text"]),
-                       (LABELS[a.method], COLOR[a.method]))[::-1]:
+        for s, col in ((LABELS[c.method], INK[c.method]), (" + ", STRUCT["text"]),
+                       (LABELS[a.method], INK[a.method]))[::-1]:
             t = ax.text(x_r, y_r, s, transform=ax.transAxes, fontsize=SMALL, color=col,
                         va="bottom", ha="right")
             _BOXED.append((t, PANEL_W))
@@ -955,8 +958,13 @@ def panel_d(ax, df, d):
                            ha="center", zorder=5), PANEL_W))
     ax.set_xticks([0.25, 0.30, 0.35, 0.40, 0.45])
     ax.set_yticks([0.8, 1.0, 1.2, 1.4, 1.6])
-    ax.set_xlabel("B, mean of the 24 non-target heads")
-    ax.set_ylabel("T, midbrain–hindbrain boundary")
+    # Every value in this figure is an oracle prediction, and until the restyle only the
+    # header said so. These two labels say it where a reader meets the quantity. What each
+    # one IS - the midbrain-hindbrain head at 16 hpf, and the mean of the other 24 heads -
+    # is a definition and belongs in the legend, which also clears a line the checker read
+    # as caption material.
+    ax.set_xlabel("Predicted background, B")
+    ax.set_ylabel("Predicted target activity, T")
 
 
 # ---------------------------------------------------------------------------
@@ -979,7 +987,7 @@ def main():
     # straight from the 25 endpoints, not from the groupby the panels read. ----- 50-52
     ad = float(df[df.method == "adalead"].log_gap.mean())
     assert abs(ad - d["ad_mean"]) < 1e-12, (ad, d["ad_mean"])
-    for m in GRADIENT:
+    for m in TABLE_ROWS:
         assert abs((ad - float(df[df.method == m].log_gap.mean())) - d["deficit"][m]) < 1e-12
 
     # The title prints ONE fold range for both arms, so that range has to contain both
@@ -991,58 +999,33 @@ def main():
     d["st"].to_csv(HERE / "summary_statistics.csv")
     d["ps"].to_csv(HERE / "paired_differences.csv", index=False)
 
-    # Round 4 read the page as text-bound, and these two titles were the clearest case:
-    # each printed, over two lines, numbers that the table or the glyph an inch below it
-    # printed again. Each title now states its panel's finding in one line and lets the
-    # panel carry the numbers once. The claim is unchanged; the second copy of it is gone.
-    titles = {
-        (0, 0): f"Five optimizers’ endpoint means span {d['spread']:.2f} log gap",
-        (1, 0): "The same five starts do not separate AdaLead from ISM",
-        (0, 1): "Gradient arms end below AdaLead on far fewer rows",
-        (1, 1): "Near-equal log gap does not fix target activity",
-    }
-    # A title states a finding, and a finding is one line here. Row 1's titles were two
-    # lines each in round 4 and the row band was sized to them. --------------------- 50
-    assert all(len(textwrap.wrap(t, TITLE_CHARS)) == 1 for t in titles.values()), titles
-    # The numbers those two titles stopped printing have to still be somewhere on the
-    # page, or shortening a title would have dropped a result instead of de-duplicating
-    # one. The page is searched for them after it is drawn, below.
+    # The four panel titles, the figure header and the three footer blocks were taken off
+    # the page by the author's restyle of 2026-11-08 and moved, verbatim, into the legend.
+    # Each title stated a finding the panel below it draws, so the finding is still on the
+    # page; the sentence that asserted it is not. The numbers those sentences printed must
+    # still appear somewhere, or taking a sentence out would have dropped a result.
     MUST_APPEAR = [f"{d['t_ratio']:.2f}"] + \
                   [fmt_fold(*d["fold"][m]) for m in GRADIENT] + \
                   [f"{d['deficit'][m]:.2f}" for m in GRADIENT]
-    layout(titles)
+    layout()
     H = L["H"]
 
     fig = plt.figure(figsize=(W, H))
 
-    ftext(fig, TEXT_X, HEAD_TOP, "Supplementary Figure 3", size=BODY,
-          color=STRUCT["text"], fontweight="bold")
-    wrapped(fig, TEXT_X, HEAD_TOP + TITLE_LEAD + 0.040, HEAD_BODY, HEAD_CHARS, TEXT_W,
-            color=STRUCT["text"])
-
-    ax_a = panel_head(fig, 0, 0, "a", titles[(0, 0)])
+    ax_a = panel_frame(fig, 0, 0)
     panel_a(ax_a, df, d)
-    subnote(fig, 0, 0)
 
-    ax_b = panel_head(fig, 1, 0, "b", titles[(1, 0)])
+    ax_b = panel_frame(fig, 1, 0)
     panel_b(ax_b, d)
-    subnote(fig, 1, 0)
 
-    ax_c = panel_head(fig, 0, 1, "c", titles[(0, 1)])
+    ax_c = panel_frame(fig, 0, 1)
     band_in = panel_c(ax_c, df, ladder, d)
-    subnote(fig, 0, 1)
 
-    ax_d = panel_head(fig, 1, 1, "d", titles[(1, 1)])
+    ax_d = panel_frame(fig, 1, 1)
     panel_d(ax_d, df, d)
-    subnote(fig, 1, 1, gap=d["gap_pair"])
 
-    y = L["foot_top"]
-    for block, color in (
-        (FOOT_EPS, STRUCT["text"]),
-        (FOOT_GPU, STRUCT["text"]),
-        (FOOT_CHECK.format(t_lo=d["t_lo"], t_hi=d["t_hi"]), WONG["vermillion"]),
-    ):
-        y += wrapped(fig, TEXT_X, y, block, HEAD_CHARS, TEXT_W, color=color) * LINE_H
+    letters = place_letters(fig, {(0, 0): ax_a, (1, 0): ax_b,
+                                  (0, 1): ax_c, (1, 1): ax_d})
 
     # Panel c's table sits in the axes' own top band, so the band has to clear the
     # highest value the panel draws. Checked against the data, not against the render. 54
@@ -1157,9 +1140,8 @@ def main():
         "words_on_page": words,
         "panel_c_table_band_in": round(band_in, 3),
         "panel_c_data_height_in": round((1.25 - YC_LO) / (YC_HI - YC_LO) * AX_H, 3),
-        "panel_title_lines": {f"{c}{r}": n for (c, r), n in L["title_lines"].items()},
-        "measured_wrap_chars": {"figure_body": HEAD_CHARS, "panel_note": NOTE_CHARS,
-                                "in_panel": IN_PANEL_CHARS},
+        "panel_letters_in": {k: [round(x, 3), round(y, 3)] for k, (x, y) in letters.items()},
+        "measured_wrap_chars": {"panel_note": NOTE_CHARS, "in_panel": IN_PANEL_CHARS},
         "font_resolved": resolved,
         "unverified_on_page": [
             "legacy chr4 + EBFP T ~ 10.4 (SI-X3 source README); SI-1/SI-2 record T ~ 1.6 "
@@ -1172,8 +1154,8 @@ def main():
           f"{words} words (max {WORD_MAX})")
     print(f"panel d ratio label at t = {d['ratio_label']['t_along_connector']} along the "
           f"connector, {d['ratio_label']['clearance_in']:.3f} in clear")
-    print(f"wrap: body {HEAD_CHARS} ch, note {NOTE_CHARS} ch, in-panel {IN_PANEL_CHARS} ch")
-    print(f"titles (lines): " + ", ".join(f"{c}{r}={n}" for (c, r), n in L["title_lines"].items()))
+    print("letters (in from the left, in from the top): "
+          + ", ".join(f"{k} {x:.3f}/{y:.3f}" for k, (x, y) in letters.items()))
     print(f"panel c band {band_in:.3f} in, floor {band_floor:.3f} vs data max "
           f"{df.log_gap.max():.3f}, nearest in-panel type {band_clear_pt:.1f} pt below; "
           f"trajectory height {(1.25 - YC_LO) / (YC_HI - YC_LO) * AX_H:.2f} in")
