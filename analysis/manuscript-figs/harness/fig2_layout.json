@@ -2,7 +2,7 @@
   "_note": "Figure 2 layout, read by assemble.py and composed by compose_figure.py (the composer of the figure-main-style skill, scientific-figure plugin 1.1.0). Three panels since 2026-11-08: a, how CRE-DesignBench ran and was graded; b, each stratum and the agent's verdict per task; c, the experts' pass rate per rubric item. Each panel is drawn at its final size with an empty 4.6 mm strip at its top for the letter and label, so no clip is needed and nothing is scaled. Author rulings: 2026-11-04, Avenir Light 8 pt lowercase letters, each with a short label; 2026-11-08, 8 pt for a letter and a header and 6 pt for everything else.",
   "width_mm": 170,
   "max_height_mm": 235,
-  "row_gap_mm": 3.6,
+  "row_gap_mm": 3.1,
   "col_gap_mm": 7.0,
   "margin_mm": 0.0,
   "letters": {

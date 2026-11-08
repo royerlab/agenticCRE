@@ -15,6 +15,11 @@ place them.
 a per-glyph parts list in placement order, says what each cartoon means and how it is
 drawn, and records the defects in the original that you must not copy forward.
 
+`fig1_glyphs/` is a third set, cut on 2026-11-08 from the author's later Illustrator Figure 1
+(sha256 b0f2a768...) for Figure 2 panel a: the user, the orchestrator face, a speech bubble,
+the report sheet and the arrow. `harness/extract_fig1_glyphs.py` writes it and stops if
+Figure 1 has moved a glyph; re-run it after the author edits Figure 1.
+
 ---
 
 ## micrographs/

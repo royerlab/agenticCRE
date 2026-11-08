@@ -1,0 +1,2 @@
+Lifted from Fig1_author_2026-11-08.pdf, sha256 b0f2a7686c3e779416e560d1a69421a4a29d3f3f2c9341adbbc57e0eb8e9e223, by extract_fig1_glyphs.py.
+Re-run that script after the author edits Figure 1; do not edit these files.
