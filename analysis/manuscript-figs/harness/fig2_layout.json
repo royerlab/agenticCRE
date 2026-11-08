@@ -1,9 +1,10 @@
 {
-  "_note": "Figure 2 layout, read by assemble.py and composed by compose_figure.py (the composer of the figure-main-style skill, scientific-figure plugin 1.1.0). assemble.py sets letters.font_file to the Avenir Light file that matplotlib finds and reads the panels from its --figdir. Each clip crops a panel to its own ink: panel a reserves 10 mm at the top for a title it hides, panel b reserves 28 mm at the foot for the caveats and the method lines it hides, and neither reservation belongs on the page. Both clips keep one left edge and one right edge, so neither panel is scaled against the other. Author rulings: 2026-11-04, Avenir Light 8 pt lowercase letters, each with a short label; 2026-11-08, 8 pt for a letter and for a header and 6 pt for everything else, and two rows of panels stand 2.5 to 3.9 mm apart.",
+  "_note": "Figure 2 layout, read by assemble.py and composed by compose_figure.py (the composer of the figure-main-style skill, scientific-figure plugin 1.1.0). Three panels since 2026-11-08: a, how CRE-DesignBench ran and was graded; b, each stratum and the agent's verdict per task; c, the experts' pass rate per rubric item. Each panel is drawn at its final size with an empty 4.6 mm strip at its top for the letter and label, so no clip is needed and nothing is scaled. Author rulings: 2026-11-04, Avenir Light 8 pt lowercase letters, each with a short label; 2026-11-08, 8 pt for a letter and a header and 6 pt for everything else.",
   "width_mm": 170,
   "max_height_mm": 235,
-  "gap_mm": 5.2,
-  "margin_mm": 1.0,
+  "row_gap_mm": 3.6,
+  "col_gap_mm": 7.0,
+  "margin_mm": 0.0,
   "letters": {
     "position": "corner",
     "size_pt": 8,
@@ -14,8 +15,7 @@
     {
       "panels": [
         {
-          "file": "../figures/panel_fig2a.pdf",
-          "clip_mm": [1.0, 7.3, 169.0, 57.5],
+          "file": "../figures/panel_fig2_bench.pdf",
           "label": "CRE-DesignBench"
         }
       ]
@@ -23,9 +23,12 @@
     {
       "panels": [
         {
-          "file": "../figures/panel_fig2b.pdf",
-          "clip_mm": [1.0, 3.6, 169.0, 85.3],
-          "label": "Human grading"
+          "file": "../figures/panel_fig2_tasks.pdf",
+          "label": "agent verdicts"
+        },
+        {
+          "file": "../figures/panel_fig2_items.pdf",
+          "label": "expert grading"
         }
       ]
     }

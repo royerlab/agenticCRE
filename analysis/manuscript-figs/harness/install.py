@@ -43,7 +43,7 @@ TARGETS = {
     "Figure2": dict(
         dirname="Fig_agent_eval",
         basename="Fig_agent_eval",
-        panels={"a": "panel_fig2a", "b": "panel_fig2b", "c": "panel_fig2c"},
+        panels={"a": "panel_fig2_bench", "b": "panel_fig2_tasks", "c": "panel_fig2_items"},
         title="Figure 2 - decision quality at scale on CRE-DesignBench",
     ),
     "FigureSI": dict(

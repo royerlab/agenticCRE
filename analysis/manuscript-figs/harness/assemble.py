@@ -76,15 +76,13 @@ FIGDIR = os.path.join(_MFIGS, "figures")
 # name -> (list of panel stems, output stem).  An empty panel list means "copy through".
 FIGURES = {
     "fig1": (["panel_fig1a", "panel_fig1b", "panel_fig1c"], "Figure1"),
-    # Figure 2 is TWO panels. panel_fig2c is retired from the main figure and is not
-    # deleted: it draws the per-item table of short labels, conditions, mark counts and
-    # confidence intervals, which panel b now points at as the SI table. The old b and c
-    # argued one thing twice -- b plotted agreement per item, c plotted pass rate per item,
-    # both listing all fifteen rows -- and panel b is now a scatter of the two against each
-    # other, where the dissociation that is the actual finding reads as a shape.
-    # Stacking all three again put the page at 238 mm against a 235 mm limit, and the gate
-    # caught it.
-    "fig2": (["panel_fig2a", "panel_fig2b"], "Figure2"),
+    # Figure 2 is THREE panels since 2026-11-08, on the author's two requests: describe
+    # CRE-DesignBench, and show the key result of the human evaluation. a is how the
+    # benchmark ran and was graded, b is each stratum and the agent's verdict on each task,
+    # c is the experts' pass rate per rubric item in two blocks. The two-panel scripts
+    # (panel_fig2a, panel_fig2b) and the retired panel_fig2c stay in the tree for the SI;
+    # agreement among the experts now goes to the SI by the author's ruling.
+    "fig2": (["panel_fig2_bench", "panel_fig2_tasks", "panel_fig2_items"], "Figure2"),
     "figSI": (["panel_figSI"], "FigureSI"),
 }
 PASSTHROUGH = {"figSI"}               # copied unchanged, not re-composed
