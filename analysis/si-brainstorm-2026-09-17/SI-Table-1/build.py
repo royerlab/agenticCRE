@@ -607,8 +607,9 @@ assert all(by_name[r["tool"]]["model_enum"] is None for r in aliases), (
 MODEL_ARG = "model"
 
 # -- guards that fired on the LaTeX table this figure replaces -------------------------
-# sections/supplementary.tex still lists coda_predict, coda_list_celltypes and
-# coda_optimize, and two rows marked [placeholder]. CODA/Malinois was replaced by the
+# The LaTeX table in sections/supplementary.tex that this figure replaced listed
+# coda_predict, coda_list_celltypes and coda_optimize, and two rows marked [placeholder]
+# (gone from manuscript main by bf4f163). CODA/Malinois was replaced by the
 # gReLU mpra-gosai models and the placeholders were deleted in Apr 2026. Both guards
 # below MATCH that table and must not match this one.
 STALE = re.compile(r"\bcoda_(predict|optimize|list_celltypes)\b")
@@ -789,14 +790,17 @@ TITLE_LINE = (f"{NUM[len(SERVERS)]} in-process MCP server factories register {le
 DRAFT_NOTES = True
 
 NOTES = [
+    # Re-read against manuscript main at bf4f163 on 2026-11-08. The earlier text named
+    # results.tex l.26 (60 tools) and a thirty-nine-tool LaTeX table at supplementary.tex
+    # l.21; both had gone or been commented out by then, so it described a draft that no
+    # longer existed. A flag that quotes the manuscript names the commit it was read at.
     ("AUTHOR CHECK",
-     f"The manuscript gives three registry sizes and none is {len(rows)}: results.tex l.26 "
-     f"says 60 across six servers; supplementary.tex l.21 says thirty-nine across four, "
+     f"Read against manuscript bf4f163: the live tool counts are methods.tex l.26, 64 on "
+     f"main, and the Supplementary Table caption (supplementary.tex l.199), {len(rows)} at "
      # The head ref is named by COMMIT, not by branch. main has moved on since the freeze,
      # so "main gives 64" would send a reader to a tree that is not the one counted here.
-     f"over a table still listing the removed coda_* tools and two [placeholder] rows. Pin "
-     f"to choose: this tag gives {len(rows)}, commit {HEAD['commit'][:7]} on "
-     f"{HEAD['ref']} gives {n_head}."),
+     f"this tag. Pin to choose: this tag gives {len(rows)}, commit "
+     f"{HEAD['commit'][:7]} on {HEAD['ref']} gives {n_head}."),
     ("METHOD",
      f"Every name, count and arrow is re-derived from frozen source by AST on each build, "
      f"and each frozen file is checked against its git blob id. A row carries one sentence "
@@ -1069,9 +1073,10 @@ with (ROOT / "data" / "tool_registry.csv").open("w", newline="") as f:
         "its field: the first sentence for an ordinary tool, and for a dispatcher the first "
         "sentence that names the oracle or the dispatch. The full text is in "
         "data/tool_registry.csv.",
-        "The manuscript's current Supplementary Table (thirty-nine tools, four servers, "
-        "with coda_* entries and two [placeholder] rows) contradicts this figure and the "
-        "results.tex body figure of 60; the author must reconcile all three.",
+        "Read against manuscript bf4f163 (2026-11-08): the live tool counts are "
+        "methods.tex l.26 (64 on main) and the Supplementary Table caption (62 at this "
+        "tag); the author must choose one pin. The earlier thirty-nine-tool table and the "
+        "60 in results.tex are gone or commented out.",
         f"The figure is built at 170 mm wide and {H * 25.4:.0f} mm tall and prints at that "
         f"size. Scaling it to \\textwidth (166 mm) would take its 6 pt type under the "
         f"{SMALL} pt floor.",

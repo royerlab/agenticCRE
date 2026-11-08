@@ -41,17 +41,14 @@ six group headers, the 62 tool names, their 62 function texts, and the one-word 
 `dispatcher` that defines the accent. The accent marks the four dispatcher names; it used
 to run across their whole rows.
 
-Two things the author has to settle. Both used to print on the figure under AUTHOR CHECK
-and are now in the legend:
+What the author has to settle. It used to print on the figure under AUTHOR CHECK and is
+now in the legend.
 
-1. **The manuscript gives three registry sizes and none of them is this one.**
-   `sections/results.tex` l.26 says 60 tools across six servers. The Fig. 1 caption
-   (`results.tex` l.16) and `sections/supplementary.tex` l.21 say thirty-nine across four.
-   The LaTeX table at `supplementary.tex` l.17-78 also still lists `coda_predict`,
-   `coda_list_celltypes` and `coda_optimize`, which went with CODA/Malinois when it was
-   replaced by the gReLU `mpra-gosai` models, and two rows marked `[placeholder]`
-   (`motif_scan`, `motif_interpret`), which the source deleted in Apr 2026. Deleting that
-   table and replacing it with this figure resolves all three.
+1. **The manuscript states two tool counts.** Read against manuscript main at `bf4f163`
+   (2026-11-08): `sections/methods.tex` l.26 gives 64 on main, and the Supplementary Table
+   caption (`sections/supplementary.tex` l.199) gives 62 at the tag. An earlier version of
+   this note named a 60 in `results.tex` and a thirty-nine-tool LaTeX table with `coda_*`
+   and `[placeholder]` rows; by `bf4f163` those were gone or commented out.
 2. **Which pin the manuscript cites.** 62 at the tag, 64 at `84a572a`. Both are derived
    here.
 

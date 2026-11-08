@@ -52,7 +52,7 @@
     "main at 84a572a registers 64, two more than this pin (write_session_report, read_session_report, imported into the synthesis factory from mcp/session_reports.py). The manuscript must cite one pin.",
     "Risk tier is not drawn: only 48 of 62 tools set one explicitly and the rest take the MEDIUM default.",
     "Row text is one sentence of each tool's own description, cut at a word boundary to its field: the first sentence for an ordinary tool, and for a dispatcher the first sentence that names the oracle or the dispatch. The full text is in data/tool_registry.csv.",
-    "The manuscript's current Supplementary Table (thirty-nine tools, four servers, with coda_* entries and two [placeholder] rows) contradicts this figure and the results.tex body figure of 60; the author must reconcile all three.",
+    "Read against manuscript bf4f163 (2026-11-08): the live tool counts are methods.tex l.26 (64 on main) and the Supplementary Table caption (62 at this tag); the author must choose one pin. The earlier thirty-nine-tool table and the 60 in results.tex are gone or commented out.",
     "The figure is built at 170 mm wide and 165 mm tall and prints at that size. Scaling it to \\textwidth (166 mm) would take its 6 pt type under the 6 pt floor."
   ],
   "panels": [
