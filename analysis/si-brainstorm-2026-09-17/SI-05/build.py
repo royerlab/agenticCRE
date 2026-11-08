@@ -105,7 +105,10 @@ figure, and every sentence out of the figure and into the legend.
 Colour, one name per colour on this page
 ----------------------------------------
 Okabe-Ito via agstyle, nothing else. Panel a gives each objective arm one hue and makes
-the log-gap(eps=0.1) arm -- the manuscript's own default objective -- the accent; the 53
+the log-gap(eps=0.1) arm -- the manuscript's own default objective, which
+``sections/methods.tex`` line 44 of manuscript main at bf4f163 still states as "The
+framework optimizes the log-gap by default" and ``results.tex`` line 25 still calibrates
+at eps = 0.1 -- the accent; the 53
 candidates outside the sweep are chrome grey because they are context, not argument. Panel c uses
 target blue against an open grey background ring. Panels b and d both use vermillion for
 ONE idea, a reduction: what a non-zero epsilon takes out of a log gap, and the families
@@ -178,7 +181,7 @@ ARMS = [
     ("pareto-sweep/log_gap_eps01",    "log gap, ε = 0.1",   WONG["blue"]),
 ]
 EXTREME = ("pareto-sweep/target_only", "pareto-sweep/log_gap_eps01")
-ACCENT_ARM = "pareto-sweep/log_gap_eps01"   # the manuscript's default objective
+ACCENT_ARM = "pareto-sweep/log_gap_eps01"   # manuscript default: methods.tex l.44 @ bf4f163
 DROP = WONG["vermillion"]                   # "a reduction", in panels b and d only
 
 PICK_SHORT = ["ISM-random_seed42", "ISMps-simple-seed_888", "AD-exploit-her5_c1_C"]
@@ -481,7 +484,19 @@ def scaffold_check(m):
 
     The supplement elsewhere states that absolute activity on the legacy chr4 + EBFP
     reporter runs about ten times the current pIGLET reporter. SI-05 is the one item
-    that holds BOTH loci, so it is the one item that can look. It does not reproduce a
+    that holds BOTH loci, so it is the one item that can look.
+
+    RE-READ AGAINST MANUSCRIPT MAIN AT bf4f163 ON 2026-11-08, AND IT HOLDS. The claim is
+    in two live places: ``sections/supplementary.tex``, in SI-01's own caption, as
+    "Absolute activities on this scaffold run about an order of magnitude above the
+    pIGLET14a reporter used elsewhere in this work and are not comparable with it", and
+    ``sections/methods.tex`` line 70, as "The legacy and reporter scaffolds differ about
+    tenfold in absolute activity". The same sentence in ``sections/results.tex`` line 25
+    is commented out and no longer typesets. Methods line 70 also carries the author's
+    open REVIEW 9 note, which reports a controlled 48-endpoint cross-locus set with T
+    rising about 20 per cent from chromosome 4 to pIGLET14a and B flat, and asks whether
+    the standing note should be retired. This function is the measurement that bears on
+    it from inside one item. It does not reproduce a
     factor of ten: the ranges overlap. The sequences are not matched and the chr4
     maximum comes from an objective that chased activity directly, so this is not a
     refutation either -- it is a measurement the page prints instead of a number it
