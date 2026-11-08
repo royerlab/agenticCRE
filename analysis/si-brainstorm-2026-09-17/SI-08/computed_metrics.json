@@ -50,10 +50,15 @@
       "timepoint": null
     }
   },
+  "target_detail": {
+    "01": "midbrain hindbrain boundary, 16hpf",
+    "06": "neuron, 24hpf",
+    "10": "muscle"
+  },
   "target_label": {
     "01": "01  midbrain hindbrain boundary, 16hpf",
     "06": "06  neuron, 24hpf",
-    "10": "10  muscle, no cell type or timepoint"
+    "10": "10  muscle"
   },
   "headline": {
     "scored_matching": 296,
