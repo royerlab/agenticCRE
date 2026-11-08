@@ -8,8 +8,12 @@ Each panel is already a complete one-page PDF, 170 mm wide, drawn by its own
 onto a taller page. It draws nothing. It adds no panel letters. It does not rasterise.
 
     Figure1.pdf   = panel_fig1a + panel_fig1b + panel_fig1c, top to bottom
-    Figure2.pdf   = panel_fig2a + panel_fig2b + panel_fig2c, top to bottom
+    Figure2.pdf   = panel_fig2a + panel_fig2b, composed from fig2_layout.json (see COMPOSED)
     FigureSI.pdf  = panel_figSI, copied byte for byte (it is already a composite)
+
+Figure 2 is the exception to the paragraph above. Its panels draw no letters and no
+titles, and ``compose_figure.py`` crops each panel and sets the letters and short labels
+from ``fig2_layout.json``.
 
 Why pypdf and not matplotlib
 ----------------------------
@@ -84,6 +88,18 @@ FIGURES = {
     "figSI": (["panel_figSI"], "FigureSI"),
 }
 PASSTHROUGH = {"figSI"}               # copied unchanged, not re-composed
+
+#: Figures composed from a layout file by ``compose_figure.py`` instead of stacked here.
+#:
+#: Figure 2 moved on 2026-11-07. Its panels no longer draw their letters, titles or
+#: caveats; the caveats and the methods went to the legend. The letters (Avenir Light,
+#: 8 pt, lowercase, the author's ruling of 2026-11-04), the short labels, the crop of each
+#: panel and the gap between the panels come from ``fig2_layout.json``. The gap is set so
+#: that the white between the panels is wider than the white inside panel a; with the
+#: 2 mm stacking gap it was narrower, and panel a's key read as part of panel b.
+#: ``compose_figure.py`` is the composer of the figure-main-style skill (scientific-figure
+#: plugin 1.1.0), copied unchanged. ``--gap`` and ``--margin`` do not apply here.
+COMPOSED = {"fig2": "fig2_layout.json"}
 
 
 def die(msg):
@@ -203,6 +219,110 @@ def passthrough(stems, out_pdf, figdir):
 # Verification
 # --------------------------------------------------------------------------------------
 
+class ComposeError(Exception):
+    """A composed figure could not be built. main() reports it and builds the others."""
+
+
+def letter_font_file():
+    """Return the Avenir Light file that matplotlib finds."""
+    import logging
+    from matplotlib import font_manager
+    logging.getLogger("matplotlib.font_manager").setLevel(logging.ERROR)
+    try:
+        return font_manager.findfont(font_manager.FontProperties(family="Avenir Light"),
+                                     fallback_to_default=False)
+    except ValueError:
+        raise ComposeError("Avenir Light is not installed for matplotlib, and Figure 2 sets "
+                           "its panel letters in it. It is licensed per user; see FONT_CHAIN "
+                           "in agstyle.py. There is no fallback face for the letters.")
+
+
+def ink_outside_clips(plan, compose_figure):
+    """Return one line per panel strip that holds ink but falls outside the panel's clip.
+
+    The clips in the layout are fixed numbers, and a panel rebuilt with one more row of
+    type would otherwise lose that row at assembly with nothing to say so. On 2026-11-07
+    panel a's ink ended 0.5 mm above its clip's lower edge.
+    """
+    out = []
+    for panel in plan.panels:
+        if panel.clip_mm is None:
+            continue
+        with compose_figure.fitz.open(panel.path) as doc:
+            page = doc[0]
+            full, clip = page.rect, panel.clip_rect_pt()
+            strips = {
+                "top": compose_figure.fitz.Rect(full.x0, full.y0, full.x1, clip.y0),
+                "bottom": compose_figure.fitz.Rect(full.x0, clip.y1, full.x1, full.y1),
+                "left": compose_figure.fitz.Rect(full.x0, clip.y0, clip.x0, clip.y1),
+                "right": compose_figure.fitz.Rect(clip.x1, clip.y0, full.x1, clip.y1),
+            }
+            for side, rect in strips.items():
+                n = compose_figure.count_ink(page, rect)
+                if n:
+                    out.append("%s: %d ink pixel(s) at 300 dpi in the %s strip outside "
+                               "clip_mm %s" % (os.path.basename(panel.path), n, side,
+                                               panel.clip_mm))
+    return out
+
+
+def compose_from_layout(layout_name, out_pdf, figdir):
+    """Compose a figure with compose_figure.py and return its planned page height in pt.
+
+    The layout file names no font file and no machine path. This function sets the letter
+    font to the Avenir Light file that matplotlib finds, reads every panel from ``figdir``
+    and writes the output to ``out_pdf``. It refuses a layout whose clips would cut ink off
+    a panel. The letter font is subset after composition, so the PDF carries the glyphs it
+    prints and not the whole licensed face. The composer's record of what it placed and
+    where goes to ``<stem>.layout.json``. Every failure raises ComposeError.
+    """
+    import json
+    if _HERE not in sys.path:                 # `python -I` leaves the script folder out
+        sys.path.insert(0, _HERE)
+    try:
+        import compose_figure
+    except ImportError as err:
+        raise ComposeError("cannot import compose_figure.py (it needs PyMuPDF): %s" % err)
+
+    figdir = os.path.abspath(figdir)          # missing_panels() reads it from the cwd too
+    with open(os.path.join(_HERE, layout_name), encoding="utf-8") as fh:
+        raw = json.load(fh)
+    raw["letters"]["font_file"] = letter_font_file()
+    for row in raw["rows"]:
+        for panel in row["panels"]:
+            panel["file"] = os.path.join(figdir, os.path.basename(panel["file"]))
+    try:
+        plan = compose_figure.build_plan(compose_figure.validate_layout(raw), _HERE)
+    except compose_figure.LayoutError as err:
+        raise ComposeError("%s: %s" % (layout_name, "; ".join(err.messages)))
+    cut = ink_outside_clips(plan, compose_figure)
+    if cut:
+        raise ComposeError("a clip in %s cuts ink off a panel; widen the clip:\n    %s"
+                           % (layout_name, "\n    ".join(cut)))
+    print("  layout:   %s (its own gap and margin; --gap and --margin do not apply)"
+          % layout_name)
+    for line in compose_figure.report_lines(plan):
+        print("  " + line)
+
+    tmp, tmp2 = out_pdf + ".tmp", out_pdf + ".subset.tmp"
+    try:
+        compose_figure.build_pdf(plan, tmp)
+        with compose_figure.fitz.open(tmp) as doc:
+            doc.subset_fonts()
+            doc.save(tmp2, garbage=3, deflate=True)
+        os.replace(tmp2, out_pdf)             # atomic, as in compose()
+        with open(os.path.splitext(out_pdf)[0] + ".layout.json", "w", encoding="utf-8") as fh:
+            json.dump(compose_figure.sidecar_data(plan), fh, indent=2)
+            fh.write("\n")
+    except (OSError, RuntimeError, ValueError) as err:
+        raise ComposeError("cannot write %s: %s" % (out_pdf, err))
+    finally:
+        for p in (tmp, tmp2):
+            if os.path.exists(p):
+                os.remove(p)
+    return plan.height_mm * MM
+
+
 def run(cmd):
     """Run a command, return (ok, combined output). A missing tool is not fatal."""
     try:
@@ -306,7 +426,7 @@ def main(argv=None):
     print("gap:    %g mm (%.3f pt)      margin: %g mm (%.3f pt)"
           % (args.gap, gap_pt, args.margin, margin_pt))
 
-    skipped, built, bad = [], [], []
+    skipped, built, bad, failed = [], [], [], []
     for name in wanted:
         stems, out_stem = FIGURES[name]
         out_pdf = os.path.join(args.figdir, out_stem + ".pdf")
@@ -322,6 +442,13 @@ def main(argv=None):
 
         if name in PASSTHROUGH:
             page_h = passthrough(stems, out_pdf, args.figdir)
+        elif name in COMPOSED:
+            try:
+                page_h = compose_from_layout(COMPOSED[name], out_pdf, args.figdir)
+            except ComposeError as err:
+                print("  FAILED. %s" % err)
+                failed.append((name, str(err).splitlines()[0]))
+                continue
         else:
             page_h = compose(stems, out_pdf, args.figdir, gap_pt, margin_pt,
                              args.allow_width_mismatch)
@@ -337,13 +464,14 @@ def main(argv=None):
         print("  built   %s" % p)
     for name, gone in skipped:
         print("  SKIPPED %s: %s" % (name, ", ".join(os.path.basename(g) for g in gone)))
+    for name, why in failed:
+        print("  FAILED  %s: %s" % (name, why))
     if bad:
         print("  CHECK   geometry warning on: %s" % ", ".join(bad))
     if skipped:
         print("\n%d figure(s) could not be built because panels are missing. "
               "Re-run once they exist." % len(skipped))
-        return 1
-    return 0
+    return 1 if (skipped or failed) else 0
 
 
 if __name__ == "__main__":

@@ -498,9 +498,9 @@ TITLE_BASE = LETTER_TOP + LETTER_ASCENT
 #: How far the title's type hangs below its baseline.
 TITLE_DESCENT = 0.037
 #: White between the title's ink and the first row's MARK BOX, as a multiple of the white
-#: between two rows. The title and the legend are the two objects on this panel that are
-#: not the matrix, and each stands the same distance off it: this is KEY_ROW_GAP_RATIO
-#: read from the other end, so neither can be taken for a row of the lattice.
+#: between two rows. The title stands TITLE_CLEAR_RATIO = 1.50 row whites above the matrix;
+#: the legend stands KEY_ROW_GAP_RATIO = 1.15 row whites below it. Both gaps separate
+#: these objects from the rows of the lattice.
 #:
 #: ROUNDS 1 TO 10 SET 0.90 AND A COUNT HEADER STOOD IN THE GAP, which cost its own ink
 #: (HEAD_CAP) plus HEAD_CLEAR_RATIO whites under it. Round 11's count follows each row's
@@ -639,9 +639,9 @@ KEY_AXIS_GAP = 0.300
 #: The matrix's lowest ink -> the legend's highest ink, as a multiple of the white between
 #: two rows. The legend is a different object from the nine rows and must not read as a
 #: tenth one; it is told apart by this white, by its type size and by its position.
-KEY_ROW_GAP_RATIO = 1.50
+KEY_ROW_GAP_RATIO = 1.15                 # figure-main-style revision: was 1.50 (referee rounds 1 and 3)
 #: ... and the floor `check_legend_row` holds that ratio at.
-KEY_ROW_GAP_MIN = 1.35
+KEY_ROW_GAP_MIN = 1.15                   # figure-main-style revision: was 1.35
 #: The most a panel of Figure 2 may take, in millimetres. Three panels, two 2 mm gaps and
 #: two 1 mm margins have to sit inside a 225 mm page, so the three share 219 mm. This panel
 #: is nine rows; b and c are 15-item matrices and need more than a third each, so a third
@@ -2095,9 +2095,9 @@ def check_title_clear(fig, ax, v):
 
     ROUND 11 MEASURES TO THE MARK BOX, not to a count header's baseline. The header is gone
     with the count column, so the title's neighbour below is the first row of the matrix,
-    and the white between them is what says the title is not a row. It is held at the same
-    ratio the legend is held at on the other side (KEY_ROW_GAP_RATIO), so the two objects
-    that are not the matrix stand off it by the same amount.
+    and the white between them is what says the title is not a row. The title's gap uses
+    TITLE_CLEAR_RATIO = 1.50 row whites; the legend's gap below the matrix uses
+    KEY_ROW_GAP_RATIO = 1.15 row whites.
     """
     fig.canvas.draw()
     rend = fig.canvas.get_renderer()
@@ -2549,6 +2549,15 @@ def main():
     key_ends = draw_legend_row(ax, v, geom, parts)
     key_run, key_h = check_legend_row(v, geom, parts, key_ends)
     widest_end = max(ends.values())
+    # figure-main-style revision: the composer sets the panel letter, and the title moves
+    # to the figure legend. Both are hidden after every check above has run on them.
+    letter.set_visible(False)
+    hidden_titles = 0
+    for t in ax.texts:
+        if t.get_text() == head and t.get_visible():
+            t.set_visible(False)
+            hidden_titles += 1
+    assert hidden_titles == 1, f"hid {hidden_titles} title texts; expected exactly one"
     save_all(fig, OUT)
 
     frac = {t: feasible_frac(by, t) for t in order}
@@ -2604,7 +2613,7 @@ def main():
           f"(floor {TYPE_FLOOR_PT:.0f}); three sizes for three jobs, and the key sets a step "
           f"under the data it explains; the title's box clears the first row's marks by "
           f"{title_clear * 25.4:.2f} mm ({TITLE_CLEAR_RATIO:.2f}x the white between two "
-          f"rows, the ratio the legend stands off the matrix at)")
+          f"rows; the legend uses {KEY_ROW_GAP_RATIO:.2f}x)")
     print(f"  count     at the ROW'S END, {own_mm:.2f} mm after its own last mark on every "
           f"row (`check_count_binds`), against {away_min_mm:.1f}-{away_max_mm:.1f} mm to "
           f"the next block or the margin: the reading order the brief asks for, with a "
