@@ -15,3 +15,5 @@ __pycache__/
 !/SI-07/sources/docs/archive/**
 !/SI-07/sources/analysis/eval-plan-quality/figures/
 !/SI-07/sources/analysis/eval-plan-quality/figures/**
+# local renders; the installer copies them into the manuscript
+_render/

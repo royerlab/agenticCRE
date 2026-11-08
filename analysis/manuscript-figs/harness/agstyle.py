@@ -72,8 +72,11 @@ def width_in(which: str = "full", fraction: float = 1.0) -> float:
 # Type.  Nothing in a published panel may fall below TINY.
 # ---------------------------------------------------------------------------
 
-BODY, SMALL, TINY = 8, 6, 5        # titles/axis labels; ticks/legends/footers; superscripts
-PANEL_LETTER_PT = 9
+BODY, SMALL, TINY = 8, 6, 5        # letters and headers; everything else; superscripts
+#: The author's ruling of 2026-11-08: 8 pt for letters and headers, 6 pt nearly everywhere
+#: else, and no 7 or 9 pt. Their hand-assembled Figure 1 sets its letters in Avenir Light,
+#: lowercase, not bold, and every figure now follows it.
+PANEL_LETTER_PT = 8
 
 #: Avenir Light is licensed and installed per user (~/.local/share/fonts); it is never
 #: committed. Without it the build falls back to Nunito Sans Light with no code change,
@@ -350,9 +353,9 @@ def apply() -> dict:
         # per glyph, which matters because Nunito Sans has no Greek glyphs.
         "font.family": FONT_CHAIN,
         "font.sans-serif": FONT_CHAIN,
-        "font.size": BODY,
-        "axes.titlesize": BODY,
-        "axes.labelsize": BODY,
+        "font.size": SMALL,
+        "axes.titlesize": SMALL,
+        "axes.labelsize": SMALL,
         "xtick.labelsize": SMALL,
         "ytick.labelsize": SMALL,
         "legend.fontsize": SMALL,
@@ -448,12 +451,13 @@ def tidy(ax, keep=("left", "bottom")):
 def panel_letter(fig_or_ax, letter, x=0.0, y=1.0, **kw):
     """Place a panel letter in the house weight and size.
 
-    Letters are lowercase and bold, set from the figure's coordinate system so that two
+    Letters are lowercase Avenir Light at 8 pt, as the author set them by hand in Figure 1,
+    placed from the figure's coordinate system so that two
     panels of different heights still carry their letters on the same baseline.
     """
     kw.setdefault("fontsize", PANEL_LETTER_PT)
-    kw.setdefault("fontweight", "bold")
-    kw.setdefault("fontfamily", EMPH_CHAIN)
+    kw.setdefault("fontweight", "normal")
+    kw.setdefault("fontfamily", FONT_CHAIN)
     kw.setdefault("va", "top")
     kw.setdefault("ha", "left")
     return fig_or_ax.text(x, y, letter, **kw)

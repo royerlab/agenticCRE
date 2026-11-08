@@ -97,8 +97,7 @@ from matplotlib.patches import FancyBboxPatch, Rectangle
 
 sys.path.insert(
     0,
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/"
-    "analysis/manuscript-figs/harness",
+    str(Path(__file__).resolve().parents[2] / "manuscript-figs" / "harness"),
 )
 from agstyle import (  # noqa: E402
     apply, ax_at, tint, width_in, save_all, panel_letter,
@@ -106,10 +105,13 @@ from agstyle import (  # noqa: E402
 )
 
 HERE = Path(__file__).resolve().parent
-OUT = Path(
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/"
-    "manuscript-agentic-reg-seq-design/supp_figures/Fig2_evaluation/FigS_reproducibility/SI-08"
-)
+#: Where the renders land. Unset, they stay in this tree under ``_render/``, mirroring the
+#: manuscript layout; the installer sets AGCRE_MS_ROOT to a manuscript checkout. Nothing
+#: writes into the manuscript repo by default.
+import os  # noqa: E402
+_MS_ROOT = Path(os.environ.get("AGCRE_MS_ROOT",
+                               Path(__file__).resolve().parents[1] / "_render"))
+OUT = _MS_ROOT / "supp_figures/Fig2_evaluation/FigS_reproducibility/SI-08"
 
 SCORED = ["oracle", "objective_function", "seed_strategy", "insertion_site", "optimizer"]
 OPEN_FIELD = "n_seeds"

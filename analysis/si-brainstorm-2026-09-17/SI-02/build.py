@@ -25,8 +25,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-sys.path.insert(0, "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/"
-                   "analysis/manuscript-figs/harness")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "manuscript-figs" / "harness"))
 from agstyle import (apply, ax_at, tint, width_in, save_all, panel_letter,
                      WONG, GREY, STRUCT, BODY, SMALL, TINY, tidy)
 
@@ -40,8 +39,13 @@ MID = (BODY + SMALL) // 2
 assert TINY < SMALL < MID < BODY, "MID must sit inside the house scale, not beside it"
 
 ROOT = Path(__file__).resolve().parent
-OUT = Path("/hpc/projects/data.science/yangjoon.kim/github_repos/"
-           "manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/FigS_celltype_profiles/SI-02")
+#: Where the renders land. Unset, they stay in this tree under ``_render/``, mirroring the
+#: manuscript layout; the installer sets AGCRE_MS_ROOT to a manuscript checkout. Nothing
+#: writes into the manuscript repo by default.
+import os  # noqa: E402
+_MS_ROOT = Path(os.environ.get("AGCRE_MS_ROOT",
+                               Path(__file__).resolve().parents[1] / "_render"))
+OUT = _MS_ROOT / "supp_figures/Fig1_agent-architecture/FigS_celltype_profiles/SI-02"
 
 TARGET = "midbrain hindbrain boundary"
 ARMS = ["simple-gap", "log-gap"]

@@ -60,16 +60,20 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle
 
-sys.path.insert(0, "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/"
-                   "analysis/manuscript-figs/harness")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "manuscript-figs" / "harness"))
 from agstyle import (apply, ax_at, tint, width_in, save_all, panel_letter,
                      WONG, GREY, STRUCT, BODY, SMALL, TINY, tidy, EMPH_CHAIN,
                      PANEL_LETTER_PT)
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
-OUT = Path("/hpc/projects/data.science/yangjoon.kim/github_repos/"
-           "manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/FigS_harness_ablation/SI-X2")
+#: Where the renders land. Unset, they stay in this tree under ``_render/``, mirroring the
+#: manuscript layout; the installer sets AGCRE_MS_ROOT to a manuscript checkout. Nothing
+#: writes into the manuscript repo by default.
+import os  # noqa: E402
+_MS_ROOT = Path(os.environ.get("AGCRE_MS_ROOT",
+                               Path(__file__).resolve().parents[1] / "_render"))
+OUT = _MS_ROOT / "supp_figures/Fig1_agent-architecture/FigS_harness_ablation/SI-X2"
 
 #: The one accent. It means "harness ON, and the claims resting on it", nowhere else.
 ON = WONG["vermillion"]

@@ -78,14 +78,19 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-HARNESS = "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/harness"
+HARNESS = str(Path(__file__).resolve().parents[2] / "manuscript-figs" / "harness")
 sys.path.insert(0, HARNESS)
 from agstyle import (apply, ax_at, tint, width_in, save_all, panel_letter,  # noqa: F401
                      WONG, GREY, STRUCT, BODY, SMALL, TINY, tidy, MM, EMPH_CHAIN)
 
 D = Path(__file__).resolve().parent
-OUT = Path("/hpc/projects/data.science/yangjoon.kim/github_repos/"
-           "manuscript-agentic-reg-seq-design/supp_figures/Fig2_evaluation/FigS_grounding/SI-09")
+#: Where the renders land. Unset, they stay in this tree under ``_render/``, mirroring the
+#: manuscript layout; the installer sets AGCRE_MS_ROOT to a manuscript checkout. Nothing
+#: writes into the manuscript repo by default.
+import os  # noqa: E402
+_MS_ROOT = Path(os.environ.get("AGCRE_MS_ROOT",
+                               Path(__file__).resolve().parents[1] / "_render"))
+OUT = _MS_ROOT / "supp_figures/Fig2_evaluation/FigS_grounding/SI-09"
 
 MODES = ["substring", "fetch_all"]
 #: Ground-truth order. The four cells the powered run covers; hepatocyte is the pilot

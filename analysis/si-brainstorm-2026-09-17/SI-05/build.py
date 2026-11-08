@@ -102,15 +102,20 @@ import numpy as np
 import pandas as pd
 from scipy.stats import kruskal, mannwhitneyu, spearmanr, wilcoxon
 
-sys.path.insert(0, "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/harness")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "manuscript-figs" / "harness"))
 from agstyle import (  # noqa: E402
     apply, ax_at, tint, width_in, save_all, panel_letter,
     WONG, GREY, STRUCT, BODY, SMALL, TINY, tidy, EMPH_CHAIN,
 )
 
 HERE = Path(__file__).resolve().parent
-OUT = Path("/hpc/projects/data.science/yangjoon.kim/github_repos/"
-           "manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/FigS_pareto_picks/SI-05")
+#: Where the renders land. Unset, they stay in this tree under ``_render/``, mirroring the
+#: manuscript layout; the installer sets AGCRE_MS_ROOT to a manuscript checkout. Nothing
+#: writes into the manuscript repo by default.
+import os  # noqa: E402
+_MS_ROOT = Path(os.environ.get("AGCRE_MS_ROOT",
+                               Path(__file__).resolve().parents[1] / "_render"))
+OUT = _MS_ROOT / "supp_figures/Fig1_agent-architecture/FigS_pareto_picks/SI-05"
 
 #: This item's epsilon. Printed with every log gap on the page. It varies across the SI
 #: set (0 for SI-X3, 0.01 for SI-06, 0.1 here), so a log gap is not comparable between

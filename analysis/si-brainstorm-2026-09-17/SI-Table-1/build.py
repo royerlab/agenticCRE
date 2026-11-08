@@ -51,15 +51,19 @@ import matplotlib.pyplot as plt                                       # noqa: E4
 from matplotlib.font_manager import FontProperties                    # noqa: E402
 from matplotlib.lines import Line2D                                   # noqa: E402
 
-sys.path.insert(0, "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/"
-                   "analysis/manuscript-figs/harness")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "manuscript-figs" / "harness"))
 from agstyle import (apply, ax_at, tint, width_in, save_all, panel_letter,   # noqa: E402,F401
                      WONG, GREY, STRUCT, BODY, SMALL, TINY, tidy)
 from agstyle import EMPH_CHAIN                                        # noqa: E402
 
 ROOT = Path(__file__).resolve().parent
-OUT = Path("/hpc/projects/data.science/yangjoon.kim/github_repos/"
-           "manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/TableS_tool_registry/SI-Table-1")
+#: Where the renders land. Unset, they stay in this tree under ``_render/``, mirroring the
+#: manuscript layout; the installer sets AGCRE_MS_ROOT to a manuscript checkout. Nothing
+#: writes into the manuscript repo by default.
+import os  # noqa: E402
+_MS_ROOT = Path(os.environ.get("AGCRE_MS_ROOT",
+                               Path(__file__).resolve().parents[1] / "_render"))
+OUT = _MS_ROOT / "supp_figures/Fig1_agent-architecture/TableS_tool_registry/SI-Table-1"
 
 #: Factory order in the source tree. The figure lays the blocks out largest-first instead,
 #: so a reader meets the denominators in order; this list only fixes which modules exist.

@@ -43,7 +43,7 @@ from matplotlib.patches import Rectangle, Circle, FancyArrowPatch
 import pandas as pd
 import yaml
 
-sys.path.insert(0, "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/harness")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "manuscript-figs" / "harness"))
 from agstyle import apply, ax_at, tint, width_in, save_all, panel_letter, \
                     WONG, GREY, STRUCT, BODY, SMALL, TINY, tidy, \
                     FONT_CHAIN, EMPH_CHAIN
@@ -54,8 +54,13 @@ CSV = SOURCES / 'analysis/eval-plan-quality/data/tier1_scores_corrected.csv'
 
 #: The manuscript's SI figure directory. Renders are gitignored in the SI tree, so the
 #: figure is written where the LaTeX build reads it.
-OUT = Path('/hpc/projects/data.science/yangjoon.kim/github_repos/'
-           'manuscript-agentic-reg-seq-design/supp_figures/Fig2_evaluation/FigS_plan_accuracy/SI-07')
+#: Where the renders land. Unset, they stay in this tree under ``_render/``, mirroring the
+#: manuscript layout; the installer sets AGCRE_MS_ROOT to a manuscript checkout. Nothing
+#: writes into the manuscript repo by default.
+import os  # noqa: E402
+_MS_ROOT = Path(os.environ.get("AGCRE_MS_ROOT",
+                               Path(__file__).resolve().parents[1] / "_render"))
+OUT = _MS_ROOT / "supp_figures/Fig2_evaluation/FigS_plan_accuracy/SI-07"
 
 # ---------------------------------------------------------------------------
 # Colour. ONE accent, and it means exactly one thing on every panel:
