@@ -106,16 +106,28 @@ mutagenesis. The V3 accessibility score is taken as given; neither its construct
 underlying assay is validated here. Target cell labels and developmental windows differ
 between the checkpoints and are not strictly matched timepoints.
 
-**Two things are flagged on the page for the author.** DanioCell's own task table
-resolves to 14 stage bins, where 10 is quoted elsewhere in this supplement. The 14 is
-derived here from that table; the 10 is not reproduced by it, and the two should be
-reconciled across the SI set before submission. Separately, the ε and construct values
-this figure quotes for *other* supplementary items are taken from the supplement's record
-and cannot be reached from this item's frozen inputs; everything else on the page is
-re-derived at build time. The conclusions that rest on them hold either way, because
-absolute target activity is never plotted. The two statements a previous revision flagged
-as unverified, the absence of a minimal promoter and the time coverage of each checkpoint,
-are both derived in this build and are no longer flagged.
+**One thing is flagged for the author**, and it is no longer flagged on the page: the
+2026-11-08 restyle sends every flag to the legend. The ε and construct values this item
+quotes for *other* supplementary items are taken from the supplement's record and cannot
+be reached from this item's frozen inputs; everything else is re-derived at build time.
+The conclusions that rest on them hold either way, because absolute target activity is
+never plotted. The two statements a previous revision flagged as unverified, the absence
+of a minimal promoter and the time coverage of each checkpoint, are both derived in this
+build and are no longer flagged.
+
+**The stage-bin conflict is settled, and this file no longer raises it.** It used to say
+that DanioCell's task table resolves to 14 stage bins where 10 is quoted elsewhere in this
+supplement, and that the two should be reconciled before submission. Manuscript `main` at
+bf4f163 reconciles them: `methods.tex:30` gives DanioCell 14 stage bins from 3–4 to
+120 hpf, `supplementary.tex:172` says it "carries 14 bins of which 10 were run", and
+`supplementary.tex:177` says four of the 14 canonical bins were not scored. The 14 this
+build derives is the canonical count and the 10 is the run count.
+
+**One claim in the manuscript caption no longer matches the figure.** At bf4f163,
+`supplementary.tex:99` says the within-tissue estimate "cannot exclude an association, and
+the panel says so". The restyle moved that sentence off the panel and into the legend, so
+either the caption drops the clause "and the panel says so", or the line goes back on the
+figure. The author decides; this build does nothing about it.
 
 **One limit of the drawing, not of the data.** In panel **a** the seven tissue means fall
 inside a band narrower than a tissue name is wide, so no placement exists in which every
