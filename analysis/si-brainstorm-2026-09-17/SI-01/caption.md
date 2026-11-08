@@ -1,6 +1,8 @@
 # SI-01. Penalising background trades target activity for specificity; the log ratio goes furthest
 
-**Model predictions only. No wet-lab measurement.**
+**Model predictions only. No wet-lab measurement.** The figure carries no title, no
+header block and no note; every sentence that used to stand on the page is in this caption
+and in `legend.md` beside the render.
 
 Twenty random start sequences were optimised by greedy *in silico* mutagenesis under each
 of four objective settings, giving 80 runs. The same 20 start sequences appear in all four
@@ -28,7 +30,8 @@ drawn in **b** rather than twice. The ε = 0.1 and ε = 0.01 fans are indistingu
 this size: they share exactly one ray, *S* = 0, where both contours are the line *B* = *T*
 for any ε, and elsewhere they differ by 0.09 |e^(−*S*) − 1|, which does not depend on *T*.
 Over the eight levels drawn, the widest gap anywhere inside the box is 0.21 in *B*, under
-3% of the axis, and the gloss on the fourth axis prints that number. The difference that
+3% of the axis. The build derives that number on every run and records it in
+`style_verification.json`; the page no longer prints it. The difference that
 this small separation makes appears in **b** instead: median *B* is 0.44 against 0.22, and
 19 of 20 start sequences end lower under ε = 0.01.
 
@@ -38,18 +41,26 @@ activity *T*, same log axis; medians 5.76, 4.30, 1.67, 0.79. **Bottom:** the num
 24 off-target heads predicted above half of *that run's own T*, out of 24; medians 24, 7,
 4.5, 4.5. The threshold in the bottom row therefore falls as *T* falls, which makes that
 row a harder test for the settings on the right, not an easier one. Above each of the
-three steps is the count of start sequences that moved down, stayed level and moved up.
-For *B* and for *T* no start ties, and the counts are 20/20, 20/20 and 19/20 lower. For
-the head count they are 19 lower with 1 tied, then 20/20 lower, then 7 lower, 6 tied and
-7 higher. That last step is the honest result: the two log-ratio settings are not
+three steps are three counts of the 20 start sequences, in the order lower, tied, higher,
+in one format at every step. For *B* and for *T* no start ties, and the counts are 20/0/0,
+20/0/0 and 19/0/1. For the head count they are 19/1/0, then 20/0/0, then 7/6/7. That last step is the honest result: the two log-ratio settings are not
 separable on head count, and the figure prints the ties rather than reporting only "7 of
 20 lower" above two medians that both read 4.5. Two runs ended with all 24 heads above
-half of target and are ringed and named: `simple gap` at seed 108 and `log-gap ε = 0.01`
-at seed 999. Both runs' whole paths are drawn dark across all three rows, seed 108 solid
-and near black, seed 999 dashed and a mid grey. Beside each seed name is a sample of that
-path's own stroke, at the path's own weight, and the leader back to the ring is drawn
-thinner so it cannot be read as a second path. Seed 999's collapse becomes legible that way: its target
-activity falls far enough that the half-of-target threshold drops below most heads.
+half of target and are ringed where they end: `simple gap` at seed 108 and
+`log-gap ε = 0.01` at seed 999. Both runs' whole paths are drawn dark across all three
+rows, seed 108 solid and near black, seed 999 dashed and a mid grey. Neither seed is named
+on the page, because a seed is one of the things the figure sends to its caption; the ring
+and the two path styles are the key, and this sentence is the only place the pairing is
+written. A ring marks the run that collapsed and not the end of a path: the same start
+sequence did not collapse under the other three settings, and two independent reads of the
+restyled figure took the ring for an endpoint marker. Seed 999's collapse is legible from
+its path: its target activity falls far enough that the half-of-target threshold drops
+below most heads.
+
+The bottom row carries a one-sided vertical jitter, up to 0.84 of a count and downward
+only, so that the 19 target-only runs sitting at 24 read as 19 marks while no mark is ever
+drawn above its own count. The horizontal jitter is ±0.13 of the step and is the same in
+all three rows, which is what lets one start sequence be followed down the column.
 
 Rounding in **b** is one rule per quantity. The two log rows print two decimals always,
 so 4.30 is not shortened to 4.3. The bottom row prints the head count, halves included.
@@ -58,9 +69,12 @@ so 4.30 is not shortened to 4.3. The bottom row prints the head count, halves in
 prediction; the dot is the median of those 20 numbers for the setting, and the rows are
 ordered by the default objective. Both terms are log1p output, so the quantity is not a
 fold change. The three drawn settings are named in their own colours on one line above the
-rows, so the panel carries its own key. Each setting takes a fixed vertical offset inside
-its row, so two dots at the same value read as two dots; at the target head all three drawn
-settings are exactly 1.00 and that row shows the convention with nothing else in it. The
+rows, so the panel carries its own key. Each setting takes a fixed vertical offset of 0.17
+of a row, so two dots at the same value read as two dots; at the target head all three
+drawn settings are exactly 1.00 by construction and that row sits above a rule with nothing
+else in it. The offset is 0.17 and not the earlier 0.26 because the three dots of one head
+then spanned half the row pitch and the connector sloped across the whole row: the spread
+inside a row has to stay under the gap between rows, which `check_c_rows` asserts. The
 connector runs from the `log-gap ε = 0.1` dot to the `target-only` dot, so its slope is the
 suppression.
 
@@ -76,17 +90,17 @@ Under `log-gap ε = 0.1` five of the 24 off-target heads stay above half of targ
 telencephalon 0.87, neural tube 0.68, spinal cord neural tube 0.58, trigeminal placode
 0.56 and floor plate 0.51 — and all five are central nervous system or neurogenic placode
 derivatives. The remaining 19 fall to 0.41 and below, reaching 0.07 at hatching gland
-cell. The panel's title is built from that list at build time and says "neural heads" only
-while every head above the line is in a frozen neural set; if the data move, the title
-falls back to a count. Calling those five heads neural is nonetheless an editorial reading
-of their names — trigeminal placode is a neurogenic placode rather than central nervous
-system — and the figure says so in its TO VERIFY block rather than only here.
+cell. The build still reads that list and still tests it against a frozen neural
+set, and `style_verification.json` records both; the claim it used to print as a panel
+title is in the caption now. Calling those five heads neural is an editorial reading of
+their names — trigeminal placode is a neurogenic placode rather than central nervous
+system — and the caption is where the figure says so.
 Under `target-only` all 25 heads sit between 0.60 and 1.04, which
 is the picture of an objective that raised everything. The top row is 1.00 for every
 setting by construction and is an anchor, not a result. The dashed reference line at 0.5 is
 the same threshold as the bottom row of **b**. It carries its value on the x axis and its
-meaning in the first clause of the text under the panel, half of that run's own *T*,
-because these are ratios of predictions and not half of any biological level.
+meaning here: half of that run's own *T*, because these are ratios of predictions and not
+half of any biological level. The x axis names the quantity, `median head ÷ target`.
 
 ---
 
@@ -115,8 +129,13 @@ resolvable difference. `target-only` sits at 24/24 in 19 of 20 runs because it n
 separated target from background at all, which is a different failure. Standard deviation
 of log-gap is 0.035 / 0.132 / 0.090 / 0.210 in key order: `target-only` is the tightest of
 the four because it reliably achieves nothing, so a spread statistic alone does not rank
-these objectives. The coefficient of variation printed by earlier versions of this figure
-reversed the ranking and has been removed.
+these objectives. The coefficient of variation does not reverse it: sd over mean is 39.5%,
+19.2%, 8.1% and 21.9% in key order, so the default is the steadiest of the four by that
+statistic and the tightest by standard deviation is the objective that achieves nothing.
+Neither statistic is on the page, because the panels plot *T* and *B* directly. Checked
+against manuscript main at bf4f163 on 2026-11-08: `sections/results.tex` line 25 cites
+this figure for "coefficient of variation 8\% at $\epsilon = 0.1$, against 19--39\%", and
+both figures re-derive from the frozen table here, as sd over mean at ε = 0.1.
 
 ## Scope and scaffold
 
@@ -140,16 +159,18 @@ on the page is typed in by hand. The oracle's 304 heads, 10 timepoints and 10 dp
 are read from the tracked `data/decima_all_tasks.csv` on every build rather than quoted, and
 the 16 hpf head set is asserted to equal both the frozen list and the 25 scored columns.
 Style: `agenticCRE/analysis/manuscript-figs/harness/agstyle.py`,
-the same module Figures 1 and 2 use; no local palette and no local type sizes, and the page
-carries only that module's three type sizes — 9 pt for a panel letter, 8 pt, 6 pt — with
-nothing below 6 pt. The page is 170 × 217.9 mm. 61 assertions run on every build,
-18 of them exercised as negative controls, and `style_verification.json` records the
-derived values, the two word budgets and the output paths. Rebuild with
+the same module Figures 1 and 2 use; no local palette and no local type sizes. The page
+carries two type sizes — 8 pt for a panel letter, 6 pt for everything else — with nothing
+below 6 pt and nothing above 8 pt, which is the author's ruling of 2026-11-08. The page is
+170 × 142.2 mm. 66 assertions run on every build and `style_verification.json` records the
+derived values, both budgets, the measured gap between panels b and c, and the output
+paths. Rebuild with
 `/home/yang-joon.kim/.conda/envs/litemind_env/bin/python build.py`.
 
-On-page text is budgeted and the budget is measured on the rendered page: 174 words of
-running prose and 469 tokens in total, counting every visible text artist including tick
-labels and numerals. Both budgets fell from the previous version, because that version's
-remedy for unreadable qualifications was to set them larger rather than to say more. This
-caption carries the other end of that trade and both ends are counted: 1,613 words,
-1,854 tokens, including this sentence. Text cut from the page is here, not gone.
+On-page text is budgeted and the budget is measured on the rendered page: 0 words of
+running prose and 167 tokens in total, counting every visible text artist including tick
+labels and numerals. Both budgets fall again from the previous version, from 174 and 469,
+and the prose budget is now zero: a sentence put back on this page fails the build. What
+remains is head names, tick labels, setting names, the derived medians and the step counts.
+This caption carries the other end of that trade. Text cut from the page is here and in
+`legend.md`, not gone.
