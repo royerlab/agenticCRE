@@ -40,17 +40,19 @@ that specificity improved. Across the 60 hpf transition the count is 105 then 10
 counts are no evidence that the same cell types are present, because this table records no
 membership.
 
-A line that spans an unscored bin keeps its design's line style and is drawn pale, as the
-sample beside the stage-axis caption shows; a pale stroke carries no measurement.
+The stage axis under **e** is categorical: its bins are unequal and the spacing carries no
+time. A line that spans an unscored bin keeps its design's line style and is drawn pale, as
+the key beside the stage-axis name shows; a pale stroke carries no measurement.
 Ten of DanioCell's fourteen canonical stage bins were scored; 3–4, 5–6, 72–82
 and 96–106 were not, and are drawn as empty slots marked *not run* so the ten are not
 mistaken for the whole axis. All values are model predictions, n = 1 per design per bin; no interval is drawn
 because none exists. The source table's `log_gap` is ln(T/B) at ε = 0, which differs from the
 pipeline default ln((T+0.1)/(B+0.1)) by up to 0.92 natural-log units over these 30 rows, so a
-log-gap from this figure cannot be compared with one from an item built at ε = 0.1. Activity
-is on the pIGLET14a construct used in wet-lab experiments, and must not be compared with SI
-items on the legacy chr4+EBFP scaffold, where absolute target activity is about ten times
-higher; that factor comes from those items and is not derived here, which the figure states.
+log-gap from this figure cannot be compared with one from an item built at ε = 0.01 or
+ε = 0.1. Activity is on the pIGLET14a construct used in wet-lab experiments, and must not be
+compared with SI items on the legacy chr4+EBFP scaffold. Methods records that the two
+scaffolds differ about tenfold in absolute activity and asserts no direction and no
+mechanism for that difference. The factor comes from other items and is not derived here.
 The background in **b**, the grey segment in **c** and the burden in **d** each average over
 whatever cell types a bin holds, and the membership is not recoverable from the frozen
 inputs, so the decomposition in **c** is exact for the recorded aggregates but not for
