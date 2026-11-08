@@ -1,34 +1,36 @@
 #!/usr/bin/env python3
 """SI-X2 -- the harness-ablation pilot, and why it is not evidence.
 
-WHAT THIS FIGURE ARGUES
------------------------
-n = 1 task pair, and THE TREATMENT ARM FAILED. The harness-ON run hit a 6 h wall, wrote no
+WHAT THIS FIGURE SHOWS
+----------------------
+n = 1 task pair, and the treatment arm failed. The harness-ON run hit a 6 h wall, wrote no
 final report, and its endpoint was harvested post hoc from round 20 of one of six seeds.
-The figure's whole job is to stop a reader concluding that the harness won, because this
-item carries the manuscript's central claim and will be read harder than its size deserves.
 
-WHERE THE STATUS LIVES, AFTER ROUND 1 OF THE INDEPENDENT REVIEW
----------------------------------------------------------------
-The review's finding was that the warnings were all present and none of them was the
-dominant object: a rising orange curve plus two endpoint numbers side by side still read as
-a harness win, while "PRELIMINARY" shared a sentence and the non-comparability sat in a
-detached note. Three changes answer that, and each moves a warning INTO the mark it is
-about rather than next to it.
+THE AUTHOR'S RULINGS OF 2026-11-08 MOVED THE ARGUMENT INTO THE LEGEND
+---------------------------------------------------------------------
+Four earlier rounds of review put the warnings on the page: a PRELIMINARY stamp, a status
+sentence, ``NOT COMPARABLE`` inside panel b's endpoint row, ``NOT SCORABLE`` on panel c's
+ON row, a ``SCAFFOLD NOT VERIFIED`` footer and two CHECK notes. The author then ruled that
+an SI figure carries no title, no sentence and no status flag, and that every such string
+moves verbatim into the caption. This build follows that ruling.
 
-* ``PRELIMINARY`` is its own line, and the status sentence under it says FAILED, NO FINAL
-  REPORT and HARVESTED before any panel is reached.
-* Panel b's endpoint pair carries ``NOT COMPARABLE`` in the row itself, with each number
-  labelled by its provenance in bold, so the provenance outweighs the comparison.
-* Panel c leads the ON row with ``NOT SCORABLE``, and the stored precision follows it as a
-  subordinate diagnostic rather than as the row's headline.
+WHAT SURVIVES ON THE PAGE, AND WHY IT IS ENOUGH
+------------------------------------------------
+Nothing that carried the warning was deleted; it was converted from a stamp into a record
+flag, which is what it always was. Panel b is the table of those flags, and each cell is
+read out of a frozen record: ``run status`` prints ``failed, timed out``, ``final report
+written`` prints ``no``, ``endpoint chosen by agent`` prints ``no``, and ``faithfulness
+scorable`` prints ``no``. A reader who takes only panel b still cannot read the two endpoint
+log-gaps as a comparison, because the four rows above them say the right-hand column never
+finished. The caption carries the removed strings verbatim, and ``legend.md`` beside this
+tree lists them one by one.
 
 WHAT THE ACCENT MEANS
 ---------------------
-One accent, ``WONG["vermillion"]``, and it names exactly one thing: the harness-ON arm and
-the claims resting on it. The completed OFF arm, the record flags, every status word and all
-chrome are quiet greys and black. Nothing else on this page may take vermillion.
-``check_palette`` holds the palette; no automatic check can hold the meaning.
+One accent, ``WONG["vermillion"]``, and it names exactly one thing: the harness-ON arm.
+The completed OFF arm, the record flags and all chrome are quiet greys and black. Nothing
+else on this page may take vermillion. ``check_palette`` holds the palette; no automatic
+check can hold the meaning.
 
 THE EPSILON, WHICH IS THE TRAP IN THIS ITEM
 -------------------------------------------
@@ -36,12 +38,12 @@ THE EPSILON, WHICH IS THE TRAP IN THIS ITEM
 archived 2026 report headlines THE SAME TWO DESIGNS at eps = 0 (1.906 against 0.746,
 "2.6x"). Two numbers for one molecule, with nothing in either file declaring which. The
 build re-derives the log-gap at all three project epsilons and asserts that only 0.1
-reproduces the stored field, so the check can fail; the figure prints eps with every
-log-gap and names the discrepancy in its footer.
+reproduces the stored field, so the check can fail; the figure prints eps beside the
+log-gap row and the caption names the discrepancy.
 
 EVERY NUMBER ON THE PAGE IS DERIVED HERE AND ASSERTED. The epsilon, the 6 h wall, the seed
-count, the wall-clock ratio, both precisions and both recalls are read or recomputed from
-the frozen records under ``data/``. Nothing is typed into a label.
+count, both precisions and both recalls are read or recomputed from the frozen records
+under ``data/``. Nothing is typed into a label.
 
 Rebuild:  /home/yang-joon.kim/.conda/envs/litemind_env/bin/python build.py
 Writes:   <manuscript>/supp_figures/Fig1_agent-architecture/FigS_harness_ablation/SI-X2.{png,pdf,svg}
@@ -62,7 +64,7 @@ from matplotlib.patches import Rectangle
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "manuscript-figs" / "harness"))
 from agstyle import (apply, ax_at, tint, width_in, save_all, panel_letter,
-                     WONG, GREY, STRUCT, BODY, SMALL, TINY, tidy, EMPH_CHAIN,
+                     WONG, GREY, STRUCT, BODY, SMALL, TINY, tidy,
                      PANEL_LETTER_PT)
 
 ROOT = Path(__file__).resolve().parent
@@ -78,9 +80,6 @@ OUT = _MS_ROOT / "supp_figures/Fig1_agent-architecture/FigS_harness_ablation/SI-
 #: The one accent. It means "harness ON, and the claims resting on it", nowhere else.
 ON = WONG["vermillion"]
 OFF = STRUCT["text"]
-#: Black and one weight heavier: every STATUS word on the page. A status that took the
-#: accent would give the reader two orange reading targets, and only one of them is a mark.
-EMPH = dict(fontweight="bold", fontfamily=EMPH_CHAIN, color=STRUCT["text"])
 
 #: The project epsilons. A log-gap is not comparable across them, so the build has to say
 #: which one it is holding rather than inherit it from a column name.
@@ -93,26 +92,28 @@ EPS = 0.1
 WALL_H = 6
 
 #: THE PAGE'S ONE ARM ORDER: the completed arm first, everywhere a pair is printed.
-#:
-#: Round 2 of the review caught the footer printing the eps = 0 pair as "1.906 and 0.746",
-#: unlabelled, while panel b's columns ran OFF then ON. A reader carrying the table's order
-#: into the footer assigned both numbers to the wrong arm. The order is now a constant that
-#: panel b's columns AND the footer pair are both generated from, so the two cannot diverge
-#: again, and every printed pair carries its arm label as well.
 ARM_ORDER = ("baseline", "harness")
 ARM_SHORT = {"baseline": "OFF", "harness": "ON"}
 
-#: Words a reader must read off the figure, outside the panel titles. Text stripped from a
-#: panel reappears somewhere unmeasured, so it is measured here. Cut a word that earns less
-#: before raising this. Round 1 of the review counted the page at roughly four hundred
-#: visible tokens and called the head and footer a quarter of the height; this budget came
-#: down from 260 with that, and raising it again would undo the cut.
-#:
-#: Round 3 added the panel-c key -- eight words for the one thing the squares could not say
-#: about themselves -- and paid for it by shortening panel a's x label, both head lines and
-#: panel c's OFF status. The budget comes down with the page rather than banking the slack,
-#: because slack is where the next paragraph lands.
-WORD_BUDGET = 224
+#: The author's ceiling for one SI figure, 2026-11-08, counted the way the house checker
+#: counts: every whitespace token that holds a letter or a digit, tick labels and panel
+#: letters included. The old budget was 224 words under a looser rule that charged neither
+#: tick labels nor short tokens. Cut a word that earns less before raising this.
+WORD_BUDGET = 102
+
+#: The two type sizes the author allows, and the only strings that may take the larger one:
+#: a panel letter, or a column header.
+TYPE_SIZES = (SMALL, BODY)
+BODY_ALLOWED = {"a", "b", "c", "harness OFF", "harness ON"}
+
+#: The three pieces of type on this page that may be set in ``GREY["text"]``, named one by
+#: one. The wall label is quieter than the bracket it names. The two endpoint log-gaps are
+#: quieter than the record flags above them, which is the hierarchy two rounds of
+#: independent review asked for and the only channel left to build it in: the author's
+#: ruling fixes the type at two sizes, and the author's own Figure 1 sets no bold cut
+#: anywhere, so neither size nor weight is available. Tone is. A whitelist rather than a
+#: count, because a count tells you how many greys there are and not which ones.
+SECONDARY_INK = {f"{WALL_H} h wall", "0.564", "1.701"}
 
 
 # ---------------------------------------------------------------------------
@@ -151,13 +152,13 @@ def check_scorability(rec):
 
 
 def check_scorer_caveat(rec):
-    """6-7. Panel c's lead word is the scorer's OWN conclusion, not this figure's reading.
+    """6-7. The caption's "not scorable" is the scorer's OWN conclusion, not this figure's.
 
     The scorer wrote a caveat on the harness arm and none on the baseline. It names the
     missing final text, and it says in its own words that the stored precision is not
-    comparable to a completed run. Asserting it here means ``NOT SCORABLE -- no final
-    report`` on the ON row is quoting the record; if a rescored archive ever drops the
-    caveat, the build stops instead of printing a verdict the record no longer makes.
+    comparable to a completed run. Asserting it here means the caption quotes the record;
+    if a rescored archive ever drops the caveat, the build stops instead of leaving a
+    verdict in the legend that the record no longer makes.
     """
     caveat = rec["harness"]["faith"]["caveat"]
     assert rec["baseline"]["faith"]["caveat"] is None, "the completed arm carries a caveat"
@@ -186,11 +187,12 @@ def check_failure_flags(rec):
 def check_task_pair(rec):
     """11. "n = 1 TASK PAIR" is a claim about the two arms addressing ONE task. Check it.
 
-    The head line named the target and the timepoint as typed strings, which left the
-    page's first claim resting on a sentence nobody could fail. Both design files store the
-    target and the timepoint; this reads them, requires the two arms to agree, and hands
-    the header the strings it prints. If an archive ever pairs two different targets, the
-    figure is not a pair and the build stops rather than calling it one.
+    The claim now lives in the caption rather than on the page, which is a weaker place to
+    keep it honest, so the check matters more rather than less: it reads the target and the
+    timepoint out of both design files, requires the two arms to agree, and hands the build
+    log the strings the caption has to quote. If an archive ever pairs two different
+    targets, the figure is not a pair and the build stops rather than letting the caption
+    call it one.
     """
     pair = {a: (r["design"]["target_celltype"], r["design"]["timepoint"])
             for a, r in rec.items()}
@@ -268,9 +270,9 @@ def check_report_quotes(report, derived):
 
     The pair comes back KEYED BY ARM rather than as a positional tuple. It left here as
     ``(on, off)`` and was printed into a footer that read OFF-then-ON, which is how two
-    numbers ended up against the wrong arms with every individual assert passing. A tuple
-    whose order has to be remembered at the call site is the bug; a dict cannot be unpacked
-    the wrong way round.
+    numbers ended up against the wrong arms with every individual assert passing. The
+    footer has since moved into the caption, and the pair is still keyed, because the
+    caption prints it and a caption can get it backwards just as easily as a footer could.
     """
     wall_h = int(re.search(r"(\d+)\s*h wall", report).group(1))
     seeds = int(re.search(r"ran \*\*(\d+) uncapped seeds\*\*", report).group(1))
@@ -300,8 +302,8 @@ def check_faithfulness_arithmetic(rec):
         f = r["faith"]
         n_act, n_int = f["n_actual"], f["n_intended_strict"]
         n_match = len(f["match_strict"])
-        # The squares are one per DISTINCT TOOL, not one per invocation, and the panel says
-        # "tools used" because of this line. The scorer stores a set; if it ever stores a
+        # The squares are one per DISTINCT TOOL, not one per invocation, and the key says
+        # "tool used" because of this line. The scorer stores a set; if it ever stores a
         # call log instead, the word on the panel becomes wrong and the build stops.
         assert len(set(f["actual"])) == len(f["actual"]), (arm, "actual is not a tool set")
         assert n_match + f["n_silent"] == n_act, (arm, "coverage does not sum")
@@ -360,33 +362,56 @@ def check_palette(fig):
     assert not stray, f"colours outside the declared maps: {sorted(stray)}"
 
 
+def all_type(fig):
+    """Every piece of type on the page, as (text, size, kind) triples.
+
+    ``kind`` is ``label`` for a free string, ``axis`` for an axis label and ``tick`` for a
+    tick label. The author's ruling lets an axis label stay on an SI figure while a free
+    sentence may not, so the two have to be separable before they are counted.
+    """
+    out = []
+    for t in fig.texts:
+        out.append((t.get_text(), t.get_fontsize(), "label"))
+    for ax in fig.axes:
+        for t in ax.texts:
+            out.append((t.get_text(), t.get_fontsize(), "label"))
+        for t in (ax.xaxis.label, ax.yaxis.label):
+            out.append((t.get_text(), t.get_fontsize(), "axis"))
+        for l in ax.get_xticklabels() + ax.get_yticklabels():
+            out.append((l.get_text(), l.get_fontsize(), "tick"))
+    return [(s.strip(), size, kind) for s, size, kind in out if s.strip()]
+
+
 def check_type_floor(fig):
     """28. Nothing a reader must read falls below SMALL; nothing at all below TINY."""
-    sizes = [t.get_fontsize() for t in fig.texts]
-    for ax in fig.axes:
-        sizes += [t.get_fontsize() for t in ax.texts]
-        sizes += [l.get_fontsize() for l in ax.get_xticklabels() + ax.get_yticklabels()]
+    sizes = [size for _, size, _ in all_type(fig)]
     assert min(sizes) >= TINY, f"type below {TINY} pt: {min(sizes)}"
     assert sum(1 for s in sizes if s < SMALL) == 0, "only a unit or scale bar may sit at TINY"
 
 
-#: The only three pieces of type on this page that may be set in ``GREY["text"]``, named
-#: one by one. Each is deliberately quieter than the mark or the words beside it: the wall
-#: label is quieter than the bracket it names, and the two endpoint numbers are quieter
-#: than the provenance line under them, which is the hierarchy the review asked for. A
-#: whitelist rather than a count, because a count tells you how many greys there are and
-#: not which ones, and the next grey is the one that matters.
-SECONDARY_INK = {"6 h wall in here", "0.564", "1.701"}
+def check_type_scale(fig):
+    """29-30. The author's ruling of 2026-11-08, as two assertions rather than a habit.
+
+    Two sizes on the page and no others: 8 pt for a panel letter or a column header, 6 pt
+    for everything else. The second half is the one that rots, because the easy way to make
+    a word matter is to set it a point larger, and a page that has lost the rule does not
+    look wrong until it is beside the figure it has to match. The whitelist names every
+    string allowed at 8 pt, so a new one has to be added here on purpose.
+    """
+    typed = all_type(fig)
+    stray = sorted({size for _, size, _ in typed if size not in TYPE_SIZES})
+    assert not stray, f"type sizes outside {TYPE_SIZES}: {stray}"
+    big = {s for s, size, _ in typed if size == BODY}
+    assert big == BODY_ALLOWED, f"{BODY} pt is set on {sorted(big)}"
 
 
 def check_ink(fig):
-    """29-30. No required text is set in a light grey, and the quiet type is the quiet type.
+    """31-32. No required text is set in a light grey, and the quiet type is the quiet type.
 
-    Round 1 of the review read the table labels, the caveats and the footer as pale 6 pt in
-    a light face. They are 6 pt because the house style has one scale and this page has
-    three panels; so the fix is tone, and this check holds it. ``STRUCT["faint"]`` and
-    ``GREY["rule"]`` are chrome values -- a hairline, a band edge -- and type may not take
-    them.
+    An independent review read this page's labels and caveats as pale 6 pt in a light face.
+    They are 6 pt because the house style has one scale; the fix was tone, and this check
+    holds it. ``STRUCT["faint"]`` and ``GREY["rule"]`` are chrome values -- a hairline, a
+    band edge -- and type may not take them.
     """
     banned = {STRUCT["faint"].lower(), GREY["rule"].lower(), GREY["mid"].lower()}
     import matplotlib.colors as mcolors
@@ -400,132 +425,120 @@ def check_ink(fig):
     assert secondary == SECONDARY_INK, f"quiet type is {sorted(secondary)}"
 
 
-def check_emphasis(fig):
-    """31. The status words are a real cut heavier than the body, not a bold that is a lie.
+def check_no_prose(fig):
+    """33. THE RULING THAT IS EASIEST TO UNDO, held as a check rather than as a memory.
 
-    Avenir ships here as Light and Roman and nothing above it, so ``fontweight="bold"`` on
-    ``EMPH_CHAIN`` resolves to Roman: one cut, which is all the licensed family can give.
-    That is enough to carry a status word at the same size and it is NOT enough to carry
-    PRELIMINARY, which is why that line is set at the panel-letter size instead. If Avenir
-    Roman is ever missing, every status word on this page silently becomes body text and
-    the figure stops saying FAILED louder than it says 1.701 -- so the build stops instead.
+    The author ruled that an SI figure carries no title, no sentence and no status flag,
+    and that each such string moves verbatim into the caption. Four earlier rounds of
+    review had put six of them on this page, each for a reason that is still good, so the
+    pressure to put one back is real and it will come with an argument.
+
+    A free label of five tokens or more is prose; so is any line carrying a status word.
+    An AXIS LABEL is exempt from the token limit and not from the flag list, because the
+    ruling keeps axis labels on the page and panel a's y label has to name the quantity as
+    the optimizer's own objective in order to be honest. Both tests run over the page as
+    drawn, not over the source, so a sentence assembled from an f-string is caught too.
     """
-    from matplotlib.font_manager import FontProperties, findfont
-    body = findfont(FontProperties(family=mpl_family(), weight="normal"))
-    emph = findfont(FontProperties(family=EMPH_CHAIN, weight="bold"))
-    assert emph != body, f"emphasis resolves to the body face {emph}"
-    return Path(body).name, Path(emph).name
+    flags = ("PRELIMINARY", "NOT COMPARABLE", "NOT SCORABLE", "SCAFFOLD NOT VERIFIED",
+             "FAILED", "CHECK:", "UNVERIFIED", "TO VERIFY", "AUTHOR CHECK", "synthetic",
+             "placeholder")
+    for s, _, kind in all_type(fig):
+        hit = [f for f in flags if f in s]
+        assert not hit, f"status flag {hit} on the figure: {s[:40]!r}"
+        if kind != "label":
+            continue
+        n = sum(1 for tok in s.split() if any(c.isalnum() for c in tok))
+        assert n < 5, f"a line of {n} tokens is a sentence: {s[:50]!r}"
 
 
-def mpl_family():
-    import matplotlib as mpl
-    return mpl.rcParams["font.family"]
+def check_fit(fig):
+    """34. Measure the type instead of eyeing it.
 
-
-def check_fit(fig, titles):
-    """30-31. Measure the type instead of eyeing it.
-
-    Round 1 of this rebuild shipped panel a's title straight through panel b's letter, and
-    put two notes on top of panel a's x axis label. Neither is visible in the source and
-    both are obvious in the render, which is the class of defect a measurement catches for
-    free. Every piece of type on the page is measured after the draw: a title must end
-    inside the box it belongs to, and no two pieces may occupy the same ink.
+    An earlier round of this build shipped panel a's title straight through panel b's
+    letter, and put two notes on top of panel a's x axis label. Neither is visible in the
+    source and both are obvious in the render, which is the class of defect a measurement
+    catches for free. Every piece of type on the page is measured after the draw: nothing
+    may run off the page, and no two pieces may occupy the same ink.
     """
     fig.canvas.draw()
     dpi = fig.get_dpi()
-    for t, right_in in titles:
-        bb = t.get_window_extent()
-        assert bb.x1 / dpi <= right_in + 0.01, \
-            f"title {t.get_text()[:30]!r} ends at {bb.x1/dpi:.2f} in, box ends {right_in:.2f}"
-
-    boxes = [(t.get_text(), t.get_window_extent(), id(t.axes)) for t in fig.texts]
+    boxes = [(t.get_text(), t.get_window_extent()) for t in fig.texts if t.get_text()]
     for ax in fig.axes:
         for t in list(ax.texts) + [ax.xaxis.label, ax.yaxis.label]:
             if t.get_text():
-                boxes.append((t.get_text(), t.get_window_extent(), id(ax)))
+                boxes.append((t.get_text(), t.get_window_extent()))
     # A label that runs off the page is silently cropped by the PNG and silently kept by
-    # the PDF, so neither render announces it. Panel c's declared-tool names did exactly
-    # that, and the title check above could not see them.
-    for s, bb, _ in boxes:
+    # the PDF, so neither render announces it.
+    for s, bb in boxes:
         assert bb.x1 / dpi <= W - PAD_R / 2 + 0.01, \
             f"{s[:34]!r} ends at {bb.x1/dpi:.2f} in, page ends {W - PAD_R/2:.2f}"
         assert bb.x0 / dpi >= -0.01, f"{s[:34]!r} starts at {bb.x0/dpi:.2f} in"
     pad = -1.0                             # a 1 px bite is kerning, not a collision
-    for i, (s1, b1, ax1) in enumerate(boxes):
-        for s2, b2, ax2 in boxes[i + 1:]:
+    for i, (s1, b1) in enumerate(boxes):
+        for s2, b2 in boxes[i + 1:]:
             if (b1.x0 < b2.x1 + pad and b2.x0 < b1.x1 + pad
                     and b1.y0 < b2.y1 + pad and b2.y0 < b1.y1 + pad):
                 raise AssertionError(f"type collides: {s1[:34]!r} / {s2[:34]!r}")
 
 
-def check_notes_fit_panel_a(notes, right_in):
-    """32. The two CHECK notes belong to panel a, so they stay inside panel a's width.
-
-    They ran the full width of the page in round 1, which put the seed caveat next to panel
-    b and let a reader attach it to the wrong panel. A note that has to be short is a note
-    that has to be rewritten, not one that may spill.
-    """
-    dpi = notes[0].figure.get_dpi()
-    for t in notes:
-        x1 = t.get_window_extent().x1 / dpi
-        assert x1 <= right_in + 0.01, \
-            f"note {t.get_text()[:30]!r} ends at {x1:.2f} in, panel a ends {right_in:.2f}"
-
-
 def check_words(fig):
-    """33. Someone has to count the caption, and someone has to count the panel. Text
-    stripped from a panel lands somewhere; this is where it gets measured.
+    """35. Someone has to count the page, and the count has to use the author's rule.
 
-    A word is a token carrying two or more letters, so a formula and a fraction are not
-    charged as prose. ``ln(T + eps)`` is one idea a reader already knows how to read, and
-    counting it as six words would buy its deletion at the price of the honesty it carries.
-
-    THE AXIS LABELS ARE CHARGED TOO. They were outside this count until the review asked
-    for the page's prose to be measured, and an uncounted channel is where prose goes to
-    hide: panel a's y label grew by three words in this round and the count did not move.
-    Tick labels are not charged, because on this page they are numbers.
+    The house checker charges every whitespace token that holds a letter or a digit, tick
+    labels and panel letters included, and the author's ceiling of 102 words is stated in
+    those units. This build used to count only tokens of two letters or more, which left
+    the axis ticks and every number uncharged and put the page at 222 against a budget of
+    224 while the checker read 291. An uncounted channel is where prose goes to hide, so
+    the two counts are now the same count.
     """
-    words = []
-    labels = [l for ax in fig.axes for l in (ax.xaxis.label, ax.yaxis.label)]
-    for t in list(fig.texts) + [t for ax in fig.axes for t in ax.texts] + labels:
-        words += [w for w in t.get_text().split()
-                  if sum(c.isalpha() for c in w) >= 2]
-    n = len(words)
+    n = sum(1 for s, _, _ in all_type(fig)
+            for tok in s.split() if any(c.isalnum() for c in tok))
     assert n <= WORD_BUDGET, f"{n} words on the figure, budget {WORD_BUDGET}"
     return n
 
 
 # ---------------------------------------------------------------------------
 # Layout.  Absolute inches from the top-left; the height is a sum, never a guess.
+#
+# The page lost its header block, its two CHECK notes and its four-line footer to the
+# caption, and with them 54 mm of height. Nothing was padded to take that space back: the
+# author's ruling is that an SI figure may be short.
 # ---------------------------------------------------------------------------
 
 W = width_in("full")                       # 170 mm, Nature Methods two-column
 PAD_L, PAD_R = 0.08, 0.08
-HEAD = 0.64                                # PRELIMINARY, the status line, two context lines
-GAP1 = 0.10
-TITLE_H = 0.26                             # a panel letter and its title
-PLOT_H = 1.42                              # panel a's plot box, panel b's table
-XLAB_H = 0.34                              # tick labels and the x axis label under a
-ROW1 = TITLE_H + PLOT_H + XLAB_H
-ROW1_FOOT = 0.30                           # the two CHECK notes under panel a
-C_TITLE_H = TITLE_H + 0.06                 # panel c's letter, its title, and the key line
-ROW2 = 0.58                                # two rows of tool squares
-ROW2_FOOT = 0.10
-FOOT = 0.62
-H = HEAD + GAP1 + ROW1 + ROW1_FOOT + C_TITLE_H + ROW2 + ROW2_FOOT + FOOT
+TOP = 0.055
+LETTER_BAND = 0.150                        # the panel letter's band, no title under it
+PLOT_H = 1.42                              # panel a's plot box, and panel b's table
+XLAB_H = 0.255                             # tick labels and the x axis label under a
+ROW1 = LETTER_BAND + PLOT_H + XLAB_H
+#: The gap between the two rows of panels. The house range is 2.5 to 3.9 mm, and it has to
+#: stay wider than the widest white inside any panel, which here is the 1.9 mm between
+#: panel c's two rows of squares. Measured on the render, not assumed: the checker reads
+#: the blank band above panel c's letter.
+ROW_GAP = 0.100
+ROW2 = LETTER_BAND + 0.560
+BOT = 0.055
+H = TOP + ROW1 + ROW_GAP + ROW2 + BOT
 
-A_X, A_W = 0.52, 2.46                      # panel a axes
-B_X, B_W = 3.42, W - PAD_R - 3.42          # panel b table
-ROW1_TOP = HEAD + GAP1                     # top of the panel-a letter band
-C_TOP = ROW1_TOP + ROW1 + ROW1_FOOT        # top of the panel-c letter band
+#: Panel a's plot box, and the column gap to panel b's letter. The house range for a column
+#: gap is 4.2 to 8.1 mm. Panel a gives up the width panel b needs, because panel b's own
+#: gutters have to stay narrower than the boundary between the two panels, and a table
+#: whose columns stand further apart than that boundary stops reading as one panel.
+A_X, A_W = 0.48, 3.16
+COL_GAP = 0.275
+BL_X = A_X + A_W + 0.025 + COL_GAP         # panel b's letter, clear of panel a's last tick
+B_X = BL_X + 0.150                         # panel b's table
+B_W = W - PAD_R - B_X
+
+ROW1_TOP = TOP                             # top of the panel-a and panel-b letter band
+PLOT_TOP = ROW1_TOP + LETTER_BAND
+C_TOP = ROW1_TOP + ROW1 + ROW_GAP          # top of the panel-c letter band
+C_CONTENT_TOP = C_TOP + LETTER_BAND
 
 
 def ftext(fig, x_in, y_in, s, size=SMALL, color=STRUCT["text"], **kw):
-    """Place text by absolute inches from the TOP-left, so the layout reads like the page.
-
-    The default ink is the body colour, not a muted grey: on this page every line of type
-    outside a panel is a caveat, and a caveat a reader skips is a caveat that is not there.
-    """
+    """Place text by absolute inches from the TOP-left, so the layout reads like the page."""
     kw.setdefault("va", "top")
     return fig.text(x_in / W, 1 - y_in / H, s, fontsize=size, color=color, **kw)
 
@@ -534,8 +547,8 @@ def ftext(fig, x_in, y_in, s, size=SMALL, color=STRUCT["text"], **kw):
 # Panels
 # ---------------------------------------------------------------------------
 
-def panel_a(fig, rec, trajectory, wall_h, seeds):
-    """Still improving at the last recorded round.
+def panel_a(fig, rec, trajectory, wall_h):
+    """One unfinished optimization, drawn round by round.
 
     THE OFF ARM IS NOT ON THIS AXIS, and that is the panel's largest decision. An early
     round drew the OFF endpoint as a horizontal reference, and the independent review read
@@ -543,22 +556,23 @@ def panel_a(fig, rec, trajectory, wall_h, seeds):
     benchmark says "ON beat OFF" in one glance, and the refutation needs four sentences.
     The two endpoints are not comparable anyway -- different clocks, unmatched computation,
     and one of them chosen by an agent while the other was harvested -- so the comparison
-    moves to panel b, where the row itself says why it is not a comparison. What is left
-    here is one unfinished optimization, which is what the record supports.
+    moves to panel b, where the rows above the numbers say the right-hand arm never
+    finished. What is left here is one unfinished optimization, which is what the record
+    supports.
 
     THE WALL IS NOT DRAWN AS A LINE EITHER. The 6 h limit is measured on the RUN's clock;
     this x axis is the ISM optimizer's own clock, and nothing in the record says where the
     second starts inside the first. The band is the interval the wall provably falls in:
     not before the last recorded round, which happened, and not after 6 h, because the
-    optimizer cannot have run longer than the run. ``check_wall_bound`` holds both ends.
+    optimizer cannot have run longer than the run. ``check_wall_bound`` holds both ends,
+    and the caption says that the origin of this clock is unrecorded.
 
-    THE BAND IS NOW THE LIGHTEST FILL IN THE STYLE, with a bracket and a horizontal label
-    above it. A full-height 10% grey carrying a rotated sentence was the largest tone in
-    the panel and the review was right that it read as an object rather than as an
-    uncertainty. The bracket carries the interval if the fill drops on an uncoated press,
-    which is the failure mode the fill was heavy to avoid.
+    THE ANNOTATIONS ARE DOWN TO THREE LABELS. "harness ON" names the series, "round 20"
+    names the harvested observation, and "6 h wall" names the bracket. Everything the old
+    annotations also said -- no final report, post-timeout harvest, one of six seeds, the
+    unknown clock origin -- is in the caption, verbatim.
     """
-    ax = ax_at(fig, A_X, ROW1_TOP + TITLE_H, A_W, PLOT_H, frame=True)
+    ax = ax_at(fig, A_X, PLOT_TOP, A_W, PLOT_H, frame=True)
     hours = [float(r["time_elapsed"]) / 3600 for r in trajectory]
     gap = [float(r["specificity"]) for r in trajectory]
     top = max(gap) * 1.46
@@ -568,24 +582,17 @@ def panel_a(fig, rec, trajectory, wall_h, seeds):
     ax.plot([hours[-1], wall_h], [y_br, y_br], color=GREY["mid"], lw=0.5, zorder=2)
     for x in (hours[-1], wall_h):
         ax.plot([x, x], [y_br - cap, y_br + cap], color=GREY["mid"], lw=0.5, zorder=2)
-    # Right-aligned on the wall end of the bracket, so the label stays inside the frame
-    # instead of overhanging the axis it belongs to.
-    ax.text(wall_h, y_br + cap * 1.6, f"{wall_h} h wall in here",
+    ax.text(wall_h, y_br + cap * 1.6, f"{wall_h} h wall",
             ha="right", va="bottom", fontsize=SMALL, color=GREY["text"])
 
     ax.plot(hours, gap, color=ON, lw=0.9, zorder=3)
     ax.scatter(hours, gap, s=7, color=ON, zorder=4, linewidths=0)
     ax.scatter([hours[-1]], [gap[-1]], s=42, facecolor=tint(ON, 0.75), edgecolor=ON,
                linewidths=0.9, zorder=5)
-    ax.text(0.10, top * 0.985, "harness ON, no final report",
-            fontsize=SMALL, color=ON, va="top")
-    # The connector's job is to say WHICH observation was harvested; the words say what the
-    # harvest was. "post-timeout" is the first thing read, because a reader who takes only
-    # the top line of this annotation must still come away with the right fact.
-    ax.annotate(f"post-timeout harvest\n"
-                f"round {trajectory[-1]['round']}, 1 of {seeds} seeds",
-                xy=(hours[-1], gap[-1]), xytext=(3.40, top * 0.70),
-                ha="right", va="bottom", fontsize=SMALL, color=ON, linespacing=1.35,
+    ax.text(0.10, top * 0.985, "harness ON", fontsize=SMALL, color=ON, va="top")
+    ax.annotate(f"round {trajectory[-1]['round']}",
+                xy=(hours[-1], gap[-1]), xytext=(hours[-1] - 0.45, gap[-1] - 0.33),
+                ha="right", va="center", fontsize=SMALL, color=ON,
                 arrowprops=dict(arrowstyle="-", color=ON, lw=0.6, shrinkA=3, shrinkB=5))
 
     ax.set_xlim(0, wall_h)
@@ -603,22 +610,40 @@ def panel_a(fig, rec, trajectory, wall_h, seeds):
 
 
 def panel_b(fig, rec):
-    """A recorded sequence is not a completed run.
+    """The record flags, one row each, read out of the frozen files.
 
-    THE WARNING NOW SITS ABOVE THE NUMBERS, WHICH IS THE ONE THING WEIGHT COULD NOT FIX.
-    Round 1 found the pair under a neutral row label with "not comparable" in a detached
-    note, so the warning moved into the row and was set heavier. Round 2 read the result in
-    normal order anyway and reached 0.564 and 1.701 before the line that disqualifies them.
-    It was right: a reader goes down the page before they weigh the ink, so the block is
-    inverted. NOT COMPARABLE is the first line and the largest type in the table, each
-    number's provenance is on that same line above its own column, and the two numbers come
-    last and quietest. Three levels of type, running the way the page is read.
+    THIS TABLE NOW CARRIES THE WHOLE WARNING, because the stamps that used to carry it are
+    in the caption. That is a smaller change than it looks: every stamp was a restatement
+    of a row that was already here. ``PRELIMINARY`` restated n = 1, which the caption
+    states; ``FAILED: 6 h timeout`` restated ``run status`` and ``run time``; ``NOT
+    COMPARABLE`` restated the four rows between ``run status`` and the log-gaps. The rows
+    are the record and the stamps were the reading, so the rows stay and the reading moves.
 
-    WHY THE NUMBERS STAY AT ALL. Round 1 asked for them to move off the plot into a record
-    summary and round 2 asked for the comparison to be weakened further. Deleting them is
-    the worse answer: a reader told that something is not evidence is owed a sight of what
-    the evidence would have been, and a reader who cannot see it will go to the archive,
-    where the same pair is headlined at a different epsilon with no warning at all.
+    THE ORDER IS LOAD-BEARING, and it is the one thing weight used to buy. A reader goes
+    down the page, so every row that disqualifies the comparison is placed above the two
+    numbers rather than below them: by the time the log-gaps are reached, the column they
+    belong to has already printed ``failed, timed out``, ``no``, ``no`` and ``harvested``.
+
+    ``endpoint source`` SITS DIRECTLY ABOVE THE LOG-GAPS, and it is the referee's finding
+    rather than a taste. Round 1 of the independent review called the aligned pair the
+    page's blocker: two numbers in equivalent cells under equally prominent headings invite
+    a comparison whatever else the table says. It asked for each number's provenance to be
+    named in the cells beside it. The row above them now does exactly that, in the cells, as
+    data: ``agent`` against ``harvested``. The other half of its fix -- setting the
+    completion flags heavier than the scores -- is not available, because the author's
+    ruling of 2026-11-08 allows 8 pt for a letter or a header and 6 pt for everything else.
+
+    ``sequence recorded`` READS yes/yes, not yes/harvested. The same review was right that
+    one row cannot answer "is there a sequence" in one column and "how was the endpoint
+    obtained" in the other. Both arms recorded a sequence, which is the archived
+    ``compare_2a2b.py`` bug in one line: it set ``completed_design = bool(seq)`` and so
+    called this timed-out run complete. The row under it says the run did not complete.
+
+    WHY THE NUMBERS STAY AT ALL. One round of review asked for them to move off the page
+    into a record summary. Deleting them is the worse answer: a reader told that something
+    is not evidence is owed a sight of what the evidence would have been, and a reader who
+    cannot see it will go to the archive, where the same pair is headlined at a different
+    epsilon with no warning at all.
     """
     h, b = rec["harness"]["design"], rec["baseline"]["design"]
     hf, bf = rec["harness"]["faith"], rec["baseline"]["faith"]
@@ -626,109 +651,123 @@ def panel_b(fig, rec):
     minutes = b["metadata"]["duration_ms"] / 6e4
     # Every cell is read out of a record. "final report written" is the scorer's own
     # intended_source, which is the field that decides whether the arm is scorable at all;
-    # "endpoint chosen by agent" is the harvest flag, absent on the arm that did not time out.
+    # "endpoint source" is the harvest flag, absent on the arm that did not time out;
+    # "run status" is the pair of them, and it is a cell value rather than a stamp.
     wrote = lambda f: yes_no("final_text" in f["intended_source"])
-    chose = lambda d: yes_no(not d["metadata"].get("harvested_from_csv_after_timeout", False))
-    rows = [
-        ("sequence recorded", "yes", "harvested"),
-        ("run completed", yes_no(bf["completed_run"]), yes_no(h["completed_full_run"])),
-        ("final report written", wrote(bf), wrote(hf)),
-        ("endpoint chosen by agent", chose(b), chose(h)),
-        ("faithfulness scorable", yes_no(bf["faithfulness_scorable"]),
-         yes_no(hf["faithfulness_scorable"])),
-        ("run time", f"{minutes:.1f} min", f"{WALL_H} h wall"),
-    ]
-    ax = ax_at(fig, B_X, ROW1_TOP + TITLE_H, B_W, PLOT_H)
-    ax.set_xlim(0, B_W)
-    ax.set_ylim(0, PLOT_H)
-    ax.set_aspect("equal")
-    # The column geometry is keyed by arm and walked in ARM_ORDER, so the footer's eps = 0
-    # pair and this table are generated from one order instead of two agreeing by habit.
-    xcol = {"baseline": 1.52, "harness": 2.42}
-    x_off, x_on = xcol["baseline"], xcol["harness"]
-    top = PLOT_H - 0.02
-    ax.text(x_off, top, "harness OFF", ha="center", va="top", fontsize=SMALL, color=OFF)
-    ax.text(x_on, top, "harness ON", ha="center", va="top", fontsize=SMALL, color=ON)
-    # THE STATUS STAMPS, directly under the column they judge, at the title size and one
-    # cut heavier than anything else in the table. The review's finding was that the
-    # completed-versus-failed distinction had to outweigh the score comparison, and weight
-    # alone could not do it: the licensed Avenir is Light and Roman and nothing above, so
-    # the second channel has to be size. BODY is the house's other size, not a local one.
-    ax.text(x_off, top - 0.14, "completed", ha="center", va="top", fontsize=BODY, **EMPH)
-    ax.text(x_on, top - 0.14, f"FAILED: {WALL_H} h timeout", ha="center", va="top",
-            fontsize=BODY, **EMPH)
-    rule_w = x_on + 0.42                   # the rule stops just past the ON column, so the
-    ax.plot([0, rule_w], [top - 0.30] * 2, color=GREY["rule"], lw=0.5)   # table has an edge
+    source = lambda d: ("harvested"
+                        if d["metadata"].get("harvested_from_csv_after_timeout", False)
+                        else "agent")
 
-    pitch = 0.145
-    y0 = top - 0.40
-    for i, (label, off, on) in enumerate(rows):
+    def status(design, faith):
+        """The cell that replaced the stamp, read from two records that never saw each other.
+
+        The design file stores ``success`` and the scorer stores ``completed_run``. Both
+        have to say the run finished before the cell says so, and the reason the ON cell
+        gives -- timed out -- is the design file's own harvest flag rather than a word.
+        """
+        if design["success"] and faith["completed_run"]:
+            return "completed"
+        timed_out = design["metadata"].get("harvested_from_csv_after_timeout", False)
+        return "failed, timed out" if timed_out else "failed"
+
+    # The fourth field is the row's tone. Only the log-gaps are quiet: see SECONDARY_INK.
+    rows = [
+        ("sequence recorded", yes_no(b["designed_sequence"]), yes_no(h["designed_sequence"]),
+         OFF),
+        ("run status", status(b, bf), status(h, hf), OFF),
+        ("run time", f"{minutes:.1f} min", f"{WALL_H} h wall", OFF),
+        ("final report written", wrote(bf), wrote(hf), OFF),
+        ("faithfulness scorable", yes_no(bf["faithfulness_scorable"]),
+         yes_no(hf["faithfulness_scorable"]), OFF),
+        ("endpoint source", source(b), source(h), OFF),
+        (f"log-gap (ε = {EPS})",
+         f"{rec['baseline']['design']['scores']['specificity']:.3f}",
+         f"{rec['harness']['design']['scores']['specificity']:.3f}", GREY["text"]),
+    ]
+    # The table gets the whole of row 1, tick labels and axis label included, because panel
+    # a spends that band on its x axis and panel b has no axis to spend it on. Round 2 of
+    # the review read the blank left under a shorter table as detaching panel c from the
+    # upper row, and it was right: a table that stops early leaves a band of paper that
+    # belongs to nothing.
+    box_h = PLOT_H + XLAB_H
+    ax = ax_at(fig, B_X, PLOT_TOP, B_W, box_h)
+    ax.set_xlim(0, B_W)
+    ax.set_ylim(0, box_h)
+    ax.set_aspect("equal")
+    # The column geometry is keyed by arm and walked in ARM_ORDER, so a future pair printed
+    # anywhere else on the page is generated from one order instead of two agreeing by
+    # habit. The two centres sit close together on purpose: a table whose columns stand
+    # further apart than the boundary between the panels stops reading as one panel.
+    xcol = {"baseline": 1.19, "harness": 1.93}
+    top = box_h - 0.02
+    for arm, label in (("baseline", "harness OFF"), ("harness", "harness ON")):
+        ax.text(xcol[arm], top, label, ha="center", va="top", fontsize=BODY,
+                color=OFF if arm == "baseline" else ON)
+    ax.plot([0, xcol["harness"] + 0.32], [top - 0.19] * 2, color=GREY["rule"], lw=0.4)
+
+    # The pitch fills the box the panel was given. At 0.135 in the table stopped a third of
+    # the way up from the bottom of its row and left a blank band under it, which round 1 of
+    # the review read as the page's largest piece of dead space. The leading is still well
+    # under the gap between the two rows of panels, which is what keeps the table one object.
+    pitch = 0.195
+    y0 = top - 0.32
+    for i, (label, off, on, tone) in enumerate(rows):
         y = y0 - i * pitch
         ax.text(0, y, label, ha="left", va="center", fontsize=SMALL, color=STRUCT["text"])
-        ax.text(x_off, y, off, ha="center", va="center", fontsize=SMALL, color=OFF)
-        ax.text(x_on, y, on, ha="center", va="center", fontsize=SMALL, color=OFF)
-        # No row rules. Six hairlines separated rows that 0.145 in of leading already
-        # separates, in a table whose data is short cells.
-
-    # THE WARNING FIRST, THEN THE NUMBERS. NOT COMPARABLE is at the table's title size and
-    # each number's provenance sits above its own column in the status cut; the two numbers
-    # follow, quietest on the page. SECONDARY_INK names both numbers.
-    prov = {"baseline": "completed run", "harness": "post-timeout harvest"}
-    y = y0 - len(rows) * pitch - 0.05
-    ax.text(0, y, "NOT COMPARABLE", ha="left", va="center", fontsize=BODY, **EMPH)
-    for arm in ARM_ORDER:
-        ax.text(xcol[arm], y, prov[arm], ha="center", va="center", fontsize=SMALL, **EMPH)
-    y -= 0.16
-    ax.text(0, y, f"endpoint log-gap, ε = {EPS}", ha="left", va="center",
-            fontsize=SMALL, color=STRUCT["text"])
-    for arm in ARM_ORDER:
-        ax.text(xcol[arm], y, f"{rec[arm]['design']['scores']['specificity']:.3f}",
-                ha="center", va="center", fontsize=SMALL, color=GREY["text"])
+        ax.text(xcol["baseline"], y, off, ha="center", va="center", fontsize=SMALL, color=tone)
+        ax.text(xcol["harness"], y, on, ha="center", va="center", fontsize=SMALL, color=tone)
+        # No row rules. Six hairlines separated rows that the leading already separates,
+        # in a table whose data is short cells.
 
 
 def panel_c(fig, rec, arith):
-    """Not scorable: precision 1.000 counts only the 1 tool declared, not the 16 used.
+    """One square per distinct tool the arm used, filled where the tool was also declared.
 
-    THE TITLE NO LONGER PUTS PRECISION OVER THE WRONG DENOMINATOR. It read "precision 1.000
-    is 1 declared tool of 16 used", which a reader attaches to the fraction 1/16 -- and the
-    row beside the squares says, correctly, that 1/16 is the RECALL and that the stored
-    precision is 1/1. The panel was contradicting itself. The title now names the
-    denominator precision actually has, and says what the 16 is not.
+    THE PANEL'S FINDING IS A PAIR OF DENOMINATORS. Both arms store precision 1.000, over 3
+    declared tools and over 1. The squares draw what the stored number leaves out: 9 tools
+    used against 16. Recall is the match count over the tools used, which the squares
+    carry; precision is the match count over the tools declared, which they cannot, so both
+    are printed AS FRACTIONS and not only as values. Round 1 of the independent review read
+    two rows both ending "precision 1.000" and said the page was emphasizing an equality
+    while leaving the denominators to be inferred from the squares. It was right, and the
+    fraction is the one place the denominator can be read directly.
 
-    THE ON ROW LEADS WITH ITS STATUS. Round 1 found the panel headlining "Precision 1.000",
-    repeating it beside both rows, and putting "not scorable" underneath in a lighter line,
-    which is the stored statistic winning over the reason it cannot be used. NOT SCORABLE is
-    now the first thing on the row and the stored precision follows it.
+    THE WORD "stored" IS THE PANEL'S OTHER ANSWER TO THAT REVIEW. It asked how panel b can
+    print ``faithfulness scorable: no`` for the ON arm while this panel prints the arm a
+    precision to three decimals. Both are true, and the resolution is ownership: 1.000 is
+    what the archive stores, not what this figure measures. The scorer's own caveat says so,
+    and ``check_scorer_caveat`` asserts it.
 
-    BOTH RATIOS ARE PRINTED. The squares encode COVERAGE, match over tools used, and the
-    statistic the archive stores is PRECISION, match over tools declared. Two independent
-    reviews read a single printed ratio as one number produced by the row, and they were
-    right: nothing tells a reader that 1.000 and 3 of 9 are two different fractions of the
-    same row unless both are written down. The tool NAMES have gone to the caption; they
-    were four more small words for a fact the fractions already carry.
+    THE STATUS WORDS HAVE GONE TO THE CAPTION. The ON row used to lead with ``NOT
+    SCORABLE: no final report``, which is the scorer's verdict. It is not lost to the reader
+    either: panel b prints ``faithfulness scorable`` as a row, with ``no`` under the ON
+    column, which is where the verdict comes from.
 
-    THE KEY IS BACK, AS ONE LINE. Two rounds of review asked what a filled square means,
-    and the earlier answer -- that "recall 3 of 9" beside three filled squares in a row of
-    nine teaches the convention -- is an inference the reader has to make unaided. Filled
-    could as easily mean the call succeeded. Eight words say it instead, bought by cutting
-    the OFF row's status line down to the one word that carries the asymmetry.
+    THE KEY IS A PAIR OF SQUARES ON A LINE OF ITS OWN. Two rounds of review asked what a
+    filled square means, and the sentence that answered them -- "one square per tool used;
+    filled = also declared" -- is prose inside a panel. Two drawn squares and three words
+    say it instead. Round 1 of this rebuild then found the key sitting at the end of the
+    metric rows, where it read as a third data row, so it moved under the squares it
+    defines and left the rows carrying only numbers.
     """
-    ax = ax_at(fig, 0.52, C_TOP + C_TITLE_H, W - PAD_R - 0.52, ROW2)
-    ax.set_xlim(0, W - PAD_R - 0.52)
-    ax.set_ylim(0, ROW2)
+    ax = ax_at(fig, 0.22, C_CONTENT_TOP, W - PAD_R - 0.22, ROW2 - LETTER_BAND)
+    ax.set_xlim(0, W - PAD_R - 0.22)
+    ax.set_ylim(0, ROW2 - LETTER_BAND)
     ax.set_aspect("equal")
-    pitch, side = 0.145, 0.105
-    x0 = 0.62
-    # The ON row's status is set at the title size, the OFF row's at the body size. The
-    # asymmetry is the finding: one row carries a statistic that can be read and one
-    # carries a statistic that cannot, and a reader who takes one line off this panel
-    # has to take that one.
-    status = {"baseline": ("scorable", SMALL),
-              "harness": ("NOT SCORABLE: no final report", BODY)}
+    # THE NUMBERS SIT BETWEEN THE LABEL AND THE SQUARES, which round 2 of the review asked
+    # for and which costs nothing. With the numbers in a column to the RIGHT of the arrays,
+    # the OFF row's nine squares stopped 36 mm short of their own recall value and the row
+    # fell into two halves. Reading label, numbers, marks puts every row's statistics beside
+    # its own label, and the ragged edge moves to the right of the page where it is only
+    # the difference between 9 tools and 16.
+    pitch, side = 0.185, 0.125
+    x_rec, x_prec, x0 = 0.59, 1.43, 2.58
+    row_pitch = 0.200
+    y_top = (ROW2 - LETTER_BAND) - 0.085
     for i, (arm, label, color) in enumerate([("baseline", "harness OFF", OFF),
                                              ("harness", "harness ON", ON)]):
         a = arith[arm]
-        y = ROW2 - 0.14 - i * 0.26
+        y = y_top - i * row_pitch
         ax.text(0, y, label, ha="left", va="center", fontsize=SMALL, color=color)
         for k in range(a["n_actual"]):
             filled = k < a["n_match"]
@@ -736,16 +775,35 @@ def panel_c(fig, rec, arith):
                                    facecolor=color if filled else "white",
                                    edgecolor=color if filled else GREY["mid"],
                                    lw=0.6, zorder=3))
-        xr = x0 + 16 * pitch + 0.18
-        text, size = status[arm]
-        ax.text(xr, y + 0.06, text, ha="left", va="center", fontsize=size, **EMPH)
         # FOUR decimals on the recall, because that is what the scorer stored and what the
         # assert checks against. At three, 1/16 prints 0.062 against a stored 0.0625 and
         # the figure disagrees with its own source file.
-        ax.text(xr, y - 0.065,
-                f"recall {a['n_match']} of {a['n_actual']} = {a['recall']:.4f};   stored "
-                f"precision {a['n_match']} of {a['n_intended']} = {a['precision']:.3f}",
+        ax.text(x_rec, y, f"recall {a['n_match']}/{a['n_actual']} = {a['recall']:.4f}",
                 ha="left", va="center", fontsize=SMALL, color=color)
+        ax.text(x_prec, y, f"stored precision {a['n_match']}/{a['n_intended']} "
+                           f"= {a['precision']:.3f}",
+                ha="left", va="center", fontsize=SMALL, color=color)
+
+    # The key sits under the squares it defines, aligned with them.
+    #
+    # "declared" CARRIES BOTH ARM COLOURS. The last round of review found the key drawing a
+    # declared tool as one dark square while the ON row draws its declared tool in orange,
+    # which asks the reader to decide whether the key covers that row at all. Two filled
+    # squares under one label say that fill is the encoding and that the colour is the arm.
+    y_key = y_top - 2 * row_pitch
+    gap, pad = 0.040, 0.055
+    x = x0
+    for colours, word in (((OFF, ON), "declared"), ((None,), "not declared")):
+        for c in colours:
+            ax.add_patch(Rectangle((x, y_key - side / 2), side, side,
+                                   facecolor=c or "white",
+                                   edgecolor=c or GREY["mid"], lw=0.6, zorder=3))
+            x += side + gap
+        x += pad - gap
+        t = ax.text(x, y_key, word, ha="left", va="center", fontsize=SMALL,
+                    color=STRUCT["text"])
+        x = ax.transData.inverted().transform(
+            (t.get_window_extent(ax.figure.canvas.get_renderer()).x1, 0))[0] + 0.125
     return ax
 
 
@@ -773,108 +831,35 @@ def build():
 
     fig = plt.figure(figsize=(W, H))
 
-    # THE STATUS BLOCK. PRELIMINARY has the page's first line to itself: the review found
-    # it sharing a sentence, which made it a qualifier instead of a label. It is black and
-    # loud by weight, not by colour -- the accent belongs to the ON arm and spending it
-    # here gave the page several competing orange reading targets.
-    ftext(fig, PAD_L, 0.04, "PRELIMINARY", size=PANEL_LETTER_PT, **EMPH)
-    ftext(fig, PAD_L, 0.20,
-          f"HARNESS ARM FAILED: {wall_h} h timeout, no final report, endpoint harvested "
-          f"post hoc", size=PANEL_LETTER_PT, **EMPH)
-    ftext(fig, PAD_L, 0.375,
-          f"n = 1 task pair, one attempt per arm. {celltype.capitalize()} enhancer, "
-          f"{timepoint}; full_exec3, June 2026. Decima predictions, no reporter assay.")
-    # LIKE AGAINST LIKE. An early round set the ON arm's optimizer time against the OFF
-    # arm's whole run, which is the unit error this figure warns about. The comparison is
-    # run against run; the optimizer figure follows it, named as such.
-    ftext(fig, PAD_L, 0.49,
-          f"Computation not matched: ON ran to its {wall_h} h wall against OFF's "
-          f"{base_min:.1f} min run, about {ratio:.0f}×.")
+    # NO HEADER BLOCK, NO PANEL TITLES, NO FOOTER. The page carries letters, axis labels,
+    # tick labels, direct series labels, a key and the record's own numbers. Every sentence
+    # that used to sit here is in the caption, verbatim; ``legend.md`` lists them.
+    panel_letter(fig, "a", PAD_L / W, 1 - (ROW1_TOP + 0.01) / H)
+    panel_letter(fig, "b", BL_X / W, 1 - (ROW1_TOP + 0.01) / H)
+    panel_letter(fig, "c", PAD_L / W, 1 - (C_TOP + 0.01) / H)
 
-    titles = []
-    panel_letter(fig, "a", PAD_L / W, 1 - (ROW1_TOP + 0.02) / H)
-    titles.append((ftext(fig, PAD_L + 0.14, ROW1_TOP,
-                         "Still improving at the last recorded round",
-                         size=BODY), B_X - 0.50))
-    panel_letter(fig, "b", (B_X - 0.44) / W, 1 - (ROW1_TOP + 0.02) / H)
-    titles.append((ftext(fig, B_X - 0.30, ROW1_TOP, "A recorded sequence is not a completed run",
-                         size=BODY), W - PAD_R))
-
-    panel_a(fig, rec, trajectory, wall_h, seeds)
+    panel_a(fig, rec, trajectory, wall_h)
     panel_b(fig, rec)
-
-    # The two notes belong to panel a and stay inside panel a's width, so neither can be
-    # read as a caveat on panel b. check_notes_fit_panel_a holds that.
-    y = ROW1_TOP + ROW1 + 0.03
-    notes = [ftext(fig, A_X, y, "CHECK: optimizer's clock; run-start offset unknown."),
-             ftext(fig, A_X, y + 0.125,
-                   f"CHECK: harvested seed only; {seeds - 1} others not frozen.")]
-
-    # The title's three numbers come out of the same arithmetic the squares are drawn from.
-    # They were words -- "precision 1.000", "one", "sixteen" -- which is the one place on
-    # this page a number was typed rather than derived, and a typed number in a title is
-    # the number that survives a data change.
-    hv = arith["harness"]
-    panel_letter(fig, "c", PAD_L / W, 1 - (C_TOP + 0.02) / H)
-    # THE TITLE NO LONGER REPEATS THE ROW'S STATUS WORD. It opened "Not scorable:" while the
-    # ON row leads with NOT SCORABLE at the same size nine lines below, which spent the
-    # title on something the panel already says loudly. The two halves of the finding now
-    # split: the row carries the status and its reason, the title carries the arithmetic
-    # that makes the stored statistic worthless, and it names the arm so a reader who takes
-    # only the titles knows which one.
-    titles.append((ftext(fig, PAD_L + 0.14, C_TOP,
-                         f"The harness arm's precision {hv['precision']:.3f} counts "
-                         f"{hv['n_intended']} declared tool, not the {hv['n_actual']} it used",
-                         size=BODY), W - PAD_R))
-    # The key is one line and it says what FILL means, which the fractions beside the rows
-    # do not. Without it, a filled square reads just as naturally as "the call succeeded".
-    titles.append((ftext(fig, PAD_L + 0.14, C_TOP + 0.145,
-                         "One square per tool used; filled = also declared."),
-                   W - PAD_R))
     panel_c(fig, rec, arith)
-
-    # NO FOOTER RULE. It separated the provenance block from a panel that 0.1 in of
-    # whitespace already separates, and it was the longest line of ink on the page.
-    #
-    # THE SCAFFOLD WARNING LEADS THE BLOCK AND IT IS THE ONLY LINE HERE AT THE TITLE SIZE.
-    # Round 2 read it as a stamp embedded in a mass of small type, which it was: at SMALL
-    # the one cut the licensed Avenir can give is not enough to lift a line out of four
-    # other lines the same size. Size is the second channel, and the same one panel b's
-    # status stamps use.
-    #
-    # THE eps = 0 PAIR CARRIES ITS ARM LABELS, generated by walking ARM_ORDER. Printed bare
-    # it read "1.906 and 0.746" against a table that runs OFF then ON, which handed a
-    # careful reader both numbers backwards.
-    y_foot = H - FOOT + 0.08
-    eps0 = ", ".join(f"{ARM_SHORT[a]} {quoted[a]:.3f}" for a in ARM_ORDER)
-    ftext(fig, PAD_L, y_foot, "SCAFFOLD NOT VERIFIED", size=BODY, **EMPH)
-    ftext(fig, PAD_L, y_foot + 0.145,
-          "The source report assumes the legacy EBFP-default cargo; do not compare "
-          "absolute activity with SI panels on the real reporter.")
-    ftext(fig, PAD_L, y_foot + 0.265,
-          f"log-gap = ln(T + ε) − ln(B + ε) at ε = {EPS}, re-derived from the stored means. "
-          f"Not comparable across ε, or with another SI panel.")
-    ftext(fig, PAD_L, y_foot + 0.385,
-          f"The 2026 report quotes these same designs at ε = 0: {eps0}. "
-          f"Model {rec['baseline']['faith']['model']} as recorded, unverified.")
 
     check_palette(fig)
     check_type_floor(fig)
+    check_type_scale(fig)
     check_ink(fig)
-    faces = check_emphasis(fig)
+    check_no_prose(fig)
     n_words = check_words(fig)
-    check_fit(fig, titles)
-    check_notes_fit_panel_a(notes, A_X + A_W)
+    check_fit(fig)
 
     out = save_all(fig, OUT)
     plt.close(fig)
+    eps0 = ", ".join(f"{ARM_SHORT[a]} {quoted[a]:.3f}" for a in ARM_ORDER)
     print(f"  font      {font['font']} (Avenir Light installed: {font['avenir']})")
-    print(f"  faces     body {faces[0]}, status {faces[1]}")
     print(f"  size      {W*25.4:.0f} x {H*25.4:.1f} mm")
     print(f"  words     {n_words} / {WORD_BUDGET}")
+    print(f"  task      {celltype} enhancer, {timepoint}; one pair, {seeds} seeds recorded")
     print(f"  epsilon   {EPS} reproduces stored specificity; 0 and 0.01 do not")
     print(f"  log-gap   ON {derived['harness'][EPS]:.3f}  OFF {derived['baseline'][EPS]:.3f}"
-          f"   (at eps=0: {derived['harness'][0.0]:.3f} / {derived['baseline'][0.0]:.3f})")
+          f"   (report at eps=0: {eps0})")
     print(f"  wall      ON ran to the {wall_h} h wall, {ratio:.2f}x the OFF arm's "
           f"{base_min:.1f} min run; {ism_h:.2f} h of it is recorded ISM")
     print(f"  tools     OFF {arith['baseline']['n_match']}/{arith['baseline']['n_actual']}"
