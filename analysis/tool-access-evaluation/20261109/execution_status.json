@@ -1,5 +1,5 @@
 {
-  "status": "First allocation stopped after a known turn-limit outcome; controller-only continuation of22unattemptedcells being prepared",
+  "status": "Continuation submitted: remaining 22 cells under unchanged frozen protocol",
   "job_id": "37993080",
   "study_root": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T201634Z-matched-study-v1",
   "manifest_sha256": "01c508af2fdd4ee7a3f3c725ccf4c28e09a72674abcc59d5a323804e71576c39",
@@ -20,5 +20,8 @@
     "v2": "separate corrected protocol under preparation; no paid launch authorized yet"
   },
   "observed_terminal_sessions": 2,
-  "preservation": "C1_B_rep1 pass and C1_C_rep1 error_max_turns are retained without retry; frozen runtime/scoring/limits unchanged"
+  "preservation": "C1_B_rep1 pass and C1_C_rep1 error_max_turns are retained without retry; frozen runtime/scoring/limits unchanged",
+  "resume_job_id": "37993163",
+  "pull_request": "https://github.com/royerlab/agenticCRE/pull/496",
+  "resume_review": "resume_review.json"
 }
