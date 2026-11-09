@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "study_id": "fixed-harness-reproducibility-20261108",
+  "mode": "frozen_observations",
+  "tasks": ["P1", "Z3", "L3"],
+  "n_repeats": 10,
+  "fixture_origin": null,
+  "harness": {
+    "id": null,
+    "version": null,
+    "source_revision": null,
+    "settings": null,
+    "settings_complete": false
+  },
+  "model": {
+    "provider": null,
+    "id": null,
+    "version": null,
+    "settings": null,
+    "settings_complete": false
+  },
+  "runtime": {
+    "id": null,
+    "version": null,
+    "settings": null,
+    "settings_complete": false
+  },
+  "budgets": {
+    "max_turns": null,
+    "max_model_tokens": null,
+    "max_tool_calls": null,
+    "timeout_seconds": null,
+    "max_cost_usd": null
+  },
+  "interaction_policy": {
+    "clarification": null,
+    "retry": null,
+    "stop": null
+  },
+  "inputs": {
+    "task_bank": "../../cre-designbench/tasks/tasks.jsonl",
+    "harness_sources": [],
+    "grader_sources": [],
+    "tool_schema": null,
+    "fixture_package": null,
+    "reference_schema": null,
+    "reference_answers": null,
+    "run_record_schema": null,
+    "task_checks": null,
+    "runtime_contract": null,
+    "runtime_attestation": null
+  },
+  "isolation": {
+    "agent_visible_paths": null,
+    "controller_only_paths": null,
+    "attempt_workspace_root": null
+  },
+  "attempt_records": [],
+  "notes": [
+    "Diagnostic P1/Z3/L3 proposal, ten independent model sessions per task; not a held-out confirmatory benchmark.",
+    "Exact prompts are read from the task bank. No model, sampling setting, effort, budget or scientific seed is inferred.",
+    "Fixture package, reference schemas/answers, grader and tool schemas require explicit controller-supplied paths.",
+    "Sibling contract paths may be supplied as inputs: ../contracts/run_record.schema.json and ../contracts/task_checks.json, relative to this config directory. They are deliberately unbound until explicitly selected.",
+    "All source, fixture, reference, grader, model and runtime settings remain pending configuration, not an approval request.",
+    "Runtime integration and hidden-input separation require later external integration evidence. This utility never launches or certifies them."
+  ]
+}

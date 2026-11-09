@@ -38,6 +38,7 @@
 | **MHB Pareto landscape (MHB+adaxial)** | `analysis/mhb-pareto-landscape/figures/pareto-{landscape,analysis}/` | `agenticCRE` (main) |
 | **Eye / neuron enhancer** | `analysis/eye-enhancer-neuron/figures/` | `agenticCRE` (main) |
 | **Peaks parts-list (7 tissues)** | `analysis/peaks-parts-list/figures/` | `peaks-parts-list` |
+| **Bounded agent replay repeatability (v1/v2 separately)** | [`analysis/reproducibility-study/`](../analysis/reproducibility-study/README.md) | `reproducibility-20261108` |
 | **Assembled paper figures** | ⚠ not in this repository → see §F | `manuscript` |
 
 ---
