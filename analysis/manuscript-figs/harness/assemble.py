@@ -82,7 +82,7 @@ FIGURES = {
     # c is the experts' pass rate per rubric item in two blocks. The two-panel scripts
     # (panel_fig2a, panel_fig2b) and the retired panel_fig2c stay in the tree for the SI;
     # agreement among the experts now goes to the SI by the author's ruling.
-    "fig2": (["panel_fig2_bench", "panel_fig2_tasks", "panel_fig2_items"], "Figure2"),
+    "fig2": (["panel_fig2_bench", "panel_fig2_strata", "panel_fig2_items"], "Figure2"),
     "figSI": (["panel_figSI"], "FigureSI"),
     # The ten simulated graders in Figure 2c's style (author's request, 2026-11-08):
     # a, their pass rate per item; b, simulated minus experts. Built by panel_si_sim.py.

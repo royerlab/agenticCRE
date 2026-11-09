@@ -36,9 +36,11 @@ import agstyle
 import fig2data as d
 from fig2canvas import INK, MUTED, RULE, TOP_MM, WHISKER, canvas, text, text_extent_mm
 
-W_MM = 95.0                     # 170 - 68 (panel b) - 7 (gap)
+#: 170 - 47.5 (panel b) - 7 (gap). 95 mm until 2026-11-09, when panel b's quotes were cut
+#: to their defining clauses and b narrowed from 68 mm; the extra 20.5 mm all goes to the scale.
+W_MM = 115.5
 X_LABEL = 29.6                  # right edge of the item labels, mm
-X0, X1 = 32.0, 91.6             # the plotted span, mm
+X0, X1 = 32.0, 112.1            # the plotted span, mm (91.6 at 95 mm)
 LO, HI = 0.4, 1.0               # the scale it carries
 PITCH = 2.72                    # row pitch, mm
 HEAD_GAP = 3.1                  # white above a block's head, mm ("gating")
