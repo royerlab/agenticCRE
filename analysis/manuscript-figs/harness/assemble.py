@@ -84,6 +84,9 @@ FIGURES = {
     # agreement among the experts now goes to the SI by the author's ruling.
     "fig2": (["panel_fig2_bench", "panel_fig2_tasks", "panel_fig2_items"], "Figure2"),
     "figSI": (["panel_figSI"], "FigureSI"),
+    # The ten simulated graders in Figure 2c's style (author's request, 2026-11-08):
+    # a, their pass rate per item; b, simulated minus experts. Built by panel_si_sim.py.
+    "figSIsim": (["panel_si_sim_rates", "panel_si_sim_gap"], "FigureSI_simulated"),
 }
 PASSTHROUGH = {"figSI"}               # copied unchanged, not re-composed
 
@@ -97,7 +100,7 @@ PASSTHROUGH = {"figSI"}               # copied unchanged, not re-composed
 #: 2 mm stacking gap it was narrower, and panel a's key read as part of panel b.
 #: ``compose_figure.py`` is the composer of the figure-main-style skill (scientific-figure
 #: plugin 1.1.0), copied unchanged. ``--gap`` and ``--margin`` do not apply here.
-COMPOSED = {"fig2": "fig2_layout.json"}
+COMPOSED = {"fig2": "fig2_layout.json", "figSIsim": "si_sim_layout.json"}
 
 
 def die(msg):
