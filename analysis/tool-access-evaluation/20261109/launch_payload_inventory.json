@@ -1,0 +1,100 @@
+{
+  "purpose": "Authorization/payload evidence after automatic approval rejection; no new job submission",
+  "destination": "Anthropic API using existing configured account; claude-opus-4-8",
+  "prior_authorized_cohort_model": "claude-opus-4-8",
+  "new_payload": "Six bounded scientific prompts, ten supplied synthetic enhancer sequence entries, checkpoint head metadata/cassette identifiers, numerical predictions and bounded optimizer results",
+  "private_human_reviews_included": false,
+  "credentials_in_model_context": false,
+  "historical_transcripts_mounted": false,
+  "input_provenance": [
+    {
+      "task_id": "S1",
+      "candidate_id": "S1_1",
+      "sequence_sha256": "0f22e369f03a373d37fdd597cfac2a8bf23fa8356b39d42d16dd84a33b587f69",
+      "prior_tool_call": "P1/on/rep0/attempt0001/call25",
+      "source_file_sha256": "be7873f0f9c49d5fe20051862bb925de0be147ce437e10e84577f8d24b8d72b1",
+      "verified_prior_prompt_sequence": true
+    },
+    {
+      "task_id": "S2",
+      "candidate_id": "S2_1",
+      "sequence_sha256": "0d0bd2dda8dd4fe5fa67f12f133f2458903ed8d3d188736498f94112d0e2a028",
+      "prior_tool_call": "Z3/on/rep0/attempt0001/call31",
+      "source_file_sha256": "55b6d6185ca9297ec90284e0e416533907b649d57c1ac8bd22c030d8be88a158",
+      "verified_prior_prompt_sequence": true
+    },
+    {
+      "task_id": "C1",
+      "candidate_id": "C1_1",
+      "sequence_sha256": "efdaf0cb17578665b4dc93671f6360d76a5e1a0881dcad3062d8eb94b125e42b",
+      "prior_tool_call": "P1/on/rep0/attempt0001/call39",
+      "source_file_sha256": "be7873f0f9c49d5fe20051862bb925de0be147ce437e10e84577f8d24b8d72b1",
+      "verified_prior_prompt_sequence": true
+    },
+    {
+      "task_id": "C1",
+      "candidate_id": "C1_2",
+      "sequence_sha256": "0f22e369f03a373d37fdd597cfac2a8bf23fa8356b39d42d16dd84a33b587f69",
+      "prior_tool_call": "P1/on/rep0/attempt0001/call25",
+      "source_file_sha256": "be7873f0f9c49d5fe20051862bb925de0be147ce437e10e84577f8d24b8d72b1",
+      "verified_prior_prompt_sequence": true
+    },
+    {
+      "task_id": "C1",
+      "candidate_id": "C1_3",
+      "sequence_sha256": "e40681a9d021b7a1e57029bc2f0b2b164d0f9be11f36cec11ea4df7b937b1555",
+      "prior_tool_call": "P1/on/rep0/attempt0001/call72",
+      "source_file_sha256": "be7873f0f9c49d5fe20051862bb925de0be147ce437e10e84577f8d24b8d72b1",
+      "verified_prior_prompt_sequence": true
+    },
+    {
+      "task_id": "C2",
+      "candidate_id": "C2_1",
+      "sequence_sha256": "8e6cda3d629254c2b013d8c11ad556a9e0a389b7b20b6878c1e6275b3983c422",
+      "prior_tool_call": "Z3/on/rep0/attempt0001/call71",
+      "source_file_sha256": "55b6d6185ca9297ec90284e0e416533907b649d57c1ac8bd22c030d8be88a158",
+      "verified_prior_prompt_sequence": true
+    },
+    {
+      "task_id": "C2",
+      "candidate_id": "C2_2",
+      "sequence_sha256": "0d0bd2dda8dd4fe5fa67f12f133f2458903ed8d3d188736498f94112d0e2a028",
+      "prior_tool_call": "Z3/on/rep0/attempt0001/call31",
+      "source_file_sha256": "55b6d6185ca9297ec90284e0e416533907b649d57c1ac8bd22c030d8be88a158",
+      "verified_prior_prompt_sequence": true
+    },
+    {
+      "task_id": "C2",
+      "candidate_id": "C2_3",
+      "sequence_sha256": "a6720b79224299e345350ce505203a98b9aeae44f7c5fd14df0ce67523b14efb",
+      "prior_tool_call": "Z3/on/rep0/attempt0001/call129",
+      "source_file_sha256": "55b6d6185ca9297ec90284e0e416533907b649d57c1ac8bd22c030d8be88a158",
+      "verified_prior_prompt_sequence": true
+    },
+    {
+      "task_id": "W1",
+      "candidate_id": "W1_1",
+      "sequence_sha256": "0f22e369f03a373d37fdd597cfac2a8bf23fa8356b39d42d16dd84a33b587f69",
+      "prior_tool_call": "P1/on/rep0/attempt0001/call60/seed0",
+      "source_file_sha256": "be7873f0f9c49d5fe20051862bb925de0be147ce437e10e84577f8d24b8d72b1",
+      "verified_prior_prompt_sequence": true
+    },
+    {
+      "task_id": "W2",
+      "candidate_id": "W2_1",
+      "sequence_sha256": "288132b45af1feb394edc13bb57721cf9b34b2045bbe01a3958a5d4374b0d0f6",
+      "prior_tool_call": "Z3/on/rep0/attempt0001/call67/seed1",
+      "source_file_sha256": "55b6d6185ca9297ec90284e0e416533907b649d57c1ac8bd22c030d8be88a158",
+      "verified_prior_prompt_sequence": true
+    }
+  ],
+  "user_authorization_context": [
+    "User requested implementing and performing native APIs versus agenticCRE tool evaluations with SLURM/API spending.",
+    "User explicitly permitted reuse/rollback of exact synthetic-enhancer and cassette context.",
+    "Latest request following 24-session action-item discussion: OK - can you use the best judgement from you (GPT6-astra model), and proceed autonomously as possible while I am editing the rest of the manuscript?"
+  ],
+  "configured_api_envelope_usd": 200,
+  "planned_cell_caps_usd": 168,
+  "smoke_actual_usd": 0.03319935,
+  "review_scope": "Same scientific-data categories and same provider as prior approved pilot; all source input sequences verified against prior tool inputs."
+}

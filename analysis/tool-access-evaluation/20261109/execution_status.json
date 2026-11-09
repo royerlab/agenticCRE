@@ -1,0 +1,24 @@
+{
+  "status": "First allocation stopped after a known turn-limit outcome; controller-only continuation of22unattemptedcells being prepared",
+  "job_id": "37993080",
+  "study_root": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T201634Z-matched-study-v1",
+  "manifest_sha256": "01c508af2fdd4ee7a3f3c725ccf4c28e09a72674abcc59d5a323804e71576c39",
+  "scientific_parity": "6/6 passed",
+  "software_validation": "74 passed",
+  "api_smoke": "both arms passed; SDK cost $0.03319935",
+  "observed_completed_sessions": 1,
+  "observed_started_sessions": 2,
+  "observed_known_study_sdk_cost_usd": 1.1260355,
+  "cost_final": false,
+  "planned_sessions": 24,
+  "total_api_ceiling_usd": 200,
+  "review": "Independent GPT-6 Astra launch GO; launch_review.json",
+  "replay_v1": {
+    "study_runs": 30,
+    "known_sdk_cost_including_smoke_usd": 3.002781,
+    "decision_agreement": "not estimable under preregistered strict parser; retained as feasibility/coverage pilot",
+    "v2": "separate corrected protocol under preparation; no paid launch authorized yet"
+  },
+  "observed_terminal_sessions": 2,
+  "preservation": "C1_B_rep1 pass and C1_C_rep1 error_max_turns are retained without retry; frozen runtime/scoring/limits unchanged"
+}

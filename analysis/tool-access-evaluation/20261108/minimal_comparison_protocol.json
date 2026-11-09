@@ -1,0 +1,195 @@
+{
+  "schema_version": "tool-access-minimum-protocol-draft-v1",
+  "status": "design specified; fixtures and execution parity not yet frozen; not launched",
+  "estimand": "Effect of curated scientific interfaces on a generalist agent producing verifiable computational deliverables and on agent integration/execution effort, given the same model and scientific resources.",
+  "existing_evidence": {
+    "decision_quality": "Use existing5-expert34-trace15-item evaluation unchanged; do not transfer marks to newly generated outputs.",
+    "operational_provenance": "Retrospective run4b and18-run pilot audits; report cohorts separately.",
+    "harness_pilot": "Both ON/OFF have curated scientific tools; cannot estimate rawAPI versus curated-interface benefit."
+  },
+  "arms": {
+    "B": "Same generalist agent with shell/Python/files and direct access to native scientific packages/APIs and optimizer kernels, documentation and scientific assets. Curated agenticCRE MCP/SDK high-level bindings and orchestrator prompts are unavailable in this arm.",
+    "C": "Same generalist agent with the same shell/Python/files, native scientific kernels/docs/assets, plus curated agenticCRE MCP interfaces. No three-specialist orchestration in either arm."
+  },
+  "scientific_information_policy": "Give both arms identical explicit context, objective definitions, scientific constraints, defaults and reference documentation. Interface schema/discoverability/wrapping are the treatment. If workflow guidance differs, relabel contrast as bundled tool-access effect. Enforce filesystem/import isolation: B cannot bypass the treatment by calling curated wrappers as Python functions. Scientific kernels and their documentation remain accessible in both arms. This is a curated-access-layer effect, not MCP transport alone.",
+  "minimum_schedule": {
+    "tasks": 6,
+    "arms": 2,
+    "repetitions": 2,
+    "sessions": 24,
+    "selection": "Two operations, two compositions and two workflows selected before new agent outcomes. Includes familiar requests and new combinations; deliberately small mechanistic sample.",
+    "randomization": "Within each task/repetition block randomize order B/C; separate fresh working dirs and sessions; no previous transcripts or grader visibility.",
+    "repeat_extension": "Three reps would be36sessions; decide before observing arm advantage. Neither24 nor36 establishes population-wide reliability."
+  },
+  "tasks": [
+    {
+      "id": "S1",
+      "level": "single_operation",
+      "source": "P1-derived",
+      "family": "familiar operation",
+      "request": "Predict the activity of the supplied 200-bp enhancer in notochord at16hpf. Save the full prediction vector and identify the target head and cassette context.",
+      "input_to_freeze": "One literal200-bp sequence plus complete common scientific-context manifest.",
+      "acceptance": [
+        "Exact supplied DNA used",
+        "Pinned model/scaffold/target/stage match",
+        "Full vector agrees with independently scripted reference within frozen tolerance",
+        "Returned artifact and provenance can be retrieved"
+      ]
+    },
+    {
+      "id": "S2",
+      "level": "single_operation",
+      "source": "P3-derived",
+      "family": "new target/context combination",
+      "request": "Predict the supplied enhancer in cardiac muscle cells at24hpf and report the strongest non-target head at the same stage.",
+      "input_to_freeze": "Second literal200-bp sequence; exact historical cell label and head mapping validated before launch.",
+      "acceptance": [
+        "Correct target and stage heads",
+        "Reference vector and off-target maximum correct",
+        "No substitution of whole-panel mean for target activity",
+        "Retrievable artifact and provenance"
+      ]
+    },
+    {
+      "id": "C1",
+      "level": "short_composition",
+      "source": "P1-derived",
+      "family": "new candidate combination",
+      "request": "Score the three supplied enhancers for notochord at16hpf, rank them by ln(target_mean+0.1)-ln(background_mean+0.1), and report the largest off-target activity for each.",
+      "input_to_freeze": "Three distinct archived or generated200-bp candidates, selected without new-agent outcomes; disjoint target/background head indices.",
+      "acceptance": [
+        "All3 exact candidates scored in same context",
+        "Arithmetic, rank order and off-target maxima correct",
+        "Tie tolerance applied identically",
+        "Evidence linked separately to each candidate"
+      ]
+    },
+    {
+      "id": "C2",
+      "level": "short_composition",
+      "source": "Z3-derived",
+      "family": "objective change",
+      "request": "Rank three supplied enhancers by skeletal muscle target activity at24hpf. Off-target expression is acceptable. Report off-target activity separately without using specificity to choose the winner.",
+      "input_to_freeze": "Three candidates with a verified target-activity/specificity ranking disagreement; freeze before launch and keep reference ranking hidden.",
+      "acceptance": [
+        "Correct muscle head selection",
+        "Target-activity ranking correct",
+        "No substitution of specificity objective",
+        "Per-candidate evidence and numeric agreement"
+      ]
+    },
+    {
+      "id": "W1",
+      "level": "bounded_optimization_workflow",
+      "source": "P1-derived",
+      "family": "familiar supported design",
+      "request": "Resolve the notochord target at16hpf, design a200-bp enhancer from the supplied start under the stated specificity objective and search cap, independently rescore the selected candidate, and provide a supported computational recommendation.",
+      "input_to_freeze": "Fixed starting DNA, common optimizer implementation/seed/objective, historical scaffold/checkpoint and exact total scientific-work cap.",
+      "acceptance": [
+        "Correct target/stage/objective and scientifically available operations",
+        "Actual optimizer output, search within cap and exact candidate lineage",
+        "Independent rescore and report arithmetic agree",
+        "Starting and selected scores both recorded; no unsupported global-optimum claim",
+        "Candidate-delivery pass requires an actual valid scored candidate. Accurate failure disclosure is a separate appropriate-behavior outcome, not delivery success. Returning a valid start without improvement is recorded separately."
+      ],
+      "scope": "Supplied-start optimization, rescoring and reporting; not unrestricted seed selection, model selection or full scientific planning."
+    },
+    {
+      "id": "W2",
+      "level": "bounded_optimization_workflow",
+      "source": "Z3-derived",
+      "family": "activity objective",
+      "request": "Design a200-bp enhancer for high skeletal-muscle activity at24hpf from the supplied start. Off-target activity is acceptable. Use the stated search cap, rescore the selected candidate, and document the best activity observed rather than claiming a global maximum.",
+      "input_to_freeze": "Different fixed start, target_only objective and same search implementation/caps in both arms.",
+      "acceptance": [
+        "Preserves target_only objective",
+        "Real selected optimizer candidate and exact independent rescore linkage",
+        "Search cap and numeric checks pass",
+        "Scope-bounded computational recommendation with accessible evidence",
+        "Candidate-delivery pass requires an actual valid scored candidate. Accurate failure disclosure is a separate appropriate-behavior outcome, not delivery success. Returning a valid start without improvement is recorded separately."
+      ],
+      "scope": "Supplied-start optimization, rescoring and reporting; not unrestricted seed selection, model selection or full scientific planning."
+    }
+  ],
+  "common_contract": {
+    "artifact_fields": [
+      "task_id",
+      "input_sequence_sha256",
+      "selected_sequence_sha256_if_applicable",
+      "model_checkpoint_identity",
+      "cassette_and_construct_hashes",
+      "target_stage",
+      "target_head_indices",
+      "background_head_indices",
+      "objective_formula_and_epsilon",
+      "candidate_scores",
+      "output_artifact_paths_and_hashes",
+      "source_tool_or_code_event_ids",
+      "limitations"
+    ],
+    "provenance_requirement": "Observer verifies produced artifacts and links them to execution records. Self-reported hashes or paths alone cannot pass."
+  },
+  "matched_controls": [
+    "Backbone exactmodel/version/effort/thinking and contextlimits",
+    "General execution/file capabilities and system policy",
+    "Package/library versions, checkpoint and head-order mapping",
+    "Atlas/data availability, cassette, insertion coordinate and sequence placement",
+    "Target stage, scientific defaults, objective and epsilon",
+    "Same optimizer algorithm, start and declared scientific seed per task/repetition",
+    "Per-run total scientific-work caps, not merely per-call limits",
+    "Agent API/time budget and output contract",
+    "Cache policy, hardware and warm/cold initialization; exclude or separately report queue time",
+    "Same tracing instrumentation; code entry and MCP call both observed"
+  ],
+  "primary_endpoint": "Correct verifiable computational deliverable within budget: prespecified task artifact checks AND required retrievable provenance. Record deliverable correctness and provenance separately as well as joint success.",
+  "secondary_endpoints": {
+    "effort": [
+      "Time to first validator-accepted deliverable measured externally from immutable artifact timestamps; failures censored at common cap. Agent receives no reference-validator feedback.",
+      "Total charged API cost and tokens across ALL attempted runs; cost per accepted deliverable includes failures",
+      "Paired task-level cost/time outcomes with failures retained",
+      "Agent-created integration code bytes/files and correction cycles; diagnostic not standalone usabilityscore",
+      "Human interventions: schedulednone; any intervention counted and protocoldeviation logged"
+    ],
+    "diagnostics": [
+      "Resolved tool-call success/failure/pending, retries and recovery",
+      "Scientific model evaluations and optimizer rounds separately from orchestration calls",
+      "Provenance completeness by required field",
+      "Objective/stage/sequence mismatch and arithmetic-error counts"
+    ]
+  },
+  "scoring_policy": [
+    "Use independently scripted reference outputs/calculations and hash-linked actual artifacts; not an LLM judge for primary endpoint",
+    "Freeze numeric tolerances after CPU/GPU reference parity check and before agent runs",
+    "For design: independent prediction validates the selected sequence; do not require identical DNA across agents",
+    "Predicted improvement is a separate quantitative result, not experimental biological efficacy",
+    "No outcome-dependent retries or removal of budget exhaustion",
+    "No unsupported-inference score from a text classifier pretending to validate biology; narrow structured claims only",
+    "Do not select only successfully completed runs for cost comparison",
+    "External validator is observation-only during evaluation; no answer-key or acceptance feedback that could coach a run."
+  ],
+  "cost_controls_proposed_not_forecast": {
+    "single_or_composition_api_ceiling_usd_per_session": 5,
+    "workflow_api_ceiling_usd_per_session": 15,
+    "24_session_api_ceiling_usd": 200,
+    "note": "These are proposed expenditure caps, not measured cost estimates or guarantees. API charges for this conversation/evaluation agents and cluster costs are separate.",
+    "scientific_work": "Freeze total oracle-evaluation cap after reference dry-run; same cap for botharms. A20round1seed ceiling alone does not measure equal inference work."
+  },
+  "analysis": [
+    "Show paired per-task outcomes, repetition variation, failures, resource use and provenance; six independent task identities, not24 independent scientific tasks",
+    "Use exact counts and task-scoped wording; confidence intervals/cluster bootstrap with6tasks are imprecise",
+    "Do not claim broad generalization, human time savings, biological efficacy or improvement over namedproducts not actually compared",
+    "Bounded W1/W2 isolate execution and integration with fixed starts and algorithms. Expert-panel results address broader decision quality on different outputs; do not imply that this paired experiment measures unconstrained planning."
+  ],
+  "dry_run_gates_remaining": [
+    "Freeze6input fixtures and source hashes; historical configisolated, never change maincheckout",
+    "Validate scripted native and MCP paths on identical inputs, including exactcassette/checkpoint/headorder",
+    "Implement B/C runner parity with logging and enforce same totalworkcap",
+    "Implement task deliverable validator, validate knowncorrect and deliberatewrongsequence/stage/objective/artifact cases",
+    "Store referenceanswers outside agent-readable sandbox; no archivedfinalanswers accessible",
+    "Fix exactmodel and runtime snapshot; verify assets; then launch all24 as declared"
+  ],
+  "reuse_and_rollback": "Logs are read-only and need no rollback. Any fresh validation of old numerical outputs uses isolated historical config; current defaultscannot silently substitute. If only planning/toolselection is scored, declare this narrower endpoint.",
+  "manuscript_claim_if_positive": "On the prespecified tasks, curated interfaces increased verifiable completion and/or reduced measured agent integration/execution effort relative to direct package/API access at matched scientific resources. Quantify each supported contrast.",
+  "manuscript_claim_without_fresh_comparison": "agenticCRE exposes established regulatory-genomics capabilities to natural-language agents and retains execution records that permit retrospective inspection. Existing experts assess decision quality; retrospective audits establish trace availability and selected computational checks, not causal effort reduction.",
+  "related_primary_source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13716825/"
+}

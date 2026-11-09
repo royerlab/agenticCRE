@@ -1,0 +1,9 @@
+{
+  "job_id": "37993080",
+  "study_root": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T201634Z-matched-study-v1",
+  "manifest_sha256": "01c508af2fdd4ee7a3f3c725ccf4c28e09a72674abcc59d5a323804e71576c39",
+  "sessions": 24,
+  "state": "submitted",
+  "total_api_ceiling_usd": 200,
+  "created_at": "2026-11-09T20:20:19.707000+00:00"
+}

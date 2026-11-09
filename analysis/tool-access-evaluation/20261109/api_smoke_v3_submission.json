@@ -1,0 +1,7 @@
+{
+  "root": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T201524Z-api-smoke-v3",
+  "api_cap_usd": 2,
+  "state": "launching",
+  "cli_path": "/hpc/mydata/yang-joon.kim/.local/share/claude/versions/2.1.321",
+  "cli_version": "2.1.321 (Claude Code)"
+}

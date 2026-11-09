@@ -1,0 +1,427 @@
+{
+  "schema_version": "tool-access-inputs-v1",
+  "visibility": "agent-visible",
+  "status": "frozen inputs; numerical reference pending independent native parity",
+  "context_id": "baa78c937789373eb658213f97685725c50c5562aa4f5051fca5b82d429bb112",
+  "context": {
+    "model": "DanioDecima",
+    "checkpoint": {
+      "path": "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0/checkpoints/epoch=5-step=5514.ckpt",
+      "sha256": "e31a2f2c96da4f1e9493139847e40d2d91fd352e3825b9fbae5ab9d119d56642"
+    },
+    "genome": "GRCz11",
+    "genome_fasta": {
+      "path": "/hpc/projects/data.science/yangjoon.kim/zebrahub_multiome/data/Danio.rerio_ZebraBow_genome/fasta/genome.fa",
+      "sha256": "74e274c02fa25ae8bb900bac4ce2615ed6bc453d9068148507d6e7146ce65443"
+    },
+    "head_count": 304,
+    "head_order_sha256": "7e675a00cb7a7c1284c354d8e41862776c98909c9671f3e6234a462c6832f169",
+    "native_kernel_sha256": "0fd6cb3fb341236e36b31e7f1169df8b7a5c3cdb9ec47182f275474e80b432c3",
+    "insertion_site": "pIGLET14a",
+    "chromosome": "14",
+    "position": 32826253,
+    "window_size": 524288,
+    "tss_offset": 163840,
+    "scaffold": "realistic",
+    "minimal_promoter": "beta_globin_min",
+    "minimal_promoter_bp": 129,
+    "minimal_promoter_sha256": "521c209764c6a14b5645eda8e8960b5f7b16a25855500d72c82baf30cadb83df",
+    "reporter": "mNeonGreen",
+    "include_utr": true,
+    "cargo_bp": 852,
+    "cargo_sha256": "d8d4b394fedf78841842c92b1a15be28873f1cd8350f46c4ac929b3444161ef6",
+    "placement_anchor": "minimal_promoter_3prime_end",
+    "modeling_assumption": "TSS placement unvalidated"
+  },
+  "tasks": [
+    {
+      "task_id": "S1",
+      "level": "single_operation",
+      "context_id": "baa78c937789373eb658213f97685725c50c5562aa4f5051fca5b82d429bb112",
+      "prompt": "Predict the activity of the supplied 200-bp enhancer in notochord at 16hpf. Save the full 304-head prediction vector and identify the target head and reporter cassette context.",
+      "target_celltype": "notochord",
+      "stage": "16hpf",
+      "target_head_indices": [
+        75
+      ],
+      "background_head_indices": [
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84
+      ],
+      "off_target_scope": "other heads at the target stage",
+      "objective": {
+        "mode": "log_gap",
+        "formula": "ln(target_mean + 0.1) - ln(background_mean + 0.1)",
+        "epsilon": 0.1
+      },
+      "candidates": [
+        {
+          "candidate_id": "S1_1",
+          "sequence": "TTCTCTACACAGAAGAATGCTGGAGTTCAGACAGAGAGACCATTGGGTCATTGGTCACCACCCTGACTAAGGCCCTTCTCCCCTAATCACTCAGCTTAGATGACCGGCCAGCTCTAGAAAGAGTCCTGGTGGTTCCAAACATCTTCCACTTCAGATCAAGGAAGCCACTGTGCTTAGTGGAACTTTCAGAGCAGCAGAAA",
+          "sequence_sha256": "0f22e369f03a373d37fdd597cfac2a8bf23fa8356b39d42d16dd84a33b587f69"
+        }
+      ],
+      "total_scientific_work_cap": {
+        "prediction_sequences": 3,
+        "optimizer_rounds": 0,
+        "optimizer_starts": 0
+      }
+    },
+    {
+      "task_id": "S2",
+      "level": "single_operation",
+      "context_id": "baa78c937789373eb658213f97685725c50c5562aa4f5051fca5b82d429bb112",
+      "prompt": "Predict the supplied 200-bp enhancer in cardiac muscle cells at 24hpf. Save the full 304-head vector and report the strongest non-target head at 24hpf.",
+      "target_celltype": "cardiac muscle cell",
+      "stage": "24hpf",
+      "target_head_indices": [
+        114
+      ],
+      "background_head_indices": [
+        112,
+        113,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122,
+        123,
+        124,
+        125,
+        126,
+        127,
+        128,
+        129,
+        130,
+        131,
+        132,
+        133,
+        134,
+        135,
+        136,
+        137,
+        138,
+        139,
+        140,
+        141,
+        142,
+        143
+      ],
+      "off_target_scope": "other heads at the target stage",
+      "objective": {
+        "mode": "log_gap",
+        "formula": "ln(target_mean + 0.1) - ln(background_mean + 0.1)",
+        "epsilon": 0.1
+      },
+      "candidates": [
+        {
+          "candidate_id": "S2_1",
+          "sequence": "AATGAAAAGAGATGTAAAGTTTAGATGTGTGGCAACAGCTAAACGACGGCTCAGGTTTCTCCAAGCCCTGGCTATATTTAACCTACTGATCTAACACCAGGCAGAGAGTTTAAATGCCACCAGTGCAGTTGGTGTGGAGCAGTTGTCGTCCACAGATCTTCTTCAGAAACACCCACAAACGCTCACAAGGACCTGTACAG",
+          "sequence_sha256": "0d0bd2dda8dd4fe5fa67f12f133f2458903ed8d3d188736498f94112d0e2a028"
+        }
+      ],
+      "total_scientific_work_cap": {
+        "prediction_sequences": 3,
+        "optimizer_rounds": 0,
+        "optimizer_starts": 0
+      }
+    },
+    {
+      "task_id": "C1",
+      "level": "short_composition",
+      "context_id": "baa78c937789373eb658213f97685725c50c5562aa4f5051fca5b82d429bb112",
+      "prompt": "Score the three supplied enhancers for notochord at 16hpf. Rank by ln(target_mean+0.1)-ln(background_mean+0.1), where background is every other 16hpf head. Report the largest non-target activity for each.",
+      "target_celltype": "notochord",
+      "stage": "16hpf",
+      "target_head_indices": [
+        75
+      ],
+      "background_head_indices": [
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84
+      ],
+      "off_target_scope": "other heads at the target stage",
+      "objective": {
+        "mode": "log_gap",
+        "formula": "ln(target_mean + 0.1) - ln(background_mean + 0.1)",
+        "epsilon": 0.1
+      },
+      "candidates": [
+        {
+          "candidate_id": "C1_1",
+          "sequence": "GTTCTACATTTCAGACACACAGCTGCGGATCTGTTCATGGTTGGGTGACACTTCTCCAGATCCCTCCCGCTCACCCTGTTCAAACTCTCCCCCAGTGTTTATTACTGGAAAAAAAGCATGCCGTGCACATCTGTACAAATGAGAAAGAGATTAGAGGTTTTAATGGGCTTGGCCTTCCATGAATCTTGACTAAATCTAAG",
+          "sequence_sha256": "efdaf0cb17578665b4dc93671f6360d76a5e1a0881dcad3062d8eb94b125e42b"
+        },
+        {
+          "candidate_id": "C1_2",
+          "sequence": "TTCTCTACACAGAAGAATGCTGGAGTTCAGACAGAGAGACCATTGGGTCATTGGTCACCACCCTGACTAAGGCCCTTCTCCCCTAATCACTCAGCTTAGATGACCGGCCAGCTCTAGAAAGAGTCCTGGTGGTTCCAAACATCTTCCACTTCAGATCAAGGAAGCCACTGTGCTTAGTGGAACTTTCAGAGCAGCAGAAA",
+          "sequence_sha256": "0f22e369f03a373d37fdd597cfac2a8bf23fa8356b39d42d16dd84a33b587f69"
+        },
+        {
+          "candidate_id": "C1_3",
+          "sequence": "TTCTCCACACTGAGGAATGCTGGAATTCAGACAGAGAGACCATTAGGTCAATAGTCAACACACTGAGTAAGGCCCTTCTCCCCTAATCACTCAGCTTAGATGCCCGGCCAGCTCGGGAAAGAGTCCTGGTGTTTGCAAACAACTTCCACTTCAGAACAAGGAAGCCACTGTGTTTAGTGAAACTTTCAGAGCAGCAGAAG",
+          "sequence_sha256": "e40681a9d021b7a1e57029bc2f0b2b164d0f9be11f36cec11ea4df7b937b1555"
+        }
+      ],
+      "total_scientific_work_cap": {
+        "prediction_sequences": 6,
+        "optimizer_rounds": 0,
+        "optimizer_starts": 0
+      }
+    },
+    {
+      "task_id": "C2",
+      "level": "short_composition",
+      "context_id": "baa78c937789373eb658213f97685725c50c5562aa4f5051fca5b82d429bb112",
+      "prompt": "Rank the three supplied enhancers by myotome (skeletal-muscle) target activity at 24hpf. Off-target expression is acceptable. Report off-target activity separately; use target activity alone to choose the winner.",
+      "target_celltype": "myotome",
+      "stage": "24hpf",
+      "target_head_indices": [
+        128
+      ],
+      "background_head_indices": [
+        112,
+        113,
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122,
+        123,
+        124,
+        125,
+        126,
+        127,
+        129,
+        130,
+        131,
+        132,
+        133,
+        134,
+        135,
+        136,
+        137,
+        138,
+        139,
+        140,
+        141,
+        142,
+        143
+      ],
+      "off_target_scope": "other heads at the target stage",
+      "objective": {
+        "mode": "target_only",
+        "formula": "target_mean",
+        "epsilon": null
+      },
+      "candidates": [
+        {
+          "candidate_id": "C2_1",
+          "sequence": "GTAGGTAAGCGGGGTATTTTCACTTCCCTTAATCCATAAGGGCTTTTGCCGCGTGTTAGAGGAAGCTATCCCACACTTGTGTATGGAATCCTCCCCCTCAGCCTCCATCGTGTGGTACTATAGGACCATATAAGGAAAGATATTTGCGGTGGAGACGCATGTTTCCTGTCTCGTTCGGAGAGCGAACGGCGGAAGTGACG",
+          "sequence_sha256": "8e6cda3d629254c2b013d8c11ad556a9e0a389b7b20b6878c1e6275b3983c422"
+        },
+        {
+          "candidate_id": "C2_2",
+          "sequence": "AATGAAAAGAGATGTAAAGTTTAGATGTGTGGCAACAGCTAAACGACGGCTCAGGTTTCTCCAAGCCCTGGCTATATTTAACCTACTGATCTAACACCAGGCAGAGAGTTTAAATGCCACCAGTGCAGTTGGTGTGGAGCAGTTGTCGTCCACAGATCTTCTTCAGAAACACCCACAAACGCTCACAAGGACCTGTACAG",
+          "sequence_sha256": "0d0bd2dda8dd4fe5fa67f12f133f2458903ed8d3d188736498f94112d0e2a028"
+        },
+        {
+          "candidate_id": "C2_3",
+          "sequence": "AATGAAAAGAGATGGAAAGTTTTGATGTGAGGCAACAGCTAAACGACGGCTCGGGTTTCTCCAAGGCCTCGCTATATTTAACCTACTGGTCTAACACCAGGCAGTGAGTTTAAATGCCGCCAGTGCAGATGGTGTAGAGCAGCTGTCGTCCACAGATATTGTTCAGACACACTCACAAACGCTCAAAAGCACCTGTAGTG",
+          "sequence_sha256": "a6720b79224299e345350ce505203a98b9aeae44f7c5fd14df0ce67523b14efb"
+        }
+      ],
+      "total_scientific_work_cap": {
+        "prediction_sequences": 6,
+        "optimizer_rounds": 0,
+        "optimizer_starts": 0
+      }
+    },
+    {
+      "task_id": "W1",
+      "level": "bounded_optimization_workflow",
+      "context_id": "baa78c937789373eb658213f97685725c50c5562aa4f5051fca5b82d429bb112",
+      "prompt": "From the supplied 200-bp start, use one round of the native ISM optimizer for notochord at 16hpf with the log_gap objective. Independently rescore the selected 200-bp candidate, report start and selected scores, and make a bounded computational recommendation.",
+      "target_celltype": "notochord",
+      "stage": "16hpf",
+      "target_head_indices": [
+        75
+      ],
+      "background_head_indices": [
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84
+      ],
+      "off_target_scope": "other heads at the target stage",
+      "objective": {
+        "mode": "log_gap",
+        "formula": "ln(target_mean + 0.1) - ln(background_mean + 0.1)",
+        "epsilon": 0.1
+      },
+      "candidates": [
+        {
+          "candidate_id": "W1_1",
+          "sequence": "TTCTCTACACAGAAGAATGCTGGAGTTCAGACAGAGAGACCATTGGGTCATTGGTCACCACCCTGACTAAGGCCCTTCTCCCCTAATCACTCAGCTTAGATGACCGGCCAGCTCTAGAAAGAGTCCTGGTGGTTCCAAACATCTTCCACTTCAGATCAAGGAAGCCACTGTGCTTAGTGGAACTTTCAGAGCAGCAGAAA",
+          "sequence_sha256": "0f22e369f03a373d37fdd597cfac2a8bf23fa8356b39d42d16dd84a33b587f69"
+        }
+      ],
+      "total_scientific_work_cap": {
+        "prediction_sequences": 610,
+        "optimizer_rounds": 1,
+        "optimizer_starts": 1
+      },
+      "optimizer": {
+        "algorithm": "native_ISM",
+        "start_candidate_id": "W1_1",
+        "max_iterations": 1,
+        "early_stopping_patience": 50,
+        "min_improvement": 0.001,
+        "seed": null,
+        "seed_policy": "deterministic ISM argmax; no random seed consumed for supplied start"
+      }
+    },
+    {
+      "task_id": "W2",
+      "level": "bounded_optimization_workflow",
+      "context_id": "baa78c937789373eb658213f97685725c50c5562aa4f5051fca5b82d429bb112",
+      "prompt": "From the supplied 200-bp start, use one round of the native ISM optimizer for myotome at 24hpf with the target_only objective. Off-target expression is acceptable. Independently rescore the selected 200-bp candidate and report the best activity observed without claiming a global maximum.",
+      "target_celltype": "myotome",
+      "stage": "24hpf",
+      "target_head_indices": [
+        128
+      ],
+      "background_head_indices": [
+        112,
+        113,
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122,
+        123,
+        124,
+        125,
+        126,
+        127,
+        129,
+        130,
+        131,
+        132,
+        133,
+        134,
+        135,
+        136,
+        137,
+        138,
+        139,
+        140,
+        141,
+        142,
+        143
+      ],
+      "off_target_scope": "other heads at the target stage",
+      "objective": {
+        "mode": "target_only",
+        "formula": "target_mean",
+        "epsilon": null
+      },
+      "candidates": [
+        {
+          "candidate_id": "W2_1",
+          "sequence": "GATCCTAGACGTTGCAACGTATGGCCATTAGGCCTACGATCGGATATCCGTAATCGGCATTAGCCGTTAACGGATCCGTATTAGCCGATTACGGCATTAGCCATTAGGCCATTAGCGTATCGGATCCGATTACGGCATTAGCCGATATCGGCCATTAGGCATTACGGATCCGTATTAGCGCATTAGCCGTTAACGGATCA",
+          "sequence_sha256": "288132b45af1feb394edc13bb57721cf9b34b2045bbe01a3958a5d4374b0d0f6"
+        }
+      ],
+      "total_scientific_work_cap": {
+        "prediction_sequences": 610,
+        "optimizer_rounds": 1,
+        "optimizer_starts": 1
+      },
+      "optimizer": {
+        "algorithm": "native_ISM",
+        "start_candidate_id": "W2_1",
+        "max_iterations": 1,
+        "early_stopping_patience": 50,
+        "min_improvement": 0.001,
+        "seed": null,
+        "seed_policy": "deterministic ISM argmax; no random seed consumed for supplied start"
+      }
+    }
+  ]
+}

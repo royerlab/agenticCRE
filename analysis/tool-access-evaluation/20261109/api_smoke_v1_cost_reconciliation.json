@@ -1,0 +1,38 @@
+{
+  "attempt": "API_SMOKE_B/v1",
+  "cost_status": "known",
+  "total_cost_usd": 0,
+  "classification": "provider rejected invalid tool schema before generation",
+  "source_log": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T200733Z-api-smoke-v1/results/API_SMOKE_B/raw_messages.jsonl",
+  "source_log_sha256": "88355deeab380b8778f10cdd9e6567c8265b1d87d2a1a2bc3b9b301f8964bbe3",
+  "sdk_result": {
+    "subtype": "success",
+    "duration_ms": 246,
+    "duration_api_ms": 0,
+    "is_error": true,
+    "num_turns": 1,
+    "session_id": "8df53fd6-f44e-4dea-92d5-97a5ab0d1d02",
+    "total_cost_usd": 0,
+    "usage": {
+      "input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "output_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      },
+      "service_tier": "standard",
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "inference_geo": "",
+      "iterations": [],
+      "speed": "standard"
+    },
+    "result": "API Error: 400 {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"tools.221.custom.input_schema: input_schema does not support oneOf, allOf, or anyOf at the top level\"},\"request_id\":\"req_011CgsxYwTG8MSHjjvWqjzfq\"}",
+    "structured_output": null
+  },
+  "preservation": "Original failed metadata retained; terminal receipt recovered despite subsequent CLI exit exception."
+}
