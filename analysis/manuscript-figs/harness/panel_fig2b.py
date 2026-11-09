@@ -32,7 +32,7 @@ not". The review called that a non-result dressed as a result: three of the six
 preconditioned items DO sit below every ungated item, the group medians are 0.76 against
 0.91, and p = 0.0723 licenses no claim either way. THE TITLE NOW WITHDRAWS NOTHING AND
 ASSERTS NOTHING ABOUT THE PASS RATE: it reports the agreement result and marks the
-pass-rate comparison inconclusive, which is what the test says. The bimodal blue spread
+pass-rate comparison inconclusive, which is what the test says. The bimodal purple spread
 is left visible, because it is the evidence that the second claim cannot be made.
 
 Four more round-1 findings are answered here:
@@ -198,7 +198,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from agstyle import (apply, ax_at, width_in, save_all, GREY, STRUCT, WONG,
-                     EMPH_CHAIN, PANEL_LETTER_PT)
+                     EMPH_CHAIN, PANEL_LETTER_PT, GATING_INK)
 from fig2data import (ITEMS, GATED, human_items, gating_split, load_stats)
 
 apply()
@@ -230,8 +230,8 @@ W = width_in("full")                 # 170 mm
 
 TITLE_PT = 10                        # as panel a; the panel letter stays PANEL_LETTER_PT
 CAVEAT_PT = 9.5
-READ_PT = 9
-BODY_PT = 8
+READ_PT = 8                          # figure-main-style revision: was 9
+BODY_PT = 7                          # figure-main-style revision: was 8
 LETTER_PT = PANEL_LETTER_PT
 
 # ---------------------------------------------------------------------------
@@ -249,8 +249,9 @@ LETTER_PT = PANEL_LETTER_PT
 TEXT = STRUCT["text"]
 CHROME = GREY["text"]
 RULE = GREY["rule"]
-GATED_INK = WONG["blue"]             # the six items with a stated precondition
-FREE_INK = WONG["vermillion"]        # the nine with none
+# The two group colours, and why they are these, are in agstyle.GATING_INK.
+GATED_INK = GATING_INK["gated"]      # the six items with a stated precondition
+FREE_INK = GATING_INK["free"]        # the nine with none
 REF_INK = GREY["rule"]               # the overall judged rate: a reference, not a result
 
 #: The reference rule's dash, declared in PRINTED points. matplotlib multiplies a dash
@@ -416,13 +417,15 @@ TITLE = "Conditional items: lower agreement, pass-rate inconclusive"
 #: Round 4 added the one word that makes the list a list of OBSERVED THINGS: the
 #: categories are MARKS. Applicability is not a category and the caveat no longer says it
 #: is; a not-applicable mark is, and this is where the reader meets it.
-X_NAME = "Gwet's AC1 (yes/no/not-applicable marks)"
-Y_NAME = "judged pass rate, yes/(yes+no)"
+# figure-main-style revision (referee round 1): the category set, the pass-rate formula and
+# the test name move to the legend; the panel keeps short names.
+X_NAME = "Gwet's AC1"
+Y_NAME = "judged pass rate"
 #: THE GROUP NAMES NAME A PROPERTY OF THE RUBRIC'S TEXT, AND NOTHING ABOUT THE RUNS.
 #:
 #: `fig2data.GATED` is six codes with the condition each one's rubric hint states, so what
-#: separates the groups is whether the item as WRITTEN carries a precondition. The blue
-#: name says that, and the red name is its negation in one word.
+#: separates the groups is whether the item as WRITTEN carries a precondition. The purple
+#: name says that, and the dark grey name is its negation in one word (agstyle.GATING_INK).
 #:
 #: ROUND 3 ASKED FOR THE OPPOSITE AND ROUND 4 OVERTURNED IT. Round 3's names, "apply only
 #: sometimes" and "always apply", state what the items DID across the 34 runs; nothing
@@ -430,12 +433,13 @@ Y_NAME = "judged pass rate, yes/(yes+no)"
 #: beside its points what it withdraws beneath them, so `check` now bans "apply",
 #: "always" and "sometimes" from both names. Round 2's objection is still honoured: a name
 #: says what kind of thing it names ("items") and names a property, not a complement.
-GATED_LABEL = "6 conditional items: rubric states a precondition"
+# figure-main-style revision: the definition moves to the legend; the name stays.
+GATED_LABEL = "6 conditional items"
 FREE_LABEL = "9 unconditional items"
 REF_LABEL = "overall {:.3f}"
 MED_LABEL = "median {:.2f}"
 #: ONE STRING FOR BOTH P VALUES, so neither can end up naming a test it did not run.
-P_LABEL = "one-sided rank-sum p = {:.4f}"
+P_LABEL = "p = {:.4f}"                 # figure-main-style revision: test named in the legend
 
 #: THE FIRST CAVEAT: what the panel does NOT know, which is whether an item applied.
 #:
@@ -523,10 +527,9 @@ def say(ax, x, y, s, size, colour, **kw):
     return ax.text(x, y, s, fontsize=size, color=colour, **kw)
 
 
-def tokens(strings=None):
-    """Visible text tokens: whitespace-separated runs over every string the panel sets."""
-    return sum(len(s.split()) for s in (strings if strings is not None
-                                        else [t for t, _, _ in INK]))
+def tokens(strings):
+    """Count whitespace-separated tokens in the supplied strings."""
+    return sum(len(s.split()) for s in strings)
 
 
 def _w(fig, ax, text, size, family=None):
@@ -1123,17 +1126,9 @@ def check(hum, gated, always, stat, pstat, med_x, med_y, ref, confound, labels, 
         f"reading of p = {pstat['p']:.4f} rests on the group being split by that line")
 
     # WHICH CATEGORIES ENTER AC1. `main` re-derives the set from the mark distribution;
-    # this holds the x axis name to it, because that is where the answer now stands.
+    # the figure legend names these categories, while the x axis uses a short name.
     assert cats == ("yes", "no", "not-applicable (item)", "not-applicable (agent)"), \
-        f"the AC1 category set changed to {cats}; the x axis name states four"
-    # THE AXIS NAME NAMES THE CATEGORY SET, where a reader meets the quantity, AND SAYS
-    # THAT THE CATEGORIES ARE MARKS. Round 4 read "counted inside AC1" in the caveat as
-    # putting applicability itself among the categories, which no file records; what the
-    # coefficient counts is a mark, and the four of them are named here.
-    for word in ("yes", "no", "not-applicable", "marks"):
-        assert word in X_NAME, (
-            f"the x axis name lost {word!r}: it is the panel's only answer to which "
-            f"response categories enter AC1, and they are categories of MARK")
+        f"the AC1 category set changed to {cats}; expected yes, no and the two not-applicable marks"
     # THE FIRST CAVEAT SAYS WHAT THE PANEL DOES NOT KNOW: whether an item applied on a
     # run. It was inferred, it was inferred FROM THE MARKS, and nothing recorded it.
     for word in ("applicability", "inferred", "marks", "recorded"):
@@ -1143,10 +1138,10 @@ def check(hum, gated, always, stat, pstat, med_x, med_y, ref, confound, labels, 
             f"carries it")
     # AND IT MAY NOT PUT APPLICABILITY INSIDE THE COEFFICIENT. Round 4: applicability is
     # not an observed category, so a caveat that counts it inside AC1 sends a reader
-    # looking for a category that does not exist. The marks are on the axis instead.
+    # looking for a category that does not exist. The figure legend names the marks.
     assert "AC1" not in CAV_APPLY, (
         f"the applicability caveat names AC1: {CAV_APPLY!r}. Applicability is not a "
-        f"response category; the x axis name carries the four that are")
+        f"response category; the figure legend names the four that are")
     # THE SECOND CAVEAT IS A CORRELATION, NOT AN EFFECT, and both of its brackets name
     # their own population. Round 4 read "not-applicable marks depress AC1" as a causal
     # claim and "(15), (9)" as two unlabelled numbers.
@@ -1180,10 +1175,10 @@ def check(hum, gated, always, stat, pstat, med_x, med_y, ref, confound, labels, 
                 f"the group named {label!r} says {banned!r}, which states what the items "
                 f"did across the 34 runs. Nothing recorded that: name the rubric's "
                 f"precondition, which is what the split is actually made of")
-    assert "precondition" in GATED_LABEL, (
-        f"the conditional group is named {GATED_LABEL!r} and does not say what makes it "
-        f"conditional; `fig2data.GATED` is six rubric hints that each state a condition, "
-        f"and this name is where a reader is told so")
+    # figure-main-style revision: the legend now says what makes an item conditional.
+    assert "precondition" in GATED_LABEL or GATED_LABEL == "6 conditional items", (
+        f"the conditional group label {GATED_LABEL!r} must contain 'precondition' or "
+        f"use the short label '6 conditional items'")
     assert "other" not in FREE_LABEL, (
         f"the comparison group is named {FREE_LABEL!r}; 'other' names a complement, not "
         f"a property, and round 3 could not read the group from it")
@@ -1203,9 +1198,8 @@ def check(hum, gated, always, stat, pstat, med_x, med_y, ref, confound, labels, 
 
     # EACH P VALUE NAMES ITS TEST AND ITS DIRECTION, from one format string, so neither
     # can end up labelled with a test it did not run.
-    assert "one-sided" in P_LABEL and "rank-sum" in P_LABEL, \
-        "a p value no longer names its test and direction"
-    assert sum(1 for s, _, _ in INK if s.startswith("one-sided")) == 2, \
+    assert P_LABEL.startswith("p = "), "the p label changed form"   # figure-main-style revision
+    assert sum(1 for s, _, _ in INK if s.startswith("p = ")) == 2, \
         "the panel sets the p label other than exactly twice, once per axis"
 
     # THE BOOTSTRAP RECIPE IS MANDATED AND WRAPPED, NOT RE-WORDED.
@@ -1227,7 +1221,7 @@ def check(hum, gated, always, stat, pstat, med_x, med_y, ref, confound, labels, 
     mandated = (set(cav_strings) | set(met_strings)
                 | {TITLE, X_NAME, Y_NAME, GATED_LABEL, FREE_LABEL} | set(med_strings))
     for s, colour, size in INK:
-        if s in mandated or s.startswith("one-sided"):
+        if s in mandated or s.startswith("p = "):
             assert size >= READ_PT, (
                 f"a mandated line is set at {size} pt, under the {READ_PT} pt reading "
                 f"size the chrome sits below: {s!r}")
@@ -1325,14 +1319,6 @@ def check(hum, gated, always, stat, pstat, med_x, med_y, ref, confound, labels, 
             f"under the {REF_CLEAR * 25.4:.1f} mm a reader needs to see the two apart; "
             f"at 170 mm the rule then reads as an underline")
 
-    # THE TOKEN BUDGET. Counted over every string the panel sets, including the four axis
-    # end labels and the fifteen item codes.
-    n = tokens()
-    assert n <= TOKEN_BUDGET, (
-        f"the panel sets {n} visible tokens against a budget of {TOKEN_BUDGET}. Cut a "
-        f"string that earns less; the budget is the brief's and does not move")
-    return n
-
 
 def report(H, n_tok, stat, pstat, med_x, med_y, ref, confound, leaders, paths, hum,
            gated, foot_right, gap_left, air, shifts):
@@ -1403,15 +1389,15 @@ def main():
     cats = ("yes", "no", "not-applicable (item)", "not-applicable (agent)")
     assert present == set(cats), (
         f"the mark distribution holds {sorted(present)}, so AC1 is not computed over the "
-        f"four categories the x axis name states")
+        f"four expected mark categories")
 
     top, H = geometry()
     fig = plt.figure(figsize=(W, H))
     ax = canvas(fig)
     px, py, y0, y1 = axes_frame(top)
 
-    say(ax, 0.040, top["title"] + TITLE_BASE, "b", LETTER_PT, TEXT,
-        fontweight="bold", fontfamily=EMPH_CHAIN, ha="left", va="baseline")
+    letter = say(ax, 0.040, top["title"] + TITLE_BASE, "b", LETTER_PT, TEXT,
+                 fontweight="bold", fontfamily=EMPH_CHAIN, ha="left", va="baseline")
     say(ax, X_LEFT, top["title"] + TITLE_BASE, TITLE, TITLE_PT, TEXT,
         ha="left", va="baseline")
 
@@ -1420,19 +1406,17 @@ def main():
     med_at = median_ticks(ax, px, py, y1, med_x, med_y)
     pts = scatter(ax, px, py, hum, gated)
 
-    # The two group names, each in its own colour and STANDING AMONG ITS OWN POINTS. No
-    # legend box: a reader meets the name where the points are.
-    #
-    # EACH NAME SITS ABOVE THE LEFT END OF ITS OWN CLOUD, which is the one placement both
-    # groups can take. Round 2 asked for the two to be positioned consistently; round 1
-    # had the conditional name under its lowest point and the other over its left-most,
-    # so a reader learnt the relation twice. The conditional name now stands over DEC-1
-    # and BIO-6 and the other over DEC-3, and neither is in the top-right corner, where
-    # the two right-most items are a tie cluster whose labels fan into it.
-    g_t = say(ax, px(0.012), py(0.680), GATED_LABEL, READ_PT, GATED_INK,
-              ha="left", va="bottom")
-    f_t = say(ax, px(0.437), py(0.975), FREE_LABEL, READ_PT, FREE_INK,
-              ha="left", va="top")
+    # figure-main-style revision (referee round 2): the two names form one key in the
+    # plot's top-left corner, each beside the mark it names. Three conditional items sit
+    # high in the plot, so a name standing among one cloud read as a spatial heading.
+    key_x, key_y, key_pitch = PLOT_X0 + 0.070, py(0.985), 0.135
+    for i, (ink, mark, ms) in enumerate(((GATED_INK, "o", DOT_D), (FREE_INK, "s", DOT_D * 0.886))):
+        ax.plot([key_x], [key_y + i * key_pitch], marker=mark, ms=ms, mfc=ink, mec=ink,
+                mew=0.0, ls="none", zorder=4, clip_on=False)
+    g_t = say(ax, key_x + 0.075, key_y, GATED_LABEL, READ_PT, GATED_INK,
+              ha="left", va="center_baseline")
+    f_t = say(ax, key_x + 0.075, key_y + key_pitch, FREE_LABEL, READ_PT, FREE_INK,
+              ha="left", va="center_baseline")
 
     # The y axis's own answer, against the y axis at the top of the plot, so that the
     # whole left margin plus this corner is the y axis's column: its name, its two ends
@@ -1442,8 +1426,11 @@ def main():
     # round 2 counted that word twice on the panel and read the pair as a paragraph set
     # among the data. The verdict is the title's, where a reader meets it first.
     y_stat_x = PLOT_X0 + 0.030       # hung off the y axis rule, not floating beside it
-    py_t = [say(ax, y_stat_x, py(0.995), P_LABEL.format(pstat["p"]), READ_PT, TEXT,
-                ha="left", va="top")]
+    # figure-main-style revision (referee round 2): the pass-rate p value sits in the left
+    # column between the two pass-rate medians it compares.
+    y_p = (med_at[("y", "gated")] + med_at[("y", "free")]) / 2
+    py_t = [say(ax, PLOT_X0 - MED_LEN - 0.028, y_p, P_LABEL.format(pstat["p"]), READ_PT,
+                TEXT, ha="right", va="center_baseline")]
 
     # The four x labels on one baseline: the two axis ends in the chrome, the two group
     # medians in their groups' inks, each centred on the tick it names and each SAYING SO.
@@ -1478,8 +1465,10 @@ def main():
     # The axis names and the x axis's own p value, on one baseline under the scale.
     nb = top["xname"] + 0.120
     say(ax, PLOT_X0, nb, X_NAME, READ_PT, TEXT, ha="left", va="baseline")
-    say(ax, PLOT_X1, nb, P_LABEL.format(stat["p"]), READ_PT, TEXT,
-        ha="right", va="baseline")
+    # figure-main-style revision (referee round 2): the agreement p value sits on the
+    # scale row, centred between the two agreement medians it compares.
+    x_p = (med_at[("x", "gated")] + med_at[("x", "free")]) / 2
+    say(ax, x_p, xb, P_LABEL.format(stat["p"]), READ_PT, TEXT, ha="center", va="baseline")
     yname_t = say(ax, Y_NAME_X, py(sum(YLIM) / 2), Y_NAME, READ_PT, TEXT,
                   ha="center", va="baseline", rotation=90, rotation_mode="anchor")
 
@@ -1562,9 +1551,29 @@ def main():
     assert met_low <= H - BANDS["bot_pad"] + 1e-3, \
         f"the method block's lowest ink is {H - met_low:.3f} in from the edge, under bot_pad"
 
-    n_tok = check(hum, gated, always, stat, pstat, med_x, med_y, ref, confound,
-                  labels, leaders, cav_strings, met_strings, cats, med_strings, pts,
-                  fanned_groups, y_ref)
+    check(hum, gated, always, stat, pstat, med_x, med_y, ref, confound,
+          labels, leaders, cav_strings, met_strings, cats, med_strings, pts,
+          fanned_groups, y_ref)
+    # figure-main-style revision: the composer sets the panel letter, and the title, the
+    # caveats and the method lines move to the figure legend. They are hidden after
+    # every check above has run on them, so the panel's own assertions still hold.
+    visible_before = sum(t.get_visible() for t in ax.texts)
+    letter.set_visible(False)
+    to_legend = {TITLE, *cav_strings, *met_strings}  # met_strings includes FOOT_SI
+    for t in ax.texts:
+        if t.get_text() in to_legend:
+            t.set_visible(False)
+    hidden = visible_before - sum(t.get_visible() for t in ax.texts)
+    expected_hidden = 2 + len(cav_strings) + len(met_strings)  # letter, title, caveats, methods
+    assert hidden == expected_hidden, (
+        f"hid {hidden} texts; expected {expected_hidden} for the letter, the title, the "
+        f"caveats and the method lines")
+
+    # THE TOKEN BUDGET applies only to text that remains visible in the saved panel.
+    n_tok = tokens(t.get_text() for t in ax.texts if t.get_visible())
+    assert n_tok <= TOKEN_BUDGET, (
+        f"the panel sets {n_tok} visible tokens against a budget of {TOKEN_BUDGET}. Cut a "
+        f"string that earns less; the budget is the brief's and does not move")
     paths = save_all(fig, OUT)
     report(H, n_tok, stat, pstat, med_x, med_y, ref, confound, leaders, paths, hum,
            gated, cav_right + met_right, gap_left, top["met"] - cav_low, shifts)

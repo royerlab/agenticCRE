@@ -1,5 +1,11 @@
 Figure 2, panel a. The benchmark.
 
+*** LETTER AND TITLE MOVED 2026-11-07. *** The panel draws no letter and no title. The
+assembly (assemble.py, fig2_layout.json) sets the letter "a" and the short label
+"CRE-DesignBench"; the title sentence below goes to the legend (fig2_legend_draft.md).
+The author ruled on 2026-11-03 that text leaves the figure for the legend, and on
+2026-11-04 accepted this panel as revised. Do not flag the missing title.
+
 THE SENTENCE THIS PANEL MUST MAKE A READER BELIEVE:
   "CRE-DesignBench is 34 expert-authored tasks across 9 strata, and the kind of answer the
    agent returns depends on the stratum."
