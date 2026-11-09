@@ -209,6 +209,40 @@ def human_items(stats=None):
     return out
 
 
+def pooled_ci(codes, reps=4000, seed=20261005):
+    """Pooled judged pass rate over `codes` and its 95% interval, from the raw human marks.
+
+    The method of agenticCRE-expert-eval's stats.py, which made every interval in
+    stats.json: a cluster bootstrap that resamples the 34 runs with replacement and keeps
+    the five reviewers fixed, the judged rule (yes / (yes + no)), B = 4000, seed 20261005,
+    and the same percentile indexing. stats.json stores no interval for a group of items,
+    so a figure that draws one computes it here. Its own random stream differs from
+    stats.py's, which draws every interval from one shared stream, so a bound can differ
+    from a stats.py bound by bootstrap noise; `selfcheck` measures that on the overall
+    interval, which stats.json does store.
+    """
+    import random
+    codes = set(codes)
+    yes, den = collections.Counter(), collections.Counter()
+    with open(HUM_MARKS, newline="") as fh:
+        for m in csv.DictReader(fh):
+            if m["item"] in codes and m["value"] in ("Y", "N"):
+                den[m["run"]] += 1
+                yes[m["run"]] += m["value"] == "Y"
+    runs = sorted({t["id"] for t in load_runs()})
+    rate = sum(yes.values()) / sum(den.values())
+    rng = random.Random(seed)
+    boots = []
+    for _ in range(reps):
+        rs = [rng.choice(runs) for _ in runs]
+        d = sum(den[r] for r in rs)
+        if d:
+            boots.append(sum(yes[r] for r in rs) / d)
+    boots.sort()
+    lo, hi = boots[int(0.025 * (len(boots) - 1))], boots[int(0.975 * (len(boots) - 1))]
+    return rate, (lo, hi)
+
+
 def simulated_items():
     """Per item from the raw simulated marks: judged pass, judged-n, contaminated cells.
 
