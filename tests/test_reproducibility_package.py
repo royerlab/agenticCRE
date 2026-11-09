@@ -16,7 +16,7 @@ m = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(m)
 
 
-def setup(tmp_path, payload=b'{"normal":true}\n', suffix="json"):
+def make_inventory(tmp_path, payload=b'{"normal":true}\n', suffix="json"):
     name = m.PREFIX + "synthetic-study/result." + suffix
     source = tmp_path / "repo" / name
     source.parent.mkdir(parents=True)
@@ -30,7 +30,7 @@ def setup(tmp_path, payload=b'{"normal":true}\n', suffix="json"):
 
 def test_determinism_exact_byte_roundtrip_and_source_independent_verification(tmp_path):
     payload = b'{\r\n  "normal" : true, "values": [1, 2]\r\n}\r\n'
-    source, inventory, _ = setup(tmp_path, payload)
+    source, inventory, _ = make_inventory(tmp_path, payload)
     (source.parent / "unlisted.txt").write_text("not in reviewed inventory")
     first = m.package(tmp_path / "repo", inventory, tmp_path / "one")
     second = m.package(tmp_path / "repo", inventory, tmp_path / "two")
@@ -49,7 +49,7 @@ def test_determinism_exact_byte_roundtrip_and_source_independent_verification(tm
 
 
 def test_missing_changed_and_oversized_inputs_fail_without_outputs(tmp_path):
-    source, inventory, _ = setup(tmp_path)
+    source, inventory, _ = make_inventory(tmp_path)
     source.write_bytes(b'{"normal":truE}\n')
     with pytest.raises(m.PackagingError, match="size_or_hash_changed"):
         m.package(tmp_path / "repo", inventory, tmp_path / "same-size")
@@ -68,7 +68,7 @@ def test_missing_changed_and_oversized_inputs_fail_without_outputs(tmp_path):
 
 @pytest.mark.parametrize("bad", ["/etc/passwd", "../secret", m.PREFIX + "../secret", m.PREFIX + "a/./b", m.PREFIX + "a\\b", m.PREFIX + "a\x00b", "analysis/other/outputs/a"])
 def test_traversal_and_scope_rejected_with_generic_path(tmp_path, bad):
-    _, inventory, value = setup(tmp_path)
+    _, inventory, value = make_inventory(tmp_path)
     value["files"][0]["path"] = bad
     inventory.write_text(json.dumps(value))
     with pytest.raises(m.PackagingError) as exc:
@@ -78,7 +78,7 @@ def test_traversal_and_scope_rejected_with_generic_path(tmp_path, bad):
 
 
 def test_duplicate_inventory_and_symlink_file_or_parent_rejected(tmp_path):
-    source, inventory, value = setup(tmp_path)
+    source, inventory, value = make_inventory(tmp_path)
     value["files"].append(deepcopy(value["files"][0]))
     inventory.write_text(json.dumps(value))
     with pytest.raises(m.PackagingError, match="duplicate_path"):
@@ -108,7 +108,7 @@ def test_duplicate_inventory_and_symlink_file_or_parent_rejected(tmp_path):
     "AIza" + "A" * 32, "glpat-" + "A" * 30, "xoxb-" + "A" * 30,
 ])
 def test_common_secret_rules_fail_before_output_and_do_not_echo_match(tmp_path, secret):
-    _, inventory, _ = setup(tmp_path, secret.encode(), "txt")
+    _, inventory, _ = make_inventory(tmp_path, secret.encode(), "txt")
     with pytest.raises(m.PackagingError) as exc:
         m.package(tmp_path / "repo", inventory, tmp_path / "out")
     assert secret not in str(exc.value)
@@ -124,7 +124,7 @@ def test_common_secret_rules_fail_before_output_and_do_not_echo_match(tmp_path, 
     b'{"text":"\\u0073\\u006b-' + b'A' * 30 + b'"}',
 ])
 def test_json_short_duplicate_unicode_and_nested_credentials_are_scanned(tmp_path, payload):
-    _, inventory, _ = setup(tmp_path, payload)
+    _, inventory, _ = make_inventory(tmp_path, payload)
     with pytest.raises(m.PackagingError):
         m.package(tmp_path / "repo", inventory, tmp_path / "out")
     assert not (tmp_path / "out").exists()
@@ -132,7 +132,7 @@ def test_json_short_duplicate_unicode_and_nested_credentials_are_scanned(tmp_pat
 
 def test_documented_status_placeholders_pass_but_direct_present_password_does_not(tmp_path):
     payload = json.dumps({"credential_status": {"ANTHROPIC_API_KEY": "present"}, "api_key": None, "password": "<redacted>"}).encode()
-    _, inventory, _ = setup(tmp_path, payload)
+    _, inventory, _ = make_inventory(tmp_path, payload)
     assert m.package(tmp_path / "repo", inventory, tmp_path / "safe")["scan_performed"]
     with pytest.raises(m.PackagingError, match="json_credential_field"):
         m.scan(b'{"password":"present"}', "synthetic.json", (), json_required=True)
@@ -147,7 +147,7 @@ api_key = os.environ.get("OPENAI_API_KEY", None)
 def example(api_key: str | None = None):
     return api_key
 '''
-    _, inventory, _ = setup(tmp_path, source, "py")
+    _, inventory, _ = make_inventory(tmp_path, source, "py")
     assert m.package(tmp_path / "repo", inventory, tmp_path / "out")["scan_performed"]
     for text in ('API_KEY = "short"', 'def example(api_key: str = "short"): pass',
                  'credentials = {"x-api-key": "short"}', 'api_key = os.getenv("OPENAI_API_KEY", "short")'):
@@ -175,7 +175,7 @@ private_key: '<redacted>'
 def test_current_environment_value_scanned_without_metadata_or_error_leak(tmp_path, monkeypatch):
     secret = "synthetic-current-environment-value-763"
     monkeypatch.setenv("TEST_PACKAGING_ACCESS_TOKEN", secret)
-    _, inventory, _ = setup(tmp_path, json.dumps({"ordinary": secret}).encode())
+    _, inventory, _ = make_inventory(tmp_path, json.dumps({"ordinary": secret}).encode())
     with pytest.raises(m.PackagingError) as exc:
         m.package(tmp_path / "repo", inventory, tmp_path / "out")
     assert str(exc.value).endswith(": current_environment_secret")
@@ -186,12 +186,12 @@ def test_environment_control_flags_are_not_treated_as_secret_values(tmp_path, mo
     monkeypatch.setenv("TOKENIZERS_PARALLELISM", "false")
     monkeypatch.setenv("HF_HUB_DISABLE_IMPLICIT_TOKEN", "1")
     monkeypatch.setenv("MAX_TOKEN_COUNT", "true")
-    _, inventory, _ = setup(tmp_path, b'{"normal":true,"flag":false,"count":1}\n')
+    _, inventory, _ = make_inventory(tmp_path, b'{"normal":true,"flag":false,"count":1}\n')
     assert m.package(tmp_path / "repo", inventory, tmp_path / "out")["scan_performed"]
 
 
 def test_member_name_and_exclusion_metadata_are_scanned_before_any_output(tmp_path):
-    _, inventory, value = setup(tmp_path)
+    _, inventory, value = make_inventory(tmp_path)
     secret = "sk-" + "Z" * 30
     value["exclusions"] = [secret]
     inventory.write_text(json.dumps(value))
@@ -207,14 +207,14 @@ def test_member_name_and_exclusion_metadata_are_scanned_before_any_output(tmp_pa
 
 
 def test_non_utf8_input_and_existing_output_fail_safely(tmp_path):
-    _, inventory, _ = setup(tmp_path, b'\xff', "txt")
+    _, inventory, _ = make_inventory(tmp_path, b'\xff', "txt")
     with pytest.raises(m.PackagingError, match="non_utf8"):
         m.package(tmp_path / "repo", inventory, tmp_path / "invalid")
     assert not (tmp_path / "invalid").exists()
 
 
 def test_exclusive_output_and_cleanup_after_owned_archive_verification_failure(tmp_path, monkeypatch):
-    _, inventory, _ = setup(tmp_path)
+    _, inventory, _ = make_inventory(tmp_path)
     destination = tmp_path / "existing"
     destination.mkdir()
     (destination / "keep.txt").write_text("existing data")
@@ -243,7 +243,7 @@ def test_verify_rejects_oversized_archive_before_reading_payload(tmp_path, monke
 
 
 def test_archive_tamper_extra_member_and_symlink_rejected(tmp_path):
-    _, inventory, _ = setup(tmp_path)
+    _, inventory, _ = make_inventory(tmp_path)
     receipt = m.package(tmp_path / "repo", inventory, tmp_path / "out")
     data = (tmp_path / "out" / m.ARCHIVE).read_bytes()
     with pytest.raises(m.PackagingError, match="compressed_hash_mismatch"):
@@ -266,7 +266,7 @@ def test_archive_tamper_extra_member_and_symlink_rejected(tmp_path):
 
 
 def test_malformed_manifest_and_receipt_errors_are_sanitized(tmp_path):
-    _, inventory, _ = setup(tmp_path)
+    _, inventory, _ = make_inventory(tmp_path)
     m.package(tmp_path / "repo", inventory, tmp_path / "out")
     receipt = tmp_path / "bad-receipt.json"
     receipt.write_text("[]")
