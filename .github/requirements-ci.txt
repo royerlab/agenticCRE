@@ -1,3 +1,6 @@
 # CI-only: match the audited numeric baseline without CUDA dependencies.
 # This does not constrain the runtime installed by users.
 torch==2.6.0+cpu
+
+# Match the SDK version audited for the tool-access study in CI tests.
+claude-agent-sdk==0.1.45

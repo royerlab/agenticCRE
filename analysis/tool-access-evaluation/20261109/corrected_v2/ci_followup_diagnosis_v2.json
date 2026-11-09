@@ -1,0 +1,31 @@
+{
+  "ci_only_fix": {
+    "namespace": "Enable unprivileged user namespaces on disposable runner when sysctl keys exist; execute the launcher-equivalent unshare preflight before tests. Isolation tests remain unchanged.",
+    "sdk": "Constrain claude-agent-sdk==0.1.45 for CI only, matching frozen study and local test version.",
+    "sha256": {
+      ".github/requirements-ci.txt": "f21f1d14bb7601958f56b952a78eaf741223d3b2ffcff80bd8bc87306297ef70",
+      ".github/workflows/CI.yaml": "ee3de3b125eab9bf9577e7f843a0df649de5be8d7803378513023e61bab06c67"
+    }
+  },
+  "ci_run_id": 42707012449,
+  "failures": {
+    "paired_runner": {
+      "count": 1,
+      "error": "expected completed but sandbox-backed attempt failed after namespace setup error"
+    },
+    "sandbox_namespace": {
+      "count": 4,
+      "error": "SandboxSetupError: no sandbox attestation; stderr=unshare: write failed /proc/self/uid_map: Operation not permitted"
+    },
+    "sdk_fake_transport": {
+      "cause": "CI resolved claude-agent-sdk 0.2.180; frozen study uses 0.1.45",
+      "count": 1,
+      "error": "AttributeError: 'Query' object has no attribute '_first_result_event'"
+    }
+  },
+  "frozen_runtime_modified": false,
+  "head_commit": "48eb7e42",
+  "limitations": "The CI preflight has not yet run on the hosted runner; its result will establish whether sysctl provisioning is sufficient. No tests were skipped or weakened.",
+  "result": "6 failed, 3833 passed, 129 skipped, 9 deselected; all matrix jobs terminated",
+  "schema_version": "tool-access-ci-followup-diagnosis-v2"
+}

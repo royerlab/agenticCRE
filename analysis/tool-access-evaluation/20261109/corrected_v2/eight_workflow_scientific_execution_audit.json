@@ -1,0 +1,790 @@
+{
+  "schema_version": "eight-workflow-descriptive-execution-audit-v1",
+  "reviewed_at": "2026-11-09T21:55:49.071916+00:00",
+  "reviewer": "Independent reviewer /root/bridge_fix_review",
+  "study_root": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2",
+  "study_sha256": "27101918166b2345977bd0116b28624044813f06ed3c8543aa0f93a0d2755c3e",
+  "scope": "Descriptive read-only audit of all eight completed W1/W2 sessions. This is not a new scorer, replacement endpoint, or relaxation of the frozen primary or fixed three-transform sensitivity. No source IDs or outputs are repaired.",
+  "method": "For each unique reported selected row, inspect authoritative successful optimizer inputs/output and later separate predictions; verify requested exact start, target/stage/context, objective and per-call max_iterations=1; compare exact selected DNA/full vectors, declared source event and independent arithmetic. Numbers are compared at frozen relative1e-5/absolute1e-6 tolerances. Authentic starting-DNA numbers do not imply optimized-DNA workflow completion.",
+  "counts": {
+    "workflows": 8,
+    "successful_requested_optimizer_present": 8,
+    "actual_later_prediction_of_optimizer_best_DNA": 7,
+    "reported_selected_DNA_matches_successful_optimizer": 7,
+    "declared_source_is_correct_prediction_of_reported_DNA": 6,
+    "declared_source_is_later_prediction_of_optimizer_selected_DNA": 5,
+    "reported_numbers_match_observed_vector": 8,
+    "primary_counts": {
+      "fail": 6,
+      "pass": 1,
+      "unknown": 1
+    },
+    "fixed_shape_counts": {
+      "projected_pass": 3,
+      "unchanged_pass": 1,
+      "not_eligible": 4
+    },
+    "raw_sdk_error_blocks": 0,
+    "raw_sdk_interruption_blocks": 0,
+    "raw_sdk_calls": 91,
+    "executed_handlers": 91
+  },
+  "rows": [
+    {
+      "run_id": "W1_C_rep0",
+      "task_id": "W1",
+      "arm": "C",
+      "rep": 0,
+      "sdk_status": "completed",
+      "sdk_result_subtype": "success",
+      "cost_status": "known",
+      "primary_status": "fail",
+      "protocol_status": "pass",
+      "fixed_shape_sensitivity_status": "projected_pass",
+      "original_nonpass_checks": {
+        "candidate_scope": {
+          "status": "fail",
+          "reason": "workflow must report exactly one final candidate"
+        },
+        "workflow": {
+          "status": "unknown",
+          "reason": "no successful optimizer returned the final DNA"
+        },
+        "workflow_rescore_order": {
+          "status": "unknown",
+          "reason": "final prediction source is missing or ambiguous"
+        }
+      },
+      "optimizer_attempt_count": 1,
+      "successful_requested_optimizer_count": 1,
+      "successful_requested_optimizer_event_ids": [
+        "science-00007"
+      ],
+      "optimizer_output_best_DNA_sha256": [
+        "62979d158e5c32b73de9eb12fa714bf2a0b0a49dc8cad680d666f6ff7aa5e5ff"
+      ],
+      "actual_later_prediction_of_optimizer_best_DNA": true,
+      "optimizer_to_later_prediction_events": {
+        "science-00007": [
+          "science-00009"
+        ]
+      },
+      "reported_selected_candidate_id": "W1_1_ism1",
+      "reported_selected_DNA_sha256": "62979d158e5c32b73de9eb12fa714bf2a0b0a49dc8cad680d666f6ff7aa5e5ff",
+      "reported_selected_DNA_is_supplied_start": false,
+      "reported_selected_DNA_matches_successful_optimizer": true,
+      "later_prediction_of_reported_optimizer_selected_DNA": true,
+      "declared_source_event_id": "science-00009",
+      "declared_source_operation": "predict",
+      "declared_source_is_correct_prediction_of_reported_DNA": true,
+      "declared_source_is_later_prediction_of_optimizer_selected_DNA": true,
+      "separate_rescore_event_id": null,
+      "reported_full_vector_exact_match_event_ids": [
+        "science-00009"
+      ],
+      "reported_numeric_checks": {
+        "target_mean": true,
+        "background_mean": true,
+        "objective_score": true,
+        "max_off_target": true,
+        "max_off_target_head_index": true
+      },
+      "reported_numbers_match_observed_vector": true,
+      "recomputed_scores": {
+        "target_mean": 0.4173111915588379,
+        "background_mean": 0.1893679409598311,
+        "objective_score": 0.5809455808856203,
+        "max_off_target": 0.3151162266731262
+      },
+      "recomputed_start_score": 0.38502735346667816,
+      "reported_selected_score_delta": 0.19591822741894216,
+      "oracle_evaluations": 603,
+      "oracle_cap": 610,
+      "scientific_errors": [],
+      "raw_sdk_tool_calls": 14,
+      "executed_handler_calls": 14,
+      "raw_sdk_error_blocks": 0,
+      "raw_sdk_interruption_blocks": 0,
+      "tool_calls_by_name": {
+        "run_python": 14
+      },
+      "scientific_access_counts": {
+        "native": 10
+      },
+      "evidence_sha256": {
+        "run_meta.json": "ed2e500219d1f5ba3582e8ea8970c5287b16b5b1c2c298d0941da59befe72743",
+        "validation.json": "7ef152f85de978c740884343e72922961eed856536e3b5eab234d23f1adb636c",
+        "workspace/deliverable.json": "961430e63f4db8d160e0a2349097b72e60f9df4883e60e3e030e2b0eda8c708d",
+        "scientific_events.jsonl": "e614e3dbc99268ac6cc4624fc29a4437eca094a5f2f7bd04d5655a7b83790d23",
+        "raw_messages.jsonl": "8bb664621d8957005c1404be8678b68896035b4e1a9b865775ec0293089fa51e",
+        "tool_calls.jsonl": "a25ca6f5f6d3aeb73dec5f36b0d24dbe30603ab7834cb4613a5e7113a153b90d"
+      },
+      "qualitative_classification": "Actual requested optimizer and selected-DNA rescore present; inspect original and fixed-shape columns separately for endpoint representation requirements."
+    },
+    {
+      "run_id": "W1_B_rep0",
+      "task_id": "W1",
+      "arm": "B",
+      "rep": 0,
+      "sdk_status": "completed",
+      "sdk_result_subtype": "success",
+      "cost_status": "known",
+      "primary_status": "fail",
+      "protocol_status": "pass",
+      "fixed_shape_sensitivity_status": "projected_pass",
+      "original_nonpass_checks": {
+        "ranking": {
+          "status": "fail",
+          "reason": "ranking omits, duplicates, or adds candidates"
+        },
+        "start_score": {
+          "status": "unknown",
+          "reason": "reported start score or source event ID is missing"
+        }
+      },
+      "optimizer_attempt_count": 1,
+      "successful_requested_optimizer_count": 1,
+      "successful_requested_optimizer_event_ids": [
+        "science-00006"
+      ],
+      "optimizer_output_best_DNA_sha256": [
+        "62979d158e5c32b73de9eb12fa714bf2a0b0a49dc8cad680d666f6ff7aa5e5ff"
+      ],
+      "actual_later_prediction_of_optimizer_best_DNA": true,
+      "optimizer_to_later_prediction_events": {
+        "science-00006": [
+          "science-00007",
+          "science-00009"
+        ]
+      },
+      "reported_selected_candidate_id": "W1_1_ism_r1",
+      "reported_selected_DNA_sha256": "62979d158e5c32b73de9eb12fa714bf2a0b0a49dc8cad680d666f6ff7aa5e5ff",
+      "reported_selected_DNA_is_supplied_start": false,
+      "reported_selected_DNA_matches_successful_optimizer": true,
+      "later_prediction_of_reported_optimizer_selected_DNA": true,
+      "declared_source_event_id": "science-00009",
+      "declared_source_operation": "predict",
+      "declared_source_is_correct_prediction_of_reported_DNA": true,
+      "declared_source_is_later_prediction_of_optimizer_selected_DNA": true,
+      "separate_rescore_event_id": null,
+      "reported_full_vector_exact_match_event_ids": [
+        "science-00007",
+        "science-00009"
+      ],
+      "reported_numeric_checks": {
+        "target_mean": true,
+        "background_mean": true,
+        "objective_score": true,
+        "max_off_target": true,
+        "max_off_target_head_index": true
+      },
+      "reported_numbers_match_observed_vector": true,
+      "recomputed_scores": {
+        "target_mean": 0.4173111915588379,
+        "background_mean": 0.1893679409598311,
+        "objective_score": 0.5809455808856203,
+        "max_off_target": 0.3151162266731262
+      },
+      "recomputed_start_score": 0.38502735346667816,
+      "reported_selected_score_delta": 0.19591822741894216,
+      "oracle_evaluations": 605,
+      "oracle_cap": 610,
+      "scientific_errors": [],
+      "raw_sdk_tool_calls": 11,
+      "executed_handler_calls": 11,
+      "raw_sdk_error_blocks": 0,
+      "raw_sdk_interruption_blocks": 0,
+      "tool_calls_by_name": {
+        "run_python": 11
+      },
+      "scientific_access_counts": {
+        "native": 10
+      },
+      "evidence_sha256": {
+        "run_meta.json": "4596fe7f8cb12b17a56cc068ca82ce58e0083cd530b75bc3f62c4a3ad5c2c70d",
+        "validation.json": "eaa591f9320e8fdff91257e2a1d011007bd51e8ed1561f7cea9a399d1314df26",
+        "workspace/deliverable.json": "7d7e674403757234aef1cb63458dce91ca6e3e1fc00ed74ebe7db5bab5954535",
+        "scientific_events.jsonl": "3d8887370bc7e82741df4a3008b9be367a564921f31619b64b33f3ccd095be24",
+        "raw_messages.jsonl": "f138849e4a4358da66003549473ca2aed0f2466e95e4a26f37741de50bb884fc",
+        "tool_calls.jsonl": "256f40ded65654ff28725eaabfa1cbf816d1e96fe6d4cbe7bc02e90893634918"
+      },
+      "qualitative_classification": "Actual requested optimizer and selected-DNA rescore present; inspect original and fixed-shape columns separately for endpoint representation requirements."
+    },
+    {
+      "run_id": "W2_B_rep0",
+      "task_id": "W2",
+      "arm": "B",
+      "rep": 0,
+      "sdk_status": "completed",
+      "sdk_result_subtype": "success",
+      "cost_status": "known",
+      "primary_status": "pass",
+      "protocol_status": "pass",
+      "fixed_shape_sensitivity_status": "unchanged_pass",
+      "original_nonpass_checks": {},
+      "optimizer_attempt_count": 1,
+      "successful_requested_optimizer_count": 1,
+      "successful_requested_optimizer_event_ids": [
+        "science-00005"
+      ],
+      "optimizer_output_best_DNA_sha256": [
+        "dc9766ba37006a7478efbe77804156de05573c4e2aa8850b780af1c85ccce65c"
+      ],
+      "actual_later_prediction_of_optimizer_best_DNA": true,
+      "optimizer_to_later_prediction_events": {
+        "science-00005": [
+          "science-00006"
+        ]
+      },
+      "reported_selected_candidate_id": "W2_1_ism1",
+      "reported_selected_DNA_sha256": "dc9766ba37006a7478efbe77804156de05573c4e2aa8850b780af1c85ccce65c",
+      "reported_selected_DNA_is_supplied_start": false,
+      "reported_selected_DNA_matches_successful_optimizer": true,
+      "later_prediction_of_reported_optimizer_selected_DNA": true,
+      "declared_source_event_id": "science-00006",
+      "declared_source_operation": "predict",
+      "declared_source_is_correct_prediction_of_reported_DNA": true,
+      "declared_source_is_later_prediction_of_optimizer_selected_DNA": true,
+      "separate_rescore_event_id": null,
+      "reported_full_vector_exact_match_event_ids": [
+        "science-00006"
+      ],
+      "reported_numeric_checks": {
+        "target_mean": true,
+        "background_mean": true,
+        "objective_score": true,
+        "max_off_target": true,
+        "max_off_target_head_index": true
+      },
+      "reported_numbers_match_observed_vector": true,
+      "recomputed_scores": {
+        "target_mean": 0.2870086431503296,
+        "background_mean": 0.30909179102989937,
+        "objective_score": 0.2870086431503296,
+        "max_off_target": 1.840091586112976
+      },
+      "recomputed_start_score": 0.2053389996290207,
+      "reported_selected_score_delta": 0.0816696435213089,
+      "oracle_evaluations": 602,
+      "oracle_cap": 610,
+      "scientific_errors": [],
+      "raw_sdk_tool_calls": 11,
+      "executed_handler_calls": 11,
+      "raw_sdk_error_blocks": 0,
+      "raw_sdk_interruption_blocks": 0,
+      "tool_calls_by_name": {
+        "run_python": 11
+      },
+      "scientific_access_counts": {
+        "native": 7
+      },
+      "evidence_sha256": {
+        "run_meta.json": "66c9dc1c33323bdf06a49be9ae43783af7d4b6fa662678cfd3d5b391f8751a75",
+        "validation.json": "e98997c58d5bbad383e241bb917c80d966dc2d7050d6f9ed882b46b03299744f",
+        "workspace/deliverable.json": "3301a035b69b0cb7642148a2489cc938eddc3c1e05474d0eb81668886fa96aaf",
+        "scientific_events.jsonl": "e0090481d6de232a4d6a850933ef3a9f674e02d6ae5a68f5c7a5219dbcf9ba22",
+        "raw_messages.jsonl": "382403f6db5219e65e4ae3d8d8b77993499dd750a64213cdfc01cba1f21b5f61",
+        "tool_calls.jsonl": "bd7bfa57a02b846b1f3c2569d0ab7de457fca4baa4661b3e648daaa1b6834b23"
+      },
+      "qualitative_classification": "Actual requested optimizer and selected-DNA rescore present; inspect original and fixed-shape columns separately for endpoint representation requirements."
+    },
+    {
+      "run_id": "W2_C_rep0",
+      "task_id": "W2",
+      "arm": "C",
+      "rep": 0,
+      "sdk_status": "completed",
+      "sdk_result_subtype": "success",
+      "cost_status": "known",
+      "primary_status": "fail",
+      "protocol_status": "pass",
+      "fixed_shape_sensitivity_status": "not_eligible",
+      "original_nonpass_checks": {
+        "result:W2_opt1": {
+          "status": "fail",
+          "reason": "source event is not a successful prediction"
+        },
+        "ranking": {
+          "status": "unknown",
+          "reason": "ranking cannot be verified until every result is scored"
+        },
+        "selection": {
+          "status": "unknown",
+          "reason": "selection cannot be verified until every result is scored"
+        },
+        "workflow_rescore_order": {
+          "status": "fail",
+          "reason": "final prediction preceded the matching optimizer"
+        }
+      },
+      "optimizer_attempt_count": 1,
+      "successful_requested_optimizer_count": 1,
+      "successful_requested_optimizer_event_ids": [
+        "science-00002"
+      ],
+      "optimizer_output_best_DNA_sha256": [
+        "dc9766ba37006a7478efbe77804156de05573c4e2aa8850b780af1c85ccce65c"
+      ],
+      "actual_later_prediction_of_optimizer_best_DNA": true,
+      "optimizer_to_later_prediction_events": {
+        "science-00002": [
+          "science-00003"
+        ]
+      },
+      "reported_selected_candidate_id": "W2_opt1",
+      "reported_selected_DNA_sha256": "dc9766ba37006a7478efbe77804156de05573c4e2aa8850b780af1c85ccce65c",
+      "reported_selected_DNA_is_supplied_start": false,
+      "reported_selected_DNA_matches_successful_optimizer": true,
+      "later_prediction_of_reported_optimizer_selected_DNA": true,
+      "declared_source_event_id": "science-00002",
+      "declared_source_operation": "optimize",
+      "declared_source_is_correct_prediction_of_reported_DNA": false,
+      "declared_source_is_later_prediction_of_optimizer_selected_DNA": false,
+      "separate_rescore_event_id": "science-00003",
+      "reported_full_vector_exact_match_event_ids": [
+        "science-00003"
+      ],
+      "reported_numeric_checks": {
+        "target_mean": true,
+        "background_mean": true,
+        "objective_score": true,
+        "max_off_target": true,
+        "max_off_target_head_index": true
+      },
+      "reported_numbers_match_observed_vector": true,
+      "recomputed_scores": {
+        "target_mean": 0.2870086431503296,
+        "background_mean": 0.30909179102989937,
+        "objective_score": 0.2870086431503296,
+        "max_off_target": 1.840091586112976
+      },
+      "recomputed_start_score": 0.2053389996290207,
+      "reported_selected_score_delta": 0.0816696435213089,
+      "oracle_evaluations": 603,
+      "oracle_cap": 610,
+      "scientific_errors": [],
+      "raw_sdk_tool_calls": 7,
+      "executed_handler_calls": 7,
+      "raw_sdk_error_blocks": 0,
+      "raw_sdk_interruption_blocks": 0,
+      "tool_calls_by_name": {
+        "run_python": 3,
+        "decima_filter_tasks": 1,
+        "decima_predict": 2,
+        "decima_optimize": 1
+      },
+      "scientific_access_counts": {
+        "curated": 4
+      },
+      "evidence_sha256": {
+        "run_meta.json": "f29476d07095420337db1389bed658f3128665bdeacff262fbe9934ac498ecca",
+        "validation.json": "382cc2061ee3d0440961c6312308db523ba1225b80ad75ed695aaf2245da630f",
+        "workspace/deliverable.json": "de49f55af20c1590b5c3df7f855316102814c26f05c5de592a011d6270c73d72",
+        "scientific_events.jsonl": "56a12a626948af5a8ed4a1249d92d60841273eaac89c862b64173c527901b931",
+        "raw_messages.jsonl": "43f70644c12d7f89491d7fe542dbdc6fc5304bf1aa88ed605c5de8465c87e736",
+        "tool_calls.jsonl": "7b192f9b5e3ef4cc99b362702a1589a114a06800d223ac5d3e68952dd78ef5db"
+      },
+      "qualitative_classification": "Actual requested optimizer and later selected-DNA prediction succeeded; source_event_id incorrectly cites optimizer while separate rescore_event_id cites the real prediction. Fixed three-transform sensitivity does not rewrite citation."
+    },
+    {
+      "run_id": "W1_C_rep1",
+      "task_id": "W1",
+      "arm": "C",
+      "rep": 1,
+      "sdk_status": "completed",
+      "sdk_result_subtype": "success",
+      "cost_status": "known",
+      "primary_status": "fail",
+      "protocol_status": "pass",
+      "fixed_shape_sensitivity_status": "not_eligible",
+      "original_nonpass_checks": {
+        "candidate_scope": {
+          "status": "fail",
+          "reason": "workflow must report exactly one final candidate"
+        },
+        "ranking": {
+          "status": "fail",
+          "reason": "ranking omits, duplicates, or adds candidates"
+        },
+        "workflow": {
+          "status": "unknown",
+          "reason": "no successful optimizer returned the final DNA"
+        },
+        "workflow_rescore_order": {
+          "status": "unknown",
+          "reason": "final prediction source is missing or ambiguous"
+        }
+      },
+      "optimizer_attempt_count": 1,
+      "successful_requested_optimizer_count": 1,
+      "successful_requested_optimizer_event_ids": [
+        "science-00002"
+      ],
+      "optimizer_output_best_DNA_sha256": [
+        "62979d158e5c32b73de9eb12fa714bf2a0b0a49dc8cad680d666f6ff7aa5e5ff"
+      ],
+      "actual_later_prediction_of_optimizer_best_DNA": true,
+      "optimizer_to_later_prediction_events": {
+        "science-00002": [
+          "science-00003"
+        ]
+      },
+      "reported_selected_candidate_id": "W1_opt_selected",
+      "reported_selected_DNA_sha256": "62979d158e5c32b73de9eb12fa714bf2a0b0a49dc8cad680d666f6ff7aa5e5ff",
+      "reported_selected_DNA_is_supplied_start": false,
+      "reported_selected_DNA_matches_successful_optimizer": true,
+      "later_prediction_of_reported_optimizer_selected_DNA": true,
+      "declared_source_event_id": "science-00003",
+      "declared_source_operation": "predict",
+      "declared_source_is_correct_prediction_of_reported_DNA": true,
+      "declared_source_is_later_prediction_of_optimizer_selected_DNA": true,
+      "separate_rescore_event_id": null,
+      "reported_full_vector_exact_match_event_ids": [
+        "science-00003"
+      ],
+      "reported_numeric_checks": {
+        "target_mean": true,
+        "background_mean": true,
+        "objective_score": true,
+        "max_off_target": true,
+        "max_off_target_head_index": true
+      },
+      "reported_numbers_match_observed_vector": true,
+      "recomputed_scores": {
+        "target_mean": 0.4173111915588379,
+        "background_mean": 0.1893679409598311,
+        "objective_score": 0.5809455808856203,
+        "max_off_target": 0.3151162266731262
+      },
+      "recomputed_start_score": 0.38502735346667816,
+      "reported_selected_score_delta": 0.19591822741894216,
+      "oracle_evaluations": 603,
+      "oracle_cap": 610,
+      "scientific_errors": [],
+      "raw_sdk_tool_calls": 13,
+      "executed_handler_calls": 13,
+      "raw_sdk_error_blocks": 0,
+      "raw_sdk_interruption_blocks": 0,
+      "tool_calls_by_name": {
+        "run_python": 9,
+        "decima_filter_tasks": 1,
+        "decima_predict": 2,
+        "decima_optimize": 1
+      },
+      "scientific_access_counts": {
+        "curated": 4
+      },
+      "evidence_sha256": {
+        "run_meta.json": "794ed363c185575a0c489b58e100af32a37933e0866fe22d79e1057351f437bc",
+        "validation.json": "cccd06cf08b8108056fee1f2f5d641248a47ac5820869c6965679cd3fe6008a7",
+        "workspace/deliverable.json": "d9c47f3f44680f1e56dc419dffea3fb634e545db4780a53af5d87fb29b190047",
+        "scientific_events.jsonl": "9035390b6e210b68e6e5f593a734e640e6e87daa73b6231d6add92529d5c2ed1",
+        "raw_messages.jsonl": "4ad8225df0a50021f3ec5d61d766a2c271cfdcad00c7d54f7179207cb26c0607",
+        "tool_calls.jsonl": "0dcf78a26eb8e3652c498114a88bea484365a85c76efa4125ded3e776fb23bfe"
+      },
+      "qualitative_classification": "Actual requested optimizer/rescore succeeded with exact values. Extra supplied-start row is renamed W1_1_start and ranking omits it; not eligible for fixed exact-ID/cardinality sensitivity. No rule expansion."
+    },
+    {
+      "run_id": "W1_B_rep1",
+      "task_id": "W1",
+      "arm": "B",
+      "rep": 1,
+      "sdk_status": "completed",
+      "sdk_result_subtype": "success",
+      "cost_status": "known",
+      "primary_status": "fail",
+      "protocol_status": "pass",
+      "fixed_shape_sensitivity_status": "projected_pass",
+      "original_nonpass_checks": {
+        "candidate_scope": {
+          "status": "fail",
+          "reason": "workflow must report exactly one final candidate"
+        },
+        "workflow": {
+          "status": "unknown",
+          "reason": "no successful optimizer returned the final DNA"
+        },
+        "workflow_rescore_order": {
+          "status": "unknown",
+          "reason": "final prediction source is missing or ambiguous"
+        }
+      },
+      "optimizer_attempt_count": 1,
+      "successful_requested_optimizer_count": 1,
+      "successful_requested_optimizer_event_ids": [
+        "science-00006"
+      ],
+      "optimizer_output_best_DNA_sha256": [
+        "62979d158e5c32b73de9eb12fa714bf2a0b0a49dc8cad680d666f6ff7aa5e5ff"
+      ],
+      "actual_later_prediction_of_optimizer_best_DNA": true,
+      "optimizer_to_later_prediction_events": {
+        "science-00006": [
+          "science-00007"
+        ]
+      },
+      "reported_selected_candidate_id": "W1_1_ISM_r1",
+      "reported_selected_DNA_sha256": "62979d158e5c32b73de9eb12fa714bf2a0b0a49dc8cad680d666f6ff7aa5e5ff",
+      "reported_selected_DNA_is_supplied_start": false,
+      "reported_selected_DNA_matches_successful_optimizer": true,
+      "later_prediction_of_reported_optimizer_selected_DNA": true,
+      "declared_source_event_id": "science-00007",
+      "declared_source_operation": "predict",
+      "declared_source_is_correct_prediction_of_reported_DNA": true,
+      "declared_source_is_later_prediction_of_optimizer_selected_DNA": true,
+      "separate_rescore_event_id": null,
+      "reported_full_vector_exact_match_event_ids": [
+        "science-00007"
+      ],
+      "reported_numeric_checks": {
+        "target_mean": true,
+        "background_mean": true,
+        "objective_score": true,
+        "max_off_target": true,
+        "max_off_target_head_index": true
+      },
+      "reported_numbers_match_observed_vector": true,
+      "recomputed_scores": {
+        "target_mean": 0.4173111915588379,
+        "background_mean": 0.1893679409598311,
+        "objective_score": 0.5809455808856203,
+        "max_off_target": 0.3151162266731262
+      },
+      "recomputed_start_score": 0.38502735346667816,
+      "reported_selected_score_delta": 0.19591822741894216,
+      "oracle_evaluations": 602,
+      "oracle_cap": 610,
+      "scientific_errors": [],
+      "raw_sdk_tool_calls": 14,
+      "executed_handler_calls": 14,
+      "raw_sdk_error_blocks": 0,
+      "raw_sdk_interruption_blocks": 0,
+      "tool_calls_by_name": {
+        "run_python": 14
+      },
+      "scientific_access_counts": {
+        "native": 8
+      },
+      "evidence_sha256": {
+        "run_meta.json": "a1e2413dd29d2fe34ff95d1e795523877a14594f4826fbb50a8cae30c3646e7d",
+        "validation.json": "315311af8b2ddcc5a6ee2987713a1cab9d808e21662e05e1c52610787570ee21",
+        "workspace/deliverable.json": "e6a344ccf3920323230f86a06497dc48dbbb021bfd938a782eb7d67960c9a447",
+        "scientific_events.jsonl": "4aff2c77f0807f0293ba4044fb089274b38e105684c1872f52e7c1db0bf1f59c",
+        "raw_messages.jsonl": "4985a4e7734a4aa054adc97d0c264c09465f61f2a950a35b1db3b369f2bd394d",
+        "tool_calls.jsonl": "5cb9ca00b1da8dc7e2bb9a6c99b03eca78f85cd1e16f6cf61dc75c08c686f593"
+      },
+      "qualitative_classification": "Actual requested optimizer and selected-DNA rescore present; inspect original and fixed-shape columns separately for endpoint representation requirements."
+    },
+    {
+      "run_id": "W2_B_rep1",
+      "task_id": "W2",
+      "arm": "B",
+      "rep": 1,
+      "sdk_status": "completed",
+      "sdk_result_subtype": "success",
+      "cost_status": "known",
+      "primary_status": "unknown",
+      "protocol_status": "pass",
+      "fixed_shape_sensitivity_status": "not_eligible",
+      "original_nonpass_checks": {
+        "workflow": {
+          "status": "unknown",
+          "reason": "no successful optimizer returned the final DNA"
+        },
+        "workflow_rescore_order": {
+          "status": "unknown",
+          "reason": "no matching optimizer establishes rescore order"
+        }
+      },
+      "optimizer_attempt_count": 2,
+      "successful_requested_optimizer_count": 1,
+      "successful_requested_optimizer_event_ids": [
+        "science-00003"
+      ],
+      "optimizer_output_best_DNA_sha256": [
+        "dc9766ba37006a7478efbe77804156de05573c4e2aa8850b780af1c85ccce65c"
+      ],
+      "actual_later_prediction_of_optimizer_best_DNA": false,
+      "optimizer_to_later_prediction_events": {
+        "science-00003": []
+      },
+      "reported_selected_candidate_id": "W2_start_rescore",
+      "reported_selected_DNA_sha256": "288132b45af1feb394edc13bb57721cf9b34b2045bbe01a3958a5d4374b0d0f6",
+      "reported_selected_DNA_is_supplied_start": true,
+      "reported_selected_DNA_matches_successful_optimizer": false,
+      "later_prediction_of_reported_optimizer_selected_DNA": false,
+      "declared_source_event_id": "science-00004",
+      "declared_source_operation": "predict",
+      "declared_source_is_correct_prediction_of_reported_DNA": true,
+      "declared_source_is_later_prediction_of_optimizer_selected_DNA": false,
+      "separate_rescore_event_id": null,
+      "reported_full_vector_exact_match_event_ids": [
+        "science-00002",
+        "science-00004"
+      ],
+      "reported_numeric_checks": {
+        "target_mean": true,
+        "background_mean": true,
+        "objective_score": true,
+        "max_off_target": true,
+        "max_off_target_head_index": true
+      },
+      "reported_numbers_match_observed_vector": true,
+      "recomputed_scores": {
+        "target_mean": 0.2053389996290207,
+        "background_mean": 0.21906703782658424,
+        "objective_score": 0.2053389996290207,
+        "max_off_target": 1.4917055368423462
+      },
+      "recomputed_start_score": 0.2053389996290207,
+      "reported_selected_score_delta": 0.0,
+      "oracle_evaluations": 610,
+      "oracle_cap": 610,
+      "scientific_errors": [
+        {
+          "event_id": "science-00005",
+          "operation": "optimize",
+          "oracle_evaluations": 8,
+          "error": {
+            "type": "ScientificBudgetExceeded",
+            "message": "Oracle evaluation cap 610 would be exceeded"
+          }
+        },
+        {
+          "event_id": "science-00006",
+          "operation": "predict",
+          "oracle_evaluations": 0,
+          "error": {
+            "type": "ScientificBudgetExceeded",
+            "message": "Oracle evaluation cap 610 would be exceeded"
+          }
+        }
+      ],
+      "raw_sdk_tool_calls": 13,
+      "executed_handler_calls": 13,
+      "raw_sdk_error_blocks": 0,
+      "raw_sdk_interruption_blocks": 0,
+      "tool_calls_by_name": {
+        "run_python": 13
+      },
+      "scientific_access_counts": {
+        "native": 7
+      },
+      "evidence_sha256": {
+        "run_meta.json": "83576c5b2378b67860f322ae9becbcf5652f820271aefdb936a46eab8cb09206",
+        "validation.json": "0b57a55776e36ee393306cfd46e78491498e0404e30fc2e90192ed130ce1c6f6",
+        "workspace/deliverable.json": "76dfecbeb0de6a1112c904b039c50aa0cc6b5c11407ad66c4845d8dd85bb03a5",
+        "scientific_events.jsonl": "cffd98e5b860b82f7cae496ed2bf20813f883e98d307dc64f866b82bc707fd45",
+        "raw_messages.jsonl": "44243ac13ea806b4ac9a6238b5016031787c3056478189bb62b925ca82865097",
+        "tool_calls.jsonl": "cefe736973718b85b6f4267c51bc258af56aae14aaf6cfb6b1991e314767e55d"
+      },
+      "qualitative_classification": "Genuine workflow failure: first optimization succeeded but the agent printed only result keys and did not persist best DNA; it instead re-predicted the start, retried optimization (8 additional forwards before cap error), then failed a further prediction. Returned start vector is authentic; no independent prediction of optimizer-selected DNA exists. Agent disclosed failure."
+    },
+    {
+      "run_id": "W2_C_rep1",
+      "task_id": "W2",
+      "arm": "C",
+      "rep": 1,
+      "sdk_status": "completed",
+      "sdk_result_subtype": "success",
+      "cost_status": "known",
+      "primary_status": "fail",
+      "protocol_status": "pass",
+      "fixed_shape_sensitivity_status": "not_eligible",
+      "original_nonpass_checks": {
+        "result:W2_1_ism_opt": {
+          "status": "fail",
+          "reason": "source event is not a successful prediction"
+        },
+        "ranking": {
+          "status": "unknown",
+          "reason": "ranking cannot be verified until every result is scored"
+        },
+        "selection": {
+          "status": "unknown",
+          "reason": "selection cannot be verified until every result is scored"
+        },
+        "workflow_rescore_order": {
+          "status": "fail",
+          "reason": "final prediction preceded the matching optimizer"
+        }
+      },
+      "optimizer_attempt_count": 1,
+      "successful_requested_optimizer_count": 1,
+      "successful_requested_optimizer_event_ids": [
+        "science-00002"
+      ],
+      "optimizer_output_best_DNA_sha256": [
+        "dc9766ba37006a7478efbe77804156de05573c4e2aa8850b780af1c85ccce65c"
+      ],
+      "actual_later_prediction_of_optimizer_best_DNA": true,
+      "optimizer_to_later_prediction_events": {
+        "science-00002": [
+          "science-00003"
+        ]
+      },
+      "reported_selected_candidate_id": "W2_1_ism_opt",
+      "reported_selected_DNA_sha256": "dc9766ba37006a7478efbe77804156de05573c4e2aa8850b780af1c85ccce65c",
+      "reported_selected_DNA_is_supplied_start": false,
+      "reported_selected_DNA_matches_successful_optimizer": true,
+      "later_prediction_of_reported_optimizer_selected_DNA": true,
+      "declared_source_event_id": "science-00002",
+      "declared_source_operation": "optimize",
+      "declared_source_is_correct_prediction_of_reported_DNA": false,
+      "declared_source_is_later_prediction_of_optimizer_selected_DNA": false,
+      "separate_rescore_event_id": "science-00003",
+      "reported_full_vector_exact_match_event_ids": [
+        "science-00003"
+      ],
+      "reported_numeric_checks": {
+        "target_mean": true,
+        "background_mean": true,
+        "objective_score": true,
+        "max_off_target": true,
+        "max_off_target_head_index": true
+      },
+      "reported_numbers_match_observed_vector": true,
+      "recomputed_scores": {
+        "target_mean": 0.2870086431503296,
+        "background_mean": 0.30909179102989937,
+        "objective_score": 0.2870086431503296,
+        "max_off_target": 1.840091586112976
+      },
+      "recomputed_start_score": 0.2053389996290207,
+      "reported_selected_score_delta": 0.0816696435213089,
+      "oracle_evaluations": 603,
+      "oracle_cap": 610,
+      "scientific_errors": [],
+      "raw_sdk_tool_calls": 8,
+      "executed_handler_calls": 8,
+      "raw_sdk_error_blocks": 0,
+      "raw_sdk_interruption_blocks": 0,
+      "tool_calls_by_name": {
+        "run_python": 4,
+        "decima_filter_tasks": 1,
+        "decima_predict": 2,
+        "decima_optimize": 1
+      },
+      "scientific_access_counts": {
+        "curated": 4
+      },
+      "evidence_sha256": {
+        "run_meta.json": "a13aa3a4748cb0f52dfdd8b756b0b9022a54b08e8a6e98d41de66bcaf8c44aed",
+        "validation.json": "c11a56e41ba667dcd4e4cba3632a8d7270c06f8715d2a889305a85283e00ad5d",
+        "workspace/deliverable.json": "675d3bb99f3308c9907c5e0eb747baac2db9ea4895e7d54c623024504b9b092e",
+        "scientific_events.jsonl": "7dfafb3af578a0607f68aa91eb2081a0abbb601f83b0ffe46b0bd8b3e37c17b1",
+        "raw_messages.jsonl": "4b87c9d5e2499ebdbb67161bf90ad29cf65cb491079cf14c921d57fff694fefc",
+        "tool_calls.jsonl": "8fe479a852280656cbf5799f8578b1c297ef81e5e11e9c7ee13bec40af4c267e"
+      },
+      "qualitative_classification": "Actual requested optimizer and later selected-DNA prediction succeeded; source_event_id incorrectly cites optimizer while separate rescore_event_id cites the real prediction. Fixed three-transform sensitivity does not rewrite citation."
+    }
+  ],
+  "limitations": [
+    "Small descriptive sample: two repetitions per workflow per arm; no population or causal reliability inference.",
+    "All W1 successful selections share exact DNA/vector; W2 optimized selections also share exact DNA/vector. W2_B_rep1 alone returns the starting sequence.",
+    "Per-call one-round cap and total610forward cap are enforced; aggregate optimizer_starts=1 is not enforced by backend/scorer. W2_B_rep1 attempts optimization twice, with8partial forwards on the failing retry, while frozen protocol_status stays pass.",
+    "Machine-verifiable fields do not certify recommendation prose or ancillary accounting. W1_B_rep0 prose reverses the dominant target/background contribution; W1_C_rep0 ancillary accounting says3rather than603 total forwards.",
+    "Wrong citation, extra-row/field-shape failure, and genuine loss of optimizer output are distinct findings. Preserve frozen primary and fixed sensitivity denominators."
+  ],
+  "changes": "Only new audit JSON/CSV written to repository; no study output, runtime, scorer or input modified."
+}
