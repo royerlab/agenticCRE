@@ -8,6 +8,8 @@ from pathlib import Path
 import socket
 import threading
 
+import pytest
+
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts/tool-access-evaluation/sandbox_exec.py"
 SPEC = importlib.util.spec_from_file_location("tool_access_sandbox_exec", SCRIPT)
@@ -114,12 +116,18 @@ def test_inherited_scientific_rpc_fd_without_network(tmp_path):
     work = tmp_path / "work"
     work.mkdir()
     parent, child = socket.socketpair()
+    parent.settimeout(20)
+    thread = None
+    server_errors = []
     try:
         def serve():
-            assert parent.recv(4) == b"ping"
-            parent.sendall(b"pong")
+            try:
+                assert parent.recv(4) == b"ping"
+                parent.sendall(b"pong")
+            except BaseException as exc:
+                server_errors.append(exc)
 
-        thread = threading.Thread(target=serve)
+        thread = threading.Thread(target=serve, name="tool_access_test_rpc_server")
         thread.start()
         code = """
 import os, socket
@@ -131,9 +139,30 @@ print(peer.recv(4).decode())
         result = sandbox.run_python(code, work, timeout=15, rpc_fd=child.fileno())
         thread.join(timeout=5)
         assert not thread.is_alive()
+        assert not server_errors, server_errors
         assert result["exit_code"] == 0, result["stderr"]
         assert result["stdout"] == "pong\n"
         assert result["sandbox_attestation"]["rpc_fd"] == child.fileno()
     finally:
-        parent.close()
+        # close() in another thread need not interrupt a blocked recv();
+        # shutdown() does, including when namespace setup fails before RPC.
+        try:
+            parent.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
         child.close()
+        if thread is not None:
+            thread.join(timeout=5)
+            assert not thread.is_alive(), "RPC test server leaked after sandbox failure"
+        parent.close()
+
+
+def test_rpc_test_server_is_cleaned_up_on_sandbox_setup_failure(tmp_path, monkeypatch):
+    def fail_setup(*args, **kwargs):
+        raise sandbox.SandboxSetupError("namespace unavailable")
+
+    monkeypatch.setattr(sandbox, "run_python", fail_setup)
+    with pytest.raises(sandbox.SandboxSetupError, match="namespace unavailable"):
+        test_inherited_scientific_rpc_fd_without_network(tmp_path)
+    assert not any(thread.name == "tool_access_test_rpc_server" and thread.is_alive()
+                   for thread in threading.enumerate())
