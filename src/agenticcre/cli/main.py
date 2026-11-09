@@ -27,6 +27,8 @@ except ImportError:
     print("Install with: pip install typer rich")
     sys.exit(1)
 
+from agenticcre import __version__
+
 from .display import AgenticCREDisplay, TaskStatus
 from .orchestrator import CLIOrchestrator
 from . import banner as _banner
@@ -1339,7 +1341,7 @@ def replay(
 @app.command()
 def version():
     """Show version information."""
-    console.print("[bold]AgenticCRE[/bold] v0.1.0")
+    console.print(f"[bold]AgenticCRE[/bold] v{__version__}")
     console.print("[dim]Agentic toolkit for cis-regulatory element design[/dim]")
 
 
@@ -1405,7 +1407,7 @@ def main(
         console = make_console(no_color=True)
 
     if version:
-        console.print("[bold]AgenticCRE[/bold] v0.1.0")
+        console.print(f"[bold]AgenticCRE[/bold] v{__version__}")
         raise typer.Exit()
 
     if ctx.invoked_subcommand is None:

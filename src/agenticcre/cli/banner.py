@@ -11,6 +11,8 @@ Renders the chosen identity:
 Baked ASCII art only — there is no ``pyfiglet`` dependency. The verified
 block-font wordmarks and the DNA helix motif are stored as module constants.
 """
+from typing import Optional
+
 from rich.console import Console, Group
 from rich.text import Text
 from rich.table import Table
@@ -99,8 +101,21 @@ def render_banner(console: Console, big: bool = False) -> None:
     console.print()
 
 
-def render_oneliner(console: Console, version: str = "0.1") -> None:
-    """Logo F — fast / scripted / quiet startup."""
+def render_oneliner(console: Console, version: Optional[str] = None) -> None:
+    """Logo F — fast / scripted / quiet startup.
+
+    Args:
+        console: themed Rich console to print to.
+        version: version string to display. Resolved from the installed
+            package metadata when omitted. Resolution happens in the body,
+            not in the signature default: a default is evaluated once at
+            import, so an in-place reinstall would leave a stale string
+            behind for the life of the process.
+    """
+    if version is None:
+        from agenticcre import __version__
+
+        version = __version__
     t = Text()
     t.append("╴╴╴ ", style="agcre.faint")
     t.append("⌬", style="agcre.accent")
