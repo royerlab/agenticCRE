@@ -19,7 +19,9 @@ def load(name, path):
 
 
 old = load("v2_summary_controls", ROOT / "tests/test_reproducibility_summary.py")
-summary = load("bounded_v2_summary", ROOT / "scripts/reproducibility/summarize_bounded_v2.py")
+# Maintain the same behavior assertions on the versioned robustness entrypoint.
+summary = load("bounded_v2_summary", ROOT / "scripts/reproducibility/summarize_bounded_v2_compat.py")
+frozen_summary = load("bounded_v2_frozen_summary", ROOT / "scripts/reproducibility/summarize_bounded_v2.py")
 
 
 def cohort(tmp_path, expected=None):

@@ -9,7 +9,9 @@ import pytest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PATH = ROOT / "scripts/reproducibility/score_bounded_v2.py"
+# Behavioral guarantees belong to the explicit maintained entrypoint. Frozen
+# source hashes and ordinary-input equivalence are checked in the compat suite.
+PATH = ROOT / "scripts/reproducibility/score_bounded_v2_compat.py"
 SPEC = importlib.util.spec_from_file_location("bounded_v2_test_scorer", PATH)
 score = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(score)

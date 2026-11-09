@@ -366,9 +366,9 @@ that extracted tree, use `package_evidence.py pack --root /tmp/repro-raw-review
 | Frozen analyses and figures | `bounded-summary-20261109-v1/`, `bounded-summary-20261109-v2/` |
 | Separate post-hoc parsing sensitivity | `bounded-sensitivity-20261109-v2-r2/` |
 
-From the repository root, with the project Python environment, regenerate
-analyses from the extracted records into **new destinations** (the tools refuse
-overwrite):
+From the repository root, with the study's Python 3.10.16 environment, regenerate
+the frozen analyses from extracted records into **new destinations** (the tools
+refuse overwrite):
 
 ```bash
 python scripts/reproducibility/summarize_bounded.py \
@@ -400,6 +400,30 @@ HPC data reads blocked during evaluation. All scientific metrics and attempt
 rows matched; only relocated paths and dependent summary hashes changed. Two
 separate archive builds and their receipts were byte-identical.
 
+For maintained scoring across Python 3.10–3.12, use the separate compatibility
+entrypoints below. The policy `bounded-v2-answer-depth64-compat-v1` rejects final
+answer containers deeper than 64 before retaining parsed objects. It uses an
+iterative check, independent of the interpreter's JSON recursion behavior.
+Rejected text remains available with shallow invalid-answer diagnostics, so a
+malformed answer cannot abort the whole summary through this failure mode.
+
+The adapters preserve the frozen field, numeric, evidence and agreement rules.
+Their outputs declare the new compatibility policy and adapter hashes alongside
+the unchanged frozen-core hashes. They are separate maintained analyses; neither
+archived primary nor archived post-hoc output is replaced. The sensitivity
+adapter validates provenance for either an original primary summary or an
+explicitly identified maintained summary.
+
+```bash
+python scripts/reproducibility/summarize_bounded_v2_compat.py \
+  --cohort /tmp/repro-raw-review/analysis/reproducibility-study/outputs/bounded-cohort-20261109-v2 \
+  --output-root /tmp/repro-raw-review/analysis/reproducibility-study/outputs/bounded-runs-20261109-v2 \
+  --json /tmp/repro-v2-compatible/summary.json --csv /tmp/repro-v2-compatible/attempts.csv
+python scripts/reproducibility/sensitivity_bounded_v2_compat.py \
+  --primary-summary /tmp/repro-v2-compatible/summary.json \
+  --output /tmp/repro-v2-compatible-posthoc
+```
+
 Use the v2 plotter only for v2: the v1 figure deliberately identifies its
 unavailable structured-decision estimate. The preparers create disabled studies;
 the launcher requires an explicitly enabled, hash-pinned manifest and reserves
@@ -414,8 +438,8 @@ PYTHONDONTWRITEBYTECODE=1 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest \
   --noconftest --confcutdir=tests
 ```
 
-Validation: 562 focused offline tests pass (including 31 post-hoc parser tests
-and 47 evidence-package tests),
+Validation: 595 focused offline tests pass (including 31 post-hoc parser tests,
+47 evidence-package tests, and 33 compatibility controls),
 as do blocking repository flake8 and
 the worktree source assertion. The v1 full/compact summaries produce identical
 PNG bytes; v2 full/compact summaries produce identical figure data. The broad
@@ -423,15 +447,26 @@ repository pytest sweep was not run because its selection includes unmarked
 real API calls and scientific scoring, which exceed this no-science validation
 scope. Frozen source/input hashes and all attempt reservations were audited.
 
-The focused validation above used the study's Python 3.10.16 environment.
+The full focused validation above used the study's Python 3.10.16 environment.
 Initial PR CI passed on Python 3.10 and 3.11 but
 [failed four deep-JSON tests on Python 3.12](https://github.com/royerlab/agenticCRE/actions/runs/42698735136/job/129437478254).
 Python 3.12 accepts a 1,100-level synthetic JSON value that earlier parsers
 reject; retained extraction metadata then exceeds the scorer's recursive
 validation depth, and the post-hoc parser's depth expectations also differ.
-This is a known compatibility blocker for the draft PR. The failing tests and
-hash-pinned study sources are retained; repair belongs in a separately versioned
-adapter, with the archived primary results unchanged.
+The separate maintained adapters repair this boundary without changing the
+hash-pinned study sources. All 102 relevant behavioral and compatibility tests
+pass independently on Python 3.10.16, 3.11.3 and 3.12.12. Every pre-existing
+assertion, including the four failure cases, is retained; no skip or xfail hides
+the defect. Those behavioral tests explicitly target the maintained entrypoints,
+while separate controls protect frozen-source hashes and ordinary-input equivalence.
+
+The [cross-version evidence regression](evidence/bounded-replay-20261109/compatibility_validation.json)
+re-evaluated all 60 study attempts and both smokes on all three Python versions.
+Scientific outcomes, trace hashes, model/tool/token counts, reservation identities
+and recorded costs match the frozen evidence. Primary and post-hoc metrics and
+attempt rows are unchanged; the total remains $5.863935. Network, subprocess and
+original HPC data reads were blocked during evaluation. Compatibility metadata
+and relocated input paths are recorded separately from scientific results.
 
 ## Historical context
 

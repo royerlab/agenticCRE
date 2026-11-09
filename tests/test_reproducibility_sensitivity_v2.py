@@ -17,7 +17,7 @@ def load(name, path):
     return module
 
 
-m = load("bounded_sensitivity_control", ROOT / "scripts/reproducibility/sensitivity_bounded_v2.py")
+m = load("bounded_sensitivity_control", ROOT / "scripts/reproducibility/sensitivity_bounded_v2_compat.py")
 helpers = load("bounded_sensitivity_summary_control", ROOT / "tests/test_reproducibility_summary_v2.py")
 
 
@@ -68,7 +68,8 @@ def primary(tmp_path, mutate=None):
         mutate(answer, calls)
     path, _ = helpers.old.result(bundle, "a0", final_text="Explanation.\n" + json.dumps(answer), observed_calls=calls)
     helpers.old.result(bundle, "a1", final_text='Bad output {"x":1,"x":2}')
-    report = helpers.summary.summarize_study(bundle[0], bundle[1])
+    # Primary provenance controls still bind the untouched frozen implementation.
+    report = helpers.frozen_summary.summarize_study(bundle[0], bundle[1])
     summary_path = tmp_path / "primary.json"
     summary_path.write_text(json.dumps(report))
     return summary_path, path
