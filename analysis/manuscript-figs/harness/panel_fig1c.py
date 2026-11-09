@@ -4,6 +4,31 @@ A full-width chain of four handoffs across the top, then three columns under it 
 a top line and a bottom line: the design plot, the wet-lab schematic, the embryos.  A tag
 names each block and reading them is the chain: designed, predicted, built, imaged.
 
+What 2026-11-09 changed
+-----------------------
+Four changes, all the author's, from the Illustrator composite and three requests made on
+2026-11-09.
+
+1. **The art is embedded at its own resolution.**  "the cartoons of zebrafish is
+   pixelated! could you retrieve the high-res versions from the archived cartoons ... It
+   should be close to 'vectorized'."  No vector copy of the embryos exists: they are the
+   BioRender rasters of the concept cartoon (839 x 822 px for the blastula, 552 x 1495
+   for the larva).  They were pixelated because every glyph went through
+   ``imshow(interpolation="lanczos")``, which matplotlib resamples to 300 ppi in the PDF,
+   so the blastula went in 138 px across.  See :data:`EMBED_PPI`.
+2. **The heatmap's key is above it, and the heatmap is on the arrows' line.**  See
+   :data:`HEAT_KEY_ON_TOP`.
+3. **Panel c keeps only its legends.**  "too verbose, reduce the text as much as
+   possible, as we can explain them in the captions, and keep only the bare minimum of
+   the legends ... remove all the headlines".  The four block tags, the key's count line,
+   the axis footnote, the shipped-list header and status, the mosaic line, the plate
+   caveat and the control's note leave the panel; every string is kept verbatim for the
+   legend draft.  See :data:`TAGS`.
+4. **The author's own Illustrator edits are carried into the build**, so the panel can be
+   placed again without redoing them: the design names in the plot, the one label on the
+   natural windows' front, no dashed yolk rings, and every string in the Light cut.  See
+   :data:`AUTHOR_LABELS` and :data:`LIGHT_ONLY`.
+
 What round 20 changed, and why
 ------------------------------
 Three changes, all of them the author's own, from direct feedback on the round-19 render.
@@ -2240,6 +2265,111 @@ ARROW_CARTOON = "seq2func_arrow_right"
 #: at 472 ppi, under the floor.
 CARTOON_DPI = 2400
 CARTOON_PPI_FLOOR = 600
+#: WHAT THE PDF HOLDS, WHICH THE FLOOR ABOVE DID NOT MEASURE.  Until 2026-11-09 every glyph
+#: was drawn with ``imshow(interpolation="lanczos")``, and for any interpolation but "none"
+#: matplotlib resamples the array to ``savefig.dpi`` (300) before it writes the PDF.  The
+#: floor was asserted on the array, so it passed at 1500 to 2900 ppi while the file held
+#: 300: the blastula went in 138 px across from an 839 px source, and the author saw it
+#: pixelated.  :func:`show_art` now sets the pixels the PDF will hold, once, and draws with
+#: ``interpolation="none"``, which a vector backend embeds unsampled.
+#: :func:`check_embedded` reads the written PDF back and finds every glyph at its own
+#: pixel count, so the floor is now a measurement of the file.
+#:
+#: Vector clips are embedded at this resolution at their drawn size.  The BioRender
+#: embryos keep their own pixels, which is more: see :func:`native_px`.
+EMBED_PPI = 1200
+#: Every glyph :func:`show_art` placed: (name, x in, y in from the top, w in, h in, px
+#: wide, px high).
+_EMBEDDED: list[tuple] = []
+#: THE AUTHOR'S 2026-11-09 RULINGS, one switch each, so the earlier panel is one edit away.
+#:
+#: ``TAGS``: "remove all the headlines".  The four block tags -- designed, predicted
+#: (DanioDecima, Zebrahub), built, imaged, 48-53 hpf -- leave the panel; the caption carries
+#: the chain they named.  The facts behind them are still verified at build time.
+TAGS = False
+#: ``LEAN_KEY``: "keep only the bare minimum of the legends".  The key keeps one word or two
+#: per mark and loses its count line; see :data:`KEY_WORDS`.
+LEAN_KEY = True
+#: ``AXIS_TB_ON``: the footnote "B: 24 background cell types" goes to the caption.
+AXIS_TB_ON = False
+#: ``MICRO_CAVEAT_ON`` and ``CONTROL_NOTE_ON``: the plate's caveat line and the control's
+#: note go to the caption; the column heads become "merge" and "mNeonGreen".
+MICRO_CAVEAT_ON = False
+CONTROL_NOTE_ON = False
+#: ``WET_NOTES_ON``: the shipped list keeps its three names; "3 shipped, unranked", "imaged,
+#: not shown" and "F0 mosaics" go to the caption.
+WET_NOTES_ON = False
+#: ``AUTHOR_LABELS``: the names and the front label the author set by hand in the
+#: Illustrator composite of 2026-11-07, measured off that PDF: see :data:`PLOT_LABEL`.
+AUTHOR_LABELS = True
+#: ``YOLK_RING_ON``: the author deleted the three dashed yolk rings in Illustrator.  The
+#: yolk is still measured (:func:`measure_yolks`) and printed; it is no longer drawn.
+YOLK_RING_ON = False
+#: ``LIGHT_ONLY``: every string in the author's composite is Avenir Light, including the
+#: role names and the imaged constructs, which the build set in the Roman cut.  The imaged
+#: pair is marked by its pins and by tone, not by weight.
+LIGHT_ONLY = True
+
+
+def native_px(name, w_pt):
+    """The pixel width of a raster glyph's own source across its page, or ``None``.
+
+    Among the glyphs this panel places, the concept cartoon's BioRender embryos are the
+    rasters whose own pixels set the print quality.  For those the PDF gets the source's
+    own pixel count (839 across the blastula), so the author's art is neither downsampled
+    nor upsampled past what exists.
+    """
+    import json
+    g = json.load(open(CONCEPT_MANIFEST, encoding="utf-8"))["glyphs"].get(name)
+    if not g or not g.get("raster"):
+        return None
+    return int(round(w_pt / 72.0 * max(r["x_ppi"] for r in g["raster"])))
+
+
+def show_art(fig, ax, a, w_in, h_in, name, native=None):
+    """Draw glyph array *a* into *ax* at the pixels the PDF will hold.  Returns its ppi.
+
+    The array is resampled once, with Lanczos, to :data:`EMBED_PPI` at the drawn width or
+    to *native* pixels if that is more, and never up.  ``interpolation="none"`` then makes
+    the PDF and SVG backends embed exactly those pixels.
+    """
+    from PIL import Image
+    want = min(a.shape[1], max(int(round(w_in * EMBED_PPI)), native or 0))
+    if want < a.shape[1]:
+        hh = max(1, int(round(a.shape[0] * want / a.shape[1])))
+        u8 = np.clip(np.round(a * 255.0), 0, 255).astype(np.uint8)
+        a = np.asarray(Image.fromarray(u8).resize((want, hh), Image.LANCZOS),
+                       dtype=np.float64) / 255.0
+    ax.imshow(a, aspect="auto", interpolation="none")
+    W, H = fig.get_size_inches()
+    p = ax.get_position()
+    _EMBEDDED.append((name, p.x0 * W, (1.0 - p.y1) * H, p.width * W, p.height * H,
+                      a.shape[1], a.shape[0]))
+    return a.shape[1] / w_in
+
+
+def check_embedded(pdf_path):
+    """Find every glyph :func:`show_art` placed in the written PDF, at its own pixels.
+
+    Returns ``[(name, px wide, px high, ppi as printed), ...]``.  A glyph the PDF holds at
+    any other pixel count, or not at all where it was placed, fails the build.
+    """
+    import fitz
+    page = fitz.open(pdf_path)[0]
+    infos = page.get_image_info()
+    out = []
+    for name, x, y, w, h, pw, ph in _EMBEDDED:
+        hit = [i for i in infos if i["width"] == pw and i["height"] == ph
+               and abs(i["bbox"][0] - x * 72.0) < 0.6 and abs(i["bbox"][1] - y * 72.0) < 0.6
+               and abs((i["bbox"][2] - i["bbox"][0]) - w * 72.0) < 0.6]
+        assert hit, (
+            f"{name}: the PDF holds no {pw} x {ph} px image at ({x * 72:.1f}, {y * 72:.1f}) "
+            "pt; the art was resampled on its way into the file")
+        ppi = pw / w
+        assert ppi >= CARTOON_PPI_FLOOR, (
+            f"{name} prints at {ppi:.0f} ppi, under the {CARTOON_PPI_FLOOR} ppi floor")
+        out.append((name, pw, ph, ppi))
+    return out
 
 _CARTOON_CACHE: dict[str, tuple] = {}
 
@@ -2581,9 +2711,8 @@ def draw_cartoon(fig, name, x_in, y_in, box_w, box_h, align="left"):
     w_in, h_in = w_pt / 72.0 * s, h_pt / 72.0 * s
     x = x_in if align == "left" else x_in + (box_w - w_in) / 2
     ax = ax_at(fig, x, y_in + (box_h - h_in) / 2, w_in, h_in)
-    ax.imshow(a, aspect="auto", interpolation="lanczos")
+    ppi = show_art(fig, ax, a, w_in, h_in, name, native_px(name, w_pt))
     ax.set_zorder(2)
-    ppi = a.shape[1] / w_in
     assert ppi >= CARTOON_PPI_FLOOR, (
         f"{name} is drawn {w_in * 25.4:.1f} mm wide at {ppi:.0f} ppi, under the "
         f"{CARTOON_PPI_FLOOR} ppi floor")
@@ -2617,9 +2746,8 @@ def draw_seed_glyph(fig, x_in, y_in, box_w, box_h):
         # Bottom-aligned: both primitives are drawn sitting on the locus's own line.
         ax = ax_at(fig, x_in + left_pt / 72.0 * s,
                    y_bot + (tall_pt / 72.0 * s - h_in), w_in, h_in)
-        ax.imshow(a, aspect="auto", interpolation="lanczos")
+        ppi = show_art(fig, ax, a, w_in, h_in, name)
         ax.set_zorder(2)
-        ppi = a.shape[1] / w_in
         assert ppi >= CARTOON_PPI_FLOOR, (
             f"{name} is drawn {w_in * 25.4:.1f} mm wide at {ppi:.0f} ppi, under the "
             f"{CARTOON_PPI_FLOOR} ppi floor")
@@ -2771,9 +2899,8 @@ def draw_role_icon(fig, key, x_in, y_in, h_in):
     rgb = np.array(matplotlib.colors.to_rgb(AGENT_INK[key]))
     art = np.dstack([np.ones(a.shape[:2]) * rgb[i] for i in range(3)] + [a[..., 3]])
     ax = ax_at(fig, x_in, y_in, w_in, h_in)
-    ax.imshow(art, aspect="auto", interpolation="lanczos")
+    ppi = show_art(fig, ax, art, w_in, h_in, f"face:{key}")
     ax.set_zorder(4)
-    ppi = a.shape[1] / w_in
     assert ppi >= CARTOON_PPI_FLOOR, (
         f"{key}'s face is drawn {w_in * 25.4:.1f} mm wide at {ppi:.0f} ppi")
     return w_in, ppi
@@ -2842,6 +2969,73 @@ CARD_LINES = 3
 STRIP_H = CARD_GLYPH_H + CARD_AIR + CARD_LINES * CARD_LINE
 
 
+#: THE AI/ML CARD'S KEY GOES ON TOP, AND ITS HEATMAP ON THE ARROWS' LINE.  The author,
+#: 2026-11-09: "add the legend for the center heatmap at the top of the heatmap, and align
+#: the heatmap at the center of the arrows horizontally".  ``ism_heatmap_with_key`` is one
+#: glyph with the key under the grid, and :func:`draw_cartoon` centres the whole glyph in
+#: its box, so the grid stood about 2 mm above the line the arrows and the other three
+#: cards share.  The glyph is now cut once, at the widest white band between grid and key,
+#: and both parts are drawn at the glyph's own scale: the grid centred on the arrows' line,
+#: the key above it with the same white the author left between them.
+HEAT_KEY_ON_TOP = True
+#: A pixel row of the glyph is ink when any pixel in it is darker than this luminance.
+HEAT_SPLIT_INK = 0.93
+#: Where each part was drawn, filled in by :func:`draw_heatmap_card` for :func:`main`.
+HEAT_PLACED: dict[str, tuple] = {}
+
+
+def split_heatmap(a):
+    """Cut the author's heatmap glyph into (grid rows, white rows between, key rows).
+
+    The cut is the widest run of white rows with ink above and below it.  The grid's frame
+    puts ink in every one of its own rows, so the run cannot fall inside the grid; the
+    build fails if the cut does not leave the grid on top and a shallow key under it.
+    """
+    lum = a @ np.array([0.2126, 0.7152, 0.0722])
+    inked = (lum < HEAT_SPLIT_INK).any(1)
+    runs, r = [], 0
+    while r < len(inked):
+        if inked[r]:
+            r += 1
+            continue
+        s = r
+        while r < len(inked) and not inked[r]:
+            r += 1
+        if s > 0 and r < len(inked):
+            runs.append((r - s, s, r))
+    assert runs, "the heatmap glyph has no white band between its grid and its key"
+    n, s, e = max(runs)
+    assert s > 0.6 * len(a) and (len(a) - e) < 0.35 * len(a), (
+        f"the widest white band runs over rows {s}-{e} of {len(a)}; that is not the band "
+        "between the grid and the key under it")
+    return a[:s], n, a[e:]
+
+
+def draw_heatmap_card(fig, name, x_in, y_in, box_w, box_h):
+    """The AI/ML card: the key over the grid, the grid centred on the arrows' line.
+
+    Returns ``(drawn width, grid height, grid ppi)`` in inches and dots per inch.
+    """
+    a, w_pt, h_pt = load_cartoon(name)
+    grid, gap_px, key = split_heatmap(a)
+    s = min(box_w / (w_pt / 72.0), box_h / (h_pt / 72.0))      # draw_cartoon's own scale
+    w_in = w_pt / 72.0 * s
+    per_px = w_in / a.shape[1]
+    gh, gap, kh = grid.shape[0] * per_px, gap_px * per_px, key.shape[0] * per_px
+    gy = y_in + (box_h - gh) / 2.0
+    ky = gy - gap - kh
+    ax = ax_at(fig, x_in, gy, w_in, gh)
+    ppi = show_art(fig, ax, grid, w_in, gh, name)
+    ax.set_zorder(2)
+    kax = ax_at(fig, x_in, ky, w_in, kh)
+    kppi = show_art(fig, kax, key, w_in, kh, f"{name}:key")
+    kax.set_zorder(2)
+    assert min(ppi, kppi) >= CARTOON_PPI_FLOOR, (ppi, kppi)
+    assert ky >= 0.4 * MM, f"the heatmap's key stands {ky / MM:.2f} mm from the panel top"
+    HEAT_PLACED.update(grid=(gy, gh), key=(ky, kh), line=y_in + box_h / 2.0)
+    return w_in, gh, ppi
+
+
 def draw_run_strip(fig, x_in, y_in, w_in):
     """Four stages, left to right, each named for the sub-agent that ran it.
 
@@ -2875,6 +3069,10 @@ def draw_run_strip(fig, x_in, y_in, w_in):
             pair, _, _ = draw_seed_glyph(fig, x_in + left, y_in, card_w, CARD_GLYPH_H)
             for gname, w_mm, h_mm, ppi in pair:
                 author_glyphs.append((key, gname, w_mm, h_mm, ppi))
+        elif key == "aiml" and HEAT_KEY_ON_TOP:
+            w, h, ppi = draw_heatmap_card(fig, name, x_in + left, y_in, card_w,
+                                          CARD_GLYPH_H)
+            author_glyphs.append((key, name, w * 25.4, h * 25.4, ppi))
         else:
             w, h, ppi = draw_cartoon(fig, name, x_in + left, y_in, card_w, CARD_GLYPH_H)
             author_glyphs.append((key, name, w * 25.4, h * 25.4, ppi))
@@ -2891,7 +3089,8 @@ def draw_run_strip(fig, x_in, y_in, w_in):
         # than dropping all four.
         lines.append((i, ax.text(left + fw + ICON_PAD, y0, say(LABEL[key]),
                                  ha="left", va="top", fontsize=READ,
-                                 color=AGENT_INK[key], fontfamily=EMPH_CHAIN)))
+                                 color=AGENT_INK[key],
+                                 fontfamily=FONT_CHAIN if LIGHT_ONLY else EMPH_CHAIN)))
         for j, part in enumerate((result,) if isinstance(result, str) else result):
             lines.append((i, ax.text(left + fw + ICON_PAD, y0 + (j + 1) * CARD_LINE,
                                      say(part), ha="left", va="top", fontsize=READ,
@@ -3392,6 +3591,23 @@ FRONT_TICK = (1.05, 1.70)
 #:
 #: ``ISM_random_seed_42`` and ``ISM_NOTO16_C02_noto_v2`` stand 0.060 of T and 0.020 of log
 #: gap apart, which is about one disc diameter, so their two names go opposite ways.
+#: THE AUTHOR'S NAMES FOR THE FIVE DESIGNS IN THE PLOT, and where the author set them, both
+#: read off the Illustrator composite of 2026-11-07 (Fig_agent_architecture.pdf): the
+#: offset is from the disc's centre to the anchor, in points, as the PDF places them.  The
+#: plate and the shipped list keep the build's names.  C01 keeps its own.
+PLOT_LABEL = {"ISM_random_seed_42": "random 42", "ISM_NOTO16_C02_noto_v2": "noto_C02",
+              "ISM_NOTO16_C03_foxa2": "noto_C03", "ISM_NOTO16_C01_tbxta": "C01",
+              "ISM_random_seed_1337": "random 1337"}
+AUTHOR_OFFSET = {"ISM_random_seed_42":     (7.3, 4.8, "right", "bottom"),
+                 "ISM_NOTO16_C02_noto_v2": (-4.1, 0.35, "right", "center"),
+                 "ISM_NOTO16_C03_foxa2":   (-4.6, 0.85, "right", "center"),
+                 "ISM_random_seed_1337":   (-4.9, -1.8, "center", "top")}
+#: The author's one label on the natural windows: two lines to the right of the staircase's
+#: last riser, with a short leader from the riser's top.  Offsets in points from the riser's
+#: top, as measured on the composite.
+FRONT_LABEL = ("pareto front", "(endogenous sequences)")
+FRONT_LABEL_AT, FRONT_LABEL_LEAD = (6.45, -0.45), 8.4
+FRONT_LEADER = ((0.95, 0.4), (6.35, -2.8))
 LABEL_OFFSET = {
     # Back to 5.0 in round 25, from 9.5: the arc the name was lifted over is gone, so the
     # name comes back down onto its own disc and :data:`FRONT_NAME` stands on the same
@@ -3427,6 +3643,9 @@ NAME_CLEAR_MM = 0.5
 #: How far under the axes the line that defines B sits, in inches.  It clears the x axis
 #: label, and :func:`draw_scatter` measures the white between the two.
 TB_DROP = 0.300
+#: The axis furniture with no footnote: ticks, tick labels and the x label.  Measured on
+#: the 2026-11-09 build; :func:`main`'s bottom-edge assert holds it to the plate.
+AXIS_FURNITURE_LEAN = 0.290
 #: The width of the column the y tick labels and the y axis label stand in.  The scatter's
 #: axes take what is left of the block.
 YAXIS_W = 0.300
@@ -3553,29 +3772,46 @@ def draw_scatter(fig, x_in, y_in, w_in, h_in, mol, base):
         _gap = (ax.transData.inverted().transform(
             ax.transData.transform((0.0, 0.0))
             + np.array([CLOUD_MARK_GAP / 72.0 * fig.dpi, 0.0]))[0])
-        ax.plot([lx - _half - _gap], [ly], marker=BASE_MARK, ls="none", ms=BASE_MS,
-                mfc="none", mec=GREY["mid"], mew=BASE_MEW, zorder=5)
-        cloud_mark = (lx - 2 * _half - _gap, lx - _gap)
-        assert cloud_mark[0] > max(b["T"] for b in base), (
-            f"the window key mark stands at T {cloud_mark[0]:.3f}, inside the cloud it "
-            f"keys (the rightmost window is at {max(b['T'] for b in base):.3f})")
-        # AND IT STANDS UNDER THE FRONT IT KEYS.  A mark to the right of the cloud is
-        # still read as a window, so if it also sits above the staircase's last corner a
-        # reader finds a non-dominated window outside the front and the front is wrong.
-        # See :data:`CLOUD_LABEL` for the review that found exactly that.
-        assert ly < min(fy), (
-            f"the window key mark stands at gap {ly:.3f}, above the staircase's lowest "
-            f"corner at {min(fy):.3f}; a reader reads it as a window the front missed")
-        in_plot.append(ax.text(lx, ly, halo(BASE_NAME), ha="left", va="center",
-                               fontsize=READ, color=STRUCT["text"], zorder=5,
-                               path_effects=HALO_FX))
-        in_plot.append(ax.text(lx, ly - CLOUD_LEAD, halo(FRONT_BASE_NAME), ha="left",
-                               va="center", fontsize=READ, color=STRUCT["text"],
-                               zorder=5, path_effects=HALO_FX))
-        # The leader lands on the staircase's own vertical riser, above the window that
-        # is its bottom corner, so it points at the line and not at a mark.
-        ax.plot([lx - 0.017, fx[-1] + 0.010], [ly - CLOUD_LEAD, fy[-1] + 0.030],
-                ls="-", lw=0.5, color=GREY["mid"], zorder=1, solid_capstyle="butt")
+        if not AUTHOR_LABELS:
+            ax.plot([lx - _half - _gap], [ly], marker=BASE_MARK, ls="none", ms=BASE_MS,
+                    mfc="none", mec=GREY["mid"], mew=BASE_MEW, zorder=5)
+            cloud_mark = (lx - 2 * _half - _gap, lx - _gap)
+            assert cloud_mark[0] > max(b["T"] for b in base), (
+                f"the window key mark stands at T {cloud_mark[0]:.3f}, inside the cloud it "
+                f"keys (the rightmost window is at {max(b['T'] for b in base):.3f})")
+            # AND IT STANDS UNDER THE FRONT IT KEYS.  A mark to the right of the cloud is
+            # still read as a window, so if it also sits above the staircase's last corner a
+            # reader finds a non-dominated window outside the front and the front is wrong.
+            # See :data:`CLOUD_LABEL` for the review that found exactly that.
+            assert ly < min(fy), (
+                f"the window key mark stands at gap {ly:.3f}, above the staircase's lowest "
+                f"corner at {min(fy):.3f}; a reader reads it as a window the front missed")
+            in_plot.append(ax.text(lx, ly, halo(BASE_NAME), ha="left", va="center",
+                                   fontsize=READ, color=STRUCT["text"], zorder=5,
+                                   path_effects=HALO_FX))
+            in_plot.append(ax.text(lx, ly - CLOUD_LEAD, halo(FRONT_BASE_NAME), ha="left",
+                                   va="center", fontsize=READ, color=STRUCT["text"],
+                                   zorder=5, path_effects=HALO_FX))
+            # The leader lands on the staircase's own vertical riser, above the window that
+            # is its bottom corner, so it points at the line and not at a mark.
+            ax.plot([lx - 0.017, fx[-1] + 0.010], [ly - CLOUD_LEAD, fy[-1] + 0.030],
+                    ls="-", lw=0.5, color=GREY["mid"], zorder=1, solid_capstyle="butt")
+        else:
+            riser = (fx[-1], fy[-2])
+            assert abs(fx[-2] - fx[-1]) < 1e-12 and fy[-2] > fy[-1], (fx, fy)
+
+            def _off(dx, dy):
+                p = ax.transData.transform(riser) + np.array([dx, dy]) * fig.dpi / 72.0
+                return ax.transData.inverted().transform(p)
+            for i, word in enumerate(FRONT_LABEL):
+                in_plot.append(ax.annotate(
+                    halo(word), riser, textcoords="offset points",
+                    xytext=(FRONT_LABEL_AT[0], FRONT_LABEL_AT[1] - i * FRONT_LABEL_LEAD),
+                    ha="left", va="center", fontsize=READ, color=STRUCT["text"], zorder=5,
+                    path_effects=HALO_FX))
+            (x0, y0), (x1, y1) = (_off(*FRONT_LEADER[0]), _off(*FRONT_LEADER[1]))
+            ax.plot([x0, x1], [y0, y1], ls="-", lw=0.5, color=GREY["mid"], zorder=1,
+                    solid_capstyle="butt")
     else:
         front = []
 
@@ -3702,16 +3938,20 @@ def draw_scatter(fig, x_in, y_in, w_in, h_in, mol, base):
         ax.scatter([r["T"]], [r["G"]], s=ROW100_S, zorder=4,
                    facecolors=ink if r["ok"] else "none", edgecolors=ink,
                    linewidths=0.0 if r["ok"] else BASE_MEW * 2)
-        dx, dy, ha, va = LABEL_OFFSET[r["id"]]
+        dx, dy, ha, va = (AUTHOR_OFFSET.get(r["id"], LABEL_OFFSET[r["id"]])
+                          if AUTHOR_LABELS else LABEL_OFFSET[r["id"]])
+        # The author set every name but C01's in the plate's ink, and none in the Roman.
+        name_ink = (STRUCT["text"] if r["imaged"] or (AUTHOR_LABELS and r["ok"]) else DIM)
         # The one molecule nothing dominates shares its baseline with FRONT_NAME, so its
         # own name steps left by that string's measured width plus the entry gap.
         names.append(ax.annotate(
-            halo(r["label"]), (r["T"], r["G"]), textcoords="offset points",
+            halo(PLOT_LABEL[r["id"]] if AUTHOR_LABELS else r["label"]), (r["T"], r["G"]),
+            textcoords="offset points",
             xytext=(dx, dy), ha=ha, va=va, fontsize=READ, zorder=5,
-            color=STRUCT["text"] if r["imaged"] else DIM,
-            fontfamily=EMPH_CHAIN if r["imaged"] else FONT_CHAIN,
+            color=name_ink,
+            fontfamily=FONT_CHAIN if (LIGHT_ONLY or not r["imaged"]) else EMPH_CHAIN,
             path_effects=HALO_FX,
-            fontweight="bold" if r["imaged"] else "normal"))
+            fontweight="bold" if (r["imaged"] and not LIGHT_ONLY) else "normal"))
     # Every imaged construct passes the rule, so no mark has to carry both states at once.
     assert all(r["ok"] for r in mol if r["imaged"]), [r["id"] for r in mol if r["imaged"]]
 
@@ -3774,9 +4014,14 @@ def draw_scatter(fig, x_in, y_in, w_in, h_in, mol, base):
 
     ax.set_xlabel(say(XLABEL), fontsize=READ, color=STRUCT["text"], labelpad=2.0)
     ax.set_ylabel(say(YLABEL), fontsize=READ, color=STRUCT["text"], labelpad=2.0)
-    tb_art = block(fig, x_in, y_in + h_in + TB_DROP, w_in, LINE_H, z=2).text(
-        0.0, 0.0, say(AXIS_TB), ha="left", va="top", fontsize=READ,
-        color=STRUCT["text"])
+    if AXIS_TB_ON:
+        tb_art = block(fig, x_in, y_in + h_in + TB_DROP, w_in, LINE_H, z=2).text(
+            0.0, 0.0, say(AXIS_TB), ha="left", va="top", fontsize=READ,
+            color=STRUCT["text"])
+    else:
+        # With the footnote in the caption the x axis label is the plot's last line, and
+        # it is what the bottom edge is measured on.
+        tb_art = ax.xaxis.get_label()
 
     fig.canvas.draw()
     rend = fig.canvas.get_renderer()
@@ -3787,7 +4032,8 @@ def draw_scatter(fig, x_in, y_in, w_in, h_in, mol, base):
     # The definition line stands clear of the axis label above it.
     gap = (ax.xaxis.get_label().get_window_extent(rend).y0
            - tb_art.get_window_extent(rend).y1) / fig.dpi
-    assert gap >= 0.3 * MM, f"the B line stands {gap / MM:.2f} mm under the axis label"
+    assert gap >= 0.3 * MM or not AXIS_TB_ON, (
+        f"the B line stands {gap / MM:.2f} mm under the axis label")
 
     # Every drawn mark has to be separable from every other drawn mark of its own kind,
     # and every name has to keep off every mark.  Both are measured on what was placed.
@@ -3824,7 +4070,7 @@ def draw_scatter(fig, x_in, y_in, w_in, h_in, mol, base):
     for na, ba in boxes:
         for r in mol:
             px, py = ax.transData.transform((r["T"], r["G"])) / fig.dpi
-            if na == r["label"]:
+            if na in (r["label"], PLOT_LABEL[r["id"]] if AUTHOR_LABELS else None):
                 continue
             d = math.dist((px, py),
                           (min(max(px, ba.x0 / fig.dpi), ba.x1 / fig.dpi),
@@ -3878,8 +4124,22 @@ def draw_scatter(fig, x_in, y_in, w_in, h_in, mol, base):
 #: twice because it wraps more.  v1 and v2 use four lines and two of those leads; v3's
 #: 47 mm column uses five and needs the room.  The build measures what the key actually
 #: used against this number rather than trusting it: see the end of :func:`draw_key`.
-KEY_LINES = 6 if VARIANT == "v3" else 5
-KEY_H = KEY_LINES * LINE_H + 0.035
+KEY_LINES = 2 if LEAN_KEY else (6 if VARIANT == "v3" else 5)
+#: The lean key's second line opens with the compound pin, which takes COMPOUND_LEAD more.
+#: It also keeps the y axis's arrowhead clear, which stands SPINE_TIP_MS / 2 above the
+#: axes and under the key's second line: :func:`draw_key` asserts the white.
+KEY_H = KEY_LINES * LINE_H + (0.105 if LEAN_KEY else 0.035)
+#: THE KEY'S WORDS, CUT TO WHAT TELLS THE MARKS APART.  The author, 2026-11-09: "keep only
+#: the bare minimum of the legends".  Each long form is kept verbatim for the caption
+#: (:data:`TRACE_NAME`, :data:`OPEN_KEY`).  Two words that look cuttable are not: the
+#: crosses are the state AFTER the first accepted substitution and the discs are each run's
+#: BEST-SCORING iterate, both corrections of round 28, so "round 1" and "round 100" would
+#: each be false.  "shown below" was wrong in this layout, where the plate stands to the
+#: plot's right.  Order: the plot's own marks, then the two pins.
+#: Review r1 (2026-11-09): "fails" alone, beside "built" and "shown at right", reads as an
+#: experimental failure, so the ring names its rule.
+KEY_WORDS = {"cross": "after round 1", "disc": ROUND100_NAME, "ring": "off-target fail",
+             "built": BUILT_KEY, "shown": "shown at right"}
 #: How far a compound mark sits above its own line, and the extra air the line carrying
 #: one takes above and below it.  A disc with a caret touching it is 3.8 mm deep against a
 #: 2.7 mm line, so a key that leads every line the same way puts the caret into the mark
@@ -3976,8 +4236,13 @@ def draw_key(fig, x_in, y_in, w_in, mol, base, n_ranked):
     # The order is the reading order and it also packs: the two ends of an optimisation,
     # then what was built and which of it is on the plate, then the fill rule that governs
     # every mark in the plot.  The two short entries follow the short one.
-    entries = [(cross, TRACE_NAME), (disc, ROUND100_NAME), (built, BUILT_KEY),
-               (shown, SHOWN_KEY), (ring, OPEN_KEY)]
+    if LEAN_KEY:
+        entries = [(cross, KEY_WORDS["cross"]), (disc, KEY_WORDS["disc"]),
+                   (ring, KEY_WORDS["ring"]), (built, KEY_WORDS["built"]),
+                   (shown, KEY_WORDS["shown"])]
+    else:
+        entries = [(cross, TRACE_NAME), (disc, ROUND100_NAME), (built, BUILT_KEY),
+                   (shown, SHOWN_KEY), (ring, OPEN_KEY)]
 
     # Laid out left to right and broken where the next entry would run off the column.
     # Each entry is measured after it is placed, because a key that is checked against a
@@ -4008,7 +4273,9 @@ def draw_key(fig, x_in, y_in, w_in, mol, base, n_ranked):
                     fontsize=READ, color=STRUCT["text"])
         fig.canvas.draw()
         end = t.get_window_extent(rend).x1 / fig.dpi - x_in
-        if end > w_in and cursor > 0.0:
+        # The lean key breaks before the two pins, so a line holds one kind of mark: the
+        # plot's own marks on the first, what was built and shown on the second.
+        if (end > w_in or (LEAN_KEY and mark is built)) and cursor > 0.0:
             # It did not fit: take the whole entry down to the next line, and lead that
             # line clear of this one if either of them carries a compound mark.
             cy += (LINE_H + (COMPOUND_LEAD if tall else 0.0)
@@ -4072,13 +4339,14 @@ def draw_key(fig, x_in, y_in, w_in, mol, base, n_ranked):
     # six words of "4 of 5 ... 0 of 20 ..." said and the two it gives back pay for the
     # round count on the plot's own gain arrow.
     # It stands on its own line under the marks, whichever line that turns out to be.
-    cy += LINE_H + (COMPOUND_LEAD if tall else 0.0)
-    ys.append(cy)
-    rows.append([])
-    arts.append(ax.text(0.0, cy, say(
-        f"{n_pass}/{len(mol)} distinct designs pass, "
-        f"{n_base_pass}/{len(base or [])} windows"),
-        ha="left", va="center", fontsize=READ, color=STRUCT["text"]))
+    if not LEAN_KEY:
+        cy += LINE_H + (COMPOUND_LEAD if tall else 0.0)
+        ys.append(cy)
+        rows.append([])
+        arts.append(ax.text(0.0, cy, say(
+            f"{n_pass}/{len(mol)} distinct designs pass, "
+            f"{n_base_pass}/{len(base or [])} windows"),
+            ha="left", va="center", fontsize=READ, color=STRUCT["text"]))
     fig.canvas.draw()
     wide = max(t.get_window_extent(rend).x1 for t in arts) / fig.dpi - x_in
     assert wide <= w_in, (
@@ -4095,6 +4363,11 @@ def draw_key(fig, x_in, y_in, w_in, mol, base, n_ranked):
     # The key was given KEY_H by the block above the plot and it has to have used no more,
     # or its last line prints over the plot's own top.
     used = ys[-1] + LINE_H * 0.54
+    # The y axis's arrowhead stands above the axes at the key's left, under its last line.
+    ink_bot = max(used, ys[-1] + max([extent(m)[1] for m in rows[-1]] or [0.0]))
+    tip_white = KEY_H - SPINE_TIP_MS / 2.0 / 72.0 - ink_bot
+    assert tip_white >= 0.4 * MM, (
+        f"the key's last line stands {tip_white / MM:.2f} mm over the y axis's arrowhead")
     assert used <= KEY_H, (
         f"the key is {used / MM:.1f} mm deep and the block holds {KEY_H / MM:.1f} mm")
     return arts, wide, ring_ratio
@@ -4276,7 +4549,7 @@ def LIST_LINES(ship):
     whose names head the plate's own columns, so the list states the exception and the
     plate states the rule.
     """
-    return 1 + len(ship) + 1
+    return (1 + len(ship) + 1) if WET_NOTES_ON else len(ship)
 
 
 # -------------------------------------------------------------------- the microscopy
@@ -4316,6 +4589,11 @@ HEAD_GAP = 0.105
 #: the line a 7 pt face actually sets, so two lines in one block need real leading: the
 #: first one is :data:`LINE_H` tall and the second stands a :data:`CAVEAT_LEAD` under it.
 CAVEAT_LEAD = 0.030
+
+
+def caveat_band(mode):
+    """The rows-mode band over the plate's heads: the caveat line and its gap, or none."""
+    return caveat_h(mode) + HEAD_GAP if MICRO_CAVEAT_ON else 0.0
 
 
 def caveat_h(mode):
@@ -4417,7 +4695,8 @@ def name_slots(mode):
     # other two qualifiers, where a line that governs the whole plate belongs, and it
     # names the unit it is about: see :data:`CAVEAT_H`.  The head band is one line again
     # and the column heads sit on their own tiles.
-    return [ROWNAME_LINE + (NOTE_LINE if mode == "rows" and r[0] == "control" else 0.0)
+    return [ROWNAME_LINE + (NOTE_LINE if mode == "rows" and r[0] == "control"
+                            and CONTROL_NOTE_ON else 0.0)
             for r in GRID_ROWS]
 
 
@@ -4451,7 +4730,7 @@ def micro_height(img_h, mode="rows"):
         # Two qualifier lines, the column heads, then two named rows of tiles.
         return ((caveat_h("cols") + HEAD_GAP) + name_slots("cols")[0] + LABEL_CLEAR
                 + 2 * (NAME_H + CHAN_CLEAR + img_h) + COL_GAP)
-    return ((caveat_h("rows") + HEAD_GAP) + (NAME_H + HEAD_GAP)
+    return (caveat_band("rows") + (NAME_H + HEAD_GAP)
             + sum(unit_h(img_h, s) for s in name_slots("rows"))
             + (len(GRID_ROWS) - 1) * GRID_GAP)
 
@@ -4509,14 +4788,15 @@ def draw_micro(fig, x_in, y_in, w_in, frames, aspect, man, yolks, mode="rows"):
 
     # The two qualifiers, first ink of the block, over everything they qualify.  The first
     # says how to read the pictures and the second says what the largest object in them is.
-    cap = block(fig, x_in, y_in, w_in, caveat_h(mode))
-    caveat = cap.text(0.0, 0.0, say(MICRO_CAVEAT), ha="left", va="top", fontsize=READ,
-                      color=STRUCT["text"])
+    if MICRO_CAVEAT_ON or mode == "cols":
+        cap = block(fig, x_in, y_in, w_in, caveat_h(mode))
+        caveat = cap.text(0.0, 0.0, say(MICRO_CAVEAT), ha="left", va="top",
+                          fontsize=READ, color=STRUCT["text"])
     # NO YOLK LINE AND NO RING IN THIS BLOCK.  Both keyed a sentence that is no longer
     # printed: see :data:`MICRO_YOLK`.  The ring itself is still drawn on every
     # mNeonGreen tile, where it marks what was measured.
     assert MICRO_YOLK is None, MICRO_YOLK
-    caveat_art = [caveat]
+    caveat_art = [caveat] if (MICRO_CAVEAT_ON or mode == "cols") else []
     if mode == "cols":
         # The control's note, as the plate's third qualifier.  It names the unit it is
         # about, because a line that runs the block's whole width cannot be read as the
@@ -4558,8 +4838,9 @@ def draw_micro(fig, x_in, y_in, w_in, frames, aspect, man, yolks, mode="rows"):
             # it is the inscribed circle, not a traced yolk boundary.
             rr = YOLK_RING_FRAC * r_px
             th = np.linspace(0, 2 * np.pi, 361)
-            ax.plot(x_px + rr * np.cos(th), y_px + rr * np.sin(th), ls=(0, (4, 3)),
-                    lw=YOLK_MEW, color=GREY["rule"], zorder=5)
+            if YOLK_RING_ON:
+                ax.plot(x_px + rr * np.cos(th), y_px + rr * np.sin(th), ls=(0, (4, 3)),
+                        lw=YOLK_MEW, color=GREY["rule"], zorder=5)
             # Inside the ring, which is the one place on this tile the word can stand
             # without pointing at something: the interior is measured dark and
             # measured clean of bright signal, so no puncta lie under it and none lie
@@ -4614,7 +4895,8 @@ def draw_micro(fig, x_in, y_in, w_in, frames, aspect, man, yolks, mode="rows"):
         if did != "control":
             names.append(ax_blk.text(x, y, say(DESIGN[did][0]), ha="left", va="top",
                                      fontsize=ROWNAME_PT, color=STRUCT["text"],
-                                     fontfamily=EMPH_CHAIN, fontweight="bold"))
+                                     fontfamily=FONT_CHAIN if LIGHT_ONLY else EMPH_CHAIN,
+                                     fontweight="normal" if LIGHT_ONLY else "bold"))
             return
         # Grey 35, as of round 23.  Round 22 set the name at grey 110 and the qualifier
         # beside it at 118; darkening the qualifier to the body's ink left a row whose
@@ -4627,7 +4909,7 @@ def draw_micro(fig, x_in, y_in, w_in, frames, aspect, man, yolks, mode="rows"):
         # two lines where a row name takes it in one.  Same words either way: the build
         # asserts the two halves against :data:`CONTROL_NOTE`.  See :func:`name_slot` for
         # what moved it off the name's own line.
-        if wrap:
+        if wrap or not CONTROL_NOTE_ON:
             # The plate is turned, and the note stands with the plate's other two
             # qualifiers rather than under this column's name: see :func:`name_slots`.
             return
@@ -4665,9 +4947,9 @@ def draw_micro(fig, x_in, y_in, w_in, frames, aspect, man, yolks, mode="rows"):
         # these rotated in a gutter beside the tiles, where "mNeonGreen" was 12.9 mm of
         # type on a 13.1 mm tile and the review found the panel's essential text small and
         # pale.  A column has a head; a row has a name.
-        head_y = y_in + caveat_h(mode) + HEAD_GAP
+        head_y = y_in + caveat_band(mode)
         hb = block(fig, x_in, head_y, w_in, NAME_H)
-        for j, word in enumerate(MICRO_HEADS):
+        for j, word in enumerate(MICRO_HEADS if MICRO_CAVEAT_ON else MICRO_HEADS_COLS):
             heads.append(hb.text(j * (col_w + COL_GAP), 0.0, say(word), ha="left",
                                  va="top", fontsize=READ, color=STRUCT["text"]))
 
@@ -5006,7 +5288,8 @@ def _assert_colour_meanings(fig, mol):
     # is asserted for it is the other two cues its three siblings carry: the heavier cut,
     # and its own face beside it, which :func:`draw_run_strip` asserts.
     orc = [t for t in strings if t.get_text() == LABEL["orchestrator"]]
-    assert len(orc) == 1 and list(orc[0].get_fontfamily())[:1] == EMPH_CHAIN[:1], orc
+    assert len(orc) == 1 and list(orc[0].get_fontfamily())[:1] == (
+        FONT_CHAIN if LIGHT_ONLY else EMPH_CHAIN)[:1], orc
     role_hits["orchestrator"] = orc[0].get_text()
     # 2. The accent is AGENT["aiml"] and says nothing in this panel at all.
     stray = at(ACCENT)
@@ -5025,7 +5308,12 @@ def _assert_colour_meanings(fig, mol):
                    if t.get_text().strip() != PANEL_LETTER
                    and list(t.get_fontfamily())[:1] == EMPH_CHAIN[:1]
                    and t.get_text() not in role_strings)
-    assert heavy == sorted(imaged * 3), f"the heavier cut also says: {heavy}"
+    assert heavy == ([] if LIGHT_ONLY else sorted(imaged * 3)), (
+        f"the heavier cut also says: {heavy}")
+    # The panel letter is agstyle's and the author sets the letters in the composite.
+    bold = [t.get_text() for t in strings if t.get_fontweight() in ("bold", 700)
+            and t.get_text().strip() != PANEL_LETTER]
+    assert not (LIGHT_ONLY and bold), f"the author set the panel in Light; bold: {bold}"
     # The tone that replaced the accent has to beat the tone it replaced, or the swap cost
     # the panel a cue.  ACCENT prints as grey 109 against the dim side at 110: 1 level.
     # The pair measured is the pair DRAWN -- :data:`DIM` against ``STRUCT["text"]`` -- so
@@ -5088,7 +5376,10 @@ CONSTRUCT_FRAC = 0.82
 #: channels each.  The wet-lab stack is 26 of those 87.  It is top-aligned, so the "built"
 #: tag stands on its own block's first ink the way the other two tags do, and the rest of
 #: the column is the gutter between the design plot and the plate.
-WET_ARROW_H = 0.19
+#: The lean column (2026-11-09) gives the two arrows 1.1 mm less each, and a little over.  The plate lost its
+#: caveat and the control's note, so the bracket the chain ends on rose 6.8 mm, and without
+#: this the chain met it by shrinking the author's embryos from 11.6 to 9.5 mm.
+WET_ARROW_H = 0.19 if WET_NOTES_ON else 0.145
 WET_AIR = 0.062
 #: The height the injection drawing is given in the vertical chain, and in the horizontal
 #: band.  See :data:`EMBRYO_STAGES` for whose art it is and which stages are placed.
@@ -5331,7 +5622,7 @@ def draw_wetlab(fig, x_in, y_in, w_in, h_in, mol, gutter, bracket):
         # carries the construct-to-injection transition."  The band already drew one there
         # and the column did not, so the two chains said the same thing two ways.
         h += WET_ARROW_H + air + e_h + LABEL_CLEAR
-        return h + (LINE_H * 0.45 if upto == 2 else 2 * LINE_H)
+        return h + (LINE_H * 0.45 if upto == 2 else (2 if WET_NOTES_ON else 1) * LINE_H)
 
     # THE CHAIN'S LAST LINE IS ALIGNED WITH THE TOP ARM OF THE BRACKET, so the arrow that
     # leaves this column starts on the words that name the step and ends where the two
@@ -5368,7 +5659,7 @@ def draw_wetlab(fig, x_in, y_in, w_in, h_in, mol, gutter, bracket):
         e_h += short
     extra = (arrow_y - y_in) - sum_to(WET_AIR, e_h, 2)
     n_air = sum_to(1.0, e_h, 2) - sum_to(0.0, e_h, 2)
-    assert extra >= 0.0, (
+    assert extra >= -1e-9, (   # e_h is solved to meet the arm, to rounding
         f"the wet-lab chain is {-extra / MM:.1f} mm too tall to reach the bracket's top "
         "arm; shorten the chain or move the bracket")
     air = WET_AIR + extra / n_air
@@ -5395,8 +5686,9 @@ def draw_wetlab(fig, x_in, y_in, w_in, h_in, mol, gutter, bracket):
     lst = block(fig, x_in, top, w_in, LIST_LINES(ship) * LINE_H, z=2)
     # The header takes the muted ink the column's other label takes, so the lines under
     # it read as the list and not as a further entry of it.
-    arts.append(lst.text(0.0, 0.0, say(WET_SHIPPED), ha="left", va="top", fontsize=READ,
-                         color=GREY["text"]))
+    if WET_NOTES_ON:
+        arts.append(lst.text(0.0, 0.0, say(WET_SHIPPED), ha="left", va="top", fontsize=READ,
+                             color=GREY["text"]))
     # EVERY NAME IN THE LIST CARRIES ITS IMAGING STATUS AS OF ROUND 26.  The round-25
     # review asked for "an explicit shipped set ... with imaging status beside each", and
     # two of the three names had none: C03 said "not imaged" and the other two said
@@ -5405,16 +5697,16 @@ def draw_wetlab(fig, x_in, y_in, w_in, h_in, mol, gutter, bracket):
     # "random start 42" and a status word do not fit side by side in a 23 mm column:
     # the name alone measures 17 mm of it.  :data:`WET_IMAGED` says "both", which is the
     # count of the pair it stands under and is asserted against it.
-    line = 1
+    line = 1 if WET_NOTES_ON else 0
     for i, r in enumerate(ship):
         t = lst.text(0.0, line * LINE_H, say(r["label"]), ha="left", va="top",
                      fontsize=READ,
                      color=STRUCT["text"] if r["imaged"] else DIM,
-                     fontfamily=EMPH_CHAIN if r["imaged"] else FONT_CHAIN,
-                     fontweight="bold" if r["imaged"] else "normal")
+                     fontfamily=FONT_CHAIN if (LIGHT_ONLY or not r["imaged"]) else EMPH_CHAIN,
+                     fontweight="bold" if (r["imaged"] and not LIGHT_ONLY) else "normal")
         arts.append(t)
         line += 1
-        if not r["imaged"]:
+        if not r["imaged"] and WET_NOTES_ON:
             # Grey 35, not grey 118: this is the string that keeps the panel from
             # implying the three photographs are the three shipped designs, and as of
             # round 28 it also carries what the imaging of this one found.  It stands on
@@ -5436,7 +5728,7 @@ def draw_wetlab(fig, x_in, y_in, w_in, h_in, mol, gutter, bracket):
     aa, apw, aph = load_cartoon(ARROW_CARTOON)
     elem_mid = x_in + ELEM_SPAN[0] * cw + (ELEM_SPAN[1] - ELEM_SPAN[0]) * cw / 2.0
     ax_ar = ax_at(fig, elem_mid - aw / 2.0, y, aw, WET_ARROW_H)
-    ax_ar.imshow(np.rot90(aa, 3), aspect="auto", interpolation="lanczos")
+    show_art(fig, ax_ar, np.rot90(aa, 3), aw, WET_ARROW_H, ARROW_CARTOON)
     ax_ar.set_zorder(2)
     y += WET_ARROW_H + air
 
@@ -5480,7 +5772,7 @@ def draw_wetlab(fig, x_in, y_in, w_in, h_in, mol, gutter, bracket):
     first_mid = (x_in + (w_in - embryo_row_w(e_h)) / 2.0
                  + e_h * embryo_aspects()[0] / 2.0)
     ax_ar2 = ax_at(fig, first_mid - aw / 2.0, y, aw, WET_ARROW_H)
-    ax_ar2.imshow(np.rot90(aa, 3), aspect="auto", interpolation="lanczos")
+    show_art(fig, ax_ar2, np.rot90(aa, 3), aw, WET_ARROW_H, ARROW_CARTOON)
     ax_ar2.set_zorder(2)
     y += WET_ARROW_H + air
     embryo_art = draw_embryos(fig, x_in, y, w_in, e_h)
@@ -5492,8 +5784,9 @@ def draw_wetlab(fig, x_in, y_in, w_in, h_in, mol, gutter, bracket):
     arts.append(blk2.text(0.0, 0.0, say(WET_INJECT), ha="left", va="top", fontsize=READ,
                           color=STRUCT["text"]))
     # What the animals are, under the step that made them: see :data:`WET_MOSAIC`.
-    arts.append(blk2.text(0.0, LINE_H, say(WET_MOSAIC), ha="left", va="top",
-                          fontsize=READ, color=GREY["text"]))
+    if WET_NOTES_ON:
+        arts.append(blk2.text(0.0, LINE_H, say(WET_MOSAIC), ha="left", va="top",
+                              fontsize=READ, color=GREY["text"]))
     # 5. THE STEP INTO THE PHOTOGRAPHS: the author's arrow in the gutter, into a bracket
     # that holds the two rows the shipped constructs produced.
     #
@@ -5513,7 +5806,7 @@ def draw_wetlab(fig, x_in, y_in, w_in, h_in, mol, gutter, bracket):
     stem_x = x_in + w_in + gutter - BRACKET_INSET
     ax_ar3 = ax_at(fig, stem_x - BRACKET_ARROW_W, inject_mid - ah / 2.0,
                    BRACKET_ARROW_W, ah)
-    ax_ar3.imshow(aa, aspect="auto", interpolation="lanczos")
+    show_art(fig, ax_ar3, aa, BRACKET_ARROW_W, ah, ARROW_CARTOON)
     ax_ar3.set_zorder(2)
     # The bracket itself, drawn in the gutter in the body's own ink: a stem down the two
     # rows and an arm into the page at each end.  It is a primitive and not one of the
@@ -5639,10 +5932,11 @@ def draw_wetlab_band(fig, x_in, y_in, w_in, h_in, mol, bracket):
 
     # 1. The shipped list.  Same lines, same two tones, same order as the column's: see
     # :data:`WET_SHIPPED` for what each line is for and why the order is not the score's.
-    lst = block(fig, x_in, y_in, lw, LIST_LINES(ship) * LINE_H, z=2)
-    arts.append(lst.text(0.0, 0.0, say(WET_SHIPPED), ha="left", va="top", fontsize=READ,
-                         color=GREY["text"]))
-    line = 1
+    if WET_NOTES_ON:
+        lst = block(fig, x_in, y_in, lw, LIST_LINES(ship) * LINE_H, z=2)
+        arts.append(lst.text(0.0, 0.0, say(WET_SHIPPED), ha="left", va="top", fontsize=READ,
+                             color=GREY["text"]))
+    line = 1 if WET_NOTES_ON else 0
     for i, r in enumerate(ship):
         t = lst.text(0.0, line * LINE_H, say(r["label"]), ha="left", va="top",
                      fontsize=READ, color=STRUCT["text"] if r["imaged"] else DIM,
@@ -5650,7 +5944,7 @@ def draw_wetlab_band(fig, x_in, y_in, w_in, h_in, mol, bracket):
                      fontweight="bold" if r["imaged"] else "normal")
         arts.append(t)
         line += 1
-        if not r["imaged"]:
+        if not r["imaged"] and WET_NOTES_ON:
             arts.append(lst.text(WET_STATUS_INDENT, line * LINE_H, say(WET_NOT_IMAGED),
                                  ha="left", va="top", fontsize=READ,
                                  color=STRUCT["text"]))
@@ -5806,7 +6100,7 @@ def main():
     W = width_in("full")
     MARGIN_L, MARGIN_R = 0.055, 0.090
     COLS_GAP = 0.150
-    TOP = 0.270                        # first ink of the strip
+    TOP = 0.270 if TAGS else 0.200     # first ink of the strip
     # Where the first tag starts, clear of the panel letter it shares a line with.
     LETTER_INDENT = 0.175
     BAND_GAP = 0.130                   # strip's last line to the tag row under it
@@ -5815,12 +6109,12 @@ def main():
     STRIP_X = MARGIN_L
     STRIP_W = W - MARGIN_L - MARGIN_R
     # The top of the three columns: everything above it is the strip and the tag row.
-    TOP2 = TOP + STRIP_H + BAND_GAP + TAG_H
+    TOP2 = TOP + STRIP_H + BAND_GAP + (TAG_H if TAGS else 0.0)
 
     # Height of the plot's furniture below its axes: the tick marks, the tick labels, the
     # axis label and the line that says what B is, all at READ.  The bottom-edge check at
     # the end of this function fails the build if it drifts.
-    AXIS_FURNITURE = 0.400
+    AXIS_FURNITURE = 0.400 if AXIS_TB_ON else AXIS_FURNITURE_LEAN
     PLATE_MODE = "rows" if VARIANT == "v1" else "cols"
     CHAIN_MODE = {"v1": "column", "v2": "band-right", "v3": "band-full"}[VARIANT]
     # 24 mm, up from 23 in round 28's second pass: the longest string in the column is
@@ -5931,44 +6225,49 @@ def main():
     # The tag row names the three blocks under the strip, and each names a stage of the
     # chain: predicted at 16 hpf, built, imaged at 48-53.  The strip is named too, so the
     # four read designed, predicted, built, imaged.
-    tags = []
-
-    def tag(x_in, y_in, word, w_in):
-        b = block(fig, x_in, y_in, w_in, TAG_H, z=2)
-        t = b.text(0.0, 0.0, say(word), ha="left", va="top", fontsize=BODY,
-                   color=STRUCT["text"])
-        tags.append(t)
-        return t
-
-    # The first tag stands beside the panel letter rather than under it.  The strip is the
-    # panel's first block and its tag has nowhere above it to go; indented past the letter,
-    # the two read as one line, which is how a panel letter and a block name usually set.
-    tag_designed = tag(LETTER_INDENT, TOP - TAG_H, "designed", STRIP_W - LETTER_INDENT)
-    # ROUND 23 DROPS THE STAGE FROM THIS TAG.  The design column gave 4 mm to the image
-    # block and the tag measured 48 mm in a 49.8 mm column: set beside the next tag it
-    # read "Zebrahub)built".  What left is the one fact on it that is stated elsewhere --
-    # the orchestrator's card is "notochord, 16 hpf", which is the stage these activities
-    # are predicted at and the stage the run asked for.  The checkpoint stays, because
-    # Methods requires it beside every reported activity.  The three tags are measured
-    # against their neighbours below.
-    # WHERE THE THREE TAGS STAND DEPENDS ON WHERE THEIR BLOCKS STAND, and the three
-    # layouts put them in three places.  In v1 the blocks are three columns on one line.
-    # In v2 the chain stands over the plate, so "built" heads the band and "imaged" heads
-    # the plate under it, both in the right column.  In v3 the chain is a full-width band
-    # and "built" heads it on its own line, with the two columns' tags on the line under.
-    tag_pred = tag(MARGIN_L, TOP3 - TAG_H, f"predicted ({ORACLE_NAME})", LEFT_W)
-    if CHAIN_MODE == "column":
-        tag_built = tag(WETLAB_X, TOP2 - TAG_H, "built", WETLAB_W)
-        tag_imaged = tag(MICRO_X, TOP2 - TAG_H, f"imaged, {stage}", MICRO_W)
-        tag_row = (tag_pred, tag_built, tag_imaged)
-    elif CHAIN_MODE == "band-right":
-        tag_built = tag(MICRO_X, TOP2 - TAG_H, "built", MICRO_W)
-        tag_imaged = tag(MICRO_X, MICRO_Y - TAG_H, f"imaged, {stage}", MICRO_W)
-        tag_row = (tag_pred, tag_built)
+    if TAGS:
+        tags = []
+    
+        def tag(x_in, y_in, word, w_in):
+            b = block(fig, x_in, y_in, w_in, TAG_H, z=2)
+            t = b.text(0.0, 0.0, say(word), ha="left", va="top", fontsize=BODY,
+                       color=STRUCT["text"])
+            tags.append(t)
+            return t
+    
+        # The first tag stands beside the panel letter rather than under it.  The strip is the
+        # panel's first block and its tag has nowhere above it to go; indented past the letter,
+        # the two read as one line, which is how a panel letter and a block name usually set.
+        tag_designed = tag(LETTER_INDENT, TOP - TAG_H, "designed", STRIP_W - LETTER_INDENT)
+        # ROUND 23 DROPS THE STAGE FROM THIS TAG.  The design column gave 4 mm to the image
+        # block and the tag measured 48 mm in a 49.8 mm column: set beside the next tag it
+        # read "Zebrahub)built".  What left is the one fact on it that is stated elsewhere --
+        # the orchestrator's card is "notochord, 16 hpf", which is the stage these activities
+        # are predicted at and the stage the run asked for.  The checkpoint stays, because
+        # Methods requires it beside every reported activity.  The three tags are measured
+        # against their neighbours below.
+        # WHERE THE THREE TAGS STAND DEPENDS ON WHERE THEIR BLOCKS STAND, and the three
+        # layouts put them in three places.  In v1 the blocks are three columns on one line.
+        # In v2 the chain stands over the plate, so "built" heads the band and "imaged" heads
+        # the plate under it, both in the right column.  In v3 the chain is a full-width band
+        # and "built" heads it on its own line, with the two columns' tags on the line under.
+        tag_pred = tag(MARGIN_L, TOP3 - TAG_H, f"predicted ({ORACLE_NAME})", LEFT_W)
+        if CHAIN_MODE == "column":
+            tag_built = tag(WETLAB_X, TOP2 - TAG_H, "built", WETLAB_W)
+            tag_imaged = tag(MICRO_X, TOP2 - TAG_H, f"imaged, {stage}", MICRO_W)
+            tag_row = (tag_pred, tag_built, tag_imaged)
+        elif CHAIN_MODE == "band-right":
+            tag_built = tag(MICRO_X, TOP2 - TAG_H, "built", MICRO_W)
+            tag_imaged = tag(MICRO_X, MICRO_Y - TAG_H, f"imaged, {stage}", MICRO_W)
+            tag_row = (tag_pred, tag_built)
+        else:
+            tag_built = tag(MARGIN_L, TOP2 - TAG_H, "built", STRIP_W)
+            tag_imaged = tag(MICRO_X, TOP3 - TAG_H, f"imaged, {stage}", MICRO_W)
+            tag_row = (tag_pred, tag_imaged)
     else:
-        tag_built = tag(MARGIN_L, TOP2 - TAG_H, "built", STRIP_W)
-        tag_imaged = tag(MICRO_X, TOP3 - TAG_H, f"imaged, {stage}", MICRO_W)
-        tag_row = (tag_pred, tag_imaged)
+        tags = []
+        tag_designed = tag_pred = tag_built = tag_imaged = None
+        tag_row = ()
 
     # ROUND 26 TOOK "one magnification" OFF THE TAG ROW, AND THE CLAIM DID NOT LEAVE THE
     # BUILD.  The round-25 review counted "roughly 150 words ... competing with the
@@ -6008,7 +6307,7 @@ def main():
         assert control_edge < bracket[0], (control_edge, bracket)
         assert MICRO_X <= bracket[0] < bracket[1] <= MICRO_X + MICRO_W + 1e-9, bracket
     else:
-        micro_rows_y = MICRO_Y + caveat_h("rows") + HEAD_GAP + NAME_H + HEAD_GAP
+        micro_rows_y = MICRO_Y + caveat_band("rows") + NAME_H + HEAD_GAP
         tops, rows_bot = row_tops(micro_rows_y, img_h)
         bracket = (tops[n_control][0], rows_bot)
         assert MICRO_Y < bracket[0] < bracket[1] <= BOT, (bracket, MICRO_Y, BOT)
@@ -6043,53 +6342,78 @@ def main():
     rend = fig.canvas.get_renderer()
 
     # The strip's last line must clear the tag under it, and no card may run off the page.
-    strip_bot = H - min(t.get_window_extent(rend).y0 for _, t in lines) / fig.dpi
-    tag_top = H - max(t.get_window_extent(rend).y1
-                      for t in (tag_pred, tag_built, tag_imaged)) / fig.dpi
-    assert tag_top - strip_bot >= 1.2 * MM, (
-        f"the tag row stands {(tag_top - strip_bot) / MM:.2f} mm under the strip")
-    right = max(t.get_window_extent(rend).x1 for _, t in lines) / fig.dpi
-    assert right <= W - MARGIN_R + 1e-6, (
-        f"a card line runs {(right - W + MARGIN_R) / MM:.2f} mm past the panel")
-
-    # The key stands between the tag that names the plot and the plot's own first ink.
-    key_top = H - max(t.get_window_extent(rend).y1 for t in key_art) / fig.dpi
-    key_bot = H - min(t.get_window_extent(rend).y0 for t in key_art) / fig.dpi
-    pred_bot = H - tag_pred.get_window_extent(rend).y0 / fig.dpi
-    assert key_top - pred_bot >= 0.6 * MM, (
-        f"the key stands {(key_top - pred_bot) / MM:.2f} mm under its own tag")
-    assert PLOT_Y - key_bot >= 0.4 * MM, (
-        f"the key's last line is {(PLOT_Y - key_bot) / MM:.2f} mm off the plot block")
-
-    # Each tag stands on the left edge of its own block, whichever block that is.
-    tag_left = [t.get_window_extent(rend).x0 / fig.dpi for t in tags]
-    anchors = {"column": [LETTER_INDENT, MARGIN_L, WETLAB_X, MICRO_X],
-               "band-right": [LETTER_INDENT, MARGIN_L, MICRO_X, MICRO_X],
-               "band-full": [LETTER_INDENT, MARGIN_L, MARGIN_L, MICRO_X]}[CHAIN_MODE]
-    off = [abs(a - b) for a, b in zip(tag_left, anchors)]
-    assert max(off) <= 0.6 * MM, (
-        "a tag does not stand on its own block's left edge: "
-        + ", ".join(f"{t.get_text()!r} {o / MM:+.2f} mm" for t, o in zip(tags, off)))
-    # No tag may run into the block beside it.  The round-23 render had the design
-    # column's tag printing "Zebrahub)built" after the column lost 4 mm to the images.
-    neighbours = [(tag_pred, WETLAB_X if CHAIN_MODE == "column" else MICRO_X,
-                   "wet-lab column" if CHAIN_MODE == "column" else "image block")]
-    if CHAIN_MODE == "column":
-        neighbours.append((tag_built, MICRO_X, "image block"))
-    for t, limit, who in neighbours:
-        assert t.get_window_extent(rend).x1 / fig.dpi <= limit - 0.5 * MM, (
-            f"the tag {t.get_text()!r} runs into the {who}")
-    # The tags that head blocks standing side by side share one baseline.  Which tags
-    # those are is the layout's: see where they were placed, above.
-    base_ys = [t.get_window_extent(rend).y0 / fig.dpi for t in tag_row]
-    assert max(base_ys) - min(base_ys) <= 0.2 * MM, "ragged tags"
-    # The first tag may not run into the panel letter it stands beside.
-    letter = [t for t in fig.findobj(matplotlib.text.Text)
-              if t.get_text().strip() == PANEL_LETTER]
-    assert len(letter) == 1, letter
-    gap = (tag_designed.get_window_extent(rend).x0
-           - letter[0].get_window_extent(rend).x1) / fig.dpi
-    assert gap >= 1.0 * MM, f"'designed' stands {gap / MM:.2f} mm off the panel letter"
+    if TAGS:
+        strip_bot = H - min(t.get_window_extent(rend).y0 for _, t in lines) / fig.dpi
+        tag_top = H - max(t.get_window_extent(rend).y1
+                          for t in (tag_pred, tag_built, tag_imaged)) / fig.dpi
+        assert tag_top - strip_bot >= 1.2 * MM, (
+            f"the tag row stands {(tag_top - strip_bot) / MM:.2f} mm under the strip")
+        right = max(t.get_window_extent(rend).x1 for _, t in lines) / fig.dpi
+        assert right <= W - MARGIN_R + 1e-6, (
+            f"a card line runs {(right - W + MARGIN_R) / MM:.2f} mm past the panel")
+    
+        # The key stands between the tag that names the plot and the plot's own first ink.
+        key_top = H - max(t.get_window_extent(rend).y1 for t in key_art) / fig.dpi
+        key_bot = H - min(t.get_window_extent(rend).y0 for t in key_art) / fig.dpi
+        pred_bot = H - tag_pred.get_window_extent(rend).y0 / fig.dpi
+        assert key_top - pred_bot >= 0.6 * MM, (
+            f"the key stands {(key_top - pred_bot) / MM:.2f} mm under its own tag")
+        assert PLOT_Y - key_bot >= 0.4 * MM, (
+            f"the key's last line is {(PLOT_Y - key_bot) / MM:.2f} mm off the plot block")
+    
+        # Each tag stands on the left edge of its own block, whichever block that is.
+        tag_left = [t.get_window_extent(rend).x0 / fig.dpi for t in tags]
+        anchors = {"column": [LETTER_INDENT, MARGIN_L, WETLAB_X, MICRO_X],
+                   "band-right": [LETTER_INDENT, MARGIN_L, MICRO_X, MICRO_X],
+                   "band-full": [LETTER_INDENT, MARGIN_L, MARGIN_L, MICRO_X]}[CHAIN_MODE]
+        off = [abs(a - b) for a, b in zip(tag_left, anchors)]
+        assert max(off) <= 0.6 * MM, (
+            "a tag does not stand on its own block's left edge: "
+            + ", ".join(f"{t.get_text()!r} {o / MM:+.2f} mm" for t, o in zip(tags, off)))
+        # No tag may run into the block beside it.  The round-23 render had the design
+        # column's tag printing "Zebrahub)built" after the column lost 4 mm to the images.
+        neighbours = [(tag_pred, WETLAB_X if CHAIN_MODE == "column" else MICRO_X,
+                       "wet-lab column" if CHAIN_MODE == "column" else "image block")]
+        if CHAIN_MODE == "column":
+            neighbours.append((tag_built, MICRO_X, "image block"))
+        for t, limit, who in neighbours:
+            assert t.get_window_extent(rend).x1 / fig.dpi <= limit - 0.5 * MM, (
+                f"the tag {t.get_text()!r} runs into the {who}")
+        # The tags that head blocks standing side by side share one baseline.  Which tags
+        # those are is the layout's: see where they were placed, above.
+        base_ys = [t.get_window_extent(rend).y0 / fig.dpi for t in tag_row]
+        assert max(base_ys) - min(base_ys) <= 0.2 * MM, "ragged tags"
+        # The first tag may not run into the panel letter it stands beside.
+        letter = [t for t in fig.findobj(matplotlib.text.Text)
+                  if t.get_text().strip() == PANEL_LETTER]
+        assert len(letter) == 1, letter
+        gap = (tag_designed.get_window_extent(rend).x0
+               - letter[0].get_window_extent(rend).x1) / fig.dpi
+        assert gap >= 1.0 * MM, f"'designed' stands {gap / MM:.2f} mm off the panel letter"
+    else:
+        # No tag row: the three blocks under the strip start on one line, clear of the strip.
+        strip_bot = H - min(t.get_window_extent(rend).y0 for _, t in lines) / fig.dpi
+        right = max(t.get_window_extent(rend).x1 for _, t in lines) / fig.dpi
+        assert right <= W - MARGIN_R + 1e-6, (
+            f"a card line runs {(right - W + MARGIN_R) / MM:.2f} mm past the panel")
+        firsts = {"key": H - max(t.get_window_extent(rend).y1 for t in key_art) / fig.dpi,
+                  "shipped list": H - wet_art[0].get_window_extent(rend).y1 / fig.dpi,
+                  "plate heads": H - max(t.get_window_extent(rend).y1 for t in heads) / fig.dpi}
+        assert min(firsts.values()) - strip_bot >= 1.2 * MM, (
+            f"a block under the strip starts {(min(firsts.values()) - strip_bot) / MM:.2f} mm "
+            f"under it: {firsts}")
+        assert max(firsts.values()) - min(firsts.values()) <= 0.6 * MM, (
+            f"the three blocks under the strip do not start on one line: {firsts}")
+        key_bot = H - min(t.get_window_extent(rend).y0 for t in key_art) / fig.dpi
+        assert PLOT_Y - key_bot >= 0.4 * MM, (
+            f"the key's last line is {(PLOT_Y - key_bot) / MM:.2f} mm off the plot block")
+        heat_line = HEAT_PLACED["line"]
+        heat_gy, heat_gh = HEAT_PLACED["grid"]
+        assert abs(heat_gy + heat_gh / 2.0 - heat_line) < 0.02 * MM, (
+            f"the heatmap's centre stands {(heat_gy + heat_gh / 2.0 - heat_line) / MM:+.2f} mm "
+            "off the arrows' line")
+        heat_ky, heat_kh = HEAT_PLACED["key"]
+        assert heat_ky + heat_kh < heat_gy, "the heatmap's key is not above the heatmap"
     # The tag row's last cell is the tag itself and nothing follows it on that line.
     # ROUND 28, SECOND PASS, PUT THE MAGNIFICATION BACK, on the plate's own qualifier
     # line and not on the tag row: see :data:`MICRO_CAVEAT` for the two reviews that
@@ -6131,11 +6455,12 @@ def main():
     assert all(v >= 0.3 * MM for v in leads), (
         "the lines over the grid stand "
         + ", ".join(f"{v / MM:+.2f}" for v in leads) + " mm apart")
-    cav_bot = H - min(t.get_window_extent(rend).y0 for t in caveat_art) / fig.dpi
-    first_tile_top = (MICRO_Y + caveat_h(PLATE_MODE) + HEAD_GAP
-                      + (name_slots("cols")[0] + LABEL_CLEAR if PLATE_MODE == "cols"
-                         else NAME_H + HEAD_GAP + name_slots("rows")[0] + LABEL_CLEAR))
-    assert cav_bot < first_tile_top, "the caveat is not above the images"
+    if caveat_art:
+        cav_bot = H - min(t.get_window_extent(rend).y0 for t in caveat_art) / fig.dpi
+        first_tile_top = (MICRO_Y + caveat_h(PLATE_MODE) + HEAD_GAP
+                          + (name_slots("cols")[0] + LABEL_CLEAR if PLATE_MODE == "cols"
+                             else NAME_H + HEAD_GAP + name_slots("rows")[0] + LABEL_CLEAR))
+        assert cav_bot < first_tile_top, "the caveat is not above the images"
     for t in caveat_art:
         assert t.get_window_extent(rend).x1 / fig.dpi <= MICRO_X + MICRO_W + 1e-6, (
             f"{t.get_text()!r} runs past the image block")
@@ -6165,7 +6490,11 @@ def main():
     role_hits, heavy, tone_gap = _assert_colour_meanings(fig, mol)
     out = save_all(fig, OUT_STEM)
     text = audit_text(out["svg"])
-    weight, weight_ratio = measure_weight(fig, out["png"], names, mol)
+    weight, weight_ratio = (({}, float("nan")) if LIGHT_ONLY
+                            else measure_weight(fig, out["png"], names, mol))
+    embedded = check_embedded(out["pdf"])
+    print("  every glyph is in the PDF at its own pixels, read back from the file: "
+          + ", ".join(f"{n} {pw}x{ph} px {ppi:.0f} ppi" for n, pw, ph, ppi in embedded))
 
     # THE PROVENANCE RECORD, WRITTEN BY THE BUILD THAT MADE THE FIGURE.
     #
