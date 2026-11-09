@@ -1,0 +1,18 @@
+{
+  "changed_file_sha256": {
+    ".github/requirements-ci.txt": "3e6b7e007c5d81021cb5184a85c33d4656f0b7bcaf1490c0a51672aefa54030a",
+    ".github/workflows/CI.yaml": "ee3de3b125eab9bf9577e7f843a0df649de5be8d7803378513023e61bab06c67"
+  },
+  "ci_only_followup_fix": "Pin mcp==1.26.0 in .github/requirements-ci.txt alongside the SDK to match the frozen study package pair. No source, scorer, or isolation assertion changed.",
+  "ci_run_id": 42708792303,
+  "conclusion": "failure; Python 3.11 tests 41 failed, 3810 passed, 129 skipped, 9 deselected; Python 3.10/3.12 cancelled by fail-fast",
+  "frozen_manifest_dependency_pair": {
+    "claude-agent-sdk": "0.1.45",
+    "mcp": "1.26.0"
+  },
+  "head_commit": "24b483a525189a2a75e92d8b84e7dc7692c05656",
+  "namespace_preflight": "success on all three matrix versions",
+  "remaining_failure": "SDK 0.1.45 calls mcp.server.lowlevel.Server.list_tools; CI installed an incompatible newer MCP where it is absent. All 41 failures derive from MCP server creation.",
+  "schema_version": "tool-access-ci-followup-diagnosis-v3",
+  "verification_pending": "New hosted CI run must verify package resolution and all matrix tests."
+}
