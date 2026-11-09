@@ -60,7 +60,7 @@ def fixture(level="short_composition", mode="log_gap"):
                        "context_id": "ctx-frozen", "input": {"start_sequence": DNA_A,
                        "objective_mode": mode, "objective_epsilon": .1,
                        "target_indices": [2], "background_indices": [0, 1]},
-                       "output": {"best_sequence": DNA_B}, "oracle_evaluations": 8})
+                      "output": {"best_sequence": DNA_B}, "oracle_evaluations": 8})
     return task, answer, events
 
 

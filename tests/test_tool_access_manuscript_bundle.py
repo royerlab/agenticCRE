@@ -70,7 +70,7 @@ def test_paired_verdicts_and_failed_spend_are_distinct(tmp_path):
     by_id = {row['run_id']: row for row in summary['runs']}
     for name, status, cost, arm in (
         ('S1_B_rep0', 'pass', 2.0, 'B'), ('S1_C_rep0', 'fail', 3.0, 'C'),
-        ('S1_B_rep1', 'fail', 4.0, 'B'), ('S1_C_rep1', 'pass', 5.0, 'C')):
+            ('S1_B_rep1', 'fail', 4.0, 'B'), ('S1_C_rep1', 'pass', 5.0, 'C')):
         row = by_id[name]
         row.update(attempted=True, run_status='completed', final_elapsed_seconds=10.0,
                    validation_status=status, cost_status='known',
