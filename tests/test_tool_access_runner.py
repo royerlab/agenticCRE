@@ -319,10 +319,12 @@ def test_only_known_resource_terminal_without_interruption_continues_batch():
     normal = {"status": "completed", "cost_status": "known",
               "sdk_result_subtype": "success", "sdk_result_is_error": False,
               "rpc_thread_stuck": False}
-    capped = {**normal, "status": "failed", "sdk_result_subtype": "error_max_turns",
+    capped = {**normal, "status": "sdk_error", "sdk_result_subtype": "error_max_turns",
               "sdk_result_is_error": True, "science_thread_drained": True}
     assert runner._safe_batch_outcome(normal)
     assert runner._safe_batch_outcome(capped)
+    assert not runner._safe_batch_outcome({**capped, "status": "failed", "error_type": "RuntimeError"})
+    assert not runner._safe_batch_outcome({**capped, "sdk_source_close_error": "disconnect failed"})
     assert not runner._safe_batch_outcome({**capped, "interrupted_tool_use_ids": ["toolu_123"]})
     assert not runner._safe_batch_outcome({**capped, "sdk_result_subtype": "error_during_execution"})
     assert not runner._safe_batch_outcome({**capped, "cost_status": "unknown"})

@@ -1,0 +1,49 @@
+{
+  "schema_version": "tool-access-long-api-smoke-v1",
+  "status": "pass",
+  "purpose": "Actual SDK >65s control channel, fake scientific responses, excluded from measured cohort",
+  "started_at": "2026-11-09T20:50:22.887990+00:00",
+  "api_cap_usd": 2.0,
+  "runs": [
+    {
+      "run_id": "LONG_API_SMOKE_B",
+      "status": "completed",
+      "cost_status": "known",
+      "total_cost_usd": 0.03633605,
+      "artifact_valid": true,
+      "run_python_calls": 2,
+      "first_to_second_code_call_seconds": 74.589294,
+      "native_methods": [
+        "filter_celltypes",
+        "predict"
+      ],
+      "curated_methods": [],
+      "oracle_evaluations": 0,
+      "interrupted_tool_result_count": 0,
+      "pass": true
+    },
+    {
+      "run_id": "LONG_API_SMOKE_C",
+      "status": "completed",
+      "cost_status": "known",
+      "total_cost_usd": 0.0648695,
+      "artifact_valid": true,
+      "run_python_calls": 2,
+      "first_to_second_code_call_seconds": 74.222049,
+      "native_methods": [
+        "filter_celltypes",
+        "predict"
+      ],
+      "curated_methods": [
+        "decima_filter_tasks",
+        "decima_predict"
+      ],
+      "oracle_evaluations": 0,
+      "interrupted_tool_result_count": 0,
+      "pass": true
+    }
+  ],
+  "finished_at": "2026-11-09T20:53:13.553431+00:00",
+  "known_api_cost_usd": 0.10120555,
+  "cost_complete": true
+}

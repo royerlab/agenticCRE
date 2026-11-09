@@ -1,13 +1,13 @@
 {
   "schema_version": "matched-access-study-v1",
-  "created_at": "2026-11-09T20:51:43.185447+00:00",
+  "created_at": "2026-11-09T20:55:05.625768+00:00",
   "protocol_revision": "tool-control-lifetime-v2",
   "previous_version": {
     "study_path": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T201634Z-matched-study-v1/study.json",
     "study_sha256": "01c508af2fdd4ee7a3f3c725ccf4c28e09a72674abcc59d5a323804e71576c39",
     "designation": "Infrastructure feasibility pilot; SDK control stream closed after 60 seconds; no pooled performance analysis"
   },
-  "study_root": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205143Z-matched-study-v2",
+  "study_root": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2",
   "snapshot_root": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot",
   "paths_file": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/configs/paths.yaml",
   "question": "Does adding curated domain-specific tool bindings improve correct verifiable completion relative to a low-level Python API to the identical scientific backend?",
@@ -1927,7 +1927,7 @@
     "code/long_api_smoke.py": "b017809e27c6d7bcdbe1b96802811c437c345463122e7cffdb7df96236c16fc3",
     "code/prepare_access_study.py": "6bee51a924bfcdec90253fa969a956222ba96a36790bac44250bdec4e1eaab03",
     "code/reference_preflight.py": "2c1cfc6aec107e615a2a8cdaab7b89e7059163d6849657b08708255e62064b28",
-    "code/run_access_study.py": "8b1bacc9087bdacfa5574361d8a52ac90feb8c6c74785fa20423c4240bba380a",
+    "code/run_access_study.py": "cb2d67049c178b6e6bf977aa6df3bd0fe3435ecb5316d3f1a58b2ce1cf1ac639",
     "code/sandbox_exec.py": "c81d6874f0436ae15b5c68b99eb9358d3ff3fb8c720ed23b9dc5df1e0c32b798",
     "code/scientific_backend.py": "be992f2411b5f9b4c6458cfb3b914d6b5d7c5e815058c167aeaee3b2368fdaf9",
     "code/submit_access_preflight.slurm": "e8364abc9ff281e0c25d9a3232700c777c09a2bfbff7894903b857f622e45a75",

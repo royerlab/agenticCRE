@@ -709,12 +709,12 @@ RESOURCE_LIMIT_SUBTYPES = frozenset({"error_max_turns", "error_max_budget", "err
 def _safe_batch_outcome(meta: dict) -> bool:
     """Continue after a known-cost declared cap, never after channel/infra failure."""
     if (meta.get("cost_status") != "known" or meta.get("interrupted_tool_use_ids")
-            or meta.get("rpc_thread_stuck") or meta.get("science_thread_drained") is False):
+            or meta.get("sdk_source_close_error") or meta.get("rpc_thread_stuck") or meta.get("science_thread_drained") is False):
         return False
     subtype = meta.get("sdk_result_subtype")
     if meta.get("status") == "completed":
         return subtype == "success" and meta.get("sdk_result_is_error") is False
-    return (meta.get("status") in {"sdk_error", "failed"}
+    return (meta.get("status") == "sdk_error"
             and subtype in RESOURCE_LIMIT_SUBTYPES
             and meta.get("sdk_result_is_error") is True)
 

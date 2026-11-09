@@ -1,0 +1,138 @@
+{
+  "schema_version": "tool-access-independent-launch-review-v2",
+  "decision": "GO",
+  "reviewed_at": "2026-11-09T20:56:44.103607+00:00",
+  "reviewer": "Independent bridge lifecycle and frozen-study reviewer /root/bridge_fix_review",
+  "scope": "Technical GO for the specified new 24-session cohort under existing user authorization; no submission performed by this reviewer.",
+  "blockers": [],
+  "frozen_study": {
+    "path": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/study.json",
+    "sha256": "27101918166b2345977bd0116b28624044813f06ed3c8543aa0f93a0d2755c3e",
+    "frozen_files_verified": 12,
+    "external_files_verified": 160,
+    "cli_hash_verified": true,
+    "sdk_source_hashes_verified": true,
+    "scheduled_sessions": 24
+  },
+  "design_preservation": {
+    "previous_study": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T201634Z-matched-study-v1/study.json",
+    "unchanged_manifest_fields": [
+      "model",
+      "context",
+      "tasks",
+      "cells",
+      "randomization",
+      "primary_endpoint",
+      "snapshot_root",
+      "paths_file"
+    ],
+    "unchanged_limits": [
+      "max_turns",
+      "timeout_seconds",
+      "code_timeout_seconds",
+      "total_api_budget_usd",
+      "cell_reservation_usd",
+      "reference_gpu_wall_hours",
+      "study_gpu_wall_hours"
+    ],
+    "byte_identical_scientific_and_scoring_files": [
+      "scientific_backend.py",
+      "validate_deliverable.py",
+      "reference_preflight.py",
+      "sandbox_exec.py"
+    ],
+    "prompts": "Task prompts, appended runner instructions, system prompt, public API and tool schemas unchanged.",
+    "v1_treatment": "Frozen infrastructure feasibility pilot; retain all attempts and costs; exclude from pooled performance analysis.",
+    "superseded_pre_execution_freeze": "20261109T205143Z-matched-study-v2 had zero run_meta attempts and is superseded by this exact manifest."
+  },
+  "gate_findings": {
+    "scientific_parity": "Existing scientific_parity_report.json status pass for six tasks remains applicable because science, scoring, physical context and relevant external sources are unchanged; live runner initializes backend and verifies assets before attempts.",
+    "runtime_isolation": "Successful live long smoke uses exact arm allowlists and the unchanged OS sandbox.",
+    "bridge_lifecycle": "SDK input stays open through terminal result; explicit client disconnect and generator close execute in the consuming task; interruptions stop the batch.",
+    "cost_and_failure_retention": "Captured terminal costs survive later errors. Unknown cost, generic failed status, SDK source close errors, interrupted tool results and undrained threads stop subsequent cells. Known-cost declared resource limits continue only with sdk_error terminal status.",
+    "offline_validation": "Independent final run: 14 runner and long-smoke tests passed in 3.09s."
+  },
+  "live_smoke": {
+    "path": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205022Z-long-api-smoke-v1/runs/long_api_smoke_report.json",
+    "sha256": "9110360dd2b430db43a5bc0d8e77294685bcdebd2be179da8b84ccc96242dbb2",
+    "status": "pass",
+    "cost_complete": true,
+    "known_api_cost_usd": 0.10120555,
+    "runs": [
+      {
+        "run_id": "LONG_API_SMOKE_B",
+        "status": "completed",
+        "cost_status": "known",
+        "total_cost_usd": 0.03633605,
+        "artifact_valid": true,
+        "run_python_calls": 2,
+        "first_to_second_code_call_seconds": 74.589294,
+        "native_methods": [
+          "filter_celltypes",
+          "predict"
+        ],
+        "curated_methods": [],
+        "oracle_evaluations": 0,
+        "interrupted_tool_result_count": 0,
+        "pass": true
+      },
+      {
+        "run_id": "LONG_API_SMOKE_C",
+        "status": "completed",
+        "cost_status": "known",
+        "total_cost_usd": 0.0648695,
+        "artifact_valid": true,
+        "run_python_calls": 2,
+        "first_to_second_code_call_seconds": 74.222049,
+        "native_methods": [
+          "filter_celltypes",
+          "predict"
+        ],
+        "curated_methods": [
+          "decima_filter_tasks",
+          "decima_predict"
+        ],
+        "oracle_evaluations": 0,
+        "interrupted_tool_result_count": 0,
+        "pass": true
+      }
+    ],
+    "source_relation": "The long-smoke script is byte-identical to the final frozen script. AST comparison of live-tested and final runner shows only _safe_batch_outcome changed: a stricter fail-closed controller predicate. All query, lifecycle, tool, sandbox, cost-capture and attempt behavior remains identical; no paid smoke repetition is needed for this predicate-only change."
+  },
+  "budget": {
+    "total_api_budget_usd": 200,
+    "new_cohort_cells": 24,
+    "per_cell_cap_usd": 7,
+    "new_cohort_reservation_usd": 168,
+    "external_reserved_usd": 12,
+    "unallocated_margin_usd": 20,
+    "prior_v1_known_usd": 2.253822,
+    "prior_v1_unknown_cost_reserved_at_configured_cap_usd": 7,
+    "prior_api_smoke_usd": 0.03319935,
+    "long_api_smoke_actual_usd": 0.10120555,
+    "external_actual_plus_unknown_reservation_usd": 9.3882269,
+    "limitation": "SDK budget controls and the reservation for the unknown v1 session are accounting assumptions, not a provider-invoice hard ceiling; the unallocated margin remains reserved for overruns."
+  },
+  "evidence_hashes": {
+    "final_runner_sha256": "cb2d67049c178b6e6bf977aa6df3bd0fe3435ecb5316d3f1a58b2ce1cf1ac639",
+    "live_tested_runner_sha256": "8b1bacc9087bdacfa5574361d8a52ac90feb8c6c74785fa20423c4240bba380a",
+    "long_api_smoke_sha256": "b017809e27c6d7bcdbe1b96802811c437c345463122e7cffdb7df96236c16fc3",
+    "scientific_parity_report_sha256": "f8f00c077c51924837d9c9379f42deacc9256f25e8ae44c37560a366c7aef418",
+    "runner_tests_sha256": "184562c06b103783121422b93e23b41e36aa367cf796cb0c722990eb0954dbb7",
+    "long_smoke_tests_sha256": "4c52019d0637ba232c0445e97d6d7a3bfe206d16d88d874e61096287a268e0bf"
+  },
+  "execution_constraints": [
+    "Bind launch approval to this exact study hash and recorded gates.",
+    "Run the full frozen 24-cell order without selective replacement or retries.",
+    "Stop on unknown cost or infrastructure failure; retain all attempted cells and failed outcomes.",
+    "Keep v1 and v2 results separate in performance summaries."
+  ],
+  "study_sha256": "27101918166b2345977bd0116b28624044813f06ed3c8543aa0f93a0d2755c3e",
+  "gates_passed": [
+    "GPU reference parity passed",
+    "OS isolation on allocated node passed",
+    "offline paired runner smoke passed",
+    "Separate long-duration API smoke completed beyond 65 seconds in both arms",
+    "independent reviewer found no launch blocker"
+  ]
+}
