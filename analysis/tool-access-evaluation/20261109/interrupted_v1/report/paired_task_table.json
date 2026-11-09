@@ -1,0 +1,270 @@
+[
+  {
+    "task_id": "S1",
+    "level": "single_operation",
+    "B": {
+      "pass": 0,
+      "fail": 0,
+      "unknown": 2
+    },
+    "C": {
+      "pass": 0,
+      "fail": 0,
+      "unknown": 2
+    },
+    "pair_outcomes": {
+      "both_pass": 0,
+      "B_pass_C_fail": 0,
+      "C_pass_B_fail": 0,
+      "both_fail": 0,
+      "unresolved": 2
+    },
+    "primary_endpoint": {
+      "B": {
+        "pending": 2
+      },
+      "C": {
+        "pending": 2
+      },
+      "pairs": {
+        "both_verified": 0,
+        "B_only": 0,
+        "C_only": 0,
+        "neither": 0,
+        "pending": 2
+      }
+    },
+    "B_known_spend_usd": 0,
+    "C_known_spend_usd": 0,
+    "B_unknown_cost_runs": 0,
+    "C_unknown_cost_runs": 0,
+    "B_known_forwards": 0,
+    "C_known_forwards": 0,
+    "B_unknown_forwards_runs": 0,
+    "C_unknown_forwards_runs": 0
+  },
+  {
+    "task_id": "S2",
+    "level": "single_operation",
+    "B": {
+      "pass": 0,
+      "fail": 0,
+      "unknown": 2
+    },
+    "C": {
+      "pass": 0,
+      "fail": 0,
+      "unknown": 2
+    },
+    "pair_outcomes": {
+      "both_pass": 0,
+      "B_pass_C_fail": 0,
+      "C_pass_B_fail": 0,
+      "both_fail": 0,
+      "unresolved": 2
+    },
+    "primary_endpoint": {
+      "B": {
+        "pending": 2
+      },
+      "C": {
+        "pending": 2
+      },
+      "pairs": {
+        "both_verified": 0,
+        "B_only": 0,
+        "C_only": 0,
+        "neither": 0,
+        "pending": 2
+      }
+    },
+    "B_known_spend_usd": 0,
+    "C_known_spend_usd": 0,
+    "B_unknown_cost_runs": 0,
+    "C_unknown_cost_runs": 0,
+    "B_known_forwards": 0,
+    "C_known_forwards": 0,
+    "B_unknown_forwards_runs": 0,
+    "C_unknown_forwards_runs": 0
+  },
+  {
+    "task_id": "C1",
+    "level": "short_composition",
+    "B": {
+      "pass": 1,
+      "fail": 0,
+      "unknown": 1
+    },
+    "C": {
+      "pass": 0,
+      "fail": 0,
+      "unknown": 2
+    },
+    "pair_outcomes": {
+      "both_pass": 0,
+      "B_pass_C_fail": 0,
+      "C_pass_B_fail": 0,
+      "both_fail": 0,
+      "unresolved": 2
+    },
+    "primary_endpoint": {
+      "B": {
+        "pending": 1,
+        "verified": 1
+      },
+      "C": {
+        "pending": 1,
+        "noncompletion": 1
+      },
+      "pairs": {
+        "both_verified": 0,
+        "B_only": 1,
+        "C_only": 0,
+        "neither": 0,
+        "pending": 1
+      }
+    },
+    "B_known_spend_usd": 0.21665774999999998,
+    "C_known_spend_usd": 0.90937775,
+    "B_unknown_cost_runs": 0,
+    "C_unknown_cost_runs": 0,
+    "B_known_forwards": 3,
+    "C_known_forwards": 3,
+    "B_unknown_forwards_runs": 0,
+    "C_unknown_forwards_runs": 0
+  },
+  {
+    "task_id": "C2",
+    "level": "short_composition",
+    "B": {
+      "pass": 1,
+      "fail": 0,
+      "unknown": 1
+    },
+    "C": {
+      "pass": 0,
+      "fail": 0,
+      "unknown": 2
+    },
+    "pair_outcomes": {
+      "both_pass": 0,
+      "B_pass_C_fail": 0,
+      "C_pass_B_fail": 0,
+      "both_fail": 0,
+      "unresolved": 2
+    },
+    "primary_endpoint": {
+      "B": {
+        "verified": 1,
+        "pending": 1
+      },
+      "C": {
+        "noncompletion": 1,
+        "pending": 1
+      },
+      "pairs": {
+        "both_verified": 0,
+        "B_only": 1,
+        "C_only": 0,
+        "neither": 0,
+        "pending": 1
+      }
+    },
+    "B_known_spend_usd": 0.256194,
+    "C_known_spend_usd": 0.8715924999999999,
+    "B_unknown_cost_runs": 0,
+    "C_unknown_cost_runs": 0,
+    "B_known_forwards": 4,
+    "C_known_forwards": 6,
+    "B_unknown_forwards_runs": 0,
+    "C_unknown_forwards_runs": 0
+  },
+  {
+    "task_id": "W1",
+    "level": "bounded_optimization_workflow",
+    "B": {
+      "pass": 0,
+      "fail": 0,
+      "unknown": 2
+    },
+    "C": {
+      "pass": 0,
+      "fail": 0,
+      "unknown": 2
+    },
+    "pair_outcomes": {
+      "both_pass": 0,
+      "B_pass_C_fail": 0,
+      "C_pass_B_fail": 0,
+      "both_fail": 0,
+      "unresolved": 2
+    },
+    "primary_endpoint": {
+      "B": {
+        "pending": 2
+      },
+      "C": {
+        "pending": 2
+      },
+      "pairs": {
+        "both_verified": 0,
+        "B_only": 0,
+        "C_only": 0,
+        "neither": 0,
+        "pending": 2
+      }
+    },
+    "B_known_spend_usd": 0,
+    "C_known_spend_usd": 0,
+    "B_unknown_cost_runs": 0,
+    "C_unknown_cost_runs": 1,
+    "B_known_forwards": 0,
+    "C_known_forwards": 1,
+    "B_unknown_forwards_runs": 0,
+    "C_unknown_forwards_runs": 0
+  },
+  {
+    "task_id": "W2",
+    "level": "bounded_optimization_workflow",
+    "B": {
+      "pass": 0,
+      "fail": 0,
+      "unknown": 2
+    },
+    "C": {
+      "pass": 0,
+      "fail": 0,
+      "unknown": 2
+    },
+    "pair_outcomes": {
+      "both_pass": 0,
+      "B_pass_C_fail": 0,
+      "C_pass_B_fail": 0,
+      "both_fail": 0,
+      "unresolved": 2
+    },
+    "primary_endpoint": {
+      "B": {
+        "pending": 2
+      },
+      "C": {
+        "pending": 2
+      },
+      "pairs": {
+        "both_verified": 0,
+        "B_only": 0,
+        "C_only": 0,
+        "neither": 0,
+        "pending": 2
+      }
+    },
+    "B_known_spend_usd": 0,
+    "C_known_spend_usd": 0,
+    "B_unknown_cost_runs": 0,
+    "C_unknown_cost_runs": 0,
+    "B_known_forwards": 0,
+    "C_known_forwards": 0,
+    "B_unknown_forwards_runs": 0,
+    "C_unknown_forwards_runs": 0
+  }
+]

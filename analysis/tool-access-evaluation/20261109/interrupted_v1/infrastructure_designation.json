@@ -1,0 +1,5 @@
+{
+  "schema_version": "tool-access-infrastructure-designation-v1",
+  "designation": "invalid_performance_contrast",
+  "reason": "SDK tool-control input closed after its 60-second default timeout. Two C sessions each received35 interrupted toolresults and anotherCsession was cancelled. All outcomes retained as infrastructure feasibility evidence; do not compare armperformance orpoolwithcorrectedv2."
+}

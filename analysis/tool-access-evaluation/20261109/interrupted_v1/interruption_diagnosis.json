@@ -1,0 +1,101 @@
+{
+  "designation": "infrastructure feasibility pilot; invalid for causal access-layer performance comparison",
+  "cause": "SDK0.1.45 stream_input closes stdin after default CLAUDE_CODE_STREAM_CLOSE_TIMEOUT=60000ms while SDK tools require bidirectional control traffic; explicit extended lifetime absent.",
+  "evidence_status": "source and timing support diagnosis; long-duration offline/live regression validation required before replacement study",
+  "installed_sdk_query_sha256": "6fd631ad698a7bf4372b357c8514c6c0c31f5d5f73688f5d8ea77d9b84b9743d",
+  "original_study_sha256": "01c508af2fdd4ee7a3f3c725ccf4c28e09a72674abcc59d5a323804e71576c39",
+  "original_job": "37993080",
+  "continuation_job": "37993163",
+  "continuation_action": "intentionally cancelled after discovering repeated SDK tool interruptions",
+  "attempts": [
+    {
+      "run_id": "C1_B_rep1",
+      "run_status": "completed",
+      "validation_status": "pass",
+      "sdk_cost_status": "known",
+      "known_sdk_cost_usd": 0.21665774999999998,
+      "configured_session_cap_usd": 7,
+      "raw_terminal_count": 1,
+      "sdk_tool_error_count": 0,
+      "first_sdk_tool_error": null,
+      "seconds_start_to_first_sdk_error": null,
+      "raw_messages_sha256": "ad405bdbfe075fa147554efb09c6b3b5cffd49232e9b7d3cd78dc781d4ef3b59",
+      "run_meta_sha256": "45fb5abc0ef0fc504af4f1ef6eba9ef9ca7a918a7ff025529ef253d0add1405e"
+    },
+    {
+      "run_id": "C1_C_rep1",
+      "run_status": "failed",
+      "validation_status": "unknown",
+      "sdk_cost_status": "known",
+      "known_sdk_cost_usd": 0.90937775,
+      "configured_session_cap_usd": 7,
+      "raw_terminal_count": 1,
+      "sdk_tool_error_count": 35,
+      "first_sdk_tool_error": {
+        "timestamp": "2026-11-09T20:23:44.505818+00:00",
+        "tool_use_id": "toolu_015NQBDb7rM4NS1gDb32FwBw",
+        "content": "The tool call was interrupted before a result was received. It may or may not have completed on the server \u2014 verify before assuming it succeeded, and retry if needed."
+      },
+      "seconds_start_to_first_sdk_error": 134.30051,
+      "raw_messages_sha256": "e1bcf0c5272da229fd32af589ef984e8761741d9999e19e40863b399fb8a6332",
+      "run_meta_sha256": "03bc9cfb030c0095d415154ece52975c5357bd0c0c5a3af5c51ce4a4c76b031a"
+    },
+    {
+      "run_id": "C2_B_rep0",
+      "run_status": "completed",
+      "validation_status": "pass",
+      "sdk_cost_status": "known",
+      "known_sdk_cost_usd": 0.256194,
+      "configured_session_cap_usd": 7,
+      "raw_terminal_count": 1,
+      "sdk_tool_error_count": 0,
+      "first_sdk_tool_error": null,
+      "seconds_start_to_first_sdk_error": null,
+      "raw_messages_sha256": "4dca36935820b7b0493a3fbddc671231e0edece28aaada61d68381e5c37b9ca8",
+      "run_meta_sha256": "4ee856d5071cda399584b245d47ac0eee71557bd2d4ed17cf73627c135c35bbb"
+    },
+    {
+      "run_id": "C2_C_rep0",
+      "run_status": "failed",
+      "validation_status": "unknown",
+      "sdk_cost_status": "known",
+      "known_sdk_cost_usd": 0.8715924999999999,
+      "configured_session_cap_usd": 7,
+      "raw_terminal_count": 1,
+      "sdk_tool_error_count": 35,
+      "first_sdk_tool_error": {
+        "timestamp": "2026-11-09T20:36:50.860049+00:00",
+        "tool_use_id": "toolu_015VxJz77siKHtLd32Z8VGNH",
+        "content": "The tool call was interrupted before a result was received. It may or may not have completed on the server \u2014 verify before assuming it succeeded, and retry if needed."
+      },
+      "seconds_start_to_first_sdk_error": 64.658859,
+      "raw_messages_sha256": "1e3050976416d11b896da8253b136e735e7c1e5feddb5a037d71bcb1ad199303",
+      "run_meta_sha256": "1e3c065848077925183ee4261a9904a391ab52f967761bed38997b954aa83b00"
+    },
+    {
+      "run_id": "W1_C_rep0",
+      "run_status": "running",
+      "validation_status": null,
+      "sdk_cost_status": "unknown",
+      "known_sdk_cost_usd": null,
+      "configured_session_cap_usd": 7,
+      "raw_terminal_count": 0,
+      "sdk_tool_error_count": 12,
+      "first_sdk_tool_error": {
+        "timestamp": "2026-11-09T20:39:11.170216+00:00",
+        "tool_use_id": "toolu_016NfTvwjCKB9uetbtyN5cXW",
+        "content": "The tool call was interrupted before a result was received. It may or may not have completed on the server \u2014 verify before assuming it succeeded, and retry if needed."
+      },
+      "seconds_start_to_first_sdk_error": 60.87904,
+      "raw_messages_sha256": "f2a3e8d9f16cf61c51e804e1efcaa6d63001aa52b4c4ed0aac9e1949ff36078d",
+      "run_meta_sha256": "4cac7b6e1aeb16f72b08970bde0c98a32d9f054cd13b2c4f88d38c9e243cfb50"
+    }
+  ],
+  "known_sdk_cost_usd": 2.253822,
+  "unknown_cost_run_ids": [
+    "W1_C_rep0"
+  ],
+  "unattempted_planned_cells": 19,
+  "conservative_unknown_session_reservation_usd": 7,
+  "preservation": "All original artifacts retained; no rescore, retry, or replacement within v1. A corrected complete cohort will be a separate experimental version."
+}

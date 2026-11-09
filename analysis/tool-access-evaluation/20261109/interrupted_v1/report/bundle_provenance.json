@@ -1,0 +1,20 @@
+{
+  "schema_version": "tool-access-manuscript-bundle-v1",
+  "summary_sha256": "abc531dbc0dd1ac7b2adc5db53cc3d20a411f20d8ac8bf0247a8239dd00660c8",
+  "study_sha256": "01c508af2fdd4ee7a3f3c725ccf4c28e09a72674abcc59d5a323804e71576c39",
+  "source_schema": "tool-access-study-summary-v1",
+  "planned_sessions": 24,
+  "controller_continuation_note": null,
+  "infrastructure_designation": {
+    "schema_version": "tool-access-infrastructure-designation-v1",
+    "designation": "invalid_performance_contrast",
+    "reason": "SDK tool-control input closed after its 60-second default timeout. Two C sessions each received35 interrupted toolresults and anotherCsession was cancelled. All outcomes retained as infrastructure feasibility evidence; do not compare armperformance orpoolwithcorrectedv2."
+  },
+  "infrastructure_sidecar_sha256": "631cdf4bec9eabc076bad1c9791d14bc27d5e1dbde0c291a8039c6dac8c82c34",
+  "output_sha256": {
+    "results_methods_draft.md": "c3871603e89b2eedf866e0fe0e01e815c898b56f2f0f33a4f175fca8b5a97ae7",
+    "paired_task_table.md": "46c9b7a0c110a453121a5c965ff962de2ad87fc948c5d8d42b18b1f5b9f24278",
+    "validator_verdict_table.md": "fc41c024e18db3e9df1977c08b18c5b59cf260fc91b075ed6ca3a95d0b30115d",
+    "paired_task_table.json": "6c761b1306258ca377263c6f3bc1a45fff588bee672d0d2d5c8773d5679b1cd4"
+  }
+}

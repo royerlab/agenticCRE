@@ -245,3 +245,113 @@ def test_terminal_cost_survives_transport_failure(tmp_path):
     assert meta["cost_status"] == "known" and meta["total_cost_usd"] == 0.0
     assert meta["sdk_result_is_error"] is True
     assert "CLI process exited" in meta["transport_error"]
+
+
+def test_sdk_input_stream_stays_open_until_terminal_result(tmp_path):
+    """A long in-process tool session must retain stdin beyond the first prompt."""
+    from claude_agent_sdk import SystemMessage
+    manifest = fixture_manifest("B")
+    cell = manifest["cells"][0]
+    async def streaming_query(*, prompt, options):
+        first = await prompt.__anext__()
+        assert first["type"] == "user"
+        stream_end = asyncio.create_task(prompt.__anext__())
+        await asyncio.sleep(0.08)
+        assert not stream_end.done(), "Prompt stream closed before SDK terminal result"
+        yield SystemMessage(subtype="init", data={"tools": options.allowed_tools})
+        yield ResultMessage(subtype="success", duration_ms=80, duration_api_ms=80,
+                            is_error=False, num_turns=1, session_id="fake-session",
+                            total_cost_usd=0.0, usage={})
+        with pytest.raises(StopAsyncIteration):
+            await stream_end
+    run_dir = tmp_path / cell["run_id"]
+    meta = asyncio.run(runner.run_attempt(manifest, cell, FakeBackend(), run_dir,
+                                          query_fn=streaming_query))
+    assert meta["status"] == "completed"
+    assert json.loads((run_dir / "effective_config.json").read_text())["sdk_input_stream"] == "held_open_until_terminal_result"
+
+
+def test_interrupted_sdk_tool_result_is_fatal_infrastructure(tmp_path):
+    from claude_agent_sdk import SystemMessage, ToolResultBlock, UserMessage
+    manifest = fixture_manifest("C")
+    cell = manifest["cells"][0]
+    async def broken_query(*, prompt, options):
+        yield SystemMessage(subtype="init", data={"tools": options.allowed_tools})
+        yield UserMessage(content=[ToolResultBlock(
+            tool_use_id="toolu_fake", is_error=True,
+            content="The tool call was interrupted before a result was received.")])
+        pytest.fail("Runner must stop before paying for another model turn")
+    run_dir = tmp_path / cell["run_id"]
+    meta = asyncio.run(runner.run_attempt(manifest, cell, FakeBackend(), run_dir,
+                                          query_fn=broken_query))
+    assert meta["status"] == "failed_infrastructure_interrupted_tool"
+    assert meta["interrupted_tool_use_ids"] == ["toolu_fake"]
+    assert meta["cost_status"] == "unknown"
+
+
+def test_actual_sdk_adapter_disconnects_in_consumer_task_on_observer_error(tmp_path, monkeypatch):
+    from claude_agent_sdk import SystemMessage
+    import claude_agent_sdk
+    manifest = fixture_manifest("B")
+    cell = manifest["cells"][0]
+    lifecycle = []
+    class FakeSDKClient:
+        def __init__(self, options):
+            self.task = asyncio.current_task()
+        async def connect(self, prompt):
+            assert asyncio.current_task() is self.task
+            first = await prompt.__anext__()
+            assert first["type"] == "user"
+            lifecycle.append("connected")
+        async def receive_response(self):
+            yield SystemMessage(subtype="init", data={"tools": ["mcp__claude_ai__extra"]})
+        async def disconnect(self):
+            assert asyncio.current_task() is self.task
+            lifecycle.append("disconnected")
+    monkeypatch.setattr(claude_agent_sdk, "ClaudeSDKClient", FakeSDKClient)
+    run_dir = tmp_path / cell["run_id"]
+    meta = asyncio.run(runner.run_attempt(manifest, cell, FakeBackend(), run_dir))
+    assert meta["status"] == "startup_tool_mismatch"
+    assert lifecycle == ["connected", "disconnected"]
+
+
+def test_only_known_resource_terminal_without_interruption_continues_batch():
+    normal = {"status": "completed", "cost_status": "known",
+              "sdk_result_subtype": "success", "sdk_result_is_error": False,
+              "rpc_thread_stuck": False}
+    capped = {**normal, "status": "failed", "sdk_result_subtype": "error_max_turns",
+              "sdk_result_is_error": True, "science_thread_drained": True}
+    assert runner._safe_batch_outcome(normal)
+    assert runner._safe_batch_outcome(capped)
+    assert not runner._safe_batch_outcome({**capped, "interrupted_tool_use_ids": ["toolu_123"]})
+    assert not runner._safe_batch_outcome({**capped, "sdk_result_subtype": "error_during_execution"})
+    assert not runner._safe_batch_outcome({**capped, "cost_status": "unknown"})
+
+
+def test_installed_sdk_stream_input_keeps_control_channel_open_past_short_timeout(monkeypatch):
+    """Exercise the installed SDK's real stream_input closure logic, without API calls."""
+    from claude_agent_sdk._internal.query import Query
+    monkeypatch.setenv("CLAUDE_CODE_STREAM_CLOSE_TIMEOUT", "30")
+    class FakeTransport:
+        def __init__(self):
+            self.writes = []
+            self.input_ended = False
+        async def write(self, data):
+            self.writes.append(data)
+        async def end_input(self):
+            self.input_ended = True
+    async def probe():
+        transport = FakeTransport()
+        sdk_query = Query(transport=transport, is_streaming_mode=True,
+                          sdk_mcp_servers={"study": object()})
+        terminal_seen = asyncio.Event()
+        async def prompt_stream():
+            yield {"type": "user", "message": {"role": "user", "content": "fake"}}
+            await terminal_seen.wait()
+        driver = asyncio.create_task(sdk_query.stream_input(prompt_stream()))
+        await asyncio.sleep(0.08)
+        assert transport.writes and not transport.input_ended
+        terminal_seen.set()
+        await driver
+        assert transport.input_ended
+    asyncio.run(probe())

@@ -81,6 +81,32 @@ def test_known_failed_spend_is_included_and_unplanned_attempt_flagged(tmp_path):
     assert result['cost']['cost_per_validated_pass_usd_including_failed_spend'] == 9.0
 
 
+def test_sdk_client_interruptions_are_separate_from_backend_events(tmp_path):
+    runs = tmp_path / 'runs'
+    runs.mkdir()
+    write_run(runs, 'S1_C_rep0', status='unknown')
+    run = runs / 'S1_C_rep0'
+    raw = [
+        {'type': 'AssistantMessage', 'message': {'content': [
+            {'id': 'use1', 'name': 'mcp__study__decima_predict', 'input': {}},
+            {'id': 'use2', 'name': 'mcp__study__decima_predict', 'input': {}}]}},
+        {'type': 'UserMessage', 'message': {'content': [
+            {'tool_use_id': 'use1', 'is_error': True,
+             'content': 'The tool call was interrupted before a result was received.'}]}},
+    ]
+    (run / 'raw_messages.jsonl').write_text(''.join(json.dumps(item) + '\n' for item in raw))
+    record = summary.summarize_run({'run_id': 'S1_C_rep0', 'task_id': 'S1', 'arm': 'C', 'rep': 0}, run)
+    assert record['sdk_tool_use_count'] == 2
+    assert record['sdk_tool_result_count'] == 1
+    assert record['sdk_client_tool_error_count'] == 1
+    assert record['sdk_client_interruption_count'] == 1
+    assert record['sdk_tool_unanswered_count'] == 1
+    assert record['tool_call_count'] == 1
+    assert record['scientific_event_count'] == 2
+    assert record['sdk_tool_uses_by_name'] == {'mcp__study__decima_predict': 2}
+    assert 'raw_messages.jsonl' in record['source_file_sha256']
+
+
 def test_curated_uptake_and_repeated_scientific_calls_are_authoritative(tmp_path):
     runs = tmp_path / 'runs'
     runs.mkdir()

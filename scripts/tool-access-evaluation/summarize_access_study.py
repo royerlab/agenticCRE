@@ -180,17 +180,57 @@ def scientific_call_diagnostics(events: list[dict] | None, arm: str) -> dict:
                 sum(count - 1 for count in fingerprints.values()) if complete_fingerprints else None}
 
 
+def sdk_tool_diagnostics(messages: list[dict] | None) -> dict:
+    """Count SDK-visible tool uses/results, including errors before handler dispatch."""
+    if messages is None:
+        return {'sdk_tool_use_count': None, 'sdk_tool_uses_by_name': None,
+                'sdk_tool_result_count': None, 'sdk_client_tool_error_count': None,
+                'sdk_client_interruption_count': None, 'sdk_tool_unanswered_count': None}
+    uses = {}
+    results = {}
+    names = Counter()
+    errors = interruptions = 0
+    for row in messages:
+        message = row.get('message')
+        if not isinstance(message, dict) or not isinstance(message.get('content'), list):
+            continue
+        if row.get('type') == 'AssistantMessage':
+            for block in message['content']:
+                if (isinstance(block, dict) and isinstance(block.get('id'), str) and
+                    isinstance(block.get('name'), str) and block['name'].startswith('mcp__study__')):
+                    uses[block['id']] = block['name']
+                    names[block['name']] += 1
+        elif row.get('type') == 'UserMessage':
+            for block in message['content']:
+                if not isinstance(block, dict) or not isinstance(block.get('tool_use_id'), str):
+                    continue
+                results[block['tool_use_id']] = block
+                if block.get('is_error') is True:
+                    errors += 1
+                    content = block.get('content')
+                    if isinstance(content, str) and 'interrupted before a result was received' in content:
+                        interruptions += 1
+    return {'sdk_tool_use_count': sum(names.values()),
+            'sdk_tool_uses_by_name': dict(names),
+            'sdk_tool_result_count': len(results),
+            'sdk_client_tool_error_count': errors,
+            'sdk_client_interruption_count': interruptions,
+            'sdk_tool_unanswered_count': len(set(uses) - set(results))}
+
+
 def summarize_run(cell: dict, run_dir: Path) -> dict:
     errors: list[str] = []
     meta_path = run_dir / 'run_meta.json'
     validation_path = run_dir / 'validation.json'
     events_path = run_dir / 'scientific_events.jsonl'
     tools_path = run_dir / 'tool_calls.jsonl'
+    raw_path = run_dir / 'raw_messages.jsonl'
     deliverable_path = run_dir / 'workspace/deliverable.json'
     meta = read_json(meta_path, errors)
     validation = read_json(validation_path, errors)
     events = read_jsonl(events_path, errors)
     tools = read_jsonl(tools_path, errors)
+    sdk_messages = read_jsonl(raw_path, errors)
     workspace = run_dir / 'workspace'
     if deliverable_path.exists() and not safe_workspace_file(deliverable_path, workspace):
         errors.append(f'{deliverable_path}: unsafe workspace file or symlink')
@@ -230,6 +270,7 @@ def summarize_run(cell: dict, run_dir: Path) -> dict:
         elif forwards != meta['oracle_evaluations']:
             errors.append(f'{events_path}: forward sum differs from run_meta')
     call_diagnostics = scientific_call_diagnostics(events, cell['arm'])
+    client_diagnostics = sdk_tool_diagnostics(sdk_messages)
     tool_calls = len(tools) if tools is not None else None
     submitted_python_snippet_count = (sum(item.get('tool') == 'run_python' and
                                           isinstance(item.get('input'), dict) and
@@ -257,7 +298,7 @@ def summarize_run(cell: dict, run_dir: Path) -> dict:
     artifact_claims = deliverable.get('artifacts') if isinstance(deliverable, dict) else None
     artifact_claim_count = len(artifact_claims) if isinstance(artifact_claims, list) else None
     hashes = {str(path.relative_to(run_dir)): file_hash(path)
-              for path in (meta_path, validation_path, events_path, tools_path,
+              for path in (meta_path, validation_path, events_path, tools_path, raw_path,
                            run_dir / 'snapshot_index.jsonl', run_dir / 'snapshot_validation.json')
               if path.is_file() and not path.is_symlink()}
     if safe_workspace_file(deliverable_path, workspace):
@@ -274,7 +315,7 @@ def summarize_run(cell: dict, run_dir: Path) -> dict:
         'first_correct_instrumented': (run_dir / 'snapshot_index.jsonl').is_file() and (run_dir / 'snapshot_validation.json').is_file(),
         'oracle_evaluations': forwards, 'scientific_event_count': len(events) if events is not None else None,
         'scientific_error_count': scientific_errors, 'scientific_operations': operations,
-        **call_diagnostics,
+        **call_diagnostics, **client_diagnostics,
         'tool_call_count': tool_calls, 'tool_error_count': tool_errors,
         'submitted_python_snippet_count': submitted_python_snippet_count,
         'inline_python_bytes': inline_bytes, 'workspace_code_bytes': workspace_code_bytes,

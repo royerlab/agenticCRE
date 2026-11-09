@@ -476,12 +476,33 @@ class StartupToolMismatch(RuntimeError):
     """The CLI exposed tools outside the exact arm allowlist."""
 
 
+class SDKToolChannelInterrupted(RuntimeError):
+    """The SDK/CLI control channel lost a tool result; this is infrastructure failure."""
+
+
+async def _sdk_query(*, prompt, options):
+    """Use the SDK client's explicit lifecycle, including on observer exceptions."""
+    from claude_agent_sdk import ClaudeSDKClient
+
+    client = ClaudeSDKClient(options)
+    try:
+        await client.connect(prompt)
+        async for message in client.receive_response():
+            yield message
+    finally:
+        await client.disconnect()
+
+
 async def _consume_query(query_fn, prompt: str, options, message_path: Path,
                          capture: dict):
+    terminal_seen = asyncio.Event()
     async def prompt_stream():
         yield {"type": "user", "session_id": "",
                "message": {"role": "user", "content": prompt},
                "parent_tool_use_id": None}
+        # In-process MCP control responses share CLI stdin. Keep that stream
+        # open until the terminal SDK result, including sessions over 60 s.
+        await terminal_seen.wait()
     source = query_fn(prompt=prompt_stream(), options=options)
     if inspect.isawaitable(source):
         source = await source
@@ -496,23 +517,43 @@ async def _consume_query(query_fn, prompt: str, options, message_path: Path,
             if not isinstance(actual, list) or set(actual) != set(expected) or len(actual) != len(expected):
                 raise StartupToolMismatch(f"CLI startup tools differ from exact arm allowlist: "
                                           f"expected {expected}; got {actual}")
+        if type(message).__name__ == "UserMessage":
+            for block in message.content if isinstance(message.content, list) else []:
+                if getattr(block, "is_error", False):
+                    content = getattr(block, "content", None)
+                    if "interrupted before a result was received" in str(content).lower():
+                        tool_use_id = getattr(block, "tool_use_id", None)
+                        capture.setdefault("interrupted_tool_use_ids", []).append(tool_use_id)
+                        raise SDKToolChannelInterrupted(
+                            f"SDK/CLI tool result channel interrupted for {tool_use_id}")
         if type(message).__name__ == "ResultMessage":
             capture["terminal"] = message
+            terminal_seen.set()
 
-    if hasattr(source, "__aiter__"):
-        async for message in source:
-            observe(message)
-    else:
-        for message in source:
-            observe(message)
-    return capture.get("terminal")
+    try:
+        if hasattr(source, "__aiter__"):
+            async for message in source:
+                observe(message)
+        else:
+            for message in source:
+                observe(message)
+        return capture.get("terminal")
+    finally:
+        terminal_seen.set()
+        if hasattr(source, "aclose"):
+            original_error = sys.exc_info()[0] is not None
+            try:
+                await source.aclose()
+            except BaseException as close_error:
+                capture["sdk_source_close_error"] = (
+                    f"{type(close_error).__name__}: {close_error}")
+                if not original_error:
+                    raise
 
 
 async def run_attempt(manifest: dict, cell: dict, backend: Any, run_dir: Path,
                       query_fn=None) -> dict:
     """Execute one immutable cell; post-run validation is never shown to agent."""
-    from claude_agent_sdk import query
-
     run_dir = Path(run_dir).resolve()
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", cell["run_id"]):
         raise ValueError("run_id must be one safe path component")
@@ -550,6 +591,8 @@ async def run_attempt(manifest: dict, cell: dict, backend: Any, run_dir: Path,
                                           run_dir, float(manifest["limits"]["code_timeout_seconds"]))
     options, effective = _effective_options(manifest["model"], manifest["limits"],
                                             cell, workspace, tools, run_dir)
+    effective["sdk_input_stream"] = "held_open_until_terminal_result"
+    effective["sdk_tool_interruption_policy"] = "fatal_infrastructure_stop"
     _write_json(run_dir / "effective_config.json", effective)
     prompt = task.get("prompt", "")
     if normalized["id"] != "API_SMOKE":
@@ -566,7 +609,7 @@ async def run_attempt(manifest: dict, cell: dict, backend: Any, run_dir: Path,
     capture = {}
     try:
         await asyncio.wait_for(
-            _consume_query(query_fn or query, prompt, options, run_dir / "raw_messages.jsonl", capture),
+            _consume_query(query_fn or _sdk_query, prompt, options, run_dir / "raw_messages.jsonl", capture),
             timeout=float(manifest["limits"]["timeout_seconds"]))
         terminal = capture.get("terminal")
         if terminal is None:
@@ -578,13 +621,19 @@ async def run_attempt(manifest: dict, cell: dict, backend: Any, run_dir: Path,
         meta["status"] = "time_limit"
     except BaseException as exc:
         backend.cancelled = True
-        failure = "startup_tool_mismatch" if isinstance(exc, StartupToolMismatch) else "failed"
+        failure = ("startup_tool_mismatch" if isinstance(exc, StartupToolMismatch) else
+                   "failed_infrastructure_interrupted_tool" if isinstance(exc, SDKToolChannelInterrupted) else
+                   "failed")
         meta.update(status=failure, error_type=type(exc).__name__, error=str(exc),
                     transport_error=f"{type(exc).__name__}: {exc}")
     finally:
         terminal = capture.get("terminal")
         if "startup_tools" in capture:
             meta["startup_tools"] = capture["startup_tools"]
+        if "interrupted_tool_use_ids" in capture:
+            meta["interrupted_tool_use_ids"] = capture["interrupted_tool_use_ids"]
+        if "sdk_source_close_error" in capture:
+            meta["sdk_source_close_error"] = capture["sdk_source_close_error"]
         if terminal is not None:
             cost = terminal.total_cost_usd
             if type(cost) in (int, float) and math.isfinite(cost) and cost >= 0:
@@ -654,6 +703,22 @@ class _OfflineBackend:
         return {"error": {"type": "OfflineSmoke", "message": "Scientific calls disabled"}}
 
 
+RESOURCE_LIMIT_SUBTYPES = frozenset({"error_max_turns", "error_max_budget", "error_max_budget_usd"})
+
+
+def _safe_batch_outcome(meta: dict) -> bool:
+    """Continue after a known-cost declared cap, never after channel/infra failure."""
+    if (meta.get("cost_status") != "known" or meta.get("interrupted_tool_use_ids")
+            or meta.get("rpc_thread_stuck") or meta.get("science_thread_drained") is False):
+        return False
+    subtype = meta.get("sdk_result_subtype")
+    if meta.get("status") == "completed":
+        return subtype == "success" and meta.get("sdk_result_is_error") is False
+    return (meta.get("status") in {"sdk_error", "failed"}
+            and subtype in RESOURCE_LIMIT_SUBTYPES
+            and meta.get("sdk_result_is_error") is True)
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", required=True, type=Path)
@@ -695,7 +760,7 @@ def main(argv=None) -> int:
                                        args.output_root / cell["run_id"], query_fn=query_fn))
         print(json.dumps({"run_id": cell["run_id"], "status": meta["status"],
                           "validation": meta["validation_status"]}), flush=True)
-        if meta["status"] not in {"completed", "sdk_error"} or meta["cost_status"] != "known":
+        if not _safe_batch_outcome(meta):
             return 1
     return 0
 

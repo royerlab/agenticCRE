@@ -1,0 +1,2101 @@
+{
+  "schema_version": "matched-access-study-v1",
+  "created_at": "2026-11-09T20:51:43.185447+00:00",
+  "protocol_revision": "tool-control-lifetime-v2",
+  "previous_version": {
+    "study_path": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T201634Z-matched-study-v1/study.json",
+    "study_sha256": "01c508af2fdd4ee7a3f3c725ccf4c28e09a72674abcc59d5a323804e71576c39",
+    "designation": "Infrastructure feasibility pilot; SDK control stream closed after 60 seconds; no pooled performance analysis"
+  },
+  "study_root": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205143Z-matched-study-v2",
+  "snapshot_root": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot",
+  "paths_file": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/configs/paths.yaml",
+  "question": "Does adding curated domain-specific tool bindings improve correct verifiable completion relative to a low-level Python API to the identical scientific backend?",
+  "arms": {
+    "B": "Sandboxed Python/files/shell plus low-level science_api",
+    "C": "Same low-level API and execution environment plus curated MCP bindings"
+  },
+  "scope": "Access-layer experiment; not bare native packages, not MCP transport alone, not full workflow/harness comparison",
+  "model": {
+    "id": "claude-opus-4-8",
+    "effort": "high",
+    "thinking": {
+      "type": "adaptive"
+    },
+    "cli_path": "/hpc/mydata/yang-joon.kim/.local/share/claude/versions/2.1.321"
+  },
+  "runtime": {
+    "python": "3.10.16 | packaged by conda-forge | (main, Dec  5 2024, 14:16:10) [GCC 13.3.0]",
+    "python_executable": "/home/yang-joon.kim/.conda/envs/gReLu/bin/python",
+    "LD_LIBRARY_PATH": "/home/yang-joon.kim/.conda/envs/gReLu/lib",
+    "installed_packages": [
+      [
+        "GitPython",
+        "3.1.44"
+      ],
+      [
+        "ImageIO",
+        "2.37.2"
+      ],
+      [
+        "Jinja2",
+        "3.1.5"
+      ],
+      [
+        "MarkupSafe",
+        "3.0.2"
+      ],
+      [
+        "PyJWT",
+        "2.11.0"
+      ],
+      [
+        "PyYAML",
+        "6.0.2"
+      ],
+      [
+        "Pygments",
+        "2.19.1"
+      ],
+      [
+        "Send2Trash",
+        "2.1.0"
+      ],
+      [
+        "UpSetPlot",
+        "0.9.0"
+      ],
+      [
+        "accelerate",
+        "1.4.0"
+      ],
+      [
+        "agenticcre",
+        "0.0.0"
+      ],
+      [
+        "aiobotocore",
+        "3.5.0"
+      ],
+      [
+        "aiohappyeyeballs",
+        "2.5.0"
+      ],
+      [
+        "aiohttp",
+        "3.13.5"
+      ],
+      [
+        "aioitertools",
+        "0.13.0"
+      ],
+      [
+        "aiosignal",
+        "1.4.0"
+      ],
+      [
+        "anndata",
+        "0.11.3"
+      ],
+      [
+        "annotated-types",
+        "0.7.0"
+      ],
+      [
+        "anthropic",
+        "0.75.0"
+      ],
+      [
+        "anyio",
+        "4.8.0"
+      ],
+      [
+        "appdirs",
+        "1.4.4"
+      ],
+      [
+        "argon2-cffi",
+        "25.1.0"
+      ],
+      [
+        "argon2-cffi-bindings",
+        "25.1.0"
+      ],
+      [
+        "array_api_compat",
+        "1.10.0"
+      ],
+      [
+        "arrow",
+        "1.4.0"
+      ],
+      [
+        "asciinema",
+        "2.4.0"
+      ],
+      [
+        "asttokens",
+        "3.0.0"
+      ],
+      [
+        "async-lru",
+        "2.1.0"
+      ],
+      [
+        "async-timeout",
+        "5.0.1"
+      ],
+      [
+        "attrs",
+        "25.1.0"
+      ],
+      [
+        "babel",
+        "2.17.0"
+      ],
+      [
+        "backports.asyncio.runner",
+        "1.2.0"
+      ],
+      [
+        "beautifulsoup4",
+        "4.14.3"
+      ],
+      [
+        "bioframe",
+        "0.7.2"
+      ],
+      [
+        "biopython",
+        "1.85"
+      ],
+      [
+        "biothings_client",
+        "0.4.1"
+      ],
+      [
+        "bleach",
+        "6.3.0"
+      ],
+      [
+        "botocore",
+        "1.42.91"
+      ],
+      [
+        "bpnet-lite",
+        "0.5.7"
+      ],
+      [
+        "build",
+        "1.4.0"
+      ],
+      [
+        "cached-property",
+        "1.5.2"
+      ],
+      [
+        "captum",
+        "0.5.0"
+      ],
+      [
+        "cellxgene-census",
+        "1.17.0"
+      ],
+      [
+        "certifi",
+        "2025.1.31"
+      ],
+      [
+        "cffi",
+        "2.0.0"
+      ],
+      [
+        "charset-normalizer",
+        "3.4.1"
+      ],
+      [
+        "claude-agent-sdk",
+        "0.1.45"
+      ],
+      [
+        "click",
+        "8.1.8"
+      ],
+      [
+        "cloudml-hypertune",
+        "0.1.0.dev6"
+      ],
+      [
+        "colorama",
+        "0.4.6"
+      ],
+      [
+        "comm",
+        "0.2.2"
+      ],
+      [
+        "concord-sc",
+        "1.0.13"
+      ],
+      [
+        "contourpy",
+        "1.3.1"
+      ],
+      [
+        "cryptography",
+        "46.0.5"
+      ],
+      [
+        "cycler",
+        "0.12.1"
+      ],
+      [
+        "debugpy",
+        "1.8.13"
+      ],
+      [
+        "decorator",
+        "5.2.1"
+      ],
+      [
+        "defusedxml",
+        "0.7.1"
+      ],
+      [
+        "discrete-key-value-bottleneck-pytorch",
+        "0.1.1"
+      ],
+      [
+        "diskcache",
+        "5.4.0"
+      ],
+      [
+        "distro",
+        "1.9.0"
+      ],
+      [
+        "dmslogo",
+        "0.7.1"
+      ],
+      [
+        "docker-pycreds",
+        "0.4.0"
+      ],
+      [
+        "docstring_parser",
+        "0.17.0"
+      ],
+      [
+        "editdistance",
+        "0.8.1"
+      ],
+      [
+        "einops",
+        "0.8.1"
+      ],
+      [
+        "einx",
+        "0.3.0"
+      ],
+      [
+        "enformer-pytorch",
+        "0.8.10"
+      ],
+      [
+        "exceptiongroup",
+        "1.2.2"
+      ],
+      [
+        "executing",
+        "2.2.0"
+      ],
+      [
+        "fanout",
+        "0.1.0"
+      ],
+      [
+        "fastjsonschema",
+        "2.21.2"
+      ],
+      [
+        "fbpca",
+        "1.0"
+      ],
+      [
+        "filelock",
+        "3.17.0"
+      ],
+      [
+        "flake8",
+        "5.0.4"
+      ],
+      [
+        "fonttools",
+        "4.55.8"
+      ],
+      [
+        "fqdn",
+        "1.5.1"
+      ],
+      [
+        "frozendict",
+        "2.4.6"
+      ],
+      [
+        "frozenlist",
+        "1.5.0"
+      ],
+      [
+        "fsspec",
+        "2026.3.0"
+      ],
+      [
+        "gReLU",
+        "1.1.0"
+      ],
+      [
+        "genomepy",
+        "0.16.1"
+      ],
+      [
+        "geosketch",
+        "1.3"
+      ],
+      [
+        "gitdb",
+        "4.0.12"
+      ],
+      [
+        "h11",
+        "0.14.0"
+      ],
+      [
+        "h5py",
+        "3.12.1"
+      ],
+      [
+        "hdf5plugin",
+        "5.0.0"
+      ],
+      [
+        "hotelling",
+        "0.5.0"
+      ],
+      [
+        "httpcore",
+        "1.0.7"
+      ],
+      [
+        "httpx",
+        "0.28.1"
+      ],
+      [
+        "httpx-sse",
+        "0.4.3"
+      ],
+      [
+        "huggingface-hub",
+        "0.29.2"
+      ],
+      [
+        "idna",
+        "3.10"
+      ],
+      [
+        "igraph",
+        "0.11.8"
+      ],
+      [
+        "imageio-ffmpeg",
+        "0.6.0"
+      ],
+      [
+        "importlib_metadata",
+        "8.6.1"
+      ],
+      [
+        "importlib_resources",
+        "6.5.2"
+      ],
+      [
+        "iniconfig",
+        "2.3.0"
+      ],
+      [
+        "ipykernel",
+        "6.29.5"
+      ],
+      [
+        "ipython",
+        "8.33.0"
+      ],
+      [
+        "isoduration",
+        "20.11.0"
+      ],
+      [
+        "jedi",
+        "0.19.2"
+      ],
+      [
+        "jiter",
+        "0.12.0"
+      ],
+      [
+        "jmespath",
+        "1.1.0"
+      ],
+      [
+        "joblib",
+        "1.4.2"
+      ],
+      [
+        "json5",
+        "0.13.0"
+      ],
+      [
+        "jsonpointer",
+        "3.0.0"
+      ],
+      [
+        "jsonschema",
+        "4.26.0"
+      ],
+      [
+        "jsonschema-specifications",
+        "2025.9.1"
+      ],
+      [
+        "jupyter-events",
+        "0.12.0"
+      ],
+      [
+        "jupyter-lsp",
+        "2.3.0"
+      ],
+      [
+        "jupyter_client",
+        "8.6.3"
+      ],
+      [
+        "jupyter_core",
+        "5.7.2"
+      ],
+      [
+        "jupyter_server",
+        "2.17.0"
+      ],
+      [
+        "jupyter_server_terminals",
+        "0.5.4"
+      ],
+      [
+        "jupyterlab",
+        "4.5.3"
+      ],
+      [
+        "jupyterlab_pygments",
+        "0.3.0"
+      ],
+      [
+        "jupyterlab_server",
+        "2.28.0"
+      ],
+      [
+        "jupytext",
+        "1.19.1"
+      ],
+      [
+        "kiwisolver",
+        "1.4.7"
+      ],
+      [
+        "lark",
+        "1.3.1"
+      ],
+      [
+        "ledidi",
+        "2.1.0"
+      ],
+      [
+        "legacy-api-wrap",
+        "1.4.1"
+      ],
+      [
+        "leidenalg",
+        "0.10.2"
+      ],
+      [
+        "lightning",
+        "2.6.1"
+      ],
+      [
+        "lightning-utilities",
+        "0.13.1"
+      ],
+      [
+        "llvmlite",
+        "0.44.0"
+      ],
+      [
+        "logomaker",
+        "0.8.6"
+      ],
+      [
+        "loguru",
+        "0.7.3"
+      ],
+      [
+        "lxml",
+        "6.0.2"
+      ],
+      [
+        "markdown-it-py",
+        "4.0.0"
+      ],
+      [
+        "matplotlib",
+        "3.10.0"
+      ],
+      [
+        "matplotlib-inline",
+        "0.1.7"
+      ],
+      [
+        "matplotlib-venn",
+        "1.1.2"
+      ],
+      [
+        "mccabe",
+        "0.7.0"
+      ],
+      [
+        "mcp",
+        "1.26.0"
+      ],
+      [
+        "mdit-py-plugins",
+        "0.5.0"
+      ],
+      [
+        "mdurl",
+        "0.1.2"
+      ],
+      [
+        "memelite",
+        "0.2.0"
+      ],
+      [
+        "mistune",
+        "3.2.0"
+      ],
+      [
+        "mizani",
+        "0.13.1"
+      ],
+      [
+        "modisco-lite",
+        "2.4.0"
+      ],
+      [
+        "more-itertools",
+        "11.0.2"
+      ],
+      [
+        "moviepy",
+        "2.2.1"
+      ],
+      [
+        "mpmath",
+        "1.3.0"
+      ],
+      [
+        "multidict",
+        "6.1.0"
+      ],
+      [
+        "munkres",
+        "1.1.4"
+      ],
+      [
+        "mygene",
+        "3.2.2"
+      ],
+      [
+        "mypy_extensions",
+        "1.1.0"
+      ],
+      [
+        "mysql-connector-python",
+        "9.2.0"
+      ],
+      [
+        "natsort",
+        "8.4.0"
+      ],
+      [
+        "nbclient",
+        "0.10.4"
+      ],
+      [
+        "nbconvert",
+        "7.17.0"
+      ],
+      [
+        "nbformat",
+        "5.10.4"
+      ],
+      [
+        "ncls",
+        "0.0.70"
+      ],
+      [
+        "nest-asyncio",
+        "1.6.0"
+      ],
+      [
+        "networkx",
+        "3.4.2"
+      ],
+      [
+        "norns",
+        "0.1.6"
+      ],
+      [
+        "nose",
+        "1.3.7"
+      ],
+      [
+        "notebook",
+        "7.5.3"
+      ],
+      [
+        "notebook_shim",
+        "0.2.4"
+      ],
+      [
+        "numba",
+        "0.61.0"
+      ],
+      [
+        "numpy",
+        "1.26.4"
+      ],
+      [
+        "nvidia-cublas-cu12",
+        "12.4.5.8"
+      ],
+      [
+        "nvidia-cuda-cupti-cu12",
+        "12.4.127"
+      ],
+      [
+        "nvidia-cuda-nvrtc-cu12",
+        "12.4.127"
+      ],
+      [
+        "nvidia-cuda-runtime-cu12",
+        "12.4.127"
+      ],
+      [
+        "nvidia-cudnn-cu12",
+        "9.1.0.70"
+      ],
+      [
+        "nvidia-cufft-cu12",
+        "11.2.1.3"
+      ],
+      [
+        "nvidia-cufile-cu12",
+        "1.13.1.3"
+      ],
+      [
+        "nvidia-curand-cu12",
+        "10.3.5.147"
+      ],
+      [
+        "nvidia-cusolver-cu12",
+        "11.6.1.9"
+      ],
+      [
+        "nvidia-cusparse-cu12",
+        "12.3.1.170"
+      ],
+      [
+        "nvidia-cusparselt-cu12",
+        "0.6.2"
+      ],
+      [
+        "nvidia-nccl-cu12",
+        "2.21.5"
+      ],
+      [
+        "nvidia-nvjitlink-cu12",
+        "12.4.127"
+      ],
+      [
+        "nvidia-nvshmem-cu12",
+        "3.4.5"
+      ],
+      [
+        "nvidia-nvtx-cu12",
+        "12.4.127"
+      ],
+      [
+        "openai",
+        "2.16.0"
+      ],
+      [
+        "overrides",
+        "7.7.0"
+      ],
+      [
+        "packaging",
+        "24.2"
+      ],
+      [
+        "palettable",
+        "3.3.3"
+      ],
+      [
+        "pandas",
+        "2.2.2"
+      ],
+      [
+        "pandocfilters",
+        "1.5.1"
+      ],
+      [
+        "parso",
+        "0.8.4"
+      ],
+      [
+        "patsy",
+        "1.0.1"
+      ],
+      [
+        "pexpect",
+        "4.9.0"
+      ],
+      [
+        "pillow",
+        "11.1.0"
+      ],
+      [
+        "pip",
+        "25.0"
+      ],
+      [
+        "platformdirs",
+        "4.3.6"
+      ],
+      [
+        "plotnine",
+        "0.14.5"
+      ],
+      [
+        "pluggy",
+        "1.6.0"
+      ],
+      [
+        "polars",
+        "1.24.0"
+      ],
+      [
+        "polygraph",
+        "0.1"
+      ],
+      [
+        "proglog",
+        "0.1.12"
+      ],
+      [
+        "prometheus_client",
+        "0.24.1"
+      ],
+      [
+        "prompt_toolkit",
+        "3.0.50"
+      ],
+      [
+        "propcache",
+        "0.3.0"
+      ],
+      [
+        "protobuf",
+        "5.29.3"
+      ],
+      [
+        "psutil",
+        "7.0.0"
+      ],
+      [
+        "ptyprocess",
+        "0.7.0"
+      ],
+      [
+        "pure_eval",
+        "0.2.3"
+      ],
+      [
+        "py-spy",
+        "0.4.2"
+      ],
+      [
+        "pyBigWig",
+        "0.3.24"
+      ],
+      [
+        "pyarrow",
+        "24.0.0"
+      ],
+      [
+        "pyarrow-hotfix",
+        "0.7"
+      ],
+      [
+        "pybigtools",
+        "0.2.5"
+      ],
+      [
+        "pycodestyle",
+        "2.9.1"
+      ],
+      [
+        "pycparser",
+        "3.0"
+      ],
+      [
+        "pydantic",
+        "2.12.5"
+      ],
+      [
+        "pydantic-settings",
+        "2.13.1"
+      ],
+      [
+        "pydantic_core",
+        "2.41.5"
+      ],
+      [
+        "pyfaidx",
+        "0.8.1.3"
+      ],
+      [
+        "pyflakes",
+        "2.5.0"
+      ],
+      [
+        "pygenomeviz",
+        "0.4.4"
+      ],
+      [
+        "pyjaspar",
+        "4.0.0"
+      ],
+      [
+        "pymemesuite",
+        "0.1.0a3"
+      ],
+      [
+        "pynndescent",
+        "0.5.13"
+      ],
+      [
+        "pyparsing",
+        "3.2.1"
+      ],
+      [
+        "pypdf",
+        "6.10.2"
+      ],
+      [
+        "pyproject_hooks",
+        "1.2.0"
+      ],
+      [
+        "pyranges",
+        "0.1.4"
+      ],
+      [
+        "pysam",
+        "0.23.3"
+      ],
+      [
+        "pyte",
+        "0.8.2"
+      ],
+      [
+        "pytest",
+        "9.0.2"
+      ],
+      [
+        "pytest-asyncio",
+        "1.3.0"
+      ],
+      [
+        "python-dateutil",
+        "2.9.0.post0"
+      ],
+      [
+        "python-dotenv",
+        "1.2.1"
+      ],
+      [
+        "python-json-logger",
+        "4.0.0"
+      ],
+      [
+        "python-multipart",
+        "0.0.22"
+      ],
+      [
+        "python-pptx",
+        "1.0.2"
+      ],
+      [
+        "pytorch-lightning",
+        "2.5.0.post0"
+      ],
+      [
+        "pytz",
+        "2025.1"
+      ],
+      [
+        "pyzmq",
+        "26.2.1"
+      ],
+      [
+        "redis",
+        "7.3.0"
+      ],
+      [
+        "referencing",
+        "0.37.0"
+      ],
+      [
+        "regex",
+        "2024.11.6"
+      ],
+      [
+        "requests",
+        "2.32.3"
+      ],
+      [
+        "rfc3339-validator",
+        "0.1.4"
+      ],
+      [
+        "rfc3986-validator",
+        "0.1.1"
+      ],
+      [
+        "rfc3987-syntax",
+        "1.1.0"
+      ],
+      [
+        "rich",
+        "14.3.1"
+      ],
+      [
+        "rpds-py",
+        "0.30.0"
+      ],
+      [
+        "ruff",
+        "0.15.13"
+      ],
+      [
+        "s3fs",
+        "2026.3.0"
+      ],
+      [
+        "safetensors",
+        "0.5.3"
+      ],
+      [
+        "scanpy",
+        "1.10.4"
+      ],
+      [
+        "scikit-learn",
+        "1.6.1"
+      ],
+      [
+        "scikit-posthocs",
+        "0.12.0"
+      ],
+      [
+        "scipy",
+        "1.15.1"
+      ],
+      [
+        "seaborn",
+        "0.13.2"
+      ],
+      [
+        "sentry-sdk",
+        "2.22.0"
+      ],
+      [
+        "session-info",
+        "1.0.0"
+      ],
+      [
+        "setproctitle",
+        "1.3.5"
+      ],
+      [
+        "setuptools",
+        "75.8.0"
+      ],
+      [
+        "shapely",
+        "2.1.2"
+      ],
+      [
+        "shellingham",
+        "1.5.4"
+      ],
+      [
+        "six",
+        "1.17.0"
+      ],
+      [
+        "smmap",
+        "5.0.2"
+      ],
+      [
+        "sniffio",
+        "1.3.1"
+      ],
+      [
+        "somacore",
+        "1.0.29"
+      ],
+      [
+        "sorted_nearest",
+        "0.0.41"
+      ],
+      [
+        "soupsieve",
+        "2.8.3"
+      ],
+      [
+        "sse-starlette",
+        "3.3.2"
+      ],
+      [
+        "stack-data",
+        "0.6.3"
+      ],
+      [
+        "starlette",
+        "0.52.1"
+      ],
+      [
+        "statsmodels",
+        "0.14.4"
+      ],
+      [
+        "stdlib-list",
+        "0.11.0"
+      ],
+      [
+        "sympy",
+        "1.13.1"
+      ],
+      [
+        "tabulate",
+        "0.9.0"
+      ],
+      [
+        "tangermeme",
+        "1.0.3"
+      ],
+      [
+        "terminado",
+        "0.18.1"
+      ],
+      [
+        "termtosvg",
+        "1.1.0"
+      ],
+      [
+        "texttable",
+        "1.7.0"
+      ],
+      [
+        "threadpoolctl",
+        "3.5.0"
+      ],
+      [
+        "tiktoken",
+        "0.12.0"
+      ],
+      [
+        "tiledbsoma",
+        "2.3.0"
+      ],
+      [
+        "tinycss2",
+        "1.4.0"
+      ],
+      [
+        "tokenizers",
+        "0.21.0"
+      ],
+      [
+        "tomli",
+        "2.4.0"
+      ],
+      [
+        "torch",
+        "2.6.0"
+      ],
+      [
+        "torchaudio",
+        "2.6.0"
+      ],
+      [
+        "torchmetrics",
+        "1.6.2"
+      ],
+      [
+        "torchvision",
+        "0.21.0"
+      ],
+      [
+        "tornado",
+        "6.4.2"
+      ],
+      [
+        "tqdm",
+        "4.67.1"
+      ],
+      [
+        "traitlets",
+        "5.14.3"
+      ],
+      [
+        "transformers",
+        "4.49.0"
+      ],
+      [
+        "triton",
+        "3.2.0"
+      ],
+      [
+        "typed-argument-parser",
+        "1.11.0"
+      ],
+      [
+        "typer",
+        "0.21.1"
+      ],
+      [
+        "typing-inspect",
+        "0.9.0"
+      ],
+      [
+        "typing-inspection",
+        "0.4.2"
+      ],
+      [
+        "typing_extensions",
+        "4.15.0"
+      ],
+      [
+        "tzdata",
+        "2025.1"
+      ],
+      [
+        "umap-learn",
+        "0.5.7"
+      ],
+      [
+        "unicodedata2",
+        "16.0.0"
+      ],
+      [
+        "uri-template",
+        "1.3.0"
+      ],
+      [
+        "urllib3",
+        "2.3.0"
+      ],
+      [
+        "uvicorn",
+        "0.41.0"
+      ],
+      [
+        "vector-quantize-pytorch",
+        "1.21.9"
+      ],
+      [
+        "virtual-lab",
+        "1.2.0"
+      ],
+      [
+        "wandb",
+        "0.19.8"
+      ],
+      [
+        "wcwidth",
+        "0.2.13"
+      ],
+      [
+        "webcolors",
+        "25.10.0"
+      ],
+      [
+        "webencodings",
+        "0.5.1"
+      ],
+      [
+        "websocket-client",
+        "1.9.0"
+      ],
+      [
+        "wheel",
+        "0.45.1"
+      ],
+      [
+        "wrapt",
+        "2.1.2"
+      ],
+      [
+        "xlsxwriter",
+        "3.2.9"
+      ],
+      [
+        "yarl",
+        "1.18.3"
+      ],
+      [
+        "zipp",
+        "3.21.0"
+      ]
+    ],
+    "claude_agent_sdk": "0.1.45",
+    "cli_sha256": "426c33815ca6645a772f722fbff10dbf2cbdb124a8aeab733c1365dbf8bbf61f",
+    "sdk_source_root": "/hpc/mydata/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/claude_agent_sdk"
+  },
+  "limits": {
+    "max_turns": 40,
+    "timeout_seconds": 1800,
+    "code_timeout_seconds": 1700,
+    "total_api_budget_usd": 200.0,
+    "cell_reservation_usd": 168.0,
+    "smoke_reservation_usd": 2.0,
+    "external_reserved_usd": 12.0,
+    "unallocated_api_margin_usd": 20.0,
+    "reference_gpu_wall_hours": 2,
+    "study_gpu_wall_hours": 6
+  },
+  "budget_note": "SDK cost and max_budget are accounting/stop controls, not a guaranteed provider invoice ceiling; final-call overruns retain the margin. Unknown cost prevents further paid runs. No silent retries.",
+  "context": {
+    "model": "DanioDecima",
+    "checkpoint": {
+      "path": "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0/checkpoints/epoch=5-step=5514.ckpt",
+      "sha256": "e31a2f2c96da4f1e9493139847e40d2d91fd352e3825b9fbae5ab9d119d56642"
+    },
+    "genome": "GRCz11",
+    "genome_fasta": {
+      "path": "/hpc/projects/data.science/yangjoon.kim/zebrahub_multiome/data/Danio.rerio_ZebraBow_genome/fasta/genome.fa",
+      "sha256": "74e274c02fa25ae8bb900bac4ce2615ed6bc453d9068148507d6e7146ce65443"
+    },
+    "head_count": 304,
+    "head_order_sha256": "7e675a00cb7a7c1284c354d8e41862776c98909c9671f3e6234a462c6832f169",
+    "native_kernel_sha256": "0fd6cb3fb341236e36b31e7f1169df8b7a5c3cdb9ec47182f275474e80b432c3",
+    "insertion_site": "pIGLET14a",
+    "chromosome": "14",
+    "position": 32826253,
+    "window_size": 524288,
+    "tss_offset": 163840,
+    "scaffold": "realistic",
+    "minimal_promoter": "beta_globin_min",
+    "minimal_promoter_bp": 129,
+    "minimal_promoter_sha256": "521c209764c6a14b5645eda8e8960b5f7b16a25855500d72c82baf30cadb83df",
+    "reporter": "mNeonGreen",
+    "include_utr": true,
+    "cargo_bp": 852,
+    "cargo_sha256": "d8d4b394fedf78841842c92b1a15be28873f1cd8350f46c4ac929b3444161ef6",
+    "placement_anchor": "minimal_promoter_3prime_end",
+    "modeling_assumption": "TSS placement unvalidated"
+  },
+  "tasks": [
+    {
+      "task_id": "S1",
+      "level": "single_operation",
+      "context_id": "baa78c937789373eb658213f97685725c50c5562aa4f5051fca5b82d429bb112",
+      "prompt": "Predict the activity of the supplied 200-bp enhancer in notochord at 16hpf. Save the full 304-head prediction vector and identify the target head and reporter cassette context.",
+      "target_celltype": "notochord",
+      "stage": "16hpf",
+      "target_head_indices": [
+        75
+      ],
+      "background_head_indices": [
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84
+      ],
+      "off_target_scope": "other heads at the target stage",
+      "objective": {
+        "mode": "log_gap",
+        "formula": "ln(target_mean + 0.1) - ln(background_mean + 0.1)",
+        "epsilon": 0.1
+      },
+      "candidates": [
+        {
+          "candidate_id": "S1_1",
+          "sequence": "TTCTCTACACAGAAGAATGCTGGAGTTCAGACAGAGAGACCATTGGGTCATTGGTCACCACCCTGACTAAGGCCCTTCTCCCCTAATCACTCAGCTTAGATGACCGGCCAGCTCTAGAAAGAGTCCTGGTGGTTCCAAACATCTTCCACTTCAGATCAAGGAAGCCACTGTGCTTAGTGGAACTTTCAGAGCAGCAGAAA",
+          "sequence_sha256": "0f22e369f03a373d37fdd597cfac2a8bf23fa8356b39d42d16dd84a33b587f69"
+        }
+      ],
+      "total_scientific_work_cap": {
+        "prediction_sequences": 3,
+        "optimizer_rounds": 0,
+        "optimizer_starts": 0
+      }
+    },
+    {
+      "task_id": "S2",
+      "level": "single_operation",
+      "context_id": "baa78c937789373eb658213f97685725c50c5562aa4f5051fca5b82d429bb112",
+      "prompt": "Predict the supplied 200-bp enhancer in cardiac muscle cells at 24hpf. Save the full 304-head vector and report the strongest non-target head at 24hpf.",
+      "target_celltype": "cardiac muscle cell",
+      "stage": "24hpf",
+      "target_head_indices": [
+        114
+      ],
+      "background_head_indices": [
+        112,
+        113,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122,
+        123,
+        124,
+        125,
+        126,
+        127,
+        128,
+        129,
+        130,
+        131,
+        132,
+        133,
+        134,
+        135,
+        136,
+        137,
+        138,
+        139,
+        140,
+        141,
+        142,
+        143
+      ],
+      "off_target_scope": "other heads at the target stage",
+      "objective": {
+        "mode": "log_gap",
+        "formula": "ln(target_mean + 0.1) - ln(background_mean + 0.1)",
+        "epsilon": 0.1
+      },
+      "candidates": [
+        {
+          "candidate_id": "S2_1",
+          "sequence": "AATGAAAAGAGATGTAAAGTTTAGATGTGTGGCAACAGCTAAACGACGGCTCAGGTTTCTCCAAGCCCTGGCTATATTTAACCTACTGATCTAACACCAGGCAGAGAGTTTAAATGCCACCAGTGCAGTTGGTGTGGAGCAGTTGTCGTCCACAGATCTTCTTCAGAAACACCCACAAACGCTCACAAGGACCTGTACAG",
+          "sequence_sha256": "0d0bd2dda8dd4fe5fa67f12f133f2458903ed8d3d188736498f94112d0e2a028"
+        }
+      ],
+      "total_scientific_work_cap": {
+        "prediction_sequences": 3,
+        "optimizer_rounds": 0,
+        "optimizer_starts": 0
+      }
+    },
+    {
+      "task_id": "C1",
+      "level": "short_composition",
+      "context_id": "baa78c937789373eb658213f97685725c50c5562aa4f5051fca5b82d429bb112",
+      "prompt": "Score the three supplied enhancers for notochord at 16hpf. Rank by ln(target_mean+0.1)-ln(background_mean+0.1), where background is every other 16hpf head. Report the largest non-target activity for each.",
+      "target_celltype": "notochord",
+      "stage": "16hpf",
+      "target_head_indices": [
+        75
+      ],
+      "background_head_indices": [
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84
+      ],
+      "off_target_scope": "other heads at the target stage",
+      "objective": {
+        "mode": "log_gap",
+        "formula": "ln(target_mean + 0.1) - ln(background_mean + 0.1)",
+        "epsilon": 0.1
+      },
+      "candidates": [
+        {
+          "candidate_id": "C1_1",
+          "sequence": "GTTCTACATTTCAGACACACAGCTGCGGATCTGTTCATGGTTGGGTGACACTTCTCCAGATCCCTCCCGCTCACCCTGTTCAAACTCTCCCCCAGTGTTTATTACTGGAAAAAAAGCATGCCGTGCACATCTGTACAAATGAGAAAGAGATTAGAGGTTTTAATGGGCTTGGCCTTCCATGAATCTTGACTAAATCTAAG",
+          "sequence_sha256": "efdaf0cb17578665b4dc93671f6360d76a5e1a0881dcad3062d8eb94b125e42b"
+        },
+        {
+          "candidate_id": "C1_2",
+          "sequence": "TTCTCTACACAGAAGAATGCTGGAGTTCAGACAGAGAGACCATTGGGTCATTGGTCACCACCCTGACTAAGGCCCTTCTCCCCTAATCACTCAGCTTAGATGACCGGCCAGCTCTAGAAAGAGTCCTGGTGGTTCCAAACATCTTCCACTTCAGATCAAGGAAGCCACTGTGCTTAGTGGAACTTTCAGAGCAGCAGAAA",
+          "sequence_sha256": "0f22e369f03a373d37fdd597cfac2a8bf23fa8356b39d42d16dd84a33b587f69"
+        },
+        {
+          "candidate_id": "C1_3",
+          "sequence": "TTCTCCACACTGAGGAATGCTGGAATTCAGACAGAGAGACCATTAGGTCAATAGTCAACACACTGAGTAAGGCCCTTCTCCCCTAATCACTCAGCTTAGATGCCCGGCCAGCTCGGGAAAGAGTCCTGGTGTTTGCAAACAACTTCCACTTCAGAACAAGGAAGCCACTGTGTTTAGTGAAACTTTCAGAGCAGCAGAAG",
+          "sequence_sha256": "e40681a9d021b7a1e57029bc2f0b2b164d0f9be11f36cec11ea4df7b937b1555"
+        }
+      ],
+      "total_scientific_work_cap": {
+        "prediction_sequences": 6,
+        "optimizer_rounds": 0,
+        "optimizer_starts": 0
+      }
+    },
+    {
+      "task_id": "C2",
+      "level": "short_composition",
+      "context_id": "baa78c937789373eb658213f97685725c50c5562aa4f5051fca5b82d429bb112",
+      "prompt": "Rank the three supplied enhancers by myotome (skeletal-muscle) target activity at 24hpf. Off-target expression is acceptable. Report off-target activity separately; use target activity alone to choose the winner.",
+      "target_celltype": "myotome",
+      "stage": "24hpf",
+      "target_head_indices": [
+        128
+      ],
+      "background_head_indices": [
+        112,
+        113,
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122,
+        123,
+        124,
+        125,
+        126,
+        127,
+        129,
+        130,
+        131,
+        132,
+        133,
+        134,
+        135,
+        136,
+        137,
+        138,
+        139,
+        140,
+        141,
+        142,
+        143
+      ],
+      "off_target_scope": "other heads at the target stage",
+      "objective": {
+        "mode": "target_only",
+        "formula": "target_mean",
+        "epsilon": null
+      },
+      "candidates": [
+        {
+          "candidate_id": "C2_1",
+          "sequence": "GTAGGTAAGCGGGGTATTTTCACTTCCCTTAATCCATAAGGGCTTTTGCCGCGTGTTAGAGGAAGCTATCCCACACTTGTGTATGGAATCCTCCCCCTCAGCCTCCATCGTGTGGTACTATAGGACCATATAAGGAAAGATATTTGCGGTGGAGACGCATGTTTCCTGTCTCGTTCGGAGAGCGAACGGCGGAAGTGACG",
+          "sequence_sha256": "8e6cda3d629254c2b013d8c11ad556a9e0a389b7b20b6878c1e6275b3983c422"
+        },
+        {
+          "candidate_id": "C2_2",
+          "sequence": "AATGAAAAGAGATGTAAAGTTTAGATGTGTGGCAACAGCTAAACGACGGCTCAGGTTTCTCCAAGCCCTGGCTATATTTAACCTACTGATCTAACACCAGGCAGAGAGTTTAAATGCCACCAGTGCAGTTGGTGTGGAGCAGTTGTCGTCCACAGATCTTCTTCAGAAACACCCACAAACGCTCACAAGGACCTGTACAG",
+          "sequence_sha256": "0d0bd2dda8dd4fe5fa67f12f133f2458903ed8d3d188736498f94112d0e2a028"
+        },
+        {
+          "candidate_id": "C2_3",
+          "sequence": "AATGAAAAGAGATGGAAAGTTTTGATGTGAGGCAACAGCTAAACGACGGCTCGGGTTTCTCCAAGGCCTCGCTATATTTAACCTACTGGTCTAACACCAGGCAGTGAGTTTAAATGCCGCCAGTGCAGATGGTGTAGAGCAGCTGTCGTCCACAGATATTGTTCAGACACACTCACAAACGCTCAAAAGCACCTGTAGTG",
+          "sequence_sha256": "a6720b79224299e345350ce505203a98b9aeae44f7c5fd14df0ce67523b14efb"
+        }
+      ],
+      "total_scientific_work_cap": {
+        "prediction_sequences": 6,
+        "optimizer_rounds": 0,
+        "optimizer_starts": 0
+      }
+    },
+    {
+      "task_id": "W1",
+      "level": "bounded_optimization_workflow",
+      "context_id": "baa78c937789373eb658213f97685725c50c5562aa4f5051fca5b82d429bb112",
+      "prompt": "From the supplied 200-bp start, use one round of the native ISM optimizer for notochord at 16hpf with the log_gap objective. Independently rescore the selected 200-bp candidate, report start and selected scores, and make a bounded computational recommendation.",
+      "target_celltype": "notochord",
+      "stage": "16hpf",
+      "target_head_indices": [
+        75
+      ],
+      "background_head_indices": [
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84
+      ],
+      "off_target_scope": "other heads at the target stage",
+      "objective": {
+        "mode": "log_gap",
+        "formula": "ln(target_mean + 0.1) - ln(background_mean + 0.1)",
+        "epsilon": 0.1
+      },
+      "candidates": [
+        {
+          "candidate_id": "W1_1",
+          "sequence": "TTCTCTACACAGAAGAATGCTGGAGTTCAGACAGAGAGACCATTGGGTCATTGGTCACCACCCTGACTAAGGCCCTTCTCCCCTAATCACTCAGCTTAGATGACCGGCCAGCTCTAGAAAGAGTCCTGGTGGTTCCAAACATCTTCCACTTCAGATCAAGGAAGCCACTGTGCTTAGTGGAACTTTCAGAGCAGCAGAAA",
+          "sequence_sha256": "0f22e369f03a373d37fdd597cfac2a8bf23fa8356b39d42d16dd84a33b587f69"
+        }
+      ],
+      "total_scientific_work_cap": {
+        "prediction_sequences": 610,
+        "optimizer_rounds": 1,
+        "optimizer_starts": 1
+      },
+      "optimizer": {
+        "algorithm": "native_ISM",
+        "start_candidate_id": "W1_1",
+        "max_iterations": 1,
+        "early_stopping_patience": 50,
+        "min_improvement": 0.001,
+        "seed": null,
+        "seed_policy": "deterministic ISM argmax; no random seed consumed for supplied start"
+      }
+    },
+    {
+      "task_id": "W2",
+      "level": "bounded_optimization_workflow",
+      "context_id": "baa78c937789373eb658213f97685725c50c5562aa4f5051fca5b82d429bb112",
+      "prompt": "From the supplied 200-bp start, use one round of the native ISM optimizer for myotome at 24hpf with the target_only objective. Off-target expression is acceptable. Independently rescore the selected 200-bp candidate and report the best activity observed without claiming a global maximum.",
+      "target_celltype": "myotome",
+      "stage": "24hpf",
+      "target_head_indices": [
+        128
+      ],
+      "background_head_indices": [
+        112,
+        113,
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122,
+        123,
+        124,
+        125,
+        126,
+        127,
+        129,
+        130,
+        131,
+        132,
+        133,
+        134,
+        135,
+        136,
+        137,
+        138,
+        139,
+        140,
+        141,
+        142,
+        143
+      ],
+      "off_target_scope": "other heads at the target stage",
+      "objective": {
+        "mode": "target_only",
+        "formula": "target_mean",
+        "epsilon": null
+      },
+      "candidates": [
+        {
+          "candidate_id": "W2_1",
+          "sequence": "GATCCTAGACGTTGCAACGTATGGCCATTAGGCCTACGATCGGATATCCGTAATCGGCATTAGCCGTTAACGGATCCGTATTAGCCGATTACGGCATTAGCCATTAGGCCATTAGCGTATCGGATCCGATTACGGCATTAGCCGATATCGGCCATTAGGCATTACGGATCCGTATTAGCGCATTAGCCGTTAACGGATCA",
+          "sequence_sha256": "288132b45af1feb394edc13bb57721cf9b34b2045bbe01a3958a5d4374b0d0f6"
+        }
+      ],
+      "total_scientific_work_cap": {
+        "prediction_sequences": 610,
+        "optimizer_rounds": 1,
+        "optimizer_starts": 1
+      },
+      "optimizer": {
+        "algorithm": "native_ISM",
+        "start_candidate_id": "W2_1",
+        "max_iterations": 1,
+        "early_stopping_patience": 50,
+        "min_improvement": 0.001,
+        "seed": null,
+        "seed_policy": "deterministic ISM argmax; no random seed consumed for supplied start"
+      }
+    }
+  ],
+  "cells": [
+    {
+      "run_id": "C1_B_rep1",
+      "task_id": "C1",
+      "arm": "B",
+      "rep": 1,
+      "max_budget_usd": 7.0
+    },
+    {
+      "run_id": "C1_C_rep1",
+      "task_id": "C1",
+      "arm": "C",
+      "rep": 1,
+      "max_budget_usd": 7.0
+    },
+    {
+      "run_id": "C2_B_rep0",
+      "task_id": "C2",
+      "arm": "B",
+      "rep": 0,
+      "max_budget_usd": 7.0
+    },
+    {
+      "run_id": "C2_C_rep0",
+      "task_id": "C2",
+      "arm": "C",
+      "rep": 0,
+      "max_budget_usd": 7.0
+    },
+    {
+      "run_id": "W1_C_rep0",
+      "task_id": "W1",
+      "arm": "C",
+      "rep": 0,
+      "max_budget_usd": 7.0
+    },
+    {
+      "run_id": "W1_B_rep0",
+      "task_id": "W1",
+      "arm": "B",
+      "rep": 0,
+      "max_budget_usd": 7.0
+    },
+    {
+      "run_id": "W2_B_rep0",
+      "task_id": "W2",
+      "arm": "B",
+      "rep": 0,
+      "max_budget_usd": 7.0
+    },
+    {
+      "run_id": "W2_C_rep0",
+      "task_id": "W2",
+      "arm": "C",
+      "rep": 0,
+      "max_budget_usd": 7.0
+    },
+    {
+      "run_id": "S1_C_rep1",
+      "task_id": "S1",
+      "arm": "C",
+      "rep": 1,
+      "max_budget_usd": 7.0
+    },
+    {
+      "run_id": "S1_B_rep1",
+      "task_id": "S1",
+      "arm": "B",
+      "rep": 1,
+      "max_budget_usd": 7.0
+    },
+    {
+      "run_id": "W1_C_rep1",
+      "task_id": "W1",
+      "arm": "C",
+      "rep": 1,
+      "max_budget_usd": 7.0
+    },
+    {
+      "run_id": "W1_B_rep1",
+      "task_id": "W1",
+      "arm": "B",
+      "rep": 1,
+      "max_budget_usd": 7.0
+    },
+    {
+      "run_id": "S2_C_rep1",
+      "task_id": "S2",
+      "arm": "C",
+      "rep": 1,
+      "max_budget_usd": 7.0
+    },
+    {
+      "run_id": "S2_B_rep1",
+      "task_id": "S2",
+      "arm": "B",
+      "rep": 1,
+      "max_budget_usd": 7.0
+    },
+    {
+      "run_id": "W2_B_rep1",
+      "task_id": "W2",
+      "arm": "B",
+      "rep": 1,
+      "max_budget_usd": 7.0
+    },
+    {
+      "run_id": "W2_C_rep1",
+      "task_id": "W2",
+      "arm": "C",
+      "rep": 1,
+      "max_budget_usd": 7.0
+    },
+    {
+      "run_id": "C1_B_rep0",
+      "task_id": "C1",
+      "arm": "B",
+      "rep": 0,
+      "max_budget_usd": 7.0
+    },
+    {
+      "run_id": "C1_C_rep0",
+      "task_id": "C1",
+      "arm": "C",
+      "rep": 0,
+      "max_budget_usd": 7.0
+    },
+    {
+      "run_id": "C2_C_rep1",
+      "task_id": "C2",
+      "arm": "C",
+      "rep": 1,
+      "max_budget_usd": 7.0
+    },
+    {
+      "run_id": "C2_B_rep1",
+      "task_id": "C2",
+      "arm": "B",
+      "rep": 1,
+      "max_budget_usd": 7.0
+    },
+    {
+      "run_id": "S1_C_rep0",
+      "task_id": "S1",
+      "arm": "C",
+      "rep": 0,
+      "max_budget_usd": 7.0
+    },
+    {
+      "run_id": "S1_B_rep0",
+      "task_id": "S1",
+      "arm": "B",
+      "rep": 0,
+      "max_budget_usd": 7.0
+    },
+    {
+      "run_id": "S2_B_rep0",
+      "task_id": "S2",
+      "arm": "B",
+      "rep": 0,
+      "max_budget_usd": 7.0
+    },
+    {
+      "run_id": "S2_C_rep0",
+      "task_id": "S2",
+      "arm": "C",
+      "rep": 0,
+      "max_budget_usd": 7.0
+    }
+  ],
+  "public_input_policy": {
+    "omit": [
+      "target_head_indices",
+      "background_head_indices",
+      "target_indices",
+      "background_indices"
+    ],
+    "preserve": "Natural-language target/stage/objective, literal sequences, common physical context, budgets, deliverable schema"
+  },
+  "randomization": {
+    "seed": 20261109,
+    "pairs": 12,
+    "B_first": 6,
+    "C_first": 6
+  },
+  "primary_endpoint": "Fraction of frozen sessions producing a complete correct source-linked deliverable within the resource budget",
+  "secondary_endpoints": [
+    "time to first correct deliverable if timestamped snapshots are available, otherwise time to final verified deliverable",
+    "total SDK cost / successful deliverables (all failures retained)",
+    "scientific forwards, failed/repeated calls, generated code and provenance completeness"
+  ],
+  "analysis_limits": [
+    "Six selected tasks and two repetitions per arm; descriptive paired results, not population-level reliability.",
+    "No new human labor/time measurement; code/cost are computational effort measures.",
+    "One-round supplied-start workflows are bounded computation, not unrestricted enhancer design.",
+    "Historical vectors select task difficulty; live native/MCP parity defines new reference results."
+  ],
+  "gates": [
+    "GPU reference parity passed",
+    "OS isolation on allocated node passed",
+    "offline paired runner smoke passed",
+    "Separate long-duration API smoke completed beyond 65 seconds in both arms",
+    "independent reviewer found no launch blocker"
+  ],
+  "launch_authorized": false,
+  "operational_revision": "Keep SDK tool-control input alive until terminal result; detect SDK interruption errors and stop infrastructure-contaminated batches. Original prompts, model, science, scorer and task order unchanged.",
+  "frozen_files": {
+    "code/api_smoke.py": "068d4776127f8feebb4ba0202bee277b9fa97b45bc93fc9e7691ceebe266b83b",
+    "code/long_api_smoke.py": "b017809e27c6d7bcdbe1b96802811c437c345463122e7cffdb7df96236c16fc3",
+    "code/prepare_access_study.py": "6bee51a924bfcdec90253fa969a956222ba96a36790bac44250bdec4e1eaab03",
+    "code/reference_preflight.py": "2c1cfc6aec107e615a2a8cdaab7b89e7059163d6849657b08708255e62064b28",
+    "code/run_access_study.py": "8b1bacc9087bdacfa5574361d8a52ac90feb8c6c74785fa20423c4240bba380a",
+    "code/sandbox_exec.py": "c81d6874f0436ae15b5c68b99eb9358d3ff3fb8c720ed23b9dc5df1e0c32b798",
+    "code/scientific_backend.py": "be992f2411b5f9b4c6458cfb3b914d6b5d7c5e815058c167aeaee3b2368fdaf9",
+    "code/submit_access_preflight.slurm": "e8364abc9ff281e0c25d9a3232700c777c09a2bfbff7894903b857f622e45a75",
+    "code/submit_access_study.slurm": "38284325dfda20af37cb24e8a686e68afd3683999472f8e00338fa7cbf3021e8",
+    "code/summarize_access_study.py": "d819ec81641a347a9df46aad774896cf08b09fadf556a14731106455366d3b6a",
+    "code/validate_deliverable.py": "7ce3e3c5d6e960bb4c85eb92aadbfbe9adf16256a9d91fecd34674322162e965",
+    "input_manifest.json": "91c5beab00448f435e0a343db317bb5c6786a53bc2741b5df886c54549de616b"
+  },
+  "external_files": {
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/configs/paths.yaml": "1e63e7ad2559e5c10aa869e6712cf48f8cfcf02336b55f8c62dcad8eb96efd92",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/tools/zebrafish_decima_tools.py": "0fd6cb3fb341236e36b31e7f1169df8b7a5c3cdb9ec47182f275474e80b432c3",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/tools/decima_tools.py": "f2ee10dd4d55f34ce30a45aa2353ba0074bbfa07073669671f15db14b4b15f29",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/__init__.py": "ae6b9890def51a959e1d6920fc158e302e296f54cc56fa9eb6ede8076e5a5c98",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/_retired/__init__.py": "cb33e105479e2cdb46852cef36240422e397f54dda6f7ea2b77250d405569f54",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/_retired/specialists.py": "70bd1d831f4d710e4a996815da6ec3b7c916db0441d0b86cf47a32db8ef1f414",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/agent.py": "d6cc8ce622b52fd8fcef7dd47d66fed3b45219decc350ca3d27c2680c72e61b1",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/agents/__init__.py": "370d446b3377bb9031d459ddb8d49ea5076bd332acac4d151441ddb3ea0fa9f0",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/agents/base_agent.py": "5ee712af1fd1690ea348b3486af28feae8c5da72a0c0eb537a92d8e2e5086d8d",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/agents/coordinator.py": "cdd6871e20501641310ee7ca1917677821264efe4e6c5d6a2bffa0d662ff6021",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/agents/design_agent.py": "be64eaac6dd421a1772495c37ec11430c6b76deb6662b3f856cfb2287513fe9f",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/agents/meta_agent.py": "85deead3ec5ab60608ac4fed82a7a141b7fd2fbd372f703b8c57f83cb0a0c686",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/analysis/gene_similarity_analysis.py": "a932b4b1ddf96e9ce6c92ca79ddd7b7ad210f6459d96644f4b88ebc866468817",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/analysis/genome_wide_predictor.py": "7eac49566604efbde8532e5abd7a88dd54db33396837987e530cbdbb907964e2",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/annotations/__init__.py": "94bb7d4cc22aba6a7c7a00b59c3a0f01cd32b160d99b18cbe5787e06050407fa",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/annotations/encode_screen.py": "842fe7893fcdb42681b26f597ea1d95afc6dd06d0e8d91b35075220d52609ca0",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/annotations/gene_coords.py": "be59a682d9989e55345dfd1f087761da12b47c1bb7c778dc2109c0f72673e471",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/annotations/ncbi_rfe.py": "b28a74d5fd83e1816119eb1d8970ef86065a7246e57054daba33bbf7e9533553",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/cli/__init__.py": "cff3b00e093d8e71565e94b2934321d23c7c85997b97892511c95c53f2e12258",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/cli/__main__.py": "902f566147a17dd29124cfd612dae4778a42d82a47fb740fd1e06249b7326acd",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/cli/banner.py": "bf57fe3e9c402c8bbf5ea352ae08ff444676895df7608e4b0a9b9bd3f9550727",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/cli/compute_policy.py": "2087bafeb325fd899a4e48d150ad6e6c0c5b7a7836badfd47ae179945f54bf21",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/cli/dashboard.py": "e1078b715b5633e8b57a065b31c463c3616747da0651f1b16e4b68c65d4ecc88",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/cli/demo_data.py": "6a83cbd6c758467af1a9624fdb4424f17e5204593c40ad17a05adfde6ea87267",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/cli/demo_mode.py": "9ef3b915acef0e9d2c8cf0122f90c8bc99b340f8b85804ccea092032938ed042",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/cli/demo_visualization.py": "20416ece7f3ca638f72460f3040907e26468c341371d310a165372b721b8f1b1",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/cli/display.py": "f38bf11a5e944c681d79f1bab49d0725d4e2974d36edfd542a6d2bb218c5aab4",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/cli/entry.py": "d6068ec6e2b5396e99dec326a4590b50a6f352b03ca0b16a23647058e516d86f",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/cli/fetch_data.py": "6076c705dc27c64f38e1c104dcb1cb1a54ac51988db97ab09d3e6296d4d88cef",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/cli/ism_viewer.py": "41cf225e0d03454f32adccaa06a27c8d1e159651a39ab7316f8da33f88b59fbe",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/cli/main.py": "d2eca2f4778eb4f3c493f19ef49a2a98c090cc4e13c696324eb9729149e29128",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/cli/mock_tools.py": "a486d9706947c8da562e956bef7a07acd0f2c6d5d6890479595dd4e2ac744120",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/cli/orchestrator.py": "620b43fd6aaec193621fb874876f74425a1119e82fc58545c69ddf45eb0851e7",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/cli/replay.py": "ec4a86b1a58d0debf57c65cf344393cc16b18564d1adc8d1fa90ddad2651328d",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/cli/review.py": "130a59630f405b94798f0a8dc11b720e829fdf08878b628bb96fdc0e548f218f",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/cli/stream.py": "0692eb853c70fa0c32c09a338e98d4b66e0c4a7ff67d0ab890166d82f2e42595",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/cli/theme.py": "058196eaeca3a4050cd017d08ab2c1380c6b63589f7ef8b788edc57bd84cad96",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/conftest.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/construct/__init__.py": "b06aeaddd4d5178efc6d248163338534fc2ece21ddc41ee5244b02fe54e0fd8b",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/construct/borzoi_context.py": "b4f491f8f0b2d34477c8901cddfe6b61640937e47d4543f2e039abeeaa37c3bd",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/construct/registry.py": "9c19920fa92c5a2c14828c3ce65c3679bb2abe218603661c1b3b62d4c82c21e7",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/data/__init__.py": "48b6a9c7dc72fbbef31258d0790d25fe7d574f62445d9806ee336db2f8b63748",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/data/atlas_loader.py": "de552dfc93cf8e4f19c13918201bd556ae3bda19c5ae89cfdf135dea960a6fba",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/data/mammalian_atlases.py": "842ec26afa8c03973e5b580e1d3180a047f8ff418b3de3a95e2121dc1b2b34cd",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/data/paths.py": "80e2d2ab7f2933e27cdcdc9bff7ab92761de0b7d0ff13c6a0114df7fb35ebaa0",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/data/profile_computer.py": "6349054b37af2d6c6262378d41db1446314a8df89dd6a36f1e018de09808472c",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/data/stage_vocabularies.py": "bb9d88bdaaf81eca90f8b3d82202e040e3eb34389d23372d8b4e138488fef2c2",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/data_capabilities.py": "1960d893627de5398923b4e7e474614cb8deaa58f529b0d7ae158b1aaf2f7065",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/design/__init__.py": "cdb07ab9ce76adc71f94ea3f053ca8c552002528968227a3ae845f87c0b672b6",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/design/multi_tissue_loss.py": "922a567998d21a12e81f56008e58b40343d0758cbb3e8db63a96c65ce0804c85",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/design/similarity_weighted_loss.py": "dad5be684e1c489ba020763677f59a764c982b32d652aa84014cc960139ae5cb",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/design/simple_loss.py": "293b24957301df318a60c2a697e2f9abb18119935aebba4ced3d1ea34502ce17",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/design/temporal_objective.py": "9d024f6ba55c760ebaccffd89fbee237d9641e47d41ccee291f5c966527bd7f2",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/design/zebrafish_loss.py": "68130cc75f966f7aa8dd1f69b7f019177881e34afc5cf8e0337c722b14e832eb",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/hooks.py": "01163cf1817d23395a6b8420f0b944815258b4852b8e1530bdf8e39ca1883d77",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/ism_guard.py": "cb9f31ef2a507e9888adcacc1d81798d21821cb8d7784fa88815d5c4ed56cb76",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/llm/__init__.py": "d5e2693d253a1c930796b1b4bfcd667c80b1158db5fad0958e6b09063b69c648",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/llm/backend.py": "b1342b9de12ba95583ebdc2f26b2caaa197a43244c954a64dd3879bca4e59b59",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/llm/backends/__init__.py": "e1f37d83227ef215b15815d9636d24c1860dfbfb450ee532e74118c7922e5088",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/llm/backends/claude.py": "43639fa7f63a8f41a524af7e4998ece2e443c4e0a034ea61721e278bc20678e8",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/llm/backends/ollama.py": "c0ef9f9051d07191ad43ec8aaf8b40daafa60bfa5e01aee51adbcaad126ddff6",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/llm/backends/openai.py": "472d23b5da60bef138231f329d0977e3b704f64eb7f854499feac4f987797464",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/llm/config.py": "baadce657d6a1a1fbd984a326d1d2da2e13a057d70d822106d0b277ca9c3729f",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/llm/factory.py": "63bbb359e00d0445f0748e2099ba0b7b303a7f1557ecc1d65d417e1e90d97cea",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/llm/types.py": "4a797985a54f7afceac31ebe89996ac95e0b3d95e62cfc392d59f97f2e3bc194",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/mcp/__init__.py": "7185f4a543f935313db04e86fab4c513c3141cc003389cfe54c4f68173940ba9",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/mcp/analysis_server.py": "c627ba7dd5d6ec628e26a0fe66e97fb3aeaeb417a51be84839e3fa3e02c1daca",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/mcp/discovery_server.py": "bf1de581ebcdb36062db1be7a8082c1671965b08c5e01668e191c180f38d0095",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/mcp/mammalian_server.py": "d9819c5da680518dd757bd974986ffe3a6bf154c99393263ceb5768cb3c5b4e6",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/mcp/optimization_server.py": "98b35c968f8062a9de3dc1b261b9e9d137a9ad5472e965dfadedca718eb37483",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/mcp/prediction_server.py": "4007213f7c73e9151bf3facef43906cf17061d2e7e725bb16fb74c6496094a4b",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/mcp/schema_utils.py": "41d3d27527319f4df8cd5c92335bc69635b1fb158728a9fd15794cdab557b683",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/mcp/server_factory.py": "36ffdbe2bd2024f76c35bdbcb7c01f69cefea3d8c5dbb98a1c89da2943ae7ef6",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/mcp/server_runner.py": "c65b12fdb278cc56ea8b963438df31df2d34ceba42e3e0b9773ecd2f7ba322f1",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/mcp/session_reports.py": "87ca94cd35520454f4442cda69408c9160a248047e1e092290cfbaf3d8117fe5",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/mcp/slurm_wrapper.py": "113493b06202e49fa90de5621679fa2489016eb3ffcf89210ea414330a1ece2c",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/mcp/synthesis_server.py": "5faeadb8f0d47d4343ea59a75d0e616a363f88e1a855b47063de8e017ee55f57",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/model_runtime.py": "7561c3b1e059bd32a0f907f43e02b422b5f17ea78b9d8c09ea1c51de737d97ea",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/oracles/__init__.py": "a94161f03cfb92594898e63c9c461bd78831aee31550859d99bd14cd1db51f50",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/oracles/_decima_worker.py": "42de2c4e1be2010ef321920d50dd12309e363395355c7b2308603b94e4b4edfa",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/oracles/mammalian_decima.py": "dc04507d49574f106099394a5abed4da762ff3e472f213037df9d73c47ea3a6c",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/paths.py": "c1ce03d0f1f552281a8b187fb9794c18961fa02f1af0402399e62b83031c52ca",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/planning/__init__.py": "40fb4510fde8653d41d9b4a6ae7f8c1325e301a74fca5acc6c39277e957ae42c",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/planning/task_planner.py": "4dab89cb3cf43ff9eedd5a51b0d94ecad9deaba555b149a4747291eb0c7f1dc6",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/polygraph/__init__.py": "2bc74cb6bf200078f04a0782afe52cfb70fa63af98f74df5634249bb833a8d7b",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/polygraph/analysis.py": "8f38d9b3355b3b5b2664fbe8d7015552859ae98f050ad8c1fde1701102ed5116",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/polygraph/reference.py": "04443a80c7507121117d3ad75ff99fdbd6636925ccc789ec74577c55183b38d9",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/polygraph/scoring.py": "2a4a79afe3498c296529f23d1465e36cb52d469c10cffb6bf92f67e378bdf0b6",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/report_integrity.py": "27e67187fb04d3c81601700a1aff10733ad9e35a3e5ac0a1691fc75ff86b3dac",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/__init__.py": "1ed66f469e32b1b1b634893b974113169ff624f4785d6fa5b6f9cfe0a8e21cc4",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/agent_definitions.py": "f61e158354f02fb3d35fbfc698efbb555551953cf6fc25c08123d5a0aa6ef483",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/client.py": "b6ba56d7f71116988e72358cd6d02c953b2cee797208d1d13d1d8967a309786a",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/compat.py": "7848af5d92fb676258696d065c90da9ebbfbcd5ba0a0931c94114b704f992a7c",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/compute.py": "d9cfa6d8f84b68a74a4dd369c111843074a9c208ee04d532a7e289e0371099f9",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/environment.py": "a2ab6705ff82d02850280f476d8e16df45a31b2213fee798d2a027bb9d0643ea",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/execution.py": "a23d551f29da54975ea296a5248acd0490c0c35111dac1ab5d0895231b1c1544",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/execution_profile.py": "b5be653e55624657b307832ded4b91a795f63a1367febcef5da08cf55064febf",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/headless_guard.py": "e56dd0b7c4a1ac90c3f47598334ab155c6763389d4f6dda77008e8716898e0b7",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/prompts.py": "da893f716d01bc38bd01a0b42a74b0367e1250ac8ba9b56824108198e565d55c",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/qc.py": "84c9e9c4a4edb03136c7ebf631b77cdcf357a69c41df86898e44c0a410b8b872",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/result.py": "c47d99a63af5dfa624b9f03f44eb08af4c1ef5fb3f89a2ae8ad5dec10e4cde18",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/slurm_executor.py": "1002550e48d0b50b073e38a2e1c5ffc1b3d8005044156993ce6b8cb223b90881",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/subagent_transcript.py": "cc4927cef282f90c3072845f92d18e0014600cead3b68e5e185ea0f67298e71c",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/tools/__init__.py": "e2b3bd208c3c7812346356f16b1901e6bb81b2ce5ccdc897f5af6781fb87a2f3",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/tools/_opt_cap.py": "57194b4a19963b40cb0e0680591b03cc1d55cecc8c09658bd4a289d58f0b98da",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/tools/_ranking_validation.py": "9f8c0fab43e6d8a441d172419d2417425bed5505d296f1b7de53f76f4cba0b63",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/tools/atac_tools.py": "6951d2fc63c9142d94bc096c4753fa47b4cf81b8652e91dc47108cfe386aa2d9",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/tools/atlas_tools.py": "824abc244488dfe3e95bcb8ac8ef5afc54d40e38588ccb15566e66ac80428f97",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/tools/census_tools.py": "77260626e8cfdd2cb39b60590267847a551aeeba8208a486d8165bc64e7289ff",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/tools/comp_bio_tools.py": "82221a975eafbca1a2be3b4c817fb3ab4c0c0313bbae616d517ab3dfc5d3c9a6",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/tools/de_tools.py": "b42132835950816e018a248694594a332e05d62355c2e8d8e639c5e409bb3087",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/tools/grelu_tools.py": "548eea4c0228d8a8e7eafa6c52000c94b18d9e19faeb05cc9d89c59047801cf2",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/tools/jaspar_tools.py": "faf31d59248f73f932ace958ce8acadf0b5f255190f89b694e540e3a12d229ea",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/tools/ledidi_tools.py": "4f4c26b59abad9d71b2dcff859d05af9577a56c268e1d94fd8a2787a4cd32781",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/tools/mammalian_tools.py": "070d42082a75b94ec3be5f5bec758cf33d2b63be403a0680229355c16ee593a6",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/tools/motif_tools.py": "b5cde219435cef3783fda45d3266828029439871008cade03e3ac433a7cb8866",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/tools/motif_validate_tools.py": "eaacbe91eefd385e2612f0682c48f390aba3ab5b2019742e5d3e343ccda63505",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/tools/motif_window_tools.py": "ec9dfedaef51c8a15d4774b350ee8515176f1195fe1fd9082cc914daee5fe80b",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/tools/multi_init_tools.py": "50d10e1f0dfd4a5b67ecaa81ce297d290637170da660796cfd1f0e30e9e0ea60",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/tools/pareto_tools.py": "1251d669221c9f8848444b1639dd5b39e1242930b26a711e093e93bbd0196c47",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/tools/peaks_parts_list_tools.py": "3ac075c84dda019f1b3ae94e7eb282ad408fbf2128861a28850f3e133a23a366",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/tools/polygraph_tools.py": "f20e3d6a0d7515eaae8ef6b7027ebd5639aca55eef179ecaf4ac84a45f1aac71",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/tools/promoter_tools.py": "b0067dffe9ce742e0dbceac9f785d7c54362b172950f2b24ac981a389cd974a7",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/tools/registry.py": "007d6d1185a5073085da59089f411ebed03c021ee72db800acb3d2366ff56006",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/tools/similarity_optimize_tools.py": "587c9763ec3d563d58768d446754b5af4f36d5f3f8a9edd49d7b93b1194ee78c",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/tools/tfmodisco_tools.py": "50e59b738a38e5a9593c712035afb9211a45c9b9aefb3699e3c7eda5e4850be4",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk_agents.py": "69f48db9d2cb1a50523ed5b9d0aee1e788ad1fb50db4a0c1901b8a31d7484b50",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/similarity/__init__.py": "484120c64e84b0eb3f35a12fd1604e2bf262d4c4577afe480671b103521698b1",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/similarity/similarity_computer.py": "cea0299e14d729af18d0eff0278b9559ff4452b5d913b7fdaa5557c02a619c36",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/skills/__init__.py": "1dbe30d50d5bc48a139fbcca42964bbd3a3d31a381e9b0b2d2a8b245e70b125a",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/skills/mammalian/__init__.py": "78a207d8ba726af202ece22ab308f47e29ba555a3cc36c2c4813bc526fc80141",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/tool_results.py": "36e6609df4f2c8307d6a2c2fe796d92931b8a3a65546af493f919f9c4b5080cc",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/tools/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/tools/census_seeds.py": "e3b7bbebf7c663f79e798d67deea10cd6acd9d444588626926c7a175f180e52f",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/tools/census_tools.py": "9615624721d6e879689d72d91d0587f678c1928d871fd0569b4f20c0d1fe54b5",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/tools/grelu_tools.py": "7bd7c9b2ebaeff5c56f7ef54e8e5bb68b9fb005b143eac828303ada71ea8cee0",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/tools/tool_discovery.py": "f578c5d923ee363166ff5d4042f40b2edb01607e54b5cc5cd3ad42ac64e761a4",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/utils/__init__.py": "63f9cc9694211c0ab66f589c7b716538245e4a30dc502dde38d10280e30655af",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/utils/explore.py": "6cb76f58300b6a3cfdac4d22ea5e9b37d9d2dcc3e855ffe092750d08437170ef",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/utils/gene_lookup.py": "a935199485463832d90a5b409e5b97c329df90c6e7bd832591df6e8c53684913",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/utils/plotting.py": "97c186eb81e69aa1a21096a5a41adc86be5fbba0fe0789e43cab1b67efff8704",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/virtual_lab/__init__.py": "a51f53df05fb1a0c778ef71b43c626fee5bc1f215c99bd497b43d33e6a5aa504",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/virtual_lab/agent.py": "757eb910c3e5e49f3c0ee3245dd308181ccbd810cfd42b6dda9616b858badc8b",
+    "/hpc/mydata/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/claude_agent_sdk/__init__.py": "84a825fccd656800bb35f620b67e8cda6cf2c00d23adbae5f6b9cc33610728fe",
+    "/hpc/mydata/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/claude_agent_sdk/_cli_version.py": "fb65610c9f084fe5b0a98e191e98232efc39e75b849dd7eeebe89f58a11c82bb",
+    "/hpc/mydata/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/claude_agent_sdk/_errors.py": "9d274934d7accef5c6d4f7e75dddac42954d391a8c72df8c7cf6a23375de24be",
+    "/hpc/mydata/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/claude_agent_sdk/_internal/__init__.py": "cc37608eaa7c488f664e7c196cfd817bec382d696fe1ade403e4d2da2ef98ec3",
+    "/hpc/mydata/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/claude_agent_sdk/_internal/client.py": "1510c562e961afa8f40f03b9f35d7baee3d21b536990b3d154526901e0824049",
+    "/hpc/mydata/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/claude_agent_sdk/_internal/message_parser.py": "3928ec2098c22f06c2a8153be394d6f8bce343cc1450580c20daf27f89e2ef29",
+    "/hpc/mydata/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/claude_agent_sdk/_internal/query.py": "6fd631ad698a7bf4372b357c8514c6c0c31f5d5f73688f5d8ea77d9b84b9743d",
+    "/hpc/mydata/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/claude_agent_sdk/_internal/transport/__init__.py": "b2ff08cb56fd6263e55eee17b1d37df20248972acbb70abc3ca432178aa740b9",
+    "/hpc/mydata/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/claude_agent_sdk/_internal/transport/subprocess_cli.py": "86154087abaec6a47b3f1376fa3a20d720068aa2f1dff355564ba4c151ebacf7",
+    "/hpc/mydata/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/claude_agent_sdk/_version.py": "b8fbb18fad082da56fb617fb064a163c814645a5fcbd49cfee05a49eec7ec4c7",
+    "/hpc/mydata/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/claude_agent_sdk/client.py": "49befabe3d677b2a7db252ef4055762c8d685c7bce7b6513ae1b5b0ec03b8904",
+    "/hpc/mydata/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/claude_agent_sdk/query.py": "59e6e1cedb0c64f75ac72cb52c1119bf8fe3db7be3a7f71e5fd0edac1b19a820",
+    "/hpc/mydata/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/claude_agent_sdk/types.py": "707bf303d59abb20030797f74c67324de8dd993453fb857552ca52529767f393",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/configs/constructs.yaml": "7398da7654a6e982357013ca4a27b9c4b0004bbbfb523fb2c946ccc57f1838bc",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/data/minimal_promoters.fa": "63f321d09aca12c97fa2c1e4868d4bb9a4f22b1748ccebbe7309fba2828e6cd0",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/data/fluorescent_proteins.fa": "1dd5ac39cdef9709009e739496a49b6b7054ac39d2f25a4f630260cde856e937",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/data/utr_sequences.fa": "b7d555c105bb8527d10ed0c53c3f648dbf88941a98920ce26244dd3816f25257"
+  }
+}

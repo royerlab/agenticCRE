@@ -1,14 +1,14 @@
 {
-  "status": "Continuation submitted: remaining 22 cells under unchanged frozen protocol",
+  "status": "V1 stopped after SDK tool-control stream failure; separate corrected v2 in preparation",
   "job_id": "37993080",
   "study_root": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T201634Z-matched-study-v1",
   "manifest_sha256": "01c508af2fdd4ee7a3f3c725ccf4c28e09a72674abcc59d5a323804e71576c39",
   "scientific_parity": "6/6 passed",
   "software_validation": "74 passed",
   "api_smoke": "both arms passed; SDK cost $0.03319935",
-  "observed_completed_sessions": 1,
-  "observed_started_sessions": 2,
-  "observed_known_study_sdk_cost_usd": 1.1260355,
+  "observed_completed_sessions": 2,
+  "observed_started_sessions": 5,
+  "observed_known_study_sdk_cost_usd": 2.253822,
   "cost_final": false,
   "planned_sessions": 24,
   "total_api_ceiling_usd": 200,
@@ -19,9 +19,14 @@
     "decision_agreement": "not estimable under preregistered strict parser; retained as feasibility/coverage pilot",
     "v2": "separate corrected protocol under preparation; no paid launch authorized yet"
   },
-  "observed_terminal_sessions": 2,
+  "observed_terminal_sessions": 4,
   "preservation": "C1_B_rep1 pass and C1_C_rep1 error_max_turns are retained without retry; frozen runtime/scoring/limits unchanged",
   "resume_job_id": "37993163",
   "pull_request": "https://github.com/royerlab/agenticCRE/pull/496",
-  "resume_review": "resume_review.json"
+  "resume_review": "resume_review.json",
+  "unknown_cost_run_ids": [
+    "W1_C_rep0"
+  ],
+  "infrastructure_comparison_valid": false,
+  "diagnosis": "interrupted_v1/interruption_diagnosis.json"
 }
