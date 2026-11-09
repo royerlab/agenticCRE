@@ -268,6 +268,97 @@ def simulated_items():
     return out
 
 
+def _marks_by_cell(path, skip_contaminated=False):
+    """{(run, item): Counter of mark values} from one marks_long.csv."""
+    cells = collections.defaultdict(collections.Counter)
+    with open(path, newline="") as fh:
+        for m in csv.DictReader(fh):
+            if skip_contaminated and str(m.get("contaminated", "")) in ("1", "true", "True"):
+                continue
+            cells[(m["run"], m["item"])][m["value"]] += 1
+    return cells
+
+
+def _rate(cells, runs, codes, rule="judged"):
+    """(rate, denominator) over `runs` x `codes`. judged: Y / (Y + N); brief: na_agent is N."""
+    y = n = 0
+    for r in runs:
+        for c in codes:
+            k = cells[(r, c)]
+            y += k["Y"]
+            n += k["Y"] + k["N"] + (k["na_agent"] if rule == "brief" else 0)
+    return (y / n if n else None), n
+
+
+def panel_comparison(reps=4000, seed=20261005):
+    """The simulated panel against the human panel, per item, per family and overall.
+
+    For each group (``"all"``, each family, each item): the two panels' judged pass rates
+    and denominators, the simulated rate's 95% interval, and the simulated-minus-human
+    difference with its 95% interval. One cluster bootstrap resamples the 34 runs with
+    replacement and applies the same resample to both panels, so each difference is paired
+    by run; reviewers and personas stay fixed. This is stats.py's method (judged rule,
+    percentile indexing, seed 20261005); stats.json stores no interval for the simulated
+    panel or for a difference, so a figure that draws one computes it here.
+
+    Contaminated marks (12 run-item pairs whose rubric hint names the run, 120 marks) are
+    INCLUDED, as in stats.json's per-item simulated rates; the function asserts that
+    excluding them moves the overall simulated rate by less than 0.002.
+    """
+    import random
+    H, S = _marks_by_cell(HUM_MARKS), _marks_by_cell(SIM_MARKS)
+    runs = sorted({t["id"] for t in load_runs()})
+    fams = {f: [c for c in ITEMS if c.startswith(f + "-")] for f in ("BIO", "DEC", "VER")}
+    groups = {"all": ITEMS, **fams, **{c: [c] for c in ITEMS}}
+
+    out = {}
+    for g, codes in groups.items():
+        h, nh = _rate(H, runs, codes)
+        s, ns = _rate(S, runs, codes)
+        hb, _ = _rate(H, runs, codes, "brief")
+        sb, _ = _rate(S, runs, codes, "brief")
+        out[g] = dict(hum=h, hum_n=nh, sim=s, sim_n=ns, diff=s - h, brief_diff=sb - hb)
+
+    rng = random.Random(seed)
+    boots = collections.defaultdict(lambda: ([], []))
+    for _ in range(reps):
+        rs = [rng.choice(runs) for _ in runs]
+        for g, codes in groups.items():
+            h, _ = _rate(H, rs, codes)
+            s, _ = _rate(S, rs, codes)
+            if s is not None:
+                boots[g][0].append(s)
+                if h is not None:
+                    boots[g][1].append(s - h)
+
+    def pct(v):
+        v = sorted(v)
+        return v[int(0.025 * (len(v) - 1))], v[int(0.975 * (len(v) - 1))]
+
+    for g in groups:
+        out[g]["sim_ci"], out[g]["diff_ci"] = pct(boots[g][0]), pct(boots[g][1])
+
+    # Each figure below is stated in methods.tex l.96 and l.98 at bf4f163, or in stats.json.
+    st = load_stats()["vs_simulated"]
+    assert out["all"]["sim_n"] == 3814 and abs(out["all"]["sim"] - 0.935) < 5e-4, out["all"]
+    assert out["all"]["hum_n"] == 1988 and abs(out["all"]["hum"] - 0.854) < 5e-4, out["all"]
+    for c in ITEMS:
+        assert abs(out[c]["sim"] - st["per_item_pass_sim"][c]) < 1e-9, c
+        assert abs(out[c]["diff"] - st["gap_sim_minus_human"][c]) < 1e-9, c
+    lenient = [c for c in ITEMS if out[c]["diff"] > 0]
+    assert len(lenient) == 11 == st["n_items_sim_more_lenient"], lenient
+    assert abs(sum(out[c]["diff"] for c in ITEMS) / 15 - 0.094) < 5e-4
+    top3 = sorted(ITEMS, key=lambda c: -out[c]["diff"])[:3]
+    assert set(top3) == {"BIO-5", "BIO-6", "DEC-1"} == set(st["largest_gap_items"]), top3
+    assert all(0.335 <= out[c]["diff"] <= 0.375 for c in top3), "methods: 34 to 37 points"
+    # methods.tex l.98: "Under the brief rule the same three gaps fall to 9, 27 and 18 points".
+    assert [round(100 * out[c]["brief_diff"]) for c in ("BIO-5", "BIO-6", "DEC-1")] == [9, 27, 18]
+    clean, _ = _rate(_marks_by_cell(SIM_MARKS, skip_contaminated=True), runs, ITEMS)
+    assert abs(clean - out["all"]["sim"]) < 0.002, clean
+    out["_clean_sim_overall"] = clean
+    return out
+
+
 def families():
     """(code, family) for each item, in rubric order."""
     return [(c, c.split("-")[0]) for c in ITEMS]
