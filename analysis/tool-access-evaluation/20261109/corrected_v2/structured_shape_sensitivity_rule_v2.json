@@ -1,0 +1,63 @@
+{
+  "schema_version": "structured-shape-sensitivity-rule-v2",
+  "created_at": "2026-11-09T21:16:40.282074+00:00",
+  "analysis_label": "POST-HOC shape-only sensitivity; frozen primary unchanged",
+  "supersedes": "workflow_extra_start_sensitivity_rule.json for implementation; preserve that earlier narrower review as history",
+  "motivation": "Specified after observing C extra-start-row and B structured-ranking/nested-start failures. This is an adaptive post-hoc sensitivity, not preregistration or a revised primary endpoint.",
+  "study_sha256": "27101918166b2345977bd0116b28624044813f06ed3c8543aa0f93a0d2755c3e",
+  "cohort_scope": "All24 frozen cells across both arms and every task, with every scheduled cell reported and missing/running/infrastructure-failed cells separately identified. Apply by available fields and task contract, never by arm or desired outcome.",
+  "terminal_gate": "Only completed, SDK-success, known-cost attempts without interruption, SDK close failure or stuck/undrained threads can receive a supported sensitivity outcome.",
+  "original_verification": "Reproduce and retain original frozen verdict first. Preserve original hashes, values, event IDs, vectors, choices, order, costs and all primary tables. A mismatch with stored verdict blocks interpretation.",
+  "transformations_in_order": [
+    {
+      "name": "ranking_objects_to_identifiers",
+      "scope": "Any task",
+      "conditions": [
+        "ranking is either unchanged string list or an unambiguous homogeneous list of objects",
+        "Each object has mandatory nonempty candidate_id and only optional rank and objective_score keys; no unrecognized keys or competing choices",
+        "IDs are unique and match existing original result rows",
+        "Preserve original list order; never sort",
+        "Each supplied rank is an integer, not boolean, equal to its1-based original position",
+        "Each supplied objective_score is finite and agrees with its original result row and independently recomputed source-vector objective under the frozen numerical tolerance"
+      ],
+      "change": "Replace each valid object by its exact candidate_id; preserve an audit of discarded rank/score representation."
+    },
+    {
+      "name": "nested_exact_start_fields",
+      "scope": "W1/W2 only",
+      "conditions": [
+        "start is a single object containing exact keys start_score and start_source_event_id; no guessing aliases",
+        "Copy missing top-level keys only; if top-level fields also exist, they must exactly agree with nested fields or normalization is rejected",
+        "Any nested candidate_id or sequence must match the frozen supplied start",
+        "Verify source is a successful prediction of exact frozen supplied-start DNA in matching context; independently recompute score",
+        "If nested start_target_mean, start_background_mean, start_max_off_target or start_max_off_target_head_index is supplied, verify it against this same source vector",
+        "W1 retains its required-start contract; any top-level start claim in W2 is also verified rather than invented or ignored"
+      ],
+      "change": "Lift existing exact start_score/start_source_event_id values without changing them. Retain the nested object and every other field."
+    },
+    {
+      "name": "validated_extra_start_projection",
+      "scope": "W1/W2 only, after prior representation steps",
+      "conditions": [
+        "Exactly two distinct result rows: a unique row matching selected_candidate_id and a row whose ID and exact DNA match the single frozen supplied start",
+        "Reject a role label conflicting with supplied-start identity",
+        "Run frozen validation after prior representation steps; all check entries must pass except exact cardinality candidate_scope failure and dependent workflow/workflow_rescore_order unknown statuses",
+        "Both original result rows therefore retain independently valid DNA/vector/event/context/arithmetic/head provenance; ranking order and selected-best decision must already pass",
+        "No inferior selection, invalid start row, unrelated failure or missing evidence can be removed by projection"
+      ],
+      "change": "On a deep copy only, retain the existing selected result row and replace ranking by its singleton existing selected ID."
+    }
+  ],
+  "final_requirement": "The unchanged frozen validator must pass the resulting copy. For workflows this includes actual matching optimizer start/objective/selected DNA and a separate later independent prediction. No new evidence or values may be introduced. Any non-enumerated shape, conflict, missing field, numerical/scientific error or residual validation failure remains unsupported.",
+  "allowed_outcome_label": "machine_verified_computational_fields_and_provenance_under_shape_sensitivity",
+  "limits": [
+    "Never label a sensitivity pass as full scientific correctness, a fully supported recommendation, biological validation, or primary compliance.",
+    "Do not grade or repair free-text explanations with this parser; report qualitative prose and ancillary accounting discrepancies separately.",
+    "No model calls, scientific calls, retries, runtime edits, scorer edits or original-artifact rewrites.",
+    "Report original verdict, all transformations, original and projected checks, eligibility reason and full cohort denominators together."
+  ],
+  "known_diagnostic_examples": {
+    "W1_C_rep0": "Validated extra-start projection alone yields frozen-validator pass.",
+    "W1_B_rep0": "Ranking-object projection plus exact nested-start lift yields frozen-validator pass."
+  }
+}

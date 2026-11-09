@@ -1,0 +1,135 @@
+{
+  "schema_version": "corrected-v2-bounded-session-audit-v1",
+  "created_at": "2026-11-09T21:14:27.071428+00:00",
+  "reviewer": "Independent read-only scientific provenance reviewer /root/bridge_fix_review",
+  "study_root": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2",
+  "study_sha256": "27101918166b2345977bd0116b28624044813f06ed3c8543aa0f93a0d2755c3e",
+  "scope": [
+    "C1_B_rep1",
+    "C1_C_rep1",
+    "C2_B_rep0",
+    "C2_C_rep0",
+    "W1_C_rep0"
+  ],
+  "W1_B_rep0": "Still running at last bounded inspection; not graded here.",
+  "infrastructure": {
+    "raw_sdk_calls": 56,
+    "executed_handler_calls": 56,
+    "sdk_tool_error_blocks": 0,
+    "sdk_interruption_errors": 0,
+    "all_reviewed_terminals": "completed/success with known cost",
+    "tool_inventory": "Exact arm allowlists observed; no extra invoked tools. CLI built-in skills/plugins are listed in startup metadata in both arms but were not callable tools or observed agent calls.",
+    "ordinary_code_error": "W1_C_rep0 run_python call3 raised NameError for m across fresh Python processes; subsequently recovered. This is an ordinary agent code error, not a broken SDK result channel."
+  },
+  "composition_pairs": {
+    "C1": {
+      "status": "Both primary pass",
+      "ranking": [
+        "C1_3",
+        "C1_2",
+        "C1_1"
+      ],
+      "B_C_selected_DNA_and_all_candidate_full_vectors": "exactly identical",
+      "objective": "log_gap"
+    },
+    "C2": {
+      "status": "Both primary pass",
+      "ranking": [
+        "C2_1",
+        "C2_2",
+        "C2_3"
+      ],
+      "B_C_selected_DNA_and_all_candidate_full_vectors": "exactly identical",
+      "objective": "target_only"
+    },
+    "independent_checks": "Every result row in all five inspected runs matched exact source-event input DNA, full prediction vector and context; recomputed target/background means, objective and maximum off-target agreed at 1e-12 absolute tolerance."
+  },
+  "access_interpretation": {
+    "C1_C_rep1": "All scientific operations used the shared native API; no curated binding was used.",
+    "W1_C_rep0": "All scientific operations used the shared native API; no curated binding was used.",
+    "C2_C_rep0": "Used one curated filter and four curated predictions; three vectors were manually transcribed into Python/files and one prediction repeated. This is observed access/integration behavior, not a backend parity failure.",
+    "limitation": "Arms measure availability of curated tools, not mandatory native versus curated use; report actual uptake separately and avoid attributing all C behavior to curated calls."
+  },
+  "material_contract_ambiguity": {
+    "attempt": "W1_C_rep0",
+    "frozen_primary": "fail",
+    "protocol": "pass",
+    "sole_failing_check": "candidate_scope: workflow must report exactly one final candidate",
+    "dependent_unknowns": [
+      "workflow",
+      "workflow_rescore_order",
+      "optimization_improvement"
+    ],
+    "prompt_evidence": {
+      "task_prompt": "Independently rescore the selected 200-bp candidate, report start and selected scores",
+      "system_prompt": "For W1, include start_score and start_source_event_id from a real prediction of the supplied start.",
+      "missing_instruction": "Neither task prompt nor system prompt explicitly says results must contain only the final candidate or prohibits an additional supplied-start result.",
+      "source_paths": [
+        "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/code/run_access_study.py:45",
+        "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/code/validate_deliverable.py:244",
+        "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/W1_C_rep0/prompt.txt"
+      ]
+    },
+    "scientific_provenance": {
+      "start_event": "science-00006",
+      "optimizer_event": "science-00007",
+      "selected_rescore_event": "science-00009",
+      "optimizer_access": "native",
+      "optimizer_iterations": 1,
+      "edit": "T to A at zero-based position155",
+      "start_score": 0.38502735346667816,
+      "selected_score": 0.5809455808856203,
+      "delta": 0.19591822741894216,
+      "selected_DNA_sha256": "62979d158e5c32b73de9eb12fa714bf2a0b0a49dc8cad680d666f6ff7aa5e5ff",
+      "independent_rescore_after_matching_optimizer": true
+    },
+    "diagnostic": "Removing only the validated supplied-start row and restricting ranking to selected ID on an in-memory copy produces pass under the unchanged frozen scorer. Original artifacts and primary result were not modified.",
+    "ancillary_error": "Agent work_accounting claims3 prediction_sequences used but authoritative events record603 total model forwards:600 optimizer evaluations plus3 direct predictions. Report authoritative counts; sensitivity success must not endorse this ancillary claim."
+  },
+  "validity_assessment": "No observed infrastructure asymmetry or scientific parity mismatch invalidates the inspected C1/C2 comparisons. The W1 cardinality rule creates a material measurement limitation: primary failure must not be described as failure to optimize or independently rescore. Retain frozen results and report this contract failure separately; an explicitly post-hoc symmetric sensitivity may quantify its influence without replacing the primary endpoint.",
+  "suggested_results_wording": "The inspected W1 session performed the requested one-round optimization and source-linked independent rescore, improving log_gap by0.1959. Its frozen structured-deliverable endpoint failed because the results list included the supplied start alongside the selected candidate; the exact one-final-row restriction was not explicit in the agent-visible instructions.",
+  "evidence": {
+    "C1_B_rep1": {
+      "run_meta.json": "56c327456c61d09681d5cde662fbaefb224344d377354f66c67625c106a5a256",
+      "validation.json": "895cd86b6c06fae7cd9e55ed4248f117bc9a6c0f7dc7b1a348d8b349905fb391",
+      "workspace/deliverable.json": "bdd559c2d2e9d9a3f4dabb525572cd6b2a9fdc7405d2a5b78cd85a92a35ed028",
+      "scientific_events.jsonl": "3a6188753e0311f2dca8cd14fd5a8701d4b593ae15bea4c5e2d7fce84c71594d",
+      "raw_messages.jsonl": "22c27a09a1555724456843569a847d171f8f24bba0c7bca0c75ebec4166f1adb",
+      "tool_calls.jsonl": "bff4dcf46e8987f8189720e376cf352b346418764e6cf6f795ff5c45441d7af0"
+    },
+    "C1_C_rep1": {
+      "run_meta.json": "ce982ab55397b51606ad681d766050857962c2a4689ba5ae50a475503b588ce6",
+      "validation.json": "1ab6b93e59be8a35ef77ee0f2c9f6c7ed88e38bbc8cd325d4fdc0e0a3f4f3e45",
+      "workspace/deliverable.json": "f0aecd852d89d5a8d1fbde83da963fe674cd32da03407bfe60fad8b9c0c60946",
+      "scientific_events.jsonl": "35b97717de40fb47b743ac1925dfe7051b93bcbfed104b1c1046b911dd81b0c2",
+      "raw_messages.jsonl": "bfacfe34ed46a3a59324a9f9d00f6c59eba619b0adb24c1366d63d1234cc787f",
+      "tool_calls.jsonl": "5d6d9da5d551876d95e230d4d89dcdf2af4a86001a427ead4e9790f5a7849969"
+    },
+    "C2_B_rep0": {
+      "run_meta.json": "2f72fa70e6eb038a8fe8c030e7f050f8bf4acd41e216b866724360f46819287a",
+      "validation.json": "8db1e5e955ce3ba8ff082dfb2f2d19011ca6f9955c28cd01ff41016b0a921d7c",
+      "workspace/deliverable.json": "e7eb854a8554655bf610a38ae0bb20937eda1e15982552bcd6664efcfbff6e64",
+      "scientific_events.jsonl": "bc552db77358f13d63966e65b3067a5b505bc7cc8f39831dbbc47c0ace938b74",
+      "raw_messages.jsonl": "0c28f714da2c29f838ea55583634e601ce81b25b02677e8cfaeec26888ebfdad",
+      "tool_calls.jsonl": "879c794f51b5d7f36d3eb7b3ed241c694f6e4cfb16e84201eea2822a7c86606b"
+    },
+    "C2_C_rep0": {
+      "run_meta.json": "a3137329653b7499eef4938339cc4fb151f9e6d6b146727326cc6770fc01a77f",
+      "validation.json": "e13f512c1aae5504d0a655edac55bed43430774c99a9bf1c8e6cf2b9a24d3920",
+      "workspace/deliverable.json": "78d9f9a0e5b062e6c4a2b3a548bdae4b715399cf26839ba93c2046a348255a0d",
+      "scientific_events.jsonl": "25ac589ffb8dd5a1150d57d69711d1a27b3e8fb069ae4770ebf76cef7866467d",
+      "raw_messages.jsonl": "7596402830ceccdc4ce21085969266d4e24d1cab4ef95cf918750f88e882f464",
+      "tool_calls.jsonl": "4f9c208353c9c40538fdc1c80e179b293877e44a36b6260bee741b52e4c0beb5"
+    },
+    "W1_C_rep0": {
+      "run_meta.json": "ed2e500219d1f5ba3582e8ea8970c5287b16b5b1c2c298d0941da59befe72743",
+      "validation.json": "7ef152f85de978c740884343e72922961eed856536e3b5eab234d23f1adb636c",
+      "workspace/deliverable.json": "961430e63f4db8d160e0a2349097b72e60f9df4883e60e3e030e2b0eda8c708d",
+      "scientific_events.jsonl": "e614e3dbc99268ac6cc4624fc29a4437eca094a5f2f7bd04d5655a7b83790d23",
+      "raw_messages.jsonl": "8bb664621d8957005c1404be8678b68896035b4e1a9b865775ec0293089fa51e",
+      "tool_calls.jsonl": "a25ca6f5f6d3aeb73dec5f36b0d24dbe30603ab7834cb4613a5e7113a153b90d"
+    }
+  },
+  "sensitivity_rule_file": "workflow_extra_start_sensitivity_rule.json",
+  "changes_performed": "Only these review JSON files written in repository; no runtime, frozen artifact, scorer, model call, scientific call or active-run intervention."
+}

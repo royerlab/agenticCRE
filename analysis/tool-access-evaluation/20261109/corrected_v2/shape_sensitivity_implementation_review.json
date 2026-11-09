@@ -1,0 +1,37 @@
+{
+  "schema_version": "posthoc-shape-implementation-review-v1",
+  "decision": "APPROVED for separate post-hoc reporting only",
+  "reviewed_at": "2026-11-09T21:21:32.804742+00:00",
+  "reviewer": "Independent reviewer /root/bridge_fix_review",
+  "reporter_sha256": "fc189b29f6a58da531e990a87b0c068a8c58d13d7384935180850a001cf5fd1d",
+  "tests_sha256": "6c878521df376a020761028b7aa5135612481f2d6acbdfd9cd3e3c542d46431c",
+  "written_rule_sha256": "5a5086b9ed53d771ea0188011625686078ca0b369d65d8b3cb3e360f904e1c23",
+  "study_sha256": "27101918166b2345977bd0116b28624044813f06ed3c8543aa0f93a0d2755c3e",
+  "blockers": [],
+  "verification": {
+    "independent_offline_tests": "5 passed; includes adversarial loops for numerical, ordering, source, task, identity, conflict, null-head and terminal failures",
+    "actual_completed_verdicts_reproduced": 7,
+    "scheduled_cells_included": 24,
+    "interim_counts": {
+      "projected_pass": 2,
+      "unchanged_pass": 5,
+      "not_eligible": 0,
+      "unavailable": 17
+    },
+    "original_completed_files_hash_verified_unchanged_before_after": 21,
+    "W1_B_projection": [
+      "ranking objects to IDs",
+      "exact nested start_score/start_source_event_id lifted"
+    ],
+    "W1_C_projection": [
+      "validated supplied-start row removed",
+      "ranking restricted to unchanged selected ID"
+    ],
+    "projected_frozen_checks_per_W1": 17
+  },
+  "scope": "Review certifies compliance with the fixed three-shape post-hoc rule and read-only operation on completed artifacts. It does not replace primary verdicts, certify narrative recommendations, or constitute final-cohort scientific outcome review. Final all-cell report still requires inspection.",
+  "remaining_limitations": [
+    "Rule was developed after both W1 representation failures were observed; post-hoc status must remain explicit.",
+    "W1_B narrative wrongly attributes most gain to background suppression; W1_C ancillary work accounting understates total internal optimizer evaluations. Shape-normalized fields do not certify these claims."
+  ]
+}

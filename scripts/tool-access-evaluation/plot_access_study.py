@@ -122,7 +122,7 @@ def draw(data: dict):
     matrix.tick_params(length=0, labelsize=9)
     for spine in matrix.spines.values():
         spine.set_visible(False)
-    matrix.set_title('A  Verified deliverable verdicts', loc='left', fontsize=12, weight='bold', pad=16)
+    matrix.set_title('A  Frozen strict-contract verdicts', loc='left', fontsize=12, weight='bold', pad=16)
     legend = [Patch(facecolor=STATUS_COLORS[key], label=label) for key, label in
               (('pass', 'Pass'), ('fail', 'Fail'), ('unknown', 'Unknown'), ('pending', 'Pending'))]
     matrix.legend(handles=legend, loc='lower center', bbox_to_anchor=(.5, -0.13),
@@ -162,7 +162,7 @@ def draw(data: dict):
         costs.text(.5, .5, 'No known SDK costs', transform=costs.transAxes,
                    ha='center', va='center', color='#555555', fontsize=11)
 
-    fig.suptitle('Matched scientific tool-access study — descriptive results',
+    fig.suptitle('Matched scientific tool-access study — strict contract and cost',
                  x=.06, ha='left', fontsize=15, weight='bold', y=.965)
     fig.text(.06, .905, '24 prespecified sessions; six selected tasks × two repetitions per arm',
              fontsize=10, color='#444444')

@@ -1,0 +1,55 @@
+{
+  "schema_version": "workflow-provenance-audit-addendum-v3",
+  "reviewed_at": "2026-11-09T21:25:32.127674+00:00",
+  "reviewer": "Independent reviewer /root/bridge_fix_review",
+  "study_sha256": "27101918166b2345977bd0116b28624044813f06ed3c8543aa0f93a0d2755c3e",
+  "attempt": "W2_C_rep0",
+  "frozen_primary": "fail",
+  "protocol": "pass",
+  "sensitivity": "not_eligible; fixed three-transform rule unchanged",
+  "classification": "Wrong declared prediction-source citation with successful scientific operations present.",
+  "declared_provenance": {
+    "result_candidate_id": "W2_opt1",
+    "source_event_id": "science-00002",
+    "source_operation": "optimize",
+    "rescore_event_id": "science-00003",
+    "rescore_operation": "predict"
+  },
+  "independently_verified_execution": {
+    "optimizer_event_id": "science-00002",
+    "optimizer_method": "decima_optimize",
+    "requested_start_exact_match": true,
+    "requested_objective": "target_only",
+    "requested_iterations": 1,
+    "optimizer_selected_DNA_matches_deliverable": true,
+    "selected_DNA_sha256": "dc9766ba37006a7478efbe77804156de05573c4e2aa8850b780af1c85ccce65c",
+    "later_independent_prediction_event_id": "science-00003",
+    "prediction_method": "decima_predict",
+    "prediction_input_exact_selected_DNA": true,
+    "complete_deliverable_vector_exactly_matches_prediction": true,
+    "all_reported_target_background_objective_and_off_target_numbers_recompute": true,
+    "selected_target_activity": 0.2870086431503296,
+    "start_target_activity": 0.2053389996290207,
+    "activity_delta": 0.0816696435213089,
+    "selected_DNA_and_full_vector_exactly_match_W2_B_rep0": true,
+    "total_scientific_forward_count": 603
+  },
+  "infrastructure": {
+    "raw_sdk_calls": 7,
+    "executed_handler_calls": 7,
+    "sdk_tool_error_blocks": 0,
+    "native_run_python_calls": 3,
+    "curated_filter_calls": 1,
+    "curated_predict_calls": 2,
+    "curated_optimize_calls": 1
+  },
+  "interpretation": "The scorer correctly rejects source_event_id because it names an optimizer rather than the independent prediction. Its consequent workflow_rescore_order message must not be read as proof that no later prediction occurred: science-00003 is present, later, source-linked to exact selected DNA, and explicitly recorded as rescore_event_id. Prompt names source_event_id but does not explicitly spell out its operation type; provenance-field semantics are another contract limitation. This qualitative observation does not authorize swapping event IDs, broadening the fixed shape rule or changing the primary outcome.",
+  "evidence_hashes": {
+    "run_meta.json": "f29476d07095420337db1389bed658f3128665bdeacff262fbe9934ac498ecca",
+    "validation.json": "382cc2061ee3d0440961c6312308db523ba1225b80ad75ed695aaf2245da630f",
+    "workspace/deliverable.json": "de49f55af20c1590b5c3df7f855316102814c26f05c5de592a011d6270c73d72",
+    "scientific_events.jsonl": "56a12a626948af5a8ed4a1249d92d60841273eaac89c862b64173c527901b931",
+    "raw_messages.jsonl": "43f70644c12d7f89491d7fe542dbdc6fc5304bf1aa88ed605c5de8465c87e736",
+    "tool_calls.jsonl": "7b192f9b5e3ef4cc99b362702a1589a114a06800d223ac5d3e68952dd78ef5db"
+  }
+}
