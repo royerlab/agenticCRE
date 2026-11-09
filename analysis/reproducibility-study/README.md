@@ -312,11 +312,48 @@ both source and publication hashes are recorded.
 Regenerate a compact export with
 `python scripts/reproducibility/export_bounded.py --summary <full-summary.json> --output-prefix <new-prefix>`.
 
-Large raw artifacts remain ignored under `analysis/reproducibility-study/outputs/`
-in the project's isolated HPC worktree `.worktrees/reproducibility-20261108`.
-Its retained controller receipts contain the exact private archive locations.
-The committed code and curated tables do not alone contain the archived input
-payloads or raw outputs; full reanalysis requires access to those retained files.
+The private repository also contains an exact-byte
+[raw evidence archive](evidence/bounded-replay-20261109/bounded_replay_evidence.tar.gz),
+its [verification receipt](evidence/bounded-replay-20261109/receipt.json), and the
+[reviewed input inventory](evidence/bounded_replay_inventory.json). The archive
+is 3,847,132 bytes and contains 529 source files (16,095,634 uncompressed bytes)
+plus an internal hash
+manifest: all 60 study attempts and both separate smokes, their requests,
+responses and SDK usage, frozen inputs, launch records, analyses, and 14
+hash-verified historical provenance files. The historical mapping retains the
+original source paths. No source record is redacted or rewritten.
+
+The packer scans raw UTF-8 content, decoded JSON strings, credential fields and
+current secret-designated environment values before writing the archive. A
+finding stops the package; the scanner reports only the member and rule,
+without matched text or a dump of the current environment.
+This is a bounded rule-based scan, not a guarantee against arbitrary encoded
+secrets. The receipt records its policy and explicit exclusions: authentication
+and environment files, caches, stdout/stderr, synthetic runs, unrelated files,
+weights and H5AD data. Already committed runtime and analysis code is not copied
+into the archive. Historical checkpoint bytes remain unauthenticated.
+
+Original files remain unchanged in ignored `outputs/` storage. The deterministic
+archive uses sorted regular members, zero timestamps and owner IDs, and no gzip
+filename. Its receipt gives the compressed SHA-256, every member hash, and the
+exact-byte verification result. Verify without access to the original HPC paths,
+then extract only into a **new, empty directory**:
+
+```bash
+set -e
+python scripts/reproducibility/package_evidence.py verify \
+  --archive analysis/reproducibility-study/evidence/bounded-replay-20261109/bounded_replay_evidence.tar.gz \
+  --receipt analysis/reproducibility-study/evidence/bounded-replay-20261109/receipt.json
+mkdir /tmp/repro-raw-review
+tar -xzf analysis/reproducibility-study/evidence/bounded-replay-20261109/bounded_replay_evidence.tar.gz \
+  -C /tmp/repro-raw-review
+```
+
+Verification checks hashes, exact inventory membership, regular-file types and
+safe relative paths before extraction. To rebuild identical archive bytes from
+that extracted tree, use `package_evidence.py pack --root /tmp/repro-raw-review
+--inventory analysis/reproducibility-study/evidence/bounded_replay_inventory.json
+--output-dir /tmp/repro-repacked` with the committed packer and a new destination.
 
 | Artifact | Subdirectory under `outputs/` |
 | --- | --- |
@@ -329,26 +366,39 @@ payloads or raw outputs; full reanalysis requires access to those retained files
 | Frozen analyses and figures | `bounded-summary-20261109-v1/`, `bounded-summary-20261109-v2/` |
 | Separate post-hoc parsing sensitivity | `bounded-sensitivity-20261109-v2-r2/` |
 
-From the worktree root, with the project Python environment, regenerate analyses
-into **new destinations** (the tools refuse overwrite):
+From the repository root, with the project Python environment, regenerate
+analyses from the extracted records into **new destinations** (the tools refuse
+overwrite):
 
 ```bash
 python scripts/reproducibility/summarize_bounded.py \
-  --cohort analysis/reproducibility-study/outputs/bounded-cohort-20261109-v1 \
-  --output-root analysis/reproducibility-study/outputs/bounded-runs-20261109-v1 \
+  --cohort /tmp/repro-raw-review/analysis/reproducibility-study/outputs/bounded-cohort-20261109-v1 \
+  --output-root /tmp/repro-raw-review/analysis/reproducibility-study/outputs/bounded-runs-20261109-v1 \
   --json /tmp/repro-v1-analysis/summary.json --csv /tmp/repro-v1-analysis/attempts.csv
 python scripts/reproducibility/plot_bounded.py \
   --summary /tmp/repro-v1-analysis/summary.json --output-prefix /tmp/repro-v1-analysis/coverage
 python scripts/reproducibility/summarize_bounded_v2.py \
-  --cohort analysis/reproducibility-study/outputs/bounded-cohort-20261109-v2 \
-  --output-root analysis/reproducibility-study/outputs/bounded-runs-20261109-v2 \
+  --cohort /tmp/repro-raw-review/analysis/reproducibility-study/outputs/bounded-cohort-20261109-v2 \
+  --output-root /tmp/repro-raw-review/analysis/reproducibility-study/outputs/bounded-runs-20261109-v2 \
   --json /tmp/repro-v2-analysis/summary.json --csv /tmp/repro-v2-analysis/attempts.csv
 python scripts/reproducibility/plot_bounded_v2.py \
   --summary /tmp/repro-v2-analysis/summary.json --output-prefix /tmp/repro-v2-analysis/repeatability
 python scripts/reproducibility/sensitivity_bounded_v2.py \
-  --primary-summary analysis/reproducibility-study/outputs/bounded-summary-20261109-v2/summary.json \
+  --primary-summary /tmp/repro-v2-analysis/summary.json \
   --output /tmp/repro-v2-posthoc
 ```
+
+Relocation changes input-path fields and the resulting summary hashes. Compare
+scientific metrics and attempt rows, preserving the archived primary files and
+their original hashes. The post-hoc analysis uses the regenerated v2 summary so
+it also reads only extracted records.
+
+The [independent archive validation](evidence/bounded-replay-20261109/validation.json)
+verified every source hash and reproduced both primary reports and the final
+post-hoc report using extracted records, with network, subprocess and original
+HPC data reads blocked during evaluation. All scientific metrics and attempt
+rows matched; only relocated paths and dependent summary hashes changed. Two
+separate archive builds and their receipts were byte-identical.
 
 Use the v2 plotter only for v2: the v1 figure deliberately identifies its
 unavailable structured-decision estimate. The preparers create disabled studies;
@@ -364,13 +414,24 @@ PYTHONDONTWRITEBYTECODE=1 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest \
   --noconftest --confcutdir=tests
 ```
 
-Validation: 515 focused offline tests pass (including 31 post-hoc parser tests),
+Validation: 562 focused offline tests pass (including 31 post-hoc parser tests
+and 47 evidence-package tests),
 as do blocking repository flake8 and
 the worktree source assertion. The v1 full/compact summaries produce identical
 PNG bytes; v2 full/compact summaries produce identical figure data. The broad
 repository pytest sweep was not run because its selection includes unmarked
 real API calls and scientific scoring, which exceed this no-science validation
 scope. Frozen source/input hashes and all attempt reservations were audited.
+
+The focused validation above used the study's Python 3.10.16 environment.
+Initial PR CI passed on Python 3.10 and 3.11 but
+[failed four deep-JSON tests on Python 3.12](https://github.com/royerlab/agenticCRE/actions/runs/42698735136/job/129437478254).
+Python 3.12 accepts a 1,100-level synthetic JSON value that earlier parsers
+reject; retained extraction metadata then exceeds the scorer's recursive
+validation depth, and the post-hoc parser's depth expectations also differ.
+This is a known compatibility blocker for the draft PR. The failing tests and
+hash-pinned study sources are retained; repair belongs in a separately versioned
+adapter, with the archived primary results unchanged.
 
 ## Historical context
 
