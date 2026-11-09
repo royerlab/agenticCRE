@@ -1,0 +1,71 @@
+{
+  "archive_bytes": 594328,
+  "archive_name": "source_evidence.tar.gz",
+  "archive_sha256": "8eddcd978aff0d76e520f5cd87432de3f0ad516361627d04a20a4c4a9c250d4b",
+  "evidence": {
+    "compression": "gzip mtime=0, USTAR sorted names, uid/gid=0, mode=0644, mtime=0",
+    "controller_reference_sha256": "6f6f2f9ae513539b72697f8f0856fc6041cd2bdeb88d6b98030944c7f63d5287",
+    "credential_scan": {
+      "files_scanned": 4,
+      "patterns": [
+        "anthropic_api_key",
+        "aws_access_key",
+        "bearer_token",
+        "credential_assignment",
+        "github_token",
+        "gitlab_token",
+        "google_api_key",
+        "json_secret_field",
+        "openai_api_key",
+        "private_key_block",
+        "slack_token"
+      ],
+      "result": "passed",
+      "scanner": "scripts/tool-access-evaluation/package_access_evidence.py:_scan_secret",
+      "scanner_source_sha256": "8ae6a1ad77cc664e5ca421acbb7a770b149e5d7f4486bc55cc8cceb2fa75b6c1"
+    },
+    "exclusions": [
+      "No authentication files",
+      "No environment dumps",
+      "No caches",
+      "No directories, links or unreferenced source files"
+    ],
+    "files": [
+      {
+        "bytes": 323511,
+        "candidate_source_reference": false,
+        "derived": false,
+        "filter_order_reference": true,
+        "path": "P1/off/rep0/attempt0001/raw_tool_calls.json",
+        "sha256": "d6c06241d39e8af006f965faf11087deaabae1f23c6abe4787b8dc0104aee737"
+      },
+      {
+        "bytes": 1040079,
+        "candidate_source_reference": true,
+        "derived": false,
+        "filter_order_reference": true,
+        "path": "P1/on/rep0/attempt0001/raw_tool_calls.json",
+        "sha256": "be7873f0f9c49d5fe20051862bb925de0be147ce437e10e84577f8d24b8d72b1"
+      },
+      {
+        "bytes": 157335,
+        "candidate_source_reference": false,
+        "derived": false,
+        "filter_order_reference": true,
+        "path": "Z3/off/rep0/attempt0001/raw_tool_calls.json",
+        "sha256": "152578d6b39fd7489c48507f3ba6afbb492e739a4fa3cc7fa1823c1569536bfa"
+      },
+      {
+        "bytes": 1204008,
+        "candidate_source_reference": true,
+        "derived": false,
+        "filter_order_reference": false,
+        "path": "Z3/on/rep0/attempt0001/raw_tool_calls.json",
+        "sha256": "55b6d6185ca9297ec90284e0e416533907b649d57c1ac8bd22c030d8be88a158"
+      }
+    ],
+    "schema_version": "tool-access-input-source-evidence-v1",
+    "scope": "Exact archived bytes required by the frozen candidate-source and historical-filter input invariants; no synthetic fixtures or scientific recomputation.",
+    "source_archive_root": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged"
+  }
+}

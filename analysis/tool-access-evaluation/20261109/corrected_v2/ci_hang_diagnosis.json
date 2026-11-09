@@ -1,0 +1,28 @@
+{
+  "schema_version": "tool-access-ci-hang-diagnosis-v1",
+  "ci_run_id": 42702467869,
+  "ci_conclusion": "cancelled after three Python matrix jobs stalled in Run tests",
+  "job_ids": {
+    "3.10": 129450480625,
+    "3.11": 129450481047,
+    "3.12": 129450480967
+  },
+  "last_completed_test_all_versions": "tests/test_tool_access_runner.py::test_only_known_resource_terminal_without_interruption_continues_batch",
+  "next_unfinished_test_all_versions": "tests/test_tool_access_runner.py::test_installed_sdk_stream_input_keeps_control_channel_open_past_short_timeout",
+  "last_completed_utc": {
+    "3.10": "2026-11-09T21:32:20.6438037Z",
+    "3.11": "2026-11-09T21:32:48.2007655Z",
+    "3.12": "2026-11-09T21:31:03.3614483Z"
+  },
+  "cancelled_utc": "2026-11-09T21:49:01Z",
+  "ci_installed_sdk": "claude-agent-sdk 0.2.180 (resolved from package requirement >=0.1.45)",
+  "local_and_frozen_study_sdk": "claude-agent-sdk 0.1.45",
+  "test_only_fix": "Keep the 30 ms stream-close setting, signal Query._first_result_event after ending the fake prompt, bound driver await to 2 seconds, and cancel/clean up on failure. No frozen study runtime/scorer changed.",
+  "fixed_test_sha256": "7857c5e3e910353fd9c646ec4a3a6e07c165561767086f5aa64e403493cd6f58",
+  "other_ci_failures_observed": [
+    "two archived-input tests failed before the stall",
+    "one sandbox-backed runner test failed before the stall"
+  ],
+  "limits": "Cancelled jobs did not print failure tracebacks. Archived-input and sandbox failure causes require a completed rerun or targeted CI reproductions; namespace policy remains unconfirmed.",
+  "likely_mechanism": "The fake Query transport ended its input prompt but never signalled the SDK first-result event. Local 0.1.45 short stream-close timeout masked the incomplete fake; the identical CI stall across three versions is consistent with the newer SDK waiting for this unsignalled event."
+}

@@ -330,8 +330,8 @@ def test_only_known_resource_terminal_without_interruption_continues_batch():
     assert not runner._safe_batch_outcome({**capped, "cost_status": "unknown"})
 
 
-def test_installed_sdk_stream_input_keeps_control_channel_open_past_short_timeout(monkeypatch):
-    """Exercise the installed SDK's real stream_input closure logic, without API calls."""
+def test_installed_sdk_stream_input_keeps_control_channel_open_until_result(monkeypatch):
+    """Exercise real SDK stream closure with a fake terminal signal, no API calls."""
     from claude_agent_sdk._internal.query import Query
     monkeypatch.setenv("CLAUDE_CODE_STREAM_CLOSE_TIMEOUT", "30")
     class FakeTransport:
@@ -353,7 +353,16 @@ def test_installed_sdk_stream_input_keeps_control_channel_open_past_short_timeou
         driver = asyncio.create_task(sdk_query.stream_input(prompt_stream()))
         await asyncio.sleep(0.08)
         assert transport.writes and not transport.input_ended
+        # The fake transport never parses a ResultMessage, so deliver its
+        # equivalent first-result signal explicitly. A finite await prevents
+        # future SDK changes from holding the entire CI process open.
         terminal_seen.set()
-        await driver
+        sdk_query._first_result_event.set()
+        try:
+            await asyncio.wait_for(driver, timeout=2)
+        finally:
+            if not driver.done():
+                driver.cancel()
+                await asyncio.wait({driver}, timeout=1)
         assert transport.input_ended
     asyncio.run(probe())
