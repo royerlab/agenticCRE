@@ -1,0 +1,57 @@
+{
+  "schema_version": "agenticcre-evaluation-cost-ledger-v1",
+  "currency": "USD",
+  "basis": "Recorded benchmark SDK/direct API usage; not provider-invoice reconciliation",
+  "components": [
+    {
+      "cohort": "corrected_access_v2",
+      "known_usd": "9.53873320",
+      "unknown_cost_attempts": 0,
+      "source": "corrected_v2/summary/summary.json",
+      "source_sha256": "7e45ecf66e79a2b0bc90685802b0a29635b6e12fbbaa1b682574c2fb273857fd"
+    },
+    {
+      "cohort": "interrupted_access_v1",
+      "known_usd": "2.25382200",
+      "unknown_cost_attempts": 1,
+      "source": "interrupted_v1/summary/summary.json",
+      "source_sha256": "abc531dbc0dd1ac7b2adc5db53cc3d20a411f20d8ac8bf0247a8239dd00660c8"
+    },
+    {
+      "cohort": "short_access_smoke",
+      "known_usd": "0.03319935",
+      "unknown_cost_attempts": 0,
+      "source": "api_smoke_report.json",
+      "source_sha256": "e3dc5acb1aabb78ca200ebc16035d28b05d346e1a46dd8484e48e895c1eba6ad"
+    },
+    {
+      "cohort": "long_access_smoke",
+      "known_usd": "0.10120555",
+      "unknown_cost_attempts": 0,
+      "source": "corrected_v2/long_api_smoke_report.json",
+      "source_sha256": "9110360dd2b430db43a5bc0d8e77294685bcdebd2be179da8b84ccc96242dbb2"
+    },
+    {
+      "cohort": "bounded_replay_v1_v2_including_smokes",
+      "known_usd": "5.863935",
+      "unknown_cost_attempts": 0,
+      "source": "https://github.com/royerlab/agenticCRE/blob/bc006d25e217f466c551be989841486e62942312/analysis/reproducibility-study/tables/provenance.json",
+      "source_sha256": "f764c1a1c2ef7286d6eb2d7b7351b4aba821e224dc4e39d1dc93a8ff9400af6f"
+    }
+  ],
+  "known_subtotal_usd": "17.79089510",
+  "unknown_cost_attempts": 1,
+  "complete_actual_total": false,
+  "unknown_attempt": {
+    "cohort": "interrupted_access_v1",
+    "run_id": "W1_C_rep0",
+    "configured_session_cap_usd": 7,
+    "note": "Retained accounting reservation; not a measured charge or guaranteed invoice ceiling."
+  },
+  "excluded": [
+    "Historical 18-run harness pilot ($211.10275825), not new spend.",
+    "Interactive development, orchestrator and reviewer-agent costs unavailable.",
+    "GPU monetary charges and human labor not measured."
+  ],
+  "zero_cost_rejected_smoke_receipt": "api_smoke_v1_cost_reconciliation.json"
+}

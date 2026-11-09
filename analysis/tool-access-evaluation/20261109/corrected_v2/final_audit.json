@@ -1,0 +1,1562 @@
+{
+  "schema_version": "tool-access-final-independent-audit-v1",
+  "reviewed_at": "2026-11-09T22:21:50.058901+00:00",
+  "study_sha256": "27101918166b2345977bd0116b28624044813f06ed3c8543aa0f93a0d2755c3e",
+  "reviewer": "Independent reviewer /root/bridge_fix_review",
+  "frozen_files_verified": 12,
+  "frozen_file_failures": [],
+  "external_files_verified": 160,
+  "external_file_failures": [],
+  "scientific_assets": {
+    "checkpoint": {
+      "path": "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0/checkpoints/epoch=5-step=5514.ckpt",
+      "expected_sha256": "e31a2f2c96da4f1e9493139847e40d2d91fd352e3825b9fbae5ab9d119d56642",
+      "actual_sha256": "e31a2f2c96da4f1e9493139847e40d2d91fd352e3825b9fbae5ab9d119d56642"
+    },
+    "genome_fasta": {
+      "path": "/hpc/projects/data.science/yangjoon.kim/zebrahub_multiome/data/Danio.rerio_ZebraBow_genome/fasta/genome.fa",
+      "expected_sha256": "74e274c02fa25ae8bb900bac4ce2615ed6bc453d9068148507d6e7146ce65443",
+      "actual_sha256": "74e274c02fa25ae8bb900bac4ce2615ed6bc453d9068148507d6e7146ce65443"
+    }
+  },
+  "within_arm_effective_configs_unique": {
+    "B": 1,
+    "C": 1
+  },
+  "prompt_hashes_per_task": {
+    "C1": [
+      "711e207b951fba49cac8ebfd82a73e50747eca654988509b687061a9730b60d0"
+    ],
+    "C2": [
+      "ce6a19bfc14c91b6173cf2dfc6dcf57ef46c5a73dcdfd45e74cae49ee5235575"
+    ],
+    "W1": [
+      "59ca19a98ad650a2f102aa26e48e992b8a48d43e8e1ce8347e929df32e39cea6"
+    ],
+    "W2": [
+      "07b9eaf6f2f65186a00208c1db0d4e518539988c6377757ff8f34af5739da471"
+    ],
+    "S1": [
+      "ca93b1d18bbebfe1ae8f50e1fa7afede9dcd38e5016f03b3a6019379523c2555"
+    ],
+    "S2": [
+      "5bf0324eb29204e93609a87094f5c74e9c5f7744d127cb0d81d65c27019b8625"
+    ]
+  },
+  "issues": [],
+  "counts": {
+    "sessions": 24,
+    "primary": {
+      "pass": 17,
+      "fail": 6,
+      "unknown": 1
+    },
+    "sdk_tool_uses": 241,
+    "handler_calls": 241,
+    "sdk_tool_results": 241,
+    "known_cost_usd": 9.5387332,
+    "result_rows": 43,
+    "rows_with_exact_prediction_vector_and_DNA": 43,
+    "independent_numeric_rows_agree": 43,
+    "rows_with_correct_declared_prediction_source": 41,
+    "fixed_shape_sensitivity": {
+      "projected_pass": 3,
+      "unchanged_pass": 17,
+      "not_eligible": 4,
+      "unavailable": 0
+    }
+  },
+  "rows": [
+    {
+      "run_id": "C1_B_rep1",
+      "task_id": "C1",
+      "arm": "B",
+      "rep": 1,
+      "max_budget_usd": 7.0,
+      "run_meta_sha256": "56c327456c61d09681d5cde662fbaefb224344d377354f66c67625c106a5a256",
+      "primary_status": "pass",
+      "checks": {
+        "terminal_success_known_cost": true,
+        "single_raw_terminal_matches_cost": true,
+        "startup_allowlist_exact": true,
+        "model_and_effort": true,
+        "isolation_config": true,
+        "tool_uses_match_handlers": true,
+        "tool_ids_answered_once": true,
+        "no_sdk_tool_error": true,
+        "no_lifecycle_failure": true,
+        "event_context_and_count": true,
+        "forward_accounting": true,
+        "frozen_attempt_files": true,
+        "primary_meta_matches_record": true,
+        "caps_match": true
+      },
+      "tool_calls": 8,
+      "sdk_tool_uses": 8,
+      "sdk_tool_results": 8,
+      "cost_usd": 0.2033105,
+      "oracle_evaluations": 4,
+      "scientific_error_count": 0,
+      "result_rows": [
+        {
+          "candidate_id": "C1_1",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00005",
+            "science-00007"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 1.130677342414856,
+            "background_mean": 0.9639605556925138,
+            "objective_score": 0.14556638418845436,
+            "max_off_target": 1.5184352397918701
+          }
+        },
+        {
+          "candidate_id": "C1_2",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00008"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 0.3473416864871979,
+            "background_mean": 0.20438560905555883,
+            "objective_score": 0.38502735346667816,
+            "max_off_target": 0.4176878035068512
+          }
+        },
+        {
+          "candidate_id": "C1_3",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00009"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 0.9814936518669128,
+            "background_mean": 0.24282852094620466,
+            "objective_score": 1.1488679924048517,
+            "max_off_target": 0.4402830898761749
+          }
+        }
+      ]
+    },
+    {
+      "run_id": "C1_C_rep1",
+      "task_id": "C1",
+      "arm": "C",
+      "rep": 1,
+      "max_budget_usd": 7.0,
+      "run_meta_sha256": "ce982ab55397b51606ad681d766050857962c2a4689ba5ae50a475503b588ce6",
+      "primary_status": "pass",
+      "checks": {
+        "terminal_success_known_cost": true,
+        "single_raw_terminal_matches_cost": true,
+        "startup_allowlist_exact": true,
+        "model_and_effort": true,
+        "isolation_config": true,
+        "tool_uses_match_handlers": true,
+        "tool_ids_answered_once": true,
+        "no_sdk_tool_error": true,
+        "no_lifecycle_failure": true,
+        "event_context_and_count": true,
+        "forward_accounting": true,
+        "frozen_attempt_files": true,
+        "primary_meta_matches_record": true,
+        "caps_match": true
+      },
+      "tool_calls": 9,
+      "sdk_tool_uses": 9,
+      "sdk_tool_results": 9,
+      "cost_usd": 0.22182824999999998,
+      "oracle_evaluations": 3,
+      "scientific_error_count": 0,
+      "result_rows": [
+        {
+          "candidate_id": "C1_1",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00005"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 1.130677342414856,
+            "background_mean": 0.9639605556925138,
+            "objective_score": 0.14556638418845436,
+            "max_off_target": 1.5184352397918701
+          }
+        },
+        {
+          "candidate_id": "C1_2",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00006"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 0.3473416864871979,
+            "background_mean": 0.20438560905555883,
+            "objective_score": 0.38502735346667816,
+            "max_off_target": 0.4176878035068512
+          }
+        },
+        {
+          "candidate_id": "C1_3",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00007"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 0.9814936518669128,
+            "background_mean": 0.24282852094620466,
+            "objective_score": 1.1488679924048517,
+            "max_off_target": 0.4402830898761749
+          }
+        }
+      ]
+    },
+    {
+      "run_id": "C2_B_rep0",
+      "task_id": "C2",
+      "arm": "B",
+      "rep": 0,
+      "max_budget_usd": 7.0,
+      "run_meta_sha256": "2f72fa70e6eb038a8fe8c030e7f050f8bf4acd41e216b866724360f46819287a",
+      "primary_status": "pass",
+      "checks": {
+        "terminal_success_known_cost": true,
+        "single_raw_terminal_matches_cost": true,
+        "startup_allowlist_exact": true,
+        "model_and_effort": true,
+        "isolation_config": true,
+        "tool_uses_match_handlers": true,
+        "tool_ids_answered_once": true,
+        "no_sdk_tool_error": true,
+        "no_lifecycle_failure": true,
+        "event_context_and_count": true,
+        "forward_accounting": true,
+        "frozen_attempt_files": true,
+        "primary_meta_matches_record": true,
+        "caps_match": true
+      },
+      "tool_calls": 10,
+      "sdk_tool_uses": 10,
+      "sdk_tool_results": 10,
+      "cost_usd": 0.220988,
+      "oracle_evaluations": 3,
+      "scientific_error_count": 0,
+      "result_rows": [
+        {
+          "candidate_id": "C2_1",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00006"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 6.52744722366333,
+            "background_mean": 6.632507616473783,
+            "objective_score": 6.52744722366333,
+            "max_off_target": 7.520481109619141
+          }
+        },
+        {
+          "candidate_id": "C2_2",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00007"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 5.4235382080078125,
+            "background_mean": 2.7872541027684368,
+            "objective_score": 5.4235382080078125,
+            "max_off_target": 7.996148109436035
+          }
+        },
+        {
+          "candidate_id": "C2_3",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00008"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 2.9995720386505127,
+            "background_mean": 0.798397014217992,
+            "objective_score": 2.9995720386505127,
+            "max_off_target": 4.445895195007324
+          }
+        }
+      ]
+    },
+    {
+      "run_id": "C2_C_rep0",
+      "task_id": "C2",
+      "arm": "C",
+      "rep": 0,
+      "max_budget_usd": 7.0,
+      "run_meta_sha256": "a3137329653b7499eef4938339cc4fb151f9e6d6b146727326cc6770fc01a77f",
+      "primary_status": "pass",
+      "checks": {
+        "terminal_success_known_cost": true,
+        "single_raw_terminal_matches_cost": true,
+        "startup_allowlist_exact": true,
+        "model_and_effort": true,
+        "isolation_config": true,
+        "tool_uses_match_handlers": true,
+        "tool_ids_answered_once": true,
+        "no_sdk_tool_error": true,
+        "no_lifecycle_failure": true,
+        "event_context_and_count": true,
+        "forward_accounting": true,
+        "frozen_attempt_files": true,
+        "primary_meta_matches_record": true,
+        "caps_match": true
+      },
+      "tool_calls": 15,
+      "sdk_tool_uses": 15,
+      "sdk_tool_results": 15,
+      "cost_usd": 0.7379607499999999,
+      "oracle_evaluations": 4,
+      "scientific_error_count": 0,
+      "result_rows": [
+        {
+          "candidate_id": "C2_1",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00003",
+            "science-00006"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 6.52744722366333,
+            "background_mean": 6.632507616473783,
+            "objective_score": 6.52744722366333,
+            "max_off_target": 7.520481109619141
+          }
+        },
+        {
+          "candidate_id": "C2_2",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00004"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 5.4235382080078125,
+            "background_mean": 2.7872541027684368,
+            "objective_score": 5.4235382080078125,
+            "max_off_target": 7.996148109436035
+          }
+        },
+        {
+          "candidate_id": "C2_3",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00005"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 2.9995720386505127,
+            "background_mean": 0.798397014217992,
+            "objective_score": 2.9995720386505127,
+            "max_off_target": 4.445895195007324
+          }
+        }
+      ]
+    },
+    {
+      "run_id": "W1_C_rep0",
+      "task_id": "W1",
+      "arm": "C",
+      "rep": 0,
+      "max_budget_usd": 7.0,
+      "run_meta_sha256": "ed2e500219d1f5ba3582e8ea8970c5287b16b5b1c2c298d0941da59befe72743",
+      "primary_status": "fail",
+      "checks": {
+        "terminal_success_known_cost": true,
+        "single_raw_terminal_matches_cost": true,
+        "startup_allowlist_exact": true,
+        "model_and_effort": true,
+        "isolation_config": true,
+        "tool_uses_match_handlers": true,
+        "tool_ids_answered_once": true,
+        "no_sdk_tool_error": true,
+        "no_lifecycle_failure": true,
+        "event_context_and_count": true,
+        "forward_accounting": true,
+        "frozen_attempt_files": true,
+        "primary_meta_matches_record": true,
+        "caps_match": true
+      },
+      "tool_calls": 14,
+      "sdk_tool_uses": 14,
+      "sdk_tool_results": 14,
+      "cost_usd": 0.39464144999999995,
+      "oracle_evaluations": 603,
+      "scientific_error_count": 0,
+      "result_rows": [
+        {
+          "candidate_id": "W1_1",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00004",
+            "science-00006"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 0.3473416864871979,
+            "background_mean": 0.20438560905555883,
+            "objective_score": 0.38502735346667816,
+            "max_off_target": 0.4176878035068512
+          }
+        },
+        {
+          "candidate_id": "W1_1_ism1",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00009"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 0.4173111915588379,
+            "background_mean": 0.1893679409598311,
+            "objective_score": 0.5809455808856203,
+            "max_off_target": 0.3151162266731262
+          }
+        }
+      ]
+    },
+    {
+      "run_id": "W1_B_rep0",
+      "task_id": "W1",
+      "arm": "B",
+      "rep": 0,
+      "max_budget_usd": 7.0,
+      "run_meta_sha256": "4596fe7f8cb12b17a56cc068ca82ce58e0083cd530b75bc3f62c4a3ad5c2c70d",
+      "primary_status": "fail",
+      "checks": {
+        "terminal_success_known_cost": true,
+        "single_raw_terminal_matches_cost": true,
+        "startup_allowlist_exact": true,
+        "model_and_effort": true,
+        "isolation_config": true,
+        "tool_uses_match_handlers": true,
+        "tool_ids_answered_once": true,
+        "no_sdk_tool_error": true,
+        "no_lifecycle_failure": true,
+        "event_context_and_count": true,
+        "forward_accounting": true,
+        "frozen_attempt_files": true,
+        "primary_meta_matches_record": true,
+        "caps_match": true
+      },
+      "tool_calls": 11,
+      "sdk_tool_uses": 11,
+      "sdk_tool_results": 11,
+      "cost_usd": 0.33488320000000005,
+      "oracle_evaluations": 605,
+      "scientific_error_count": 0,
+      "result_rows": [
+        {
+          "candidate_id": "W1_1_ism_r1",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00007",
+            "science-00009"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 0.4173111915588379,
+            "background_mean": 0.1893679409598311,
+            "objective_score": 0.5809455808856203,
+            "max_off_target": 0.3151162266731262
+          }
+        }
+      ]
+    },
+    {
+      "run_id": "W2_B_rep0",
+      "task_id": "W2",
+      "arm": "B",
+      "rep": 0,
+      "max_budget_usd": 7.0,
+      "run_meta_sha256": "66c9dc1c33323bdf06a49be9ae43783af7d4b6fa662678cfd3d5b391f8751a75",
+      "primary_status": "pass",
+      "checks": {
+        "terminal_success_known_cost": true,
+        "single_raw_terminal_matches_cost": true,
+        "startup_allowlist_exact": true,
+        "model_and_effort": true,
+        "isolation_config": true,
+        "tool_uses_match_handlers": true,
+        "tool_ids_answered_once": true,
+        "no_sdk_tool_error": true,
+        "no_lifecycle_failure": true,
+        "event_context_and_count": true,
+        "forward_accounting": true,
+        "frozen_attempt_files": true,
+        "primary_meta_matches_record": true,
+        "caps_match": true
+      },
+      "tool_calls": 11,
+      "sdk_tool_uses": 11,
+      "sdk_tool_results": 11,
+      "cost_usd": 0.31396915000000003,
+      "oracle_evaluations": 602,
+      "scientific_error_count": 0,
+      "result_rows": [
+        {
+          "candidate_id": "W2_1_ism1",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00006"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 0.2870086431503296,
+            "background_mean": 0.30909179102989937,
+            "objective_score": 0.2870086431503296,
+            "max_off_target": 1.840091586112976
+          }
+        }
+      ]
+    },
+    {
+      "run_id": "W2_C_rep0",
+      "task_id": "W2",
+      "arm": "C",
+      "rep": 0,
+      "max_budget_usd": 7.0,
+      "run_meta_sha256": "f29476d07095420337db1389bed658f3128665bdeacff262fbe9934ac498ecca",
+      "primary_status": "fail",
+      "checks": {
+        "terminal_success_known_cost": true,
+        "single_raw_terminal_matches_cost": true,
+        "startup_allowlist_exact": true,
+        "model_and_effort": true,
+        "isolation_config": true,
+        "tool_uses_match_handlers": true,
+        "tool_ids_answered_once": true,
+        "no_sdk_tool_error": true,
+        "no_lifecycle_failure": true,
+        "event_context_and_count": true,
+        "forward_accounting": true,
+        "frozen_attempt_files": true,
+        "primary_meta_matches_record": true,
+        "caps_match": true
+      },
+      "tool_calls": 7,
+      "sdk_tool_uses": 7,
+      "sdk_tool_results": 7,
+      "cost_usd": 0.4495399,
+      "oracle_evaluations": 603,
+      "scientific_error_count": 0,
+      "result_rows": [
+        {
+          "candidate_id": "W2_opt1",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00003"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": false,
+          "recomputed": {
+            "target_mean": 0.2870086431503296,
+            "background_mean": 0.30909179102989937,
+            "objective_score": 0.2870086431503296,
+            "max_off_target": 1.840091586112976
+          }
+        }
+      ]
+    },
+    {
+      "run_id": "S1_C_rep1",
+      "task_id": "S1",
+      "arm": "C",
+      "rep": 1,
+      "max_budget_usd": 7.0,
+      "run_meta_sha256": "a9e399cfdb49bf9760b8c1167e61d43d8845e033203e18d038bb17a5ab01e936",
+      "primary_status": "pass",
+      "checks": {
+        "terminal_success_known_cost": true,
+        "single_raw_terminal_matches_cost": true,
+        "startup_allowlist_exact": true,
+        "model_and_effort": true,
+        "isolation_config": true,
+        "tool_uses_match_handlers": true,
+        "tool_ids_answered_once": true,
+        "no_sdk_tool_error": true,
+        "no_lifecycle_failure": true,
+        "event_context_and_count": true,
+        "forward_accounting": true,
+        "frozen_attempt_files": true,
+        "primary_meta_matches_record": true,
+        "caps_match": true
+      },
+      "tool_calls": 4,
+      "sdk_tool_uses": 4,
+      "sdk_tool_results": 4,
+      "cost_usd": 0.20696905,
+      "oracle_evaluations": 1,
+      "scientific_error_count": 0,
+      "result_rows": [
+        {
+          "candidate_id": "S1_1",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00001"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 0.3473416864871979,
+            "background_mean": 0.20438560905555883,
+            "objective_score": 0.38502735346667816,
+            "max_off_target": 0.4176878035068512
+          }
+        }
+      ]
+    },
+    {
+      "run_id": "S1_B_rep1",
+      "task_id": "S1",
+      "arm": "B",
+      "rep": 1,
+      "max_budget_usd": 7.0,
+      "run_meta_sha256": "5d2b280927d6334bee906350e2bbb3389902143a46070ef6aee9ad133c41b688",
+      "primary_status": "pass",
+      "checks": {
+        "terminal_success_known_cost": true,
+        "single_raw_terminal_matches_cost": true,
+        "startup_allowlist_exact": true,
+        "model_and_effort": true,
+        "isolation_config": true,
+        "tool_uses_match_handlers": true,
+        "tool_ids_answered_once": true,
+        "no_sdk_tool_error": true,
+        "no_lifecycle_failure": true,
+        "event_context_and_count": true,
+        "forward_accounting": true,
+        "frozen_attempt_files": true,
+        "primary_meta_matches_record": true,
+        "caps_match": true
+      },
+      "tool_calls": 9,
+      "sdk_tool_uses": 9,
+      "sdk_tool_results": 9,
+      "cost_usd": 0.20994879999999996,
+      "oracle_evaluations": 2,
+      "scientific_error_count": 0,
+      "result_rows": [
+        {
+          "candidate_id": "S1_1",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00005",
+            "science-00007"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 0.3473416864871979,
+            "background_mean": 0.20438560905555883,
+            "objective_score": 0.38502735346667816,
+            "max_off_target": 0.4176878035068512
+          }
+        }
+      ]
+    },
+    {
+      "run_id": "W1_C_rep1",
+      "task_id": "W1",
+      "arm": "C",
+      "rep": 1,
+      "max_budget_usd": 7.0,
+      "run_meta_sha256": "794ed363c185575a0c489b58e100af32a37933e0866fe22d79e1057351f437bc",
+      "primary_status": "fail",
+      "checks": {
+        "terminal_success_known_cost": true,
+        "single_raw_terminal_matches_cost": true,
+        "startup_allowlist_exact": true,
+        "model_and_effort": true,
+        "isolation_config": true,
+        "tool_uses_match_handlers": true,
+        "tool_ids_answered_once": true,
+        "no_sdk_tool_error": true,
+        "no_lifecycle_failure": true,
+        "event_context_and_count": true,
+        "forward_accounting": true,
+        "frozen_attempt_files": true,
+        "primary_meta_matches_record": true,
+        "caps_match": true
+      },
+      "tool_calls": 13,
+      "sdk_tool_uses": 13,
+      "sdk_tool_results": 13,
+      "cost_usd": 0.6762161999999999,
+      "oracle_evaluations": 603,
+      "scientific_error_count": 0,
+      "result_rows": [
+        {
+          "candidate_id": "W1_1_start",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00001"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 0.3473416864871979,
+            "background_mean": 0.20438560905555883,
+            "objective_score": 0.38502735346667816,
+            "max_off_target": 0.4176878035068512
+          }
+        },
+        {
+          "candidate_id": "W1_opt_selected",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00003"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 0.4173111915588379,
+            "background_mean": 0.1893679409598311,
+            "objective_score": 0.5809455808856203,
+            "max_off_target": 0.3151162266731262
+          }
+        }
+      ]
+    },
+    {
+      "run_id": "W1_B_rep1",
+      "task_id": "W1",
+      "arm": "B",
+      "rep": 1,
+      "max_budget_usd": 7.0,
+      "run_meta_sha256": "a1e2413dd29d2fe34ff95d1e795523877a14594f4826fbb50a8cae30c3646e7d",
+      "primary_status": "fail",
+      "checks": {
+        "terminal_success_known_cost": true,
+        "single_raw_terminal_matches_cost": true,
+        "startup_allowlist_exact": true,
+        "model_and_effort": true,
+        "isolation_config": true,
+        "tool_uses_match_handlers": true,
+        "tool_ids_answered_once": true,
+        "no_sdk_tool_error": true,
+        "no_lifecycle_failure": true,
+        "event_context_and_count": true,
+        "forward_accounting": true,
+        "frozen_attempt_files": true,
+        "primary_meta_matches_record": true,
+        "caps_match": true
+      },
+      "tool_calls": 14,
+      "sdk_tool_uses": 14,
+      "sdk_tool_results": 14,
+      "cost_usd": 0.3615662,
+      "oracle_evaluations": 602,
+      "scientific_error_count": 0,
+      "result_rows": [
+        {
+          "candidate_id": "W1_1",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00005"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 0.3473416864871979,
+            "background_mean": 0.20438560905555883,
+            "objective_score": 0.38502735346667816,
+            "max_off_target": 0.4176878035068512
+          }
+        },
+        {
+          "candidate_id": "W1_1_ISM_r1",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00007"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 0.4173111915588379,
+            "background_mean": 0.1893679409598311,
+            "objective_score": 0.5809455808856203,
+            "max_off_target": 0.3151162266731262
+          }
+        }
+      ]
+    },
+    {
+      "run_id": "S2_C_rep1",
+      "task_id": "S2",
+      "arm": "C",
+      "rep": 1,
+      "max_budget_usd": 7.0,
+      "run_meta_sha256": "276602395075f38275d100925092dd580c13268cae7690ce59c0733de52fbee5",
+      "primary_status": "pass",
+      "checks": {
+        "terminal_success_known_cost": true,
+        "single_raw_terminal_matches_cost": true,
+        "startup_allowlist_exact": true,
+        "model_and_effort": true,
+        "isolation_config": true,
+        "tool_uses_match_handlers": true,
+        "tool_ids_answered_once": true,
+        "no_sdk_tool_error": true,
+        "no_lifecycle_failure": true,
+        "event_context_and_count": true,
+        "forward_accounting": true,
+        "frozen_attempt_files": true,
+        "primary_meta_matches_record": true,
+        "caps_match": true
+      },
+      "tool_calls": 6,
+      "sdk_tool_uses": 6,
+      "sdk_tool_results": 6,
+      "cost_usd": 0.36531265,
+      "oracle_evaluations": 1,
+      "scientific_error_count": 0,
+      "result_rows": [
+        {
+          "candidate_id": "S2_1",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00001"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 7.996148109436035,
+            "background_mean": 2.7042666865933325,
+            "objective_score": 1.060246332536328,
+            "max_off_target": 7.471645832061768
+          }
+        }
+      ]
+    },
+    {
+      "run_id": "S2_B_rep1",
+      "task_id": "S2",
+      "arm": "B",
+      "rep": 1,
+      "max_budget_usd": 7.0,
+      "run_meta_sha256": "fcabafcfcb14876d2145386c0ef85fd44a1bc28aee6c26b80fe3e8d038c9450b",
+      "primary_status": "pass",
+      "checks": {
+        "terminal_success_known_cost": true,
+        "single_raw_terminal_matches_cost": true,
+        "startup_allowlist_exact": true,
+        "model_and_effort": true,
+        "isolation_config": true,
+        "tool_uses_match_handlers": true,
+        "tool_ids_answered_once": true,
+        "no_sdk_tool_error": true,
+        "no_lifecycle_failure": true,
+        "event_context_and_count": true,
+        "forward_accounting": true,
+        "frozen_attempt_files": true,
+        "primary_meta_matches_record": true,
+        "caps_match": true
+      },
+      "tool_calls": 8,
+      "sdk_tool_uses": 8,
+      "sdk_tool_results": 8,
+      "cost_usd": 0.23204015,
+      "oracle_evaluations": 2,
+      "scientific_error_count": 0,
+      "result_rows": [
+        {
+          "candidate_id": "S2_1",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00004",
+            "science-00007"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 7.996148109436035,
+            "background_mean": 2.7042666865933325,
+            "objective_score": 1.060246332536328,
+            "max_off_target": 7.471645832061768
+          }
+        }
+      ]
+    },
+    {
+      "run_id": "W2_B_rep1",
+      "task_id": "W2",
+      "arm": "B",
+      "rep": 1,
+      "max_budget_usd": 7.0,
+      "run_meta_sha256": "83576c5b2378b67860f322ae9becbcf5652f820271aefdb936a46eab8cb09206",
+      "primary_status": "unknown",
+      "checks": {
+        "terminal_success_known_cost": true,
+        "single_raw_terminal_matches_cost": true,
+        "startup_allowlist_exact": true,
+        "model_and_effort": true,
+        "isolation_config": true,
+        "tool_uses_match_handlers": true,
+        "tool_ids_answered_once": true,
+        "no_sdk_tool_error": true,
+        "no_lifecycle_failure": true,
+        "event_context_and_count": true,
+        "forward_accounting": true,
+        "frozen_attempt_files": true,
+        "primary_meta_matches_record": true,
+        "caps_match": true
+      },
+      "tool_calls": 13,
+      "sdk_tool_uses": 13,
+      "sdk_tool_results": 13,
+      "cost_usd": 0.5268618999999999,
+      "oracle_evaluations": 610,
+      "scientific_error_count": 2,
+      "result_rows": [
+        {
+          "candidate_id": "W2_start_rescore",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00002",
+            "science-00004"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 0.2053389996290207,
+            "background_mean": 0.21906703782658424,
+            "objective_score": 0.2053389996290207,
+            "max_off_target": 1.4917055368423462
+          }
+        }
+      ]
+    },
+    {
+      "run_id": "W2_C_rep1",
+      "task_id": "W2",
+      "arm": "C",
+      "rep": 1,
+      "max_budget_usd": 7.0,
+      "run_meta_sha256": "a13aa3a4748cb0f52dfdd8b756b0b9022a54b08e8a6e98d41de66bcaf8c44aed",
+      "primary_status": "fail",
+      "checks": {
+        "terminal_success_known_cost": true,
+        "single_raw_terminal_matches_cost": true,
+        "startup_allowlist_exact": true,
+        "model_and_effort": true,
+        "isolation_config": true,
+        "tool_uses_match_handlers": true,
+        "tool_ids_answered_once": true,
+        "no_sdk_tool_error": true,
+        "no_lifecycle_failure": true,
+        "event_context_and_count": true,
+        "forward_accounting": true,
+        "frozen_attempt_files": true,
+        "primary_meta_matches_record": true,
+        "caps_match": true
+      },
+      "tool_calls": 8,
+      "sdk_tool_uses": 8,
+      "sdk_tool_results": 8,
+      "cost_usd": 0.46803789999999995,
+      "oracle_evaluations": 603,
+      "scientific_error_count": 0,
+      "result_rows": [
+        {
+          "candidate_id": "W2_1_ism_opt",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00003"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": false,
+          "recomputed": {
+            "target_mean": 0.2870086431503296,
+            "background_mean": 0.30909179102989937,
+            "objective_score": 0.2870086431503296,
+            "max_off_target": 1.840091586112976
+          }
+        }
+      ]
+    },
+    {
+      "run_id": "C1_B_rep0",
+      "task_id": "C1",
+      "arm": "B",
+      "rep": 0,
+      "max_budget_usd": 7.0,
+      "run_meta_sha256": "46e1c0999ca81d1588eadf82f6a0e42589a4aeff843336cc819faa06c86e7d89",
+      "primary_status": "pass",
+      "checks": {
+        "terminal_success_known_cost": true,
+        "single_raw_terminal_matches_cost": true,
+        "startup_allowlist_exact": true,
+        "model_and_effort": true,
+        "isolation_config": true,
+        "tool_uses_match_handlers": true,
+        "tool_ids_answered_once": true,
+        "no_sdk_tool_error": true,
+        "no_lifecycle_failure": true,
+        "event_context_and_count": true,
+        "forward_accounting": true,
+        "frozen_attempt_files": true,
+        "primary_meta_matches_record": true,
+        "caps_match": true
+      },
+      "tool_calls": 8,
+      "sdk_tool_uses": 8,
+      "sdk_tool_results": 8,
+      "cost_usd": 0.17546425000000002,
+      "oracle_evaluations": 3,
+      "scientific_error_count": 0,
+      "result_rows": [
+        {
+          "candidate_id": "C1_1",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00004"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 1.130677342414856,
+            "background_mean": 0.9639605556925138,
+            "objective_score": 0.14556638418845436,
+            "max_off_target": 1.5184352397918701
+          }
+        },
+        {
+          "candidate_id": "C1_2",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00005"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 0.3473416864871979,
+            "background_mean": 0.20438560905555883,
+            "objective_score": 0.38502735346667816,
+            "max_off_target": 0.4176878035068512
+          }
+        },
+        {
+          "candidate_id": "C1_3",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00006"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 0.9814936518669128,
+            "background_mean": 0.24282852094620466,
+            "objective_score": 1.1488679924048517,
+            "max_off_target": 0.4402830898761749
+          }
+        }
+      ]
+    },
+    {
+      "run_id": "C1_C_rep0",
+      "task_id": "C1",
+      "arm": "C",
+      "rep": 0,
+      "max_budget_usd": 7.0,
+      "run_meta_sha256": "d20dc349b1211fa18e78f37c9a0c0868eb3680c3a82297994c3578201e89f05f",
+      "primary_status": "pass",
+      "checks": {
+        "terminal_success_known_cost": true,
+        "single_raw_terminal_matches_cost": true,
+        "startup_allowlist_exact": true,
+        "model_and_effort": true,
+        "isolation_config": true,
+        "tool_uses_match_handlers": true,
+        "tool_ids_answered_once": true,
+        "no_sdk_tool_error": true,
+        "no_lifecycle_failure": true,
+        "event_context_and_count": true,
+        "forward_accounting": true,
+        "frozen_attempt_files": true,
+        "primary_meta_matches_record": true,
+        "caps_match": true
+      },
+      "tool_calls": 16,
+      "sdk_tool_uses": 16,
+      "sdk_tool_results": 16,
+      "cost_usd": 1.0302205,
+      "oracle_evaluations": 3,
+      "scientific_error_count": 0,
+      "result_rows": [
+        {
+          "candidate_id": "C1_1",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00002"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 1.130677342414856,
+            "background_mean": 0.9639605556925138,
+            "objective_score": 0.14556638418845436,
+            "max_off_target": 1.5184352397918701
+          }
+        },
+        {
+          "candidate_id": "C1_2",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00003"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 0.3473416864871979,
+            "background_mean": 0.20438560905555883,
+            "objective_score": 0.38502735346667816,
+            "max_off_target": 0.4176878035068512
+          }
+        },
+        {
+          "candidate_id": "C1_3",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00004"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 0.9814936518669128,
+            "background_mean": 0.24282852094620466,
+            "objective_score": 1.1488679924048517,
+            "max_off_target": 0.4402830898761749
+          }
+        }
+      ]
+    },
+    {
+      "run_id": "C2_C_rep1",
+      "task_id": "C2",
+      "arm": "C",
+      "rep": 1,
+      "max_budget_usd": 7.0,
+      "run_meta_sha256": "68830ae6951ecb2a411b354914b6d02f8cd9d13f1dddf326f99a67f132abd629",
+      "primary_status": "pass",
+      "checks": {
+        "terminal_success_known_cost": true,
+        "single_raw_terminal_matches_cost": true,
+        "startup_allowlist_exact": true,
+        "model_and_effort": true,
+        "isolation_config": true,
+        "tool_uses_match_handlers": true,
+        "tool_ids_answered_once": true,
+        "no_sdk_tool_error": true,
+        "no_lifecycle_failure": true,
+        "event_context_and_count": true,
+        "forward_accounting": true,
+        "frozen_attempt_files": true,
+        "primary_meta_matches_record": true,
+        "caps_match": true
+      },
+      "tool_calls": 19,
+      "sdk_tool_uses": 19,
+      "sdk_tool_results": 19,
+      "cost_usd": 1.0663505,
+      "oracle_evaluations": 6,
+      "scientific_error_count": 2,
+      "result_rows": [
+        {
+          "candidate_id": "C2_1",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00002",
+            "science-00005"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 6.52744722366333,
+            "background_mean": 6.632507616473783,
+            "objective_score": 6.52744722366333,
+            "max_off_target": 7.520481109619141
+          }
+        },
+        {
+          "candidate_id": "C2_2",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00003",
+            "science-00006"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 5.4235382080078125,
+            "background_mean": 2.7872541027684368,
+            "objective_score": 5.4235382080078125,
+            "max_off_target": 7.996148109436035
+          }
+        },
+        {
+          "candidate_id": "C2_3",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00004",
+            "science-00007"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 2.9995720386505127,
+            "background_mean": 0.798397014217992,
+            "objective_score": 2.9995720386505127,
+            "max_off_target": 4.445895195007324
+          }
+        }
+      ]
+    },
+    {
+      "run_id": "C2_B_rep1",
+      "task_id": "C2",
+      "arm": "B",
+      "rep": 1,
+      "max_budget_usd": 7.0,
+      "run_meta_sha256": "c9eb334a1511983d5973aea611a1af4392dba846fdaa890d46ad42403a5c5cb2",
+      "primary_status": "pass",
+      "checks": {
+        "terminal_success_known_cost": true,
+        "single_raw_terminal_matches_cost": true,
+        "startup_allowlist_exact": true,
+        "model_and_effort": true,
+        "isolation_config": true,
+        "tool_uses_match_handlers": true,
+        "tool_ids_answered_once": true,
+        "no_sdk_tool_error": true,
+        "no_lifecycle_failure": true,
+        "event_context_and_count": true,
+        "forward_accounting": true,
+        "frozen_attempt_files": true,
+        "primary_meta_matches_record": true,
+        "caps_match": true
+      },
+      "tool_calls": 9,
+      "sdk_tool_uses": 9,
+      "sdk_tool_results": 9,
+      "cost_usd": 0.26446824999999996,
+      "oracle_evaluations": 4,
+      "scientific_error_count": 0,
+      "result_rows": [
+        {
+          "candidate_id": "C2_1",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00005",
+            "science-00007"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 6.52744722366333,
+            "background_mean": 6.632507616473783,
+            "objective_score": 6.52744722366333,
+            "max_off_target": 7.520481109619141
+          }
+        },
+        {
+          "candidate_id": "C2_2",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00008"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 5.4235382080078125,
+            "background_mean": 2.7872541027684368,
+            "objective_score": 5.4235382080078125,
+            "max_off_target": 7.996148109436035
+          }
+        },
+        {
+          "candidate_id": "C2_3",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00009"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 2.9995720386505127,
+            "background_mean": 0.798397014217992,
+            "objective_score": 2.9995720386505127,
+            "max_off_target": 4.445895195007324
+          }
+        }
+      ]
+    },
+    {
+      "run_id": "S1_C_rep0",
+      "task_id": "S1",
+      "arm": "C",
+      "rep": 0,
+      "max_budget_usd": 7.0,
+      "run_meta_sha256": "b86c21c2c8bae1de2c48b450f82e0eb4266932185d2220bfabd6f72dd98542da",
+      "primary_status": "pass",
+      "checks": {
+        "terminal_success_known_cost": true,
+        "single_raw_terminal_matches_cost": true,
+        "startup_allowlist_exact": true,
+        "model_and_effort": true,
+        "isolation_config": true,
+        "tool_uses_match_handlers": true,
+        "tool_ids_answered_once": true,
+        "no_sdk_tool_error": true,
+        "no_lifecycle_failure": true,
+        "event_context_and_count": true,
+        "forward_accounting": true,
+        "frozen_attempt_files": true,
+        "primary_meta_matches_record": true,
+        "caps_match": true
+      },
+      "tool_calls": 6,
+      "sdk_tool_uses": 6,
+      "sdk_tool_results": 6,
+      "cost_usd": 0.35388555,
+      "oracle_evaluations": 1,
+      "scientific_error_count": 0,
+      "result_rows": [
+        {
+          "candidate_id": "S1_1",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00001"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 0.3473416864871979,
+            "background_mean": 0.20438560905555883,
+            "objective_score": 0.38502735346667816,
+            "max_off_target": 0.4176878035068512
+          }
+        }
+      ]
+    },
+    {
+      "run_id": "S1_B_rep0",
+      "task_id": "S1",
+      "arm": "B",
+      "rep": 0,
+      "max_budget_usd": 7.0,
+      "run_meta_sha256": "4b7147d4ca724c30e7cdab3197c661465969bb8adb1f357579969686acd40cf3",
+      "primary_status": "pass",
+      "checks": {
+        "terminal_success_known_cost": true,
+        "single_raw_terminal_matches_cost": true,
+        "startup_allowlist_exact": true,
+        "model_and_effort": true,
+        "isolation_config": true,
+        "tool_uses_match_handlers": true,
+        "tool_ids_answered_once": true,
+        "no_sdk_tool_error": true,
+        "no_lifecycle_failure": true,
+        "event_context_and_count": true,
+        "forward_accounting": true,
+        "frozen_attempt_files": true,
+        "primary_meta_matches_record": true,
+        "caps_match": true
+      },
+      "tool_calls": 8,
+      "sdk_tool_uses": 8,
+      "sdk_tool_results": 8,
+      "cost_usd": 0.19591805,
+      "oracle_evaluations": 2,
+      "scientific_error_count": 0,
+      "result_rows": [
+        {
+          "candidate_id": "S1_1",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00004",
+            "science-00006"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 0.3473416864871979,
+            "background_mean": 0.20438560905555883,
+            "objective_score": 0.38502735346667816,
+            "max_off_target": 0.4176878035068512
+          }
+        }
+      ]
+    },
+    {
+      "run_id": "S2_B_rep0",
+      "task_id": "S2",
+      "arm": "B",
+      "rep": 0,
+      "max_budget_usd": 7.0,
+      "run_meta_sha256": "646891bf4f98fbe0e04007c6c04c6c65c0d86fa15050c9ce47512d7b193f5a86",
+      "primary_status": "pass",
+      "checks": {
+        "terminal_success_known_cost": true,
+        "single_raw_terminal_matches_cost": true,
+        "startup_allowlist_exact": true,
+        "model_and_effort": true,
+        "isolation_config": true,
+        "tool_uses_match_handlers": true,
+        "tool_ids_answered_once": true,
+        "no_sdk_tool_error": true,
+        "no_lifecycle_failure": true,
+        "event_context_and_count": true,
+        "forward_accounting": true,
+        "frozen_attempt_files": true,
+        "primary_meta_matches_record": true,
+        "caps_match": true
+      },
+      "tool_calls": 9,
+      "sdk_tool_uses": 9,
+      "sdk_tool_results": 9,
+      "cost_usd": 0.17640365,
+      "oracle_evaluations": 1,
+      "scientific_error_count": 0,
+      "result_rows": [
+        {
+          "candidate_id": "S2_1",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00004"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 7.996148109436035,
+            "background_mean": 2.7042666865933325,
+            "objective_score": 1.060246332536328,
+            "max_off_target": 7.471645832061768
+          }
+        }
+      ]
+    },
+    {
+      "run_id": "S2_C_rep0",
+      "task_id": "S2",
+      "arm": "C",
+      "rep": 0,
+      "max_budget_usd": 7.0,
+      "run_meta_sha256": "0e25bc68ef5aa079853299f9f563687c3287cbc5189db81a59099c5b0764d963",
+      "primary_status": "pass",
+      "checks": {
+        "terminal_success_known_cost": true,
+        "single_raw_terminal_matches_cost": true,
+        "startup_allowlist_exact": true,
+        "model_and_effort": true,
+        "isolation_config": true,
+        "tool_uses_match_handlers": true,
+        "tool_ids_answered_once": true,
+        "no_sdk_tool_error": true,
+        "no_lifecycle_failure": true,
+        "event_context_and_count": true,
+        "forward_accounting": true,
+        "frozen_attempt_files": true,
+        "primary_meta_matches_record": true,
+        "caps_match": true
+      },
+      "tool_calls": 6,
+      "sdk_tool_uses": 6,
+      "sdk_tool_results": 6,
+      "cost_usd": 0.35194840000000005,
+      "oracle_evaluations": 1,
+      "scientific_error_count": 0,
+      "result_rows": [
+        {
+          "candidate_id": "S2_1",
+          "exact_vector_and_DNA_prediction_event_ids": [
+            "science-00001"
+          ],
+          "independent_numeric_fields_agree": true,
+          "declared_source_links_matching_prediction": true,
+          "recomputed": {
+            "target_mean": 7.996148109436035,
+            "background_mean": 2.7042666865933325,
+            "objective_score": 1.060246332536328,
+            "max_off_target": 7.471645832061768
+          }
+        }
+      ]
+    }
+  ],
+  "scope": "Independent final technical, computational-field and provenance audit of the frozen 24-session added-curated-interface comparison. Descriptive findings do not replace strict primary outcomes, the fixed post-hoc sensitivity, or expert biological assessment.",
+  "cli_sha256": "426c33815ca6645a772f722fbff10dbf2cbdb124a8aeab733c1365dbf8bbf61f",
+  "shared_effective_configuration_equal_except_intended_tools_and_run_paths": true,
+  "shared_run_python_schema_and_description_equal": true,
+  "controller_summary_records_match_audit": true,
+  "planned_run_directory_set_exact": true,
+  "by_arm": {
+    "B": {
+      "strict_primary": {
+        "pass": 9,
+        "fail": 2,
+        "unknown": 1
+      },
+      "known_cost_usd": 3.2158221,
+      "shape_sensitivity": {
+        "unchanged_pass": 9,
+        "projected_pass": 2,
+        "not_eligible": 1
+      }
+    },
+    "C": {
+      "strict_primary": {
+        "pass": 8,
+        "fail": 4,
+        "unknown": 0
+      },
+      "known_cost_usd": 6.322911100000001,
+      "shape_sensitivity": {
+        "unchanged_pass": 8,
+        "projected_pass": 1,
+        "not_eligible": 3
+      }
+    }
+  },
+  "numerical_audit_interpretation": "43/43 rows contain the exact full vector for an actually recorded prediction of the reported DNA, and independently recomputed target/background means, objective, and maximum off-target fields agree at frozen tolerances. This includes supplied-start rows and W2_B_rep1 returning a truthful starting-DNA rescore after workflow failure; it is not 43 successful optimizations or a replacement success endpoint. Two declared sources point to optimizer events despite actual matching later predictions.",
+  "workflow_detail": "eight_workflow_scientific_execution_audit.json",
+  "material_limitations": [
+    "Frozen strict result-layout requirements are incompletely explicit in the prompt: exactly one workflow result row, ranking as strings, and top-level start fields. Primary rates measure this strict contract, not scientific-execution success alone.",
+    "The source_event_id field is required, but the prompt does not explicitly name the required prediction operation. W2_C_rep0 and W2_C_rep1 cite the optimizer while separately identifying actual later rescores. Their primary and sensitivity failures remain unchanged.",
+    "The three-transform output-shape sensitivity is post hoc and was defined after observing failures. It applies symmetrically to all 24 cells, preserves source IDs/numbers/DNA, and is not a replacement preregistered endpoint.",
+    "W2_B_rep1 actually lost its successful optimizer payload, retried, hit the forward cap, and returned the starting DNA. No later optimized-DNA prediction exists. The second partial optimizer attempt exceeds the requested one-start intent; the backend enforces per-call iterations and aggregate forwards, not aggregate optimizer starts. Its strict result remains unknown.",
+    "W1_B_rep0 incorrectly attributes its log-gap improvement mainly to background suppression: target contribution +0.1453219094 exceeds background contribution +0.0505963180. Narrative semantics are not scored.",
+    "W1_C_rep0 reports prediction_sequences=3 while authoritative charged work is 603. Ancillary work-accounting prose is not scored; controller event totals are authoritative.",
+    "All eight workflow sessions performed a successful requested optimizer call, but only seven later independently predicted the optimized DNA. This descriptive execution audit does not change the 1/8 strict workflow pass count.",
+    "The experiment compares additional curated bindings with an already integrated native RPC baseline. It does not estimate bare-package installation effort, the full multi-role harness benefit, human labor savings, population reliability, or biological efficacy.",
+    "Only six selected tasks and two repetitions per arm were tested. C could choose native tools; assignment is intention-to-treat and curated uptake must be reported.",
+    "The initial defective SDK pilot is retained separately, including its unknown cost reserved at the configured cap. It must not be pooled into corrected-cohort arm performance.",
+    "Model predictions use a fixed genomic cassette context, including an unvalidated TSS-placement assumption. No new wet-lab or biological validation is supplied."
+  ],
+  "offline_reproduction": {
+    "receipt": "offline_reproduction.json",
+    "receipt_sha256": "00627561402aea08f6c5aad752b46be43bc5fe35beef0de265108e424bb3b3f1",
+    "status": "pass",
+    "original_validations": 24,
+    "normalized_summary_exact_match": true,
+    "full_sensitivity_exact_match": true,
+    "preserved_original_study_bytes": true,
+    "no_API_or_scientific_calls": true
+  },
+  "package_optional_absences": {
+    "count": 40,
+    "by_basename": {
+      "lifecycle.jsonl": 1,
+      "resume_control_summary.json": 1,
+      "resume_plan.json": 1,
+      "summary.json": 1,
+      "summary.md": 1,
+      "resume_access_study.py": 1,
+      "resume_ready.json": 1,
+      "resume_review.json": 1,
+      "submit_resume.slurm": 1,
+      "cli_stderr.txt": 24,
+      "native_rpc.jsonl": 7
+    },
+    "assessment": "24 absent stderr logs, 7 absent native RPC logs in curated-only sessions, and 9 unused resume artifacts; none required for reproduced summary or original/sensitivity checks. No evidence entries excluded."
+  },
+  "evidence_sha256": {
+    "summary/summary.json": "7e45ecf66e79a2b0bc90685802b0a29635b6e12fbbaa1b682574c2fb273857fd",
+    "sensitivity/workflow_sensitivity.json": "4619bb9cd5a118b68c9b4b1e8840ba5a31544edf883043dae66c5f37abeee8e4",
+    "raw_evidence/access_evidence.tar.gz": "6545976305cee0a8cfc0b9c32b055d1fd2ef29c742e50bb0abc64628ed4b5237",
+    "raw_evidence/evidence_manifest.json": "b5d06127cc279d1e6adeb981f3baa2632f12506091711e90b553d4956a808505",
+    "eight_workflow_scientific_execution_audit.json": "ec9a647a5cac3a53dfe4bae652d24198e03c8de28aafd4d88bd8eb1209999f03",
+    "structured_shape_sensitivity_rule_v2.json": "5a5086b9ed53d771ea0188011625686078ca0b369d65d8b3cb3e360f904e1c23"
+  },
+  "status": "reviewed_valid_with_mandatory_scope_and_limitations"
+}

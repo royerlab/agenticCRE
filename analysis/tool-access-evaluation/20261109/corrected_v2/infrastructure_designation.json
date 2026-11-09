@@ -1,0 +1,68 @@
+{
+  "schema_version": "tool-access-infrastructure-designation-v1",
+  "designation": "reviewed_valid",
+  "reviewed_at": "2026-11-09T22:23:46.020582+00:00",
+  "reviewer": "Independent reviewer /root/bridge_fix_review",
+  "study_sha256": "27101918166b2345977bd0116b28624044813f06ed3c8543aa0f93a0d2755c3e",
+  "valid_for": "Descriptive comparison of adding curated MCP bindings to an already integrated native scientific RPC interface, using the frozen 24 sessions and strict output contract. Technical validity and evidence traceability only.",
+  "not_a_designation_of": "All recommendations being scientifically correct; broad agent reliability; full multi-role harness advantage; human effort reduction; biological validation; or absence of contract ambiguity.",
+  "required_disclosures": [
+    "Frozen strict result-layout requirements are incompletely explicit in the prompt: exactly one workflow result row, ranking as strings, and top-level start fields. Primary rates measure this strict contract, not scientific-execution success alone.",
+    "The source_event_id field is required, but the prompt does not explicitly name the required prediction operation. W2_C_rep0 and W2_C_rep1 cite the optimizer while separately identifying actual later rescores. Their primary and sensitivity failures remain unchanged.",
+    "The three-transform output-shape sensitivity is post hoc and was defined after observing failures. It applies symmetrically to all 24 cells, preserves source IDs/numbers/DNA, and is not a replacement preregistered endpoint.",
+    "W2_B_rep1 actually lost its successful optimizer payload, retried, hit the forward cap, and returned the starting DNA. No later optimized-DNA prediction exists. The second partial optimizer attempt exceeds the requested one-start intent; the backend enforces per-call iterations and aggregate forwards, not aggregate optimizer starts. Its strict result remains unknown.",
+    "W1_B_rep0 incorrectly attributes its log-gap improvement mainly to background suppression: target contribution +0.1453219094 exceeds background contribution +0.0505963180. Narrative semantics are not scored.",
+    "W1_C_rep0 reports prediction_sequences=3 while authoritative charged work is 603. Ancillary work-accounting prose is not scored; controller event totals are authoritative.",
+    "All eight workflow sessions performed a successful requested optimizer call, but only seven later independently predicted the optimized DNA. This descriptive execution audit does not change the 1/8 strict workflow pass count.",
+    "The experiment compares additional curated bindings with an already integrated native RPC baseline. It does not estimate bare-package installation effort, the full multi-role harness benefit, human labor savings, population reliability, or biological efficacy.",
+    "Only six selected tasks and two repetitions per arm were tested. C could choose native tools; assignment is intention-to-treat and curated uptake must be reported.",
+    "The initial defective SDK pilot is retained separately, including its unknown cost reserved at the configured cap. It must not be pooled into corrected-cohort arm performance.",
+    "Model predictions use a fixed genomic cassette context, including an unvalidated TSS-placement assumption. No new wet-lab or biological validation is supplied."
+  ],
+  "gates": {
+    "exact_frozen_and_external_hashes": true,
+    "checkpoint_genome_and_cli_hashes": true,
+    "same_model_prompts_context_and_shared_execution_configuration": true,
+    "intended_arm_tool_allowlists_exact": true,
+    "all_24_normal_known_cost_terminal_sessions": true,
+    "raw_uses_handlers_results_concordant": 241,
+    "sdk_tool_errors": 0,
+    "sdk_interruption_blocks": 0,
+    "no_unplanned_attempt_directories": true,
+    "all_original_checks_reproduced_offline": 24,
+    "normalized_summary_exact_match": true,
+    "full_fixed_sensitivity_exact_match": true,
+    "primary_outcomes_preserved": true
+  },
+  "counts": {
+    "strict_primary": {
+      "pass": 17,
+      "fail": 6,
+      "unknown": 1
+    },
+    "strict_primary_by_arm": {
+      "B": {
+        "pass": 9,
+        "fail": 2,
+        "unknown": 1
+      },
+      "C": {
+        "pass": 8,
+        "fail": 4,
+        "unknown": 0
+      }
+    },
+    "post_hoc_shape_sensitivity": {
+      "projected_pass": 3,
+      "unchanged_pass": 17,
+      "not_eligible": 4,
+      "unavailable": 0
+    }
+  },
+  "blocking_infrastructure_findings": [],
+  "final_audit_path": "final_audit.json",
+  "final_audit_sha256": "7c9ef1afa9266177be7f05851e3fb2676119b3647b7092899e6af58b9a8517fe",
+  "offline_reproduction_path": "offline_reproduction.json",
+  "offline_reproduction_sha256": "00627561402aea08f6c5aad752b46be43bc5fe35beef0de265108e424bb3b3f1",
+  "reason": "All 24 frozen sessions have normal known-cost SDK terminals, exact intended tool inventories, matched shared configuration, and concordant raw tool/handler evidence; frozen scientific assets and all original validations verify, and offline reports reproduce exactly. Validity is restricted to the descriptive added-curated-interface comparison under the strict output contract. Incompletely specified layout/source-field rules, adaptive post-hoc sensitivity, and a per-call iteration/aggregate-forward instrument that does not enforce aggregate optimizer starts must be disclosed. This designation does not certify whole-answer scientific correctness, biological efficacy, general reliability, or human effort savings."
+}

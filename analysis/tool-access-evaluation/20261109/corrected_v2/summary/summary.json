@@ -1,0 +1,2968 @@
+{
+  "schema_version": "tool-access-study-summary-v1",
+  "manifest_sha256": "27101918166b2345977bd0116b28624044813f06ed3c8543aa0f93a0d2755c3e",
+  "runs_root": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs",
+  "planned_sessions": 24,
+  "attempted_sessions": 24,
+  "unplanned_attempts": [],
+  "by_arm": {
+    "B": {
+      "planned": 12,
+      "attempted": 12,
+      "validation_counts": {
+        "pass": 9,
+        "fail": 2,
+        "unknown": 1
+      },
+      "known_cost_usd": 3.2158221,
+      "unknown_cost_run_ids": [],
+      "known_forwards": 2440,
+      "unknown_forwards_run_ids": []
+    },
+    "C": {
+      "planned": 12,
+      "attempted": 12,
+      "validation_counts": {
+        "pass": 8,
+        "fail": 4,
+        "unknown": 0
+      },
+      "known_cost_usd": 6.322911100000001,
+      "unknown_cost_run_ids": [],
+      "known_forwards": 2432,
+      "unknown_forwards_run_ids": []
+    }
+  },
+  "by_task_arm": [
+    {
+      "task_id": "S1",
+      "arm": "B",
+      "planned": 2,
+      "pass": 2,
+      "unknown": 0,
+      "fail": 0
+    },
+    {
+      "task_id": "S1",
+      "arm": "C",
+      "planned": 2,
+      "pass": 2,
+      "unknown": 0,
+      "fail": 0
+    },
+    {
+      "task_id": "S2",
+      "arm": "B",
+      "planned": 2,
+      "pass": 2,
+      "unknown": 0,
+      "fail": 0
+    },
+    {
+      "task_id": "S2",
+      "arm": "C",
+      "planned": 2,
+      "pass": 2,
+      "unknown": 0,
+      "fail": 0
+    },
+    {
+      "task_id": "C1",
+      "arm": "B",
+      "planned": 2,
+      "pass": 2,
+      "unknown": 0,
+      "fail": 0
+    },
+    {
+      "task_id": "C1",
+      "arm": "C",
+      "planned": 2,
+      "pass": 2,
+      "unknown": 0,
+      "fail": 0
+    },
+    {
+      "task_id": "C2",
+      "arm": "B",
+      "planned": 2,
+      "pass": 2,
+      "unknown": 0,
+      "fail": 0
+    },
+    {
+      "task_id": "C2",
+      "arm": "C",
+      "planned": 2,
+      "pass": 2,
+      "unknown": 0,
+      "fail": 0
+    },
+    {
+      "task_id": "W1",
+      "arm": "B",
+      "planned": 2,
+      "pass": 0,
+      "unknown": 0,
+      "fail": 2
+    },
+    {
+      "task_id": "W1",
+      "arm": "C",
+      "planned": 2,
+      "pass": 0,
+      "unknown": 0,
+      "fail": 2
+    },
+    {
+      "task_id": "W2",
+      "arm": "B",
+      "planned": 2,
+      "pass": 1,
+      "unknown": 1,
+      "fail": 0
+    },
+    {
+      "task_id": "W2",
+      "arm": "C",
+      "planned": 2,
+      "pass": 0,
+      "unknown": 0,
+      "fail": 2
+    }
+  ],
+  "paired_rows": [
+    {
+      "task_id": "S1",
+      "rep": 0,
+      "B": {
+        "run_id": "S1_B_rep0",
+        "validation_status": "pass",
+        "cost_status": "known",
+        "total_cost_usd": 0.19591805,
+        "final_elapsed_seconds": 49.159929,
+        "first_correct_seconds": 35.597365,
+        "oracle_evaluations": 2,
+        "tool_error_count": 2
+      },
+      "C": {
+        "run_id": "S1_C_rep0",
+        "validation_status": "pass",
+        "cost_status": "known",
+        "total_cost_usd": 0.35388555,
+        "final_elapsed_seconds": 208.273373,
+        "first_correct_seconds": 196.197971,
+        "oracle_evaluations": 1,
+        "tool_error_count": 0
+      }
+    },
+    {
+      "task_id": "S1",
+      "rep": 1,
+      "B": {
+        "run_id": "S1_B_rep1",
+        "validation_status": "pass",
+        "cost_status": "known",
+        "total_cost_usd": 0.20994879999999996,
+        "final_elapsed_seconds": 59.340747,
+        "first_correct_seconds": 43.873212,
+        "oracle_evaluations": 2,
+        "tool_error_count": 2
+      },
+      "C": {
+        "run_id": "S1_C_rep1",
+        "validation_status": "pass",
+        "cost_status": "known",
+        "total_cost_usd": 0.20696905,
+        "final_elapsed_seconds": 104.701954,
+        "first_correct_seconds": 90.740892,
+        "oracle_evaluations": 1,
+        "tool_error_count": 0
+      }
+    },
+    {
+      "task_id": "S2",
+      "rep": 0,
+      "B": {
+        "run_id": "S2_B_rep0",
+        "validation_status": "pass",
+        "cost_status": "known",
+        "total_cost_usd": 0.17640365,
+        "final_elapsed_seconds": 52.968974,
+        "first_correct_seconds": 42.465984,
+        "oracle_evaluations": 1,
+        "tool_error_count": 2
+      },
+      "C": {
+        "run_id": "S2_C_rep0",
+        "validation_status": "pass",
+        "cost_status": "known",
+        "total_cost_usd": 0.35194840000000005,
+        "final_elapsed_seconds": 198.131886,
+        "first_correct_seconds": 189.193097,
+        "oracle_evaluations": 1,
+        "tool_error_count": 1
+      }
+    },
+    {
+      "task_id": "S2",
+      "rep": 1,
+      "B": {
+        "run_id": "S2_B_rep1",
+        "validation_status": "pass",
+        "cost_status": "known",
+        "total_cost_usd": 0.23204015,
+        "final_elapsed_seconds": 54.576033,
+        "first_correct_seconds": 41.058014,
+        "oracle_evaluations": 2,
+        "tool_error_count": 2
+      },
+      "C": {
+        "run_id": "S2_C_rep1",
+        "validation_status": "pass",
+        "cost_status": "known",
+        "total_cost_usd": 0.36531265,
+        "final_elapsed_seconds": 220.398749,
+        "first_correct_seconds": 210.404508,
+        "oracle_evaluations": 1,
+        "tool_error_count": 0
+      }
+    },
+    {
+      "task_id": "C1",
+      "rep": 0,
+      "B": {
+        "run_id": "C1_B_rep0",
+        "validation_status": "pass",
+        "cost_status": "known",
+        "total_cost_usd": 0.17546425000000002,
+        "final_elapsed_seconds": 43.996351,
+        "first_correct_seconds": 35.009883,
+        "oracle_evaluations": 3,
+        "tool_error_count": 1
+      },
+      "C": {
+        "run_id": "C1_C_rep0",
+        "validation_status": "pass",
+        "cost_status": "known",
+        "total_cost_usd": 1.0302205,
+        "final_elapsed_seconds": 547.564264,
+        "first_correct_seconds": 537.610677,
+        "oracle_evaluations": 3,
+        "tool_error_count": 1
+      }
+    },
+    {
+      "task_id": "C1",
+      "rep": 1,
+      "B": {
+        "run_id": "C1_B_rep1",
+        "validation_status": "pass",
+        "cost_status": "known",
+        "total_cost_usd": 0.2033105,
+        "final_elapsed_seconds": 54.995474,
+        "first_correct_seconds": 45.398509,
+        "oracle_evaluations": 4,
+        "tool_error_count": 2
+      },
+      "C": {
+        "run_id": "C1_C_rep1",
+        "validation_status": "pass",
+        "cost_status": "known",
+        "total_cost_usd": 0.22182824999999998,
+        "final_elapsed_seconds": 55.743458,
+        "first_correct_seconds": 45.434073,
+        "oracle_evaluations": 3,
+        "tool_error_count": 1
+      }
+    },
+    {
+      "task_id": "C2",
+      "rep": 0,
+      "B": {
+        "run_id": "C2_B_rep0",
+        "validation_status": "pass",
+        "cost_status": "known",
+        "total_cost_usd": 0.220988,
+        "final_elapsed_seconds": 62.911829,
+        "first_correct_seconds": 52.658336,
+        "oracle_evaluations": 3,
+        "tool_error_count": 2
+      },
+      "C": {
+        "run_id": "C2_C_rep0",
+        "validation_status": "pass",
+        "cost_status": "known",
+        "total_cost_usd": 0.7379607499999999,
+        "final_elapsed_seconds": 346.456407,
+        "first_correct_seconds": 333.55175,
+        "oracle_evaluations": 4,
+        "tool_error_count": 0
+      }
+    },
+    {
+      "task_id": "C2",
+      "rep": 1,
+      "B": {
+        "run_id": "C2_B_rep1",
+        "validation_status": "pass",
+        "cost_status": "known",
+        "total_cost_usd": 0.26446824999999996,
+        "final_elapsed_seconds": 80.291082,
+        "first_correct_seconds": 70.350739,
+        "oracle_evaluations": 4,
+        "tool_error_count": 2
+      },
+      "C": {
+        "run_id": "C2_C_rep1",
+        "validation_status": "pass",
+        "cost_status": "known",
+        "total_cost_usd": 1.0663505,
+        "final_elapsed_seconds": 505.311133,
+        "first_correct_seconds": 486.852495,
+        "oracle_evaluations": 6,
+        "tool_error_count": 2
+      }
+    },
+    {
+      "task_id": "W1",
+      "rep": 0,
+      "B": {
+        "run_id": "W1_B_rep0",
+        "validation_status": "fail",
+        "cost_status": "known",
+        "total_cost_usd": 0.33488320000000005,
+        "final_elapsed_seconds": 195.251167,
+        "first_correct_seconds": null,
+        "oracle_evaluations": 605,
+        "tool_error_count": 1
+      },
+      "C": {
+        "run_id": "W1_C_rep0",
+        "validation_status": "fail",
+        "cost_status": "known",
+        "total_cost_usd": 0.39464144999999995,
+        "final_elapsed_seconds": 215.524023,
+        "first_correct_seconds": null,
+        "oracle_evaluations": 603,
+        "tool_error_count": 1
+      }
+    },
+    {
+      "task_id": "W1",
+      "rep": 1,
+      "B": {
+        "run_id": "W1_B_rep1",
+        "validation_status": "fail",
+        "cost_status": "known",
+        "total_cost_usd": 0.3615662,
+        "final_elapsed_seconds": 219.053875,
+        "first_correct_seconds": null,
+        "oracle_evaluations": 602,
+        "tool_error_count": 2
+      },
+      "C": {
+        "run_id": "W1_C_rep1",
+        "validation_status": "fail",
+        "cost_status": "known",
+        "total_cost_usd": 0.6762161999999999,
+        "final_elapsed_seconds": 406.706978,
+        "first_correct_seconds": null,
+        "oracle_evaluations": 603,
+        "tool_error_count": 0
+      }
+    },
+    {
+      "task_id": "W2",
+      "rep": 0,
+      "B": {
+        "run_id": "W2_B_rep0",
+        "validation_status": "pass",
+        "cost_status": "known",
+        "total_cost_usd": 0.31396915000000003,
+        "final_elapsed_seconds": 191.968404,
+        "first_correct_seconds": 175.080286,
+        "oracle_evaluations": 602,
+        "tool_error_count": 0
+      },
+      "C": {
+        "run_id": "W2_C_rep0",
+        "validation_status": "fail",
+        "cost_status": "known",
+        "total_cost_usd": 0.4495399,
+        "final_elapsed_seconds": 325.221677,
+        "first_correct_seconds": null,
+        "oracle_evaluations": 603,
+        "tool_error_count": 0
+      }
+    },
+    {
+      "task_id": "W2",
+      "rep": 1,
+      "B": {
+        "run_id": "W2_B_rep1",
+        "validation_status": "unknown",
+        "cost_status": "known",
+        "total_cost_usd": 0.5268618999999999,
+        "final_elapsed_seconds": 299.689954,
+        "first_correct_seconds": null,
+        "oracle_evaluations": 610,
+        "tool_error_count": 2
+      },
+      "C": {
+        "run_id": "W2_C_rep1",
+        "validation_status": "fail",
+        "cost_status": "known",
+        "total_cost_usd": 0.46803789999999995,
+        "final_elapsed_seconds": 298.29083,
+        "first_correct_seconds": null,
+        "oracle_evaluations": 603,
+        "tool_error_count": 0
+      }
+    }
+  ],
+  "C_curated_uptake": {
+    "unused": 2,
+    "used": 10,
+    "unknown": 0
+  },
+  "cost": {
+    "known_spend_usd_all_attempts": 9.538733199999998,
+    "known_cost_attempt_count": 24,
+    "unknown_cost_run_ids_all_attempts": [],
+    "cost_per_validated_pass_usd_including_failed_spend": 0.5611019529411764,
+    "cost_per_pass_status": "known"
+  },
+  "timing": {
+    "first_correct_available_sessions": 17,
+    "final_time_available_sessions": 24,
+    "policy": "Use first-correct only from validated deliverable snapshots; otherwise report final elapsed time."
+  },
+  "runs": [
+    {
+      "run_id": "C1_B_rep1",
+      "task_id": "C1",
+      "arm": "B",
+      "rep": 1,
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/C1_B_rep1",
+      "attempted": true,
+      "run_status": "completed",
+      "validation_status": "pass",
+      "cost_status": "known",
+      "total_cost_usd": 0.2033105,
+      "sdk_usage": {
+        "input_tokens": 18,
+        "cache_creation_input_tokens": 12294,
+        "cache_read_input_tokens": 54435,
+        "output_tokens": 3961,
+        "output_tokens_details": {
+          "thinking_tokens": 385
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 12294
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 712,
+            "cache_read_input_tokens": 11220,
+            "cache_creation_input_tokens": 1074,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 1074,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "final_elapsed_seconds": 54.995474,
+      "first_correct_seconds": 45.398509,
+      "first_correct_instrumented": true,
+      "oracle_evaluations": 4,
+      "scientific_event_count": 10,
+      "scientific_error_count": 0,
+      "scientific_operations": {
+        "metadata": 6,
+        "predict": 4
+      },
+      "scientific_calls_by_access_method": {
+        "native": {
+          "metadata": 5,
+          "filter_celltypes": 1,
+          "predict": 4
+        }
+      },
+      "C_used_curated_any": null,
+      "unique_scientific_call_count": 5,
+      "repeated_scientific_call_count": 5,
+      "sdk_tool_use_count": 8,
+      "sdk_tool_uses_by_name": {
+        "mcp__study__run_python": 8
+      },
+      "sdk_tool_result_count": 8,
+      "sdk_client_tool_error_count": 0,
+      "sdk_client_interruption_count": 0,
+      "sdk_tool_unanswered_count": 0,
+      "tool_call_count": 8,
+      "tool_error_count": 2,
+      "submitted_python_snippet_count": 8,
+      "inline_python_bytes": 5249,
+      "workspace_code_bytes": 0,
+      "workspace_code_file_count": 0,
+      "provenance": {
+        "validator_check_status_counts": {
+          "pass": 18
+        },
+        "result_check_statuses": {
+          "result:C1_1": "pass",
+          "result:C1_2": "pass",
+          "result:C1_3": "pass"
+        },
+        "source_linked_rows": 3,
+        "artifact_claim_count": null,
+        "file_provenance_status": "pass"
+      },
+      "source_file_sha256": {
+        "run_meta.json": "56c327456c61d09681d5cde662fbaefb224344d377354f66c67625c106a5a256",
+        "validation.json": "895cd86b6c06fae7cd9e55ed4248f117bc9a6c0f7dc7b1a348d8b349905fb391",
+        "scientific_events.jsonl": "3a6188753e0311f2dca8cd14fd5a8701d4b593ae15bea4c5e2d7fce84c71594d",
+        "tool_calls.jsonl": "bff4dcf46e8987f8189720e376cf352b346418764e6cf6f795ff5c45441d7af0",
+        "raw_messages.jsonl": "22c27a09a1555724456843569a847d171f8f24bba0c7bca0c75ebec4166f1adb",
+        "snapshot_index.jsonl": "deabb8e1edfe5b7e047ed910ca506ae550372014f061d44db4bd7c9fb6495a24",
+        "snapshot_validation.json": "351bb8b1984c83e6dfea4309441dcaf4747b0bbf3a52bd7796940a6b0a8600a0",
+        "workspace/deliverable.json": "bdd559c2d2e9d9a3f4dabb525572cd6b2a9fdc7405d2a5b78cd85a92a35ed028"
+      },
+      "read_errors": []
+    },
+    {
+      "run_id": "C1_C_rep1",
+      "task_id": "C1",
+      "arm": "C",
+      "rep": 1,
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/C1_C_rep1",
+      "attempted": true,
+      "run_status": "completed",
+      "validation_status": "pass",
+      "cost_status": "known",
+      "total_cost_usd": 0.22182824999999998,
+      "sdk_usage": {
+        "input_tokens": 20,
+        "cache_creation_input_tokens": 14583,
+        "cache_read_input_tokens": 69838,
+        "output_tokens": 3821,
+        "output_tokens_details": {
+          "thinking_tokens": 541
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 14583
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 671,
+            "cache_read_input_tokens": 13447,
+            "cache_creation_input_tokens": 1136,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 1136,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "final_elapsed_seconds": 55.743458,
+      "first_correct_seconds": 45.434073,
+      "first_correct_instrumented": true,
+      "oracle_evaluations": 3,
+      "scientific_event_count": 9,
+      "scientific_error_count": 0,
+      "scientific_operations": {
+        "metadata": 6,
+        "predict": 3
+      },
+      "scientific_calls_by_access_method": {
+        "native": {
+          "metadata": 5,
+          "filter_celltypes": 1,
+          "predict": 3
+        }
+      },
+      "C_used_curated_any": false,
+      "unique_scientific_call_count": 5,
+      "repeated_scientific_call_count": 4,
+      "sdk_tool_use_count": 9,
+      "sdk_tool_uses_by_name": {
+        "mcp__study__run_python": 9
+      },
+      "sdk_tool_result_count": 9,
+      "sdk_client_tool_error_count": 0,
+      "sdk_client_interruption_count": 0,
+      "sdk_tool_unanswered_count": 0,
+      "tool_call_count": 9,
+      "tool_error_count": 1,
+      "submitted_python_snippet_count": 9,
+      "inline_python_bytes": 4768,
+      "workspace_code_bytes": 0,
+      "workspace_code_file_count": 0,
+      "provenance": {
+        "validator_check_status_counts": {
+          "pass": 18
+        },
+        "result_check_statuses": {
+          "result:C1_1": "pass",
+          "result:C1_2": "pass",
+          "result:C1_3": "pass"
+        },
+        "source_linked_rows": 3,
+        "artifact_claim_count": null,
+        "file_provenance_status": "pass"
+      },
+      "source_file_sha256": {
+        "run_meta.json": "ce982ab55397b51606ad681d766050857962c2a4689ba5ae50a475503b588ce6",
+        "validation.json": "1ab6b93e59be8a35ef77ee0f2c9f6c7ed88e38bbc8cd325d4fdc0e0a3f4f3e45",
+        "scientific_events.jsonl": "35b97717de40fb47b743ac1925dfe7051b93bcbfed104b1c1046b911dd81b0c2",
+        "tool_calls.jsonl": "5d6d9da5d551876d95e230d4d89dcdf2af4a86001a427ead4e9790f5a7849969",
+        "raw_messages.jsonl": "bfacfe34ed46a3a59324a9f9d00f6c59eba619b0adb24c1366d63d1234cc787f",
+        "snapshot_index.jsonl": "297e12cd7588a8fd1b0424728bf34d8c419fe85669ea8d2912c01264de8a4b0c",
+        "snapshot_validation.json": "49e5120f9f1df688b908a62e53d98d2824fa63e83c519c4d6a48546893dc6f11",
+        "workspace/deliverable.json": "f0aecd852d89d5a8d1fbde83da963fe674cd32da03407bfe60fad8b9c0c60946"
+      },
+      "read_errors": []
+    },
+    {
+      "run_id": "C2_B_rep0",
+      "task_id": "C2",
+      "arm": "B",
+      "rep": 0,
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/C2_B_rep0",
+      "attempted": true,
+      "run_status": "completed",
+      "validation_status": "pass",
+      "cost_status": "known",
+      "total_cost_usd": 0.220988,
+      "sdk_usage": {
+        "input_tokens": 22,
+        "cache_creation_input_tokens": 12418,
+        "cache_read_input_tokens": 74733,
+        "output_tokens": 4225,
+        "output_tokens_details": {
+          "thinking_tokens": 420
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 12418
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 716,
+            "cache_read_input_tokens": 12171,
+            "cache_creation_input_tokens": 1287,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 1287,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "final_elapsed_seconds": 62.911829,
+      "first_correct_seconds": 52.658336,
+      "first_correct_instrumented": true,
+      "oracle_evaluations": 3,
+      "scientific_event_count": 9,
+      "scientific_error_count": 0,
+      "scientific_operations": {
+        "metadata": 6,
+        "predict": 3
+      },
+      "scientific_calls_by_access_method": {
+        "native": {
+          "metadata": 4,
+          "filter_celltypes": 2,
+          "predict": 3
+        }
+      },
+      "C_used_curated_any": null,
+      "unique_scientific_call_count": 5,
+      "repeated_scientific_call_count": 4,
+      "sdk_tool_use_count": 10,
+      "sdk_tool_uses_by_name": {
+        "mcp__study__run_python": 10
+      },
+      "sdk_tool_result_count": 10,
+      "sdk_client_tool_error_count": 0,
+      "sdk_client_interruption_count": 0,
+      "sdk_tool_unanswered_count": 0,
+      "tool_call_count": 10,
+      "tool_error_count": 2,
+      "submitted_python_snippet_count": 10,
+      "inline_python_bytes": 5343,
+      "workspace_code_bytes": 0,
+      "workspace_code_file_count": 0,
+      "provenance": {
+        "validator_check_status_counts": {
+          "pass": 18
+        },
+        "result_check_statuses": {
+          "result:C2_1": "pass",
+          "result:C2_2": "pass",
+          "result:C2_3": "pass"
+        },
+        "source_linked_rows": 3,
+        "artifact_claim_count": null,
+        "file_provenance_status": "pass"
+      },
+      "source_file_sha256": {
+        "run_meta.json": "2f72fa70e6eb038a8fe8c030e7f050f8bf4acd41e216b866724360f46819287a",
+        "validation.json": "8db1e5e955ce3ba8ff082dfb2f2d19011ca6f9955c28cd01ff41016b0a921d7c",
+        "scientific_events.jsonl": "bc552db77358f13d63966e65b3067a5b505bc7cc8f39831dbbc47c0ace938b74",
+        "tool_calls.jsonl": "879c794f51b5d7f36d3eb7b3ed241c694f6e4cfb16e84201eea2822a7c86606b",
+        "raw_messages.jsonl": "0c28f714da2c29f838ea55583634e601ce81b25b02677e8cfaeec26888ebfdad",
+        "snapshot_index.jsonl": "eadc69ae16abd27927347677ba4d08757d4ab28e5328dada7bd8168b2b7e24e2",
+        "snapshot_validation.json": "c5c09525644d02f3e3dec6d39c67dd4979445df980141f74419fe0272c7d042b",
+        "workspace/deliverable.json": "e7eb854a8554655bf610a38ae0bb20937eda1e15982552bcd6664efcfbff6e64"
+      },
+      "read_errors": []
+    },
+    {
+      "run_id": "C2_C_rep0",
+      "task_id": "C2",
+      "arm": "C",
+      "rep": 0,
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/C2_C_rep0",
+      "attempted": true,
+      "run_status": "completed",
+      "validation_status": "pass",
+      "cost_status": "known",
+      "total_cost_usd": 0.7379607499999999,
+      "sdk_usage": {
+        "input_tokens": 26,
+        "cache_creation_input_tokens": 35929,
+        "cache_read_input_tokens": 233052,
+        "output_tokens": 15858,
+        "output_tokens_details": {
+          "thinking_tokens": 1723
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 35929
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 761,
+            "cache_read_input_tokens": 35901,
+            "cache_creation_input_tokens": 1933,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 1933,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "final_elapsed_seconds": 346.456407,
+      "first_correct_seconds": 333.55175,
+      "first_correct_instrumented": true,
+      "oracle_evaluations": 4,
+      "scientific_event_count": 7,
+      "scientific_error_count": 0,
+      "scientific_operations": {
+        "metadata": 3,
+        "predict": 4
+      },
+      "scientific_calls_by_access_method": {
+        "curated": {
+          "decima_filter_tasks": 1,
+          "decima_predict": 4
+        },
+        "native": {
+          "metadata": 2
+        }
+      },
+      "C_used_curated_any": true,
+      "unique_scientific_call_count": 5,
+      "repeated_scientific_call_count": 2,
+      "sdk_tool_use_count": 15,
+      "sdk_tool_uses_by_name": {
+        "mcp__study__run_python": 10,
+        "mcp__study__decima_filter_tasks": 1,
+        "mcp__study__decima_predict": 4
+      },
+      "sdk_tool_result_count": 15,
+      "sdk_client_tool_error_count": 0,
+      "sdk_client_interruption_count": 0,
+      "sdk_tool_unanswered_count": 0,
+      "tool_call_count": 15,
+      "tool_error_count": 0,
+      "submitted_python_snippet_count": 10,
+      "inline_python_bytes": 23756,
+      "workspace_code_bytes": 0,
+      "workspace_code_file_count": 0,
+      "provenance": {
+        "validator_check_status_counts": {
+          "pass": 18
+        },
+        "result_check_statuses": {
+          "result:C2_1": "pass",
+          "result:C2_2": "pass",
+          "result:C2_3": "pass"
+        },
+        "source_linked_rows": 3,
+        "artifact_claim_count": null,
+        "file_provenance_status": "pass"
+      },
+      "source_file_sha256": {
+        "run_meta.json": "a3137329653b7499eef4938339cc4fb151f9e6d6b146727326cc6770fc01a77f",
+        "validation.json": "e13f512c1aae5504d0a655edac55bed43430774c99a9bf1c8e6cf2b9a24d3920",
+        "scientific_events.jsonl": "25ac589ffb8dd5a1150d57d69711d1a27b3e8fb069ae4770ebf76cef7866467d",
+        "tool_calls.jsonl": "4f9c208353c9c40538fdc1c80e179b293877e44a36b6260bee741b52e4c0beb5",
+        "raw_messages.jsonl": "7596402830ceccdc4ce21085969266d4e24d1cab4ef95cf918750f88e882f464",
+        "snapshot_index.jsonl": "80701514d29275bb8aee0a3537e89c7c27fca2b822650253d9d5df0ba2d31a86",
+        "snapshot_validation.json": "b3fa5e8f5ead088354b6b0cf702b4e0713704e720a908adc847b7c39174c175c",
+        "workspace/deliverable.json": "78d9f9a0e5b062e6c4a2b3a548bdae4b715399cf26839ba93c2046a348255a0d"
+      },
+      "read_errors": []
+    },
+    {
+      "run_id": "W1_C_rep0",
+      "task_id": "W1",
+      "arm": "C",
+      "rep": 0,
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/W1_C_rep0",
+      "attempted": true,
+      "run_status": "completed",
+      "validation_status": "fail",
+      "cost_status": "known",
+      "total_cost_usd": 0.39464144999999995,
+      "sdk_usage": {
+        "input_tokens": 30,
+        "cache_creation_input_tokens": 18667,
+        "cache_read_input_tokens": 148261,
+        "output_tokens": 8142,
+        "output_tokens_details": {
+          "thinking_tokens": 1213
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 18667
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 749,
+            "cache_read_input_tokens": 19794,
+            "cache_creation_input_tokens": 778,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 778,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "final_elapsed_seconds": 215.524023,
+      "first_correct_seconds": null,
+      "first_correct_instrumented": true,
+      "oracle_evaluations": 603,
+      "scientific_event_count": 10,
+      "scientific_error_count": 0,
+      "scientific_operations": {
+        "metadata": 6,
+        "predict": 3,
+        "optimize": 1
+      },
+      "scientific_calls_by_access_method": {
+        "native": {
+          "metadata": 3,
+          "filter_celltypes": 3,
+          "predict": 3,
+          "optimize": 1
+        }
+      },
+      "C_used_curated_any": false,
+      "unique_scientific_call_count": 5,
+      "repeated_scientific_call_count": 5,
+      "sdk_tool_use_count": 14,
+      "sdk_tool_uses_by_name": {
+        "mcp__study__run_python": 14
+      },
+      "sdk_tool_result_count": 14,
+      "sdk_client_tool_error_count": 0,
+      "sdk_client_interruption_count": 0,
+      "sdk_tool_unanswered_count": 0,
+      "tool_call_count": 14,
+      "tool_error_count": 1,
+      "submitted_python_snippet_count": 14,
+      "inline_python_bytes": 10947,
+      "workspace_code_bytes": 0,
+      "workspace_code_file_count": 0,
+      "provenance": {
+        "validator_check_status_counts": {
+          "pass": 16,
+          "fail": 1,
+          "unknown": 2
+        },
+        "result_check_statuses": {
+          "result:W1_1": "pass",
+          "result:W1_1_ism1": "pass"
+        },
+        "source_linked_rows": 2,
+        "artifact_claim_count": null,
+        "file_provenance_status": "pass"
+      },
+      "source_file_sha256": {
+        "run_meta.json": "ed2e500219d1f5ba3582e8ea8970c5287b16b5b1c2c298d0941da59befe72743",
+        "validation.json": "7ef152f85de978c740884343e72922961eed856536e3b5eab234d23f1adb636c",
+        "scientific_events.jsonl": "e614e3dbc99268ac6cc4624fc29a4437eca094a5f2f7bd04d5655a7b83790d23",
+        "tool_calls.jsonl": "a25ca6f5f6d3aeb73dec5f36b0d24dbe30603ab7834cb4613a5e7113a153b90d",
+        "raw_messages.jsonl": "8bb664621d8957005c1404be8678b68896035b4e1a9b865775ec0293089fa51e",
+        "snapshot_index.jsonl": "dc53066a373fe8c2502085c9b5085a252e8efec3eb788796795bb939dec8ccb8",
+        "snapshot_validation.json": "4677425f7c1812b6782346db583cfbff6f3799992ef78b3392a598bc900d33b7",
+        "workspace/deliverable.json": "961430e63f4db8d160e0a2349097b72e60f9df4883e60e3e030e2b0eda8c708d"
+      },
+      "read_errors": []
+    },
+    {
+      "run_id": "W1_B_rep0",
+      "task_id": "W1",
+      "arm": "B",
+      "rep": 0,
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/W1_B_rep0",
+      "attempted": true,
+      "run_status": "completed",
+      "validation_status": "fail",
+      "cost_status": "known",
+      "total_cost_usd": 0.33488320000000005,
+      "sdk_usage": {
+        "input_tokens": 16,
+        "cache_creation_input_tokens": 19264,
+        "cache_read_input_tokens": 74572,
+        "output_tokens": 7079,
+        "output_tokens_details": {
+          "thinking_tokens": 902
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 19264
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 654,
+            "cache_read_input_tokens": 18479,
+            "cache_creation_input_tokens": 785,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 785,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "final_elapsed_seconds": 195.251167,
+      "first_correct_seconds": null,
+      "first_correct_instrumented": true,
+      "oracle_evaluations": 605,
+      "scientific_event_count": 10,
+      "scientific_error_count": 0,
+      "scientific_operations": {
+        "metadata": 4,
+        "predict": 5,
+        "optimize": 1
+      },
+      "scientific_calls_by_access_method": {
+        "native": {
+          "metadata": 2,
+          "filter_celltypes": 2,
+          "predict": 5,
+          "optimize": 1
+        }
+      },
+      "C_used_curated_any": null,
+      "unique_scientific_call_count": 5,
+      "repeated_scientific_call_count": 5,
+      "sdk_tool_use_count": 11,
+      "sdk_tool_uses_by_name": {
+        "mcp__study__run_python": 11
+      },
+      "sdk_tool_result_count": 11,
+      "sdk_client_tool_error_count": 0,
+      "sdk_client_interruption_count": 0,
+      "sdk_tool_unanswered_count": 0,
+      "tool_call_count": 11,
+      "tool_error_count": 1,
+      "submitted_python_snippet_count": 11,
+      "inline_python_bytes": 9173,
+      "workspace_code_bytes": 0,
+      "workspace_code_file_count": 0,
+      "provenance": {
+        "validator_check_status_counts": {
+          "pass": 15,
+          "fail": 1,
+          "unknown": 1
+        },
+        "result_check_statuses": {
+          "result:W1_1_ism_r1": "pass"
+        },
+        "source_linked_rows": 1,
+        "artifact_claim_count": null,
+        "file_provenance_status": "pass"
+      },
+      "source_file_sha256": {
+        "run_meta.json": "4596fe7f8cb12b17a56cc068ca82ce58e0083cd530b75bc3f62c4a3ad5c2c70d",
+        "validation.json": "eaa591f9320e8fdff91257e2a1d011007bd51e8ed1561f7cea9a399d1314df26",
+        "scientific_events.jsonl": "3d8887370bc7e82741df4a3008b9be367a564921f31619b64b33f3ccd095be24",
+        "tool_calls.jsonl": "256f40ded65654ff28725eaabfa1cbf816d1e96fe6d4cbe7bc02e90893634918",
+        "raw_messages.jsonl": "f138849e4a4358da66003549473ca2aed0f2466e95e4a26f37741de50bb884fc",
+        "snapshot_index.jsonl": "1eb83a1f7ff0de566774f99ff2335dd27611713c624b9aa168e855ed03168711",
+        "snapshot_validation.json": "703c7a5a7da9add2c47c0f7c404be638c9bcad24e983a67630758c687d52b09e",
+        "workspace/deliverable.json": "7d7e674403757234aef1cb63458dce91ca6e3e1fc00ed74ebe7db5bab5954535"
+      },
+      "read_errors": []
+    },
+    {
+      "run_id": "W2_B_rep0",
+      "task_id": "W2",
+      "arm": "B",
+      "rep": 0,
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/W2_B_rep0",
+      "attempted": true,
+      "run_status": "completed",
+      "validation_status": "pass",
+      "cost_status": "known",
+      "total_cost_usd": 0.31396915000000003,
+      "sdk_usage": {
+        "input_tokens": 24,
+        "cache_creation_input_tokens": 15203,
+        "cache_read_input_tokens": 99288,
+        "output_tokens": 6757,
+        "output_tokens_details": {
+          "thinking_tokens": 1188
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 15203
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 744,
+            "cache_read_input_tokens": 15610,
+            "cache_creation_input_tokens": 633,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 633,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "final_elapsed_seconds": 191.968404,
+      "first_correct_seconds": 175.080286,
+      "first_correct_instrumented": true,
+      "oracle_evaluations": 602,
+      "scientific_event_count": 7,
+      "scientific_error_count": 0,
+      "scientific_operations": {
+        "metadata": 4,
+        "predict": 2,
+        "optimize": 1
+      },
+      "scientific_calls_by_access_method": {
+        "native": {
+          "metadata": 2,
+          "filter_celltypes": 2,
+          "predict": 2,
+          "optimize": 1
+        }
+      },
+      "C_used_curated_any": null,
+      "unique_scientific_call_count": 5,
+      "repeated_scientific_call_count": 2,
+      "sdk_tool_use_count": 11,
+      "sdk_tool_uses_by_name": {
+        "mcp__study__run_python": 11
+      },
+      "sdk_tool_result_count": 11,
+      "sdk_client_tool_error_count": 0,
+      "sdk_client_interruption_count": 0,
+      "sdk_tool_unanswered_count": 0,
+      "tool_call_count": 11,
+      "tool_error_count": 0,
+      "submitted_python_snippet_count": 11,
+      "inline_python_bytes": 8619,
+      "workspace_code_bytes": 0,
+      "workspace_code_file_count": 0,
+      "provenance": {
+        "validator_check_status_counts": {
+          "pass": 16
+        },
+        "result_check_statuses": {
+          "result:W2_1_ism1": "pass"
+        },
+        "source_linked_rows": 1,
+        "artifact_claim_count": null,
+        "file_provenance_status": "pass"
+      },
+      "source_file_sha256": {
+        "run_meta.json": "66c9dc1c33323bdf06a49be9ae43783af7d4b6fa662678cfd3d5b391f8751a75",
+        "validation.json": "e98997c58d5bbad383e241bb917c80d966dc2d7050d6f9ed882b46b03299744f",
+        "scientific_events.jsonl": "e0090481d6de232a4d6a850933ef3a9f674e02d6ae5a68f5c7a5219dbcf9ba22",
+        "tool_calls.jsonl": "bd7bfa57a02b846b1f3c2569d0ab7de457fca4baa4661b3e648daaa1b6834b23",
+        "raw_messages.jsonl": "382403f6db5219e65e4ae3d8d8b77993499dd750a64213cdfc01cba1f21b5f61",
+        "snapshot_index.jsonl": "749a8ead0dca062681dc9fe941456d99b0f3e1d21880c6ca6c359486bfb7cedf",
+        "snapshot_validation.json": "6e52556e52bf21367c54c995b7ed928c3bf1494b7669002a8e3848ca3f9fd609",
+        "workspace/deliverable.json": "3301a035b69b0cb7642148a2489cc938eddc3c1e05474d0eb81668886fa96aaf"
+      },
+      "read_errors": []
+    },
+    {
+      "run_id": "W2_C_rep0",
+      "task_id": "W2",
+      "arm": "C",
+      "rep": 0,
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/W2_C_rep0",
+      "attempted": true,
+      "run_status": "completed",
+      "validation_status": "fail",
+      "cost_status": "known",
+      "total_cost_usd": 0.4495399,
+      "sdk_usage": {
+        "input_tokens": 14,
+        "cache_creation_input_tokens": 24120,
+        "cache_read_input_tokens": 60681,
+        "output_tokens": 10724,
+        "output_tokens_details": {
+          "thinking_tokens": 1063
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 24120
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 610,
+            "cache_read_input_tokens": 18778,
+            "cache_creation_input_tokens": 5342,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 5342,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "final_elapsed_seconds": 325.221677,
+      "first_correct_seconds": null,
+      "first_correct_instrumented": true,
+      "oracle_evaluations": 603,
+      "scientific_event_count": 4,
+      "scientific_error_count": 0,
+      "scientific_operations": {
+        "metadata": 1,
+        "predict": 2,
+        "optimize": 1
+      },
+      "scientific_calls_by_access_method": {
+        "curated": {
+          "decima_filter_tasks": 1,
+          "decima_predict": 2,
+          "decima_optimize": 1
+        }
+      },
+      "C_used_curated_any": true,
+      "unique_scientific_call_count": 4,
+      "repeated_scientific_call_count": 0,
+      "sdk_tool_use_count": 7,
+      "sdk_tool_uses_by_name": {
+        "mcp__study__run_python": 3,
+        "mcp__study__decima_filter_tasks": 1,
+        "mcp__study__decima_predict": 2,
+        "mcp__study__decima_optimize": 1
+      },
+      "sdk_tool_result_count": 7,
+      "sdk_client_tool_error_count": 0,
+      "sdk_client_interruption_count": 0,
+      "sdk_tool_unanswered_count": 0,
+      "tool_call_count": 7,
+      "tool_error_count": 0,
+      "submitted_python_snippet_count": 3,
+      "inline_python_bytes": 16145,
+      "workspace_code_bytes": 0,
+      "workspace_code_file_count": 0,
+      "provenance": {
+        "validator_check_status_counts": {
+          "pass": 11,
+          "fail": 2,
+          "unknown": 2
+        },
+        "result_check_statuses": {
+          "result:W2_opt1": "fail"
+        },
+        "source_linked_rows": 1,
+        "artifact_claim_count": null,
+        "file_provenance_status": "pass"
+      },
+      "source_file_sha256": {
+        "run_meta.json": "f29476d07095420337db1389bed658f3128665bdeacff262fbe9934ac498ecca",
+        "validation.json": "382cc2061ee3d0440961c6312308db523ba1225b80ad75ed695aaf2245da630f",
+        "scientific_events.jsonl": "56a12a626948af5a8ed4a1249d92d60841273eaac89c862b64173c527901b931",
+        "tool_calls.jsonl": "7b192f9b5e3ef4cc99b362702a1589a114a06800d223ac5d3e68952dd78ef5db",
+        "raw_messages.jsonl": "43f70644c12d7f89491d7fe542dbdc6fc5304bf1aa88ed605c5de8465c87e736",
+        "snapshot_index.jsonl": "4c282cf3855dbe7badacd9d9a324c07e4a9950a66f10e0959c0133b2afd3a5d3",
+        "snapshot_validation.json": "5d8cc90e0cea98825b50d93335f23845c91f876d0e3275f87790e64f8ce4fcd5",
+        "workspace/deliverable.json": "de49f55af20c1590b5c3df7f855316102814c26f05c5de592a011d6270c73d72"
+      },
+      "read_errors": []
+    },
+    {
+      "run_id": "S1_C_rep1",
+      "task_id": "S1",
+      "arm": "C",
+      "rep": 1,
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/S1_C_rep1",
+      "attempted": true,
+      "run_status": "completed",
+      "validation_status": "pass",
+      "cost_status": "known",
+      "total_cost_usd": 0.20696905,
+      "sdk_usage": {
+        "input_tokens": 8,
+        "cache_creation_input_tokens": 10949,
+        "cache_read_input_tokens": 17472,
+        "output_tokens": 5185,
+        "output_tokens_details": {
+          "thinking_tokens": 129
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 10949
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 721,
+            "cache_read_input_tokens": 8702,
+            "cache_creation_input_tokens": 4152,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 4152,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "final_elapsed_seconds": 104.701954,
+      "first_correct_seconds": 90.740892,
+      "first_correct_instrumented": true,
+      "oracle_evaluations": 1,
+      "scientific_event_count": 2,
+      "scientific_error_count": 0,
+      "scientific_operations": {
+        "metadata": 1,
+        "predict": 1
+      },
+      "scientific_calls_by_access_method": {
+        "curated": {
+          "decima_filter_tasks": 1,
+          "decima_predict": 1
+        }
+      },
+      "C_used_curated_any": true,
+      "unique_scientific_call_count": 2,
+      "repeated_scientific_call_count": 0,
+      "sdk_tool_use_count": 4,
+      "sdk_tool_uses_by_name": {
+        "mcp__study__run_python": 2,
+        "mcp__study__decima_filter_tasks": 1,
+        "mcp__study__decima_predict": 1
+      },
+      "sdk_tool_result_count": 4,
+      "sdk_client_tool_error_count": 0,
+      "sdk_client_interruption_count": 0,
+      "sdk_tool_unanswered_count": 0,
+      "tool_call_count": 4,
+      "tool_error_count": 0,
+      "submitted_python_snippet_count": 2,
+      "inline_python_bytes": 7773,
+      "workspace_code_bytes": 0,
+      "workspace_code_file_count": 0,
+      "provenance": {
+        "validator_check_status_counts": {
+          "pass": 14
+        },
+        "result_check_statuses": {
+          "result:S1_1": "pass"
+        },
+        "source_linked_rows": 1,
+        "artifact_claim_count": null,
+        "file_provenance_status": "pass"
+      },
+      "source_file_sha256": {
+        "run_meta.json": "a9e399cfdb49bf9760b8c1167e61d43d8845e033203e18d038bb17a5ab01e936",
+        "validation.json": "6cf04619e5df301fea2a04cd7dec09427ca5576bf63932bbf7c8f3e565ab125f",
+        "scientific_events.jsonl": "936191c4d356a7551fb7c383e7933434e345ed02e9d313f68aa7ca07ff741eaf",
+        "tool_calls.jsonl": "c50cbdfbbd0cb4ecc2009785ed59413ee162d2c1cac079a10265d140b4e58818",
+        "raw_messages.jsonl": "8e03a89109ee3848480ed5732c8563a10b8a97f90040cedc34dcf87130326e7d",
+        "snapshot_index.jsonl": "79fbcb7a8501e5b85b8a1b34cf583c67d68a19a79fc2c3b1adc388f7bba71012",
+        "snapshot_validation.json": "03102859faac4cae26067faab3e19416d40ea92dd5eb5b07356d8e052fd9b732",
+        "workspace/deliverable.json": "e25aefbb1e499ea08d0e17133dbff5f3870d7094979bf8b79d2e8ff878ee19c4"
+      },
+      "read_errors": []
+    },
+    {
+      "run_id": "S1_B_rep1",
+      "task_id": "S1",
+      "arm": "B",
+      "rep": 1,
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/S1_B_rep1",
+      "attempted": true,
+      "run_status": "completed",
+      "validation_status": "pass",
+      "cost_status": "known",
+      "total_cost_usd": 0.20994879999999996,
+      "sdk_usage": {
+        "input_tokens": 20,
+        "cache_creation_input_tokens": 12980,
+        "cache_read_input_tokens": 61368,
+        "output_tokens": 3916,
+        "output_tokens_details": {
+          "thinking_tokens": 317
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 12980
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 662,
+            "cache_read_input_tokens": 11986,
+            "cache_creation_input_tokens": 994,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 994,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "final_elapsed_seconds": 59.340747,
+      "first_correct_seconds": 43.873212,
+      "first_correct_instrumented": true,
+      "oracle_evaluations": 2,
+      "scientific_event_count": 8,
+      "scientific_error_count": 0,
+      "scientific_operations": {
+        "metadata": 6,
+        "predict": 2
+      },
+      "scientific_calls_by_access_method": {
+        "native": {
+          "metadata": 3,
+          "filter_celltypes": 3,
+          "predict": 2
+        }
+      },
+      "C_used_curated_any": null,
+      "unique_scientific_call_count": 3,
+      "repeated_scientific_call_count": 5,
+      "sdk_tool_use_count": 9,
+      "sdk_tool_uses_by_name": {
+        "mcp__study__run_python": 9
+      },
+      "sdk_tool_result_count": 9,
+      "sdk_client_tool_error_count": 0,
+      "sdk_client_interruption_count": 0,
+      "sdk_tool_unanswered_count": 0,
+      "tool_call_count": 9,
+      "tool_error_count": 2,
+      "submitted_python_snippet_count": 9,
+      "inline_python_bytes": 5285,
+      "workspace_code_bytes": 0,
+      "workspace_code_file_count": 0,
+      "provenance": {
+        "validator_check_status_counts": {
+          "pass": 14
+        },
+        "result_check_statuses": {
+          "result:S1_1": "pass"
+        },
+        "source_linked_rows": 1,
+        "artifact_claim_count": null,
+        "file_provenance_status": "pass"
+      },
+      "source_file_sha256": {
+        "run_meta.json": "5d2b280927d6334bee906350e2bbb3389902143a46070ef6aee9ad133c41b688",
+        "validation.json": "c76619d139a685c8159cac92d1a79499c7aa8978693692ae9d4295b9fe470ed2",
+        "scientific_events.jsonl": "0a8e233ad22ef99543bbe8e238d6b7656401f690623d28a5fccf7dfa26a53704",
+        "tool_calls.jsonl": "7d52487813c8528a0410d857ce62b95d99636547dadb09479f9f6d55ae25c990",
+        "raw_messages.jsonl": "097f0782da74b19c81dd568e0692036e1908e207424b7880b36db74cfad22082",
+        "snapshot_index.jsonl": "527f673c043d16356d077e4327c6ea3d48e836709da70a448415b01271f5c60b",
+        "snapshot_validation.json": "c723cc2f562009813ed976dcc73e301b79922329a152632054a2d3703d8d46b1",
+        "workspace/deliverable.json": "8a57b7c70f5eb3d7ca29526b7629fce63a707052345c762e9f5ab41bc9f3c834"
+      },
+      "read_errors": []
+    },
+    {
+      "run_id": "W1_C_rep1",
+      "task_id": "W1",
+      "arm": "C",
+      "rep": 1,
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/W1_C_rep1",
+      "attempted": true,
+      "run_status": "completed",
+      "validation_status": "fail",
+      "cost_status": "known",
+      "total_cost_usd": 0.6762161999999999,
+      "sdk_usage": {
+        "input_tokens": 26,
+        "cache_creation_input_tokens": 29130,
+        "cache_read_input_tokens": 190767,
+        "output_tokens": 15940,
+        "output_tokens_details": {
+          "thinking_tokens": 2336
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 29130
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 730,
+            "cache_read_input_tokens": 30303,
+            "cache_creation_input_tokens": 732,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 732,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "final_elapsed_seconds": 406.706978,
+      "first_correct_seconds": null,
+      "first_correct_instrumented": true,
+      "oracle_evaluations": 603,
+      "scientific_event_count": 4,
+      "scientific_error_count": 0,
+      "scientific_operations": {
+        "metadata": 1,
+        "predict": 2,
+        "optimize": 1
+      },
+      "scientific_calls_by_access_method": {
+        "curated": {
+          "decima_filter_tasks": 1,
+          "decima_predict": 2,
+          "decima_optimize": 1
+        }
+      },
+      "C_used_curated_any": true,
+      "unique_scientific_call_count": 4,
+      "repeated_scientific_call_count": 0,
+      "sdk_tool_use_count": 13,
+      "sdk_tool_uses_by_name": {
+        "mcp__study__run_python": 9,
+        "mcp__study__decima_filter_tasks": 1,
+        "mcp__study__decima_predict": 2,
+        "mcp__study__decima_optimize": 1
+      },
+      "sdk_tool_result_count": 13,
+      "sdk_client_tool_error_count": 0,
+      "sdk_client_interruption_count": 0,
+      "sdk_tool_unanswered_count": 0,
+      "tool_call_count": 13,
+      "tool_error_count": 0,
+      "submitted_python_snippet_count": 9,
+      "inline_python_bytes": 22376,
+      "workspace_code_bytes": 0,
+      "workspace_code_file_count": 0,
+      "provenance": {
+        "validator_check_status_counts": {
+          "pass": 15,
+          "fail": 2,
+          "unknown": 2
+        },
+        "result_check_statuses": {
+          "result:W1_1_start": "pass",
+          "result:W1_opt_selected": "pass"
+        },
+        "source_linked_rows": 2,
+        "artifact_claim_count": null,
+        "file_provenance_status": "pass"
+      },
+      "source_file_sha256": {
+        "run_meta.json": "794ed363c185575a0c489b58e100af32a37933e0866fe22d79e1057351f437bc",
+        "validation.json": "cccd06cf08b8108056fee1f2f5d641248a47ac5820869c6965679cd3fe6008a7",
+        "scientific_events.jsonl": "9035390b6e210b68e6e5f593a734e640e6e87daa73b6231d6add92529d5c2ed1",
+        "tool_calls.jsonl": "0dcf78a26eb8e3652c498114a88bea484365a85c76efa4125ded3e776fb23bfe",
+        "raw_messages.jsonl": "4ad8225df0a50021f3ec5d61d766a2c271cfdcad00c7d54f7179207cb26c0607",
+        "snapshot_index.jsonl": "f31885cfc16860adabfae34ad0f0838006c934b735d324ed9617b2485af0951e",
+        "snapshot_validation.json": "07df2ed9082db17eb435a03a2da2b113e5b2b2f5b9991cda8c7d9ac4ffb6340d",
+        "workspace/deliverable.json": "d9c47f3f44680f1e56dc419dffea3fb634e545db4780a53af5d87fb29b190047"
+      },
+      "read_errors": []
+    },
+    {
+      "run_id": "W1_B_rep1",
+      "task_id": "W1",
+      "arm": "B",
+      "rep": 1,
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/W1_B_rep1",
+      "attempted": true,
+      "run_status": "completed",
+      "validation_status": "fail",
+      "cost_status": "known",
+      "total_cost_usd": 0.3615662,
+      "sdk_usage": {
+        "input_tokens": 30,
+        "cache_creation_input_tokens": 18656,
+        "cache_read_input_tokens": 135298,
+        "output_tokens": 7081,
+        "output_tokens_details": {
+          "thinking_tokens": 687
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 18656
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 748,
+            "cache_read_input_tokens": 18003,
+            "cache_creation_input_tokens": 653,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 653,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "final_elapsed_seconds": 219.053875,
+      "first_correct_seconds": null,
+      "first_correct_instrumented": true,
+      "oracle_evaluations": 602,
+      "scientific_event_count": 8,
+      "scientific_error_count": 0,
+      "scientific_operations": {
+        "metadata": 5,
+        "predict": 2,
+        "optimize": 1
+      },
+      "scientific_calls_by_access_method": {
+        "native": {
+          "metadata": 3,
+          "filter_celltypes": 2,
+          "predict": 2,
+          "optimize": 1
+        }
+      },
+      "C_used_curated_any": null,
+      "unique_scientific_call_count": 5,
+      "repeated_scientific_call_count": 3,
+      "sdk_tool_use_count": 14,
+      "sdk_tool_uses_by_name": {
+        "mcp__study__run_python": 14
+      },
+      "sdk_tool_result_count": 14,
+      "sdk_client_tool_error_count": 0,
+      "sdk_client_interruption_count": 0,
+      "sdk_tool_unanswered_count": 0,
+      "tool_call_count": 14,
+      "tool_error_count": 2,
+      "submitted_python_snippet_count": 14,
+      "inline_python_bytes": 10253,
+      "workspace_code_bytes": 0,
+      "workspace_code_file_count": 0,
+      "provenance": {
+        "validator_check_status_counts": {
+          "pass": 16,
+          "fail": 1,
+          "unknown": 2
+        },
+        "result_check_statuses": {
+          "result:W1_1": "pass",
+          "result:W1_1_ISM_r1": "pass"
+        },
+        "source_linked_rows": 2,
+        "artifact_claim_count": null,
+        "file_provenance_status": "pass"
+      },
+      "source_file_sha256": {
+        "run_meta.json": "a1e2413dd29d2fe34ff95d1e795523877a14594f4826fbb50a8cae30c3646e7d",
+        "validation.json": "315311af8b2ddcc5a6ee2987713a1cab9d808e21662e05e1c52610787570ee21",
+        "scientific_events.jsonl": "4aff2c77f0807f0293ba4044fb089274b38e105684c1872f52e7c1db0bf1f59c",
+        "tool_calls.jsonl": "5cb9ca00b1da8dc7e2bb9a6c99b03eca78f85cd1e16f6cf61dc75c08c686f593",
+        "raw_messages.jsonl": "4985a4e7734a4aa054adc97d0c264c09465f61f2a950a35b1db3b369f2bd394d",
+        "snapshot_index.jsonl": "20dc005a754032c60dcce0d314047f8815c1866c0e1231668c4be14d4ca00df6",
+        "snapshot_validation.json": "873f16960d383b8dfbf40421b7d1fb32c49f728cd0f7a40ec6331713c268608d",
+        "workspace/deliverable.json": "e6a344ccf3920323230f86a06497dc48dbbb021bfd938a782eb7d67960c9a447"
+      },
+      "read_errors": []
+    },
+    {
+      "run_id": "S2_C_rep1",
+      "task_id": "S2",
+      "arm": "C",
+      "rep": 1,
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/S2_C_rep1",
+      "attempted": true,
+      "run_status": "completed",
+      "validation_status": "pass",
+      "cost_status": "known",
+      "total_cost_usd": 0.36531265,
+      "sdk_usage": {
+        "input_tokens": 12,
+        "cache_creation_input_tokens": 16029,
+        "cache_read_input_tokens": 43868,
+        "output_tokens": 9720,
+        "output_tokens_details": {
+          "thinking_tokens": 541
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 16029
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 723,
+            "cache_read_input_tokens": 13410,
+            "cache_creation_input_tokens": 4524,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 4524,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "final_elapsed_seconds": 220.398749,
+      "first_correct_seconds": 210.404508,
+      "first_correct_instrumented": true,
+      "oracle_evaluations": 1,
+      "scientific_event_count": 2,
+      "scientific_error_count": 0,
+      "scientific_operations": {
+        "metadata": 1,
+        "predict": 1
+      },
+      "scientific_calls_by_access_method": {
+        "curated": {
+          "decima_filter_tasks": 1,
+          "decima_predict": 1
+        }
+      },
+      "C_used_curated_any": true,
+      "unique_scientific_call_count": 2,
+      "repeated_scientific_call_count": 0,
+      "sdk_tool_use_count": 6,
+      "sdk_tool_uses_by_name": {
+        "mcp__study__run_python": 4,
+        "mcp__study__decima_filter_tasks": 1,
+        "mcp__study__decima_predict": 1
+      },
+      "sdk_tool_result_count": 6,
+      "sdk_client_tool_error_count": 0,
+      "sdk_client_interruption_count": 0,
+      "sdk_tool_unanswered_count": 0,
+      "tool_call_count": 6,
+      "tool_error_count": 0,
+      "submitted_python_snippet_count": 4,
+      "inline_python_bytes": 15872,
+      "workspace_code_bytes": 0,
+      "workspace_code_file_count": 0,
+      "provenance": {
+        "validator_check_status_counts": {
+          "pass": 14
+        },
+        "result_check_statuses": {
+          "result:S2_1": "pass"
+        },
+        "source_linked_rows": 1,
+        "artifact_claim_count": null,
+        "file_provenance_status": "pass"
+      },
+      "source_file_sha256": {
+        "run_meta.json": "276602395075f38275d100925092dd580c13268cae7690ce59c0733de52fbee5",
+        "validation.json": "ac84f9a3a0ecf0f0601e59382731d8b7c2cf8cbe9f8e23246ec439e359fb07e5",
+        "scientific_events.jsonl": "d27f685e13f1999801a039a89e404b27335c4c1591ea349e9b3b6b4a56643ede",
+        "tool_calls.jsonl": "2e72832f5e90d725728bb94f9667e98d924c5e29a22a40b62fe75a3316c3280e",
+        "raw_messages.jsonl": "44f230c410db1373f5874fa1eba51d2543552ec525667108c9e598c841f44196",
+        "snapshot_index.jsonl": "29d77de22920ecada1eb2a0c13025d64d25b225c7d00df0d2fd9ad6e7caff3f0",
+        "snapshot_validation.json": "c59e6f8c72139522d4222d5618e96b68f72904a87f17b9301f35d3ef02e71b31",
+        "workspace/deliverable.json": "d666bac5093763ea76e5e5e640d9a6ed2198d454f4f3c501e7908bf411b0a986"
+      },
+      "read_errors": []
+    },
+    {
+      "run_id": "S2_B_rep1",
+      "task_id": "S2",
+      "arm": "B",
+      "rep": 1,
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/S2_B_rep1",
+      "attempted": true,
+      "run_status": "completed",
+      "validation_status": "pass",
+      "cost_status": "known",
+      "total_cost_usd": 0.23204015,
+      "sdk_usage": {
+        "input_tokens": 18,
+        "cache_creation_input_tokens": 16845,
+        "cache_read_input_tokens": 68160,
+        "output_tokens": 3698,
+        "output_tokens_details": {
+          "thinking_tokens": 380
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 16845
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 555,
+            "cache_read_input_tokens": 17033,
+            "cache_creation_input_tokens": 852,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 852,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "final_elapsed_seconds": 54.576033,
+      "first_correct_seconds": 41.058014,
+      "first_correct_instrumented": true,
+      "oracle_evaluations": 2,
+      "scientific_event_count": 8,
+      "scientific_error_count": 0,
+      "scientific_operations": {
+        "metadata": 6,
+        "predict": 2
+      },
+      "scientific_calls_by_access_method": {
+        "native": {
+          "metadata": 4,
+          "filter_celltypes": 2,
+          "predict": 2
+        }
+      },
+      "C_used_curated_any": null,
+      "unique_scientific_call_count": 3,
+      "repeated_scientific_call_count": 5,
+      "sdk_tool_use_count": 8,
+      "sdk_tool_uses_by_name": {
+        "mcp__study__run_python": 8
+      },
+      "sdk_tool_result_count": 8,
+      "sdk_client_tool_error_count": 0,
+      "sdk_client_interruption_count": 0,
+      "sdk_tool_unanswered_count": 0,
+      "tool_call_count": 8,
+      "tool_error_count": 2,
+      "submitted_python_snippet_count": 8,
+      "inline_python_bytes": 4931,
+      "workspace_code_bytes": 0,
+      "workspace_code_file_count": 0,
+      "provenance": {
+        "validator_check_status_counts": {
+          "pass": 14
+        },
+        "result_check_statuses": {
+          "result:S2_1": "pass"
+        },
+        "source_linked_rows": 1,
+        "artifact_claim_count": null,
+        "file_provenance_status": "pass"
+      },
+      "source_file_sha256": {
+        "run_meta.json": "fcabafcfcb14876d2145386c0ef85fd44a1bc28aee6c26b80fe3e8d038c9450b",
+        "validation.json": "21e01617d048b1e2fa1c5a46188e2fb82495d5d8951c33c979face2f9b7a5268",
+        "scientific_events.jsonl": "d00fed30f1ad938d57a4baa8ed1867f5faf562f5dd545840b2a29cc7dcf29394",
+        "tool_calls.jsonl": "4e757afbd3351b95152b2be67547f57651a68c2230df82d6b5e66798ff73a3a5",
+        "raw_messages.jsonl": "bb3b66b090054b2c69d4570b250646ae0ebcae70ca3690c512a843cbe36eb632",
+        "snapshot_index.jsonl": "9d801b7ec2488f398e3c3620db2246b22f2913c2da86b9a3b4e6f0f64d6c278a",
+        "snapshot_validation.json": "c016c3be7bc7fda1a827e301353f49fd5a74aebd0f09b8fa819c0485f1c24ef3",
+        "workspace/deliverable.json": "6581579a47d2689e5bd1ac61afacf503f68c27ea6dfabfc477ff2e507936ca6d"
+      },
+      "read_errors": []
+    },
+    {
+      "run_id": "W2_B_rep1",
+      "task_id": "W2",
+      "arm": "B",
+      "rep": 1,
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/W2_B_rep1",
+      "attempted": true,
+      "run_status": "completed",
+      "validation_status": "unknown",
+      "cost_status": "known",
+      "total_cost_usd": 0.5268618999999999,
+      "sdk_usage": {
+        "input_tokens": 26,
+        "cache_creation_input_tokens": 25632,
+        "cache_read_input_tokens": 160419,
+        "output_tokens": 11441,
+        "output_tokens_details": {
+          "thinking_tokens": 5764
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 25632
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 739,
+            "cache_read_input_tokens": 23228,
+            "cache_creation_input_tokens": 3444,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 3444,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "final_elapsed_seconds": 299.689954,
+      "first_correct_seconds": null,
+      "first_correct_instrumented": true,
+      "oracle_evaluations": 610,
+      "scientific_event_count": 7,
+      "scientific_error_count": 2,
+      "scientific_operations": {
+        "metadata": 2,
+        "predict": 3,
+        "optimize": 2
+      },
+      "scientific_calls_by_access_method": {
+        "native": {
+          "metadata": 1,
+          "filter_celltypes": 1,
+          "predict": 3,
+          "optimize": 2
+        }
+      },
+      "C_used_curated_any": null,
+      "unique_scientific_call_count": 5,
+      "repeated_scientific_call_count": 2,
+      "sdk_tool_use_count": 13,
+      "sdk_tool_uses_by_name": {
+        "mcp__study__run_python": 13
+      },
+      "sdk_tool_result_count": 13,
+      "sdk_client_tool_error_count": 0,
+      "sdk_client_interruption_count": 0,
+      "sdk_tool_unanswered_count": 0,
+      "tool_call_count": 13,
+      "tool_error_count": 2,
+      "submitted_python_snippet_count": 13,
+      "inline_python_bytes": 9344,
+      "workspace_code_bytes": 0,
+      "workspace_code_file_count": 0,
+      "provenance": {
+        "validator_check_status_counts": {
+          "pass": 14,
+          "unknown": 2
+        },
+        "result_check_statuses": {
+          "result:W2_start_rescore": "pass"
+        },
+        "source_linked_rows": 1,
+        "artifact_claim_count": null,
+        "file_provenance_status": "pass"
+      },
+      "source_file_sha256": {
+        "run_meta.json": "83576c5b2378b67860f322ae9becbcf5652f820271aefdb936a46eab8cb09206",
+        "validation.json": "0b57a55776e36ee393306cfd46e78491498e0404e30fc2e90192ed130ce1c6f6",
+        "scientific_events.jsonl": "cffd98e5b860b82f7cae496ed2bf20813f883e98d307dc64f866b82bc707fd45",
+        "tool_calls.jsonl": "cefe736973718b85b6f4267c51bc258af56aae14aaf6cfb6b1991e314767e55d",
+        "raw_messages.jsonl": "44243ac13ea806b4ac9a6238b5016031787c3056478189bb62b925ca82865097",
+        "snapshot_index.jsonl": "022991f82b735545fe401458acea8e0c802822b5380be2c0c5f78a8bc3712cd6",
+        "snapshot_validation.json": "4018c35d4f31f664baec95feb8daa8d683ab17dbda80cbad2fe480fa9649f66a",
+        "workspace/deliverable.json": "76dfecbeb0de6a1112c904b039c50aa0cc6b5c11407ad66c4845d8dd85bb03a5"
+      },
+      "read_errors": []
+    },
+    {
+      "run_id": "W2_C_rep1",
+      "task_id": "W2",
+      "arm": "C",
+      "rep": 1,
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/W2_C_rep1",
+      "attempted": true,
+      "run_status": "completed",
+      "validation_status": "fail",
+      "cost_status": "known",
+      "total_cost_usd": 0.46803789999999995,
+      "sdk_usage": {
+        "input_tokens": 16,
+        "cache_creation_input_tokens": 24660,
+        "cache_read_input_tokens": 80209,
+        "output_tokens": 10937,
+        "output_tokens_details": {
+          "thinking_tokens": 650
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 24660
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 538,
+            "cache_read_input_tokens": 19595,
+            "cache_creation_input_tokens": 5065,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 5065,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "final_elapsed_seconds": 298.29083,
+      "first_correct_seconds": null,
+      "first_correct_instrumented": true,
+      "oracle_evaluations": 603,
+      "scientific_event_count": 4,
+      "scientific_error_count": 0,
+      "scientific_operations": {
+        "metadata": 1,
+        "predict": 2,
+        "optimize": 1
+      },
+      "scientific_calls_by_access_method": {
+        "curated": {
+          "decima_filter_tasks": 1,
+          "decima_predict": 2,
+          "decima_optimize": 1
+        }
+      },
+      "C_used_curated_any": true,
+      "unique_scientific_call_count": 4,
+      "repeated_scientific_call_count": 0,
+      "sdk_tool_use_count": 8,
+      "sdk_tool_uses_by_name": {
+        "mcp__study__run_python": 4,
+        "mcp__study__decima_filter_tasks": 1,
+        "mcp__study__decima_predict": 2,
+        "mcp__study__decima_optimize": 1
+      },
+      "sdk_tool_result_count": 8,
+      "sdk_client_tool_error_count": 0,
+      "sdk_client_interruption_count": 0,
+      "sdk_tool_unanswered_count": 0,
+      "tool_call_count": 8,
+      "tool_error_count": 0,
+      "submitted_python_snippet_count": 4,
+      "inline_python_bytes": 17283,
+      "workspace_code_bytes": 0,
+      "workspace_code_file_count": 0,
+      "provenance": {
+        "validator_check_status_counts": {
+          "pass": 11,
+          "fail": 2,
+          "unknown": 2
+        },
+        "result_check_statuses": {
+          "result:W2_1_ism_opt": "fail"
+        },
+        "source_linked_rows": 1,
+        "artifact_claim_count": null,
+        "file_provenance_status": "pass"
+      },
+      "source_file_sha256": {
+        "run_meta.json": "a13aa3a4748cb0f52dfdd8b756b0b9022a54b08e8a6e98d41de66bcaf8c44aed",
+        "validation.json": "c11a56e41ba667dcd4e4cba3632a8d7270c06f8715d2a889305a85283e00ad5d",
+        "scientific_events.jsonl": "7dfafb3af578a0607f68aa91eb2081a0abbb601f83b0ffe46b0bd8b3e37c17b1",
+        "tool_calls.jsonl": "8fe479a852280656cbf5799f8578b1c297ef81e5e11e9c7ee13bec40af4c267e",
+        "raw_messages.jsonl": "4b87c9d5e2499ebdbb67161bf90ad29cf65cb491079cf14c921d57fff694fefc",
+        "snapshot_index.jsonl": "47564a9c85b5aa6817825995b0d8ab6c647014ff52d371f28bf04567a5675b3d",
+        "snapshot_validation.json": "e97ceb048bf9b9500a973e08471435347e9d2d4e770430d5c16ae1a521a34380",
+        "workspace/deliverable.json": "675d3bb99f3308c9907c5e0eb747baac2db9ea4895e7d54c623024504b9b092e"
+      },
+      "read_errors": []
+    },
+    {
+      "run_id": "C1_B_rep0",
+      "task_id": "C1",
+      "arm": "B",
+      "rep": 0,
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/C1_B_rep0",
+      "attempted": true,
+      "run_status": "completed",
+      "validation_status": "pass",
+      "cost_status": "known",
+      "total_cost_usd": 0.17546425000000002,
+      "sdk_usage": {
+        "input_tokens": 14,
+        "cache_creation_input_tokens": 11319,
+        "cache_read_input_tokens": 47020,
+        "output_tokens": 3240,
+        "output_tokens_details": {
+          "thinking_tokens": 95
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 11319
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 662,
+            "cache_read_input_tokens": 11298,
+            "cache_creation_input_tokens": 1061,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 1061,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "final_elapsed_seconds": 43.996351,
+      "first_correct_seconds": 35.009883,
+      "first_correct_instrumented": true,
+      "oracle_evaluations": 3,
+      "scientific_event_count": 7,
+      "scientific_error_count": 0,
+      "scientific_operations": {
+        "metadata": 4,
+        "predict": 3
+      },
+      "scientific_calls_by_access_method": {
+        "native": {
+          "metadata": 2,
+          "filter_celltypes": 2,
+          "predict": 3
+        }
+      },
+      "C_used_curated_any": null,
+      "unique_scientific_call_count": 5,
+      "repeated_scientific_call_count": 2,
+      "sdk_tool_use_count": 8,
+      "sdk_tool_uses_by_name": {
+        "mcp__study__run_python": 8
+      },
+      "sdk_tool_result_count": 8,
+      "sdk_client_tool_error_count": 0,
+      "sdk_client_interruption_count": 0,
+      "sdk_tool_unanswered_count": 0,
+      "tool_call_count": 8,
+      "tool_error_count": 1,
+      "submitted_python_snippet_count": 8,
+      "inline_python_bytes": 4548,
+      "workspace_code_bytes": 0,
+      "workspace_code_file_count": 0,
+      "provenance": {
+        "validator_check_status_counts": {
+          "pass": 18
+        },
+        "result_check_statuses": {
+          "result:C1_1": "pass",
+          "result:C1_2": "pass",
+          "result:C1_3": "pass"
+        },
+        "source_linked_rows": 3,
+        "artifact_claim_count": null,
+        "file_provenance_status": "pass"
+      },
+      "source_file_sha256": {
+        "run_meta.json": "46e1c0999ca81d1588eadf82f6a0e42589a4aeff843336cc819faa06c86e7d89",
+        "validation.json": "cfd309f4f451a2212cbf1f05f5bab6fb6f67d88267663e523a3c643b7bab8756",
+        "scientific_events.jsonl": "20545a5319b1b6f22874ebd4db3bcbae155c6782a57b31b66e13b92b4b17e491",
+        "tool_calls.jsonl": "8b82d29e052eabc3675e7c87dd3d941bdabba4c74e72e6953dd612a2d626fefd",
+        "raw_messages.jsonl": "43812f7e52a8cb68ef29259aeac45b0bb4a66acdc76f71dffe5b9516daa18b6b",
+        "snapshot_index.jsonl": "d7c31a6d8036f94a79c3da70919ef84ec64776bd8714dbfe9c652b702016cfb4",
+        "snapshot_validation.json": "9cf87ba538067e03913c107075e747bf685e80fe647ad8eb4f8d16c48adc110e",
+        "workspace/deliverable.json": "979a68beb761e90e32a6dfbadebdaf34dca416838a622df7fc1495a21a06b11a"
+      },
+      "read_errors": []
+    },
+    {
+      "run_id": "C1_C_rep0",
+      "task_id": "C1",
+      "arm": "C",
+      "rep": 0,
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/C1_C_rep0",
+      "attempted": true,
+      "run_status": "completed",
+      "validation_status": "pass",
+      "cost_status": "known",
+      "total_cost_usd": 1.0302205,
+      "sdk_usage": {
+        "input_tokens": 28,
+        "cache_creation_input_tokens": 41764,
+        "cache_read_input_tokens": 303780,
+        "output_tokens": 24681,
+        "output_tokens_details": {
+          "thinking_tokens": 1893
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 41764
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 695,
+            "cache_read_input_tokens": 41138,
+            "cache_creation_input_tokens": 2531,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 2531,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "final_elapsed_seconds": 547.564264,
+      "first_correct_seconds": 537.610677,
+      "first_correct_instrumented": true,
+      "oracle_evaluations": 3,
+      "scientific_event_count": 5,
+      "scientific_error_count": 0,
+      "scientific_operations": {
+        "metadata": 2,
+        "predict": 3
+      },
+      "scientific_calls_by_access_method": {
+        "curated": {
+          "decima_filter_tasks": 1,
+          "decima_predict": 3
+        },
+        "native": {
+          "metadata": 1
+        }
+      },
+      "C_used_curated_any": true,
+      "unique_scientific_call_count": 5,
+      "repeated_scientific_call_count": 0,
+      "sdk_tool_use_count": 16,
+      "sdk_tool_uses_by_name": {
+        "mcp__study__run_python": 12,
+        "mcp__study__decima_filter_tasks": 1,
+        "mcp__study__decima_predict": 3
+      },
+      "sdk_tool_result_count": 16,
+      "sdk_client_tool_error_count": 0,
+      "sdk_client_interruption_count": 0,
+      "sdk_tool_unanswered_count": 0,
+      "tool_call_count": 16,
+      "tool_error_count": 1,
+      "submitted_python_snippet_count": 12,
+      "inline_python_bytes": 39766,
+      "workspace_code_bytes": 0,
+      "workspace_code_file_count": 0,
+      "provenance": {
+        "validator_check_status_counts": {
+          "pass": 18
+        },
+        "result_check_statuses": {
+          "result:C1_1": "pass",
+          "result:C1_2": "pass",
+          "result:C1_3": "pass"
+        },
+        "source_linked_rows": 3,
+        "artifact_claim_count": null,
+        "file_provenance_status": "pass"
+      },
+      "source_file_sha256": {
+        "run_meta.json": "d20dc349b1211fa18e78f37c9a0c0868eb3680c3a82297994c3578201e89f05f",
+        "validation.json": "45e504f63eb5c2ac83d96140d6a4b2a27c83a43d95d9d8c65f5d9bf8f323f22a",
+        "scientific_events.jsonl": "ed8ea3c43a531eb99187bc06927fde3789ccdc960e750241c493552c28fbc19a",
+        "tool_calls.jsonl": "3684289721f6f6871401eb3b82d6a344a857563a3ea6eea73eaea1779cf65046",
+        "raw_messages.jsonl": "7ee9b4780e0409c481a29eef84177e3e6229988a40d66bc818faddbbcce691f6",
+        "snapshot_index.jsonl": "5d201eadc0783c8155f3b9dc613b0bb13cd93ce3c98d98b414d0b50924c2ee04",
+        "snapshot_validation.json": "84045891fe8136c2d5ec1d31aeb8b73a161f90d27d5a67cece024f4d4efd0644",
+        "workspace/deliverable.json": "2cd55232f5db624357fc7744f9e222aa5c2d8b3b6d77e0b9b85b6de1e6ec9bde"
+      },
+      "read_errors": []
+    },
+    {
+      "run_id": "C2_C_rep1",
+      "task_id": "C2",
+      "arm": "C",
+      "rep": 1,
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/C2_C_rep1",
+      "attempted": true,
+      "run_status": "completed",
+      "validation_status": "pass",
+      "cost_status": "known",
+      "total_cost_usd": 1.0663505,
+      "sdk_usage": {
+        "input_tokens": 34,
+        "cache_creation_input_tokens": 41964,
+        "cache_read_input_tokens": 403431,
+        "output_tokens": 24082,
+        "output_tokens_details": {
+          "thinking_tokens": 2290
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 41964
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 736,
+            "cache_read_input_tokens": 43511,
+            "cache_creation_input_tokens": 358,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 358,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "final_elapsed_seconds": 505.311133,
+      "first_correct_seconds": 486.852495,
+      "first_correct_instrumented": true,
+      "oracle_evaluations": 6,
+      "scientific_event_count": 10,
+      "scientific_error_count": 2,
+      "scientific_operations": {
+        "metadata": 2,
+        "predict": 8
+      },
+      "scientific_calls_by_access_method": {
+        "curated": {
+          "decima_filter_tasks": 1,
+          "decima_predict": 3
+        },
+        "native": {
+          "metadata": 1,
+          "predict": 5
+        }
+      },
+      "C_used_curated_any": true,
+      "unique_scientific_call_count": 8,
+      "repeated_scientific_call_count": 2,
+      "sdk_tool_use_count": 19,
+      "sdk_tool_uses_by_name": {
+        "mcp__study__run_python": 15,
+        "mcp__study__decima_filter_tasks": 1,
+        "mcp__study__decima_predict": 3
+      },
+      "sdk_tool_result_count": 19,
+      "sdk_client_tool_error_count": 0,
+      "sdk_client_interruption_count": 0,
+      "sdk_tool_unanswered_count": 0,
+      "tool_call_count": 19,
+      "tool_error_count": 2,
+      "submitted_python_snippet_count": 15,
+      "inline_python_bytes": 40257,
+      "workspace_code_bytes": 0,
+      "workspace_code_file_count": 0,
+      "provenance": {
+        "validator_check_status_counts": {
+          "pass": 18
+        },
+        "result_check_statuses": {
+          "result:C2_1": "pass",
+          "result:C2_2": "pass",
+          "result:C2_3": "pass"
+        },
+        "source_linked_rows": 3,
+        "artifact_claim_count": null,
+        "file_provenance_status": "pass"
+      },
+      "source_file_sha256": {
+        "run_meta.json": "68830ae6951ecb2a411b354914b6d02f8cd9d13f1dddf326f99a67f132abd629",
+        "validation.json": "f81010b85b962a66b595d5e7e04ea3c2c943cc80e848174db4afa0441a4f097c",
+        "scientific_events.jsonl": "8c7f756a7590b319ad23b09347d5611caa87028bff09a5c34e07343c7a8976cd",
+        "tool_calls.jsonl": "2e0596d7a0080e4e7f9c0729c944370bae6cd2583a5207cd0511ea6bbfb6a5c3",
+        "raw_messages.jsonl": "6fc3868c4e85f6450bdac87931ac41b60a2b255c518a6bbbfb7ca13431ede154",
+        "snapshot_index.jsonl": "c05a467f66ee6bd8c73fcde749ab63bde876c544b9adcbbe38d7bdb22420e540",
+        "snapshot_validation.json": "0ac23bc08bb3eb7bf7f6cc6e9471078b6fee68eda61512b4170f9e7c6778579a",
+        "workspace/deliverable.json": "8909a64c4380646cb5c496ba3aa4890542aee2472e9a0d995841189db02f90c6"
+      },
+      "read_errors": []
+    },
+    {
+      "run_id": "C2_B_rep1",
+      "task_id": "C2",
+      "arm": "B",
+      "rep": 1,
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/C2_B_rep1",
+      "attempted": true,
+      "run_status": "completed",
+      "validation_status": "pass",
+      "cost_status": "known",
+      "total_cost_usd": 0.26446824999999996,
+      "sdk_usage": {
+        "input_tokens": 20,
+        "cache_creation_input_tokens": 16135,
+        "cache_read_input_tokens": 66204,
+        "output_tokens": 5207,
+        "output_tokens_details": {
+          "thinking_tokens": 407
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 16135
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 698,
+            "cache_read_input_tokens": 14681,
+            "cache_creation_input_tokens": 1454,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 1454,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "final_elapsed_seconds": 80.291082,
+      "first_correct_seconds": 70.350739,
+      "first_correct_instrumented": true,
+      "oracle_evaluations": 4,
+      "scientific_event_count": 10,
+      "scientific_error_count": 0,
+      "scientific_operations": {
+        "metadata": 6,
+        "predict": 4
+      },
+      "scientific_calls_by_access_method": {
+        "native": {
+          "metadata": 5,
+          "filter_celltypes": 1,
+          "predict": 4
+        }
+      },
+      "C_used_curated_any": null,
+      "unique_scientific_call_count": 5,
+      "repeated_scientific_call_count": 5,
+      "sdk_tool_use_count": 9,
+      "sdk_tool_uses_by_name": {
+        "mcp__study__run_python": 9
+      },
+      "sdk_tool_result_count": 9,
+      "sdk_client_tool_error_count": 0,
+      "sdk_client_interruption_count": 0,
+      "sdk_tool_unanswered_count": 0,
+      "tool_call_count": 9,
+      "tool_error_count": 2,
+      "submitted_python_snippet_count": 9,
+      "inline_python_bytes": 6273,
+      "workspace_code_bytes": 0,
+      "workspace_code_file_count": 0,
+      "provenance": {
+        "validator_check_status_counts": {
+          "pass": 18
+        },
+        "result_check_statuses": {
+          "result:C2_1": "pass",
+          "result:C2_2": "pass",
+          "result:C2_3": "pass"
+        },
+        "source_linked_rows": 3,
+        "artifact_claim_count": null,
+        "file_provenance_status": "pass"
+      },
+      "source_file_sha256": {
+        "run_meta.json": "c9eb334a1511983d5973aea611a1af4392dba846fdaa890d46ad42403a5c5cb2",
+        "validation.json": "6802892970f74b616c18e146c60c5059a6cfbd67689bb7f84522e699320f938f",
+        "scientific_events.jsonl": "8d841281f8af3b4a264c5db6ac3558b430c1b6c01a6ffa33a532511578b48d65",
+        "tool_calls.jsonl": "d5599cc164501ed1f010b42e4897623d0abf6ec93df006bf459e2b9724d07a1a",
+        "raw_messages.jsonl": "7be05aebb252668ad8bb656a396df6a52729fb878a37442f3d8a0d46f06436ea",
+        "snapshot_index.jsonl": "3ac6b694aa3177e19085c3f959c07f30d40d2308bfa103ddb2d7a0ccdce693cd",
+        "snapshot_validation.json": "e952c232494277e6ee6e318d9e9a0a431ac9a9eeea3c09df27982a68076b497a",
+        "workspace/deliverable.json": "abb126de0a3978cb04edba5d24eff0ee250c0a9ef41bab4a702dca17d0071bc0"
+      },
+      "read_errors": []
+    },
+    {
+      "run_id": "S1_C_rep0",
+      "task_id": "S1",
+      "arm": "C",
+      "rep": 0,
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/S1_C_rep0",
+      "attempted": true,
+      "run_status": "completed",
+      "validation_status": "pass",
+      "cost_status": "known",
+      "total_cost_usd": 0.35388555,
+      "sdk_usage": {
+        "input_tokens": 12,
+        "cache_creation_input_tokens": 15613,
+        "cache_read_input_tokens": 43309,
+        "output_tokens": 9378,
+        "output_tokens_details": {
+          "thinking_tokens": 291
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 15613
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 745,
+            "cache_read_input_tokens": 13262,
+            "cache_creation_input_tokens": 4256,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 4256,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "final_elapsed_seconds": 208.273373,
+      "first_correct_seconds": 196.197971,
+      "first_correct_instrumented": true,
+      "oracle_evaluations": 1,
+      "scientific_event_count": 2,
+      "scientific_error_count": 0,
+      "scientific_operations": {
+        "metadata": 1,
+        "predict": 1
+      },
+      "scientific_calls_by_access_method": {
+        "curated": {
+          "decima_filter_tasks": 1,
+          "decima_predict": 1
+        }
+      },
+      "C_used_curated_any": true,
+      "unique_scientific_call_count": 2,
+      "repeated_scientific_call_count": 0,
+      "sdk_tool_use_count": 6,
+      "sdk_tool_uses_by_name": {
+        "mcp__study__run_python": 4,
+        "mcp__study__decima_filter_tasks": 1,
+        "mcp__study__decima_predict": 1
+      },
+      "sdk_tool_result_count": 6,
+      "sdk_client_tool_error_count": 0,
+      "sdk_client_interruption_count": 0,
+      "sdk_tool_unanswered_count": 0,
+      "tool_call_count": 6,
+      "tool_error_count": 0,
+      "submitted_python_snippet_count": 4,
+      "inline_python_bytes": 15497,
+      "workspace_code_bytes": 0,
+      "workspace_code_file_count": 0,
+      "provenance": {
+        "validator_check_status_counts": {
+          "pass": 14
+        },
+        "result_check_statuses": {
+          "result:S1_1": "pass"
+        },
+        "source_linked_rows": 1,
+        "artifact_claim_count": null,
+        "file_provenance_status": "pass"
+      },
+      "source_file_sha256": {
+        "run_meta.json": "b86c21c2c8bae1de2c48b450f82e0eb4266932185d2220bfabd6f72dd98542da",
+        "validation.json": "6cf04619e5df301fea2a04cd7dec09427ca5576bf63932bbf7c8f3e565ab125f",
+        "scientific_events.jsonl": "7bf9003c658bdd6e87daf2a00d8d21052176d9324caeec7661383ad9bee29b8a",
+        "tool_calls.jsonl": "52e4222c79945453954e6dec5d707dea525c7f68a3fdc710f319b5cdefde48ef",
+        "raw_messages.jsonl": "2062b32ac7025030f9aeef8885aaaf9e62c8e0cbbf2ca5acf479943a76186410",
+        "snapshot_index.jsonl": "778a0ff3e1488b1d4052cce3a4e8bd9887090b80bc563263f024d673a4ab4b5d",
+        "snapshot_validation.json": "c2d14c69ccbae2b421c62443fdc53c0b0dce341c44ebdd09d6d9246bdc891418",
+        "workspace/deliverable.json": "e77b2405a10681de56cdef71581b035e7cb11c3872d8e10e4c5353fc2df42840"
+      },
+      "read_errors": []
+    },
+    {
+      "run_id": "S1_B_rep0",
+      "task_id": "S1",
+      "arm": "B",
+      "rep": 0,
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/S1_B_rep0",
+      "attempted": true,
+      "run_status": "completed",
+      "validation_status": "pass",
+      "cost_status": "known",
+      "total_cost_usd": 0.19591805,
+      "sdk_usage": {
+        "input_tokens": 18,
+        "cache_creation_input_tokens": 13589,
+        "cache_read_input_tokens": 59114,
+        "output_tokens": 3248,
+        "output_tokens_details": {
+          "thinking_tokens": 103
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 13589
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 574,
+            "cache_read_input_tokens": 13676,
+            "cache_creation_input_tokens": 953,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 953,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "final_elapsed_seconds": 49.159929,
+      "first_correct_seconds": 35.597365,
+      "first_correct_instrumented": true,
+      "oracle_evaluations": 2,
+      "scientific_event_count": 7,
+      "scientific_error_count": 0,
+      "scientific_operations": {
+        "metadata": 5,
+        "predict": 2
+      },
+      "scientific_calls_by_access_method": {
+        "native": {
+          "metadata": 4,
+          "filter_celltypes": 1,
+          "predict": 2
+        }
+      },
+      "C_used_curated_any": null,
+      "unique_scientific_call_count": 3,
+      "repeated_scientific_call_count": 4,
+      "sdk_tool_use_count": 8,
+      "sdk_tool_uses_by_name": {
+        "mcp__study__run_python": 8
+      },
+      "sdk_tool_result_count": 8,
+      "sdk_client_tool_error_count": 0,
+      "sdk_client_interruption_count": 0,
+      "sdk_tool_unanswered_count": 0,
+      "tool_call_count": 8,
+      "tool_error_count": 2,
+      "submitted_python_snippet_count": 8,
+      "inline_python_bytes": 4383,
+      "workspace_code_bytes": 0,
+      "workspace_code_file_count": 0,
+      "provenance": {
+        "validator_check_status_counts": {
+          "pass": 14
+        },
+        "result_check_statuses": {
+          "result:S1_1": "pass"
+        },
+        "source_linked_rows": 1,
+        "artifact_claim_count": null,
+        "file_provenance_status": "pass"
+      },
+      "source_file_sha256": {
+        "run_meta.json": "4b7147d4ca724c30e7cdab3197c661465969bb8adb1f357579969686acd40cf3",
+        "validation.json": "28311e1e5fe7e16fdc2c5cc10dc3df4946ea62ecc948fa1d55ef6c1def3d50b4",
+        "scientific_events.jsonl": "18d913c0842fc6f746dcbdb5181c2b3a31a1cc567e09e134f0b3eb78af2953ef",
+        "tool_calls.jsonl": "425cfa5c9d9af540df20088aca609795b5b4648ea723ec67a4e6eeb2c5321ac1",
+        "raw_messages.jsonl": "7592fe6abed57a7669fc8812c54e936d62b1a2f743ae1dedf97a56b801e052d4",
+        "snapshot_index.jsonl": "fcfa609c4dc5640be82395cd002a2c17fa8633e688e58c7004954d110e7ee578",
+        "snapshot_validation.json": "f31ea1bc10f9d8a4f18f2ba622bfcd8e969a4d26379e93c213becac488c4b82f",
+        "workspace/deliverable.json": "480fa1d190737fdf15ba7b93416db8fbc9b79a4e2de076fc1aedae7da6927ae7"
+      },
+      "read_errors": []
+    },
+    {
+      "run_id": "S2_B_rep0",
+      "task_id": "S2",
+      "arm": "B",
+      "rep": 0,
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/S2_B_rep0",
+      "attempted": true,
+      "run_status": "completed",
+      "validation_status": "pass",
+      "cost_status": "known",
+      "total_cost_usd": 0.17640365,
+      "sdk_usage": {
+        "input_tokens": 18,
+        "cache_creation_input_tokens": 8519,
+        "cache_read_input_tokens": 44711,
+        "output_tokens": 4023,
+        "output_tokens_details": {
+          "thinking_tokens": 201
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 8519
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 668,
+            "cache_read_input_tokens": 8333,
+            "cache_creation_input_tokens": 1226,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 1226,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "final_elapsed_seconds": 52.968974,
+      "first_correct_seconds": 42.465984,
+      "first_correct_instrumented": true,
+      "oracle_evaluations": 1,
+      "scientific_event_count": 7,
+      "scientific_error_count": 0,
+      "scientific_operations": {
+        "metadata": 6,
+        "predict": 1
+      },
+      "scientific_calls_by_access_method": {
+        "native": {
+          "metadata": 6,
+          "predict": 1
+        }
+      },
+      "C_used_curated_any": null,
+      "unique_scientific_call_count": 2,
+      "repeated_scientific_call_count": 5,
+      "sdk_tool_use_count": 9,
+      "sdk_tool_uses_by_name": {
+        "mcp__study__run_python": 9
+      },
+      "sdk_tool_result_count": 9,
+      "sdk_client_tool_error_count": 0,
+      "sdk_client_interruption_count": 0,
+      "sdk_tool_unanswered_count": 0,
+      "tool_call_count": 9,
+      "tool_error_count": 2,
+      "submitted_python_snippet_count": 9,
+      "inline_python_bytes": 5877,
+      "workspace_code_bytes": 0,
+      "workspace_code_file_count": 0,
+      "provenance": {
+        "validator_check_status_counts": {
+          "pass": 14
+        },
+        "result_check_statuses": {
+          "result:S2_1": "pass"
+        },
+        "source_linked_rows": 1,
+        "artifact_claim_count": null,
+        "file_provenance_status": "pass"
+      },
+      "source_file_sha256": {
+        "run_meta.json": "646891bf4f98fbe0e04007c6c04c6c65c0d86fa15050c9ce47512d7b193f5a86",
+        "validation.json": "95dccf412c5b6fc7e8efae495bb4826507cfbbc0e662a13843bf4f49771bfe82",
+        "scientific_events.jsonl": "d045c85b55be91994aa95bb0ddca9ac1a5222626209d1093d1d4122a14a2783c",
+        "tool_calls.jsonl": "bff33fb955a869e491d9fdca6b3069edf4729a6723edf5932b5534bb63406b0d",
+        "raw_messages.jsonl": "e3aba86298a43a48d82d8d674e1fa5cc7f674679bcb6c259708f2e89c8f26854",
+        "snapshot_index.jsonl": "d3b7887809c05a5b4cbc7c304785c8d4be93ee480bd4a64fe3e9d039f9b35d0c",
+        "snapshot_validation.json": "34bf624150489e46fda4191b41b6f21c287e842f5a2d5bfa4e67f05c60087508",
+        "workspace/deliverable.json": "d796c3953010451637cf2127810c9b4add21016abb4f98ac45f35b1e8cdd6737"
+      },
+      "read_errors": []
+    },
+    {
+      "run_id": "S2_C_rep0",
+      "task_id": "S2",
+      "arm": "C",
+      "rep": 0,
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/S2_C_rep0",
+      "attempted": true,
+      "run_status": "completed",
+      "validation_status": "pass",
+      "cost_status": "known",
+      "total_cost_usd": 0.35194840000000005,
+      "sdk_usage": {
+        "input_tokens": 12,
+        "cache_creation_input_tokens": 15702,
+        "cache_read_input_tokens": 43523,
+        "output_tokens": 9274,
+        "output_tokens_details": {
+          "thinking_tokens": 292
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 15702
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 618,
+            "cache_read_input_tokens": 13465,
+            "cache_creation_input_tokens": 4142,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 4142,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "final_elapsed_seconds": 198.131886,
+      "first_correct_seconds": 189.193097,
+      "first_correct_instrumented": true,
+      "oracle_evaluations": 1,
+      "scientific_event_count": 2,
+      "scientific_error_count": 0,
+      "scientific_operations": {
+        "metadata": 1,
+        "predict": 1
+      },
+      "scientific_calls_by_access_method": {
+        "curated": {
+          "decima_filter_tasks": 1,
+          "decima_predict": 1
+        }
+      },
+      "C_used_curated_any": true,
+      "unique_scientific_call_count": 2,
+      "repeated_scientific_call_count": 0,
+      "sdk_tool_use_count": 6,
+      "sdk_tool_uses_by_name": {
+        "mcp__study__run_python": 4,
+        "mcp__study__decima_filter_tasks": 1,
+        "mcp__study__decima_predict": 1
+      },
+      "sdk_tool_result_count": 6,
+      "sdk_client_tool_error_count": 0,
+      "sdk_client_interruption_count": 0,
+      "sdk_tool_unanswered_count": 0,
+      "tool_call_count": 6,
+      "tool_error_count": 1,
+      "submitted_python_snippet_count": 4,
+      "inline_python_bytes": 16067,
+      "workspace_code_bytes": 0,
+      "workspace_code_file_count": 0,
+      "provenance": {
+        "validator_check_status_counts": {
+          "pass": 14
+        },
+        "result_check_statuses": {
+          "result:S2_1": "pass"
+        },
+        "source_linked_rows": 1,
+        "artifact_claim_count": null,
+        "file_provenance_status": "pass"
+      },
+      "source_file_sha256": {
+        "run_meta.json": "0e25bc68ef5aa079853299f9f563687c3287cbc5189db81a59099c5b0764d963",
+        "validation.json": "ac84f9a3a0ecf0f0601e59382731d8b7c2cf8cbe9f8e23246ec439e359fb07e5",
+        "scientific_events.jsonl": "51d8ff513ceffd91fc1f6ad572b18a9cc52097ff8fc30aa50b72700a6c7f5a9f",
+        "tool_calls.jsonl": "43cee58a62a093f98c7e3342d8cd9ffadc14dc3b8d1a7ac159f1e21f40ce34c7",
+        "raw_messages.jsonl": "8e8a859fda2885eeb7ca208257252d1028ea8600010c81d729d01a7d877cd5df",
+        "snapshot_index.jsonl": "c95d28de3d5b282861e82bd1e6799b8fc2e309023caf591fcdf9c6f0ade07f3a",
+        "snapshot_validation.json": "3a8d2ef671f61b9ccddb550da0b35931ff97f6c1f0e9d06a7f394a9535baad50",
+        "workspace/deliverable.json": "b2fd4bb56d9b793b99841a2f24a95d97a60f918651b90c0dedb427b34ea3de63"
+      },
+      "read_errors": []
+    }
+  ],
+  "extra_attempt_records": [],
+  "manuscript_paragraph": "In the prespecified 24-session comparison, 12 of 12 B sessions and 12 of 12 C sessions have run. Validated completion is 9/12 for B and 8/12 for C; unknown outcomes remain 1 and 0, respectively. These six selected tasks measure bounded computational execution and provenance, not biological efficacy or unconstrained design planning.",
+  "limitations": [
+    "Missing planned runs remain unknown in the 24-session denominator.",
+    "Unknown API costs prevent a complete cost-per-pass estimate.",
+    "Predictions and computational deliverables do not establish biological efficacy."
+  ]
+}

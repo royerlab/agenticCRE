@@ -1,17 +1,16 @@
-# Tool-access study: execution evidence
+# Tool-access evaluation: completed 2026-11-09
 
-This directory records the 2026-11-09 execution of the matched access-layer experiment. Historical audits remain under `../20261108/`; their “not run” status is dated and does not describe this execution.
+The corrected 24-session study completed on SLURM job 37993303. Frozen strict outcomes are 17 pass, six fail and one unknown; known cohort API cost is $9.53873320. The original interrupted pilot is retained separately and is excluded from the matched performance comparison.
 
-The frozen study has six selected regulatory-genomics tasks, two conditions, and two repetitions (24 sessions). B exposes a low-level Python API to a shared scientific backend; C adds curated MCP tools to the same API. This tests the curated access layer under a common output contract, not package installation, the full role-delegation harness, or human time savings.
+Start with [the executive summary](EXECUTIVE_SUMMARY.md), [proposed manuscript text](manuscript_results.tex), and [claim scope](claim_scope.md). These distinguish the existing expert assessment, historical audit, added-interface comparison, and bounded replay experiment.
 
-- `execution_status.json`: current execution state and job IDs.
-- `launch_review.json`, `launch_payload_inventory.json`: independent launch review and payload provenance.
-- `scientific_parity_report.json`, `actual_genome_window_verification.json`: six-task backend parity and physical-context verification.
-- `api_smoke_report.json`: both live SDK smoke sessions, distinct from measured outcomes.
-- `resume_review.json`, `resume_ready.json`: reviewed controller-only continuation after a known SDK turn-limit stop.
+- [Final summary](corrected_v2/summary/summary.json) and [strict comparison figure](corrected_v2/figures/access_study.pdf).
+- [Fixed post-hoc shape sensitivity](corrected_v2/sensitivity/workflow_sensitivity.json); original scores remain unchanged.
+- [Workflow audit](corrected_v2/eight_workflow_scientific_execution_audit.json).
+- [API cost ledger](execution_cost_ledger.json), [allocation accounting](corrected_v2/resources/resource_accounting.json), and [resource diagnostics](corrected_v2/resource_diagnostics/resource_diagnostics.json).
+- [Raw evidence manifest](corrected_v2/raw_evidence/evidence_manifest.json) and [portable reproduction instructions](reproduction.md).
+- [Interrupted-pilot diagnosis](interrupted_v1/interruption_diagnosis.json); its outcomes and costs are not pooled with the corrected cohort.
 
-The original allocation, job 37993080, retained two terminal outcomes: C1_B_rep1 produced a verified deliverable; C1_C_rep1 reached the preset turn limit without one. Their combined known SDK cost was $1.12603550. The batch supervisor incorrectly stopped on the latter CLI exit. The continuation job 37993163 was intentionally cancelled after SDK traces revealed a 60-second tool-control input lifetime defect. Five sessions were attempted: two verified outputs, two terminal sessions contaminated by repeated SDK interruptions, and one interrupted session with unknown API cost. These outcomes are retained as an infrastructure feasibility pilot and do not support an arm-performance comparison. See `interrupted_v1/interruption_diagnosis.json`. A corrected version requires a long-duration SDK smoke before a new complete cohort; no v1 result will be pooled into it.
+B is a low-level API to an already integrated backend; C adds curated MCP bindings to that same API. This is not raw scientific packages versus agenticCRE, the full role-delegation harness, or a human-effort comparison. The full-vector reporting contract and incompletely specified output shapes limit interpretation. Predictions do not establish biological efficacy.
 
-The full-vector deliverable contract requires a 304-head prediction vector and evidence identifiers. This may affect the relative effort of manipulating arrays in Python versus copying MCP responses. Actual curated-tool uptake, generated-code volume, and resource-limit outcomes must therefore accompany success rates. Failure to produce a verified artifact within budget is an unsuccessful session for this endpoint, not proof of biological invalidity.
-
-Raw runtime artifacts are retained in the dedicated HPC study archive. Completed reports and the archive manifest will be added after execution. SDK-reported API costs are not provider invoices; GPU allocation time is not measured GPU utilization.
+Historical audits remain under `../20261108/`. Their dated “not run” status describes the earlier planning stage. The separate bounded replay experiment is published in [PR #497](https://github.com/royerlab/agenticCRE/pull/497); the full production-harness reproducibility draft remains unexecuted.
