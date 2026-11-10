@@ -90,7 +90,9 @@ def de_analysis(
     target cell type compared to all other cell types at the same timepoint.
 
     Args:
-        celltype: Target cell type name (e.g., 'myotome', 'neural_crest')
+        celltype: Target cell type name (e.g., 'myotome', 'neural_crest').
+            Literal exact labels take priority; case-insensitive exact or substring
+            matches must identify a unique label.
         timepoint: Developmental timepoint (e.g., '16hpf', '24hpf')
         atlas_path: Path to single-cell atlas H5AD file. If None, uses default.
         top_n: Number of top DE genes to return (default: 10)
@@ -110,6 +112,8 @@ def de_analysis(
             - n_cells_target: Number of cells in target group
             - n_cells_background: Number of cells in background
             - method: Statistical method used
+        Ambiguous queries return an error with sorted matching_celltypes; retry
+        with an exact label from that list.
 
     Example:
         >>> result = de_analysis("myotome", "16hpf", top_n=10)
@@ -160,13 +164,23 @@ def de_analysis(
             "timepoint": timepoint,
         }
 
-    # Use first matching celltype
-    target_celltype = matching_celltypes[0]
-    if len(matching_celltypes) > 1:
-        # Prefer exact match if available
+    # Literal labels are authoritative, including labels differing only by case.
+    if celltype in matching_celltypes:
+        target_celltype = celltype
+    else:
         exact_matches = [ct for ct in matching_celltypes if ct.lower() == celltype.lower()]
-        if exact_matches:
-            target_celltype = exact_matches[0]
+        candidates = exact_matches or matching_celltypes
+        if len(candidates) > 1:
+            return {
+                "error": (
+                    f"Cell type '{celltype}' is ambiguous at {timepoint}. "
+                    "Retry with an exact label from matching_celltypes."
+                ),
+                "matching_celltypes": sorted(candidates),
+                "celltype": celltype,
+                "timepoint": timepoint,
+            }
+        target_celltype = candidates[0]
 
     # Count cells
     target_mask = adata_timepoint.obs[celltype_col] == target_celltype
