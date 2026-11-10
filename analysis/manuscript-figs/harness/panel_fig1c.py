@@ -651,6 +651,9 @@ RUN_SEED_NOTE = "the seed strategy is named once, on the biologist's card"
 #:
 #: "predicted" on the comp biologist's card is the review's own wording: the motif hits are
 #: a CisBP PWM scan of a designed sequence, not a measurement in an animal.
+#: Whether the comp biologist's card names the round-1 block ("C02 v1 poly-T cut").  Off
+#: since 2026-11-10: see the comp entry below.
+COMP_V1_ON = False
 RUN = [
     # "goal:" dropped. It is the first card of a left-to-right run strip, so a reader knows
     # the first thing is what was asked for; the word was the cheapest in the panel and the
@@ -779,7 +782,12 @@ RUN = [
     # The two names do NOT key the glyph's five coloured blocks.  The blocks are the
     # author's schematic of a scan and there are 15 TFs behind 60 hits, so a colour-to-
     # name mapping would be an invention.  What the line claims is what the scan returned.
-    ("comp", 62, ("C02 v1 poly-T cut", "v2 CisBP drivers foxo4, sox19b")),
+    # 2026-11-10, the author: "C02 v1 poly-T cut is too esoteric and technical so we shld
+    # omit".  The block is still verified against the run (:func:`verify_run_facts`), for
+    # the caption; the card says what the comp biologist found in the molecule that
+    # shipped, and with no v1 on the page the "v2" goes with it.
+    ("comp", 62, ("C02 v1 poly-T cut", "v2 CisBP drivers foxo4, sox19b") if COMP_V1_ON
+     else "CisBP drivers foxo4, sox19b"),
 ]
 ROLE_JSON_KEY = {"orchestrator": "orchestrator", "biologist": "biologist",
                  "aiml": "ai-ml-scientist", "comp": "comp-biologist"}
@@ -1540,7 +1548,8 @@ def verify_run_facts():
     pairs = seed_pairs()
     assert len(pairs) == 3, pairs
     for row, gene in pairs:
-        ids = [k for k, v in DESIGN.items() if v[0].split()[0] == row]
+        # The C-number is a word of the name: "C02 v2", or the author's "noto_C02".
+        ids = [k for k, v in DESIGN.items() if row in v[0].replace("_", " ").split()]
         assert len(ids) == 1, (row, ids)
         assert f"_{gene}" in ids[0], (
             f"the biologist's card pairs {row} with {gene}, which is not the gene in "
@@ -1594,7 +1603,7 @@ def verify_run_facts():
     # that shipped are two versions of one design, and the plot draws the second.
     assert REVISED_ID == BLOCKED_ID + "_v2", (BLOCKED_ID, REVISED_ID)
     comp_line = _line("comp")
-    assert "v1 poly-T cut" in comp_line, comp_line
+    assert ("v1 poly-T cut" in comp_line) == COMP_V1_ON, comp_line
     # "cut" is a stronger word than "blocked" and the run has to support it: the revision
     # note records the substitution that removed the homopolymer, and the molecule that
     # shipped is under the synthesis threshold the run itself set.
@@ -1609,7 +1618,8 @@ def verify_run_facts():
     # The card hands a version over, and the row label that carries it has to be the one
     # the plot, the shipped list and the photograph all set.  Without this, the card could
     # say "v2 shipped" over three columns that say "C02".
-    assert DESIGN[REVISED_ID][0].endswith(" v2"), DESIGN[REVISED_ID]
+    # With no version on the card (COMP_V1_ON off) the row label need not carry one.
+    assert DESIGN[REVISED_ID][0].endswith(" v2") or not COMP_V1_ON, DESIGN[REVISED_ID]
     # The motif count the comp biologist's line draws, and the molecule it belongs to.
     scan = {s["id"]: s["motif_scan"] for s in last["per_sequence"]}
     mine = scan[MOTIF_ID]
@@ -3598,6 +3608,15 @@ FRONT_TICK = (1.05, 1.70)
 PLOT_LABEL = {"ISM_random_seed_42": "random 42", "ISM_NOTO16_C02_noto_v2": "noto_C02",
               "ISM_NOTO16_C03_foxa2": "noto_C03", "ISM_NOTO16_C01_tbxta": "C01",
               "ISM_random_seed_1337": "random 1337"}
+#: THE AUTHOR'S NAMES ARE THE PANEL'S NAMES.  2026-11-10, asked which set to keep: "Use
+#: 'noto_C02 and random 42' in the current version."  The shipped list and the plate take
+#: the plot's names, so one construct has one name across the panel; C03 becomes noto_C03
+#: and random start 1337 becomes random 1337 by the same rule.  DESIGN is rewritten here,
+#: at import, so every reader of a design's name -- the row order, the list, the plate,
+#: the checks -- sees the one set.
+if AUTHOR_LABELS:
+    for _k, _v in list(DESIGN.items()):
+        DESIGN[_k] = (PLOT_LABEL[_k],) + tuple(_v[1:])
 AUTHOR_OFFSET = {"ISM_random_seed_42":     (7.3, 4.8, "right", "bottom"),
                  "ISM_NOTO16_C02_noto_v2": (-4.1, 0.35, "right", "center"),
                  "ISM_NOTO16_C03_foxa2":   (-4.6, 0.85, "right", "center"),
