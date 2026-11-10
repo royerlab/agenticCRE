@@ -1,7 +1,7 @@
 """The notochord panel holds six rows and five molecules, and the data says so.
 
 ``ISM_random_seed_42`` and ``ISM_random_seed_777`` are one sequence. The greedy
-ISM path behind the campaign (``decima_optimize``) takes no seed argument, so the
+ISM path behind that campaign (``decima_optimize``) took no seed argument, so the
 two names describe one deterministic search that ran twice. The stored scores
 differ in the fourth decimal (T = 1.1187 against 1.1182) because each run scored
 its own forward pass, not because the molecules differ.

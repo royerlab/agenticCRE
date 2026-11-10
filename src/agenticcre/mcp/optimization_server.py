@@ -220,6 +220,11 @@ def _target_slug(target_celltype: Any, max_len: int = 60) -> str:
                 "type": "string",
                 "description": "Starting DNA sequence. If not provided, generates random sequence.",
             },
+            "seed": {
+                "type": "integer",
+                "default": 42,
+                "description": "Seed for random initial DNA (default: 42). Ignored when start_sequence is supplied; does not seed model execution.",
+            },
             "timepoint": stage_schema_fields(
                 _STAGE_SOFTMIN_DESC
                 + " Used when temporal_pattern is not set; for a shaped "
@@ -500,9 +505,9 @@ async def decima_optimize_seeds_wait_mcp(args: Dict[str, Any]) -> Dict[str, Any]
         "ranked on best_score, but ONLY within one objective: if the arms use "
         "different objectives, best_seed is null and best_seed_per_objective "
         "carries the winner for each, because scores from different objectives "
-        "are not comparable. Note every random start is the same sequence "
-        "(generate_random_sequence is seeded at 42), so arms differ by objective "
-        "or by start_sequence, not by random draw",
+        "are not comparable. Set a different numeric seed in each configuration "
+        "for distinct random starts; omitted seeds retain the same default 42. "
+        "An explicit start_sequence takes precedence over the numeric seed.",
         "decima_optimize_seeds",
         when_to_use=(
             "Use when you want to compare multiple seeds or need robustness evidence. "
@@ -527,7 +532,8 @@ async def decima_optimize_seeds_wait_mcp(args: Dict[str, Any]) -> Dict[str, Any]
                 "type": "array",
                 "description": (
                     "List of seed configurations. Each seed can override max_iterations "
-                    "and optionally provide a start_sequence (omit for random seed)."
+                    "and provide a numeric seed or a start_sequence. Omitted numeric "
+                    "seeds default to 42, so use distinct values for different random starts."
                 ),
                 "items": {
                     "type": "object",
@@ -540,6 +546,11 @@ async def decima_optimize_seeds_wait_mcp(args: Dict[str, Any]) -> Dict[str, Any]
                         "start_sequence": {
                             "type": "string",
                             "description": "Starting sequence for this seed. Omit for random.",
+                        },
+                        "seed": {
+                            "type": "integer",
+                            "default": 42,
+                            "description": "Seed for random initial DNA. Ignored when start_sequence is supplied.",
                         },
                         "output_csv": {
                             "type": "string",
@@ -694,6 +705,8 @@ async def decima_optimize_seeds_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
         seed_args["max_iterations"] = seed.get("max_iterations", 100)
         if "start_sequence" in seed:
             seed_args["start_sequence"] = seed["start_sequence"]
+        if "seed" in seed:
+            seed_args["seed"] = seed["seed"]
         # Per-seed objective override → enables a seed × objective grid.
         seed_obj = seed.get("objective_mode", base_args["objective_mode"])
         seed_args["objective_mode"] = seed_obj
@@ -1356,7 +1369,7 @@ _GRELU_OPTIMIZE_MODELS = {
             },
             "seed": {
                 "type": "integer",
-                "description": "gReLU only: torch seed for reproducibility.",
+                "description": "Decima: random initial DNA seed (default: 42), ignored with start_sequence; does not seed model execution. gReLU: torch seed for reproducibility.",
             },
         },
         "required": ["target_celltype"],
@@ -1367,8 +1380,8 @@ async def optimize_sequence_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     model = args.get("model", "decima")
     payload = {k: v for k, v in args.items() if k != "model"}
 
-    # Report what was dropped rather than discarding it silently: a caller who
-    # passed seed= to Decima should learn that Decima has no seed.
+    # Report backend-specific arguments that were dropped. Numeric seed is
+    # shared: Decima uses it to select random initial DNA.
     dropped = drop_other_backend_args(model, payload, OPTIMIZATION_KEYS)
 
     if model in ("decima", "daniodecima"):

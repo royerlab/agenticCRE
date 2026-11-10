@@ -1475,6 +1475,7 @@ def decima_optimize(
     # Reporter scaffold: default = realistic (beta-globin minP + mNeonGreen + polyA).
     # legacy_scaffold=True (or an explicit fp_name/cargo_seq) => pre-2026-07 EBFP-at-TSS.
     legacy_scaffold: bool = False,
+    seed: int = 42,
 ) -> Dict[str, Any]:
     """
     Optimize DNA sequence for target cell type specificity.
@@ -1485,7 +1486,9 @@ def decima_optimize(
     Args:
         target_celltype: Target cell type (e.g., 'myotome')
         start_sequence: Starting DNA sequence. If not provided, generates
-                       random sequence of element_length bp.
+                       random sequence of element_length bp using seed.
+        seed: Random seed for initial DNA generation (default: 42). Ignored
+              when start_sequence is supplied; does not seed model execution.
         timepoint: Developmental stage - used when temporal_pattern is None.
                   Omit it to take the CONFIGURED checkpoint's default
                   (' 14-21' on DanioCell, '16hpf' on Zebrahub); a stage
@@ -1699,7 +1702,7 @@ def decima_optimize(
 
     # Generate random sequence if not provided
     if start_sequence is None:
-        start_sequence = generate_random_sequence(element_length)
+        start_sequence = generate_random_sequence(element_length, seed=seed)
         if verbose:
             print(f"Generated random starting sequence: {len(start_sequence)} bp")
 
@@ -2296,6 +2299,11 @@ DECIMA_TOOL_SCHEMAS = [
                 "start_sequence": {
                     "type": "string",
                     "description": "Starting DNA sequence to optimize. If not provided, generates random sequence of element_length bp."
+                },
+                "seed": {
+                    "type": "integer",
+                    "default": 42,
+                    "description": "Seed for random initial DNA (default: 42). Ignored when start_sequence is supplied; does not seed model execution."
                 },
                 "timepoint": stage_schema_fields(
                     STAGE_LIST_DESCRIPTION

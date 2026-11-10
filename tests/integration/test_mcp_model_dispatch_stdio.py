@@ -67,7 +67,7 @@ OPTIMIZATION = [
     ("ledidi_edit", {"sequence": "ACGT", "target_celltype": "myotome", "max_edits": 2}, "ledidi_edit", {"max_edits": 2}),
     ("ledidi_optimize", {"target_celltype": "myotome", "n_restarts": 2}, "ledidi_optimize", {"n_restarts": 2}),
     ("ledidi_compare_to_ism", {"sequence": "ACGT", "target_celltype": "myotome", "max_iter_ledidi": 4}, "ledidi_compare_to_ism", {"max_iter_ledidi": 4}),
-    ("optimize_sequence", {"target_celltype": "myotome", "model": "daniodecima", "objective": "target_only", "seed": 17}, "decima_optimize", {"objective_mode": "target_only"}),
+    ("optimize_sequence", {"target_celltype": "myotome", "model": "daniodecima", "objective": "target_only", "seed": 17}, "decima_optimize", {"objective_mode": "target_only", "seed": 17}),
 ]
 
 MAMMALIAN = [
@@ -117,7 +117,7 @@ async def test_model_backend_dispatch_success_and_operational_failure_stdio(serv
                     "predict_activity": {"sequence": "ACGT", "model": "catlas", "aggregate_length": "mean"},
                     "filter_celltypes": {"model": "borzoi", "contains": "muscle", "organism": "mouse"},
                     "list_celltypes": {"model": "mpra-gosai", "contains": "HepG2", "max_rows": 9},
-                    "optimize_sequence": {"target_celltype": "myotome", "objective_mode": "target_only"},
+                    "optimize_sequence": {"target_celltype": "myotome", "objective_mode": "target_only", "seed": 17},
                     "mammalian_optimize": {"target_celltype": "HepG2", "model": "catlas", "objective": "fold_change", "seed": 11, "organism": "human"},
                 }.get(name, args)
                 # Several optimizer tools RESOLVE the checkpoint-aware stage
@@ -161,12 +161,12 @@ async def test_model_backend_dispatch_success_and_operational_failure_stdio(serv
                     assert success["best_sequence"] == "ACGT" and success["best_score"] == 1.5
                     assert success["trajectory"][-1] == {"iteration": 1, "score": 1.5}
                 if name == "optimize_sequence":
-                    assert "seed" not in success["received"]
-                    assert success["ignored_args"] == ["seed"]
+                    assert success["received"]["seed"] == 17
+                    assert "seed" not in success.get("ignored_args", [])
                 failed = await call(session, name, _failure_args(name, args), error=True)
                 assert failed["error"] == f"fixture backend failure: {boundary}", (name, failed)
                 if name == "optimize_sequence":
-                    assert failed["ignored_args"] == ["seed"]
+                    assert "seed" not in failed.get("ignored_args", [])
             # A raised backend exception also survives the SDK/factory boundary.
             name, args, boundary, _ = cases[0]
             raised = await call(session, name, {**args, "sequence" if "sequence" in args else "target_celltype": RAISE}, error=True)
