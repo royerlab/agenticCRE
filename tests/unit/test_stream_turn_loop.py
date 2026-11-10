@@ -1,0 +1,137 @@
+"""StreamingUI must get through its message loop without blocking itself.
+
+Both tests drive the real code: ``StreamingUI.run_agent`` with one agent message,
+and ``StreamingUI._poll_viewers_background`` with one round of new ISM data. Only
+the Claude client and the ISM viewer are fakes.
+
+A blocked event loop cannot cancel itself, so ``asyncio.wait_for`` would hang
+with it. Each coroutine runs in a daemon thread instead, and the test fails if
+that thread is still alive after the timeout.
+
+Regression test for #504: ``run_agent`` held ``self._lock`` (a non-reentrant
+``threading.Lock``) while calling ``self._render()``, which acquires the same lock.
+Every interactive ``agenticcre design`` and ``agenticcre stream`` run froze on the
+first agent message.
+"""
+import asyncio
+import io
+import threading
+
+import pytest
+
+claude_agent_sdk = pytest.importorskip("claude_agent_sdk")
+from claude_agent_sdk import AssistantMessage, ResultMessage, ToolUseBlock  # noqa: E402
+
+from agenticcre.agent import AgenticCREAgent  # noqa: E402
+import agenticcre.cli.stream as stream  # noqa: E402
+from agenticcre.cli.ism_viewer import ISMViewer  # noqa: E402
+from agenticcre.cli.theme import make_console  # noqa: E402
+
+TIMEOUT_S = 20
+TOOL = "mcp__prediction__list_celltypes"
+
+
+def _run_in_thread(make_coro, timeout=TIMEOUT_S):
+    box = {}
+
+    def target():
+        try:
+            box["result"] = asyncio.run(make_coro())
+        except BaseException as exc:  # reported by the assertion below
+            box["error"] = exc
+
+    t = threading.Thread(target=target, daemon=True)
+    t.start()
+    t.join(timeout)
+    return t.is_alive(), box
+
+
+class _FakeClient:
+    """Stands in for ClaudeSDKClient: one tool call, then the end of the turn."""
+
+    def __init__(self, options=None, **kwargs):
+        self.queries = []
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return False
+
+    async def query(self, prompt, *args, **kwargs):
+        self.queries.append(prompt)
+
+    async def receive_response(self):
+        yield AssistantMessage(
+            content=[ToolUseBlock(id="toolu_test_1", name=TOOL, input={"model": "decima"})],
+            model="fake-model",
+        )
+        yield ResultMessage(
+            subtype="success", duration_ms=1, duration_api_ms=1, is_error=False,
+            num_turns=1, session_id="test-session", total_cost_usd=0.0, result="done",
+        )
+
+
+def _ui():
+    # The themed console the CLI uses. A plain rich Console lacks the agcre.*
+    # styles and raises MissingStyle before the loop is reached, which would
+    # fail this test for a reason unrelated to the loop.
+    console = make_console(file=io.StringIO(), force_terminal=False, width=100)
+    return stream.StreamingUI(console=console, show_reasoning=True, interactive=False)
+
+
+def test_run_agent_gets_through_one_message(monkeypatch):
+    monkeypatch.setattr(claude_agent_sdk, "ClaudeSDKClient", _FakeClient)
+    monkeypatch.setattr(AgenticCREAgent, "_build_options", lambda self, goal="": object())
+    ui = _ui()
+
+    alive, box = _run_in_thread(
+        lambda: ui.run_agent(prompt="Design a notochord enhancer.", repl=False)
+    )
+
+    assert not alive, (
+        f"StreamingUI.run_agent did not return within {TIMEOUT_S} s after one agent "
+        "message: the turn loop is blocked (see #504)"
+    )
+    assert "error" not in box, f"run_agent raised: {box.get('error')!r}"
+    names = [e.tool_name for e in ui._tool_events]
+    assert names == [TOOL], f"the loop did not record the tool call it was sent: {names}"
+
+
+class _OneRoundViewer(ISMViewer):
+    """A real ISMViewer, so the real render path runs. Only polling is faked:
+    the first poll reports one new round and later polls report none."""
+
+    polls = 0
+
+    def poll_once(self):
+        self.polls += 1
+        return [1] if self.polls == 1 else []
+
+
+class _FakeLive:
+    def __init__(self, ui):
+        self.ui = ui
+        self.updates = 0
+
+    def update(self, renderable):
+        self.updates += 1
+        self.ui._done = True  # stop the poller after its first render
+
+
+def test_viewer_poller_renders_new_rounds(monkeypatch, tmp_path):
+    monkeypatch.setattr(stream, "_VIEWER_POLL_INTERVAL", 0.01)
+    ui = _ui()
+    ui._ism_viewers = {"seed0": _OneRoundViewer(csv_path=str(tmp_path / "ism.csv"),
+                                                console=ui.console, label="seed0")}
+    ui._done = False
+    live = _FakeLive(ui)
+
+    alive, box = _run_in_thread(lambda: ui._poll_viewers_background(live), timeout=10)
+
+    assert not alive, (
+        "StreamingUI._poll_viewers_background blocked when an ISM viewer reported new "
+        "rounds: the poller renders while holding the lock (see #504)"
+    )
+    assert "error" not in box, f"the poller raised: {box.get('error')!r}"
+    assert live.updates == 1
