@@ -207,6 +207,53 @@ async def test_data_local_analysis_dispatch_and_errors_stdio(tmp_path):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("motif_db", ["hocomoco_v12", "vierstra_v2"])
+async def test_fimo_database_load_failures_stdio(tmp_path, monkeypatch, motif_db):
+    """Real loader failures remain failures across the agent-facing transport."""
+    pwm_dir = tmp_path / "pwms"
+    pwm_dir.mkdir()
+    monkeypatch.setenv(f"AGENTICCRE_{motif_db.upper()}_PWM_DIR", str(pwm_dir))
+    args = {"sequence": "C" * 40, "motif_db": motif_db, "p_threshold": 1e-2}
+
+    async def check():
+        async with data_session("analysis", tmp_path) as session:
+            for malformed, message in (
+                (False, "No .meme files"),
+                (True, "No readable MEME motifs"),
+            ):
+                if malformed:
+                    (pwm_dir / "broken.meme").write_text("not a MEME motif")
+                response = await session.call_tool("fimo_scan", args)
+                wire = response.model_dump(by_alias=True)
+                assert wire.get("isError") is True, wire
+                assert tool_call_outcome({"tool_output": wire}) == "failure"
+                assert message in response.content[0].text
+                assert str(pwm_dir) in response.content[0].text
+
+            # A readable uniform PWM tests windows but produces no matches
+            # at this threshold; it must still be a successful tool call.
+            (pwm_dir / "valid.meme").write_text(
+                "MEME version 4\nMOTIF fixture FIXTURE_TF\n"
+                "letter-probability matrix: alength= 4 w= 2\n"
+                "0.25 0.25 0.25 0.25\n0.25 0.25 0.25 0.25\n"
+            )
+            result = data_payload(await session.call_tool("fimo_scan", args))
+            assert result["matches"] == []
+            assert result["metadata"]["n_motifs_scanned"] == 1
+            assert result["metadata"]["n_tests"] == 78
+            assert result["metadata"]["motif_db_is_real"] is True
+
+            filtered = data_payload(await session.call_tool(
+                "fimo_scan", {**args, "tf_filter": ["ABSENT_TF"]}
+            ))
+            assert filtered["matches"] == []
+            assert filtered["metadata"]["n_motifs_scanned"] == 0
+            assert filtered["metadata"]["n_tests"] == 0
+
+    await asyncio.wait_for(check(), timeout=45)
+
+
+@pytest.mark.asyncio
 async def test_data_synthesis_artifacts_and_errors_stdio(tmp_path):
     session_dir = tmp_path / "session"
     session_dir.mkdir()
