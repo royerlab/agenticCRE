@@ -1,0 +1,27 @@
+{
+  "status": "pass",
+  "purpose": "API/SDK/sandbox infrastructure only; excluded from 24 study sessions",
+  "started_at": "2026-11-09T20:15:25.062921+00:00",
+  "runs": [
+    {
+      "run_id": "API_SMOKE_B",
+      "status": "completed",
+      "cost_status": "known",
+      "total_cost_usd": 0.013918549999999998,
+      "smoke_file_correct": true,
+      "scientific_forwards": 0
+    },
+    {
+      "run_id": "API_SMOKE_C",
+      "status": "completed",
+      "cost_status": "known",
+      "total_cost_usd": 0.0192808,
+      "smoke_file_correct": true,
+      "scientific_forwards": 0
+    }
+  ],
+  "api_cap_usd": 2.0,
+  "finished_at": "2026-11-09T20:15:37.278142+00:00",
+  "known_api_cost_usd": 0.03319935,
+  "cost_complete": true
+}

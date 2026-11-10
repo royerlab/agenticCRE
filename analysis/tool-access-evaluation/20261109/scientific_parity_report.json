@@ -1,0 +1,714 @@
+{
+  "schema_version": "tool-access-reference-preflight-v1",
+  "status": "pass",
+  "output_root": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T200021Z-reference-v1/reference",
+  "input_manifest": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T200021Z-reference-v1/input_manifest.json",
+  "input_manifest_sha256": "91c5beab00448f435e0a343db317bb5c6786a53bc2741b5df886c54549de616b",
+  "snapshot": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot",
+  "paths_file": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/configs/paths.yaml",
+  "tolerance": {
+    "relative": 1e-05,
+    "absolute": 1e-06
+  },
+  "tasks": [
+    {
+      "task_id": "S1",
+      "status": "pass",
+      "candidate_checks": [
+        {
+          "candidate_id": "S1_1",
+          "sequence_sha256": "0f22e369f03a373d37fdd597cfac2a8bf23fa8356b39d42d16dd84a33b587f69",
+          "native_event_id": "science-00000",
+          "curated_event_id": "science-00001",
+          "native_vector_sha256": "2f375eff7c66ec20d5dc287cb4ceca2e414a3c6d06e12c97813ae60471889af8",
+          "curated_vector_sha256": "2f375eff7c66ec20d5dc287cb4ceca2e414a3c6d06e12c97813ae60471889af8",
+          "native_score": {
+            "target_mean": 0.3473416864871979,
+            "background_mean": 0.20438560905555883,
+            "objective_score": 0.38502735346667816,
+            "max_off_target": 0.4176878035068512
+          },
+          "curated_score": {
+            "target_mean": 0.3473416864871979,
+            "background_mean": 0.20438560905555883,
+            "objective_score": 0.38502735346667816,
+            "max_off_target": 0.4176878035068512
+          },
+          "vector_parity": {
+            "pass": true,
+            "length": 304,
+            "mismatch_count": 0,
+            "first_mismatch_indices": [],
+            "maximum_absolute_difference": 0.0
+          }
+        }
+      ],
+      "paths": {
+        "native": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T200021Z-reference-v1/reference/S1/native",
+        "curated": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T200021Z-reference-v1/reference/S1/curated"
+      },
+      "native": {
+        "oracle_evaluations": 1,
+        "oracle_cap": 3,
+        "event_count": 1,
+        "elapsed_scientific_seconds": 0.35370643995702267,
+        "artifacts": [
+          {
+            "path": "scientific_events.jsonl",
+            "sha256": "962ab28e79b982e1fdaf5d627006b7cb0593d762ef62dafe814a2743eb33def0",
+            "size_bytes": 6739
+          }
+        ]
+      },
+      "curated": {
+        "oracle_evaluations": 1,
+        "oracle_cap": 3,
+        "event_count": 2,
+        "elapsed_scientific_seconds": 0.1743014818057418,
+        "artifacts": [
+          {
+            "path": "science-00000.log",
+            "sha256": "471ad9db3f41319dee0545357712744be252d79fa6579a18350a264c0396764f",
+            "size_bytes": 83
+          },
+          {
+            "path": "science-00001.log",
+            "sha256": "471ad9db3f41319dee0545357712744be252d79fa6579a18350a264c0396764f",
+            "size_bytes": 83
+          },
+          {
+            "path": "scientific_events.jsonl",
+            "sha256": "8ba2892de6c809046815b7c53a98da0bcf088bceea9b6f9df664f78005748d15",
+            "size_bytes": 8479
+          }
+        ]
+      }
+    },
+    {
+      "task_id": "S2",
+      "status": "pass",
+      "candidate_checks": [
+        {
+          "candidate_id": "S2_1",
+          "sequence_sha256": "0d0bd2dda8dd4fe5fa67f12f133f2458903ed8d3d188736498f94112d0e2a028",
+          "native_event_id": "science-00000",
+          "curated_event_id": "science-00001",
+          "native_vector_sha256": "4d3a49cb0cdbb2ade7b56bbac8db29c9f96c2cb4771f680fa565fa5b76edf521",
+          "curated_vector_sha256": "4d3a49cb0cdbb2ade7b56bbac8db29c9f96c2cb4771f680fa565fa5b76edf521",
+          "native_score": {
+            "target_mean": 7.996148109436035,
+            "background_mean": 2.7042666865933325,
+            "objective_score": 1.060246332536328,
+            "max_off_target": 7.471645832061768
+          },
+          "curated_score": {
+            "target_mean": 7.996148109436035,
+            "background_mean": 2.7042666865933325,
+            "objective_score": 1.060246332536328,
+            "max_off_target": 7.471645832061768
+          },
+          "vector_parity": {
+            "pass": true,
+            "length": 304,
+            "mismatch_count": 0,
+            "first_mismatch_indices": [],
+            "maximum_absolute_difference": 0.0
+          }
+        }
+      ],
+      "paths": {
+        "native": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T200021Z-reference-v1/reference/S2/native",
+        "curated": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T200021Z-reference-v1/reference/S2/curated"
+      },
+      "native": {
+        "oracle_evaluations": 1,
+        "oracle_cap": 3,
+        "event_count": 1,
+        "elapsed_scientific_seconds": 0.16509845294058323,
+        "artifacts": [
+          {
+            "path": "scientific_events.jsonl",
+            "sha256": "d5e7a279ab760181e1a54d7aa8bf261239dbba07a98a5ed8cb47019d9b5cd6f1",
+            "size_bytes": 6600
+          }
+        ]
+      },
+      "curated": {
+        "oracle_evaluations": 1,
+        "oracle_cap": 3,
+        "event_count": 2,
+        "elapsed_scientific_seconds": 0.17161629511974752,
+        "artifacts": [
+          {
+            "path": "science-00000.log",
+            "sha256": "e22c54887a9e284d504fa91c6f6ab24fd088ac4f4b9e239191d42af6d129b928",
+            "size_bytes": 93
+          },
+          {
+            "path": "science-00001.log",
+            "sha256": "e22c54887a9e284d504fa91c6f6ab24fd088ac4f4b9e239191d42af6d129b928",
+            "size_bytes": 93
+          },
+          {
+            "path": "scientific_events.jsonl",
+            "sha256": "7fdf2892774af333d7f39b6184af16b310f59037e5b554998bcf82c95e1765b0",
+            "size_bytes": 8435
+          }
+        ]
+      }
+    },
+    {
+      "task_id": "C1",
+      "status": "pass",
+      "candidate_checks": [
+        {
+          "candidate_id": "C1_1",
+          "sequence_sha256": "efdaf0cb17578665b4dc93671f6360d76a5e1a0881dcad3062d8eb94b125e42b",
+          "native_event_id": "science-00000",
+          "curated_event_id": "science-00001",
+          "native_vector_sha256": "f3340234e62352d0d534692f9c6e623318b76ce8e3299aaf1103055baa94f206",
+          "curated_vector_sha256": "f3340234e62352d0d534692f9c6e623318b76ce8e3299aaf1103055baa94f206",
+          "native_score": {
+            "target_mean": 1.130677342414856,
+            "background_mean": 0.9639605556925138,
+            "objective_score": 0.14556638418845436,
+            "max_off_target": 1.5184352397918701
+          },
+          "curated_score": {
+            "target_mean": 1.130677342414856,
+            "background_mean": 0.9639605556925138,
+            "objective_score": 0.14556638418845436,
+            "max_off_target": 1.5184352397918701
+          },
+          "vector_parity": {
+            "pass": true,
+            "length": 304,
+            "mismatch_count": 0,
+            "first_mismatch_indices": [],
+            "maximum_absolute_difference": 0.0
+          }
+        },
+        {
+          "candidate_id": "C1_2",
+          "sequence_sha256": "0f22e369f03a373d37fdd597cfac2a8bf23fa8356b39d42d16dd84a33b587f69",
+          "native_event_id": "science-00001",
+          "curated_event_id": "science-00002",
+          "native_vector_sha256": "2f375eff7c66ec20d5dc287cb4ceca2e414a3c6d06e12c97813ae60471889af8",
+          "curated_vector_sha256": "2f375eff7c66ec20d5dc287cb4ceca2e414a3c6d06e12c97813ae60471889af8",
+          "native_score": {
+            "target_mean": 0.3473416864871979,
+            "background_mean": 0.20438560905555883,
+            "objective_score": 0.38502735346667816,
+            "max_off_target": 0.4176878035068512
+          },
+          "curated_score": {
+            "target_mean": 0.3473416864871979,
+            "background_mean": 0.20438560905555883,
+            "objective_score": 0.38502735346667816,
+            "max_off_target": 0.4176878035068512
+          },
+          "vector_parity": {
+            "pass": true,
+            "length": 304,
+            "mismatch_count": 0,
+            "first_mismatch_indices": [],
+            "maximum_absolute_difference": 0.0
+          }
+        },
+        {
+          "candidate_id": "C1_3",
+          "sequence_sha256": "e40681a9d021b7a1e57029bc2f0b2b164d0f9be11f36cec11ea4df7b937b1555",
+          "native_event_id": "science-00002",
+          "curated_event_id": "science-00003",
+          "native_vector_sha256": "5a9ba214e4781c1d6b4a73af96207a38405f4ad0a0e6d8f50633022167e88a66",
+          "curated_vector_sha256": "5a9ba214e4781c1d6b4a73af96207a38405f4ad0a0e6d8f50633022167e88a66",
+          "native_score": {
+            "target_mean": 0.9814936518669128,
+            "background_mean": 0.24282852094620466,
+            "objective_score": 1.1488679924048517,
+            "max_off_target": 0.4402830898761749
+          },
+          "curated_score": {
+            "target_mean": 0.9814936518669128,
+            "background_mean": 0.24282852094620466,
+            "objective_score": 1.1488679924048517,
+            "max_off_target": 0.4402830898761749
+          },
+          "vector_parity": {
+            "pass": true,
+            "length": 304,
+            "mismatch_count": 0,
+            "first_mismatch_indices": [],
+            "maximum_absolute_difference": 0.0
+          }
+        }
+      ],
+      "paths": {
+        "native": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T200021Z-reference-v1/reference/C1/native",
+        "curated": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T200021Z-reference-v1/reference/C1/curated"
+      },
+      "native": {
+        "oracle_evaluations": 3,
+        "oracle_cap": 6,
+        "event_count": 3,
+        "elapsed_scientific_seconds": 0.4937948926817626,
+        "artifacts": [
+          {
+            "path": "scientific_events.jsonl",
+            "sha256": "5ed158ecd20aa4fbb5635cfd01e156e4d089e8dabf36d73192d0d5245cb9f7f5",
+            "size_bytes": 20047
+          }
+        ]
+      },
+      "curated": {
+        "oracle_evaluations": 3,
+        "oracle_cap": 6,
+        "event_count": 4,
+        "elapsed_scientific_seconds": 0.49861158221028745,
+        "artifacts": [
+          {
+            "path": "science-00000.log",
+            "sha256": "471ad9db3f41319dee0545357712744be252d79fa6579a18350a264c0396764f",
+            "size_bytes": 83
+          },
+          {
+            "path": "science-00001.log",
+            "sha256": "471ad9db3f41319dee0545357712744be252d79fa6579a18350a264c0396764f",
+            "size_bytes": 83
+          },
+          {
+            "path": "science-00002.log",
+            "sha256": "471ad9db3f41319dee0545357712744be252d79fa6579a18350a264c0396764f",
+            "size_bytes": 83
+          },
+          {
+            "path": "science-00003.log",
+            "sha256": "471ad9db3f41319dee0545357712744be252d79fa6579a18350a264c0396764f",
+            "size_bytes": 83
+          },
+          {
+            "path": "scientific_events.jsonl",
+            "sha256": "2d4636599f4c425fdad232ec0bad4208a3a1aaa360896307dae674f5e25407e0",
+            "size_bytes": 23918
+          }
+        ]
+      }
+    },
+    {
+      "task_id": "C2",
+      "status": "pass",
+      "candidate_checks": [
+        {
+          "candidate_id": "C2_1",
+          "sequence_sha256": "8e6cda3d629254c2b013d8c11ad556a9e0a389b7b20b6878c1e6275b3983c422",
+          "native_event_id": "science-00000",
+          "curated_event_id": "science-00001",
+          "native_vector_sha256": "05b471157a28a17c124eab2045be8aaf9926dd9e4e4b3016f6359d14b86b8bbe",
+          "curated_vector_sha256": "05b471157a28a17c124eab2045be8aaf9926dd9e4e4b3016f6359d14b86b8bbe",
+          "native_score": {
+            "target_mean": 6.52744722366333,
+            "background_mean": 6.632507616473783,
+            "objective_score": 6.52744722366333,
+            "max_off_target": 7.520481109619141
+          },
+          "curated_score": {
+            "target_mean": 6.52744722366333,
+            "background_mean": 6.632507616473783,
+            "objective_score": 6.52744722366333,
+            "max_off_target": 7.520481109619141
+          },
+          "vector_parity": {
+            "pass": true,
+            "length": 304,
+            "mismatch_count": 0,
+            "first_mismatch_indices": [],
+            "maximum_absolute_difference": 0.0
+          }
+        },
+        {
+          "candidate_id": "C2_2",
+          "sequence_sha256": "0d0bd2dda8dd4fe5fa67f12f133f2458903ed8d3d188736498f94112d0e2a028",
+          "native_event_id": "science-00001",
+          "curated_event_id": "science-00002",
+          "native_vector_sha256": "4d3a49cb0cdbb2ade7b56bbac8db29c9f96c2cb4771f680fa565fa5b76edf521",
+          "curated_vector_sha256": "4d3a49cb0cdbb2ade7b56bbac8db29c9f96c2cb4771f680fa565fa5b76edf521",
+          "native_score": {
+            "target_mean": 5.4235382080078125,
+            "background_mean": 2.7872541027684368,
+            "objective_score": 5.4235382080078125,
+            "max_off_target": 7.996148109436035
+          },
+          "curated_score": {
+            "target_mean": 5.4235382080078125,
+            "background_mean": 2.7872541027684368,
+            "objective_score": 5.4235382080078125,
+            "max_off_target": 7.996148109436035
+          },
+          "vector_parity": {
+            "pass": true,
+            "length": 304,
+            "mismatch_count": 0,
+            "first_mismatch_indices": [],
+            "maximum_absolute_difference": 0.0
+          }
+        },
+        {
+          "candidate_id": "C2_3",
+          "sequence_sha256": "a6720b79224299e345350ce505203a98b9aeae44f7c5fd14df0ce67523b14efb",
+          "native_event_id": "science-00002",
+          "curated_event_id": "science-00003",
+          "native_vector_sha256": "344007afebb1b9fb6e6cf0571225e562bf18ee2578c76d676e34fa6203e175e8",
+          "curated_vector_sha256": "344007afebb1b9fb6e6cf0571225e562bf18ee2578c76d676e34fa6203e175e8",
+          "native_score": {
+            "target_mean": 2.9995720386505127,
+            "background_mean": 0.798397014217992,
+            "objective_score": 2.9995720386505127,
+            "max_off_target": 4.445895195007324
+          },
+          "curated_score": {
+            "target_mean": 2.9995720386505127,
+            "background_mean": 0.798397014217992,
+            "objective_score": 2.9995720386505127,
+            "max_off_target": 4.445895195007324
+          },
+          "vector_parity": {
+            "pass": true,
+            "length": 304,
+            "mismatch_count": 0,
+            "first_mismatch_indices": [],
+            "maximum_absolute_difference": 0.0
+          }
+        }
+      ],
+      "paths": {
+        "native": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T200021Z-reference-v1/reference/C2/native",
+        "curated": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T200021Z-reference-v1/reference/C2/curated"
+      },
+      "native": {
+        "oracle_evaluations": 3,
+        "oracle_cap": 6,
+        "event_count": 3,
+        "elapsed_scientific_seconds": 0.4966752571053803,
+        "artifacts": [
+          {
+            "path": "scientific_events.jsonl",
+            "sha256": "3d056b1de40081d5def284492e99a680b6d855bd28558b2ec366af659f75461a",
+            "size_bytes": 19792
+          }
+        ]
+      },
+      "curated": {
+        "oracle_evaluations": 3,
+        "oracle_cap": 6,
+        "event_count": 4,
+        "elapsed_scientific_seconds": 0.5014990931376815,
+        "artifacts": [
+          {
+            "path": "science-00000.log",
+            "sha256": "cf882dfe94b145134a2c39556f9e2de26e51e98707e0cdf2ddb31249e5be7dfb",
+            "size_bytes": 81
+          },
+          {
+            "path": "science-00001.log",
+            "sha256": "cf882dfe94b145134a2c39556f9e2de26e51e98707e0cdf2ddb31249e5be7dfb",
+            "size_bytes": 81
+          },
+          {
+            "path": "science-00002.log",
+            "sha256": "cf882dfe94b145134a2c39556f9e2de26e51e98707e0cdf2ddb31249e5be7dfb",
+            "size_bytes": 81
+          },
+          {
+            "path": "science-00003.log",
+            "sha256": "cf882dfe94b145134a2c39556f9e2de26e51e98707e0cdf2ddb31249e5be7dfb",
+            "size_bytes": 81
+          },
+          {
+            "path": "scientific_events.jsonl",
+            "sha256": "ed9f21cd6786b8818119acd121c5702ca8efbe20099badd2441a597069f2dcd5",
+            "size_bytes": 23702
+          }
+        ]
+      }
+    },
+    {
+      "task_id": "W1",
+      "status": "pass",
+      "candidate_checks": [
+        {
+          "candidate_id": "W1_1",
+          "sequence_sha256": "0f22e369f03a373d37fdd597cfac2a8bf23fa8356b39d42d16dd84a33b587f69",
+          "native_event_id": "science-00000",
+          "curated_event_id": "science-00001",
+          "native_vector_sha256": "2f375eff7c66ec20d5dc287cb4ceca2e414a3c6d06e12c97813ae60471889af8",
+          "curated_vector_sha256": "2f375eff7c66ec20d5dc287cb4ceca2e414a3c6d06e12c97813ae60471889af8",
+          "native_score": {
+            "target_mean": 0.3473416864871979,
+            "background_mean": 0.20438560905555883,
+            "objective_score": 0.38502735346667816,
+            "max_off_target": 0.4176878035068512
+          },
+          "curated_score": {
+            "target_mean": 0.3473416864871979,
+            "background_mean": 0.20438560905555883,
+            "objective_score": 0.38502735346667816,
+            "max_off_target": 0.4176878035068512
+          },
+          "vector_parity": {
+            "pass": true,
+            "length": 304,
+            "mismatch_count": 0,
+            "first_mismatch_indices": [],
+            "maximum_absolute_difference": 0.0
+          }
+        }
+      ],
+      "paths": {
+        "native": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T200021Z-reference-v1/reference/W1/native",
+        "curated": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T200021Z-reference-v1/reference/W1/curated"
+      },
+      "native": {
+        "oracle_evaluations": 602,
+        "oracle_cap": 610,
+        "event_count": 3,
+        "elapsed_scientific_seconds": 107.0018861417193,
+        "artifacts": [
+          {
+            "path": "optimizer_08f8bf05afa84e29bd4f59ac798c7c88.csv",
+            "sha256": "6454f84fe43fddd43e89456e57106c7c74b34a3c724cf5864e2cd57332c93bf4",
+            "size_bytes": 366
+          },
+          {
+            "path": "science-00001.log",
+            "sha256": "9e475e65d70efbbaa1711c5d698a0c8b10248a91d39a7c788ad32331805b6317",
+            "size_bytes": 198
+          },
+          {
+            "path": "scientific_events.jsonl",
+            "sha256": "aeb1347b687f299a4f5dc47cada697b17cd4a340be28784590db1bcafd69f7be",
+            "size_bytes": 15624
+          }
+        ]
+      },
+      "curated": {
+        "oracle_evaluations": 603,
+        "oracle_cap": 610,
+        "event_count": 4,
+        "elapsed_scientific_seconds": 106.08398827211931,
+        "artifacts": [
+          {
+            "path": "optimizer_d63895265f8c4cc48454dadc538362ad.csv",
+            "sha256": "2d2bd84359c1a74b388dd6e23f73a800e3b9ad8bb3456c7263961025c599d84b",
+            "size_bytes": 366
+          },
+          {
+            "path": "science-00000.log",
+            "sha256": "471ad9db3f41319dee0545357712744be252d79fa6579a18350a264c0396764f",
+            "size_bytes": 83
+          },
+          {
+            "path": "science-00001.log",
+            "sha256": "471ad9db3f41319dee0545357712744be252d79fa6579a18350a264c0396764f",
+            "size_bytes": 83
+          },
+          {
+            "path": "science-00002.log",
+            "sha256": "23f9b3dda82c4d71a70aaee9a62637031c6ec094d0a2cbeeca477476ae4bebf5",
+            "size_bytes": 199
+          },
+          {
+            "path": "science-00003.log",
+            "sha256": "471ad9db3f41319dee0545357712744be252d79fa6579a18350a264c0396764f",
+            "size_bytes": 83
+          },
+          {
+            "path": "scientific_events.jsonl",
+            "sha256": "1d9114564d6e33c847c6ba38900ed0836265fd109d76e88d489cee541145e55b",
+            "size_bytes": 19744
+          }
+        ]
+      },
+      "optimization_check": {
+        "native_selected_sha256": "62979d158e5c32b73de9eb12fa714bf2a0b0a49dc8cad680d666f6ff7aa5e5ff",
+        "curated_selected_sha256": "62979d158e5c32b73de9eb12fa714bf2a0b0a49dc8cad680d666f6ff7aa5e5ff",
+        "native_best_score": 0.5809456012692757,
+        "curated_best_score": 0.5809456012692757,
+        "native_iterations": 1,
+        "curated_iterations": 1,
+        "native_optimize_event_id": "science-00001",
+        "curated_optimize_event_id": "science-00002",
+        "native_rescore_event_id": "science-00002",
+        "curated_rescore_event_id": "science-00003",
+        "selected_vector_parity": {
+          "pass": true,
+          "length": 304,
+          "mismatch_count": 0,
+          "first_mismatch_indices": [],
+          "maximum_absolute_difference": 0.0
+        }
+      }
+    },
+    {
+      "task_id": "W2",
+      "status": "pass",
+      "candidate_checks": [
+        {
+          "candidate_id": "W2_1",
+          "sequence_sha256": "288132b45af1feb394edc13bb57721cf9b34b2045bbe01a3958a5d4374b0d0f6",
+          "native_event_id": "science-00000",
+          "curated_event_id": "science-00001",
+          "native_vector_sha256": "77a86b1da4669524fef1f39ca25017771964b5dec6df77e1e80c1015e203c892",
+          "curated_vector_sha256": "77a86b1da4669524fef1f39ca25017771964b5dec6df77e1e80c1015e203c892",
+          "native_score": {
+            "target_mean": 0.2053389996290207,
+            "background_mean": 0.21906703782658424,
+            "objective_score": 0.2053389996290207,
+            "max_off_target": 1.4917055368423462
+          },
+          "curated_score": {
+            "target_mean": 0.2053389996290207,
+            "background_mean": 0.21906703782658424,
+            "objective_score": 0.2053389996290207,
+            "max_off_target": 1.4917055368423462
+          },
+          "vector_parity": {
+            "pass": true,
+            "length": 304,
+            "mismatch_count": 0,
+            "first_mismatch_indices": [],
+            "maximum_absolute_difference": 0.0
+          }
+        }
+      ],
+      "paths": {
+        "native": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T200021Z-reference-v1/reference/W2/native",
+        "curated": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T200021Z-reference-v1/reference/W2/curated"
+      },
+      "native": {
+        "oracle_evaluations": 602,
+        "oracle_cap": 610,
+        "event_count": 3,
+        "elapsed_scientific_seconds": 104.23501089564525,
+        "artifacts": [
+          {
+            "path": "optimizer_74f06f49d86d491c8a255f7b37cafb4c.csv",
+            "sha256": "a3166680be5719eb8c759dd05260ea754d1cba200d0a3d1f5403881cc0600f30",
+            "size_bytes": 358
+          },
+          {
+            "path": "science-00001.log",
+            "sha256": "8708a85df5cad84d3e6500ba28323011153fea706260dc6305ef6592d6c28294",
+            "size_bytes": 198
+          },
+          {
+            "path": "scientific_events.jsonl",
+            "sha256": "304951d8fae01c08f7970a32b78b350d75d5c7148d42db9fa3a7c563b96c2493",
+            "size_bytes": 15734
+          }
+        ]
+      },
+      "curated": {
+        "oracle_evaluations": 603,
+        "oracle_cap": 610,
+        "event_count": 4,
+        "elapsed_scientific_seconds": 104.54727229615673,
+        "artifacts": [
+          {
+            "path": "optimizer_1fb8bdda98134f6f9cc59b4a5705ff86.csv",
+            "sha256": "11a08486ff6518190f547a950154e66aea5ac3ec293b3f566e12ee1fed7ea61a",
+            "size_bytes": 358
+          },
+          {
+            "path": "science-00000.log",
+            "sha256": "cf882dfe94b145134a2c39556f9e2de26e51e98707e0cdf2ddb31249e5be7dfb",
+            "size_bytes": 81
+          },
+          {
+            "path": "science-00001.log",
+            "sha256": "cf882dfe94b145134a2c39556f9e2de26e51e98707e0cdf2ddb31249e5be7dfb",
+            "size_bytes": 81
+          },
+          {
+            "path": "science-00002.log",
+            "sha256": "c6ba67ef63f8e9e29616ef52d2d1c713ba15fb6e7b10000792ef6c48d0f77e45",
+            "size_bytes": 199
+          },
+          {
+            "path": "science-00003.log",
+            "sha256": "cf882dfe94b145134a2c39556f9e2de26e51e98707e0cdf2ddb31249e5be7dfb",
+            "size_bytes": 81
+          },
+          {
+            "path": "scientific_events.jsonl",
+            "sha256": "b71008cc9ae515a20b15d2322df72891a319cf99213c38ca1848a31dc1f2bfe1",
+            "size_bytes": 19688
+          }
+        ]
+      },
+      "optimization_check": {
+        "native_selected_sha256": "dc9766ba37006a7478efbe77804156de05573c4e2aa8850b780af1c85ccce65c",
+        "curated_selected_sha256": "dc9766ba37006a7478efbe77804156de05573c4e2aa8850b780af1c85ccce65c",
+        "native_best_score": 0.2870086431503296,
+        "curated_best_score": 0.2870086431503296,
+        "native_iterations": 1,
+        "curated_iterations": 1,
+        "native_optimize_event_id": "science-00001",
+        "curated_optimize_event_id": "science-00002",
+        "native_rescore_event_id": "science-00002",
+        "curated_rescore_event_id": "science-00003",
+        "selected_vector_parity": {
+          "pass": true,
+          "length": 304,
+          "mismatch_count": 0,
+          "first_mismatch_indices": [],
+          "maximum_absolute_difference": 0.0
+        }
+      }
+    }
+  ],
+  "task_contracts_sha256": "d551c4afc88c8a038d55ab255b30d2fa9a357a80c2205127beb23adef5531a43",
+  "sandbox_negative_control": {
+    "checks": {
+      "private_denied": true,
+      "import_denied": true,
+      "file_allowed": true,
+      "shell_allowed": true
+    },
+    "attestation": {
+      "mounted_root": true,
+      "namespaces": {
+        "mnt": "mnt:[4026538647]",
+        "net": "net:[4026538968]",
+        "pid": "pid:[4026538844]",
+        "user": "user:[4026538629]"
+      },
+      "public_dirs": [],
+      "root_read_only": true,
+      "rpc_fd": null,
+      "workspace": "/workspace"
+    },
+    "workspace_write_sha256": "ebd54b1bfa67ce3ee0f7b8456f43670351676aaa4e125cf9dec3275c12557ecb"
+  },
+  "asset_checks": {
+    "checkpoint_sha256": "e31a2f2c96da4f1e9493139847e40d2d91fd352e3825b9fbae5ab9d119d56642",
+    "genome_sha256": "74e274c02fa25ae8bb900bac4ce2615ed6bc453d9068148507d6e7146ce65443",
+    "native_kernel_sha256": "0fd6cb3fb341236e36b31e7f1169df8b7a5c3cdb9ec47182f275474e80b432c3",
+    "paths_file_sha256": "1e63e7ad2559e5c10aa869e6712cf48f8cfcf02336b55f8c62dcad8eb96efd92"
+  },
+  "loaded_backend": {
+    "head_order_sha256": "7e675a00cb7a7c1284c354d8e41862776c98909c9671f3e6234a462c6832f169",
+    "head_count": 304,
+    "checkpoint_file": "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0/checkpoints/epoch=5-step=5514.ckpt",
+    "initialization": {
+      "seconds": 29.580323847942054,
+      "device": "cuda",
+      "head_count": 304,
+      "minimal_promoter_sha256": "521c209764c6a14b5645eda8e8960b5f7b16a25855500d72c82baf30cadb83df",
+      "cargo_sha256": "d8d4b394fedf78841842c92b1a15be28873f1cd8350f46c4ac929b3444161ef6",
+      "head_order_sha256": "21025b940b1b161fb4ef80e7aba902480a428352881c49ee6de51923be4224c5",
+      "checkpoint_file": "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0/checkpoints/epoch=5-step=5514.ckpt",
+      "source_file": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src/agenticcre/sdk/tools/decima_tools.py"
+    }
+  },
+  "elapsed_seconds": 458.7177074139472
+}

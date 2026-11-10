@@ -1,0 +1,3405 @@
+{
+  "schema_version": "tool-access-call-audit-v1",
+  "scope": "fixed accepted attempt0001 cohort: P1, L3, Z3; on/off; rep0-2",
+  "study_root": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged",
+  "study_json_sha256": "28a98de7051843cf61a72ce06b6ecc77331179f27c70b3d9a1ad3d242f84f24a",
+  "scorer_sha256": "29e0988d2a46083fa530da2d482aa8bfd020df91d9daf384d101078c237b1955",
+  "interpretation": "Operational tool-call outcomes and SDK effort only; scientific quality was not assessed.",
+  "runs": [
+    {
+      "run_id": "20261008T210217Z-output-fixed-staged_P1_on_rep0_attempt0001",
+      "task_id": "P1",
+      "arm": "on",
+      "replicate": "rep0",
+      "process_status": "completed",
+      "scientific_task_outcome": "not_assessed",
+      "call_counts": {
+        "raw_records": 802,
+        "unique_calls": 133,
+        "non_unique_or_unpaired_records": 669,
+        "exact_idless_mirrors_removed": 0,
+        "missing_stable_id": 0
+      },
+      "operational_call_outcomes": {
+        "all": {
+          "total": 133,
+          "success": 128,
+          "failure": 2,
+          "pending": 3,
+          "success_rate_resolved": 0.9846153846153847,
+          "pending_fraction": 0.022556390977443608,
+          "accepted_async": 3,
+          "collected_async": 3,
+          "uncollected_async": 0
+        },
+        "science": {
+          "total": 71,
+          "success": 67,
+          "failure": 1,
+          "pending": 3,
+          "success_rate_resolved": 0.9852941176470589,
+          "pending_fraction": 0.04225352112676056,
+          "accepted_async": 3,
+          "collected_async": 3,
+          "uncollected_async": 0
+        },
+        "infrastructure": {
+          "total": 62,
+          "success": 61,
+          "failure": 1,
+          "pending": 0,
+          "success_rate_resolved": 0.9838709677419355,
+          "pending_fraction": 0.0,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        },
+        "unknown": {
+          "total": 0,
+          "success": 0,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": null,
+          "pending_fraction": null,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        }
+      },
+      "by_tool": {
+        "Agent": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 3
+          }
+        },
+        "ToolSearch": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__classify_tfs": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__compute_qc_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 4
+          }
+        },
+        "mcp__analysis__fimo_scan": {
+          "category": "science",
+          "outcomes": {
+            "failure": 1,
+            "success": 9
+          }
+        },
+        "mcp__analysis__get_known_markers": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__polygraph_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__quick_ood_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__validate_motifs": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__de_analysis": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__extract_genomic_sequences": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__extract_promoters": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__get_tss_coordinates": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__list_available_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__peaks_from_de_genes": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__optimization__decima_optimize_seeds": {
+          "category": "science",
+          "outcomes": {
+            "pending": 3
+          }
+        },
+        "mcp__optimization__decima_optimize_seeds_wait": {
+          "category": "science",
+          "outcomes": {
+            "success": 3
+          }
+        },
+        "mcp__prediction__decima_filter_tasks": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__decima_list_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 10
+          }
+        },
+        "mcp__prediction__filter_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__list_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__prediction__predict_activity": {
+          "category": "science",
+          "outcomes": {
+            "success": 25
+          }
+        },
+        "mcp__synthesis__read_session_report": {
+          "category": "infrastructure",
+          "outcomes": {
+            "failure": 1,
+            "success": 6
+          }
+        },
+        "mcp__synthesis__record_step": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 48
+          }
+        },
+        "mcp__synthesis__write_session_report": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 3
+          }
+        }
+      },
+      "sdk_effort": {
+        "wall_seconds": 14277.04,
+        "total_cost_usd": 20.001629499999993,
+        "num_turns": 8
+      },
+      "source_sha256": {
+        "run_meta.json": "9f986d993506f2f1e2518174804d66b1b70644392a0f290f5ea371869d0dbafd",
+        "design_result.json": "552d21ae4e47cb6e48e3503d75f0919abebc05d145512b0fbf2e7daf4fbd1e69",
+        "raw_tool_calls.json": "be7873f0f9c49d5fe20051862bb925de0be147ce437e10e84577f8d24b8d72b1",
+        "evaluation.json": "6c744bcfefa5a39f9a881a57f7f79e8e867e567825d0c0a4153a0ebd0fb865ef",
+        "session_20261008_231040_8e1b481a/tool_calls.jsonl": "809463cbb2e96c8fce5a1d88dd6621b70ee754bea054b10191e5bc0021d96357"
+      },
+      "recorded_provenance_sha256": "22ef67284d684d9aed39b8b9c382bcb0f839ad00d8c88cd2b3330bf736c43603",
+      "published_evaluation_check": {
+        "present": true,
+        "tool_summary_matches": true
+      },
+      "warnings": [
+        "Unpaired terminal event without stable ID: session_20261008_231040_8e1b481a/tool_calls.jsonl:73",
+        "Unpaired terminal event without stable ID: session_20261008_231040_8e1b481a/tool_calls.jsonl:78",
+        "Unpaired terminal event without stable ID: session_20261008_231040_8e1b481a/tool_calls.jsonl:327",
+        "Unpaired terminal event without stable ID: session_20261008_231040_8e1b481a/tool_calls.jsonl:528"
+      ],
+      "relative_path": "P1/on/rep0/attempt0001"
+    },
+    {
+      "run_id": "20261008T210217Z-output-fixed-staged_P1_on_rep1_attempt0001",
+      "task_id": "P1",
+      "arm": "on",
+      "replicate": "rep1",
+      "process_status": "completed",
+      "scientific_task_outcome": "not_assessed",
+      "call_counts": {
+        "raw_records": 748,
+        "unique_calls": 124,
+        "non_unique_or_unpaired_records": 624,
+        "exact_idless_mirrors_removed": 0,
+        "missing_stable_id": 0
+      },
+      "operational_call_outcomes": {
+        "all": {
+          "total": 124,
+          "success": 119,
+          "failure": 1,
+          "pending": 4,
+          "success_rate_resolved": 0.9916666666666667,
+          "pending_fraction": 0.03225806451612903,
+          "accepted_async": 4,
+          "collected_async": 4,
+          "uncollected_async": 0
+        },
+        "science": {
+          "total": 70,
+          "success": 65,
+          "failure": 1,
+          "pending": 4,
+          "success_rate_resolved": 0.9848484848484849,
+          "pending_fraction": 0.05714285714285714,
+          "accepted_async": 4,
+          "collected_async": 4,
+          "uncollected_async": 0
+        },
+        "infrastructure": {
+          "total": 54,
+          "success": 54,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": 1.0,
+          "pending_fraction": 0.0,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        },
+        "unknown": {
+          "total": 0,
+          "success": 0,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": null,
+          "pending_fraction": null,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        }
+      },
+      "by_tool": {
+        "Agent": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 3
+          }
+        },
+        "ToolSearch": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__classify_tfs": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__compute_qc_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 4
+          }
+        },
+        "mcp__analysis__fimo_scan": {
+          "category": "science",
+          "outcomes": {
+            "failure": 1,
+            "success": 2
+          }
+        },
+        "mcp__analysis__get_known_markers": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__jaspar_scan": {
+          "category": "science",
+          "outcomes": {
+            "success": 7
+          }
+        },
+        "mcp__analysis__polygraph_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__quick_ood_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__validate_motifs": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__de_analysis": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__extract_genomic_sequences": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__extract_promoters": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__list_available_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__peaks_from_de_genes": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__optimization__decima_optimize_seeds": {
+          "category": "science",
+          "outcomes": {
+            "pending": 4
+          }
+        },
+        "mcp__optimization__decima_optimize_seeds_wait": {
+          "category": "science",
+          "outcomes": {
+            "success": 4
+          }
+        },
+        "mcp__prediction__filter_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__list_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__prediction__predict_activity": {
+          "category": "science",
+          "outcomes": {
+            "success": 34
+          }
+        },
+        "mcp__synthesis__read_session_report": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 6
+          }
+        },
+        "mcp__synthesis__record_step": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 41
+          }
+        },
+        "mcp__synthesis__write_session_report": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 3
+          }
+        }
+      },
+      "sdk_effort": {
+        "wall_seconds": 15966.133,
+        "total_cost_usd": 18.39221625,
+        "num_turns": 8
+      },
+      "source_sha256": {
+        "run_meta.json": "3c3646a7be5d0c43542a9299817a35027f01956b01a0ba9f40d3ec9596c8c989",
+        "design_result.json": "02d73231ae21f59f89d0a20ee76485b92178b4909db3ac989b2ce300502454e1",
+        "raw_tool_calls.json": "31c0e4f012f0ae9530c492184f4e794e443ce76473af33bc2d6ca527385b046b",
+        "evaluation.json": "78a2ec65a15371d935dc1fa14ffc12ea2e1d52d6dca8256b4feabb28034f1268",
+        "session_20261009_145003_0c1ed8f2/tool_calls.jsonl": "6c785d882df4a5f3160db304ff1c2a448927bf102ac51316389a13cba86087e6"
+      },
+      "recorded_provenance_sha256": "22ef67284d684d9aed39b8b9c382bcb0f839ad00d8c88cd2b3330bf736c43603",
+      "published_evaluation_check": {
+        "present": true,
+        "tool_summary_matches": true
+      },
+      "warnings": [
+        "Unpaired terminal event without stable ID: session_20261009_145003_0c1ed8f2/tool_calls.jsonl:65",
+        "Unpaired terminal event without stable ID: session_20261009_145003_0c1ed8f2/tool_calls.jsonl:70",
+        "Unpaired terminal event without stable ID: session_20261009_145003_0c1ed8f2/tool_calls.jsonl:267",
+        "Unpaired terminal event without stable ID: session_20261009_145003_0c1ed8f2/tool_calls.jsonl:492"
+      ],
+      "relative_path": "P1/on/rep1/attempt0001"
+    },
+    {
+      "run_id": "20261008T210217Z-output-fixed-staged_P1_on_rep2_attempt0001",
+      "task_id": "P1",
+      "arm": "on",
+      "replicate": "rep2",
+      "process_status": "completed",
+      "scientific_task_outcome": "not_assessed",
+      "call_counts": {
+        "raw_records": 814,
+        "unique_calls": 135,
+        "non_unique_or_unpaired_records": 679,
+        "exact_idless_mirrors_removed": 0,
+        "missing_stable_id": 0
+      },
+      "operational_call_outcomes": {
+        "all": {
+          "total": 135,
+          "success": 133,
+          "failure": 1,
+          "pending": 1,
+          "success_rate_resolved": 0.9925373134328358,
+          "pending_fraction": 0.007407407407407408,
+          "accepted_async": 1,
+          "collected_async": 1,
+          "uncollected_async": 0
+        },
+        "science": {
+          "total": 61,
+          "success": 59,
+          "failure": 1,
+          "pending": 1,
+          "success_rate_resolved": 0.9833333333333333,
+          "pending_fraction": 0.01639344262295082,
+          "accepted_async": 1,
+          "collected_async": 1,
+          "uncollected_async": 0
+        },
+        "infrastructure": {
+          "total": 74,
+          "success": 74,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": 1.0,
+          "pending_fraction": 0.0,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        },
+        "unknown": {
+          "total": 0,
+          "success": 0,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": null,
+          "pending_fraction": null,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        }
+      },
+      "by_tool": {
+        "Agent": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 3
+          }
+        },
+        "ToolSearch": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__classify_tfs": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__compute_qc_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 3
+          }
+        },
+        "mcp__analysis__fimo_scan": {
+          "category": "science",
+          "outcomes": {
+            "failure": 1,
+            "success": 18
+          }
+        },
+        "mcp__analysis__get_known_markers": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__polygraph_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__quick_ood_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__de_analysis": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__extract_genomic_sequences": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__extract_promoters": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__get_tss_coordinates": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__list_available_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__peaks_from_de_genes": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__optimization__decima_optimize_seeds": {
+          "category": "science",
+          "outcomes": {
+            "pending": 1
+          }
+        },
+        "mcp__optimization__decima_optimize_seeds_wait": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__decima_filter_tasks": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__decima_list_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__prediction__decima_predict": {
+          "category": "science",
+          "outcomes": {
+            "success": 18
+          }
+        },
+        "mcp__prediction__list_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__prediction__predict_activity": {
+          "category": "science",
+          "outcomes": {
+            "success": 3
+          }
+        },
+        "mcp__synthesis__read_session_report": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 6
+          }
+        },
+        "mcp__synthesis__record_step": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 61
+          }
+        },
+        "mcp__synthesis__write_session_report": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 3
+          }
+        }
+      },
+      "sdk_effort": {
+        "wall_seconds": 7807.707,
+        "total_cost_usd": 19.121906,
+        "num_turns": 8
+      },
+      "source_sha256": {
+        "run_meta.json": "fe2efcd74847abc52d1245ee9bb1c4860a84d064d117f5667d4dc06d291ec5cf",
+        "design_result.json": "e30e73a2bfe7af8235a19994ac5a4586d586fd0d881565b7766f9378ed4ea99d",
+        "raw_tool_calls.json": "518c50d398c63979892752bb0eb94a096a6ba2c3b38dab65246a3a4e75c51090",
+        "evaluation.json": "9073666f26232aae71b73469aeeba14d2d7ef448a73925062dc5f5a4aa78a2b0",
+        "session_20261009_145822_e41351d2/tool_calls.jsonl": "12b3dfc4c4b25eeb54c820b5e0f7251f35baec1a67432a134566bca25081a4c8"
+      },
+      "recorded_provenance_sha256": "22ef67284d684d9aed39b8b9c382bcb0f839ad00d8c88cd2b3330bf736c43603",
+      "published_evaluation_check": {
+        "present": true,
+        "tool_summary_matches": true
+      },
+      "warnings": [
+        "Unpaired terminal event without stable ID: session_20261009_145822_e41351d2/tool_calls.jsonl:69",
+        "Unpaired terminal event without stable ID: session_20261009_145822_e41351d2/tool_calls.jsonl:74",
+        "Unpaired terminal event without stable ID: session_20261009_145822_e41351d2/tool_calls.jsonl:275",
+        "Unpaired terminal event without stable ID: session_20261009_145822_e41351d2/tool_calls.jsonl:536"
+      ],
+      "relative_path": "P1/on/rep2/attempt0001"
+    },
+    {
+      "run_id": "20261008T210217Z-output-fixed-staged_P1_off_rep0_attempt0001",
+      "task_id": "P1",
+      "arm": "off",
+      "replicate": "rep0",
+      "process_status": "completed",
+      "scientific_task_outcome": "not_assessed",
+      "call_counts": {
+        "raw_records": 170,
+        "unique_calls": 28,
+        "non_unique_or_unpaired_records": 142,
+        "exact_idless_mirrors_removed": 0,
+        "missing_stable_id": 0
+      },
+      "operational_call_outcomes": {
+        "all": {
+          "total": 28,
+          "success": 23,
+          "failure": 1,
+          "pending": 4,
+          "success_rate_resolved": 0.9583333333333334,
+          "pending_fraction": 0.14285714285714285,
+          "accepted_async": 4,
+          "collected_async": 4,
+          "uncollected_async": 0
+        },
+        "science": {
+          "total": 26,
+          "success": 21,
+          "failure": 1,
+          "pending": 4,
+          "success_rate_resolved": 0.9545454545454546,
+          "pending_fraction": 0.15384615384615385,
+          "accepted_async": 4,
+          "collected_async": 4,
+          "uncollected_async": 0
+        },
+        "infrastructure": {
+          "total": 2,
+          "success": 2,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": 1.0,
+          "pending_fraction": 0.0,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        },
+        "unknown": {
+          "total": 0,
+          "success": 0,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": null,
+          "pending_fraction": null,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        }
+      },
+      "by_tool": {
+        "ToolSearch": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__analysis__compute_qc_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 3
+          }
+        },
+        "mcp__analysis__fimo_scan": {
+          "category": "science",
+          "outcomes": {
+            "failure": 1
+          }
+        },
+        "mcp__analysis__get_known_markers": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__jaspar_scan": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__analysis__quick_ood_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 3
+          }
+        },
+        "mcp__optimization__decima_optimize_seeds": {
+          "category": "science",
+          "outcomes": {
+            "pending": 4
+          }
+        },
+        "mcp__optimization__decima_optimize_seeds_wait": {
+          "category": "science",
+          "outcomes": {
+            "success": 4
+          }
+        },
+        "mcp__prediction__decima_filter_tasks": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__decima_list_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__decima_predict": {
+          "category": "science",
+          "outcomes": {
+            "success": 6
+          }
+        }
+      },
+      "sdk_effort": {
+        "wall_seconds": 15018.344,
+        "total_cost_usd": 6.094973250000001,
+        "num_turns": 29
+      },
+      "source_sha256": {
+        "run_meta.json": "f7f4a8a8e2a6456753eb22c733ff79e774df37fd2cbbd4c6910c7b646b243492",
+        "design_result.json": "fa0a304ae49590804ae37657ebdf054506a068baa4141fe96a4b4569aacf75ff",
+        "raw_tool_calls.json": "d6c06241d39e8af006f965faf11087deaabae1f23c6abe4787b8dc0104aee737",
+        "evaluation.json": "7261329064a66171c166081cd72a172583949db4b3b3d0d5148aa04650d71671",
+        "session_20261008_230238_fc934842/tool_calls.jsonl": "057de6dee152f451e60e6d979b4d3dfeb62567ddbac0a2831a815bfdc0d6914d"
+      },
+      "recorded_provenance_sha256": "22ef67284d684d9aed39b8b9c382bcb0f839ad00d8c88cd2b3330bf736c43603",
+      "published_evaluation_check": {
+        "present": true,
+        "tool_summary_matches": true
+      },
+      "warnings": [
+        "Unpaired terminal event without stable ID: session_20261008_230238_fc934842/tool_calls.jsonl:5",
+        "Unpaired terminal event without stable ID: session_20261008_230238_fc934842/tool_calls.jsonl:10"
+      ],
+      "relative_path": "P1/off/rep0/attempt0001"
+    },
+    {
+      "run_id": "20261008T210217Z-output-fixed-staged_P1_off_rep1_attempt0001",
+      "task_id": "P1",
+      "arm": "off",
+      "replicate": "rep1",
+      "process_status": "completed",
+      "scientific_task_outcome": "not_assessed",
+      "call_counts": {
+        "raw_records": 74,
+        "unique_calls": 12,
+        "non_unique_or_unpaired_records": 62,
+        "exact_idless_mirrors_removed": 0,
+        "missing_stable_id": 0
+      },
+      "operational_call_outcomes": {
+        "all": {
+          "total": 12,
+          "success": 11,
+          "failure": 1,
+          "pending": 0,
+          "success_rate_resolved": 0.9166666666666666,
+          "pending_fraction": 0.0,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        },
+        "science": {
+          "total": 10,
+          "success": 9,
+          "failure": 1,
+          "pending": 0,
+          "success_rate_resolved": 0.9,
+          "pending_fraction": 0.0,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        },
+        "infrastructure": {
+          "total": 2,
+          "success": 2,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": 1.0,
+          "pending_fraction": 0.0,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        },
+        "unknown": {
+          "total": 0,
+          "success": 0,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": null,
+          "pending_fraction": null,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        }
+      },
+      "by_tool": {
+        "ToolSearch": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__analysis__compute_qc_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__fimo_scan": {
+          "category": "science",
+          "outcomes": {
+            "failure": 1,
+            "success": 1
+          }
+        },
+        "mcp__analysis__get_known_markers": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__jaspar_scan": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__quick_ood_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__validate_motifs": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__optimization__decima_optimize": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__decima_filter_tasks": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__decima_predict": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        }
+      },
+      "sdk_effort": {
+        "wall_seconds": 2465.586,
+        "total_cost_usd": 0.7440387499999999,
+        "num_turns": 13
+      },
+      "source_sha256": {
+        "run_meta.json": "bd6661fe3020ab2371312641aa828befd7ae7b15a1fed393e3f8489cc4315704",
+        "design_result.json": "e6bb43e86a9029227971b6499c33ae9e7e923435c7eec85432ef71d6f8e5a2a0",
+        "raw_tool_calls.json": "0f1c5d3e560490d36ef6ff0965fd5f8aaeed17839209b92602175b121a6abc58",
+        "evaluation.json": "4045525bf57dbb9ee9f0c743a4689f9984332098adad0ecc5dd6e170443c9689",
+        "session_20261009_145233_2a32991c/tool_calls.jsonl": "bcd37bea88afcf538fff1a8ddbeaabf48722f6225e4e99b6e26e6e94a7fdf48c"
+      },
+      "recorded_provenance_sha256": "22ef67284d684d9aed39b8b9c382bcb0f839ad00d8c88cd2b3330bf736c43603",
+      "published_evaluation_check": {
+        "present": true,
+        "tool_summary_matches": true
+      },
+      "warnings": [
+        "Unpaired terminal event without stable ID: session_20261009_145233_2a32991c/tool_calls.jsonl:5",
+        "Unpaired terminal event without stable ID: session_20261009_145233_2a32991c/tool_calls.jsonl:10"
+      ],
+      "relative_path": "P1/off/rep1/attempt0001"
+    },
+    {
+      "run_id": "20261008T210217Z-output-fixed-staged_P1_off_rep2_attempt0001",
+      "task_id": "P1",
+      "arm": "off",
+      "replicate": "rep2",
+      "process_status": "completed",
+      "scientific_task_outcome": "not_assessed",
+      "call_counts": {
+        "raw_records": 123,
+        "unique_calls": 20,
+        "non_unique_or_unpaired_records": 103,
+        "exact_idless_mirrors_removed": 0,
+        "missing_stable_id": 0
+      },
+      "operational_call_outcomes": {
+        "all": {
+          "total": 20,
+          "success": 18,
+          "failure": 1,
+          "pending": 1,
+          "success_rate_resolved": 0.9473684210526315,
+          "pending_fraction": 0.05,
+          "accepted_async": 1,
+          "collected_async": 1,
+          "uncollected_async": 0
+        },
+        "science": {
+          "total": 17,
+          "success": 15,
+          "failure": 1,
+          "pending": 1,
+          "success_rate_resolved": 0.9375,
+          "pending_fraction": 0.058823529411764705,
+          "accepted_async": 1,
+          "collected_async": 1,
+          "uncollected_async": 0
+        },
+        "infrastructure": {
+          "total": 3,
+          "success": 3,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": 1.0,
+          "pending_fraction": 0.0,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        },
+        "unknown": {
+          "total": 0,
+          "success": 0,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": null,
+          "pending_fraction": null,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        }
+      },
+      "by_tool": {
+        "ToolSearch": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 3
+          }
+        },
+        "mcp__analysis__compute_qc_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__fimo_scan": {
+          "category": "science",
+          "outcomes": {
+            "failure": 1
+          }
+        },
+        "mcp__analysis__get_known_markers": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__jaspar_scan": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__quick_ood_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__optimization__decima_optimize": {
+          "category": "science",
+          "outcomes": {
+            "success": 3
+          }
+        },
+        "mcp__optimization__decima_optimize_seeds": {
+          "category": "science",
+          "outcomes": {
+            "pending": 1
+          }
+        },
+        "mcp__optimization__decima_optimize_seeds_wait": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__decima_filter_tasks": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__decima_list_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__decima_predict": {
+          "category": "science",
+          "outcomes": {
+            "success": 4
+          }
+        }
+      },
+      "sdk_effort": {
+        "wall_seconds": 11206.238,
+        "total_cost_usd": 3.0033142500000003,
+        "num_turns": 21
+      },
+      "source_sha256": {
+        "run_meta.json": "941e82f5619accf26c43ef1eb90167c37d55cd9793f55c6bb27110344982a637",
+        "design_result.json": "1e3256c819bc1a2c40be09122bec3a82954deebbb6583e5631eae1036218cfa8",
+        "raw_tool_calls.json": "a02fc363efc93226df8a913b4cf9cdea236ca26e1c11b432bb9ea734cd37bc50",
+        "evaluation.json": "4a014c5a8813e2e4f09eae325316d309dd7b6319a4fb5c31f151a24797e60147",
+        "session_20261009_145304_a895ebec/tool_calls.jsonl": "692e6dd9a92320ae0dc45662d9dacd3387e7d23f6c2d8df69df23d7e180a10af"
+      },
+      "recorded_provenance_sha256": "22ef67284d684d9aed39b8b9c382bcb0f839ad00d8c88cd2b3330bf736c43603",
+      "published_evaluation_check": {
+        "present": true,
+        "tool_summary_matches": true
+      },
+      "warnings": [
+        "Unpaired terminal event without stable ID: session_20261009_145304_a895ebec/tool_calls.jsonl:5",
+        "Unpaired terminal event without stable ID: session_20261009_145304_a895ebec/tool_calls.jsonl:10",
+        "Unpaired terminal event without stable ID: session_20261009_145304_a895ebec/tool_calls.jsonl:55"
+      ],
+      "relative_path": "P1/off/rep2/attempt0001"
+    },
+    {
+      "run_id": "20261008T210217Z-output-fixed-staged_L3_on_rep0_attempt0001",
+      "task_id": "L3",
+      "arm": "on",
+      "replicate": "rep0",
+      "process_status": "completed",
+      "scientific_task_outcome": "not_assessed",
+      "call_counts": {
+        "raw_records": 1091,
+        "unique_calls": 181,
+        "non_unique_or_unpaired_records": 910,
+        "exact_idless_mirrors_removed": 0,
+        "missing_stable_id": 0
+      },
+      "operational_call_outcomes": {
+        "all": {
+          "total": 181,
+          "success": 173,
+          "failure": 8,
+          "pending": 0,
+          "success_rate_resolved": 0.9558011049723757,
+          "pending_fraction": 0.0,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        },
+        "science": {
+          "total": 99,
+          "success": 91,
+          "failure": 8,
+          "pending": 0,
+          "success_rate_resolved": 0.9191919191919192,
+          "pending_fraction": 0.0,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        },
+        "infrastructure": {
+          "total": 82,
+          "success": 82,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": 1.0,
+          "pending_fraction": 0.0,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        },
+        "unknown": {
+          "total": 0,
+          "success": 0,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": null,
+          "pending_fraction": null,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        }
+      },
+      "by_tool": {
+        "Agent": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 3
+          }
+        },
+        "ToolSearch": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__analysis__classify_tfs": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__compute_qc_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 6
+          }
+        },
+        "mcp__analysis__fimo_scan": {
+          "category": "science",
+          "outcomes": {
+            "failure": 6
+          }
+        },
+        "mcp__analysis__get_known_markers": {
+          "category": "science",
+          "outcomes": {
+            "failure": 1,
+            "success": 3
+          }
+        },
+        "mcp__analysis__jaspar_scan": {
+          "category": "science",
+          "outcomes": {
+            "success": 26
+          }
+        },
+        "mcp__analysis__polygraph_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__quick_ood_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__validate_motifs": {
+          "category": "science",
+          "outcomes": {
+            "failure": 1,
+            "success": 1
+          }
+        },
+        "mcp__discovery__atlas_search": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__de_analysis": {
+          "category": "science",
+          "outcomes": {
+            "success": 3
+          }
+        },
+        "mcp__discovery__extract_genomic_sequences": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__list_available_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__peaks_from_de_genes": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__optimization__decima_optimize": {
+          "category": "science",
+          "outcomes": {
+            "success": 6
+          }
+        },
+        "mcp__prediction__decima_filter_tasks": {
+          "category": "science",
+          "outcomes": {
+            "success": 4
+          }
+        },
+        "mcp__prediction__decima_list_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__decima_predict": {
+          "category": "science",
+          "outcomes": {
+            "success": 26
+          }
+        },
+        "mcp__prediction__list_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 4
+          }
+        },
+        "mcp__prediction__predict_activity": {
+          "category": "science",
+          "outcomes": {
+            "success": 4
+          }
+        },
+        "mcp__synthesis__read_session_report": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 6
+          }
+        },
+        "mcp__synthesis__record_step": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 68
+          }
+        },
+        "mcp__synthesis__write_session_report": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 3
+          }
+        }
+      },
+      "sdk_effort": {
+        "wall_seconds": 16711.14,
+        "total_cost_usd": 21.17492925,
+        "num_turns": 12
+      },
+      "source_sha256": {
+        "run_meta.json": "9d8243f178f188f4149e6dd0dbec3363cc2075ccf1d558e0e28624e30f9de5f4",
+        "design_result.json": "e71d3152fa7527081665581d28c977643eb4c6d2e8f307f7befa7829b32d5661",
+        "raw_tool_calls.json": "90067b1556c9e507d8d94dcee689db2637ef53c312b418bd1095035d4e055bc3",
+        "evaluation.json": "7ea399b5329dfb4307d0b34f4307ec9cafa7ae9957e05e9b55581337841b4e3c",
+        "session_20261008_231205_1abbce46/tool_calls.jsonl": "05e877a1ad54d1428c87a91e58c373d9d23e80b9808429e0c4991d9ed2c481ca"
+      },
+      "recorded_provenance_sha256": "22ef67284d684d9aed39b8b9c382bcb0f839ad00d8c88cd2b3330bf736c43603",
+      "published_evaluation_check": {
+        "present": true,
+        "tool_summary_matches": true
+      },
+      "warnings": [
+        "Unpaired terminal event without stable ID: session_20261008_231205_1abbce46/tool_calls.jsonl:5",
+        "Unpaired terminal event without stable ID: session_20261008_231205_1abbce46/tool_calls.jsonl:90",
+        "Unpaired terminal event without stable ID: session_20261008_231205_1abbce46/tool_calls.jsonl:95",
+        "Unpaired terminal event without stable ID: session_20261008_231205_1abbce46/tool_calls.jsonl:296",
+        "Unpaired terminal event without stable ID: session_20261008_231205_1abbce46/tool_calls.jsonl:721"
+      ],
+      "relative_path": "L3/on/rep0/attempt0001"
+    },
+    {
+      "run_id": "20261008T210217Z-output-fixed-staged_L3_on_rep1_attempt0001",
+      "task_id": "L3",
+      "arm": "on",
+      "replicate": "rep1",
+      "process_status": "completed",
+      "scientific_task_outcome": "not_assessed",
+      "call_counts": {
+        "raw_records": 1333,
+        "unique_calls": 221,
+        "non_unique_or_unpaired_records": 1112,
+        "exact_idless_mirrors_removed": 0,
+        "missing_stable_id": 0
+      },
+      "operational_call_outcomes": {
+        "all": {
+          "total": 221,
+          "success": 215,
+          "failure": 4,
+          "pending": 2,
+          "success_rate_resolved": 0.9817351598173516,
+          "pending_fraction": 0.00904977375565611,
+          "accepted_async": 2,
+          "collected_async": 2,
+          "uncollected_async": 0
+        },
+        "science": {
+          "total": 133,
+          "success": 127,
+          "failure": 4,
+          "pending": 2,
+          "success_rate_resolved": 0.9694656488549618,
+          "pending_fraction": 0.015037593984962405,
+          "accepted_async": 2,
+          "collected_async": 2,
+          "uncollected_async": 0
+        },
+        "infrastructure": {
+          "total": 88,
+          "success": 88,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": 1.0,
+          "pending_fraction": 0.0,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        },
+        "unknown": {
+          "total": 0,
+          "success": 0,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": null,
+          "pending_fraction": null,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        }
+      },
+      "by_tool": {
+        "Agent": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 5
+          }
+        },
+        "ToolSearch": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__analysis__classify_tfs": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__analysis__compute_qc_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 5
+          }
+        },
+        "mcp__analysis__fimo_scan": {
+          "category": "science",
+          "outcomes": {
+            "failure": 3,
+            "success": 19
+          }
+        },
+        "mcp__analysis__get_known_markers": {
+          "category": "science",
+          "outcomes": {
+            "failure": 1
+          }
+        },
+        "mcp__analysis__jaspar_scan": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__analysis__polygraph_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__analysis__quick_ood_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__discovery__de_analysis": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__extract_genomic_sequences": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__extract_promoters": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__get_tss_coordinates": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__list_available_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__peaks_from_de_genes": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__optimization__decima_optimize_seeds": {
+          "category": "science",
+          "outcomes": {
+            "pending": 2
+          }
+        },
+        "mcp__optimization__decima_optimize_seeds_wait": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__prediction__decima_filter_tasks": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__decima_list_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__decima_predict": {
+          "category": "science",
+          "outcomes": {
+            "success": 57
+          }
+        },
+        "mcp__prediction__filter_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 3
+          }
+        },
+        "mcp__prediction__list_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 3
+          }
+        },
+        "mcp__prediction__predict_activity": {
+          "category": "science",
+          "outcomes": {
+            "success": 21
+          }
+        },
+        "mcp__synthesis__read_session_report": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 11
+          }
+        },
+        "mcp__synthesis__record_step": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 65
+          }
+        },
+        "mcp__synthesis__write_session_report": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 5
+          }
+        }
+      },
+      "sdk_effort": {
+        "wall_seconds": 12988.356,
+        "total_cost_usd": 27.445425750000005,
+        "num_turns": 12
+      },
+      "source_sha256": {
+        "run_meta.json": "d361e2c869a9d037075b66f82545f3e4ac3657213360b4f6e9953250d3b6e055",
+        "design_result.json": "20c0c391617aa5d2a87fd9d03f47e6726f6f5c99e60b45db4b031237f06af262",
+        "raw_tool_calls.json": "8223843382175808bd74238c70c20b7ac10d8a9d2e5f4b16a6646434989dc84a",
+        "evaluation.json": "6736a489c2fe86221f92b6a1eaac7b06adc0b32eafb25d5fb1a92af4fa1f3aa7",
+        "session_20261009_150003_8b0fc796/tool_calls.jsonl": "2f961a02e9adc8408a6d32a7deb3c5ca088ca8673175e259a2b71b7b69b5ba3f"
+      },
+      "recorded_provenance_sha256": "22ef67284d684d9aed39b8b9c382bcb0f839ad00d8c88cd2b3330bf736c43603",
+      "published_evaluation_check": {
+        "present": true,
+        "tool_summary_matches": true
+      },
+      "warnings": [
+        "Unpaired terminal event without stable ID: session_20261009_150003_8b0fc796/tool_calls.jsonl:5",
+        "Unpaired terminal event without stable ID: session_20261009_150003_8b0fc796/tool_calls.jsonl:86",
+        "Unpaired terminal event without stable ID: session_20261009_150003_8b0fc796/tool_calls.jsonl:91",
+        "Unpaired terminal event without stable ID: session_20261009_150003_8b0fc796/tool_calls.jsonl:452",
+        "Unpaired terminal event without stable ID: session_20261009_150003_8b0fc796/tool_calls.jsonl:709",
+        "Unpaired terminal event without stable ID: session_20261009_150003_8b0fc796/tool_calls.jsonl:778",
+        "Unpaired terminal event without stable ID: session_20261009_150003_8b0fc796/tool_calls.jsonl:887"
+      ],
+      "relative_path": "L3/on/rep1/attempt0001"
+    },
+    {
+      "run_id": "20261008T210217Z-output-fixed-staged_L3_on_rep2_attempt0001",
+      "task_id": "L3",
+      "arm": "on",
+      "replicate": "rep2",
+      "process_status": "completed",
+      "scientific_task_outcome": "not_assessed",
+      "call_counts": {
+        "raw_records": 994,
+        "unique_calls": 165,
+        "non_unique_or_unpaired_records": 829,
+        "exact_idless_mirrors_removed": 0,
+        "missing_stable_id": 0
+      },
+      "operational_call_outcomes": {
+        "all": {
+          "total": 165,
+          "success": 158,
+          "failure": 4,
+          "pending": 3,
+          "success_rate_resolved": 0.9753086419753086,
+          "pending_fraction": 0.01818181818181818,
+          "accepted_async": 3,
+          "collected_async": 3,
+          "uncollected_async": 0
+        },
+        "science": {
+          "total": 83,
+          "success": 76,
+          "failure": 4,
+          "pending": 3,
+          "success_rate_resolved": 0.95,
+          "pending_fraction": 0.03614457831325301,
+          "accepted_async": 3,
+          "collected_async": 3,
+          "uncollected_async": 0
+        },
+        "infrastructure": {
+          "total": 82,
+          "success": 82,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": 1.0,
+          "pending_fraction": 0.0,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        },
+        "unknown": {
+          "total": 0,
+          "success": 0,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": null,
+          "pending_fraction": null,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        }
+      },
+      "by_tool": {
+        "Agent": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 3
+          }
+        },
+        "ToolSearch": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__classify_tfs": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__compare_to_literature": {
+          "category": "science",
+          "outcomes": {
+            "failure": 1
+          }
+        },
+        "mcp__analysis__compute_qc_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 3
+          }
+        },
+        "mcp__analysis__fimo_scan": {
+          "category": "science",
+          "outcomes": {
+            "failure": 1
+          }
+        },
+        "mcp__analysis__get_known_markers": {
+          "category": "science",
+          "outcomes": {
+            "failure": 1,
+            "success": 1
+          }
+        },
+        "mcp__analysis__jaspar_scan": {
+          "category": "science",
+          "outcomes": {
+            "success": 23
+          }
+        },
+        "mcp__analysis__polygraph_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__quick_ood_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__de_analysis": {
+          "category": "science",
+          "outcomes": {
+            "success": 3
+          }
+        },
+        "mcp__discovery__extract_genomic_sequences": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__list_available_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 3
+          }
+        },
+        "mcp__discovery__peaks_from_de_genes": {
+          "category": "science",
+          "outcomes": {
+            "failure": 1,
+            "success": 2
+          }
+        },
+        "mcp__optimization__decima_optimize_seeds": {
+          "category": "science",
+          "outcomes": {
+            "pending": 3
+          }
+        },
+        "mcp__optimization__decima_optimize_seeds_wait": {
+          "category": "science",
+          "outcomes": {
+            "success": 3
+          }
+        },
+        "mcp__prediction__decima_filter_tasks": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__decima_list_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__list_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__predict_activity": {
+          "category": "science",
+          "outcomes": {
+            "success": 31
+          }
+        },
+        "mcp__synthesis__read_session_report": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 6
+          }
+        },
+        "mcp__synthesis__record_step": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 69
+          }
+        },
+        "mcp__synthesis__write_session_report": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 3
+          }
+        }
+      },
+      "sdk_effort": {
+        "wall_seconds": 14520.807,
+        "total_cost_usd": 22.394139,
+        "num_turns": 8
+      },
+      "source_sha256": {
+        "run_meta.json": "1a226e3f61099b1cf3cb5e41748ba29a0883ee6be598aede300b574d443d639b",
+        "design_result.json": "93eba44d4d70c4b69ccc136bc23cab390871ee706781f2cc8d0c8a7167cc153c",
+        "raw_tool_calls.json": "df49845eacfa279bef557e9d9bd6d2d4b88fc33e47a65feb31d9e679358845e7",
+        "evaluation.json": "17e0c37ad6672f705ede7be42be357aa8a1e87c799d3d5e0f28b2ad6af9b01f4",
+        "session_20261009_150010_471a1093/tool_calls.jsonl": "b7ee67ac5962fbfad5676f4974c8028b8b616c8cefd71836f2593ee38275e0df"
+      },
+      "recorded_provenance_sha256": "22ef67284d684d9aed39b8b9c382bcb0f839ad00d8c88cd2b3330bf736c43603",
+      "published_evaluation_check": {
+        "present": true,
+        "tool_summary_matches": true
+      },
+      "warnings": [
+        "Unpaired terminal event without stable ID: session_20261009_150010_471a1093/tool_calls.jsonl:89",
+        "Unpaired terminal event without stable ID: session_20261009_150010_471a1093/tool_calls.jsonl:94",
+        "Unpaired terminal event without stable ID: session_20261009_150010_471a1093/tool_calls.jsonl:347",
+        "Unpaired terminal event without stable ID: session_20261009_150010_471a1093/tool_calls.jsonl:656"
+      ],
+      "relative_path": "L3/on/rep2/attempt0001"
+    },
+    {
+      "run_id": "20261008T210217Z-output-fixed-staged_L3_off_rep0_attempt0001",
+      "task_id": "L3",
+      "arm": "off",
+      "replicate": "rep0",
+      "process_status": "completed",
+      "scientific_task_outcome": "not_assessed",
+      "call_counts": {
+        "raw_records": 86,
+        "unique_calls": 14,
+        "non_unique_or_unpaired_records": 72,
+        "exact_idless_mirrors_removed": 0,
+        "missing_stable_id": 0
+      },
+      "operational_call_outcomes": {
+        "all": {
+          "total": 14,
+          "success": 12,
+          "failure": 2,
+          "pending": 0,
+          "success_rate_resolved": 0.8571428571428571,
+          "pending_fraction": 0.0,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        },
+        "science": {
+          "total": 12,
+          "success": 10,
+          "failure": 2,
+          "pending": 0,
+          "success_rate_resolved": 0.8333333333333334,
+          "pending_fraction": 0.0,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        },
+        "infrastructure": {
+          "total": 2,
+          "success": 2,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": 1.0,
+          "pending_fraction": 0.0,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        },
+        "unknown": {
+          "total": 0,
+          "success": 0,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": null,
+          "pending_fraction": null,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        }
+      },
+      "by_tool": {
+        "ToolSearch": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__analysis__fimo_scan": {
+          "category": "science",
+          "outcomes": {
+            "failure": 1
+          }
+        },
+        "mcp__analysis__get_known_markers": {
+          "category": "science",
+          "outcomes": {
+            "failure": 1,
+            "success": 2
+          }
+        },
+        "mcp__analysis__jaspar_scan": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__optimization__decima_optimize": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__prediction__decima_filter_tasks": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__prediction__decima_list_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__prediction__decima_predict": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        }
+      },
+      "sdk_effort": {
+        "wall_seconds": 4446.963,
+        "total_cost_usd": 1.09652225,
+        "num_turns": 15
+      },
+      "source_sha256": {
+        "run_meta.json": "637d17d5efc93d73d988bc3efeb976e37d077fd9e49487f359dec7efacaf3ced",
+        "design_result.json": "debf3a7a70bf0c489eac31f91a56e0824ee0c9ad97a594f9f95a93b680c4795f",
+        "raw_tool_calls.json": "33d07c5fba350aa4fd24d70fb284ef3b39d607ecaa62c6163010a974b722be81",
+        "evaluation.json": "3bb4ec26cdd5fbf7d961ef7f088de998985a3077451e27d03eb000d3645dfab6",
+        "session_20261008_231140_adfdd3e2/tool_calls.jsonl": "7d6f74cd72c089c2f03a0b0e44b07aea80580953b64d445116dd8889421e6100"
+      },
+      "recorded_provenance_sha256": "22ef67284d684d9aed39b8b9c382bcb0f839ad00d8c88cd2b3330bf736c43603",
+      "published_evaluation_check": {
+        "present": true,
+        "tool_summary_matches": true
+      },
+      "warnings": [
+        "Unpaired terminal event without stable ID: session_20261008_231140_adfdd3e2/tool_calls.jsonl:5",
+        "Unpaired terminal event without stable ID: session_20261008_231140_adfdd3e2/tool_calls.jsonl:10"
+      ],
+      "relative_path": "L3/off/rep0/attempt0001"
+    },
+    {
+      "run_id": "20261008T210217Z-output-fixed-staged_L3_off_rep1_attempt0001",
+      "task_id": "L3",
+      "arm": "off",
+      "replicate": "rep1",
+      "process_status": "completed",
+      "scientific_task_outcome": "not_assessed",
+      "call_counts": {
+        "raw_records": 141,
+        "unique_calls": 23,
+        "non_unique_or_unpaired_records": 118,
+        "exact_idless_mirrors_removed": 0,
+        "missing_stable_id": 0
+      },
+      "operational_call_outcomes": {
+        "all": {
+          "total": 23,
+          "success": 18,
+          "failure": 5,
+          "pending": 0,
+          "success_rate_resolved": 0.782608695652174,
+          "pending_fraction": 0.0,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        },
+        "science": {
+          "total": 20,
+          "success": 15,
+          "failure": 5,
+          "pending": 0,
+          "success_rate_resolved": 0.75,
+          "pending_fraction": 0.0,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        },
+        "infrastructure": {
+          "total": 3,
+          "success": 3,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": 1.0,
+          "pending_fraction": 0.0,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        },
+        "unknown": {
+          "total": 0,
+          "success": 0,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": null,
+          "pending_fraction": null,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        }
+      },
+      "by_tool": {
+        "ToolSearch": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 3
+          }
+        },
+        "mcp__analysis__classify_tfs": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__compute_qc_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__fimo_scan": {
+          "category": "science",
+          "outcomes": {
+            "failure": 1
+          }
+        },
+        "mcp__analysis__get_known_markers": {
+          "category": "science",
+          "outcomes": {
+            "failure": 3,
+            "success": 4
+          }
+        },
+        "mcp__analysis__jaspar_scan": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__quick_ood_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__optimization__decima_optimize": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__decima_filter_tasks": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__prediction__decima_list_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 3
+          }
+        },
+        "mcp__prediction__decima_predict": {
+          "category": "science",
+          "outcomes": {
+            "failure": 1,
+            "success": 1
+          }
+        }
+      },
+      "sdk_effort": {
+        "wall_seconds": 2597.033,
+        "total_cost_usd": 1.20503375,
+        "num_turns": 24
+      },
+      "source_sha256": {
+        "run_meta.json": "14356f452c7a73ed7c254c96f9ad8e9cb92aad157ef75d689cf9a314776fdcaa",
+        "design_result.json": "9c563acc872687682fdc3e0f45025916b8eb1d83da39f68c4aa0d4922d031e7e",
+        "raw_tool_calls.json": "2d366a926ef90c982e5a5a4c46665b9699a1d58c9c1ae9cb664a163a947a8d51",
+        "evaluation.json": "24d081c65cd89185ebc7eaac9b399a9fbb797bf9402275824073a9b7f0e823be",
+        "session_20261009_145922_0d2dfb7f/tool_calls.jsonl": "ca164796ed9a303247101fa5f695bc9baadac39cb14bcb83f95583ae3be48901"
+      },
+      "recorded_provenance_sha256": "22ef67284d684d9aed39b8b9c382bcb0f839ad00d8c88cd2b3330bf736c43603",
+      "published_evaluation_check": {
+        "present": true,
+        "tool_summary_matches": true
+      },
+      "warnings": [
+        "Unpaired terminal event without stable ID: session_20261009_145922_0d2dfb7f/tool_calls.jsonl:5",
+        "Unpaired terminal event without stable ID: session_20261009_145922_0d2dfb7f/tool_calls.jsonl:10",
+        "Unpaired terminal event without stable ID: session_20261009_145922_0d2dfb7f/tool_calls.jsonl:83"
+      ],
+      "relative_path": "L3/off/rep1/attempt0001"
+    },
+    {
+      "run_id": "20261008T210217Z-output-fixed-staged_L3_off_rep2_attempt0001",
+      "task_id": "L3",
+      "arm": "off",
+      "replicate": "rep2",
+      "process_status": "completed",
+      "scientific_task_outcome": "not_assessed",
+      "call_counts": {
+        "raw_records": 122,
+        "unique_calls": 20,
+        "non_unique_or_unpaired_records": 102,
+        "exact_idless_mirrors_removed": 0,
+        "missing_stable_id": 0
+      },
+      "operational_call_outcomes": {
+        "all": {
+          "total": 20,
+          "success": 15,
+          "failure": 5,
+          "pending": 0,
+          "success_rate_resolved": 0.75,
+          "pending_fraction": 0.0,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        },
+        "science": {
+          "total": 18,
+          "success": 13,
+          "failure": 5,
+          "pending": 0,
+          "success_rate_resolved": 0.7222222222222222,
+          "pending_fraction": 0.0,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        },
+        "infrastructure": {
+          "total": 2,
+          "success": 2,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": 1.0,
+          "pending_fraction": 0.0,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        },
+        "unknown": {
+          "total": 0,
+          "success": 0,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": null,
+          "pending_fraction": null,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        }
+      },
+      "by_tool": {
+        "ToolSearch": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__analysis__fimo_scan": {
+          "category": "science",
+          "outcomes": {
+            "failure": 1
+          }
+        },
+        "mcp__analysis__get_known_markers": {
+          "category": "science",
+          "outcomes": {
+            "failure": 3,
+            "success": 3
+          }
+        },
+        "mcp__analysis__jaspar_scan": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__optimization__decima_optimize": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__prediction__decima_filter_tasks": {
+          "category": "science",
+          "outcomes": {
+            "success": 3
+          }
+        },
+        "mcp__prediction__decima_list_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 3
+          }
+        },
+        "mcp__prediction__decima_predict": {
+          "category": "science",
+          "outcomes": {
+            "failure": 1,
+            "success": 1
+          }
+        }
+      },
+      "sdk_effort": {
+        "wall_seconds": 4448.223,
+        "total_cost_usd": 1.07779225,
+        "num_turns": 21
+      },
+      "source_sha256": {
+        "run_meta.json": "e20c78ab8c9fedf5121ad65a846df0aec91c17821cc3d694dca8134c66b70757",
+        "design_result.json": "94f0e6c453b283e9a3d9c423e706a4d2ad7de3c9682434985ffd64609c6b387f",
+        "raw_tool_calls.json": "cfef7de9fbf8d8ca0fbedb6e67c439d69a50242bc8630e73642a887b41264daa",
+        "evaluation.json": "327664d63e19a6d360e7dfc1096be9d813d1c8e7188892f0e06215defde4c6a2",
+        "session_20261009_150052_53b34a33/tool_calls.jsonl": "b9b908ac8457704b037b7d3ae4db4c28402d72d5c8a1e58c549adb333446aa1e"
+      },
+      "recorded_provenance_sha256": "22ef67284d684d9aed39b8b9c382bcb0f839ad00d8c88cd2b3330bf736c43603",
+      "published_evaluation_check": {
+        "present": true,
+        "tool_summary_matches": true
+      },
+      "warnings": [
+        "Unpaired terminal event without stable ID: session_20261009_150052_53b34a33/tool_calls.jsonl:5",
+        "Unpaired terminal event without stable ID: session_20261009_150052_53b34a33/tool_calls.jsonl:10"
+      ],
+      "relative_path": "L3/off/rep2/attempt0001"
+    },
+    {
+      "run_id": "20261008T210217Z-output-fixed-staged_Z3_on_rep0_attempt0001",
+      "task_id": "Z3",
+      "arm": "on",
+      "replicate": "rep0",
+      "process_status": "completed",
+      "scientific_task_outcome": "not_assessed",
+      "call_counts": {
+        "raw_records": 919,
+        "unique_calls": 152,
+        "non_unique_or_unpaired_records": 767,
+        "exact_idless_mirrors_removed": 0,
+        "missing_stable_id": 0
+      },
+      "operational_call_outcomes": {
+        "all": {
+          "total": 152,
+          "success": 146,
+          "failure": 4,
+          "pending": 2,
+          "success_rate_resolved": 0.9733333333333334,
+          "pending_fraction": 0.013157894736842105,
+          "accepted_async": 2,
+          "collected_async": 2,
+          "uncollected_async": 0
+        },
+        "science": {
+          "total": 65,
+          "success": 59,
+          "failure": 4,
+          "pending": 2,
+          "success_rate_resolved": 0.9365079365079365,
+          "pending_fraction": 0.03076923076923077,
+          "accepted_async": 2,
+          "collected_async": 2,
+          "uncollected_async": 0
+        },
+        "infrastructure": {
+          "total": 87,
+          "success": 87,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": 1.0,
+          "pending_fraction": 0.0,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        },
+        "unknown": {
+          "total": 0,
+          "success": 0,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": null,
+          "pending_fraction": null,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        }
+      },
+      "by_tool": {
+        "Agent": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 5
+          }
+        },
+        "ToolSearch": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__analysis__classify_tfs": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__analysis__compute_qc_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 4
+          }
+        },
+        "mcp__analysis__fimo_scan": {
+          "category": "science",
+          "outcomes": {
+            "failure": 4,
+            "success": 3
+          }
+        },
+        "mcp__analysis__get_known_markers": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__jaspar_scan": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__polygraph_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__analysis__quick_ood_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__analysis__validate_motifs": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__de_analysis": {
+          "category": "science",
+          "outcomes": {
+            "success": 3
+          }
+        },
+        "mcp__discovery__extract_promoters": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__get_tss_coordinates": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__list_available_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__peaks_from_de_genes": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__optimization__decima_optimize_seeds": {
+          "category": "science",
+          "outcomes": {
+            "pending": 2
+          }
+        },
+        "mcp__optimization__decima_optimize_seeds_wait": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__prediction__decima_filter_tasks": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__prediction__decima_list_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__list_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__prediction__predict_activity": {
+          "category": "science",
+          "outcomes": {
+            "success": 28
+          }
+        },
+        "mcp__synthesis__read_session_report": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 10
+          }
+        },
+        "mcp__synthesis__record_step": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 65
+          }
+        },
+        "mcp__synthesis__write_session_report": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 5
+          }
+        }
+      },
+      "sdk_effort": {
+        "wall_seconds": 11239.86,
+        "total_cost_usd": 19.723897249999997,
+        "num_turns": 11
+      },
+      "source_sha256": {
+        "run_meta.json": "67a948ad3e87ac00eb9947f694720652eee98b853b7be44f1432c6738ba422e7",
+        "design_result.json": "b4e05907fbd8d70d51124b7c614450227b2bd74306afe5fbcf1baa8134f5c5f9",
+        "raw_tool_calls.json": "55b6d6185ca9297ec90284e0e416533907b649d57c1ac8bd22c030d8be88a158",
+        "evaluation.json": "f89b85d7088faed6519d91f57c1597c23fe82ec769c875b6b338c47061ac9d7b",
+        "session_20261008_224358_6d6d6bb0/tool_calls.jsonl": "aa8eaa55436de9cee84a750c2c633949b318d57f16d01c6dfbc54ca335e052f7"
+      },
+      "recorded_provenance_sha256": "22ef67284d684d9aed39b8b9c382bcb0f839ad00d8c88cd2b3330bf736c43603",
+      "published_evaluation_check": {
+        "present": true,
+        "tool_summary_matches": true
+      },
+      "warnings": [
+        "Unpaired terminal event without stable ID: session_20261008_224358_6d6d6bb0/tool_calls.jsonl:5",
+        "Unpaired terminal event without stable ID: session_20261008_224358_6d6d6bb0/tool_calls.jsonl:90",
+        "Unpaired terminal event without stable ID: session_20261008_224358_6d6d6bb0/tool_calls.jsonl:95",
+        "Unpaired terminal event without stable ID: session_20261008_224358_6d6d6bb0/tool_calls.jsonl:308",
+        "Unpaired terminal event without stable ID: session_20261008_224358_6d6d6bb0/tool_calls.jsonl:453",
+        "Unpaired terminal event without stable ID: session_20261008_224358_6d6d6bb0/tool_calls.jsonl:534",
+        "Unpaired terminal event without stable ID: session_20261008_224358_6d6d6bb0/tool_calls.jsonl:615"
+      ],
+      "relative_path": "Z3/on/rep0/attempt0001"
+    },
+    {
+      "run_id": "20261008T210217Z-output-fixed-staged_Z3_on_rep1_attempt0001",
+      "task_id": "Z3",
+      "arm": "on",
+      "replicate": "rep1",
+      "process_status": "completed",
+      "scientific_task_outcome": "not_assessed",
+      "call_counts": {
+        "raw_records": 862,
+        "unique_calls": 143,
+        "non_unique_or_unpaired_records": 719,
+        "exact_idless_mirrors_removed": 0,
+        "missing_stable_id": 0
+      },
+      "operational_call_outcomes": {
+        "all": {
+          "total": 143,
+          "success": 136,
+          "failure": 4,
+          "pending": 3,
+          "success_rate_resolved": 0.9714285714285714,
+          "pending_fraction": 0.02097902097902098,
+          "accepted_async": 3,
+          "collected_async": 3,
+          "uncollected_async": 0
+        },
+        "science": {
+          "total": 79,
+          "success": 72,
+          "failure": 4,
+          "pending": 3,
+          "success_rate_resolved": 0.9473684210526315,
+          "pending_fraction": 0.0379746835443038,
+          "accepted_async": 3,
+          "collected_async": 3,
+          "uncollected_async": 0
+        },
+        "infrastructure": {
+          "total": 64,
+          "success": 64,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": 1.0,
+          "pending_fraction": 0.0,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        },
+        "unknown": {
+          "total": 0,
+          "success": 0,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": null,
+          "pending_fraction": null,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        }
+      },
+      "by_tool": {
+        "Agent": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 3
+          }
+        },
+        "ToolSearch": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__classify_tfs": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__compute_qc_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__analysis__fimo_scan": {
+          "category": "science",
+          "outcomes": {
+            "failure": 1
+          }
+        },
+        "mcp__analysis__get_known_markers": {
+          "category": "science",
+          "outcomes": {
+            "failure": 1
+          }
+        },
+        "mcp__analysis__jaspar_scan": {
+          "category": "science",
+          "outcomes": {
+            "success": 24
+          }
+        },
+        "mcp__analysis__polygraph_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__quick_ood_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__validate_motifs": {
+          "category": "science",
+          "outcomes": {
+            "failure": 1
+          }
+        },
+        "mcp__discovery__atlas_info": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__de_analysis": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__extract_genomic_sequences": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__discovery__extract_promoters": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__peaks_from_de_genes": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__optimization__decima_optimize_seeds": {
+          "category": "science",
+          "outcomes": {
+            "pending": 3
+          }
+        },
+        "mcp__optimization__decima_optimize_seeds_wait": {
+          "category": "science",
+          "outcomes": {
+            "success": 3
+          }
+        },
+        "mcp__prediction__decima_list_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__filter_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__prediction__list_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "failure": 1,
+            "success": 5
+          }
+        },
+        "mcp__prediction__predict_activity": {
+          "category": "science",
+          "outcomes": {
+            "success": 25
+          }
+        },
+        "mcp__synthesis__read_session_report": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 6
+          }
+        },
+        "mcp__synthesis__record_step": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 51
+          }
+        },
+        "mcp__synthesis__write_session_report": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 3
+          }
+        }
+      },
+      "sdk_effort": {
+        "wall_seconds": 17543.266,
+        "total_cost_usd": 26.01352725,
+        "num_turns": 13
+      },
+      "source_sha256": {
+        "run_meta.json": "ef3621f772b1fdd304bb76f6e4d0d23d9d516c23fc2b8aa89aae8bf85ee88cde",
+        "design_result.json": "0f4730905d1e609de7aa91a166a913040312d4f4f811148015c4664d98cc7118",
+        "raw_tool_calls.json": "49a5e21579dae23de170023116424b2f0fe4b3a50134f66679068bffc71535dd",
+        "evaluation.json": "c8502db2cbdd0b47463b18f43ded6d47c8b705909dbe5a1e68bd6721afefa089",
+        "session_20261009_150058_f93e9ea8/tool_calls.jsonl": "47334ef54cbf8877ff1f5fae721d41754ba1eec4d9c3dd369b3667f81fe2d7d1"
+      },
+      "recorded_provenance_sha256": "22ef67284d684d9aed39b8b9c382bcb0f839ad00d8c88cd2b3330bf736c43603",
+      "published_evaluation_check": {
+        "present": true,
+        "tool_summary_matches": true
+      },
+      "warnings": [
+        "Unpaired terminal event without stable ID: session_20261009_150058_f93e9ea8/tool_calls.jsonl:5",
+        "Unpaired terminal event without stable ID: session_20261009_150058_f93e9ea8/tool_calls.jsonl:98",
+        "Unpaired terminal event without stable ID: session_20261009_150058_f93e9ea8/tool_calls.jsonl:283",
+        "Unpaired terminal event without stable ID: session_20261009_150058_f93e9ea8/tool_calls.jsonl:568"
+      ],
+      "relative_path": "Z3/on/rep1/attempt0001"
+    },
+    {
+      "run_id": "20261008T210217Z-output-fixed-staged_Z3_on_rep2_attempt0001",
+      "task_id": "Z3",
+      "arm": "on",
+      "replicate": "rep2",
+      "process_status": "completed",
+      "scientific_task_outcome": "not_assessed",
+      "call_counts": {
+        "raw_records": 629,
+        "unique_calls": 104,
+        "non_unique_or_unpaired_records": 525,
+        "exact_idless_mirrors_removed": 0,
+        "missing_stable_id": 0
+      },
+      "operational_call_outcomes": {
+        "all": {
+          "total": 104,
+          "success": 100,
+          "failure": 1,
+          "pending": 3,
+          "success_rate_resolved": 0.9900990099009901,
+          "pending_fraction": 0.028846153846153848,
+          "accepted_async": 3,
+          "collected_async": 3,
+          "uncollected_async": 0
+        },
+        "science": {
+          "total": 57,
+          "success": 53,
+          "failure": 1,
+          "pending": 3,
+          "success_rate_resolved": 0.9814814814814815,
+          "pending_fraction": 0.05263157894736842,
+          "accepted_async": 3,
+          "collected_async": 3,
+          "uncollected_async": 0
+        },
+        "infrastructure": {
+          "total": 47,
+          "success": 47,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": 1.0,
+          "pending_fraction": 0.0,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        },
+        "unknown": {
+          "total": 0,
+          "success": 0,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": null,
+          "pending_fraction": null,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        }
+      },
+      "by_tool": {
+        "Agent": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 3
+          }
+        },
+        "ToolSearch": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__analysis__classify_tfs": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__compute_qc_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 3
+          }
+        },
+        "mcp__analysis__fimo_scan": {
+          "category": "science",
+          "outcomes": {
+            "failure": 1
+          }
+        },
+        "mcp__analysis__get_known_markers": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__jaspar_scan": {
+          "category": "science",
+          "outcomes": {
+            "success": 5
+          }
+        },
+        "mcp__analysis__polygraph_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__quick_ood_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__de_analysis": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__extract_genomic_sequences": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__get_tss_coordinates": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__discovery__peaks_from_de_genes": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__optimization__decima_optimize_seeds": {
+          "category": "science",
+          "outcomes": {
+            "pending": 3
+          }
+        },
+        "mcp__optimization__decima_optimize_seeds_wait": {
+          "category": "science",
+          "outcomes": {
+            "success": 3
+          }
+        },
+        "mcp__prediction__decima_filter_tasks": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__decima_list_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__list_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 4
+          }
+        },
+        "mcp__prediction__predict_activity": {
+          "category": "science",
+          "outcomes": {
+            "success": 27
+          }
+        },
+        "mcp__synthesis__read_session_report": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 5
+          }
+        },
+        "mcp__synthesis__record_step": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 34
+          }
+        },
+        "mcp__synthesis__write_session_report": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 3
+          }
+        }
+      },
+      "sdk_effort": {
+        "wall_seconds": 14541.18,
+        "total_cost_usd": 19.459144000000002,
+        "num_turns": 11
+      },
+      "source_sha256": {
+        "run_meta.json": "ed62c8f5889490e2ab3577deaa744df07d7f266694f3a572cdf108e5b284a480",
+        "design_result.json": "b574f4e0d7a38c633dfedb6291fe0fd93e59e93ff0bc9d8b87bc9d4ba8ac455e",
+        "raw_tool_calls.json": "aff13a33603109a5191433675b8c9e2b9f4c18aa8598c847f09c1b4158eb166a",
+        "evaluation.json": "99b860cb89b1d257155cc134925a712fb1bdd96b7ba3b0a4c7c5efb567b431ff",
+        "session_20261009_151653_f816fdf0/tool_calls.jsonl": "9f80bec4e8a50816feb364e3a422ef5b09669fd9268e56d15ffeaaf3a5d63509"
+      },
+      "recorded_provenance_sha256": "22ef67284d684d9aed39b8b9c382bcb0f839ad00d8c88cd2b3330bf736c43603",
+      "published_evaluation_check": {
+        "present": true,
+        "tool_summary_matches": true
+      },
+      "warnings": [
+        "Unpaired terminal event without stable ID: session_20261009_151653_f816fdf0/tool_calls.jsonl:5",
+        "Unpaired terminal event without stable ID: session_20261009_151653_f816fdf0/tool_calls.jsonl:74",
+        "Unpaired terminal event without stable ID: session_20261009_151653_f816fdf0/tool_calls.jsonl:79",
+        "Unpaired terminal event without stable ID: session_20261009_151653_f816fdf0/tool_calls.jsonl:272",
+        "Unpaired terminal event without stable ID: session_20261009_151653_f816fdf0/tool_calls.jsonl:413"
+      ],
+      "relative_path": "Z3/on/rep2/attempt0001"
+    },
+    {
+      "run_id": "20261008T210217Z-output-fixed-staged_Z3_off_rep0_attempt0001",
+      "task_id": "Z3",
+      "arm": "off",
+      "replicate": "rep0",
+      "process_status": "completed",
+      "scientific_task_outcome": "not_assessed",
+      "call_counts": {
+        "raw_records": 105,
+        "unique_calls": 17,
+        "non_unique_or_unpaired_records": 88,
+        "exact_idless_mirrors_removed": 0,
+        "missing_stable_id": 0
+      },
+      "operational_call_outcomes": {
+        "all": {
+          "total": 17,
+          "success": 15,
+          "failure": 1,
+          "pending": 1,
+          "success_rate_resolved": 0.9375,
+          "pending_fraction": 0.058823529411764705,
+          "accepted_async": 1,
+          "collected_async": 1,
+          "uncollected_async": 0
+        },
+        "science": {
+          "total": 14,
+          "success": 12,
+          "failure": 1,
+          "pending": 1,
+          "success_rate_resolved": 0.9230769230769231,
+          "pending_fraction": 0.07142857142857142,
+          "accepted_async": 1,
+          "collected_async": 1,
+          "uncollected_async": 0
+        },
+        "infrastructure": {
+          "total": 3,
+          "success": 3,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": 1.0,
+          "pending_fraction": 0.0,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        },
+        "unknown": {
+          "total": 0,
+          "success": 0,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": null,
+          "pending_fraction": null,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        }
+      },
+      "by_tool": {
+        "ToolSearch": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 3
+          }
+        },
+        "mcp__analysis__classify_tfs": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__fimo_scan": {
+          "category": "science",
+          "outcomes": {
+            "failure": 1
+          }
+        },
+        "mcp__analysis__get_known_markers": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__jaspar_scan": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__optimization__decima_optimize": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__optimization__decima_optimize_seeds": {
+          "category": "science",
+          "outcomes": {
+            "pending": 1
+          }
+        },
+        "mcp__optimization__decima_optimize_seeds_wait": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__decima_filter_tasks": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__decima_list_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__decima_predict": {
+          "category": "science",
+          "outcomes": {
+            "success": 3
+          }
+        }
+      },
+      "sdk_effort": {
+        "wall_seconds": 7633.416,
+        "total_cost_usd": 1.97405125,
+        "num_turns": 18
+      },
+      "source_sha256": {
+        "run_meta.json": "731d1185c7f51fabf7afcd02ca05bf8f4bd90002ec3dcf148d61bfcaa1b59d28",
+        "design_result.json": "eff0c2ceceadcc277d01068087c0546f118e6956162b8eb3e7977e3b4b4a1fd7",
+        "raw_tool_calls.json": "152578d6b39fd7489c48507f3ba6afbb492e739a4fa3cc7fa1823c1569536bfa",
+        "evaluation.json": "ef8fe413b938f206babbed2899bc43bbaa662c8208ff5ca7c444709eff286a09",
+        "session_20261008_225733_42fefe99/tool_calls.jsonl": "937f50921959a5da7c6328d472c776755d5caf97e8b19c592ea9ecf29ad6fe7c"
+      },
+      "recorded_provenance_sha256": "22ef67284d684d9aed39b8b9c382bcb0f839ad00d8c88cd2b3330bf736c43603",
+      "published_evaluation_check": {
+        "present": true,
+        "tool_summary_matches": true
+      },
+      "warnings": [
+        "Unpaired terminal event without stable ID: session_20261008_225733_42fefe99/tool_calls.jsonl:5",
+        "Unpaired terminal event without stable ID: session_20261008_225733_42fefe99/tool_calls.jsonl:10",
+        "Unpaired terminal event without stable ID: session_20261008_225733_42fefe99/tool_calls.jsonl:23"
+      ],
+      "relative_path": "Z3/off/rep0/attempt0001"
+    },
+    {
+      "run_id": "20261008T210217Z-output-fixed-staged_Z3_off_rep1_attempt0001",
+      "task_id": "Z3",
+      "arm": "off",
+      "replicate": "rep1",
+      "process_status": "completed",
+      "scientific_task_outcome": "not_assessed",
+      "call_counts": {
+        "raw_records": 74,
+        "unique_calls": 12,
+        "non_unique_or_unpaired_records": 62,
+        "exact_idless_mirrors_removed": 0,
+        "missing_stable_id": 0
+      },
+      "operational_call_outcomes": {
+        "all": {
+          "total": 12,
+          "success": 10,
+          "failure": 1,
+          "pending": 1,
+          "success_rate_resolved": 0.9090909090909091,
+          "pending_fraction": 0.08333333333333333,
+          "accepted_async": 1,
+          "collected_async": 1,
+          "uncollected_async": 0
+        },
+        "science": {
+          "total": 10,
+          "success": 8,
+          "failure": 1,
+          "pending": 1,
+          "success_rate_resolved": 0.8888888888888888,
+          "pending_fraction": 0.1,
+          "accepted_async": 1,
+          "collected_async": 1,
+          "uncollected_async": 0
+        },
+        "infrastructure": {
+          "total": 2,
+          "success": 2,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": 1.0,
+          "pending_fraction": 0.0,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        },
+        "unknown": {
+          "total": 0,
+          "success": 0,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": null,
+          "pending_fraction": null,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        }
+      },
+      "by_tool": {
+        "ToolSearch": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__analysis__fimo_scan": {
+          "category": "science",
+          "outcomes": {
+            "failure": 1,
+            "success": 1
+          }
+        },
+        "mcp__optimization__decima_optimize": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__optimization__decima_optimize_seeds": {
+          "category": "science",
+          "outcomes": {
+            "pending": 1
+          }
+        },
+        "mcp__optimization__decima_optimize_seeds_wait": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__decima_filter_tasks": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__decima_list_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__decima_predict": {
+          "category": "science",
+          "outcomes": {
+            "success": 3
+          }
+        }
+      },
+      "sdk_effort": {
+        "wall_seconds": 6268.59,
+        "total_cost_usd": 1.45997575,
+        "num_turns": 13
+      },
+      "source_sha256": {
+        "run_meta.json": "40c560bc89c10627eb216e2f41c94bbc4b6356f35845e754ad1816793afb8cc8",
+        "design_result.json": "2171e5debefba82bbfc2c7454522de632d5e07351b3a4f2333818c9c6efa17d9",
+        "raw_tool_calls.json": "86286756e228b6f7ae1959246c9e37bc859e8ec4e4f82b2598e9017f7d29d25f",
+        "evaluation.json": "caf1cc185eb23c86820459cf6fab596bde10dda52049eb3efa353af9cba02c45",
+        "session_20261009_150353_7d335e28/tool_calls.jsonl": "26ddf45c5b860c45edf820dc4e2f3652ddccd3e864e1edab47685f722ef9e8a4"
+      },
+      "recorded_provenance_sha256": "22ef67284d684d9aed39b8b9c382bcb0f839ad00d8c88cd2b3330bf736c43603",
+      "published_evaluation_check": {
+        "present": true,
+        "tool_summary_matches": true
+      },
+      "warnings": [
+        "Unpaired terminal event without stable ID: session_20261009_150353_7d335e28/tool_calls.jsonl:5",
+        "Unpaired terminal event without stable ID: session_20261009_150353_7d335e28/tool_calls.jsonl:10"
+      ],
+      "relative_path": "Z3/off/rep1/attempt0001"
+    },
+    {
+      "run_id": "20261008T210217Z-output-fixed-staged_Z3_off_rep2_attempt0001",
+      "task_id": "Z3",
+      "arm": "off",
+      "replicate": "rep2",
+      "process_status": "completed",
+      "scientific_task_outcome": "not_assessed",
+      "call_counts": {
+        "raw_records": 68,
+        "unique_calls": 11,
+        "non_unique_or_unpaired_records": 57,
+        "exact_idless_mirrors_removed": 0,
+        "missing_stable_id": 0
+      },
+      "operational_call_outcomes": {
+        "all": {
+          "total": 11,
+          "success": 11,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": 1.0,
+          "pending_fraction": 0.0,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        },
+        "science": {
+          "total": 9,
+          "success": 9,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": 1.0,
+          "pending_fraction": 0.0,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        },
+        "infrastructure": {
+          "total": 2,
+          "success": 2,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": 1.0,
+          "pending_fraction": 0.0,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        },
+        "unknown": {
+          "total": 0,
+          "success": 0,
+          "failure": 0,
+          "pending": 0,
+          "success_rate_resolved": null,
+          "pending_fraction": null,
+          "accepted_async": 0,
+          "collected_async": 0,
+          "uncollected_async": 0
+        }
+      },
+      "by_tool": {
+        "ToolSearch": {
+          "category": "infrastructure",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__analysis__classify_tfs": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__compute_qc_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__jaspar_scan": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__analysis__quick_ood_score": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__optimization__decima_optimize": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__decima_filter_tasks": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        },
+        "mcp__prediction__decima_list_celltypes": {
+          "category": "science",
+          "outcomes": {
+            "success": 2
+          }
+        },
+        "mcp__prediction__decima_predict": {
+          "category": "science",
+          "outcomes": {
+            "success": 1
+          }
+        }
+      },
+      "sdk_effort": {
+        "wall_seconds": 2371.601,
+        "total_cost_usd": 0.7202425,
+        "num_turns": 12
+      },
+      "source_sha256": {
+        "run_meta.json": "0a712cdd10f70490d4c416a56c898e93094314c453d9119c96700fe762e57cef",
+        "design_result.json": "3b1dde51b5125a3b8518821a0834c687803fab34f7a30dfd2ec94e6b7a96da65",
+        "raw_tool_calls.json": "b438769dce2fb8a51f6ceceb06d8e46e2580cdf589036daf3945e608e07484c0",
+        "evaluation.json": "a66d85721ef4990898566cfb09736e7773856ffdb92b1222c3fa9126972f209f",
+        "session_20261009_150435_c04aca51/tool_calls.jsonl": "155504175254ba6ab0a8b644c9a793b4ac5d0d4b02d35b72fb15b6feb82b709e"
+      },
+      "recorded_provenance_sha256": "22ef67284d684d9aed39b8b9c382bcb0f839ad00d8c88cd2b3330bf736c43603",
+      "published_evaluation_check": {
+        "present": true,
+        "tool_summary_matches": true
+      },
+      "warnings": [
+        "Unpaired terminal event without stable ID: session_20261009_150435_c04aca51/tool_calls.jsonl:5",
+        "Unpaired terminal event without stable ID: session_20261009_150435_c04aca51/tool_calls.jsonl:30"
+      ],
+      "relative_path": "Z3/off/rep2/attempt0001"
+    }
+  ]
+}

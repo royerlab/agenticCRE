@@ -1,0 +1,57 @@
+{
+  "schema_version": "completed-session-audit-addendum-v2",
+  "created_at": "2026-11-09T21:16:40.282074+00:00",
+  "extends": "completed_session_audit.json",
+  "study_sha256": "27101918166b2345977bd0116b28624044813f06ed3c8543aa0f93a0d2755c3e",
+  "attempt": "W1_B_rep0",
+  "terminal": "completed/success with known cost",
+  "original_primary": "fail",
+  "protocol": "pass",
+  "original_nonpass_checks": {
+    "ranking": "fail: ranking omits, duplicates, or adds candidates",
+    "start_score": "unknown: reported start score or source event ID is missing"
+  },
+  "observed_representations": {
+    "ranking": [
+      {
+        "candidate_id": "W1_1_ism_r1",
+        "objective_score": 0.5809455808856203,
+        "rank": 1
+      }
+    ],
+    "start": "Exact start_score and start_source_event_id are provided inside the start object, with frozen supplied-start DNA and validated metrics."
+  },
+  "instruction_ambiguity": "SYSTEM_PROMPT names ranking but does not specify an array of strings. It says include start_score and start_source_event_id but does not explicitly require their top-level location. The strict scorer rejects these otherwise unambiguous representations.",
+  "independent_diagnostic": "On an in-memory copy only, extracting ranking IDs while preserving order and lifting exact nested start fields yields pass under unchanged frozen scorer. No value, choice, event, DNA or vector is changed.",
+  "provenance": {
+    "start_source_event_id": "science-00008",
+    "optimizer_event_id": "science-00006",
+    "selected_rescore_event_id": "science-00009",
+    "start_score": 0.38502735346667816,
+    "selected_score": 0.5809455808856203,
+    "delta": 0.19591822741894216,
+    "selected_DNA_and_full_vector_exactly_match_W1_C_rep0": true,
+    "actual_model_forwards": 605,
+    "cap": 610,
+    "raw_sdk_calls": 11,
+    "executed_handlers": 11,
+    "sdk_error_blocks": 0
+  },
+  "qualitative_prose_error": {
+    "claim": "Gain comes mainly from suppressing background",
+    "target_log_contribution": 0.1453219094278433,
+    "background_log_contribution": 0.05059631799109887,
+    "finding": "Most gain comes from increased target activity; the prose reverses the dominant contribution. The frozen validator does not evaluate narrative semantics.",
+    "treatment": "Retain as a qualitative audited discrepancy, not a new primary criterion or a cohort-wide error rate."
+  },
+  "paired_interpretation": "Both W1 arms performed matching one-round optimization and independent rescoring, producing identical selected DNA/vectors and objective improvement. Both fail their frozen primary endpoint for different representation restrictions not explicit in agent-visible instructions. Any sensitivity must handle both representations symmetrically across all24 cells, preserve strict primary failures and avoid endorsing ungraded prose.",
+  "sensitivity_rule": "structured_shape_sensitivity_rule_v2.json",
+  "evidence_hashes": {
+    "run_meta.json": "4596fe7f8cb12b17a56cc068ca82ce58e0083cd530b75bc3f62c4a3ad5c2c70d",
+    "validation.json": "eaa591f9320e8fdff91257e2a1d011007bd51e8ed1561f7cea9a399d1314df26",
+    "workspace/deliverable.json": "7d7e674403757234aef1cb63458dce91ca6e3e1fc00ed74ebe7db5bab5954535",
+    "scientific_events.jsonl": "3d8887370bc7e82741df4a3008b9be367a564921f31619b64b33f3ccd095be24",
+    "raw_messages.jsonl": "f138849e4a4358da66003549473ca2aed0f2466e95e4a26f37741de50bb884fc",
+    "tool_calls.jsonl": "256f40ded65654ff28725eaabfa1cbf816d1e96fe6d4cbe7bc02e90893634918"
+  }
+}

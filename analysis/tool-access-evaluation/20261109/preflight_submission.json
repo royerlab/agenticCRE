@@ -1,0 +1,14 @@
+{
+  "job_id": "37992814",
+  "study_root": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T200021Z-reference-v1",
+  "type": "scientific_reference_preflight",
+  "api_calls": 0,
+  "gpu_wall_cap_hours": 2,
+  "files": {
+    "input_manifest.json": "91c5beab00448f435e0a343db317bb5c6786a53bc2741b5df886c54549de616b",
+    "code/submit_access_preflight.slurm": "0b407efcef71984862323fa90446cfe1bcc654d55d73a5b4ce9ffd12a478a9d2",
+    "code/reference_preflight.py": "62db941ae124118609c8dd717906ee03254855020544f9e2292b8e6f9ffcf714",
+    "code/scientific_backend.py": "6901e2680b242925ff514328b36ab7a33f41b4185f188d1740fb803c1c3b1ef9",
+    "code/sandbox_exec.py": "c81d6874f0436ae15b5c68b99eb9358d3ff3fb8c720ed23b9dc5df1e0c32b798"
+  }
+}

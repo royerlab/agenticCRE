@@ -1,0 +1,21 @@
+{
+  "decision": "GO",
+  "reviewer": "GPT-6 Astra root; independent of controller implementer",
+  "created_at": "2026-11-09T20:33:31.225736+00:00",
+  "study_sha256": "01c508af2fdd4ee7a3f3c725ccf4c28e09a72674abcc59d5a323804e71576c39",
+  "resume_controller_sha256": "7751d3ba034c6d64aed591346ffb151d75fa859a154203ff27a9e017476d739f",
+  "scope": "Continue the 22 unattempted cells of the original approved 24-session study, without changing or retrying either prior terminal attempt.",
+  "checks": [
+    "Three focused resume tests passed; 32 related offline tests passed in implementer review.",
+    "Existing attempt metadata and raw SDK terminal result are reconciled for identities, tools, costs, and resource stop subtype.",
+    "Original frozen runner and scientific backend remain unchanged and all frozen/external hashes are reverified.",
+    "Original run_attempt retains global API budget gate, including actual costs of both prior attempts and external reserve.",
+    "Runtime, model, prompts, scientific caps, scorer, randomized order, and per-session budgets remain unchanged.",
+    "Unknown-cost, incomplete, unexplained infrastructure, or active scientific-thread outcomes stop continuation.",
+    "Original analysis and all prior artifacts remain immutable; continuation creates a new analysis directory."
+  ],
+  "limitations": [
+    "Controller handling of SDK resource-limit exit is corrected after the first two outcomes; this operational deviation will be disclosed.",
+    "No scientific or prompt change and no outcome-dependent replacement is allowed."
+  ]
+}

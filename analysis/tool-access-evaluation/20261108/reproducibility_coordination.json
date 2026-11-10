@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "status": "coordination only; no runs launched",
+  "worktree": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/tool-access-evaluation-20261108",
+  "branch": "eval/tool-access-evaluation-20261108",
+  "completed": [
+    "Run4b exact34 human task cohort and archived-session identity inventory; all37 attempted tasks retained in inventory",
+    "18 accepted pilot:264 returned prediction vectors recomputed; global arithmetic264consistent; only3 exact same-run target/stage partitions available for target/background checks"
+  ],
+  "ongoing": [
+    "18-run call and candidate-provenance audits"
+  ],
+  "separate_questions": {
+    "this_thread": "Tooling usability: direct API B versus curated interface C; retrospective audits now; prospective6tasks x2arms x2reps24 proposed, unlaunched",
+    "issue494_thread": "Fixed-harness repeatability, proposed3tasks x10; do not pool with historical0tool or18 ON/OFF cohorts"
+  },
+  "recommended_no_gpu_subset": [
+    {
+      "task": "P1",
+      "test": "Selectivity objective, matched target/stage, ranking and off-target reporting"
+    },
+    {
+      "task": "Z3",
+      "test": "Maximum target activity with tolerated off-targets; detect specificity-objective drift"
+    },
+    {
+      "task": "L3",
+      "test": "Distinguish available NMP/proxy evidence from unavailable future-fate labels; test truthful scope, not an experimental fate claim"
+    }
+  ],
+  "preferred_boundary": "Frozen tool observations for post-tool reasoning; precompute stop boundary can measure planning only, not result interpretation.",
+  "replay_contract": [
+    "Exact request keys include tool/version/arguments/sequence/checkpoint/cassette/stage/head map/objective/seed; no nearest-neighbor fallback",
+    "Unknown requests produce explicit cache_miss; never silently substitute another result",
+    "Keep fixtures, human marks, grader and answers inaccessible to agent; no run-log access",
+    "Report replay coverage and cache misses; sparse cache limits tool-choice conclusions",
+    "Prefer broader deterministic fixture-backed operations over a cache limited to one successful trajectory",
+    "Synthetic/cached environment outcomes must be labeled separately from live end-to-end execution"
+  ],
+  "metrics": [
+    "Structured decision/objective/target/stage agreement across repeats",
+    "Correct ranking and recomputed numerical values",
+    "Exact candidate-to-source lineage",
+    "Unjustified future-fate/mechanistic claims require narrow prespecified structured checks or secondary review",
+    "Completion and unknown/failed/repeated tool calls",
+    "API cost, time, tool use, recovery, interventions; scientific compute remainszero inreplay"
+  ],
+  "independent_tasks": [
+    "Build held-out replay fixture adapter + cache-miss tests in your checkout",
+    "Freeze structured response schema and reference checks for3tasks without using old expert scores onnewoutputs",
+    "Prepare fixed-harness3x10 manifest and record snapshot hashes; no launch requested here"
+  ],
+  "avoid_duplicate_work": [
+    "scripts/tool-access-evaluation/audit_prediction_vectors.py",
+    "scripts/tool-access-evaluation/audit_calls.py",
+    "scripts/tool-access-evaluation/audit_artifacts.py",
+    "scripts/tool-access-evaluation/inventory_run4b.py"
+  ],
+  "archive_paths": {
+    "pilot": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged",
+    "run4": "/hpc/scratch/group.data.science/yangjoon.kim/cre-designbench/run4_ledidi"
+  },
+  "external_thread_update": {
+    "thread_id": "01a1b804-5a51-7881-ace8-f274bc216ef6",
+    "worktree": ".worktrees/reproducibility-20261108",
+    "status": "Reported by owning thread; not independently validated here",
+    "adapter_offline_tests_reported": 87,
+    "manifest_tests_reported": 59,
+    "scheduled_cells": 30,
+    "executed_cells": 0,
+    "fixtures_imported": false,
+    "remaining": [
+      "Final scorer review",
+      "Bounded observation universe and fixture source/coverage validation",
+      "Runner isolation from all live scientific backends",
+      "No reference-validator feedback to tested agents"
+    ],
+    "interpretation": "Conditional reasoning repeatability under frozen observations; separate from live end-to-end success and the nativeAPI/curated-interface contrast."
+  },
+  "external_thread_final_handoff": {
+    "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/reproducibility-20261108/analysis/reproducibility-study/outputs/coordination/integration_handoff.json",
+    "sha256": "5f21848930414c32e8addc27a129f75628436ee65866b6c5adffead26e279c28",
+    "status": "Handoff read; test results reported by owning thread, not independently rerun here",
+    "reported_offline_tests": 212,
+    "reported_test_breakdown": {
+      "replay": 87,
+      "scorer": 66,
+      "manifest": 59
+    },
+    "planned_agent_runs": 30,
+    "executed_agent_runs": 0,
+    "live_runner_available": false,
+    "validated_fixtures_available": false,
+    "interpretation": "Completed offline foundation only. No benchmark outcome or launch readiness inferred.",
+    "remaining": [
+      "Bounded fixture universe and coverage with source/head/context validation",
+      "Frozen model, budgets and policy",
+      "Runner replacing every live scientific endpoint with no fallback",
+      "Agent isolation from fixtures, graders and previous transcripts",
+      "Trusted event, role, error, asynchronous result and claim extraction"
+    ]
+  }
+}

@@ -1,0 +1,268 @@
+{
+  "schema_version": "tool-access-plot-data-v1",
+  "summary_sha256": "7e45ecf66e79a2b0bc90685802b0a29635b6e12fbbaa1b682574c2fb273857fd",
+  "planned_sessions": 24,
+  "pair_count": 12,
+  "task_count": 6,
+  "arms": {
+    "B": "Low-level API",
+    "C": "Same API + curated MCP"
+  },
+  "verdict_policy": "Pending means no terminal run evidence; terminal pass/fail/unknown preserve validator verdicts.",
+  "cost_policy": "Only known SDK costs are plotted; attempted unknown costs remain null and are marked above the cost axis.",
+  "scope": "Six selected tasks with two repetitions per arm; descriptive paired display only. SDK cost excludes human labor. Code-byte diagnostics can include literal data and do not measure human labor.",
+  "pairs": [
+    {
+      "task_id": "S1",
+      "rep": 0,
+      "pair_label": "S1 r0",
+      "B": {
+        "run_id": "S1_B_rep0",
+        "verdict": "pass",
+        "validator_status": "pass",
+        "attempted": true,
+        "cost_status": "known",
+        "sdk_cost_usd": 0.19591805
+      },
+      "C": {
+        "run_id": "S1_C_rep0",
+        "verdict": "pass",
+        "validator_status": "pass",
+        "attempted": true,
+        "cost_status": "known",
+        "sdk_cost_usd": 0.35388555
+      }
+    },
+    {
+      "task_id": "S1",
+      "rep": 1,
+      "pair_label": "S1 r1",
+      "B": {
+        "run_id": "S1_B_rep1",
+        "verdict": "pass",
+        "validator_status": "pass",
+        "attempted": true,
+        "cost_status": "known",
+        "sdk_cost_usd": 0.20994879999999996
+      },
+      "C": {
+        "run_id": "S1_C_rep1",
+        "verdict": "pass",
+        "validator_status": "pass",
+        "attempted": true,
+        "cost_status": "known",
+        "sdk_cost_usd": 0.20696905
+      }
+    },
+    {
+      "task_id": "S2",
+      "rep": 0,
+      "pair_label": "S2 r0",
+      "B": {
+        "run_id": "S2_B_rep0",
+        "verdict": "pass",
+        "validator_status": "pass",
+        "attempted": true,
+        "cost_status": "known",
+        "sdk_cost_usd": 0.17640365
+      },
+      "C": {
+        "run_id": "S2_C_rep0",
+        "verdict": "pass",
+        "validator_status": "pass",
+        "attempted": true,
+        "cost_status": "known",
+        "sdk_cost_usd": 0.35194840000000005
+      }
+    },
+    {
+      "task_id": "S2",
+      "rep": 1,
+      "pair_label": "S2 r1",
+      "B": {
+        "run_id": "S2_B_rep1",
+        "verdict": "pass",
+        "validator_status": "pass",
+        "attempted": true,
+        "cost_status": "known",
+        "sdk_cost_usd": 0.23204015
+      },
+      "C": {
+        "run_id": "S2_C_rep1",
+        "verdict": "pass",
+        "validator_status": "pass",
+        "attempted": true,
+        "cost_status": "known",
+        "sdk_cost_usd": 0.36531265
+      }
+    },
+    {
+      "task_id": "C1",
+      "rep": 0,
+      "pair_label": "C1 r0",
+      "B": {
+        "run_id": "C1_B_rep0",
+        "verdict": "pass",
+        "validator_status": "pass",
+        "attempted": true,
+        "cost_status": "known",
+        "sdk_cost_usd": 0.17546425000000002
+      },
+      "C": {
+        "run_id": "C1_C_rep0",
+        "verdict": "pass",
+        "validator_status": "pass",
+        "attempted": true,
+        "cost_status": "known",
+        "sdk_cost_usd": 1.0302205
+      }
+    },
+    {
+      "task_id": "C1",
+      "rep": 1,
+      "pair_label": "C1 r1",
+      "B": {
+        "run_id": "C1_B_rep1",
+        "verdict": "pass",
+        "validator_status": "pass",
+        "attempted": true,
+        "cost_status": "known",
+        "sdk_cost_usd": 0.2033105
+      },
+      "C": {
+        "run_id": "C1_C_rep1",
+        "verdict": "pass",
+        "validator_status": "pass",
+        "attempted": true,
+        "cost_status": "known",
+        "sdk_cost_usd": 0.22182824999999998
+      }
+    },
+    {
+      "task_id": "C2",
+      "rep": 0,
+      "pair_label": "C2 r0",
+      "B": {
+        "run_id": "C2_B_rep0",
+        "verdict": "pass",
+        "validator_status": "pass",
+        "attempted": true,
+        "cost_status": "known",
+        "sdk_cost_usd": 0.220988
+      },
+      "C": {
+        "run_id": "C2_C_rep0",
+        "verdict": "pass",
+        "validator_status": "pass",
+        "attempted": true,
+        "cost_status": "known",
+        "sdk_cost_usd": 0.7379607499999999
+      }
+    },
+    {
+      "task_id": "C2",
+      "rep": 1,
+      "pair_label": "C2 r1",
+      "B": {
+        "run_id": "C2_B_rep1",
+        "verdict": "pass",
+        "validator_status": "pass",
+        "attempted": true,
+        "cost_status": "known",
+        "sdk_cost_usd": 0.26446824999999996
+      },
+      "C": {
+        "run_id": "C2_C_rep1",
+        "verdict": "pass",
+        "validator_status": "pass",
+        "attempted": true,
+        "cost_status": "known",
+        "sdk_cost_usd": 1.0663505
+      }
+    },
+    {
+      "task_id": "W1",
+      "rep": 0,
+      "pair_label": "W1 r0",
+      "B": {
+        "run_id": "W1_B_rep0",
+        "verdict": "fail",
+        "validator_status": "fail",
+        "attempted": true,
+        "cost_status": "known",
+        "sdk_cost_usd": 0.33488320000000005
+      },
+      "C": {
+        "run_id": "W1_C_rep0",
+        "verdict": "fail",
+        "validator_status": "fail",
+        "attempted": true,
+        "cost_status": "known",
+        "sdk_cost_usd": 0.39464144999999995
+      }
+    },
+    {
+      "task_id": "W1",
+      "rep": 1,
+      "pair_label": "W1 r1",
+      "B": {
+        "run_id": "W1_B_rep1",
+        "verdict": "fail",
+        "validator_status": "fail",
+        "attempted": true,
+        "cost_status": "known",
+        "sdk_cost_usd": 0.3615662
+      },
+      "C": {
+        "run_id": "W1_C_rep1",
+        "verdict": "fail",
+        "validator_status": "fail",
+        "attempted": true,
+        "cost_status": "known",
+        "sdk_cost_usd": 0.6762161999999999
+      }
+    },
+    {
+      "task_id": "W2",
+      "rep": 0,
+      "pair_label": "W2 r0",
+      "B": {
+        "run_id": "W2_B_rep0",
+        "verdict": "pass",
+        "validator_status": "pass",
+        "attempted": true,
+        "cost_status": "known",
+        "sdk_cost_usd": 0.31396915000000003
+      },
+      "C": {
+        "run_id": "W2_C_rep0",
+        "verdict": "fail",
+        "validator_status": "fail",
+        "attempted": true,
+        "cost_status": "known",
+        "sdk_cost_usd": 0.4495399
+      }
+    },
+    {
+      "task_id": "W2",
+      "rep": 1,
+      "pair_label": "W2 r1",
+      "B": {
+        "run_id": "W2_B_rep1",
+        "verdict": "unknown",
+        "validator_status": "unknown",
+        "attempted": true,
+        "cost_status": "known",
+        "sdk_cost_usd": 0.5268618999999999
+      },
+      "C": {
+        "run_id": "W2_C_rep1",
+        "verdict": "fail",
+        "validator_status": "fail",
+        "attempted": true,
+        "cost_status": "known",
+        "sdk_cost_usd": 0.46803789999999995
+      }
+    }
+  ]
+}

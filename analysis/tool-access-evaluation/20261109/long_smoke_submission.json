@@ -1,0 +1,20 @@
+{
+  "root": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205022Z-long-api-smoke-v1",
+  "status": "launching",
+  "review": {
+    "decision": "GO for separate long-duration smoke only",
+    "reviewer": "independent GPT-6 Astra bridge_fix_review",
+    "source_sha256": {
+      "run_access_study.py": "8b1bacc9087bdacfa5574361d8a52ac90feb8c6c74785fa20423c4240bba380a",
+      "long_api_smoke.py": "b017809e27c6d7bcdbe1b96802811c437c345463122e7cffdb7df96236c16fc3",
+      "sandbox_exec.py": "c81d6874f0436ae15b5c68b99eb9358d3ff3fb8c720ed23b9dc5df1e0c32b798",
+      "validate_deliverable.py": "7ce3e3c5d6e960bb4c85eb92aadbfbe9adf16256a9d91fecd34674322162e965"
+    },
+    "offline_tests": "13 runner and long-smoke tests independently passed",
+    "purpose": "Both arms exercise tools after70-second firstcall; zero scientific inference",
+    "per_arm_cap_usd": 1,
+    "total_cap_usd": 2,
+    "new_study_launch": "Requires live smoke pass and final frozen manifest review",
+    "prior_version_preserved": true
+  }
+}

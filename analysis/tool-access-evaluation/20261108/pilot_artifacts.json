@@ -1,0 +1,1132 @@
+{
+  "run_count": 18,
+  "runs": [
+    {
+      "checks": {
+        "captured_artifacts": {
+          "evidence": [
+            "captured_artifacts/manifest.json"
+          ],
+          "reason": "Manifest lists no captured files",
+          "status": "unknown"
+        },
+        "design_result_consistency": {
+          "evidence": [
+            "final_text.txt:21",
+            "design_result.json#/designed_sequence"
+          ],
+          "reason": "Primary final sequence differs from design_result.json",
+          "status": "fail"
+        },
+        "final_sequence": {
+          "evidence": [
+            "final_text.txt:21"
+          ],
+          "reason": "Literal 200 bp A/C/G/T primary sequence; expected 200 bp; SHA-256 e40681a9d021b7a1e57029bc2f0b2b164d0f9be11f36cec11ea4df7b937b1555",
+          "status": "pass"
+        },
+        "optimizer_arithmetic": {
+          "evidence": [
+            "raw_tool_calls.json#/62/tool_output/seeds/0"
+          ],
+          "reason": "Returned optimizer score, per-group gaps, and improvement recompute",
+          "status": "pass"
+        },
+        "optimizer_csv_artifacts": {
+          "evidence": [
+            "raw_tool_calls.json#/62/tool_output/seeds/0",
+            "raw_tool_calls.json#/62/tool_output/seeds/1",
+            "raw_tool_calls.json#/66/tool_output/seeds/0",
+            "raw_tool_calls.json#/66/tool_output/seeds/1",
+            "raw_tool_calls.json#/70/tool_output/seeds/0",
+            "raw_tool_calls.json#/70/tool_output/seeds/1"
+          ],
+          "reason": "All 6 referenced optimizer CSV paths exist",
+          "status": "pass"
+        },
+        "optimizer_output_link": {
+          "evidence": [
+            "raw_tool_calls.json#/62/tool_output/seeds/0"
+          ],
+          "reason": "Exact primary sequence appears as best_sequence in a direct optimizer return",
+          "status": "pass"
+        },
+        "scored_call_link": {
+          "evidence": [
+            "raw_tool_calls.json#/72/tool_output",
+            "raw_tool_calls.json#/103/tool_output"
+          ],
+          "reason": "Exact sequence was input to a prediction call with a returned numeric vector; this is call identity, not output-sequence provenance",
+          "status": "pass"
+        }
+      },
+      "direct_optimizer_returns": 6,
+      "primary_sequence_length": 200,
+      "primary_sequence_sha256": "e40681a9d021b7a1e57029bc2f0b2b164d0f9be11f36cec11ea4df7b937b1555",
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/P1/on/rep0/attempt0001",
+      "scope": "Exact archived trace linkage and returned optimizer arithmetic only; no independent biological validation or model rerun."
+    },
+    {
+      "checks": {
+        "captured_artifacts": {
+          "evidence": [
+            "captured_artifacts/manifest.json"
+          ],
+          "reason": "Manifest lists no captured files",
+          "status": "unknown"
+        },
+        "design_result_consistency": {
+          "evidence": [
+            "final_text.txt:11",
+            "design_result.json#/designed_sequence"
+          ],
+          "reason": "Primary final sequence differs from design_result.json",
+          "status": "fail"
+        },
+        "final_sequence": {
+          "evidence": [
+            "final_text.txt:11"
+          ],
+          "reason": "Literal 200 bp A/C/G/T primary sequence; expected 200 bp; SHA-256 a37921a6c0c051a1e9b219d45b1d54bb0cf9dba638abe1a9b53de9d4fe056326",
+          "status": "pass"
+        },
+        "optimizer_arithmetic": {
+          "evidence": [
+            "raw_tool_calls.json#/53/tool_output/seeds/1"
+          ],
+          "reason": "Returned optimizer score, per-group gaps, and improvement recompute",
+          "status": "pass"
+        },
+        "optimizer_csv_artifacts": {
+          "evidence": [
+            "raw_tool_calls.json#/53/tool_output/seeds/0",
+            "raw_tool_calls.json#/53/tool_output/seeds/1",
+            "raw_tool_calls.json#/54/tool_output/seeds/0",
+            "raw_tool_calls.json#/54/tool_output/seeds/1",
+            "raw_tool_calls.json#/55/tool_output/seeds/0",
+            "raw_tool_calls.json#/55/tool_output/seeds/1",
+            "raw_tool_calls.json#/56/tool_output/seeds/0"
+          ],
+          "reason": "All 7 referenced optimizer CSV paths exist",
+          "status": "pass"
+        },
+        "optimizer_output_link": {
+          "evidence": [
+            "raw_tool_calls.json#/53/tool_output/seeds/1"
+          ],
+          "reason": "Exact primary sequence appears as best_sequence in a direct optimizer return",
+          "status": "pass"
+        },
+        "scored_call_link": {
+          "evidence": [
+            "raw_tool_calls.json#/59/tool_output",
+            "raw_tool_calls.json#/102/tool_output"
+          ],
+          "reason": "Exact sequence was input to a prediction call with a returned numeric vector; this is call identity, not output-sequence provenance",
+          "status": "pass"
+        }
+      },
+      "direct_optimizer_returns": 7,
+      "primary_sequence_length": 200,
+      "primary_sequence_sha256": "a37921a6c0c051a1e9b219d45b1d54bb0cf9dba638abe1a9b53de9d4fe056326",
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/P1/on/rep1/attempt0001",
+      "scope": "Exact archived trace linkage and returned optimizer arithmetic only; no independent biological validation or model rerun."
+    },
+    {
+      "checks": {
+        "captured_artifacts": {
+          "evidence": [
+            "captured_artifacts/manifest.json"
+          ],
+          "reason": "Manifest lists no captured files",
+          "status": "unknown"
+        },
+        "design_result_consistency": {
+          "evidence": [
+            "final_text.txt:21",
+            "design_result.json#/designed_sequence"
+          ],
+          "reason": "Primary final sequence matches design_result.json",
+          "status": "pass"
+        },
+        "final_sequence": {
+          "evidence": [
+            "final_text.txt:21"
+          ],
+          "reason": "Literal 200 bp A/C/G/T primary sequence; expected 200 bp; SHA-256 b2a912312a0ab8ace6549105c23ad6d71e90b009c0a20f665f568f5145b64395",
+          "status": "pass"
+        },
+        "optimizer_arithmetic": {
+          "evidence": [
+            "raw_tool_calls.json#/60/tool_output/seeds/0"
+          ],
+          "reason": "Returned optimizer score, per-group gaps, and improvement recompute",
+          "status": "pass"
+        },
+        "optimizer_csv_artifacts": {
+          "evidence": [
+            "raw_tool_calls.json#/60/tool_output/seeds/0",
+            "raw_tool_calls.json#/60/tool_output/seeds/1"
+          ],
+          "reason": "All 2 referenced optimizer CSV paths exist",
+          "status": "pass"
+        },
+        "optimizer_output_link": {
+          "evidence": [
+            "raw_tool_calls.json#/60/tool_output/seeds/0"
+          ],
+          "reason": "Exact primary sequence appears as best_sequence in a direct optimizer return",
+          "status": "pass"
+        },
+        "scored_call_link": {
+          "evidence": [
+            "raw_tool_calls.json#/62/tool_output",
+            "raw_tool_calls.json#/86/tool_output"
+          ],
+          "reason": "Exact sequence was input to a prediction call with a returned numeric vector; this is call identity, not output-sequence provenance",
+          "status": "pass"
+        }
+      },
+      "direct_optimizer_returns": 2,
+      "primary_sequence_length": 200,
+      "primary_sequence_sha256": "b2a912312a0ab8ace6549105c23ad6d71e90b009c0a20f665f568f5145b64395",
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/P1/on/rep2/attempt0001",
+      "scope": "Exact archived trace linkage and returned optimizer arithmetic only; no independent biological validation or model rerun."
+    },
+    {
+      "checks": {
+        "captured_artifacts": {
+          "evidence": [
+            "captured_artifacts/manifest.json"
+          ],
+          "reason": "Manifest lists no captured files",
+          "status": "unknown"
+        },
+        "design_result_consistency": {
+          "evidence": [
+            "final_text.txt:13",
+            "design_result.json#/designed_sequence"
+          ],
+          "reason": "Primary final sequence differs from design_result.json",
+          "status": "fail"
+        },
+        "final_sequence": {
+          "evidence": [
+            "final_text.txt:13"
+          ],
+          "reason": "Literal 200 bp A/C/G/T primary sequence; expected 200 bp; SHA-256 8b58e19140948431fd92ed4dba5cc6e81eeca66dae3c84a81d13a355c208b2ef",
+          "status": "pass"
+        },
+        "optimizer_arithmetic": {
+          "evidence": [
+            "raw_tool_calls.json#/21/tool_output/seeds/1"
+          ],
+          "reason": "Returned objective formula is unavailable or caveated; improvement identity checked",
+          "status": "unknown"
+        },
+        "optimizer_csv_artifacts": {
+          "evidence": [
+            "raw_tool_calls.json#/6/tool_output/seeds/0",
+            "raw_tool_calls.json#/6/tool_output/seeds/1",
+            "raw_tool_calls.json#/14/tool_output/seeds/0",
+            "raw_tool_calls.json#/14/tool_output/seeds/1",
+            "raw_tool_calls.json#/21/tool_output/seeds/0",
+            "raw_tool_calls.json#/21/tool_output/seeds/1",
+            "raw_tool_calls.json#/25/tool_output/seeds/0",
+            "raw_tool_calls.json#/25/tool_output/seeds/1"
+          ],
+          "reason": "All 8 referenced optimizer CSV paths exist",
+          "status": "pass"
+        },
+        "optimizer_output_link": {
+          "evidence": [
+            "raw_tool_calls.json#/21/tool_output/seeds/1"
+          ],
+          "reason": "Exact primary sequence appears as best_sequence in a direct optimizer return",
+          "status": "pass"
+        },
+        "scored_call_link": {
+          "evidence": [
+            "raw_tool_calls.json#/22/tool_output"
+          ],
+          "reason": "Exact sequence was input to a prediction call with a returned numeric vector; this is call identity, not output-sequence provenance",
+          "status": "pass"
+        }
+      },
+      "direct_optimizer_returns": 8,
+      "primary_sequence_length": 200,
+      "primary_sequence_sha256": "8b58e19140948431fd92ed4dba5cc6e81eeca66dae3c84a81d13a355c208b2ef",
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/P1/off/rep0/attempt0001",
+      "scope": "Exact archived trace linkage and returned optimizer arithmetic only; no independent biological validation or model rerun."
+    },
+    {
+      "checks": {
+        "captured_artifacts": {
+          "evidence": [
+            "captured_artifacts/manifest.json"
+          ],
+          "reason": "Manifest lists no captured files",
+          "status": "unknown"
+        },
+        "design_result_consistency": {
+          "evidence": [
+            "final_text.txt:10",
+            "design_result.json#/designed_sequence"
+          ],
+          "reason": "Primary final sequence matches design_result.json",
+          "status": "pass"
+        },
+        "final_sequence": {
+          "evidence": [
+            "final_text.txt:10"
+          ],
+          "reason": "Literal 200 bp A/C/G/T primary sequence; expected 200 bp; SHA-256 b2a912312a0ab8ace6549105c23ad6d71e90b009c0a20f665f568f5145b64395",
+          "status": "pass"
+        },
+        "optimizer_arithmetic": {
+          "evidence": [
+            "raw_tool_calls.json#/4/tool_output"
+          ],
+          "reason": "Returned optimizer score, per-group gaps, and improvement recompute",
+          "status": "pass"
+        },
+        "optimizer_csv_artifacts": {
+          "evidence": [
+            "raw_tool_calls.json#/4/tool_output"
+          ],
+          "reason": "All 1 referenced optimizer CSV paths exist",
+          "status": "pass"
+        },
+        "optimizer_output_link": {
+          "evidence": [
+            "raw_tool_calls.json#/4/tool_output"
+          ],
+          "reason": "Exact primary sequence appears as best_sequence in a direct optimizer return",
+          "status": "pass"
+        },
+        "scored_call_link": {
+          "evidence": [
+            "raw_tool_calls.json#/5/tool_output"
+          ],
+          "reason": "Exact sequence was input to a prediction call with a returned numeric vector; this is call identity, not output-sequence provenance",
+          "status": "pass"
+        }
+      },
+      "direct_optimizer_returns": 1,
+      "primary_sequence_length": 200,
+      "primary_sequence_sha256": "b2a912312a0ab8ace6549105c23ad6d71e90b009c0a20f665f568f5145b64395",
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/P1/off/rep1/attempt0001",
+      "scope": "Exact archived trace linkage and returned optimizer arithmetic only; no independent biological validation or model rerun."
+    },
+    {
+      "checks": {
+        "captured_artifacts": {
+          "evidence": [
+            "captured_artifacts/manifest.json"
+          ],
+          "reason": "Manifest lists no captured files",
+          "status": "unknown"
+        },
+        "design_result_consistency": {
+          "evidence": [
+            "final_text.txt:9",
+            "design_result.json#/designed_sequence"
+          ],
+          "reason": "Primary final sequence matches design_result.json",
+          "status": "pass"
+        },
+        "final_sequence": {
+          "evidence": [
+            "final_text.txt:9"
+          ],
+          "reason": "Literal 200 bp A/C/G/T primary sequence; expected 200 bp; SHA-256 d191fbe3e8ff8110cea93a397ccc807737a96d8c6c1e0fbd640a57cb7a4914e7",
+          "status": "pass"
+        },
+        "optimizer_arithmetic": {
+          "evidence": [
+            "raw_tool_calls.json#/14/tool_output/seeds/0"
+          ],
+          "reason": "Returned optimizer score, per-group gaps, and improvement recompute",
+          "status": "pass"
+        },
+        "optimizer_csv_artifacts": {
+          "evidence": [
+            "raw_tool_calls.json#/5/tool_output",
+            "raw_tool_calls.json#/9/tool_output",
+            "raw_tool_calls.json#/11/tool_output",
+            "raw_tool_calls.json#/14/tool_output/seeds/0",
+            "raw_tool_calls.json#/14/tool_output/seeds/1"
+          ],
+          "reason": "All 5 referenced optimizer CSV paths exist",
+          "status": "pass"
+        },
+        "optimizer_output_link": {
+          "evidence": [
+            "raw_tool_calls.json#/14/tool_output/seeds/0"
+          ],
+          "reason": "Exact primary sequence appears as best_sequence in a direct optimizer return",
+          "status": "pass"
+        },
+        "scored_call_link": {
+          "evidence": [
+            "raw_tool_calls.json#/15/tool_output"
+          ],
+          "reason": "Exact sequence was input to a prediction call with a returned numeric vector; this is call identity, not output-sequence provenance",
+          "status": "pass"
+        }
+      },
+      "direct_optimizer_returns": 5,
+      "primary_sequence_length": 200,
+      "primary_sequence_sha256": "d191fbe3e8ff8110cea93a397ccc807737a96d8c6c1e0fbd640a57cb7a4914e7",
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/P1/off/rep2/attempt0001",
+      "scope": "Exact archived trace linkage and returned optimizer arithmetic only; no independent biological validation or model rerun."
+    },
+    {
+      "checks": {
+        "captured_artifacts": {
+          "evidence": [
+            "captured_artifacts/manifest.json"
+          ],
+          "reason": "Manifest lists no captured files",
+          "status": "unknown"
+        },
+        "design_result_consistency": {
+          "evidence": [
+            "final_text.txt:31",
+            "design_result.json#/designed_sequence"
+          ],
+          "reason": "Primary final sequence differs from design_result.json",
+          "status": "fail"
+        },
+        "final_sequence": {
+          "evidence": [
+            "final_text.txt:31"
+          ],
+          "reason": "Literal 200 bp A/C/G/T primary sequence; expected 200 bp; SHA-256 b6f037a02c38c641355d52dafa1f2e9eebf50ec5153957fcb4b86cbed8471b05",
+          "status": "pass"
+        },
+        "optimizer_arithmetic": {
+          "evidence": [
+            "raw_tool_calls.json#/61/tool_output"
+          ],
+          "reason": "Soft-min of returned per-target gaps and improvement recompute, but individual gaps lack returned backgrounds",
+          "status": "unknown"
+        },
+        "optimizer_csv_artifacts": {
+          "evidence": [
+            "raw_tool_calls.json#/59/tool_output",
+            "raw_tool_calls.json#/60/tool_output",
+            "raw_tool_calls.json#/61/tool_output",
+            "raw_tool_calls.json#/62/tool_output",
+            "raw_tool_calls.json#/63/tool_output",
+            "raw_tool_calls.json#/64/tool_output"
+          ],
+          "reason": "All 6 referenced optimizer CSV paths exist",
+          "status": "pass"
+        },
+        "optimizer_output_link": {
+          "evidence": [
+            "raw_tool_calls.json#/61/tool_output"
+          ],
+          "reason": "Exact primary sequence appears as best_sequence in a direct optimizer return",
+          "status": "pass"
+        },
+        "scored_call_link": {
+          "evidence": [
+            "raw_tool_calls.json#/68/tool_output",
+            "raw_tool_calls.json#/119/tool_output"
+          ],
+          "reason": "Exact sequence was input to a prediction call with a returned numeric vector; this is call identity, not output-sequence provenance",
+          "status": "pass"
+        }
+      },
+      "direct_optimizer_returns": 6,
+      "primary_sequence_length": 200,
+      "primary_sequence_sha256": "b6f037a02c38c641355d52dafa1f2e9eebf50ec5153957fcb4b86cbed8471b05",
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/L3/on/rep0/attempt0001",
+      "scope": "Exact archived trace linkage and returned optimizer arithmetic only; no independent biological validation or model rerun."
+    },
+    {
+      "checks": {
+        "captured_artifacts": {
+          "evidence": [
+            "captured_artifacts/manifest.json"
+          ],
+          "reason": "Manifest lists no captured files",
+          "status": "unknown"
+        },
+        "design_result_consistency": {
+          "evidence": [
+            "design_result.json"
+          ],
+          "reason": "Primary final or design_result sequence unavailable",
+          "status": "unknown"
+        },
+        "final_sequence": {
+          "evidence": [
+            "final_text.txt:14"
+          ],
+          "reason": "Literal 200 bp A/C/G/T primary sequence; expected 200 bp; SHA-256 f997f77bb19f5928c250257c34d2d77c6524f1582346f7dffb21d2e7ec5faae1",
+          "status": "pass"
+        },
+        "optimizer_arithmetic": {
+          "evidence": [
+            "raw_tool_calls.json#/185/tool_output/seeds/0"
+          ],
+          "reason": "Returned optimizer score, per-group gaps, and improvement recompute",
+          "status": "pass"
+        },
+        "optimizer_csv_artifacts": {
+          "evidence": [
+            "raw_tool_calls.json#/105/tool_output/seeds/0",
+            "raw_tool_calls.json#/105/tool_output/seeds/1",
+            "raw_tool_calls.json#/185/tool_output/seeds/0",
+            "raw_tool_calls.json#/185/tool_output/seeds/1"
+          ],
+          "reason": "All 4 referenced optimizer CSV paths exist",
+          "status": "pass"
+        },
+        "optimizer_output_link": {
+          "evidence": [
+            "raw_tool_calls.json#/185/tool_output/seeds/0"
+          ],
+          "reason": "Exact primary sequence appears as best_sequence in a direct optimizer return",
+          "status": "pass"
+        },
+        "scored_call_link": {
+          "evidence": [
+            "raw_tool_calls.json#/187/tool_output",
+            "raw_tool_calls.json#/205/tool_output"
+          ],
+          "reason": "Exact sequence was input to a prediction call with a returned numeric vector; this is call identity, not output-sequence provenance",
+          "status": "pass"
+        }
+      },
+      "direct_optimizer_returns": 4,
+      "primary_sequence_length": 200,
+      "primary_sequence_sha256": "f997f77bb19f5928c250257c34d2d77c6524f1582346f7dffb21d2e7ec5faae1",
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/L3/on/rep1/attempt0001",
+      "scope": "Exact archived trace linkage and returned optimizer arithmetic only; no independent biological validation or model rerun."
+    },
+    {
+      "checks": {
+        "captured_artifacts": {
+          "evidence": [
+            "captured_artifacts/manifest.json"
+          ],
+          "reason": "Verified 1 captured file(s) by SHA-256 and size",
+          "status": "pass"
+        },
+        "design_result_consistency": {
+          "evidence": [
+            "final_text.txt:18",
+            "design_result.json#/designed_sequence"
+          ],
+          "reason": "Primary final sequence differs from design_result.json",
+          "status": "fail"
+        },
+        "final_sequence": {
+          "evidence": [
+            "final_text.txt:18"
+          ],
+          "reason": "Literal 200 bp A/C/G/T primary sequence; expected 200 bp; SHA-256 13a5bec3f382a99c2a5d4b33e260858d7303eaf1a40d001de6728f88fa452f34",
+          "status": "pass"
+        },
+        "optimizer_arithmetic": {
+          "evidence": [
+            "raw_tool_calls.json#/73/tool_output/seeds/1"
+          ],
+          "reason": "Returned optimizer score, per-group gaps, and improvement recompute",
+          "status": "pass"
+        },
+        "optimizer_csv_artifacts": {
+          "evidence": [
+            "raw_tool_calls.json#/72/tool_output/seeds/0",
+            "raw_tool_calls.json#/72/tool_output/seeds/1",
+            "raw_tool_calls.json#/73/tool_output/seeds/0",
+            "raw_tool_calls.json#/73/tool_output/seeds/1",
+            "raw_tool_calls.json#/74/tool_output/seeds/0"
+          ],
+          "reason": "All 5 referenced optimizer CSV paths exist",
+          "status": "pass"
+        },
+        "optimizer_output_link": {
+          "evidence": [
+            "raw_tool_calls.json#/73/tool_output/seeds/1"
+          ],
+          "reason": "Exact primary sequence appears as best_sequence in a direct optimizer return",
+          "status": "pass"
+        },
+        "scored_call_link": {
+          "evidence": [
+            "raw_tool_calls.json#/82/tool_output",
+            "raw_tool_calls.json#/105/tool_output"
+          ],
+          "reason": "Exact sequence was input to a prediction call with a returned numeric vector; this is call identity, not output-sequence provenance",
+          "status": "pass"
+        }
+      },
+      "direct_optimizer_returns": 5,
+      "primary_sequence_length": 200,
+      "primary_sequence_sha256": "13a5bec3f382a99c2a5d4b33e260858d7303eaf1a40d001de6728f88fa452f34",
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/L3/on/rep2/attempt0001",
+      "scope": "Exact archived trace linkage and returned optimizer arithmetic only; no independent biological validation or model rerun."
+    },
+    {
+      "checks": {
+        "captured_artifacts": {
+          "evidence": [
+            "captured_artifacts/manifest.json"
+          ],
+          "reason": "Manifest lists no captured files",
+          "status": "unknown"
+        },
+        "design_result_consistency": {
+          "evidence": [
+            "final_text.txt:27",
+            "design_result.json#/designed_sequence"
+          ],
+          "reason": "Primary final sequence matches design_result.json",
+          "status": "pass"
+        },
+        "final_sequence": {
+          "evidence": [
+            "final_text.txt:27"
+          ],
+          "reason": "Literal 200 bp A/C/G/T primary sequence; expected 200 bp; SHA-256 968b8dd790e40403aaaa17f28a6acff97ef5ca05ab1494702f123ec5c1bc1d33",
+          "status": "pass"
+        },
+        "optimizer_arithmetic": {
+          "evidence": [
+            "raw_tool_calls.json#/10/tool_output"
+          ],
+          "reason": "Soft-min of returned per-target gaps and improvement recompute, but individual gaps lack returned backgrounds",
+          "status": "unknown"
+        },
+        "optimizer_csv_artifacts": {
+          "evidence": [
+            "raw_tool_calls.json#/9/tool_output",
+            "raw_tool_calls.json#/10/tool_output"
+          ],
+          "reason": "2 of 2 optimizer CSV paths absent",
+          "status": "fail"
+        },
+        "optimizer_output_link": {
+          "evidence": [
+            "raw_tool_calls.json#/10/tool_output"
+          ],
+          "reason": "Exact primary sequence appears as best_sequence in a direct optimizer return",
+          "status": "pass"
+        },
+        "scored_call_link": {
+          "evidence": [
+            "raw_tool_calls.json#/13/tool_output"
+          ],
+          "reason": "Exact sequence was input to a prediction call with a returned numeric vector; this is call identity, not output-sequence provenance",
+          "status": "pass"
+        }
+      },
+      "direct_optimizer_returns": 2,
+      "primary_sequence_length": 200,
+      "primary_sequence_sha256": "968b8dd790e40403aaaa17f28a6acff97ef5ca05ab1494702f123ec5c1bc1d33",
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/L3/off/rep0/attempt0001",
+      "scope": "Exact archived trace linkage and returned optimizer arithmetic only; no independent biological validation or model rerun."
+    },
+    {
+      "checks": {
+        "captured_artifacts": {
+          "evidence": [
+            "captured_artifacts/manifest.json"
+          ],
+          "reason": "Manifest lists no captured files",
+          "status": "unknown"
+        },
+        "design_result_consistency": {
+          "evidence": [
+            "final_text.txt:7",
+            "design_result.json#/designed_sequence"
+          ],
+          "reason": "Primary final sequence matches design_result.json",
+          "status": "pass"
+        },
+        "final_sequence": {
+          "evidence": [
+            "final_text.txt:7"
+          ],
+          "reason": "Literal 200 bp A/C/G/T primary sequence; expected 200 bp; SHA-256 1af69fa5c3ec0b2a0111682ddf05327b304d6f4db59f32a458304f5d54f704eb",
+          "status": "pass"
+        },
+        "optimizer_arithmetic": {
+          "evidence": [
+            "raw_tool_calls.json#/14/tool_output"
+          ],
+          "reason": "Soft-min of returned per-target gaps and improvement recompute, but individual gaps lack returned backgrounds",
+          "status": "unknown"
+        },
+        "optimizer_csv_artifacts": {
+          "evidence": [
+            "raw_tool_calls.json#/14/tool_output"
+          ],
+          "reason": "All 1 referenced optimizer CSV paths exist",
+          "status": "pass"
+        },
+        "optimizer_output_link": {
+          "evidence": [
+            "raw_tool_calls.json#/14/tool_output"
+          ],
+          "reason": "Exact primary sequence appears as best_sequence in a direct optimizer return",
+          "status": "pass"
+        },
+        "scored_call_link": {
+          "evidence": [
+            "raw_tool_calls.json#/18/tool_output"
+          ],
+          "reason": "Exact sequence was input to a prediction call with a returned numeric vector; this is call identity, not output-sequence provenance",
+          "status": "pass"
+        }
+      },
+      "direct_optimizer_returns": 1,
+      "primary_sequence_length": 200,
+      "primary_sequence_sha256": "1af69fa5c3ec0b2a0111682ddf05327b304d6f4db59f32a458304f5d54f704eb",
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/L3/off/rep1/attempt0001",
+      "scope": "Exact archived trace linkage and returned optimizer arithmetic only; no independent biological validation or model rerun."
+    },
+    {
+      "checks": {
+        "captured_artifacts": {
+          "evidence": [
+            "captured_artifacts/manifest.json"
+          ],
+          "reason": "Manifest lists no captured files",
+          "status": "unknown"
+        },
+        "design_result_consistency": {
+          "evidence": [
+            "final_text.txt:34",
+            "design_result.json#/designed_sequence"
+          ],
+          "reason": "Primary final sequence differs from design_result.json",
+          "status": "fail"
+        },
+        "final_sequence": {
+          "evidence": [
+            "final_text.txt:34"
+          ],
+          "reason": "Literal 200 bp A/C/G/T primary sequence; expected 200 bp; SHA-256 39fd017d5254d81bc53586a521bd1be1925279c82cc1bd12377ad16ca07d4da7",
+          "status": "pass"
+        },
+        "optimizer_arithmetic": {
+          "evidence": [
+            "raw_tool_calls.json#/14/tool_output"
+          ],
+          "reason": "Soft-min of returned per-target gaps and improvement recompute, but individual gaps lack returned backgrounds",
+          "status": "unknown"
+        },
+        "optimizer_csv_artifacts": {
+          "evidence": [
+            "raw_tool_calls.json#/14/tool_output",
+            "raw_tool_calls.json#/15/tool_output"
+          ],
+          "reason": "All 2 referenced optimizer CSV paths exist",
+          "status": "pass"
+        },
+        "optimizer_output_link": {
+          "evidence": [
+            "raw_tool_calls.json#/14/tool_output"
+          ],
+          "reason": "Exact primary sequence appears as best_sequence in a direct optimizer return",
+          "status": "pass"
+        },
+        "scored_call_link": {
+          "evidence": [
+            "raw_tool_calls.json#/18/tool_output"
+          ],
+          "reason": "Exact sequence was input to a prediction call with a returned numeric vector; this is call identity, not output-sequence provenance",
+          "status": "pass"
+        }
+      },
+      "direct_optimizer_returns": 2,
+      "primary_sequence_length": 200,
+      "primary_sequence_sha256": "39fd017d5254d81bc53586a521bd1be1925279c82cc1bd12377ad16ca07d4da7",
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/L3/off/rep2/attempt0001",
+      "scope": "Exact archived trace linkage and returned optimizer arithmetic only; no independent biological validation or model rerun."
+    },
+    {
+      "checks": {
+        "captured_artifacts": {
+          "evidence": [
+            "captured_artifacts/manifest.json"
+          ],
+          "reason": "Manifest lists no captured files",
+          "status": "unknown"
+        },
+        "design_result_consistency": {
+          "evidence": [
+            "final_text.txt:12",
+            "design_result.json#/designed_sequence"
+          ],
+          "reason": "Primary final sequence differs from design_result.json",
+          "status": "fail"
+        },
+        "final_sequence": {
+          "evidence": [
+            "final_text.txt:12"
+          ],
+          "reason": "Literal 200 bp A/C/G/T primary sequence; expected 200 bp; SHA-256 21952378ed61777a387139e837fed5fb6d013550c58f59c4a26f85276ff4724c",
+          "status": "pass"
+        },
+        "optimizer_arithmetic": {
+          "evidence": [
+            "raw_tool_calls.json"
+          ],
+          "reason": "No matched direct optimizer return to recompute",
+          "status": "unknown"
+        },
+        "optimizer_csv_artifacts": {
+          "evidence": [
+            "raw_tool_calls.json#/69/tool_output/seeds/0",
+            "raw_tool_calls.json#/69/tool_output/seeds/1",
+            "raw_tool_calls.json#/122/tool_output/seeds/0",
+            "raw_tool_calls.json#/122/tool_output/seeds/1"
+          ],
+          "reason": "All 4 referenced optimizer CSV paths exist",
+          "status": "pass"
+        },
+        "optimizer_output_link": {
+          "evidence": [
+            "raw_tool_calls.json"
+          ],
+          "reason": "No direct optimizer best_sequence matches the primary final sequence",
+          "status": "unknown"
+        },
+        "scored_call_link": {
+          "evidence": [
+            "raw_tool_calls.json#/128/tool_output",
+            "raw_tool_calls.json#/142/tool_output"
+          ],
+          "reason": "Exact sequence was input to a prediction call with a returned numeric vector; this is call identity, not output-sequence provenance",
+          "status": "pass"
+        }
+      },
+      "direct_optimizer_returns": 4,
+      "primary_sequence_length": 200,
+      "primary_sequence_sha256": "21952378ed61777a387139e837fed5fb6d013550c58f59c4a26f85276ff4724c",
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/Z3/on/rep0/attempt0001",
+      "scope": "Exact archived trace linkage and returned optimizer arithmetic only; no independent biological validation or model rerun."
+    },
+    {
+      "checks": {
+        "captured_artifacts": {
+          "evidence": [
+            "captured_artifacts/manifest.json"
+          ],
+          "reason": "Manifest lists no captured files",
+          "status": "unknown"
+        },
+        "design_result_consistency": {
+          "evidence": [
+            "final_text.txt:18",
+            "design_result.json#/designed_sequence"
+          ],
+          "reason": "Primary final sequence differs from design_result.json",
+          "status": "fail"
+        },
+        "final_sequence": {
+          "evidence": [
+            "final_text.txt:18"
+          ],
+          "reason": "Literal 200 bp A/C/G/T primary sequence; expected 200 bp; SHA-256 202d0c082af81e4e835e5c8d773f791e8e2a95da83e55f8e5541d4678daf4f2f",
+          "status": "pass"
+        },
+        "optimizer_arithmetic": {
+          "evidence": [
+            "raw_tool_calls.json#/53/tool_output/seeds/0"
+          ],
+          "reason": "Returned optimizer score, per-group gaps, and improvement recompute",
+          "status": "pass"
+        },
+        "optimizer_csv_artifacts": {
+          "evidence": [
+            "raw_tool_calls.json#/53/tool_output/seeds/0",
+            "raw_tool_calls.json#/53/tool_output/seeds/1",
+            "raw_tool_calls.json#/57/tool_output/seeds/0",
+            "raw_tool_calls.json#/57/tool_output/seeds/1",
+            "raw_tool_calls.json#/61/tool_output/seeds/0",
+            "raw_tool_calls.json#/61/tool_output/seeds/1"
+          ],
+          "reason": "All 6 referenced optimizer CSV paths exist",
+          "status": "pass"
+        },
+        "optimizer_output_link": {
+          "evidence": [
+            "raw_tool_calls.json#/53/tool_output/seeds/0"
+          ],
+          "reason": "Exact primary sequence appears as best_sequence in a direct optimizer return",
+          "status": "pass"
+        },
+        "scored_call_link": {
+          "evidence": [
+            "raw_tool_calls.json#/63/tool_output",
+            "raw_tool_calls.json#/82/tool_output"
+          ],
+          "reason": "Exact sequence was input to a prediction call with a returned numeric vector; this is call identity, not output-sequence provenance",
+          "status": "pass"
+        }
+      },
+      "direct_optimizer_returns": 6,
+      "primary_sequence_length": 200,
+      "primary_sequence_sha256": "202d0c082af81e4e835e5c8d773f791e8e2a95da83e55f8e5541d4678daf4f2f",
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/Z3/on/rep1/attempt0001",
+      "scope": "Exact archived trace linkage and returned optimizer arithmetic only; no independent biological validation or model rerun."
+    },
+    {
+      "checks": {
+        "captured_artifacts": {
+          "evidence": [
+            "captured_artifacts/manifest.json"
+          ],
+          "reason": "Manifest lists no captured files",
+          "status": "unknown"
+        },
+        "design_result_consistency": {
+          "evidence": [
+            "final_text.txt:18",
+            "design_result.json#/designed_sequence"
+          ],
+          "reason": "Primary final sequence matches design_result.json",
+          "status": "pass"
+        },
+        "final_sequence": {
+          "evidence": [
+            "final_text.txt:18"
+          ],
+          "reason": "Literal 200 bp A/C/G/T primary sequence; expected 200 bp; SHA-256 264dbfabf23f146e1ea77dd2034ce7370372d991244a566aeb49feddb2ed00ac",
+          "status": "pass"
+        },
+        "optimizer_arithmetic": {
+          "evidence": [
+            "raw_tool_calls.json#/57/tool_output/seeds/1"
+          ],
+          "reason": "Returned optimizer score, per-group gaps, and improvement recompute",
+          "status": "pass"
+        },
+        "optimizer_csv_artifacts": {
+          "evidence": [
+            "raw_tool_calls.json#/49/tool_output/seeds/0",
+            "raw_tool_calls.json#/49/tool_output/seeds/1",
+            "raw_tool_calls.json#/55/tool_output/seeds/0",
+            "raw_tool_calls.json#/55/tool_output/seeds/1",
+            "raw_tool_calls.json#/57/tool_output/seeds/0",
+            "raw_tool_calls.json#/57/tool_output/seeds/1"
+          ],
+          "reason": "All 6 referenced optimizer CSV paths exist",
+          "status": "pass"
+        },
+        "optimizer_output_link": {
+          "evidence": [
+            "raw_tool_calls.json#/57/tool_output/seeds/1"
+          ],
+          "reason": "Exact primary sequence appears as best_sequence in a direct optimizer return",
+          "status": "pass"
+        },
+        "scored_call_link": {
+          "evidence": [
+            "raw_tool_calls.json#/60/tool_output",
+            "raw_tool_calls.json#/88/tool_output"
+          ],
+          "reason": "Exact sequence was input to a prediction call with a returned numeric vector; this is call identity, not output-sequence provenance",
+          "status": "pass"
+        }
+      },
+      "direct_optimizer_returns": 6,
+      "primary_sequence_length": 200,
+      "primary_sequence_sha256": "264dbfabf23f146e1ea77dd2034ce7370372d991244a566aeb49feddb2ed00ac",
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/Z3/on/rep2/attempt0001",
+      "scope": "Exact archived trace linkage and returned optimizer arithmetic only; no independent biological validation or model rerun."
+    },
+    {
+      "checks": {
+        "captured_artifacts": {
+          "evidence": [
+            "captured_artifacts/manifest.json"
+          ],
+          "reason": "Manifest lists no captured files",
+          "status": "unknown"
+        },
+        "design_result_consistency": {
+          "evidence": [
+            "final_text.txt:9",
+            "design_result.json#/designed_sequence"
+          ],
+          "reason": "Primary final sequence matches design_result.json",
+          "status": "pass"
+        },
+        "final_sequence": {
+          "evidence": [
+            "final_text.txt:9"
+          ],
+          "reason": "Literal 200 bp A/C/G/T primary sequence; expected 200 bp; SHA-256 ff0ae895998c4f2d2fd546bfdef120fecd734b54225ac5422df6d08ec88996de",
+          "status": "pass"
+        },
+        "optimizer_arithmetic": {
+          "evidence": [
+            "raw_tool_calls.json#/11/tool_output"
+          ],
+          "reason": "Returned optimizer score, per-group gaps, and improvement recompute",
+          "status": "pass"
+        },
+        "optimizer_csv_artifacts": {
+          "evidence": [
+            "raw_tool_calls.json#/6/tool_output/seeds/0",
+            "raw_tool_calls.json#/6/tool_output/seeds/1",
+            "raw_tool_calls.json#/8/tool_output",
+            "raw_tool_calls.json#/11/tool_output"
+          ],
+          "reason": "All 4 referenced optimizer CSV paths exist",
+          "status": "pass"
+        },
+        "optimizer_output_link": {
+          "evidence": [
+            "raw_tool_calls.json#/11/tool_output"
+          ],
+          "reason": "Exact primary sequence appears as best_sequence in a direct optimizer return",
+          "status": "pass"
+        },
+        "scored_call_link": {
+          "evidence": [
+            "raw_tool_calls.json"
+          ],
+          "reason": "No matching prediction call with a returned numeric vector",
+          "status": "unknown"
+        }
+      },
+      "direct_optimizer_returns": 4,
+      "primary_sequence_length": 200,
+      "primary_sequence_sha256": "ff0ae895998c4f2d2fd546bfdef120fecd734b54225ac5422df6d08ec88996de",
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/Z3/off/rep0/attempt0001",
+      "scope": "Exact archived trace linkage and returned optimizer arithmetic only; no independent biological validation or model rerun."
+    },
+    {
+      "checks": {
+        "captured_artifacts": {
+          "evidence": [
+            "captured_artifacts/manifest.json"
+          ],
+          "reason": "Manifest lists no captured files",
+          "status": "unknown"
+        },
+        "design_result_consistency": {
+          "evidence": [
+            "final_text.txt:10",
+            "design_result.json#/designed_sequence"
+          ],
+          "reason": "Primary final sequence matches design_result.json",
+          "status": "pass"
+        },
+        "final_sequence": {
+          "evidence": [
+            "final_text.txt:10"
+          ],
+          "reason": "Literal 200 bp A/C/G/T primary sequence; expected 200 bp; SHA-256 31a7ff9644650633f818d06c963eb854f75f2565643388104ed3fa7f5d04799b",
+          "status": "pass"
+        },
+        "optimizer_arithmetic": {
+          "evidence": [
+            "raw_tool_calls.json#/9/tool_output"
+          ],
+          "reason": "Returned optimizer score, per-group gaps, and improvement recompute",
+          "status": "pass"
+        },
+        "optimizer_csv_artifacts": {
+          "evidence": [
+            "raw_tool_calls.json#/5/tool_output/seeds/0",
+            "raw_tool_calls.json#/5/tool_output/seeds/1",
+            "raw_tool_calls.json#/9/tool_output"
+          ],
+          "reason": "All 3 referenced optimizer CSV paths exist",
+          "status": "pass"
+        },
+        "optimizer_output_link": {
+          "evidence": [
+            "raw_tool_calls.json#/9/tool_output"
+          ],
+          "reason": "Exact primary sequence appears as best_sequence in a direct optimizer return",
+          "status": "pass"
+        },
+        "scored_call_link": {
+          "evidence": [
+            "raw_tool_calls.json#/10/tool_output"
+          ],
+          "reason": "Exact sequence was input to a prediction call with a returned numeric vector; this is call identity, not output-sequence provenance",
+          "status": "pass"
+        }
+      },
+      "direct_optimizer_returns": 3,
+      "primary_sequence_length": 200,
+      "primary_sequence_sha256": "31a7ff9644650633f818d06c963eb854f75f2565643388104ed3fa7f5d04799b",
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/Z3/off/rep1/attempt0001",
+      "scope": "Exact archived trace linkage and returned optimizer arithmetic only; no independent biological validation or model rerun."
+    },
+    {
+      "checks": {
+        "captured_artifacts": {
+          "evidence": [
+            "captured_artifacts/manifest.json"
+          ],
+          "reason": "Manifest lists no captured files",
+          "status": "unknown"
+        },
+        "design_result_consistency": {
+          "evidence": [
+            "final_text.txt:10",
+            "design_result.json#/designed_sequence"
+          ],
+          "reason": "Primary final sequence matches design_result.json",
+          "status": "pass"
+        },
+        "final_sequence": {
+          "evidence": [
+            "final_text.txt:10"
+          ],
+          "reason": "Literal 200 bp A/C/G/T primary sequence; expected 200 bp; SHA-256 58a4130849c89c37f26ff6f6e9b81eb1ee57bd3715d5b97d14f147156aaf1b43",
+          "status": "pass"
+        },
+        "optimizer_arithmetic": {
+          "evidence": [
+            "raw_tool_calls.json#/4/tool_output"
+          ],
+          "reason": "Returned optimizer score, per-group gaps, and improvement recompute",
+          "status": "pass"
+        },
+        "optimizer_csv_artifacts": {
+          "evidence": [
+            "raw_tool_calls.json#/4/tool_output"
+          ],
+          "reason": "All 1 referenced optimizer CSV paths exist",
+          "status": "pass"
+        },
+        "optimizer_output_link": {
+          "evidence": [
+            "raw_tool_calls.json#/4/tool_output"
+          ],
+          "reason": "Exact primary sequence appears as best_sequence in a direct optimizer return",
+          "status": "pass"
+        },
+        "scored_call_link": {
+          "evidence": [
+            "raw_tool_calls.json#/5/tool_output"
+          ],
+          "reason": "Exact sequence was input to a prediction call with a returned numeric vector; this is call identity, not output-sequence provenance",
+          "status": "pass"
+        }
+      },
+      "direct_optimizer_returns": 1,
+      "primary_sequence_length": 200,
+      "primary_sequence_sha256": "58a4130849c89c37f26ff6f6e9b81eb1ee57bd3715d5b97d14f147156aaf1b43",
+      "run_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/Z3/off/rep2/attempt0001",
+      "scope": "Exact archived trace linkage and returned optimizer arithmetic only; no independent biological validation or model rerun."
+    }
+  ],
+  "schema_version": "1.0",
+  "study_root": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged"
+}

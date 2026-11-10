@@ -1,0 +1,43 @@
+{
+  "ci_environment_fix": "CI-only pins claude-agent-sdk==0.1.45 and mcp==1.26.0, matching frozen study; ephemeral Ubuntu runner namespace sysctls and unshare preflight.",
+  "ci_run_id": 42710625762,
+  "ci_url": "https://github.com/royerlab/agenticCRE/actions/runs/42710625762",
+  "conclusion": "success",
+  "frozen_runtime_or_scorer_changed": false,
+  "head_commit": "be2b352c6cf49b053da15bb7d24c8065221a4814",
+  "isolation_assertions_weakened": false,
+  "jobs": {
+    "3.10": {
+      "conclusion": "success",
+      "deselected": 9,
+      "job_id": 129478872214,
+      "namespace_preflight": "success",
+      "passed": 3851,
+      "skipped": 129,
+      "test_seconds": 152.39,
+      "warnings": 13
+    },
+    "3.11": {
+      "conclusion": "success",
+      "deselected": 9,
+      "job_id": 129478872673,
+      "namespace_preflight": "success",
+      "passed": 3851,
+      "skipped": 129,
+      "test_seconds": 210.08,
+      "warnings": 13
+    },
+    "3.12": {
+      "conclusion": "success",
+      "deselected": 9,
+      "job_id": 129478872901,
+      "namespace_preflight": "success",
+      "passed": 3851,
+      "skipped": 129,
+      "test_seconds": 175.41,
+      "warnings": 13
+    }
+  },
+  "pull_request": 496,
+  "schema_version": "tool-access-ci-final-result-v1"
+}

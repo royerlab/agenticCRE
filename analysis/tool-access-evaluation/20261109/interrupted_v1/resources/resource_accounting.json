@@ -1,0 +1,195 @@
+{
+  "schema_version": "tool-access-resource-accounting-v1",
+  "api_cost": {
+    "basis": "SDK terminal cost records; not reconciled against provider invoices",
+    "study_known_usd": 2.253822,
+    "study_attempted_sessions": 5,
+    "study_planned_sessions": 24,
+    "study_unknown_cost_run_ids": [
+      "W1_C_rep0"
+    ],
+    "successful_api_smoke_usd": 0.03319935,
+    "known_total_study_plus_successful_smoke_usd": 2.28702135,
+    "cost_complete_for_recorded_attempts": false,
+    "cohort_complete": false,
+    "excluded": [
+      "Interactive development, orchestration, and review-agent API charges are unavailable.",
+      "Historical harness pilot and separate reproducibility cohorts are reported separately.",
+      "Rejected API smoke attempts have separate zero-cost terminal reconciliation receipts."
+    ],
+    "by_arm": {
+      "B": {
+        "known_usd": 0.47285174999999996,
+        "verified_deliverables": 2,
+        "usd_per_verified_deliverable_including_unsuccessful_spend": 0.23642587499999998
+      },
+      "C": {
+        "known_usd": 1.7809702499999998,
+        "verified_deliverables": 0,
+        "usd_per_verified_deliverable_including_unsuccessful_spend": null
+      }
+    }
+  },
+  "slurm": {
+    "jobs": [
+      {
+        "job_id": "37992814",
+        "role": "scientific_parity",
+        "state": "COMPLETED",
+        "terminal": true,
+        "elapsed_seconds": 463.0,
+        "allocated_gpus": 1,
+        "allocated_cpus": 8,
+        "allocated_memory": "96G",
+        "gpu_reservation_hours": 0.12861111111111112,
+        "cpu_reservation_hours": 1.028888888888889,
+        "allocation_record": {
+          "JobID": "37992814",
+          "State": "COMPLETED",
+          "Elapsed": "00:07:43",
+          "Start": "2026-11-09T12:00:23",
+          "End": "2026-11-09T12:08:06",
+          "AllocTRES": "billing=8,cpu=8,gres/gpu=1,mem=96G,node=1",
+          "TotalCPU": "10:15.128",
+          "MaxRSS": "",
+          "ExitCode": "0:0"
+        },
+        "step_records": [
+          {
+            "JobID": "37992814.batch",
+            "State": "COMPLETED",
+            "Elapsed": "00:07:43",
+            "Start": "2026-11-09T12:00:23",
+            "End": "2026-11-09T12:08:06",
+            "AllocTRES": "cpu=8,gres/gpu=1,mem=96G,node=1",
+            "TotalCPU": "10:15.127",
+            "MaxRSS": "1678372K",
+            "ExitCode": "0:0"
+          },
+          {
+            "JobID": "37992814.extern",
+            "State": "COMPLETED",
+            "Elapsed": "00:07:43",
+            "Start": "2026-11-09T12:00:23",
+            "End": "2026-11-09T12:08:06",
+            "AllocTRES": "billing=8,cpu=8,gres/gpu=1,mem=96G,node=1",
+            "TotalCPU": "00:00.001",
+            "MaxRSS": "0",
+            "ExitCode": "0:0"
+          }
+        ]
+      },
+      {
+        "job_id": "37993080",
+        "role": "interrupted_study_v1",
+        "state": "FAILED",
+        "terminal": true,
+        "elapsed_seconds": 271.0,
+        "allocated_gpus": 1,
+        "allocated_cpus": 8,
+        "allocated_memory": "96G",
+        "gpu_reservation_hours": 0.07527777777777778,
+        "cpu_reservation_hours": 0.6022222222222222,
+        "allocation_record": {
+          "JobID": "37993080",
+          "State": "FAILED",
+          "Elapsed": "00:04:31",
+          "Start": "2026-11-09T12:20:19",
+          "End": "2026-11-09T12:24:50",
+          "AllocTRES": "billing=8,cpu=8,gres/gpu=1,mem=96G,node=1",
+          "TotalCPU": "00:24.087",
+          "MaxRSS": "",
+          "ExitCode": "1:0"
+        },
+        "step_records": [
+          {
+            "JobID": "37993080.batch",
+            "State": "FAILED",
+            "Elapsed": "00:04:31",
+            "Start": "2026-11-09T12:20:19",
+            "End": "2026-11-09T12:24:50",
+            "AllocTRES": "cpu=8,gres/gpu=1,mem=96G,node=1",
+            "TotalCPU": "00:24.085",
+            "MaxRSS": "1346196K",
+            "ExitCode": "1:0"
+          },
+          {
+            "JobID": "37993080.extern",
+            "State": "COMPLETED",
+            "Elapsed": "00:04:31",
+            "Start": "2026-11-09T12:20:19",
+            "End": "2026-11-09T12:24:50",
+            "AllocTRES": "billing=8,cpu=8,gres/gpu=1,mem=96G,node=1",
+            "TotalCPU": "00:00.001",
+            "MaxRSS": "0",
+            "ExitCode": "0:0"
+          }
+        ]
+      },
+      {
+        "job_id": "37993163",
+        "role": "interrupted_study_v1",
+        "state": "CANCELLED by 5223",
+        "terminal": true,
+        "elapsed_seconds": 369.0,
+        "allocated_gpus": 1,
+        "allocated_cpus": 8,
+        "allocated_memory": "96G",
+        "gpu_reservation_hours": 0.1025,
+        "cpu_reservation_hours": 0.82,
+        "allocation_record": {
+          "JobID": "37993163",
+          "State": "CANCELLED by 5223",
+          "Elapsed": "00:06:09",
+          "Start": "2026-11-09T12:33:51",
+          "End": "2026-11-09T12:40:00",
+          "AllocTRES": "billing=8,cpu=8,gres/gpu=1,mem=96G,node=1",
+          "TotalCPU": "01:59.016",
+          "MaxRSS": "",
+          "ExitCode": "0:0"
+        },
+        "step_records": [
+          {
+            "JobID": "37993163.batch",
+            "State": "CANCELLED",
+            "Elapsed": "00:06:10",
+            "Start": "2026-11-09T12:33:51",
+            "End": "2026-11-09T12:40:01",
+            "AllocTRES": "cpu=8,gres/gpu=1,mem=96G,node=1",
+            "TotalCPU": "01:59.014",
+            "MaxRSS": "1512600K",
+            "ExitCode": "0:15"
+          },
+          {
+            "JobID": "37993163.extern",
+            "State": "COMPLETED",
+            "Elapsed": "00:06:11",
+            "Start": "2026-11-09T12:33:51",
+            "End": "2026-11-09T12:40:02",
+            "AllocTRES": "billing=8,cpu=8,gres/gpu=1,mem=96G,node=1",
+            "TotalCPU": "00:00.001",
+            "MaxRSS": "0",
+            "ExitCode": "0:0"
+          }
+        ]
+      }
+    ],
+    "total_gpu_reservation_hours": 0.3063888888888889,
+    "final": true,
+    "by_role_gpu_reservation_hours": {
+      "interrupted_study_v1": 0.17777777777777776,
+      "scientific_parity": 0.12861111111111112
+    },
+    "interpretation": "GPU allocation wall time includes initialization, API waits, and scientific computation. It is not active GPU utilization or a monetary compute charge.",
+    "gpu_utilization": "not recorded",
+    "scheduler_timestamp_timezone": "cluster local time; retained verbatim, not labeled UTC",
+    "api_smoke_gpu_use": "none; API smoke used no scientific inference or GPU allocation"
+  },
+  "source_sha256": {
+    "analysis/tool-access-evaluation/20261109/interrupted_v1/summary/summary.json": "abc531dbc0dd1ac7b2adc5db53cc3d20a411f20d8ac8bf0247a8239dd00660c8",
+    "analysis/tool-access-evaluation/20261109/api_smoke_report.json": "e3dc5acb1aabb78ca200ebc16035d28b05d346e1a46dd8484e48e895c1eba6ad",
+    "analysis/tool-access-evaluation/20261109/interrupted_v1/sacct.txt": "67d3e7f0bece3ba18c672d78dcf61f881c32617c2f2953528c93afd82f23b779",
+    "analysis/tool-access-evaluation/20261109/interrupted_v1/job_roles.json": "f4b183b2229b8107fa2e58ce99883e32181cdd2f84a428a5e9fb2f7251e00ae3",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/tool-access-evaluation-20261108/scripts/tool-access-evaluation/resource_accounting.py": "8c7fd1e9ea1e72dad59e71cffe0f5fbf7c78444f86ca45b6de3fcd62f280f315"
+  }
+}

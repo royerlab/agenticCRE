@@ -1,0 +1,30 @@
+{
+  "schema_version": "tool-access-final-narrative-review-v1",
+  "reviewed_at": "2026-11-09T22:27:28.314205+00:00",
+  "status": "pass_with_scope_disclosures",
+  "reviewer": "Independent reviewer /root/bridge_fix_review",
+  "checked": [
+    "strict B9/12 C8/12 and 16/16 prediction/ranking outcomes",
+    "7/8 actual optimized-DNA rescores versus 1/8 strict workflow outcomes",
+    "post-hoc shape B11/12 C9/12 retained separately",
+    "43/43 required numeric/vector rows and 41/43 checker-compatible declared prediction sources",
+    "known benchmark subtotal17.79089510 plus one excluded-v1 unknown charge",
+    "GPU allocation1.34 corrected and1.6464 all recorded jobs distinguished from utilization",
+    "restricted replay interface has no calculator/Python; 15/30 frozen extraction and0numeric; posthoc30/30decisions and0numeric",
+    "no whole-system/human-effort/population-reliability/biological-efficacy claim"
+  ],
+  "clarifications_applied": [
+    "Real optimizer citations with correctly named separate rescores are source-field mismatches under an incompletely explicit checker contract, not fabrication.",
+    "Per-call one-round and total-forward enforcement does not enforce aggregate one-start intent.",
+    "Fixed genomic cassette and unvalidated TSS placement explicitly disclosed."
+  ],
+  "blocking_claim_issues": [],
+  "reviewed_file_sha256": {
+    "EXECUTIVE_SUMMARY.md": "078e6ea9257a44d86d58d81569aca1b1f2ae2c6aba19af8feba8ea25abe10479",
+    "manuscript_results.tex": "4a3c9e41ab82f6afd94d933c1d9a78ced618db23592dadece9b47f7561747292",
+    "README.md": "cfe438984e0d7764a58058dd96794211c124a7861aa887c9ce4cd94a4ed3a220",
+    "execution_status.json": "de08982630fe9503eaf29d465cbe46a5ad7df2570298a0fcc3c2f641cf214d10",
+    "execution_cost_ledger.json": "0d95744e88a88d4bbd72a5296233de1041a03ece0e3ccb7ea3a3c771e9716b57",
+    "corrected_v2/infrastructure_designation.json": "e26b7da0df3c4cb3468fee4a18c22db488cee51d056d749ab50104b770fa19b9"
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "status": "Corrected 24-session cohort complete; final reports and independent offline reproduction complete",
+  "current_version": "corrected_v2",
+  "current_job": {
+    "job_id": "37993303",
+    "study_root": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2",
+    "manifest_sha256": "27101918166b2345977bd0116b28624044813f06ed3c8543aa0f93a0d2755c3e",
+    "submitted_at": "2026-11-09T20:59:58.055946+00:00",
+    "planned_sessions": 24,
+    "state": "COMPLETED",
+    "api_accounting_ceiling_usd": 200,
+    "external_reserved_usd": 12,
+    "configured_session_caps_usd": 168,
+    "elapsed_seconds": 4824,
+    "strict_validation_counts": {
+      "pass": 17,
+      "fail": 6,
+      "unknown": 1
+    },
+    "known_api_cost_usd": 9.5387332,
+    "cost_complete_for_corrected_cohort": true
+  },
+  "pull_request": "https://github.com/royerlab/agenticCRE/pull/496",
+  "previous_version": {
+    "designation": "infrastructure feasibility only; not pooled with corrected cohort",
+    "attempted": 5,
+    "terminal_known_cost": 4,
+    "known_api_cost_usd": 2.253822,
+    "unknown_cost_run_ids": [
+      "W1_C_rep0"
+    ],
+    "unknown_session_configured_cap_usd": 7,
+    "diagnosis": "interrupted_v1/interruption_diagnosis.json"
+  },
+  "setup_known_api_cost_including_smokes_usd": 2.3882269,
+  "cost_final": false,
+  "reproducibility": {
+    "designation": "separate reduced single-agent frozen-observation study",
+    "v1_known_sdk_cost_with_smoke_usd": 3.002781,
+    "v2_known_sdk_cost_with_smoke_usd": 2.861154,
+    "combined_known_sdk_cost_usd": 5.863935,
+    "v2_study_sessions": 30,
+    "v2_primary_extraction_valid": 15,
+    "v2_primary_extracted_decisions_correct": 15,
+    "v2_primary_numeric_contract_pass": 0,
+    "posthoc_parsing_sensitivity": "Complete and separately reported:30/30 recovered decisions correct and consistent;0/30 numeric-contract passes.",
+    "pull_request": "https://github.com/royerlab/agenticCRE/pull/497",
+    "production_full_harness_study": "not_run; bounded replay is a narrower diagnostic"
+  },
+  "cost_note": "Combined known benchmark subtotal $17.79089510; one cancelled v1 attempt has unknown cost; development/orchestrator costs unavailable."
+}

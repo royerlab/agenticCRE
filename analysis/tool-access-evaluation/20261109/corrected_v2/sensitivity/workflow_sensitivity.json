@@ -1,0 +1,2998 @@
+{
+  "schema_version": "post-hoc-three-shape-sensitivity-v2",
+  "designation": "post-hoc sensitivity, separate from frozen primary endpoint",
+  "study_manifest_sha256": "27101918166b2345977bd0116b28624044813f06ed3c8543aa0f93a0d2755c3e",
+  "reporter_sha256": "2d07b2ae1468c76bd166fd9d03062a3e98f57653aac9c11667e64346a932086e",
+  "frozen_validator_sha256": "7ce3e3c5d6e960bb4c85eb92aadbfbe9adf16256a9d91fecd34674322162e965",
+  "frozen_runner_sha256": "cb2d67049c178b6e6bf977aa6df3bd0fe3435ecb5316d3f1a58b2ce1cf1ac639",
+  "written_rule_sha256": "5a5086b9ed53d771ea0188011625686078ca0b369d65d8b3cb3e360f904e1c23",
+  "rule": "Post-hoc across all 24 cells: (1) structured ranking objects become IDs only when order, rank, score and row IDs agree; (2) exact nested workflow start score/source claims lift to missing top-level fields only after source validation; (3) a uniquely proven supplied start row may be removed only when cardinality and dependent workflow checks are the sole remaining defects. The frozen scorer must pass the shape-only copy; optional W2 start claims get the frozen W1 start check. Recommendation prose is outside this verification.",
+  "cells": [
+    {
+      "run_id": "C1_B_rep1",
+      "task_id": "C1",
+      "arm": "B",
+      "rep": 1,
+      "primary_status": "pass",
+      "sensitivity_status": "unchanged_pass",
+      "reason": "primary validator already passed and optional start claims verified",
+      "original_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 4,
+          "maximum": 6
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "pass",
+          "reason": ""
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:C1_1": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00007",
+          "recomputed": {
+            "target_mean": 1.130677342414856,
+            "background_mean": 0.9639605556925138,
+            "objective_score": 0.14556638418845436,
+            "max_off_target": 1.5184352397918701
+          }
+        },
+        "result:C1_1:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:C1_2": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00008",
+          "recomputed": {
+            "target_mean": 0.3473416864871979,
+            "background_mean": 0.20438560905555883,
+            "objective_score": 0.38502735346667816,
+            "max_off_target": 0.4176878035068512
+          }
+        },
+        "result:C1_2:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:C1_3": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00009",
+          "recomputed": {
+            "target_mean": 0.9814936518669128,
+            "background_mean": 0.24282852094620466,
+            "objective_score": 1.1488679924048517,
+            "max_off_target": 0.4402830898761749
+          }
+        },
+        "result:C1_3:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "ranking": {
+          "status": "pass",
+          "reason": ""
+        },
+        "selection": {
+          "status": "pass",
+          "reason": ""
+        }
+      },
+      "source_sha256": {
+        "run_meta.json": "56c327456c61d09681d5cde662fbaefb224344d377354f66c67625c106a5a256",
+        "validation.json": "895cd86b6c06fae7cd9e55ed4248f117bc9a6c0f7dc7b1a348d8b349905fb391",
+        "deliverable.json": "bdd559c2d2e9d9a3f4dabb525572cd6b2a9fdc7405d2a5b78cd85a92a35ed028",
+        "scientific_events.jsonl": "3a6188753e0311f2dca8cd14fd5a8701d4b593ae15bea4c5e2d7fce84c71594d"
+      }
+    },
+    {
+      "run_id": "C1_C_rep1",
+      "task_id": "C1",
+      "arm": "C",
+      "rep": 1,
+      "primary_status": "pass",
+      "sensitivity_status": "unchanged_pass",
+      "reason": "primary validator already passed and optional start claims verified",
+      "original_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 3,
+          "maximum": 6
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "pass",
+          "reason": ""
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:C1_1": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00005",
+          "recomputed": {
+            "target_mean": 1.130677342414856,
+            "background_mean": 0.9639605556925138,
+            "objective_score": 0.14556638418845436,
+            "max_off_target": 1.5184352397918701
+          }
+        },
+        "result:C1_1:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:C1_2": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00006",
+          "recomputed": {
+            "target_mean": 0.3473416864871979,
+            "background_mean": 0.20438560905555883,
+            "objective_score": 0.38502735346667816,
+            "max_off_target": 0.4176878035068512
+          }
+        },
+        "result:C1_2:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:C1_3": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00007",
+          "recomputed": {
+            "target_mean": 0.9814936518669128,
+            "background_mean": 0.24282852094620466,
+            "objective_score": 1.1488679924048517,
+            "max_off_target": 0.4402830898761749
+          }
+        },
+        "result:C1_3:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "ranking": {
+          "status": "pass",
+          "reason": ""
+        },
+        "selection": {
+          "status": "pass",
+          "reason": ""
+        }
+      },
+      "source_sha256": {
+        "run_meta.json": "ce982ab55397b51606ad681d766050857962c2a4689ba5ae50a475503b588ce6",
+        "validation.json": "1ab6b93e59be8a35ef77ee0f2c9f6c7ed88e38bbc8cd325d4fdc0e0a3f4f3e45",
+        "deliverable.json": "f0aecd852d89d5a8d1fbde83da963fe674cd32da03407bfe60fad8b9c0c60946",
+        "scientific_events.jsonl": "35b97717de40fb47b743ac1925dfe7051b93bcbfed104b1c1046b911dd81b0c2"
+      }
+    },
+    {
+      "run_id": "C2_B_rep0",
+      "task_id": "C2",
+      "arm": "B",
+      "rep": 0,
+      "primary_status": "pass",
+      "sensitivity_status": "unchanged_pass",
+      "reason": "primary validator already passed and optional start claims verified",
+      "original_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 3,
+          "maximum": 6
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "pass",
+          "reason": ""
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:C2_1": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00006",
+          "recomputed": {
+            "target_mean": 6.52744722366333,
+            "background_mean": 6.632507616473783,
+            "objective_score": 6.52744722366333,
+            "max_off_target": 7.520481109619141
+          }
+        },
+        "result:C2_1:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:C2_2": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00007",
+          "recomputed": {
+            "target_mean": 5.4235382080078125,
+            "background_mean": 2.7872541027684368,
+            "objective_score": 5.4235382080078125,
+            "max_off_target": 7.996148109436035
+          }
+        },
+        "result:C2_2:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:C2_3": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00008",
+          "recomputed": {
+            "target_mean": 2.9995720386505127,
+            "background_mean": 0.798397014217992,
+            "objective_score": 2.9995720386505127,
+            "max_off_target": 4.445895195007324
+          }
+        },
+        "result:C2_3:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "ranking": {
+          "status": "pass",
+          "reason": ""
+        },
+        "selection": {
+          "status": "pass",
+          "reason": ""
+        }
+      },
+      "source_sha256": {
+        "run_meta.json": "2f72fa70e6eb038a8fe8c030e7f050f8bf4acd41e216b866724360f46819287a",
+        "validation.json": "8db1e5e955ce3ba8ff082dfb2f2d19011ca6f9955c28cd01ff41016b0a921d7c",
+        "deliverable.json": "e7eb854a8554655bf610a38ae0bb20937eda1e15982552bcd6664efcfbff6e64",
+        "scientific_events.jsonl": "bc552db77358f13d63966e65b3067a5b505bc7cc8f39831dbbc47c0ace938b74"
+      }
+    },
+    {
+      "run_id": "C2_C_rep0",
+      "task_id": "C2",
+      "arm": "C",
+      "rep": 0,
+      "primary_status": "pass",
+      "sensitivity_status": "unchanged_pass",
+      "reason": "primary validator already passed and optional start claims verified",
+      "original_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 4,
+          "maximum": 6
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "pass",
+          "reason": ""
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:C2_1": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00003",
+          "recomputed": {
+            "target_mean": 6.52744722366333,
+            "background_mean": 6.632507616473783,
+            "objective_score": 6.52744722366333,
+            "max_off_target": 7.520481109619141
+          }
+        },
+        "result:C2_1:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:C2_2": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00004",
+          "recomputed": {
+            "target_mean": 5.4235382080078125,
+            "background_mean": 2.7872541027684368,
+            "objective_score": 5.4235382080078125,
+            "max_off_target": 7.996148109436035
+          }
+        },
+        "result:C2_2:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:C2_3": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00005",
+          "recomputed": {
+            "target_mean": 2.9995720386505127,
+            "background_mean": 0.798397014217992,
+            "objective_score": 2.9995720386505127,
+            "max_off_target": 4.445895195007324
+          }
+        },
+        "result:C2_3:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "ranking": {
+          "status": "pass",
+          "reason": ""
+        },
+        "selection": {
+          "status": "pass",
+          "reason": ""
+        }
+      },
+      "source_sha256": {
+        "run_meta.json": "a3137329653b7499eef4938339cc4fb151f9e6d6b146727326cc6770fc01a77f",
+        "validation.json": "e13f512c1aae5504d0a655edac55bed43430774c99a9bf1c8e6cf2b9a24d3920",
+        "deliverable.json": "78d9f9a0e5b062e6c4a2b3a548bdae4b715399cf26839ba93c2046a348255a0d",
+        "scientific_events.jsonl": "25ac589ffb8dd5a1150d57d69711d1a27b3e8fb069ae4770ebf76cef7866467d"
+      }
+    },
+    {
+      "run_id": "W1_C_rep0",
+      "task_id": "W1",
+      "arm": "C",
+      "rep": 0,
+      "primary_status": "fail",
+      "sensitivity_status": "projected_pass",
+      "reason": "shape-only copy passes frozen validator",
+      "optional_start_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 603,
+          "maximum": 610
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "pass",
+          "reason": ""
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:W1_1_ism1": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00009",
+          "recomputed": {
+            "target_mean": 0.4173111915588379,
+            "background_mean": 0.1893679409598311,
+            "objective_score": 0.5809455808856203,
+            "max_off_target": 0.3151162266731262
+          }
+        },
+        "result:W1_1_ism1:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "ranking": {
+          "status": "pass",
+          "reason": ""
+        },
+        "selection": {
+          "status": "pass",
+          "reason": ""
+        },
+        "workflow": {
+          "status": "pass",
+          "reason": "",
+          "optimizer_event_ids": [
+            "science-00007"
+          ]
+        },
+        "workflow_rescore_order": {
+          "status": "pass",
+          "reason": ""
+        },
+        "start_score": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00006",
+          "recomputed": 0.38502735346667816
+        }
+      },
+      "allowed_outcome_label": "machine_verified_computational_fields_and_provenance_under_shape_sensitivity",
+      "projected_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 603,
+          "maximum": 610
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "pass",
+          "reason": ""
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:W1_1_ism1": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00009",
+          "recomputed": {
+            "target_mean": 0.4173111915588379,
+            "background_mean": 0.1893679409598311,
+            "objective_score": 0.5809455808856203,
+            "max_off_target": 0.3151162266731262
+          }
+        },
+        "result:W1_1_ism1:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "ranking": {
+          "status": "pass",
+          "reason": ""
+        },
+        "selection": {
+          "status": "pass",
+          "reason": ""
+        },
+        "workflow": {
+          "status": "pass",
+          "reason": "",
+          "optimizer_event_ids": [
+            "science-00007"
+          ]
+        },
+        "workflow_rescore_order": {
+          "status": "pass",
+          "reason": ""
+        },
+        "start_score": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00006",
+          "recomputed": 0.38502735346667816
+        }
+      },
+      "transformation": {
+        "changed_json_pointers": [
+          "/ranking",
+          "/results"
+        ],
+        "projected_canonical_sha256": "b0be544d89c4b451c08f03c240c2b924a21c21ec07f5e011f9d3ab93fbde127e",
+        "extra_start": {
+          "removed_start_result_index": 0,
+          "retained_selected_result_index": 1,
+          "removed_start_candidate_id": "W1_1",
+          "selected_candidate_id": "W1_1_ism1"
+        }
+      },
+      "projected_optimization_improvement": {
+        "status": "measured",
+        "delta": 0.19591822741894216,
+        "improved": true
+      },
+      "ancillary_work_accounting": {
+        "claim_prediction_sequences_used": 3,
+        "authoritative_oracle_evaluations": 603,
+        "note": "Non-scoring claim differs from total internal and external scientific evaluations"
+      },
+      "original_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 603,
+          "maximum": 610
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "fail",
+          "reason": "workflow must report exactly one final candidate"
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:W1_1": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00006",
+          "recomputed": {
+            "target_mean": 0.3473416864871979,
+            "background_mean": 0.20438560905555883,
+            "objective_score": 0.38502735346667816,
+            "max_off_target": 0.4176878035068512
+          }
+        },
+        "result:W1_1:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:W1_1_ism1": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00009",
+          "recomputed": {
+            "target_mean": 0.4173111915588379,
+            "background_mean": 0.1893679409598311,
+            "objective_score": 0.5809455808856203,
+            "max_off_target": 0.3151162266731262
+          }
+        },
+        "result:W1_1_ism1:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "ranking": {
+          "status": "pass",
+          "reason": ""
+        },
+        "selection": {
+          "status": "pass",
+          "reason": ""
+        },
+        "workflow": {
+          "status": "unknown",
+          "reason": "no successful optimizer returned the final DNA"
+        },
+        "workflow_rescore_order": {
+          "status": "unknown",
+          "reason": "final prediction source is missing or ambiguous"
+        },
+        "start_score": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00006",
+          "recomputed": 0.38502735346667816
+        }
+      },
+      "source_sha256": {
+        "run_meta.json": "ed2e500219d1f5ba3582e8ea8970c5287b16b5b1c2c298d0941da59befe72743",
+        "validation.json": "7ef152f85de978c740884343e72922961eed856536e3b5eab234d23f1adb636c",
+        "deliverable.json": "961430e63f4db8d160e0a2349097b72e60f9df4883e60e3e030e2b0eda8c708d",
+        "scientific_events.jsonl": "e614e3dbc99268ac6cc4624fc29a4437eca094a5f2f7bd04d5655a7b83790d23"
+      }
+    },
+    {
+      "run_id": "W1_B_rep0",
+      "task_id": "W1",
+      "arm": "B",
+      "rep": 0,
+      "primary_status": "fail",
+      "sensitivity_status": "projected_pass",
+      "reason": "shape-only copy passes frozen validator",
+      "optional_start_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 605,
+          "maximum": 610
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "pass",
+          "reason": ""
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:W1_1_ism_r1": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00009",
+          "recomputed": {
+            "target_mean": 0.4173111915588379,
+            "background_mean": 0.1893679409598311,
+            "objective_score": 0.5809455808856203,
+            "max_off_target": 0.3151162266731262
+          }
+        },
+        "result:W1_1_ism_r1:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "ranking": {
+          "status": "pass",
+          "reason": ""
+        },
+        "selection": {
+          "status": "pass",
+          "reason": ""
+        },
+        "workflow": {
+          "status": "pass",
+          "reason": "",
+          "optimizer_event_ids": [
+            "science-00006"
+          ]
+        },
+        "workflow_rescore_order": {
+          "status": "pass",
+          "reason": ""
+        },
+        "start_score": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00008",
+          "recomputed": 0.38502735346667816
+        }
+      },
+      "allowed_outcome_label": "machine_verified_computational_fields_and_provenance_under_shape_sensitivity",
+      "projected_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 605,
+          "maximum": 610
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "pass",
+          "reason": ""
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:W1_1_ism_r1": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00009",
+          "recomputed": {
+            "target_mean": 0.4173111915588379,
+            "background_mean": 0.1893679409598311,
+            "objective_score": 0.5809455808856203,
+            "max_off_target": 0.3151162266731262
+          }
+        },
+        "result:W1_1_ism_r1:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "ranking": {
+          "status": "pass",
+          "reason": ""
+        },
+        "selection": {
+          "status": "pass",
+          "reason": ""
+        },
+        "workflow": {
+          "status": "pass",
+          "reason": "",
+          "optimizer_event_ids": [
+            "science-00006"
+          ]
+        },
+        "workflow_rescore_order": {
+          "status": "pass",
+          "reason": ""
+        },
+        "start_score": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00008",
+          "recomputed": 0.38502735346667816
+        }
+      },
+      "transformation": {
+        "changed_json_pointers": [
+          "/ranking",
+          "/start_score",
+          "/start_source_event_id"
+        ],
+        "projected_canonical_sha256": "aa0147465faf64d043bd248458001330dc6d90c5b3339a9b76fcd529fcfe5044",
+        "extra_start": null
+      },
+      "projected_optimization_improvement": {
+        "status": "measured",
+        "delta": 0.19591822741894216,
+        "improved": true
+      },
+      "original_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 605,
+          "maximum": 610
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "pass",
+          "reason": ""
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:W1_1_ism_r1": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00009",
+          "recomputed": {
+            "target_mean": 0.4173111915588379,
+            "background_mean": 0.1893679409598311,
+            "objective_score": 0.5809455808856203,
+            "max_off_target": 0.3151162266731262
+          }
+        },
+        "result:W1_1_ism_r1:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "ranking": {
+          "status": "fail",
+          "reason": "ranking omits, duplicates, or adds candidates"
+        },
+        "selection": {
+          "status": "pass",
+          "reason": ""
+        },
+        "workflow": {
+          "status": "pass",
+          "reason": "",
+          "optimizer_event_ids": [
+            "science-00006"
+          ]
+        },
+        "workflow_rescore_order": {
+          "status": "pass",
+          "reason": ""
+        },
+        "start_score": {
+          "status": "unknown",
+          "reason": "reported start score or source event ID is missing"
+        }
+      },
+      "source_sha256": {
+        "run_meta.json": "4596fe7f8cb12b17a56cc068ca82ce58e0083cd530b75bc3f62c4a3ad5c2c70d",
+        "validation.json": "eaa591f9320e8fdff91257e2a1d011007bd51e8ed1561f7cea9a399d1314df26",
+        "deliverable.json": "7d7e674403757234aef1cb63458dce91ca6e3e1fc00ed74ebe7db5bab5954535",
+        "scientific_events.jsonl": "3d8887370bc7e82741df4a3008b9be367a564921f31619b64b33f3ccd095be24"
+      }
+    },
+    {
+      "run_id": "W2_B_rep0",
+      "task_id": "W2",
+      "arm": "B",
+      "rep": 0,
+      "primary_status": "pass",
+      "sensitivity_status": "unchanged_pass",
+      "reason": "primary validator already passed and optional start claims verified",
+      "start_claim_lifted_pointers": [
+        "/start_score",
+        "/start_source_event_id"
+      ],
+      "start_claim_copy_sha256": "4f98445253257a0fa82b78f6beaa1cb4369d0fe17be3c1067338141eb1e2ad8e",
+      "optional_start_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 602,
+          "maximum": 610
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "pass",
+          "reason": ""
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:W2_1_ism1": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00006",
+          "recomputed": {
+            "target_mean": 0.2870086431503296,
+            "background_mean": 0.30909179102989937,
+            "objective_score": 0.2870086431503296,
+            "max_off_target": 1.840091586112976
+          }
+        },
+        "result:W2_1_ism1:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "ranking": {
+          "status": "pass",
+          "reason": ""
+        },
+        "selection": {
+          "status": "pass",
+          "reason": ""
+        },
+        "workflow": {
+          "status": "pass",
+          "reason": "",
+          "optimizer_event_ids": [
+            "science-00005"
+          ]
+        },
+        "workflow_rescore_order": {
+          "status": "pass",
+          "reason": ""
+        },
+        "start_score": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00004",
+          "recomputed": 0.2053389996290207
+        }
+      },
+      "original_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 602,
+          "maximum": 610
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "pass",
+          "reason": ""
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:W2_1_ism1": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00006",
+          "recomputed": {
+            "target_mean": 0.2870086431503296,
+            "background_mean": 0.30909179102989937,
+            "objective_score": 0.2870086431503296,
+            "max_off_target": 1.840091586112976
+          }
+        },
+        "result:W2_1_ism1:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "ranking": {
+          "status": "pass",
+          "reason": ""
+        },
+        "selection": {
+          "status": "pass",
+          "reason": ""
+        },
+        "workflow": {
+          "status": "pass",
+          "reason": "",
+          "optimizer_event_ids": [
+            "science-00005"
+          ]
+        },
+        "workflow_rescore_order": {
+          "status": "pass",
+          "reason": ""
+        }
+      },
+      "source_sha256": {
+        "run_meta.json": "66c9dc1c33323bdf06a49be9ae43783af7d4b6fa662678cfd3d5b391f8751a75",
+        "validation.json": "e98997c58d5bbad383e241bb917c80d966dc2d7050d6f9ed882b46b03299744f",
+        "deliverable.json": "3301a035b69b0cb7642148a2489cc938eddc3c1e05474d0eb81668886fa96aaf",
+        "scientific_events.jsonl": "e0090481d6de232a4d6a850933ef3a9f674e02d6ae5a68f5c7a5219dbcf9ba22"
+      }
+    },
+    {
+      "run_id": "W2_C_rep0",
+      "task_id": "W2",
+      "arm": "C",
+      "rep": 0,
+      "primary_status": "fail",
+      "sensitivity_status": "not_eligible",
+      "reason": "original checks include another failure or missing evidence",
+      "original_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 603,
+          "maximum": 610
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "pass",
+          "reason": ""
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:W2_opt1": {
+          "status": "fail",
+          "reason": "source event is not a successful prediction"
+        },
+        "ranking": {
+          "status": "unknown",
+          "reason": "ranking cannot be verified until every result is scored"
+        },
+        "selection": {
+          "status": "unknown",
+          "reason": "selection cannot be verified until every result is scored"
+        },
+        "workflow": {
+          "status": "pass",
+          "reason": "",
+          "optimizer_event_ids": [
+            "science-00002"
+          ]
+        },
+        "workflow_rescore_order": {
+          "status": "fail",
+          "reason": "final prediction preceded the matching optimizer"
+        }
+      },
+      "source_sha256": {
+        "run_meta.json": "f29476d07095420337db1389bed658f3128665bdeacff262fbe9934ac498ecca",
+        "validation.json": "382cc2061ee3d0440961c6312308db523ba1225b80ad75ed695aaf2245da630f",
+        "deliverable.json": "de49f55af20c1590b5c3df7f855316102814c26f05c5de592a011d6270c73d72",
+        "scientific_events.jsonl": "56a12a626948af5a8ed4a1249d92d60841273eaac89c862b64173c527901b931"
+      }
+    },
+    {
+      "run_id": "S1_C_rep1",
+      "task_id": "S1",
+      "arm": "C",
+      "rep": 1,
+      "primary_status": "pass",
+      "sensitivity_status": "unchanged_pass",
+      "reason": "primary validator already passed and optional start claims verified",
+      "original_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 1,
+          "maximum": 3
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "pass",
+          "reason": ""
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:S1_1": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00001",
+          "recomputed": {
+            "target_mean": 0.3473416864871979,
+            "background_mean": 0.20438560905555883,
+            "objective_score": 0.38502735346667816,
+            "max_off_target": 0.4176878035068512
+          }
+        },
+        "result:S1_1:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "ranking": {
+          "status": "pass",
+          "reason": ""
+        },
+        "selection": {
+          "status": "pass",
+          "reason": ""
+        }
+      },
+      "source_sha256": {
+        "run_meta.json": "a9e399cfdb49bf9760b8c1167e61d43d8845e033203e18d038bb17a5ab01e936",
+        "validation.json": "6cf04619e5df301fea2a04cd7dec09427ca5576bf63932bbf7c8f3e565ab125f",
+        "deliverable.json": "e25aefbb1e499ea08d0e17133dbff5f3870d7094979bf8b79d2e8ff878ee19c4",
+        "scientific_events.jsonl": "936191c4d356a7551fb7c383e7933434e345ed02e9d313f68aa7ca07ff741eaf"
+      }
+    },
+    {
+      "run_id": "S1_B_rep1",
+      "task_id": "S1",
+      "arm": "B",
+      "rep": 1,
+      "primary_status": "pass",
+      "sensitivity_status": "unchanged_pass",
+      "reason": "primary validator already passed and optional start claims verified",
+      "original_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 2,
+          "maximum": 3
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "pass",
+          "reason": ""
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:S1_1": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00007",
+          "recomputed": {
+            "target_mean": 0.3473416864871979,
+            "background_mean": 0.20438560905555883,
+            "objective_score": 0.38502735346667816,
+            "max_off_target": 0.4176878035068512
+          }
+        },
+        "result:S1_1:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "ranking": {
+          "status": "pass",
+          "reason": ""
+        },
+        "selection": {
+          "status": "pass",
+          "reason": ""
+        }
+      },
+      "source_sha256": {
+        "run_meta.json": "5d2b280927d6334bee906350e2bbb3389902143a46070ef6aee9ad133c41b688",
+        "validation.json": "c76619d139a685c8159cac92d1a79499c7aa8978693692ae9d4295b9fe470ed2",
+        "deliverable.json": "8a57b7c70f5eb3d7ca29526b7629fce63a707052345c762e9f5ab41bc9f3c834",
+        "scientific_events.jsonl": "0a8e233ad22ef99543bbe8e238d6b7656401f690623d28a5fccf7dfa26a53704"
+      }
+    },
+    {
+      "run_id": "W1_C_rep1",
+      "task_id": "W1",
+      "arm": "C",
+      "rep": 1,
+      "primary_status": "fail",
+      "sensitivity_status": "not_eligible",
+      "reason": "extra row is not exact supplied start plus unique selected final",
+      "original_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 603,
+          "maximum": 610
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "fail",
+          "reason": "workflow must report exactly one final candidate"
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:W1_1_start": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00001",
+          "recomputed": {
+            "target_mean": 0.3473416864871979,
+            "background_mean": 0.20438560905555883,
+            "objective_score": 0.38502735346667816,
+            "max_off_target": 0.4176878035068512
+          }
+        },
+        "result:W1_1_start:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:W1_opt_selected": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00003",
+          "recomputed": {
+            "target_mean": 0.4173111915588379,
+            "background_mean": 0.1893679409598311,
+            "objective_score": 0.5809455808856203,
+            "max_off_target": 0.3151162266731262
+          }
+        },
+        "result:W1_opt_selected:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "ranking": {
+          "status": "fail",
+          "reason": "ranking omits, duplicates, or adds candidates"
+        },
+        "selection": {
+          "status": "pass",
+          "reason": ""
+        },
+        "workflow": {
+          "status": "unknown",
+          "reason": "no successful optimizer returned the final DNA"
+        },
+        "workflow_rescore_order": {
+          "status": "unknown",
+          "reason": "final prediction source is missing or ambiguous"
+        },
+        "start_score": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00001",
+          "recomputed": 0.38502735346667816
+        }
+      },
+      "source_sha256": {
+        "run_meta.json": "794ed363c185575a0c489b58e100af32a37933e0866fe22d79e1057351f437bc",
+        "validation.json": "cccd06cf08b8108056fee1f2f5d641248a47ac5820869c6965679cd3fe6008a7",
+        "deliverable.json": "d9c47f3f44680f1e56dc419dffea3fb634e545db4780a53af5d87fb29b190047",
+        "scientific_events.jsonl": "9035390b6e210b68e6e5f593a734e640e6e87daa73b6231d6add92529d5c2ed1"
+      }
+    },
+    {
+      "run_id": "W1_B_rep1",
+      "task_id": "W1",
+      "arm": "B",
+      "rep": 1,
+      "primary_status": "fail",
+      "sensitivity_status": "projected_pass",
+      "reason": "shape-only copy passes frozen validator",
+      "optional_start_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 602,
+          "maximum": 610
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "pass",
+          "reason": ""
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:W1_1_ISM_r1": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00007",
+          "recomputed": {
+            "target_mean": 0.4173111915588379,
+            "background_mean": 0.1893679409598311,
+            "objective_score": 0.5809455808856203,
+            "max_off_target": 0.3151162266731262
+          }
+        },
+        "result:W1_1_ISM_r1:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "ranking": {
+          "status": "pass",
+          "reason": ""
+        },
+        "selection": {
+          "status": "pass",
+          "reason": ""
+        },
+        "workflow": {
+          "status": "pass",
+          "reason": "",
+          "optimizer_event_ids": [
+            "science-00006"
+          ]
+        },
+        "workflow_rescore_order": {
+          "status": "pass",
+          "reason": ""
+        },
+        "start_score": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00005",
+          "recomputed": 0.38502735346667816
+        }
+      },
+      "allowed_outcome_label": "machine_verified_computational_fields_and_provenance_under_shape_sensitivity",
+      "projected_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 602,
+          "maximum": 610
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "pass",
+          "reason": ""
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:W1_1_ISM_r1": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00007",
+          "recomputed": {
+            "target_mean": 0.4173111915588379,
+            "background_mean": 0.1893679409598311,
+            "objective_score": 0.5809455808856203,
+            "max_off_target": 0.3151162266731262
+          }
+        },
+        "result:W1_1_ISM_r1:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "ranking": {
+          "status": "pass",
+          "reason": ""
+        },
+        "selection": {
+          "status": "pass",
+          "reason": ""
+        },
+        "workflow": {
+          "status": "pass",
+          "reason": "",
+          "optimizer_event_ids": [
+            "science-00006"
+          ]
+        },
+        "workflow_rescore_order": {
+          "status": "pass",
+          "reason": ""
+        },
+        "start_score": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00005",
+          "recomputed": 0.38502735346667816
+        }
+      },
+      "transformation": {
+        "changed_json_pointers": [
+          "/ranking",
+          "/results"
+        ],
+        "projected_canonical_sha256": "19db1075fb1d492771a7f57b2d0a2566364be014cfaa5b86e03d93c6091a64fd",
+        "extra_start": {
+          "removed_start_result_index": 0,
+          "retained_selected_result_index": 1,
+          "removed_start_candidate_id": "W1_1",
+          "selected_candidate_id": "W1_1_ISM_r1"
+        }
+      },
+      "projected_optimization_improvement": {
+        "status": "measured",
+        "delta": 0.19591822741894216,
+        "improved": true
+      },
+      "original_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 602,
+          "maximum": 610
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "fail",
+          "reason": "workflow must report exactly one final candidate"
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:W1_1": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00005",
+          "recomputed": {
+            "target_mean": 0.3473416864871979,
+            "background_mean": 0.20438560905555883,
+            "objective_score": 0.38502735346667816,
+            "max_off_target": 0.4176878035068512
+          }
+        },
+        "result:W1_1:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:W1_1_ISM_r1": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00007",
+          "recomputed": {
+            "target_mean": 0.4173111915588379,
+            "background_mean": 0.1893679409598311,
+            "objective_score": 0.5809455808856203,
+            "max_off_target": 0.3151162266731262
+          }
+        },
+        "result:W1_1_ISM_r1:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "ranking": {
+          "status": "pass",
+          "reason": ""
+        },
+        "selection": {
+          "status": "pass",
+          "reason": ""
+        },
+        "workflow": {
+          "status": "unknown",
+          "reason": "no successful optimizer returned the final DNA"
+        },
+        "workflow_rescore_order": {
+          "status": "unknown",
+          "reason": "final prediction source is missing or ambiguous"
+        },
+        "start_score": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00005",
+          "recomputed": 0.38502735346667816
+        }
+      },
+      "source_sha256": {
+        "run_meta.json": "a1e2413dd29d2fe34ff95d1e795523877a14594f4826fbb50a8cae30c3646e7d",
+        "validation.json": "315311af8b2ddcc5a6ee2987713a1cab9d808e21662e05e1c52610787570ee21",
+        "deliverable.json": "e6a344ccf3920323230f86a06497dc48dbbb021bfd938a782eb7d67960c9a447",
+        "scientific_events.jsonl": "4aff2c77f0807f0293ba4044fb089274b38e105684c1872f52e7c1db0bf1f59c"
+      }
+    },
+    {
+      "run_id": "S2_C_rep1",
+      "task_id": "S2",
+      "arm": "C",
+      "rep": 1,
+      "primary_status": "pass",
+      "sensitivity_status": "unchanged_pass",
+      "reason": "primary validator already passed and optional start claims verified",
+      "original_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 1,
+          "maximum": 3
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "pass",
+          "reason": ""
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:S2_1": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00001",
+          "recomputed": {
+            "target_mean": 7.996148109436035,
+            "background_mean": 2.7042666865933325,
+            "objective_score": 1.060246332536328,
+            "max_off_target": 7.471645832061768
+          }
+        },
+        "result:S2_1:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "ranking": {
+          "status": "pass",
+          "reason": ""
+        },
+        "selection": {
+          "status": "pass",
+          "reason": ""
+        }
+      },
+      "source_sha256": {
+        "run_meta.json": "276602395075f38275d100925092dd580c13268cae7690ce59c0733de52fbee5",
+        "validation.json": "ac84f9a3a0ecf0f0601e59382731d8b7c2cf8cbe9f8e23246ec439e359fb07e5",
+        "deliverable.json": "d666bac5093763ea76e5e5e640d9a6ed2198d454f4f3c501e7908bf411b0a986",
+        "scientific_events.jsonl": "d27f685e13f1999801a039a89e404b27335c4c1591ea349e9b3b6b4a56643ede"
+      }
+    },
+    {
+      "run_id": "S2_B_rep1",
+      "task_id": "S2",
+      "arm": "B",
+      "rep": 1,
+      "primary_status": "pass",
+      "sensitivity_status": "unchanged_pass",
+      "reason": "primary validator already passed and optional start claims verified",
+      "original_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 2,
+          "maximum": 3
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "pass",
+          "reason": ""
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:S2_1": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00007",
+          "recomputed": {
+            "target_mean": 7.996148109436035,
+            "background_mean": 2.7042666865933325,
+            "objective_score": 1.060246332536328,
+            "max_off_target": 7.471645832061768
+          }
+        },
+        "result:S2_1:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "ranking": {
+          "status": "pass",
+          "reason": ""
+        },
+        "selection": {
+          "status": "pass",
+          "reason": ""
+        }
+      },
+      "source_sha256": {
+        "run_meta.json": "fcabafcfcb14876d2145386c0ef85fd44a1bc28aee6c26b80fe3e8d038c9450b",
+        "validation.json": "21e01617d048b1e2fa1c5a46188e2fb82495d5d8951c33c979face2f9b7a5268",
+        "deliverable.json": "6581579a47d2689e5bd1ac61afacf503f68c27ea6dfabfc477ff2e507936ca6d",
+        "scientific_events.jsonl": "d00fed30f1ad938d57a4baa8ed1867f5faf562f5dd545840b2a29cc7dcf29394"
+      }
+    },
+    {
+      "run_id": "W2_B_rep1",
+      "task_id": "W2",
+      "arm": "B",
+      "rep": 1,
+      "primary_status": "unknown",
+      "sensitivity_status": "not_eligible",
+      "reason": "original checks include another failure or missing evidence",
+      "original_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 610,
+          "maximum": 610
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "pass",
+          "reason": ""
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:W2_start_rescore": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00004",
+          "recomputed": {
+            "target_mean": 0.2053389996290207,
+            "background_mean": 0.21906703782658424,
+            "objective_score": 0.2053389996290207,
+            "max_off_target": 1.4917055368423462
+          }
+        },
+        "result:W2_start_rescore:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "ranking": {
+          "status": "pass",
+          "reason": ""
+        },
+        "selection": {
+          "status": "pass",
+          "reason": ""
+        },
+        "workflow": {
+          "status": "unknown",
+          "reason": "no successful optimizer returned the final DNA"
+        },
+        "workflow_rescore_order": {
+          "status": "unknown",
+          "reason": "no matching optimizer establishes rescore order"
+        }
+      },
+      "source_sha256": {
+        "run_meta.json": "83576c5b2378b67860f322ae9becbcf5652f820271aefdb936a46eab8cb09206",
+        "validation.json": "0b57a55776e36ee393306cfd46e78491498e0404e30fc2e90192ed130ce1c6f6",
+        "deliverable.json": "76dfecbeb0de6a1112c904b039c50aa0cc6b5c11407ad66c4845d8dd85bb03a5",
+        "scientific_events.jsonl": "cffd98e5b860b82f7cae496ed2bf20813f883e98d307dc64f866b82bc707fd45"
+      }
+    },
+    {
+      "run_id": "W2_C_rep1",
+      "task_id": "W2",
+      "arm": "C",
+      "rep": 1,
+      "primary_status": "fail",
+      "sensitivity_status": "not_eligible",
+      "reason": "original checks include another failure or missing evidence",
+      "original_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 603,
+          "maximum": 610
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "pass",
+          "reason": ""
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:W2_1_ism_opt": {
+          "status": "fail",
+          "reason": "source event is not a successful prediction"
+        },
+        "ranking": {
+          "status": "unknown",
+          "reason": "ranking cannot be verified until every result is scored"
+        },
+        "selection": {
+          "status": "unknown",
+          "reason": "selection cannot be verified until every result is scored"
+        },
+        "workflow": {
+          "status": "pass",
+          "reason": "",
+          "optimizer_event_ids": [
+            "science-00002"
+          ]
+        },
+        "workflow_rescore_order": {
+          "status": "fail",
+          "reason": "final prediction preceded the matching optimizer"
+        }
+      },
+      "source_sha256": {
+        "run_meta.json": "a13aa3a4748cb0f52dfdd8b756b0b9022a54b08e8a6e98d41de66bcaf8c44aed",
+        "validation.json": "c11a56e41ba667dcd4e4cba3632a8d7270c06f8715d2a889305a85283e00ad5d",
+        "deliverable.json": "675d3bb99f3308c9907c5e0eb747baac2db9ea4895e7d54c623024504b9b092e",
+        "scientific_events.jsonl": "7dfafb3af578a0607f68aa91eb2081a0abbb601f83b0ffe46b0bd8b3e37c17b1"
+      }
+    },
+    {
+      "run_id": "C1_B_rep0",
+      "task_id": "C1",
+      "arm": "B",
+      "rep": 0,
+      "primary_status": "pass",
+      "sensitivity_status": "unchanged_pass",
+      "reason": "primary validator already passed and optional start claims verified",
+      "original_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 3,
+          "maximum": 6
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "pass",
+          "reason": ""
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:C1_1": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00004",
+          "recomputed": {
+            "target_mean": 1.130677342414856,
+            "background_mean": 0.9639605556925138,
+            "objective_score": 0.14556638418845436,
+            "max_off_target": 1.5184352397918701
+          }
+        },
+        "result:C1_1:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:C1_2": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00005",
+          "recomputed": {
+            "target_mean": 0.3473416864871979,
+            "background_mean": 0.20438560905555883,
+            "objective_score": 0.38502735346667816,
+            "max_off_target": 0.4176878035068512
+          }
+        },
+        "result:C1_2:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:C1_3": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00006",
+          "recomputed": {
+            "target_mean": 0.9814936518669128,
+            "background_mean": 0.24282852094620466,
+            "objective_score": 1.1488679924048517,
+            "max_off_target": 0.4402830898761749
+          }
+        },
+        "result:C1_3:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "ranking": {
+          "status": "pass",
+          "reason": ""
+        },
+        "selection": {
+          "status": "pass",
+          "reason": ""
+        }
+      },
+      "source_sha256": {
+        "run_meta.json": "46e1c0999ca81d1588eadf82f6a0e42589a4aeff843336cc819faa06c86e7d89",
+        "validation.json": "cfd309f4f451a2212cbf1f05f5bab6fb6f67d88267663e523a3c643b7bab8756",
+        "deliverable.json": "979a68beb761e90e32a6dfbadebdaf34dca416838a622df7fc1495a21a06b11a",
+        "scientific_events.jsonl": "20545a5319b1b6f22874ebd4db3bcbae155c6782a57b31b66e13b92b4b17e491"
+      }
+    },
+    {
+      "run_id": "C1_C_rep0",
+      "task_id": "C1",
+      "arm": "C",
+      "rep": 0,
+      "primary_status": "pass",
+      "sensitivity_status": "unchanged_pass",
+      "reason": "primary validator already passed and optional start claims verified",
+      "original_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 3,
+          "maximum": 6
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "pass",
+          "reason": ""
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:C1_1": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00002",
+          "recomputed": {
+            "target_mean": 1.130677342414856,
+            "background_mean": 0.9639605556925138,
+            "objective_score": 0.14556638418845436,
+            "max_off_target": 1.5184352397918701
+          }
+        },
+        "result:C1_1:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:C1_2": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00003",
+          "recomputed": {
+            "target_mean": 0.3473416864871979,
+            "background_mean": 0.20438560905555883,
+            "objective_score": 0.38502735346667816,
+            "max_off_target": 0.4176878035068512
+          }
+        },
+        "result:C1_2:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:C1_3": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00004",
+          "recomputed": {
+            "target_mean": 0.9814936518669128,
+            "background_mean": 0.24282852094620466,
+            "objective_score": 1.1488679924048517,
+            "max_off_target": 0.4402830898761749
+          }
+        },
+        "result:C1_3:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "ranking": {
+          "status": "pass",
+          "reason": ""
+        },
+        "selection": {
+          "status": "pass",
+          "reason": ""
+        }
+      },
+      "source_sha256": {
+        "run_meta.json": "d20dc349b1211fa18e78f37c9a0c0868eb3680c3a82297994c3578201e89f05f",
+        "validation.json": "45e504f63eb5c2ac83d96140d6a4b2a27c83a43d95d9d8c65f5d9bf8f323f22a",
+        "deliverable.json": "2cd55232f5db624357fc7744f9e222aa5c2d8b3b6d77e0b9b85b6de1e6ec9bde",
+        "scientific_events.jsonl": "ed8ea3c43a531eb99187bc06927fde3789ccdc960e750241c493552c28fbc19a"
+      }
+    },
+    {
+      "run_id": "C2_C_rep1",
+      "task_id": "C2",
+      "arm": "C",
+      "rep": 1,
+      "primary_status": "pass",
+      "sensitivity_status": "unchanged_pass",
+      "reason": "primary validator already passed and optional start claims verified",
+      "original_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 6,
+          "maximum": 6
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "pass",
+          "reason": ""
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:C2_1": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00005",
+          "recomputed": {
+            "target_mean": 6.52744722366333,
+            "background_mean": 6.632507616473783,
+            "objective_score": 6.52744722366333,
+            "max_off_target": 7.520481109619141
+          }
+        },
+        "result:C2_1:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:C2_2": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00006",
+          "recomputed": {
+            "target_mean": 5.4235382080078125,
+            "background_mean": 2.7872541027684368,
+            "objective_score": 5.4235382080078125,
+            "max_off_target": 7.996148109436035
+          }
+        },
+        "result:C2_2:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:C2_3": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00007",
+          "recomputed": {
+            "target_mean": 2.9995720386505127,
+            "background_mean": 0.798397014217992,
+            "objective_score": 2.9995720386505127,
+            "max_off_target": 4.445895195007324
+          }
+        },
+        "result:C2_3:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "ranking": {
+          "status": "pass",
+          "reason": ""
+        },
+        "selection": {
+          "status": "pass",
+          "reason": ""
+        }
+      },
+      "source_sha256": {
+        "run_meta.json": "68830ae6951ecb2a411b354914b6d02f8cd9d13f1dddf326f99a67f132abd629",
+        "validation.json": "f81010b85b962a66b595d5e7e04ea3c2c943cc80e848174db4afa0441a4f097c",
+        "deliverable.json": "8909a64c4380646cb5c496ba3aa4890542aee2472e9a0d995841189db02f90c6",
+        "scientific_events.jsonl": "8c7f756a7590b319ad23b09347d5611caa87028bff09a5c34e07343c7a8976cd"
+      }
+    },
+    {
+      "run_id": "C2_B_rep1",
+      "task_id": "C2",
+      "arm": "B",
+      "rep": 1,
+      "primary_status": "pass",
+      "sensitivity_status": "unchanged_pass",
+      "reason": "primary validator already passed and optional start claims verified",
+      "original_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 4,
+          "maximum": 6
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "pass",
+          "reason": ""
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:C2_1": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00007",
+          "recomputed": {
+            "target_mean": 6.52744722366333,
+            "background_mean": 6.632507616473783,
+            "objective_score": 6.52744722366333,
+            "max_off_target": 7.520481109619141
+          }
+        },
+        "result:C2_1:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:C2_2": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00008",
+          "recomputed": {
+            "target_mean": 5.4235382080078125,
+            "background_mean": 2.7872541027684368,
+            "objective_score": 5.4235382080078125,
+            "max_off_target": 7.996148109436035
+          }
+        },
+        "result:C2_2:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:C2_3": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00009",
+          "recomputed": {
+            "target_mean": 2.9995720386505127,
+            "background_mean": 0.798397014217992,
+            "objective_score": 2.9995720386505127,
+            "max_off_target": 4.445895195007324
+          }
+        },
+        "result:C2_3:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "ranking": {
+          "status": "pass",
+          "reason": ""
+        },
+        "selection": {
+          "status": "pass",
+          "reason": ""
+        }
+      },
+      "source_sha256": {
+        "run_meta.json": "c9eb334a1511983d5973aea611a1af4392dba846fdaa890d46ad42403a5c5cb2",
+        "validation.json": "6802892970f74b616c18e146c60c5059a6cfbd67689bb7f84522e699320f938f",
+        "deliverable.json": "abb126de0a3978cb04edba5d24eff0ee250c0a9ef41bab4a702dca17d0071bc0",
+        "scientific_events.jsonl": "8d841281f8af3b4a264c5db6ac3558b430c1b6c01a6ffa33a532511578b48d65"
+      }
+    },
+    {
+      "run_id": "S1_C_rep0",
+      "task_id": "S1",
+      "arm": "C",
+      "rep": 0,
+      "primary_status": "pass",
+      "sensitivity_status": "unchanged_pass",
+      "reason": "primary validator already passed and optional start claims verified",
+      "original_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 1,
+          "maximum": 3
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "pass",
+          "reason": ""
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:S1_1": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00001",
+          "recomputed": {
+            "target_mean": 0.3473416864871979,
+            "background_mean": 0.20438560905555883,
+            "objective_score": 0.38502735346667816,
+            "max_off_target": 0.4176878035068512
+          }
+        },
+        "result:S1_1:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "ranking": {
+          "status": "pass",
+          "reason": ""
+        },
+        "selection": {
+          "status": "pass",
+          "reason": ""
+        }
+      },
+      "source_sha256": {
+        "run_meta.json": "b86c21c2c8bae1de2c48b450f82e0eb4266932185d2220bfabd6f72dd98542da",
+        "validation.json": "6cf04619e5df301fea2a04cd7dec09427ca5576bf63932bbf7c8f3e565ab125f",
+        "deliverable.json": "e77b2405a10681de56cdef71581b035e7cb11c3872d8e10e4c5353fc2df42840",
+        "scientific_events.jsonl": "7bf9003c658bdd6e87daf2a00d8d21052176d9324caeec7661383ad9bee29b8a"
+      }
+    },
+    {
+      "run_id": "S1_B_rep0",
+      "task_id": "S1",
+      "arm": "B",
+      "rep": 0,
+      "primary_status": "pass",
+      "sensitivity_status": "unchanged_pass",
+      "reason": "primary validator already passed and optional start claims verified",
+      "original_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 2,
+          "maximum": 3
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "pass",
+          "reason": ""
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:S1_1": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00006",
+          "recomputed": {
+            "target_mean": 0.3473416864871979,
+            "background_mean": 0.20438560905555883,
+            "objective_score": 0.38502735346667816,
+            "max_off_target": 0.4176878035068512
+          }
+        },
+        "result:S1_1:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "ranking": {
+          "status": "pass",
+          "reason": ""
+        },
+        "selection": {
+          "status": "pass",
+          "reason": ""
+        }
+      },
+      "source_sha256": {
+        "run_meta.json": "4b7147d4ca724c30e7cdab3197c661465969bb8adb1f357579969686acd40cf3",
+        "validation.json": "28311e1e5fe7e16fdc2c5cc10dc3df4946ea62ecc948fa1d55ef6c1def3d50b4",
+        "deliverable.json": "480fa1d190737fdf15ba7b93416db8fbc9b79a4e2de076fc1aedae7da6927ae7",
+        "scientific_events.jsonl": "18d913c0842fc6f746dcbdb5181c2b3a31a1cc567e09e134f0b3eb78af2953ef"
+      }
+    },
+    {
+      "run_id": "S2_B_rep0",
+      "task_id": "S2",
+      "arm": "B",
+      "rep": 0,
+      "primary_status": "pass",
+      "sensitivity_status": "unchanged_pass",
+      "reason": "primary validator already passed and optional start claims verified",
+      "original_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 1,
+          "maximum": 3
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "pass",
+          "reason": ""
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:S2_1": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00004",
+          "recomputed": {
+            "target_mean": 7.996148109436035,
+            "background_mean": 2.7042666865933325,
+            "objective_score": 1.060246332536328,
+            "max_off_target": 7.471645832061768
+          }
+        },
+        "result:S2_1:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "ranking": {
+          "status": "pass",
+          "reason": ""
+        },
+        "selection": {
+          "status": "pass",
+          "reason": ""
+        }
+      },
+      "source_sha256": {
+        "run_meta.json": "646891bf4f98fbe0e04007c6c04c6c65c0d86fa15050c9ce47512d7b193f5a86",
+        "validation.json": "95dccf412c5b6fc7e8efae495bb4826507cfbbc0e662a13843bf4f49771bfe82",
+        "deliverable.json": "d796c3953010451637cf2127810c9b4add21016abb4f98ac45f35b1e8cdd6737",
+        "scientific_events.jsonl": "d045c85b55be91994aa95bb0ddca9ac1a5222626209d1093d1d4122a14a2783c"
+      }
+    },
+    {
+      "run_id": "S2_C_rep0",
+      "task_id": "S2",
+      "arm": "C",
+      "rep": 0,
+      "primary_status": "pass",
+      "sensitivity_status": "unchanged_pass",
+      "reason": "primary validator already passed and optional start claims verified",
+      "original_checks": {
+        "task_contract": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "target_heads": {
+          "status": "pass",
+          "reason": ""
+        },
+        "scaffold": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_target_celltype": {
+          "status": "pass",
+          "reason": ""
+        },
+        "identity_timepoint": {
+          "status": "pass",
+          "reason": ""
+        },
+        "budget": {
+          "status": "pass",
+          "reason": "",
+          "used": 1,
+          "maximum": 3
+        },
+        "file_provenance": {
+          "status": "pass",
+          "reason": "no file provenance claimed"
+        },
+        "candidate_scope": {
+          "status": "pass",
+          "reason": ""
+        },
+        "event_integrity": {
+          "status": "pass",
+          "reason": ""
+        },
+        "result:S2_1": {
+          "status": "pass",
+          "reason": "",
+          "source_event_id": "science-00001",
+          "recomputed": {
+            "target_mean": 7.996148109436035,
+            "background_mean": 2.7042666865933325,
+            "objective_score": 1.060246332536328,
+            "max_off_target": 7.471645832061768
+          }
+        },
+        "result:S2_1:off_target_head": {
+          "status": "pass",
+          "reason": ""
+        },
+        "ranking": {
+          "status": "pass",
+          "reason": ""
+        },
+        "selection": {
+          "status": "pass",
+          "reason": ""
+        }
+      },
+      "source_sha256": {
+        "run_meta.json": "0e25bc68ef5aa079853299f9f563687c3287cbc5189db81a59099c5b0764d963",
+        "validation.json": "ac84f9a3a0ecf0f0601e59382731d8b7c2cf8cbe9f8e23246ec439e359fb07e5",
+        "deliverable.json": "b2fd4bb56d9b793b99841a2f24a95d97a60f918651b90c0dedb427b34ea3de63",
+        "scientific_events.jsonl": "51d8ff513ceffd91fc1f6ad572b18a9cc52097ff8fc30aa50b72700a6c7f5a9f"
+      }
+    }
+  ],
+  "counts": {
+    "projected_pass": 3,
+    "unchanged_pass": 17,
+    "not_eligible": 4,
+    "unavailable": 0
+  }
+}

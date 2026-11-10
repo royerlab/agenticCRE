@@ -1,0 +1,18 @@
+{
+  "schema_version": "tool-access-genomic-window-verification-v1",
+  "status": "pass",
+  "model_forwards": 0,
+  "source_snapshot": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/src",
+  "context_id": "baa78c937789373eb658213f97685725c50c5562aa4f5051fca5b82d429bb112",
+  "input_manifest_sha256": "91c5beab00448f435e0a343db317bb5c6786a53bc2741b5df886c54549de616b",
+  "native_source_sha256": "0fd6cb3fb341236e36b31e7f1169df8b7a5c3cdb9ec47182f275474e80b432c3",
+  "genome_fasta_sha256": "74e274c02fa25ae8bb900bac4ce2615ed6bc453d9068148507d6e7146ce65443",
+  "chromosome": "14",
+  "start_0based": 32662413,
+  "end_0based_exclusive": 33186701,
+  "actual_window_length": 524288,
+  "pinned_window_length": 524288,
+  "actual_window_sha256": "ea690ba6007e293593bf460c6f6ad78119418ee605a1c8a6526c192376bb88ac",
+  "pinned_window_sha256": "ea690ba6007e293593bf460c6f6ad78119418ee605a1c8a6526c192376bb88ac",
+  "first_mismatch_offset": null
+}

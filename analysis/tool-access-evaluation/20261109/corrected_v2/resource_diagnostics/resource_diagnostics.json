@@ -1,0 +1,125 @@
+{
+  "schema_version": "tool-access-resource-diagnostics-v1",
+  "by_arm": {
+    "B": {
+      "sessions": 12,
+      "strict_verified_deliverables": 9,
+      "sdk_cost_usd": {
+        "n": 12,
+        "total": 3.2158221,
+        "median": 0.22651407499999998,
+        "min": 0.17546425000000002,
+        "max": 0.5268618999999999
+      },
+      "usd_per_strict_verified_deliverable_including_all_arm_spend": 0.3573135666666667,
+      "final_session_seconds_all_outcomes": {
+        "n": 12,
+        "total": 1364.2038189999998,
+        "median": 61.126288,
+        "min": 43.996351,
+        "max": 299.689954
+      },
+      "first_correct_seconds_strict_passes_only": {
+        "n": 9,
+        "total": 541.492328,
+        "median": 43.873212,
+        "min": 35.009883,
+        "max": 175.080286
+      },
+      "predict_optimize_call_wall_seconds_including_errors": {
+        "n": 38,
+        "total": 430.19311599526554,
+        "median": 0.18602180993184447,
+        "min": 0.0001088299322873354,
+        "max": 110.87896648491733
+      },
+      "predict_optimize_call_statuses": {
+        "success": 36,
+        "error": 2
+      },
+      "oracle_evaluations": 2440,
+      "repeated_scientific_calls": 47,
+      "submitted_python_bytes": 79278,
+      "sdk_tool_uses": 118,
+      "backend_scientific_errors_all_operations": 2
+    },
+    "C": {
+      "sessions": 12,
+      "strict_verified_deliverables": 8,
+      "sdk_cost_usd": {
+        "n": 12,
+        "total": 6.322911100000001,
+        "median": 0.42209067499999997,
+        "min": 0.20696905,
+        "max": 1.0663505
+      },
+      "usd_per_strict_verified_deliverable_including_all_arm_spend": 0.7903638875000001,
+      "final_session_seconds_all_outcomes": {
+        "n": 12,
+        "total": 3432.3247320000005,
+        "median": 259.34478950000005,
+        "min": 55.743458,
+        "max": 547.564264
+      },
+      "first_correct_seconds_strict_passes_only": {
+        "n": 8,
+        "total": 2089.985463,
+        "median": 203.3012395,
+        "min": 45.434073,
+        "max": 537.610677
+      },
+      "predict_optimize_call_wall_seconds_including_errors": {
+        "n": 35,
+        "total": 433.94107087445445,
+        "median": 0.18440248910337687,
+        "min": 7.404014468193054e-05,
+        "max": 110.57583077182062
+      },
+      "predict_optimize_call_statuses": {
+        "success": 33,
+        "error": 2
+      },
+      "oracle_evaluations": 2432,
+      "repeated_scientific_calls": 13,
+      "submitted_python_bytes": 230507,
+      "sdk_tool_uses": 123,
+      "backend_scientific_errors_all_operations": 2
+    }
+  },
+  "source_sha256": {
+    "analysis/tool-access-evaluation/20261109/corrected_v2/summary/summary.json": "7e45ecf66e79a2b0bc90685802b0a29635b6e12fbbaa1b682574c2fb273857fd",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/tool-access-evaluation-20261108/scripts/tool-access-evaluation/build_resource_diagnostics.py": "a1f4b0c880bfa0afd5496869aaf56a7b66ee7a41db65b1a19cfb05044f1f621c",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/C1_B_rep1/scientific_events.jsonl": "3a6188753e0311f2dca8cd14fd5a8701d4b593ae15bea4c5e2d7fce84c71594d",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/C2_B_rep0/scientific_events.jsonl": "bc552db77358f13d63966e65b3067a5b505bc7cc8f39831dbbc47c0ace938b74",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/W1_B_rep0/scientific_events.jsonl": "3d8887370bc7e82741df4a3008b9be367a564921f31619b64b33f3ccd095be24",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/W2_B_rep0/scientific_events.jsonl": "e0090481d6de232a4d6a850933ef3a9f674e02d6ae5a68f5c7a5219dbcf9ba22",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/S1_B_rep1/scientific_events.jsonl": "0a8e233ad22ef99543bbe8e238d6b7656401f690623d28a5fccf7dfa26a53704",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/W1_B_rep1/scientific_events.jsonl": "4aff2c77f0807f0293ba4044fb089274b38e105684c1872f52e7c1db0bf1f59c",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/S2_B_rep1/scientific_events.jsonl": "d00fed30f1ad938d57a4baa8ed1867f5faf562f5dd545840b2a29cc7dcf29394",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/W2_B_rep1/scientific_events.jsonl": "cffd98e5b860b82f7cae496ed2bf20813f883e98d307dc64f866b82bc707fd45",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/C1_B_rep0/scientific_events.jsonl": "20545a5319b1b6f22874ebd4db3bcbae155c6782a57b31b66e13b92b4b17e491",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/C2_B_rep1/scientific_events.jsonl": "8d841281f8af3b4a264c5db6ac3558b430c1b6c01a6ffa33a532511578b48d65",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/S1_B_rep0/scientific_events.jsonl": "18d913c0842fc6f746dcbdb5181c2b3a31a1cc567e09e134f0b3eb78af2953ef",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/S2_B_rep0/scientific_events.jsonl": "d045c85b55be91994aa95bb0ddca9ac1a5222626209d1093d1d4122a14a2783c",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/C1_C_rep1/scientific_events.jsonl": "35b97717de40fb47b743ac1925dfe7051b93bcbfed104b1c1046b911dd81b0c2",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/C2_C_rep0/scientific_events.jsonl": "25ac589ffb8dd5a1150d57d69711d1a27b3e8fb069ae4770ebf76cef7866467d",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/W1_C_rep0/scientific_events.jsonl": "e614e3dbc99268ac6cc4624fc29a4437eca094a5f2f7bd04d5655a7b83790d23",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/W2_C_rep0/scientific_events.jsonl": "56a12a626948af5a8ed4a1249d92d60841273eaac89c862b64173c527901b931",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/S1_C_rep1/scientific_events.jsonl": "936191c4d356a7551fb7c383e7933434e345ed02e9d313f68aa7ca07ff741eaf",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/W1_C_rep1/scientific_events.jsonl": "9035390b6e210b68e6e5f593a734e640e6e87daa73b6231d6add92529d5c2ed1",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/S2_C_rep1/scientific_events.jsonl": "d27f685e13f1999801a039a89e404b27335c4c1591ea349e9b3b6b4a56643ede",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/W2_C_rep1/scientific_events.jsonl": "7dfafb3af578a0607f68aa91eb2081a0abbb601f83b0ffe46b0bd8b3e37c17b1",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/C1_C_rep0/scientific_events.jsonl": "ed8ea3c43a531eb99187bc06927fde3789ccdc960e750241c493552c28fbc19a",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/C2_C_rep1/scientific_events.jsonl": "8c7f756a7590b319ad23b09347d5611caa87028bff09a5c34e07343c7a8976cd",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/S1_C_rep0/scientific_events.jsonl": "7bf9003c658bdd6e87daf2a00d8d21052176d9324caeec7661383ad9bee29b8a",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/runs/S2_C_rep0/scientific_events.jsonl": "51d8ff513ceffd91fc1f6ad572b18a9cc52097ff8fc30aa50b72700a6c7f5a9f"
+  },
+  "interpretation": [
+    "All twelve sessions per arm remain in cost and final-time denominators.",
+    "First-correct time is conditional on strict pass and an independently validated timestamped snapshot; report its n.",
+    "Predict/optimize duration is controller-recorded call wall time, including errors, not GPU busy time.",
+    "A shared SLURM allocation cannot be apportioned into per-arm GPU utilization from these logs.",
+    "Submitted Python bytes include copied numerical payloads and do not measure human effort.",
+    "Six selected tasks and two repetitions per arm support a descriptive comparison only."
+  ]
+}

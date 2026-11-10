@@ -70,6 +70,20 @@ jobs:
           | tee collected.txt
         python .github/scripts/check_test_coverage.py collection collected.txt
 
+    # The sandbox tests require unprivileged user/mount/PID/network namespaces.
+    # Ubuntu hosted runners may restrict user namespaces through AppArmor. This
+    # changes only the disposable CI VM and keeps all isolation assertions live.
+    - name: Enable and verify user namespaces for sandbox tests
+      run: |
+        set -euo pipefail
+        if [ -e /proc/sys/kernel/unprivileged_userns_clone ]; then
+          sudo sysctl -w kernel.unprivileged_userns_clone=1
+        fi
+        if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+        fi
+        unshare --map-root-user --user --mount --pid --fork --net --mount-proc --propagation private /bin/true
+
     - name: Run tests
       run: |
         python -m pytest tests/ -m 'not e2e and not slow' -v --junitxml=test-results.xml

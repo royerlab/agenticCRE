@@ -1,0 +1,9 @@
+run_id,task_id,arm,rep,primary_status,fixed_shape_sensitivity_status,optimizer_attempt_count,successful_requested_optimizer_count,actual_later_prediction_of_optimizer_best_DNA,reported_selected_DNA_matches_successful_optimizer,declared_source_event_id,declared_source_operation,declared_source_is_correct_prediction_of_reported_DNA,declared_source_is_later_prediction_of_optimizer_selected_DNA,reported_numbers_match_observed_vector,reported_selected_score_delta,oracle_evaluations,raw_sdk_tool_calls,executed_handler_calls,raw_sdk_interruption_blocks
+W1_C_rep0,W1,C,0,fail,projected_pass,1,1,True,True,science-00009,predict,True,True,True,0.19591822741894216,603,14,14,0
+W1_B_rep0,W1,B,0,fail,projected_pass,1,1,True,True,science-00009,predict,True,True,True,0.19591822741894216,605,11,11,0
+W2_B_rep0,W2,B,0,pass,unchanged_pass,1,1,True,True,science-00006,predict,True,True,True,0.0816696435213089,602,11,11,0
+W2_C_rep0,W2,C,0,fail,not_eligible,1,1,True,True,science-00002,optimize,False,False,True,0.0816696435213089,603,7,7,0
+W1_C_rep1,W1,C,1,fail,not_eligible,1,1,True,True,science-00003,predict,True,True,True,0.19591822741894216,603,13,13,0
+W1_B_rep1,W1,B,1,fail,projected_pass,1,1,True,True,science-00007,predict,True,True,True,0.19591822741894216,602,14,14,0
+W2_B_rep1,W2,B,1,unknown,not_eligible,2,1,False,False,science-00004,predict,True,False,True,0.0,610,13,13,0
+W2_C_rep1,W2,C,1,fail,not_eligible,1,1,True,True,science-00002,optimize,False,False,True,0.0816696435213089,603,8,8,0

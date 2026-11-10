@@ -1,0 +1,55 @@
+{
+  "schema_version": "workflow-extra-start-sensitivity-rule-v1",
+  "created_at": "2026-11-09T21:14:27.071428+00:00",
+  "analysis_label": "POST-HOC selected-candidate scientific-contract sensitivity; frozen primary unchanged",
+  "motivation": "Rule specified after observing W1_C_rep0 with a valid supplied-start row and selected-candidate row; it is not a preregistered endpoint.",
+  "scope": "Apply identically by task contract to ALL completed W1 and W2 attempts in this frozen cohort, independent of arm, repetition, cost or primary outcome. Include every attempt in reporting; running/missing/infrastructure-failed cases remain separately labeled.",
+  "study_sha256": "27101918166b2345977bd0116b28624044813f06ed3c8543aa0f93a0d2755c3e",
+  "frozen_validator_sha256": "7ce3e3c5d6e960bb4c85eb92aadbfbe9adf16256a9d91fecd34674322162e965",
+  "eligible_original_terminal": "status completed; SDK subtype success; sdk_result_is_error false; known cost; no interrupted_tool_use_ids, sdk_source_close_error, rpc_thread_stuck, or science_thread_drained false.",
+  "eligibility_checks": [
+    "Original validator must reproduce the stored verdict from the original task, deliverable, authoritative scientific events and workspace. Record disagreements and do not normalize them.",
+    "An original primary pass is retained as an unchanged pass; this extra-row rule does not broaden any other failure class.",
+    "A cardinality-failure candidate must have exactly two result objects with distinct nonempty candidate_id values, exactly one matching a nonempty selected_candidate_id.",
+    "The other row must identify the single frozen supplied start by BOTH exact candidate_id and exact DNA; any role label must not contradict supplied-start identity. No extra or duplicate candidate is allowed.",
+    "All original check entries must pass except candidate_scope=fail with reason workflow must report exactly one final candidate, and the dependent workflow/workflow_rescore_order entries may be unknown. No unrelated fail or unknown is eligible.",
+    "Thus both original rows must independently pass source event linkage, exact DNA and full-vector consistency, numerical objective/target/background/off-target checks, head checks and context checks; original protocol, identity, scaffold, ranking and selected-best checks must pass.",
+    "For W1 retain and verify original start_score and start_source_event_id under the original required-start rule. For W2 do not invent missing start fields: the validated extra-start row supplies source provenance; if top-level start_score/source fields are claimed, both must be present and independently match a successful prediction of the frozen start under the same context/objective.",
+    "The projected output must pass the unchanged frozen validator, including exact optimizer start and objective, optimizer output DNA matching selected DNA, and a separate later successful prediction event for that selected DNA."
+  ],
+  "allowed_transformation": {
+    "method": "deepcopy only, never mutate or write original deliverable",
+    "changes": [
+      "results becomes the exact existing selected-candidate row only",
+      "ranking becomes [the unchanged selected_candidate_id]"
+    ],
+    "forbidden": [
+      "No numerical, vector, DNA, event ID, task, objective, context, scaffold or start-score change",
+      "No new evidence, scientific calls or model calls",
+      "No scorer modification, revised primary label, selective retry, or arm-specific rule"
+    ]
+  },
+  "reporting": {
+    "outcome_label": "selected_science_supported_with_extra_start_row",
+    "required_columns": [
+      "attempt/task/arm/rep",
+      "terminal and original protocol/deliverable verdicts",
+      "original failed/unknown checks",
+      "eligibility and exclusion reason",
+      "original result IDs and selected/start source event IDs",
+      "optimizer event ID and independent rescore event ID",
+      "post-hoc frozen-validator verdict",
+      "unchanged original hashes and diagnostic transformation description"
+    ],
+    "interpretation": "A sensitivity success supports selected-candidate computational provenance under this narrow projection. It does not certify all prose, ancillary accounting, biological validity, autonomous planning, or compliance with the frozen output cardinality. Report primary and sensitivity together, with all eligible/ineligible denominators."
+  },
+  "observed_example": {
+    "attempt": "W1_C_rep0",
+    "original_status": "fail",
+    "protocol_status": "pass",
+    "cardinality_issue": "Both requested start and selected candidate were placed in results/ranking.",
+    "in_memory_selected_row_only_frozen_verdict": "pass",
+    "objective_delta": 0.19591822741894216,
+    "primary_artifacts_unchanged": true
+  }
+}

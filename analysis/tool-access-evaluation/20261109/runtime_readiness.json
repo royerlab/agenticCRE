@@ -1,0 +1,55 @@
+{
+  "schema_version": "tool-access-runtime-readiness-v1",
+  "status": "OS sandbox, paired runner, and bounded two-arm API smoke verified; scientific reference/asset and launch gates remain",
+  "runtime": {
+    "python": "gReLu Python 3.10.16",
+    "claude_agent_sdk": "0.1.45",
+    "claude_code_cli": "2.1.321 (actual B/C smoke startup)",
+    "anthropic_api_key_present": true,
+    "paid_calls_made": true
+  },
+  "isolation": {
+    "selected": "unshare user+mount+PID+network namespaces; private tmpfs chroot with explicit read-only system/Python/public mounts and writable workspace",
+    "bwrap": "pivot_root: Invalid argument",
+    "apptainer": "1.4.5 installed; image not verified",
+    "test_result": "29 unpaid sandbox/runner/validator tests passed; shell subprocess probe passed"
+  },
+  "runner_interface": "run_python(code, workspace, public_dirs, timeout, python_executable=None, rpc_fd=None) returns stdout, stderr, exit_code and sandbox_attestation; parent serves identical native-science RPC socket to B/C outside the sandbox",
+  "important_exposure": "gReLu has editable agenticcre .pth into a separate source checkout; source is absent in chroot and agenticcre import was denied in test",
+  "remaining_gates": [
+    "Allocated-node OS isolation and scientific asset/reference parity preflight",
+    "Independent launch review and separate matching approval receipt before 24 paid sessions"
+  ],
+  "runner_status": "Same sandbox code tool B/C; C adds three curated MCP bindings; shared native metadata/filter_celltypes/predict/optimize API in B/C; visible head indices omitted; exact startup tool allowlist enforced; CLI config isolated with --strict-mcp-config; terminal SDK cost preserved on transport failure; unknown cost halts next session; source and CLI hashes checked before live run.",
+  "api_smoke": {
+    "root": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T201524Z-api-smoke-v3",
+    "B": {
+      "status": "completed",
+      "startup_tools": [
+        "mcp__study__run_python"
+      ],
+      "tool_calls": 1,
+      "sandbox_exit_code": 0,
+      "artifact_answer": 56,
+      "scientific_events": 0,
+      "cost_usd": 0.01391855
+    },
+    "C": {
+      "status": "completed",
+      "startup_tools": [
+        "mcp__study__run_python",
+        "mcp__study__decima_filter_tasks",
+        "mcp__study__decima_predict",
+        "mcp__study__decima_optimize"
+      ],
+      "tool_calls": 1,
+      "sandbox_exit_code": 0,
+      "artifact_answer": 56,
+      "scientific_events": 0,
+      "cost_usd": 0.0192808
+    },
+    "total_cost_usd": 0.03319935,
+    "stderr_lines": 0,
+    "tool_inventory": "Exact arm allowlist observed in actual SDK init messages; CLI wrote settings into its initially empty per-run config"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "superseded_root": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205143Z-matched-study-v2",
+  "superseded_study_sha256": "770238842db19eeae5c7e9f7874f4c4f229de105ef2b1f1d498de28966f8d1ff",
+  "superseded_attempts": 0,
+  "reason": "Pre-execution review tightened the batch continuation predicate: cleanup or generic failures halt even with a retained resource-limit terminal.",
+  "changed_functions": [
+    "_safe_batch_outcome"
+  ],
+  "live_tested_bridge_functions_unchanged": true,
+  "replacement": {
+    "study_root": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2",
+    "manifest_sha256": "27101918166b2345977bd0116b28624044813f06ed3c8543aa0f93a0d2755c3e",
+    "cells": 24
+  }
+}

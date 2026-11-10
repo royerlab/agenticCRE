@@ -1,0 +1,28 @@
+{
+  "schema_version": "posthoc-shape-implementation-review-v2",
+  "decision": "APPROVED for separate post-hoc reporting only",
+  "reviewed_at": "2026-11-09T21:25:32.127674+00:00",
+  "reviewer": "Independent reviewer /root/bridge_fix_review",
+  "supersedes": "shape_sensitivity_implementation_review.json",
+  "correction": "The earlier approved implementation skipped optional W2 start-claim verification for original primary passes. Both original and projected passes now receive the same optional/nested start checks; primary verdicts remain untouched.",
+  "reporter_sha256": "2d07b2ae1468c76bd166fd9d03062a3e98f57653aac9c11667e64346a932086e",
+  "tests_sha256": "c385f7ed8960c64cda01d03f133deec21af6d60946cb15b0e9c1954b41857478",
+  "written_rule_sha256": "5a5086b9ed53d771ea0188011625686078ca0b369d65d8b3cb3e360f904e1c23",
+  "study_sha256": "27101918166b2345977bd0116b28624044813f06ed3c8543aa0f93a0d2755c3e",
+  "blockers": [],
+  "verification": {
+    "independent_offline_tests": "6 passed, including original-primary-pass W2 incorrect/conflicting/missing top/nested start claims",
+    "completed_original_verdicts_reproduced": 9,
+    "scheduled_cells_reported": 24,
+    "interim_counts": {
+      "projected_pass": 2,
+      "unchanged_pass": 6,
+      "not_eligible": 1,
+      "unavailable": 15
+    },
+    "W2_B_rep0": "Primary pass retained; nested optional start source and score verified; unchanged_pass.",
+    "W2_C_rep0": "Primary fail retained; wrong declared source event is outside three shape transforms; not_eligible.",
+    "W1_B_and_C_rep0": "Both retain primary failures; distinct permitted shape transforms produce projected passes."
+  },
+  "scope": "Fixed three-transform post-hoc computational-field/provenance sensitivity only. No source-event substitution, scientific value repair, primary rescoring or endorsement of recommendation prose. Final24 report review remains pending."
+}

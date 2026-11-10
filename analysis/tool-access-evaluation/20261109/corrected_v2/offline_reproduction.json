@@ -1,0 +1,17 @@
+{
+  "schema_version": "tool-access-evidence-reproduction-v1",
+  "study_sha256": "27101918166b2345977bd0116b28624044813f06ed3c8543aa0f93a0d2755c3e",
+  "archive_sha256": "6545976305cee0a8cfc0b9c32b055d1fd2ef29c742e50bb0abc64628ed4b5237",
+  "evidence_manifest_sha256": "b5d06127cc279d1e6adeb981f3baa2632f12506091711e90b553d4956a808505",
+  "expected_summary_sha256": "7e45ecf66e79a2b0bc90685802b0a29635b6e12fbbaa1b682574c2fb273857fd",
+  "expected_sensitivity_sha256": "4619bb9cd5a118b68c9b4b1e8840ba5a31544edf883043dae66c5f37abeee8e4",
+  "reproducer_sha256": "ccc43c78abb027f38317444cbb7813717946f2963e9ec8302e962cda81c23743",
+  "summarizer_sha256": "d819ec81641a347a9df46aad774896cf08b09fadf556a14731106455366d3b6a",
+  "study_bytes_preserved": true,
+  "frozen_original_validations_reproduced": 24,
+  "summary_match_excluding_only_run_dir_and_runs_root": true,
+  "full_sensitivity_match": true,
+  "api_calls": 0,
+  "scientific_calls": 0,
+  "status": "pass"
+}

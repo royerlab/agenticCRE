@@ -1,0 +1,18 @@
+{
+  "study_sha256": "01c508af2fdd4ee7a3f3c725ccf4c28e09a72674abcc59d5a323804e71576c39",
+  "authorization_kind": "user_autonomous",
+  "gates_passed": [
+    "GPU reference parity passed",
+    "OS isolation on allocated node passed",
+    "offline paired runner smoke passed",
+    "separate API smoke completed",
+    "independent reviewer found no launch blocker"
+  ],
+  "review_source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/tool-access-evaluation-20261108/analysis/tool-access-evaluation/20261109/launch_review.json",
+  "review_sha256": "0f14366c1636d5b5a032a7a6a8ae7425f5526247643e96b65f8341397a5541f1",
+  "reviewer": "GPT-6 Astra independent launch review",
+  "created_at": "2026-11-09T20:20:19.707000+00:00",
+  "scope": "24 frozen sessions; API cap7each,total200including2reservedoutside; no retries",
+  "known_pre_study_api_cost_usd": 0.03319935,
+  "payload_inventory_sha256": "afeaec5ba8dbb9635063597e25f608760a2a86d2ae6f46f5e60ce1e65f11ece4"
+}

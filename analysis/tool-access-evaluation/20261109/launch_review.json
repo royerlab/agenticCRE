@@ -1,0 +1,186 @@
+{
+  "schema_version": "tool-access-independent-launch-review-v1",
+  "decision": "GO",
+  "reviewed_at": "2026-11-09T20:17:53.224568+00:00",
+  "reviewer": "independent scientific-design and implementation reviewer /root/minimal_evidence_review",
+  "scope": "Technical launch review of the specified 24-session access-layer study; not a claim that measured outcomes are positive.",
+  "design": {
+    "tasks": 6,
+    "arms": [
+      "B: low-level Python scientific API including native filtering",
+      "C: same API and general sandboxed execution plus three curated MCP tools"
+    ],
+    "repetitions_per_task_arm": 2,
+    "sessions": 24,
+    "cell_sdk_budget_usd": 7,
+    "planned_cell_reservations_usd": 168,
+    "total_api_budget_usd": 200,
+    "external_smoke_reservation_usd": 2,
+    "unallocated_margin_usd": 30,
+    "known_successful_infrastructure_smoke_usd": 0.03319935
+  },
+  "blockers": [],
+  "gate_findings": {
+    "scientific_parity": "All six frozen tasks passed, including two real one-round optimizer plus rescore workflows; complete prediction vectors matched exactly.",
+    "scientific_context": "Checkpoint, ordered heads, reporter scaffold and actual 524288-base genomic input window verified.",
+    "native_filter_addition": "Diff against executed parity backend adds only native filter_celltypes forwarding/serialization and allowlist entry. Prediction/optimization implementations are unchanged; regression covers native filtering.",
+    "runtime_isolation": "Both real API smoke sessions passed. Actual startup tool inventories exactly match respective arm allowlists. Final runner bytes match successful smoke runner.",
+    "validator": "Independent focused suite: 36 passed (deliverable, preflight, backend, runner). Includes required W1 start score, ordered independent rescore, wrong-context/arithmetic/provenance cases.",
+    "budgets_and_immutability": "Reviewed per-attempt and total SDK accounting controls, unknown-cost stop, fixed pair order, source/CLI hashes, immutable attempt directories and no implicit retry.",
+    "no_reference_feedback": "Controller references and authoritative scientific logs remain outside agent sandbox; validator runs after execution and does not coach the agent."
+  },
+  "reviewed_files": [
+    {
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/tool-access-evaluation-20261108/scripts/tool-access-evaluation/prepare_access_study.py",
+      "sha256": "99c03555062b1574365e401b47f34e830e79c0fbe291d5b67948bac29bb05348",
+      "bytes": 7228
+    },
+    {
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/tool-access-evaluation-20261108/scripts/tool-access-evaluation/run_access_study.py",
+      "sha256": "70aa0f09e172f6e3dae4e294b684c770af723cb742dd7f4e754636e12b4c704a",
+      "bytes": 34078
+    },
+    {
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/tool-access-evaluation-20261108/scripts/tool-access-evaluation/scientific_backend.py",
+      "sha256": "be992f2411b5f9b4c6458cfb3b914d6b5d7c5e815058c167aeaee3b2368fdaf9",
+      "bytes": 14298
+    },
+    {
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/tool-access-evaluation-20261108/scripts/tool-access-evaluation/sandbox_exec.py",
+      "sha256": "c81d6874f0436ae15b5c68b99eb9358d3ff3fb8c720ed23b9dc5df1e0c32b798",
+      "bytes": 10149
+    },
+    {
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/tool-access-evaluation-20261108/scripts/tool-access-evaluation/validate_deliverable.py",
+      "sha256": "7ce3e3c5d6e960bb4c85eb92aadbfbe9adf16256a9d91fecd34674322162e965",
+      "bytes": 26135
+    },
+    {
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/tool-access-evaluation-20261108/scripts/tool-access-evaluation/reference_preflight.py",
+      "sha256": "2c1cfc6aec107e615a2a8cdaab7b89e7059163d6849657b08708255e62064b28",
+      "bytes": 23972
+    },
+    {
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/tool-access-evaluation-20261108/scripts/tool-access-evaluation/api_smoke.py",
+      "sha256": "068d4776127f8feebb4ba0202bee277b9fa97b45bc93fc9e7691ceebe266b83b",
+      "bytes": 4223
+    },
+    {
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/tool-access-evaluation-20261108/scripts/tool-access-evaluation/summarize_access_study.py",
+      "sha256": "67e4c42282b6e0f035e52278f5be22f81fcf3fd7bbfebb84fdef48f0fb10f6b3",
+      "bytes": 21180
+    },
+    {
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/tool-access-evaluation-20261108/scripts/tool-access-evaluation/submit_access_study.slurm",
+      "sha256": "38284325dfda20af37cb24e8a686e68afd3683999472f8e00338fa7cbf3021e8",
+      "bytes": 1113
+    },
+    {
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/tool-access-evaluation-20261108/scripts/tool-access-evaluation/submit_access_preflight.slurm",
+      "sha256": "e8364abc9ff281e0c25d9a3232700c777c09a2bfbff7894903b857f622e45a75",
+      "bytes": 955
+    }
+  ],
+  "evidence_files": [
+    {
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/tool-access-evaluation-20261108/analysis/tool-access-evaluation/20261109/inputs/input_manifest.json",
+      "sha256": "91c5beab00448f435e0a343db317bb5c6786a53bc2741b5df886c54549de616b",
+      "bytes": 13791
+    },
+    {
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/tool-access-evaluation-20261108/analysis/tool-access-evaluation/20261109/scientific_parity_report.json",
+      "sha256": "f8f00c077c51924837d9c9379f42deacc9256f25e8ae44c37560a366c7aef418",
+      "bytes": 28515
+    },
+    {
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/tool-access-evaluation-20261108/analysis/tool-access-evaluation/20261109/actual_genome_window_verification.json",
+      "sha256": "4928b30caf5a2a8c1bc6747d1b88e195371fa7bc3558b2d9ae179975f1d13875",
+      "bytes": 1003
+    },
+    {
+      "path": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T201524Z-api-smoke-v3/results/api_smoke_report.json",
+      "sha256": "e3dc5acb1aabb78ca200ebc16035d28b05d346e1a46dd8484e48e895c1eba6ad",
+      "bytes": 729
+    },
+    {
+      "path": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T200021Z-reference-v1/code/scientific_backend.py",
+      "sha256": "6901e2680b242925ff514328b36ab7a33f41b4185f188d1740fb803c1c3b1ef9",
+      "bytes": 13758
+    },
+    {
+      "path": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T201524Z-api-smoke-v3/code/run_access_study.py",
+      "sha256": "70aa0f09e172f6e3dae4e294b684c770af723cb742dd7f4e754636e12b4c704a",
+      "bytes": 34078
+    },
+    {
+      "path": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T201524Z-api-smoke-v3/results/API_SMOKE_B/run_meta.json",
+      "sha256": "4602170bde4c8ea04a921ce6740827a65ce7aa996fbbe4ce64953d137c7af676",
+      "bytes": 2048
+    },
+    {
+      "path": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T201524Z-api-smoke-v3/results/API_SMOKE_B/raw_messages.jsonl",
+      "sha256": "f2e30d4df9834f570167940cc51084cd4cf8c079990df11045486dd2e695b5ed",
+      "bytes": 6379
+    },
+    {
+      "path": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T201524Z-api-smoke-v3/results/API_SMOKE_C/run_meta.json",
+      "sha256": "09bcedf5348541e29c1b20723bbe124342eecb2a84d86538857e9a3be5e2d362",
+      "bytes": 2162
+    },
+    {
+      "path": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T201524Z-api-smoke-v3/results/API_SMOKE_C/raw_messages.jsonl",
+      "sha256": "f8ccb4cb4477a69be3df842d7dc9a13ea7ff554e4159b6bcf80abf6f7e8d7121",
+      "bytes": 6407
+    },
+    {
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/tool-access-evaluation-20261108/analysis/tool-access-evaluation/20261109/software_validation.json",
+      "sha256": "72bda0ce39574525f4853a34628f942f21f76246e32db051b18572a0fd56f5c1",
+      "bytes": 314
+    }
+  ],
+  "test_evidence": {
+    "command": "/home/yang-joon.kim/.conda/envs/gReLu/bin/python -m pytest -q tests/test_tool_access_deliverable.py tests/test_tool_access_preflight.py tests/test_tool_access_backend.py tests/test_tool_access_runner.py",
+    "result": "36 passed in 2.96s",
+    "files": [
+      {
+        "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/tool-access-evaluation-20261108/tests/test_tool_access_deliverable.py",
+        "sha256": "7e45e69b5dbc1cc44b718720abcd3f37c976b7ca2f4a595967c2e8327ab6710d",
+        "bytes": 14112
+      },
+      {
+        "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/tool-access-evaluation-20261108/tests/test_tool_access_preflight.py",
+        "sha256": "9a949bdd230621c340cde29e8332e110ea83088b7731e45f1ae82c2eb8cac595",
+        "bytes": 4360
+      },
+      {
+        "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/tool-access-evaluation-20261108/tests/test_tool_access_backend.py",
+        "sha256": "83eceea07c0e8aa1fbd98e54dea55bcb614e0fd31cad7aba4015950dd89dd58c",
+        "bytes": 3708
+      },
+      {
+        "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/tool-access-evaluation-20261108/tests/test_tool_access_runner.py",
+        "sha256": "20370f03254f672892ffeccc9e13160eae7bcacbd17a05d7384700b932b0daf4",
+        "bytes": 12223
+      }
+    ]
+  },
+  "execution_scope": [
+    "Freeze these reviewed code/input bytes into the final study and bind the separate launch receipt to its manifest hash; no additional user confirmation is needed by this review.",
+    "Retain failed, time-limited and budget-limited attempts; do not replace outcomes with selective retries.",
+    "Resource matching means common limits and scientific capability. Native versus curated reference workflows consumed602 versus603 forwards under the common610cap.",
+    "The200USD SDK ceiling is an accounting/stop control with reserved overrun margin, not a provider-invoice guarantee. Unknown cost must halt subsequent paid sessions."
+  ],
+  "interpretation_limits": [
+    "Six deliberately selected tasks and two repetitions per arm provide descriptive paired evidence, not population-wide reliability.",
+    "This is low-level API versus curated access-layer availability on a shared scientific backend, not a bare native-package or complete-harness comparison.",
+    "One-round supplied-start optimization tests bounded execution and integration, not unrestricted scientific planning, biological efficacy or human time saved."
+  ],
+  "frozen_study": {
+    "path": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T201634Z-matched-study-v1/study.json",
+    "sha256": "01c508af2fdd4ee7a3f3c725ccf4c28e09a72674abcc59d5a323804e71576c39",
+    "reviewed_code_matches_frozen_copy": true,
+    "frozen_files_verified": 11,
+    "external_file_manifest_count": 147,
+    "scheduled_sessions": 24
+  }
+}

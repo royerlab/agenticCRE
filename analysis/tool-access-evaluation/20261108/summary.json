@@ -1,0 +1,163 @@
+{
+  "schema_version": "tool-access-evidence-summary-v1",
+  "date": "2026-11-08",
+  "scope": "Offline retrospective evidence; no new agent benchmark or scientific inference runs",
+  "run4b": {
+    "attempted_task_count": 37,
+    "runlog_rows": 41,
+    "tasks_missing_runlog": [
+      "X4",
+      "X5"
+    ],
+    "tasks_outside_human_cohort": [
+      "X4",
+      "X5",
+      "Z5"
+    ],
+    "canonical_traces_available": 35,
+    "human_tasks_full_portal_trace_match": 33,
+    "human_tasks_unique_portal_timeline_match": 34,
+    "human_tasks_native_schema_present": 33,
+    "human_tasks_trace_sequences_available": 23,
+    "human_tasks_tool_records_available": 34,
+    "current_session_count": 38,
+    "superseded_container_count": 84,
+    "posthoc_recovered_tasks": [
+      "N2"
+    ]
+  },
+  "run4b_event_audit": {
+    "task_count": 34,
+    "available": 34,
+    "partial": 0,
+    "unavailable": 0,
+    "posthoc_recovered_tasks": [
+      "N2"
+    ],
+    "raw_event_records": 17537,
+    "unique_calls": 4331,
+    "result_body_records": 0,
+    "events_missing_stable_id": 235,
+    "start_ids_without_terminal": 5,
+    "terminal_ids_without_start": 2,
+    "operational_call_outcomes": {
+      "science": {
+        "total": 2153,
+        "success": 0,
+        "failure": 15,
+        "pending": 2138
+      },
+      "infrastructure": {
+        "total": 2151,
+        "success": 0,
+        "failure": 13,
+        "pending": 2138
+      },
+      "unknown": {
+        "total": 27,
+        "success": 0,
+        "failure": 0,
+        "pending": 27
+      },
+      "all": {
+        "total": 4331,
+        "success": 0,
+        "failure": 28,
+        "pending": 4303
+      }
+    }
+  },
+  "accepted_pilot": {
+    "runs": 18,
+    "arms": {
+      "on": {
+        "n": 9,
+        "sdk_cost_usd": 193.72681425000002,
+        "science": {
+          "success": 669,
+          "failure": 28,
+          "pending": 21
+        },
+        "infrastructure_calls": 640,
+        "published_normalization_matches": 9
+      },
+      "off": {
+        "n": 9,
+        "sdk_cost_usd": 17.375944,
+        "science": {
+          "success": 112,
+          "failure": 17,
+          "pending": 7
+        },
+        "infrastructure_calls": 21,
+        "published_normalization_matches": 9
+      }
+    },
+    "artifact_checks": {
+      "captured_artifacts": {
+        "unknown": 17,
+        "pass": 1
+      },
+      "design_result_consistency": {
+        "fail": 8,
+        "pass": 9,
+        "unknown": 1
+      },
+      "final_sequence": {
+        "pass": 18
+      },
+      "optimizer_arithmetic": {
+        "pass": 12,
+        "unknown": 6
+      },
+      "optimizer_csv_artifacts": {
+        "pass": 17,
+        "fail": 1
+      },
+      "optimizer_output_link": {
+        "pass": 17,
+        "unknown": 1
+      },
+      "scored_call_link": {
+        "pass": 17,
+        "unknown": 1
+      }
+    },
+    "prediction_vectors": 264,
+    "arithmetic_states": {
+      "pass": 264
+    },
+    "target_partition_states": {
+      "unknown": 261,
+      "checked": 3
+    }
+  },
+  "prospective": {
+    "tasks": 6,
+    "arms": 2,
+    "repetitions": 2,
+    "sessions": 24,
+    "selection": "Two operations, two compositions and two workflows selected before new agent outcomes. Includes familiar requests and new combinations; deliberately small mechanistic sample.",
+    "randomization": "Within each task/repetition block randomize order B/C; separate fresh working dirs and sessions; no previous transcripts or grader visibility.",
+    "repeat_extension": "Three reps would be36sessions; decide before observing arm advantage. Neither24 nor36 establishes population-wide reliability."
+  },
+  "new_benchmark_api_requests": 0,
+  "new_gpu_jobs": 0,
+  "cost_scope": "Offline scripts make no API/model calls. This excludes the cost of this interactive Codex session and assisting agents; their charges were not available to these scripts.",
+  "input_sha256": {
+    "run4b_inventory.json": "a990d636bdd9d9339b19526a6cd08be501810be6b0d8ce5bc1436f8bf90e2281",
+    "run4b_calls.json": "193580ef394dfe92fcf4ff0e58b758d71f8412ff98559caaf917fb421471bc3a",
+    "pilot_calls.json": "6010f73b636cbfef1420e59dc1ec3eb1bb9062ec38aa680aebe565ee69dfe1ac",
+    "pilot_artifacts.json": "031258f2b8d27e6f2f845a43968f0b43fced2fc4fd28f4008501dcab5df8243d",
+    "pilot_prediction_arithmetic.json": "477c18f6372eccbf91ab30016e2710aacc6986f7fe60d5c816496ee86de61d8e",
+    "minimal_comparison_protocol.json": "3a3715ff7441e61eaa07dadfa5afe56f835e80ef8ae55b4fb32fe8746be64f9d"
+  },
+  "evaluator_sha256": {
+    "audit_artifacts.py": "c58ccaffd86372f267326049067d33e73748d9af6cd7614d2bb7532874b7e8f6",
+    "audit_calls.py": "8ee95250a2996f057ba1c4c672c95936fd7fa0fe0abe4ef4ccd87e7f488d63db",
+    "audit_prediction_vectors.py": "c7e7e9032a187179f6ebfa33bc5c2f305697510559c72b18b5bd9d2aa07a206b",
+    "audit_run4b_calls.py": "2808f4ccbb1bfcc7b95a733120ead928fbefcdc5236bede9ff2a95151e60202b",
+    "build_report.py": "1bfeb79cc64f0e5d69bc3bbaf08c0b6ebf40102a7f9de2c8fa598d09fbb2031e",
+    "inventory_run4b.py": "bc122e3569a7b1927a6ed94ea0e153f79aa51345671110d60ce1019369082602"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "study_sha256": "27101918166b2345977bd0116b28624044813f06ed3c8543aa0f93a0d2755c3e",
+  "authorization_kind": "user_autonomous",
+  "gates_passed": [
+    "GPU reference parity passed",
+    "OS isolation on allocated node passed",
+    "offline paired runner smoke passed",
+    "Separate long-duration API smoke completed beyond 65 seconds in both arms",
+    "independent reviewer found no launch blocker"
+  ],
+  "review_source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-tool-access-evaluation/20261109T205505Z-matched-study-v2-r2/launch_review.json",
+  "review_sha256": "f6f1111f1103ea32e0a27c3f36e7ca9cace219e5b1cafc57f6a2c6cdf8ad7152",
+  "reviewer": "independent GPT-6 Astra final launch review",
+  "created_at": "2026-11-09T20:57:28.001902+00:00",
+  "scope": "24 corrected sessions; same scientific design, $7/session and shared $200 budget with $12 external reserve. Original5attempt infrastructure pilot preserved, not pooled.",
+  "known_pre_v2_tooling_api_cost_usd": 2.3882269,
+  "unresolved_prior_session_configured_cap_usd": 7,
+  "external_reserved_usd": 12,
+  "payload_inventory_source": "analysis/tool-access-evaluation/20261109/launch_payload_inventory.json",
+  "payload_policy": "Exactly identical prompts and DNA inputs as original approved frozen study; no new scientific payload."
+}
