@@ -1,0 +1,156 @@
+{
+  "all_full_scientific_evaluations_equal": true,
+  "allowed_differences": [
+    "Relocated result/cohort/output paths",
+    "Separate compatibility policy/source metadata",
+    "Post-hoc parser revision/policy metadata"
+  ],
+  "archive_sha256": "bd649f544846de1acada132aef525c31d867a760bdf9d1c851d5a0daaebd02da",
+  "base_independent_validation_sha256": "5e08d3d46f59efded23aafd1061eb17bc637c99a3c875d4b49d8b572580dcb68",
+  "checked_at_utc": "2026-11-09T21:33:51.809211+00:00",
+  "cohorts": {
+    "v1_smoke": {
+      "attempts": 1,
+      "input_tokens": 14205,
+      "known_cost_usd": "0.069255",
+      "model_calls": 5,
+      "outcome_status_counts": {
+        "cache_miss": 9,
+        "ok": 1
+      },
+      "output_tokens": 1776,
+      "replay_status_counts": {
+        "cache_miss": 9,
+        "hit": 1
+      },
+      "reservations": 1,
+      "tool_calls": 10
+    },
+    "v1_study": {
+      "attempts": 30,
+      "input_tokens": 596757,
+      "known_cost_usd": "2.933526",
+      "model_calls": 144,
+      "outcome_status_counts": {
+        "cache_miss": 200,
+        "ok": 65
+      },
+      "output_tokens": 76217,
+      "replay_status_counts": {
+        "cache_miss": 200,
+        "hit": 65
+      },
+      "reservations": 30,
+      "tool_calls": 265
+    },
+    "v2_smoke": {
+      "attempts": 1,
+      "input_tokens": 17217,
+      "known_cost_usd": "0.103311",
+      "model_calls": 2,
+      "outcome_status_counts": {
+        "ok": 4
+      },
+      "output_tokens": 3444,
+      "replay_status_counts": {
+        "hit": 4
+      },
+      "reservations": 1,
+      "tool_calls": 4
+    },
+    "v2_study": {
+      "attempts": 30,
+      "input_tokens": 518261,
+      "known_cost_usd": "2.757843",
+      "model_calls": 60,
+      "outcome_status_counts": {
+        "ok": 120
+      },
+      "output_tokens": 80204,
+      "replay_status_counts": {
+        "hit": 120
+      },
+      "reservations": 30,
+      "tool_calls": 120
+    }
+  },
+  "coordinator_reported_validation": {
+    "blocking_flake8_errors": 0,
+    "full_focused_offline_suite": {
+      "elapsed_seconds": 4.37,
+      "passed": 595,
+      "python_version": "3.10.16"
+    },
+    "full_repository_ci_pass_claimed": false,
+    "independent_security_review": {
+      "original_assertions_unchanged": 82,
+      "python_versions": [
+        "3.10.16",
+        "3.11.3",
+        "3.12.12"
+      ],
+      "tests_passed_per_python_version": 102,
+      "xfail_or_skip_added": false
+    },
+    "provenance": "Reported by root coordinator; not rerun by the archive regression reviewer."
+  },
+  "cost_token_model_call_and_tool_call_counts_equal": true,
+  "extracted_archived_source_files_unchanged_per_interpreter": 529,
+  "full_repository_ci_pass_claimed": false,
+  "gpu_jobs": 0,
+  "guarded_data_reads_per_interpreter": {
+    "3.10.16": 428,
+    "3.11.3": 428,
+    "3.12.12": 428
+  },
+  "identical_fingerprint_across_interpreters": true,
+  "limitations": [
+    "This verifies unchanged scientific evaluation of archived observations, not provider reproducibility or biological validity.",
+    "Costs are controller-recorded API usage, not independently certified invoices."
+  ],
+  "maintained_primary_to_posthoc_flow_equal": true,
+  "network_and_process_launches_forbidden": true,
+  "new_api_calls": 0,
+  "new_scientific_calls": 0,
+  "no_original_hpc_data_read_during_evaluation": true,
+  "original_archived_source_files_unchanged": 529,
+  "packer_sha256": "0b4e5ac09ee59e76a4298cc6fe4b4f20ce3d8d849fb839e150af91248df19781",
+  "per_interpreter_receipt_sha256": {
+    "py310": "abc982c121d0cebd89935c3c9b29455f1a7b6184391d2b52974d3929db058ca2",
+    "py311": "886d9bee4fc994e324262f8cf73ef7032be9d1e7bae3b90c3bec090c8df7e44c",
+    "py312": "c3ceaa62e2585c7d01af91da4a36833790a205a16945105a7d8a17ed2de30634"
+  },
+  "posthoc_metrics_rows_outcomes_equal": true,
+  "primary_metrics_rows_outcomes_equal": true,
+  "python_versions": [
+    "3.10.16",
+    "3.11.3",
+    "3.12.12"
+  ],
+  "raw_ordered_and_multiset_trace_hashes_equal": true,
+  "regression_driver_sha256": "c9efe64ae5f4920f0e5e1fbd0001ce1c2b79ac62f962f7788a311f9e1af05ed1",
+  "reservation_records_per_interpreter": 62,
+  "reviewer": "independent harness_audit agent",
+  "schema_version": 1,
+  "scientific_fingerprint_sha256": "3b1608128ca69cfaa7bdd9c6f8d000cb7604e56332ca20190b04d05e603185ee",
+  "scientific_fingerprint_sha256_per_python_version": {
+    "3.10.16": "3b1608128ca69cfaa7bdd9c6f8d000cb7604e56332ca20190b04d05e603185ee",
+    "3.11.3": "3b1608128ca69cfaa7bdd9c6f8d000cb7604e56332ca20190b04d05e603185ee",
+    "3.12.12": "3b1608128ca69cfaa7bdd9c6f8d000cb7604e56332ca20190b04d05e603185ee"
+  },
+  "scope": "Independent stdlib-only regression on all archived study and separate smoke records; unchanged frozen Python 3.10 analysis is the baseline. Synthetic depth-boundary tests and repository CI are separate.",
+  "smoke_attempts_per_interpreter": 2,
+  "source_sha256": {
+    "score_bounded.py": "57ac5b9bb4db5898015896b7df1b54b0b935e3e6ec8e6852d4bbf7e79ae3c60f",
+    "score_bounded_v2.py": "34d8acec3050ff4f2649df37397bef40eb54447bbd94df9ce0c4eed648b0838e",
+    "score_bounded_v2_compat.py": "e9b30b19722cb802ecf900ccef8dd889993d7d2679d0a1dd92122793d39f0764",
+    "sensitivity_bounded_v2.py": "a80357bff091a5b1b37fd8f4dc8990287824613ef219a6a02400d31f7d64e6d9",
+    "sensitivity_bounded_v2_compat.py": "643bf43ca3e08d72744f882e62bd2088d1c4e2dc441192c36e7ed4a6b53a790f",
+    "summarize_bounded.py": "077a6383b0920f8705d9acce90c5ccd3bf15f8d601425fe05deba643a54f5d73",
+    "summarize_bounded_v2.py": "894e52f44e2e46d779c80474d64e95fc64a0461413a234544fd3b714ad4a6a1f",
+    "summarize_bounded_v2_compat.py": "b067a7e4c692853a64d0e0d57dfea5237d1e4ae0293ece8f37db6e161931fce5"
+  },
+  "status": "passed",
+  "study_attempts_per_interpreter": 60,
+  "total_known_cost_usd_all_60_study_and_2_smoke_records": "5.863935"
+}

@@ -1,0 +1,2659 @@
+{
+  "exclusions": [
+    "No recursive outputs/ or coordination/ inclusion; only exact listed files.",
+    "All .env/auth/credential files, home directories, key stores, caches, hidden metadata, debug dumps, network logs, and unknown files are excluded.",
+    "Launch stdout/stderr and empty ledger.lock files excluded; batch completion, result records and reservations retain verification data.",
+    "Synthetic test directories, fake-transport run records, drafts, manifest-test directories and failed intermediate integration records excluded. Pinned offline summary receipts remain.",
+    "Rendered plots are already published separately and are excluded from this raw-evidence archive.",
+    "Checkpoint weights and H5AD excluded; replay fixtures and archived task mapping suffice for replay verification. Historical weight-byte verification limitation retained.",
+    "This proposed inventory file is not its own input; packer should create a separate archive manifest."
+  ],
+  "files": [
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-cohort-20261109-v1/expected_attempts.json",
+      "sha256": "65c4cf53053ab33959fa909683a8ddd92cd90693105fba93a67bee24b387842b",
+      "size": 1515
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-cohort-20261109-v1/prepared.json",
+      "sha256": "0a28faa7f437c04d33db9138c6b38beea40c5431731b8589bf46b3365a104c0d",
+      "size": 1181
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-cohort-20261109-v1/protocol.json",
+      "sha256": "30ff7ef0dc1c121eff92839ee03aacb2f6b902aa7b1c71747e75b0f9b0dea98a",
+      "size": 2646
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-cohort-20261109-v1/references.json",
+      "sha256": "e26127990015dfbeb4b15e17cd870b043e7fe2c4df6ce0a384c7b8974f25203e",
+      "size": 8839
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-cohort-20261109-v1/runtime_config.json",
+      "sha256": "91c4ed2a8707f870656ef394afb816f9a6b3d04b74844095c86721e1d5208091",
+      "size": 8202
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-cohort-20261109-v1/tasks.json",
+      "sha256": "126197b08614d69674b17e683e4a75e7b7d7628b3c8b4e0d905ed62dddbfc521",
+      "size": 7806
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-cohort-20261109-v1/tasks.jsonl",
+      "sha256": "4d0cf4787943a31e96ebdabb4b127be6541c457f8affdcc1c68dc8fd36697883",
+      "size": 7722
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-cohort-20261109-v2/additional_reservation_proposal.json",
+      "sha256": "cb9bf3321e4e40289704a315239ed400483f62cf128feb3c42f6673fc492d476",
+      "size": 980
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-cohort-20261109-v2/expected_attempts.json",
+      "sha256": "bea0a179f6fd9cdef78149167cb8a54ac5d90b150c4c54528bf194a25adf85b2",
+      "size": 1515
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-cohort-20261109-v2/offline_validation.json",
+      "sha256": "55843bcb8f74da4fb6ebac9fe2adeefe2bfabd4eb3a6b2ac6aff672c790b92e0",
+      "size": 835
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-cohort-20261109-v2/prepared.json",
+      "sha256": "cb21e99f1cd96ab18a1624cfb0ee6963c4717430aca0331431042252e13c58ee",
+      "size": 1680
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-cohort-20261109-v2/protocol.json",
+      "sha256": "34f9169487077d2442b40187f07a7fd7d908f29110046474c0f4e304c9142196",
+      "size": 5271
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-cohort-20261109-v2/references.json",
+      "sha256": "496f7eaf6956b52dfcbc353d5087fc6aa0f73f3768c92809a2a7c7ae1a4145c8",
+      "size": 18160
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-cohort-20261109-v2/runtime_config.json",
+      "sha256": "8c52577f9835ece1aa55b8cba8b86b31817241708d85be97c9d0ce1286b8b64a",
+      "size": 8944
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-cohort-20261109-v2/source_hashes.json",
+      "sha256": "4fcef9752df7e1b4e4ca5b3c15a1bce8b241c8e34bb08ff2bdd223b0af68d4f7",
+      "size": 642
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-cohort-20261109-v2/tasks.json",
+      "sha256": "234ed3c17f153d71145628a8fecea3c8f61d5e8b1690cd0f298ea22d3fe791a8",
+      "size": 10806
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-integration-20261109-v1/integration_summary.json",
+      "sha256": "229076935cb9e7966ccb2f51b2ebd92875151bc921b7a4360869a84a2fc11f65",
+      "size": 1080
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-integration-20261109-v2-r2/integration_summary.json",
+      "sha256": "f63673041a0a783c0aab34428e3958169db65d7370171f95abbda1e81aa8d72c",
+      "size": 1370
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/batch_completed.json",
+      "sha256": "9ad86b538cef2a1b8d35d1e16a7363a9525d95d19a45cec1af5e09aa0c9448c2",
+      "size": 11045
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/batch_started.json",
+      "sha256": "3a103f21ba49dddc67be392f317e035a0054eb90b06e4dff1ef453e2ee27b62d",
+      "size": 310
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/index.json",
+      "sha256": "8fb09e63268cdcee473ba576289bb47d4238201fe5ecb0fc1f4d98cd8d9339b6",
+      "size": 585
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/offline_evidence.json",
+      "sha256": "dd2b87b80cedea54dbbc14730b5a3ace69ad5beb4e46e02bf94414d995e4c0f9",
+      "size": 2839
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/smoke.json",
+      "sha256": "57f3db76ea8cf4a91259047975be0add0a3f3febdaf25bfa39b8483142448e57",
+      "size": 5501
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/smoke_infrastructure_go.json",
+      "sha256": "09a989cef1473146aa1f73cbb1dc396e382b6ea2a4acf4081355fa65d5e7cce9",
+      "size": 1515
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/smoke_ledger/bounded-evidence-20261109-v1.smoke.R1.a001.reservation.json",
+      "sha256": "ee5aa6e9ae1e4b2ecb46af40ea519708c967a7243601ea7f845b02bc1581d852",
+      "size": 305
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study.json",
+      "sha256": "6e6895a033094b1cf801bf3008f12819bae7c190f6ac5b90581d50c86059cbf7",
+      "size": 11806
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study_ledger/bounded-evidence-20261109-v1.R1.r001.a001.reservation.json",
+      "sha256": "7e2430c65b945a4ab99e5794d9b093379d058543d17abdc0d7f0d75607080bdc",
+      "size": 303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study_ledger/bounded-evidence-20261109-v1.R1.r002.a001.reservation.json",
+      "sha256": "3fb83e75d0a1fcc64524ab744617bab37ef28e979bbca6029d0a4e138948deaf",
+      "size": 303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study_ledger/bounded-evidence-20261109-v1.R1.r003.a001.reservation.json",
+      "sha256": "e2d845c6da3221acea7e1484b932c7ff8463c532df9529d310fbf5ff310a5831",
+      "size": 303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study_ledger/bounded-evidence-20261109-v1.R1.r004.a001.reservation.json",
+      "sha256": "30d8d38cb2376855edcac5e3a2165396ed853b672bdb71cc89a4d2beca203a48",
+      "size": 303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study_ledger/bounded-evidence-20261109-v1.R1.r005.a001.reservation.json",
+      "sha256": "593a6e307c423c088c13e960398370149b8d7bfa45ad974f4db83dbd630c9c1b",
+      "size": 303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study_ledger/bounded-evidence-20261109-v1.R1.r006.a001.reservation.json",
+      "sha256": "3c82639de97aadad9bc5f8726f2c841fec1743927c4702d38a314acb2267cbd2",
+      "size": 303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study_ledger/bounded-evidence-20261109-v1.R1.r007.a001.reservation.json",
+      "sha256": "129f5bd0840dbd5592443bb2e8bcf65119059bce31273fa9da153d67f1f37fd3",
+      "size": 303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study_ledger/bounded-evidence-20261109-v1.R1.r008.a001.reservation.json",
+      "sha256": "51ddb6a3e16a5bb2ad0361eb69fd0da94c2b28fabe025949d2c84c5816210905",
+      "size": 303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study_ledger/bounded-evidence-20261109-v1.R1.r009.a001.reservation.json",
+      "sha256": "c8329e1ad6180684cb163cd6d80c00d2d46308d63e7ad37ca68f8fc9443b2014",
+      "size": 303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study_ledger/bounded-evidence-20261109-v1.R1.r010.a001.reservation.json",
+      "sha256": "c7876bde6620fb177c9fd496cd6339fb0ed6930dc98312354f7628ec6dc5a38a",
+      "size": 303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study_ledger/bounded-evidence-20261109-v1.R2.r001.a001.reservation.json",
+      "sha256": "8e9942e7cb93b20bdd46ee3995fef3c84a6c1a50e97d45eb85842fad853d5246",
+      "size": 303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study_ledger/bounded-evidence-20261109-v1.R2.r002.a001.reservation.json",
+      "sha256": "f163b21f2bb1837678ad876df8753cfaa17d5afdda480d9ae87aefddc3c50e59",
+      "size": 303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study_ledger/bounded-evidence-20261109-v1.R2.r003.a001.reservation.json",
+      "sha256": "64c12068806780b0fef767a4c019b5297d2b3a9010708f794ff06717d874e180",
+      "size": 303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study_ledger/bounded-evidence-20261109-v1.R2.r004.a001.reservation.json",
+      "sha256": "563c862053567fa80978795fff5f90b546e05b881427a4a60a2716c334fe624e",
+      "size": 303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study_ledger/bounded-evidence-20261109-v1.R2.r005.a001.reservation.json",
+      "sha256": "62a9c45bf9f5925b9a3f6dc627548e9f09fe45b9be28a1ec2493010e2444ccb4",
+      "size": 303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study_ledger/bounded-evidence-20261109-v1.R2.r006.a001.reservation.json",
+      "sha256": "d7dfcb0be4b35570327dc46dee2771ed51035eca47c2fd5a2a31f62614f2e766",
+      "size": 303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study_ledger/bounded-evidence-20261109-v1.R2.r007.a001.reservation.json",
+      "sha256": "f07f1f73b5ddcb0db86211073c47d40c91d8b3380e56ac1ebf4add714dff96f6",
+      "size": 303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study_ledger/bounded-evidence-20261109-v1.R2.r008.a001.reservation.json",
+      "sha256": "d885a6a463977ce20a93ad4ddd95d2d04a093f90760bb6bec4feb33221ff0c38",
+      "size": 303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study_ledger/bounded-evidence-20261109-v1.R2.r009.a001.reservation.json",
+      "sha256": "909701ea37ead0c3533c6bd75395173ada64398280f1a3344ae5c624c1faa68f",
+      "size": 303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study_ledger/bounded-evidence-20261109-v1.R2.r010.a001.reservation.json",
+      "sha256": "2a76eee5bd3bea3fae7e60f6fc7c12f12ee7b2a9c3f94352fac4dc6428ca2bd5",
+      "size": 303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study_ledger/bounded-evidence-20261109-v1.R3.r001.a001.reservation.json",
+      "sha256": "0ee864cffa64dc196445d54466437c0f4248d6cb0993aecd167e30467f57da94",
+      "size": 303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study_ledger/bounded-evidence-20261109-v1.R3.r002.a001.reservation.json",
+      "sha256": "ba7a2988c019350ad4e0bfb15f8591bbfd9b439a10044fd9761f6ce57d614553",
+      "size": 303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study_ledger/bounded-evidence-20261109-v1.R3.r003.a001.reservation.json",
+      "sha256": "288a67c0a829fcba2a7543cb0a76fa6a5129757f0144996092bc33a72ab3d6aa",
+      "size": 303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study_ledger/bounded-evidence-20261109-v1.R3.r004.a001.reservation.json",
+      "sha256": "c136f0ac8a48033538815549717fe698e1294c6dce4630313d25b719e117fdf6",
+      "size": 303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study_ledger/bounded-evidence-20261109-v1.R3.r005.a001.reservation.json",
+      "sha256": "5b25e3d17c594848c4a4762ae5ef3cf8b1724bdeb0185aad8d4e995d140f2e35",
+      "size": 303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study_ledger/bounded-evidence-20261109-v1.R3.r006.a001.reservation.json",
+      "sha256": "13a718b8f0c4dfc64bce2e64b110ccf146d184a35e2852f4870ebfadc4c01ac1",
+      "size": 303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study_ledger/bounded-evidence-20261109-v1.R3.r007.a001.reservation.json",
+      "sha256": "97463afe04c55ebd28970a018c5006912b00b3e204cf916b1a27c99953fcbe1a",
+      "size": 303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study_ledger/bounded-evidence-20261109-v1.R3.r008.a001.reservation.json",
+      "sha256": "a03a0fd4f88c749efc7c9ed2473671d46c8a147a4709c489e627fb76be888f4f",
+      "size": 303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study_ledger/bounded-evidence-20261109-v1.R3.r009.a001.reservation.json",
+      "sha256": "6278d5005e7031552b8711e01b8ff4bdf605146d67d88569012faef754891769",
+      "size": 303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v1/study_ledger/bounded-evidence-20261109-v1.R3.r010.a001.reservation.json",
+      "sha256": "77ed69b3d31900b7f663b34cde29897a958f1ea43913bd66aec6acdac5d8ad98",
+      "size": 303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/batch_completed.json",
+      "sha256": "0312f4ac9f271107978fd78a5438e09fe2ce2ed9f5b8d46c87f5b0e16cb90306",
+      "size": 10902
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/batch_started.json",
+      "sha256": "aa6d723b3598caa521e2767f16985e4a13258f681b6ce26d9fc0e233ba57259f",
+      "size": 310
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/coordinator_GO.json",
+      "sha256": "6187f481464472ceb4833ada53e26cdd12529427c0a8fb30e08186f7216fbd5a",
+      "size": 1727
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/enabled_index.json",
+      "sha256": "1702db42a33f33ea7762c427d65f0c8590e8f090830ba27f89f35d2aab6e7413",
+      "size": 819
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/peer_review_closure.json",
+      "sha256": "efb4ebbf5e6c66981e49e41ded5b1c8eab295f13b9b99bc3bcf4374b2c942cc2",
+      "size": 721
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/review_handoff.json",
+      "sha256": "cb41e517fd29db7c37ee1f79d1050e6c70e51f95704104e698836db22293e4d6",
+      "size": 1478
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/smoke.disabled.json",
+      "sha256": "b5a77c1650fe95a657857ada1a3a997cd2d8b4fc35c6914bcf9771c4fa0fe7f2",
+      "size": 6588
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/smoke.enabled.json",
+      "sha256": "da7729fc886f534486c7378b86dd22bcb519c90073e23b94cfbf81454f3ad5d0",
+      "size": 6634
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/smoke_infrastructure_go.json",
+      "sha256": "a314bd631529cdb3638e7e27bf8183589d92d2f731b3cbf4bc706375da333ee7",
+      "size": 1250
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/smoke_ledger/bounded-evidence-20261109-v2.smoke.R1.a001.reservation.json",
+      "sha256": "f1a8401c077feb0b1e0aad4b08d2cba94fc0541c9d5457bb984989ddb6667293",
+      "size": 304
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study.disabled.json",
+      "sha256": "d1437eeaa681728587490cb998d0328c5774b15ed30aa0e64945d1fadc99acee",
+      "size": 11273
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study.enabled.json",
+      "sha256": "62b84d03c5c6b244d80f3c3af44c0b2f37dc73398d666e4eed326e3a6d42abf0",
+      "size": 12739
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study_ledger/bounded-evidence-20261109-v2.R1.r001.a001.reservation.json",
+      "sha256": "1fc5b2d5c5b4f385e642aeeb36a818092d127b3c56939c78afd26f14963c7070",
+      "size": 302
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study_ledger/bounded-evidence-20261109-v2.R1.r002.a001.reservation.json",
+      "sha256": "a80465439b8696d6de02e035e27590a4ef5e0d459b3383f41b14a601336cc7ad",
+      "size": 302
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study_ledger/bounded-evidence-20261109-v2.R1.r003.a001.reservation.json",
+      "sha256": "b1bb582acba3dc6aede443df8ffe5833e4b70d4812d16fccaa1050805de7a047",
+      "size": 302
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study_ledger/bounded-evidence-20261109-v2.R1.r004.a001.reservation.json",
+      "sha256": "5b371fcc7c7e6d4f7b02a5d0eadd5366ee042835db4210fd486e857ac46a8ee8",
+      "size": 302
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study_ledger/bounded-evidence-20261109-v2.R1.r005.a001.reservation.json",
+      "sha256": "ce8ebaee92aee6f179c789ee0ab663cfe4a42fe40b2973181b96f938a8b6d09d",
+      "size": 302
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study_ledger/bounded-evidence-20261109-v2.R1.r006.a001.reservation.json",
+      "sha256": "6a06165536f2989c999254762b9c5c16a4cf59bd8a5338cc816329c17e877527",
+      "size": 302
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study_ledger/bounded-evidence-20261109-v2.R1.r007.a001.reservation.json",
+      "sha256": "03ef9acae1334cce89ffa0201370cd99ca25f3143cb76c0e138a4c3ca3530225",
+      "size": 302
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study_ledger/bounded-evidence-20261109-v2.R1.r008.a001.reservation.json",
+      "sha256": "0baace88ad6311f9440c416ac1076c7c9594afa887170efd06ad47f33860fe80",
+      "size": 302
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study_ledger/bounded-evidence-20261109-v2.R1.r009.a001.reservation.json",
+      "sha256": "cca6a90007ee5a0fe7ffdc478d0c5bf501736682584584825728be8822d9924b",
+      "size": 302
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study_ledger/bounded-evidence-20261109-v2.R1.r010.a001.reservation.json",
+      "sha256": "9ed3c25d374c4f38489aa653af31713101436fe657f0b739c6750123b1b9ae44",
+      "size": 302
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study_ledger/bounded-evidence-20261109-v2.R2.r001.a001.reservation.json",
+      "sha256": "1835d2350260fc86991867b78a7b9bd588a7dbcbd799a8ab5b43626d53516665",
+      "size": 302
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study_ledger/bounded-evidence-20261109-v2.R2.r002.a001.reservation.json",
+      "sha256": "ea319504a51d9cacacc8f24dd4f09a57260afaf118afaa763583a1ef8bb06e73",
+      "size": 302
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study_ledger/bounded-evidence-20261109-v2.R2.r003.a001.reservation.json",
+      "sha256": "da42dac09432dca33debc1d5400d9b144af7e23d945380babc915d17ad94b3e7",
+      "size": 302
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study_ledger/bounded-evidence-20261109-v2.R2.r004.a001.reservation.json",
+      "sha256": "5829a8ee3ad4e230e20f19468584204aa124de1c174076a5bd3ae17d7c6cb674",
+      "size": 302
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study_ledger/bounded-evidence-20261109-v2.R2.r005.a001.reservation.json",
+      "sha256": "859ce17f22d501dafc4905d261188bda5e5d665a6abd5d3c22e6f1d81084416e",
+      "size": 302
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study_ledger/bounded-evidence-20261109-v2.R2.r006.a001.reservation.json",
+      "sha256": "520abc8c2867fc9dd1e17b81560220637971458a988d88a04ea4760eb3b5f61d",
+      "size": 302
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study_ledger/bounded-evidence-20261109-v2.R2.r007.a001.reservation.json",
+      "sha256": "9fef93a4afb21571facab90b18998bec66868a28cb0354baf63b8341f037d4f9",
+      "size": 302
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study_ledger/bounded-evidence-20261109-v2.R2.r008.a001.reservation.json",
+      "sha256": "ba177d62f9311e2306c0f47794c78eb5217064123b8671c020559139d351032b",
+      "size": 302
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study_ledger/bounded-evidence-20261109-v2.R2.r009.a001.reservation.json",
+      "sha256": "bd9b890e8624f4e9177035c68bc0a87340cde66563f6d5f4e9d665e625337d60",
+      "size": 302
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study_ledger/bounded-evidence-20261109-v2.R2.r010.a001.reservation.json",
+      "sha256": "7961445e3564ee5f353dea1e657d3f6a7afb0529ba5a7662b00c59541f0ac9e0",
+      "size": 302
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study_ledger/bounded-evidence-20261109-v2.R3.r001.a001.reservation.json",
+      "sha256": "51130c1722463a337b05180d11df17961ec248bf6edddc7639e213acd46f3e25",
+      "size": 302
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study_ledger/bounded-evidence-20261109-v2.R3.r002.a001.reservation.json",
+      "sha256": "5d7e8d096ea4d2f43eb1eafc20d4d6de9686c002a246efb12a2591c68855468a",
+      "size": 302
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study_ledger/bounded-evidence-20261109-v2.R3.r003.a001.reservation.json",
+      "sha256": "5b5c381b1647d7ad16014635283cf751fdb1d31ff1a0f331b74160594c84c47e",
+      "size": 302
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study_ledger/bounded-evidence-20261109-v2.R3.r004.a001.reservation.json",
+      "sha256": "4078e6eb5abda002d99c6ca83e903ad2c40406d0a1c2e13815fc0d93295c4ee3",
+      "size": 302
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study_ledger/bounded-evidence-20261109-v2.R3.r005.a001.reservation.json",
+      "sha256": "c9465327d414897f7bef392b4932afb43c83b38264be01ec7a443b5ec95fb565",
+      "size": 302
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study_ledger/bounded-evidence-20261109-v2.R3.r006.a001.reservation.json",
+      "sha256": "509241e3a78bb1819c6692737ea32ebe8ff1217cea1f6e2ec2c6efab69bc8a59",
+      "size": 302
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study_ledger/bounded-evidence-20261109-v2.R3.r007.a001.reservation.json",
+      "sha256": "300148dbd66890a5203680134e7bf2d45d04b5449ee34f53202820e2d5a459ba",
+      "size": 302
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study_ledger/bounded-evidence-20261109-v2.R3.r008.a001.reservation.json",
+      "sha256": "4b8e3ee3b685bd56275b6d1bdfbbde46f9c10857c16ced994d4b59be59db6192",
+      "size": 302
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study_ledger/bounded-evidence-20261109-v2.R3.r009.a001.reservation.json",
+      "sha256": "b56581d3aaa7d58f46948289a134346f2f3ef8958f9eca39efbaa8c9e0f091cf",
+      "size": 302
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-launch-20261109-v2/study_ledger/bounded-evidence-20261109-v2.R3.r010.a001.reservation.json",
+      "sha256": "e7a71922df354d5d474dc9ac4c0d797f781eafcb9d73bb9a427bacd020866270",
+      "size": 302
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-paid-smoke-20261109-v1/R1/smoke/bounded-evidence-20261109-v1.smoke.R1.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-paid-smoke-20261109-v1/R1/smoke/bounded-evidence-20261109-v1.smoke.R1.a001/replay_audit.json",
+      "sha256": "618aa268c8824a44361b3cd94b8b17f81de1d92d52afa4e819f6458e5cf15bb1",
+      "size": 15169
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-paid-smoke-20261109-v1/R1/smoke/bounded-evidence-20261109-v1.smoke.R1.a001/result.json",
+      "sha256": "414e4bbb329b85bf063a403863076cfa9f376f1415ac3d8c600067fc97e25855",
+      "size": 19365
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-paid-smoke-20261109-v1/R1/smoke/bounded-evidence-20261109-v1.smoke.R1.a001/tool_calls.json",
+      "sha256": "9b0aea6caecbda2130eb47480f55724cbdf3d4052ab3bf4d3d43bd2046f0aa87",
+      "size": 9980
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-paid-smoke-20261109-v1/R1/smoke/bounded-evidence-20261109-v1.smoke.R1.a001/transcript.json",
+      "sha256": "4e928d64c970059b0c46f1605373fb6599251330c03519d18dc1912111e3205d",
+      "size": 48856
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-paid-smoke-20261109-v1/R1/smoke/bounded-evidence-20261109-v1.smoke.R1.a001/usage.json",
+      "sha256": "01776360f86d4dbec7e79ec5d760f2b71093172423ab9c120d82e60fe63775e4",
+      "size": 2007
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-paid-smoke-20261109-v2/R1/smoke/bounded-evidence-20261109-v2.smoke.R1.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-paid-smoke-20261109-v2/R1/smoke/bounded-evidence-20261109-v2.smoke.R1.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-paid-smoke-20261109-v2/R1/smoke/bounded-evidence-20261109-v2.smoke.R1.a001/result.json",
+      "sha256": "ec08c42a91d4c8e1663df2c80007fbf2009af981c578a96d60d0f057e3448f10",
+      "size": 70086
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-paid-smoke-20261109-v2/R1/smoke/bounded-evidence-20261109-v2.smoke.R1.a001/tool_calls.json",
+      "sha256": "28c4cc89487f08bb87cc181a638bd93930e06c1ae0f3ebda164aeed776b21d9b",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-paid-smoke-20261109-v2/R1/smoke/bounded-evidence-20261109-v2.smoke.R1.a001/transcript.json",
+      "sha256": "fb253486f8956cf1e9c07b07859870f75f07ee7e560756866ef2276e7970713a",
+      "size": 49634
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-paid-smoke-20261109-v2/R1/smoke/bounded-evidence-20261109-v2.smoke.R1.a001/usage.json",
+      "sha256": "55950d0b619153f009b3edfee8b056c23ab977a6b72f9387d76beac517454b7b",
+      "size": 808
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-panel-20261109-v2/agent/panel.json",
+      "sha256": "dadf7f63a3960050037a14e4abeffd3ec938aad1444825abeb324c20602ed137",
+      "size": 837
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-panel-20261109-v2/agent/tool_specs.json",
+      "sha256": "f49d0dddbd0a968951a3853a1e8b7cd1141b637fdf8930613b7fcd021356f918",
+      "size": 2679
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-panel-20261109-v2/controller/fixtures.json",
+      "sha256": "b0e7c147c672ddc3e00b84e95719ea3a86ffdc9eb4aa87f7584553ff35ad7542",
+      "size": 164857
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-panel-20261109-v2/controller/original_v1_fixtures.json",
+      "sha256": "728e8508cd9c790f99310ea98077aa372ac5c42c630815c8c9b604b9910e2593",
+      "size": 32851
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-panel-20261109-v2/controller/panel_reference.json",
+      "sha256": "2fdcc1001d3b42dea91b829b290ea60ca55d6a3ed494073e10c84563fa6440ba",
+      "size": 5258
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-panel-20261109-v2/controller/provenance_validation.json",
+      "sha256": "277ff5195085f8c988d69ab7bc2cbc45ea18eec909b4376ce6337b7e54d61997",
+      "size": 9061
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-panel-20261109-v2/controller/semantics_validation.json",
+      "sha256": "0a4af3ecfbb8af3b3adac58d14223368c6718ad6ad309657f20bb6ec274a0422",
+      "size": 11964
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-panel-20261109-v2/controller/tool_contexts.json",
+      "sha256": "4dc249d27481c22bdb671d35e1f31e8d1b42c86a60b0e5b2f8947cf144e00489",
+      "size": 1853
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-panel-20261109-v2/controller/tools.json",
+      "sha256": "7007642fb0d0f7dd8cb9fbcd442e4821b000be045f80ac1a7802d4a96535622b",
+      "size": 7285
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-panel-20261109-v2/handoff.json",
+      "sha256": "3cfcdd02cc74de963ce97d5a21bdcd3ab1de0209e85696b79c5613e024290b80",
+      "size": 2017
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-panel-20261109/agent/panel.json",
+      "sha256": "dadf7f63a3960050037a14e4abeffd3ec938aad1444825abeb324c20602ed137",
+      "size": 837
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-panel-20261109/agent/tool_specs.json",
+      "sha256": "ac5571d9675fbcd573a424ae9fdcdccf0dfbf53861785e35bf016db6eff1f9b5",
+      "size": 2592
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-panel-20261109/controller/fixtures.json",
+      "sha256": "728e8508cd9c790f99310ea98077aa372ac5c42c630815c8c9b604b9910e2593",
+      "size": 32851
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-panel-20261109/controller/panel_reference.json",
+      "sha256": "878382c770a3bf41bc62db967b50d470e6ca13aaa333c41d836502c50e2de705",
+      "size": 4944
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-panel-20261109/controller/provenance_validation.json",
+      "sha256": "c338c73d7ad16a271ea6bb5f36110515b03d75ff9ddf7e905a41b95048edbdea",
+      "size": 8804
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-panel-20261109/controller/tool_contexts.json",
+      "sha256": "144c3e859ac4e03e9b8ab3e44b8e3b91745080c21f759c37cd5da08d530c7272",
+      "size": 1539
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-panel-20261109/controller/tools.json",
+      "sha256": "4f31736af791df9f4bce346f40fd7d334b58110d89dd93c2e16035079c4b17d1",
+      "size": 6899
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-panel-20261109/handoff.json",
+      "sha256": "0186dce23c26bb61599d89f8101a3713182e6b30658ad4f7b0788613f0e9cac9",
+      "size": 1340
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r001/bounded-evidence-20261109-v1.R1.r001.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r001/bounded-evidence-20261109-v1.R1.r001.a001/replay_audit.json",
+      "sha256": "45d014dcc1263d351e9aa2ed7c8cf63ace629c065ce9fff989268294e6e46714",
+      "size": 20045
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r001/bounded-evidence-20261109-v1.R1.r001.a001/result.json",
+      "sha256": "10e8794c68fbe9e57561f47ede56e36c7691c7a6f57626f3d95f8b6e2b29d0c1",
+      "size": 71816
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r001/bounded-evidence-20261109-v1.R1.r001.a001/tool_calls.json",
+      "sha256": "149b2234a1a6078e1c63f0633d777cb8e2400b013c29928f160e2c1d8a2497a2",
+      "size": 38399
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r001/bounded-evidence-20261109-v1.R1.r001.a001/transcript.json",
+      "sha256": "402c10146bdc55585ef7261cf6454c23c1520da93b9dd1416a7fe97812ad2f18",
+      "size": 93034
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r001/bounded-evidence-20261109-v1.R1.r001.a001/usage.json",
+      "sha256": "55b51500e4b1d1ddc9bb0597f9fde44bcc58136666672135c666f3228eed88e6",
+      "size": 2412
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r002/bounded-evidence-20261109-v1.R1.r002.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r002/bounded-evidence-20261109-v1.R1.r002.a001/replay_audit.json",
+      "sha256": "069b5c16235a79d5003bc7c949a0cd97ce72e3b4136b5a8ddaabc566694a7bca",
+      "size": 23906
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r002/bounded-evidence-20261109-v1.R1.r002.a001/result.json",
+      "sha256": "ced518869890ac838c1aa497bea3c10a3616c7e1d508fe20538baedd17689f12",
+      "size": 43900
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r002/bounded-evidence-20261109-v1.R1.r002.a001/tool_calls.json",
+      "sha256": "3b67d1393367617bb519141691f1b2b44a2728d271c92f63731adf4d0f90a6a4",
+      "size": 24168
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r002/bounded-evidence-20261109-v1.R1.r002.a001/transcript.json",
+      "sha256": "f93e55ec461694fb694ded028482283173eae2afb38b871071437c1dc534f952",
+      "size": 102162
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r002/bounded-evidence-20261109-v1.R1.r002.a001/usage.json",
+      "sha256": "6a9cd1e064dfdebdc32e71eadacb6389e00665f78f101401b5c1da2e1d39e5a4",
+      "size": 3208
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r003/bounded-evidence-20261109-v1.R1.r003.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r003/bounded-evidence-20261109-v1.R1.r003.a001/replay_audit.json",
+      "sha256": "74f18ed09d26d7fce7a54f856496a4c2af8755e05cda3660fa54e4b1618691d1",
+      "size": 5951
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r003/bounded-evidence-20261109-v1.R1.r003.a001/result.json",
+      "sha256": "8847723eac43c667ccdd466989236cbaee99b8f6a0e215a2365c91433a1a26c4",
+      "size": 8895
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r003/bounded-evidence-20261109-v1.R1.r003.a001/tool_calls.json",
+      "sha256": "42b870a97c03292ef2491493c8647a6d60c8583a1aa44d9c8f1c678a7a74422f",
+      "size": 3711
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r003/bounded-evidence-20261109-v1.R1.r003.a001/transcript.json",
+      "sha256": "b31ab16f2377423deb981e7b4ca8ac3c490097d8c067a8fc8f330d618c65eb59",
+      "size": 16536
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r003/bounded-evidence-20261109-v1.R1.r003.a001/usage.json",
+      "sha256": "a5d0d2183f4d9b2e2cc962fd89803dfc38a9b39c674d0d1c7eb7e6674a5d1636",
+      "size": 804
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r004/bounded-evidence-20261109-v1.R1.r004.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r004/bounded-evidence-20261109-v1.R1.r004.a001/replay_audit.json",
+      "sha256": "eacc9de8e3b4a35fa2d4b819535ef16f6c2d9bfd27378937291dd73b6b1d1b9b",
+      "size": 14102
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r004/bounded-evidence-20261109-v1.R1.r004.a001/result.json",
+      "sha256": "ad6b7552f691289e91f5054ab2c57536d62d6c951e089e4d01432a8f3c561152",
+      "size": 65973
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r004/bounded-evidence-20261109-v1.R1.r004.a001/tool_calls.json",
+      "sha256": "692e690c16702b64e0db28d22ca9fb2caeb9eceaeadbed6a3e5cbd309635befa",
+      "size": 34693
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r004/bounded-evidence-20261109-v1.R1.r004.a001/transcript.json",
+      "sha256": "0cab4c42fca3dbe7e79262cb6b7bb8d8916ef4e6dd74e9e7fafa7061a2e3a0f9",
+      "size": 78793
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r004/bounded-evidence-20261109-v1.R1.r004.a001/usage.json",
+      "sha256": "d7e2ad53d1d653af54189a25b5ced769fa07e12c8a830dfdbd25db9c69c5379e",
+      "size": 2010
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r005/bounded-evidence-20261109-v1.R1.r005.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r005/bounded-evidence-20261109-v1.R1.r005.a001/replay_audit.json",
+      "sha256": "80353f9713448c206eb5d521570441ff54a82b129cb514be3116eac8bc36b40c",
+      "size": 19626
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r005/bounded-evidence-20261109-v1.R1.r005.a001/result.json",
+      "sha256": "ebd5e3f2c92fb0646a8c538b9a37856712ff6efab3e5aa25dcd6c34c53392761",
+      "size": 23741
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r005/bounded-evidence-20261109-v1.R1.r005.a001/tool_calls.json",
+      "sha256": "0b38c0134273b63840f0512f71f0b3e76ad65e224a388668908a3d74aad35690",
+      "size": 12760
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r005/bounded-evidence-20261109-v1.R1.r005.a001/transcript.json",
+      "sha256": "42341b0eb9fe1ab0c6e7e96da904dc9b539e5adda43769af8137c53e0e6ef2c5",
+      "size": 83277
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r005/bounded-evidence-20261109-v1.R1.r005.a001/usage.json",
+      "sha256": "28f295b168570479232c197ba84899bd1855c145bd6e170330b4cccb9a41501c",
+      "size": 2809
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r006/bounded-evidence-20261109-v1.R1.r006.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r006/bounded-evidence-20261109-v1.R1.r006.a001/replay_audit.json",
+      "sha256": "40fda8bce80e7f230fb6b146a8b4313d224acf280c5e194f88cab016d2015175",
+      "size": 24840
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r006/bounded-evidence-20261109-v1.R1.r006.a001/result.json",
+      "sha256": "8831ddcffd0b0c7699e043575bf76d8cdafc9544c0bdf3a4e1f75e8ed93567c2",
+      "size": 77355
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r006/bounded-evidence-20261109-v1.R1.r006.a001/tool_calls.json",
+      "sha256": "1bba0ade729e7c178a2c974edd37766fbf25dadd312093ef803ec370d88bd1c3",
+      "size": 41517
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r006/bounded-evidence-20261109-v1.R1.r006.a001/transcript.json",
+      "sha256": "45ab61a3aa0afe83f8bd860784a2f96fb69898470b73827299206d02570a1869",
+      "size": 131415
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r006/bounded-evidence-20261109-v1.R1.r006.a001/usage.json",
+      "sha256": "455ca2cb21d7cb7594e2a7886ff7eef801f38e43be4696475fead8634691f1fb",
+      "size": 3213
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r007/bounded-evidence-20261109-v1.R1.r007.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r007/bounded-evidence-20261109-v1.R1.r007.a001/replay_audit.json",
+      "sha256": "2bdf53783ceb0a054e94283cb1a6c9f938ea739a16a8be36d1f3947d920e7b49",
+      "size": 15627
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r007/bounded-evidence-20261109-v1.R1.r007.a001/result.json",
+      "sha256": "bc780e82532c217c855cb6814947ae2ea36c389e0e2a3319e0a5e41d6a18c3df",
+      "size": 72136
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r007/bounded-evidence-20261109-v1.R1.r007.a001/tool_calls.json",
+      "sha256": "2fd6157642f09ff6adc3ad71aa383dab8828955d30a8058d9ad4ec416f208048",
+      "size": 35658
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r007/bounded-evidence-20261109-v1.R1.r007.a001/transcript.json",
+      "sha256": "a2d776edb7029fe6cc3fb4357bf3891a691eac2f6d6534e196ccb07f57aae61d",
+      "size": 87799
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r007/bounded-evidence-20261109-v1.R1.r007.a001/usage.json",
+      "sha256": "a40033a1596271cb47232d18a7709ac426730deba28980597001dcc47befdbdb",
+      "size": 2410
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r008/bounded-evidence-20261109-v1.R1.r008.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r008/bounded-evidence-20261109-v1.R1.r008.a001/replay_audit.json",
+      "sha256": "d9bd0f8dc35aff415d7d66a10b75be264a8f696b4df52142ad3ea0c021d25903",
+      "size": 21418
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r008/bounded-evidence-20261109-v1.R1.r008.a001/result.json",
+      "sha256": "8d2d9f7b6441444dfbb2c35d78744398a630fd293e6450bb1c1099d21d9f7799",
+      "size": 76880
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r008/bounded-evidence-20261109-v1.R1.r008.a001/tool_calls.json",
+      "sha256": "13737497198b2bae2b748c9d2ae05a5801aadf3bb6f06408dc5cc1ed576937e0",
+      "size": 39213
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r008/bounded-evidence-20261109-v1.R1.r008.a001/transcript.json",
+      "sha256": "c3b56d5594850a66a25694d5f006b1db22b543b47fd935b6ee30385eb3c32c88",
+      "size": 92398
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r008/bounded-evidence-20261109-v1.R1.r008.a001/usage.json",
+      "sha256": "c0fdb88d8803f95df2ca6d5e93a961d94172a3b74efcf136aaa3215101917a63",
+      "size": 2412
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r009/bounded-evidence-20261109-v1.R1.r009.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r009/bounded-evidence-20261109-v1.R1.r009.a001/replay_audit.json",
+      "sha256": "205f3ce334cf17211f05207ec37944fa3e63a7337dae45511b9c98833a305a39",
+      "size": 21431
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r009/bounded-evidence-20261109-v1.R1.r009.a001/result.json",
+      "sha256": "17c567db19c8478b6a569531d179101b3addf1d16c09bbe4537a190904c64074",
+      "size": 77003
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r009/bounded-evidence-20261109-v1.R1.r009.a001/tool_calls.json",
+      "sha256": "b39376350470ad7e907c09b454f9a218c57bce8f662900f8c871fc272e2b2382",
+      "size": 39226
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r009/bounded-evidence-20261109-v1.R1.r009.a001/transcript.json",
+      "sha256": "bc69759a4a026f268228ce6d0152b4d146bbc644f4b0b972a1a65c8a25f26b36",
+      "size": 92185
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r009/bounded-evidence-20261109-v1.R1.r009.a001/usage.json",
+      "sha256": "d58505e0fc4681811c856bfc6d71d8203300989671dcd05d995f936051e4db5d",
+      "size": 2412
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r010/bounded-evidence-20261109-v1.R1.r010.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r010/bounded-evidence-20261109-v1.R1.r010.a001/replay_audit.json",
+      "sha256": "b343be1514abb50b18f85bd9c2bc3a6a335d99956d53229c71fb13290e6b5349",
+      "size": 18679
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r010/bounded-evidence-20261109-v1.R1.r010.a001/result.json",
+      "sha256": "a2fde70ad149d8dd80256b71eb371d6a4199d191a688ac15035a49f9d9380680",
+      "size": 70704
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r010/bounded-evidence-20261109-v1.R1.r010.a001/tool_calls.json",
+      "sha256": "014e944b7a8b20f6979692ec26d33d3136f1e4ceead31c68819ad9ccb937830f",
+      "size": 37592
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r010/bounded-evidence-20261109-v1.R1.r010.a001/transcript.json",
+      "sha256": "698f778b9a4b92051109e9fdeeb633a291db5f37faf9fa6c963e951554b14dc4",
+      "size": 90181
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R1/r010/bounded-evidence-20261109-v1.R1.r010.a001/usage.json",
+      "sha256": "0df3a0603ee7c11cc0d248fc22c71fae713bbe265a07c3c29e956f57ae0dfc71",
+      "size": 2411
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r001/bounded-evidence-20261109-v1.R2.r001.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r001/bounded-evidence-20261109-v1.R2.r001.a001/replay_audit.json",
+      "sha256": "14884e7e610591310fab0cbbdabd0c0edf8c4dfdeb520e42981a0a9e2c066718",
+      "size": 4577
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r001/bounded-evidence-20261109-v1.R2.r001.a001/result.json",
+      "sha256": "00ec897e7ecec32c4ded1502e6cac4d9a62176b2944eb6205e63e06ec2e9a5d9",
+      "size": 7031
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r001/bounded-evidence-20261109-v1.R2.r001.a001/tool_calls.json",
+      "sha256": "3d9f08854a97d98329d7d0dd58c2c96fdde1ff193a8c400f964286e3e7b49a92",
+      "size": 2897
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r001/bounded-evidence-20261109-v1.R2.r001.a001/transcript.json",
+      "sha256": "9aa29b6b636d0ea8c122fbc3156d3b9289e671b514976308065f03d782eec5b7",
+      "size": 15086
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r001/bounded-evidence-20261109-v1.R2.r001.a001/usage.json",
+      "sha256": "29244853b9997adaa64434fb5f715095f12699b779746baf5db4af0aeb295a12",
+      "size": 804
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r002/bounded-evidence-20261109-v1.R2.r002.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r002/bounded-evidence-20261109-v1.R2.r002.a001/replay_audit.json",
+      "sha256": "b3eb66e639565f58f4daae1129234c6c3572a37350fc6f02c9e27ff360d38232",
+      "size": 5951
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r002/bounded-evidence-20261109-v1.R2.r002.a001/result.json",
+      "sha256": "fb9721c7a81d8b58aa5bd6f2f122f4ca21e9bb24900443791f1c9ca995ae87e6",
+      "size": 8752
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r002/bounded-evidence-20261109-v1.R2.r002.a001/tool_calls.json",
+      "sha256": "8e3c6de915d76a4794dc464127ecd2dc39dd21afb302f5b8903c385e4befa043",
+      "size": 3711
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r002/bounded-evidence-20261109-v1.R2.r002.a001/transcript.json",
+      "sha256": "a08a3ddf915488650fd20a01e1c3ee90699592d356961337313cc9084de1fd62",
+      "size": 24519
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r002/bounded-evidence-20261109-v1.R2.r002.a001/usage.json",
+      "sha256": "d556225dc0009fde72715956d10eef1c232b7fe381cb1292c2c880bbc1358015",
+      "size": 1205
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r003/bounded-evidence-20261109-v1.R2.r003.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r003/bounded-evidence-20261109-v1.R2.r003.a001/replay_audit.json",
+      "sha256": "209a9d204790c99f2e912519d51f26cba087571bc157e81ef16b500e85761f1a",
+      "size": 11135
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r003/bounded-evidence-20261109-v1.R2.r003.a001/result.json",
+      "sha256": "bf850370b44bb4a46e0f28a27ae627beaa00e89df5b905f869b72479dadd4795",
+      "size": 15280
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r003/bounded-evidence-20261109-v1.R2.r003.a001/tool_calls.json",
+      "sha256": "16cec73f4ef632ecf1b23fe4d8130300e6621a8ab9add637507824f639702c01",
+      "size": 7625
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r003/bounded-evidence-20261109-v1.R2.r003.a001/transcript.json",
+      "sha256": "b37fa39728dae24d933e83504cd0f74277cf8c6c8820b2835f900578a9894850",
+      "size": 39879
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r003/bounded-evidence-20261109-v1.R2.r003.a001/usage.json",
+      "sha256": "77a37cead4e7c5343196b7058dcedebe78964ad2c20caa48cff0a7fad348640c",
+      "size": 1606
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r004/bounded-evidence-20261109-v1.R2.r004.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r004/bounded-evidence-20261109-v1.R2.r004.a001/replay_audit.json",
+      "sha256": "e6d90aece2e5a280508e32c12d9c708d2bcfbaa823b8cbb9764cb7eefffa3164",
+      "size": 13805
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r004/bounded-evidence-20261109-v1.R2.r004.a001/result.json",
+      "sha256": "74de13e6e79a59decc59ac5d6e1e83f06fc9653e5b51b2f8f6fea45a882ccad9",
+      "size": 18070
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r004/bounded-evidence-20261109-v1.R2.r004.a001/tool_calls.json",
+      "sha256": "a759926d2c538d83a80a7510556763ea1713c27e626e98cb1790b22ab86ee129",
+      "size": 9175
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r004/bounded-evidence-20261109-v1.R2.r004.a001/transcript.json",
+      "sha256": "93af50b9b9bbba0af1d23fd2a87be47d89f94ef6fa929e8631804731c0dce03d",
+      "size": 49078
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r004/bounded-evidence-20261109-v1.R2.r004.a001/usage.json",
+      "sha256": "4dc09012859b0f568b566f4848418a911cb914d77d275de990b0444f7e1870be",
+      "size": 2007
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r005/bounded-evidence-20261109-v1.R2.r005.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r005/bounded-evidence-20261109-v1.R2.r005.a001/replay_audit.json",
+      "sha256": "14884e7e610591310fab0cbbdabd0c0edf8c4dfdeb520e42981a0a9e2c066718",
+      "size": 4577
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r005/bounded-evidence-20261109-v1.R2.r005.a001/result.json",
+      "sha256": "cd6a07c287c1b0659460b0f26d06ae484d89b70b688673e4a82536e44229b98d",
+      "size": 7054
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r005/bounded-evidence-20261109-v1.R2.r005.a001/tool_calls.json",
+      "sha256": "b7281d0f6d64a0cca89bfd3437cbdd3a27d66e2d3a03ef61a31d23a720468e2d",
+      "size": 2897
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r005/bounded-evidence-20261109-v1.R2.r005.a001/transcript.json",
+      "sha256": "8721c8bf670aacb2af489e35244f38565c2b17ad329d628e85173a904a48856f",
+      "size": 15113
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r005/bounded-evidence-20261109-v1.R2.r005.a001/usage.json",
+      "sha256": "b8cdb3dc6d91eda0210b2c9a3470702c76a5942ffa1360d19f50a99278fbaba1",
+      "size": 804
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r006/bounded-evidence-20261109-v1.R2.r006.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r006/bounded-evidence-20261109-v1.R2.r006.a001/replay_audit.json",
+      "sha256": "6f7888a4c7e41268605a573f6941de98f90dfc1b73d9d58f01dbbe2386ad9049",
+      "size": 19941
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r006/bounded-evidence-20261109-v1.R2.r006.a001/result.json",
+      "sha256": "2efda4123b03d0cdf00b0ec3b42c646ae15463b925add341bc05be6f374e0311",
+      "size": 24418
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r006/bounded-evidence-20261109-v1.R2.r006.a001/tool_calls.json",
+      "sha256": "f7ce1a93e0cda3a77639afa0b114f3997e39afb560b9063069bd3d1eafff89d7",
+      "size": 13075
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r006/bounded-evidence-20261109-v1.R2.r006.a001/transcript.json",
+      "sha256": "da67fd7183acd53e10c1247c4ffa70ec2e2c53e36e0e8b21a3ff07dc7d79bcab",
+      "size": 69828
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r006/bounded-evidence-20261109-v1.R2.r006.a001/usage.json",
+      "sha256": "6572ecb2f10fa4b4a693299cc89fdde35e5be6584ef60c2ae7a4d64f5331ed49",
+      "size": 2408
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r007/bounded-evidence-20261109-v1.R2.r007.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r007/bounded-evidence-20261109-v1.R2.r007.a001/replay_audit.json",
+      "sha256": "af9609d6d7572864fde180fe1b275685aa017169272de36706174c128ba17128",
+      "size": 15825
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r007/bounded-evidence-20261109-v1.R2.r007.a001/result.json",
+      "sha256": "ebc65435d4f42f056cad8764be64ba4f15989f653326290696c1aa8dcf58140a",
+      "size": 19435
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r007/bounded-evidence-20261109-v1.R2.r007.a001/tool_calls.json",
+      "sha256": "c02d5555a2a076a33a930d57332a335961d9dda12cfe57a6a8dcd42514c52a50",
+      "size": 10636
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r007/bounded-evidence-20261109-v1.R2.r007.a001/transcript.json",
+      "sha256": "3997ed331cb02c2a4e2dc2a71d23b02176082bf96c0615b354a6474c47805528",
+      "size": 42532
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r007/bounded-evidence-20261109-v1.R2.r007.a001/usage.json",
+      "sha256": "9d5a1b64dfe7d43e5ba444c16af6ef20861f6e89ea10bae8e1d27a225d23c7d8",
+      "size": 1606
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r008/bounded-evidence-20261109-v1.R2.r008.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r008/bounded-evidence-20261109-v1.R2.r008.a001/replay_audit.json",
+      "sha256": "e97bf69852948bbc3739c074cf74cfbcce31148fa7489b893e921c8bb4279068",
+      "size": 19453
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r008/bounded-evidence-20261109-v1.R2.r008.a001/result.json",
+      "sha256": "6d87492f53f693382279880e9e398add9e0260bc9abf6d5909e247c48ad628d4",
+      "size": 23077
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r008/bounded-evidence-20261109-v1.R2.r008.a001/tool_calls.json",
+      "sha256": "5af4fc8d27758248cefc0f800c9ac6367fd2a766faf895598d49d136432da8b2",
+      "size": 12587
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r008/bounded-evidence-20261109-v1.R2.r008.a001/transcript.json",
+      "sha256": "39c9d5cd449055886276a3e9b786815ebe33aa2962990abfe5a6ace8afb0a60e",
+      "size": 80394
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r008/bounded-evidence-20261109-v1.R2.r008.a001/usage.json",
+      "sha256": "9d6c877d565722a0676c1fa4117b716ba976d8e0e233e85444a2726431956ba2",
+      "size": 2809
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r009/bounded-evidence-20261109-v1.R2.r009.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r009/bounded-evidence-20261109-v1.R2.r009.a001/replay_audit.json",
+      "sha256": "b3eb66e639565f58f4daae1129234c6c3572a37350fc6f02c9e27ff360d38232",
+      "size": 5951
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r009/bounded-evidence-20261109-v1.R2.r009.a001/result.json",
+      "sha256": "7e3b8bfb366ad01dfad0012cefa70bd67663df9f58f59698994801d1a6f1465d",
+      "size": 8468
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r009/bounded-evidence-20261109-v1.R2.r009.a001/tool_calls.json",
+      "sha256": "c3c3361abcb81912ac7d56ab41162ac40fce2b53c044c9c9bb0fcab575020a50",
+      "size": 3711
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r009/bounded-evidence-20261109-v1.R2.r009.a001/transcript.json",
+      "sha256": "646d10a40961a57adb86c21bef57179fe7d29d50505f161fa461d85d08a797d8",
+      "size": 23796
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r009/bounded-evidence-20261109-v1.R2.r009.a001/usage.json",
+      "sha256": "52a141da300d26bfd00e8a02d3d0fe23ed256edc62f2ac1455b20bcde05e5422",
+      "size": 1205
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r010/bounded-evidence-20261109-v1.R2.r010.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r010/bounded-evidence-20261109-v1.R2.r010.a001/replay_audit.json",
+      "sha256": "27f343a268e12cdd7c63245fc0255cf60ad4e30a179b6b9952aad00ba1edda10",
+      "size": 21420
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r010/bounded-evidence-20261109-v1.R2.r010.a001/result.json",
+      "sha256": "57ee41bfb793d77362a24245d80df9beebfab4d9a47078e533ed32183cdf1340",
+      "size": 73350
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r010/bounded-evidence-20261109-v1.R2.r010.a001/tool_calls.json",
+      "sha256": "12ec5279fdd037fd3e14c2a1303fd8eed47821f8930f55f40c81f9152e307845",
+      "size": 39215
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r010/bounded-evidence-20261109-v1.R2.r010.a001/transcript.json",
+      "sha256": "e75d7fd17725faae6977ef120df6fe944cde44ffccb31a92d9a9f3d94a6882a1",
+      "size": 117675
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R2/r010/bounded-evidence-20261109-v1.R2.r010.a001/usage.json",
+      "sha256": "ee18b40568c86d85601d7565a879a36650cc1afe09cfa5b2556d8657997dd499",
+      "size": 2813
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r001/bounded-evidence-20261109-v1.R3.r001.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r001/bounded-evidence-20261109-v1.R3.r001.a001/replay_audit.json",
+      "sha256": "b27c62126a254d17b849b5a763effbc63ba51cfb331ed0c49cd6d7511727c01f",
+      "size": 6491
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r001/bounded-evidence-20261109-v1.R3.r001.a001/result.json",
+      "sha256": "5babcc71f3dfd837f66bf34190f435a8e813c35c23db8baae21c0729b079ff0f",
+      "size": 11102
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r001/bounded-evidence-20261109-v1.R3.r001.a001/tool_calls.json",
+      "sha256": "7dd498590bf213f2ebbf8393e6da290d5fd97adf28a4ebc7def22e49045a9646",
+      "size": 4661
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r001/bounded-evidence-20261109-v1.R3.r001.a001/transcript.json",
+      "sha256": "9fd78d9bf9ca27e2bf3986b657ac13a87e4d3d2441a8d891384c058b2a49878f",
+      "size": 26272
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r001/bounded-evidence-20261109-v1.R3.r001.a001/usage.json",
+      "sha256": "2088ff74da97a5994373c39d9b911f1ad8ad600900adb902c549644f91f8ebe4",
+      "size": 1205
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r002/bounded-evidence-20261109-v1.R3.r002.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r002/bounded-evidence-20261109-v1.R3.r002.a001/replay_audit.json",
+      "sha256": "c88f70178b969e956ece6b8246724f8e3c33d176a21f249af733ef2fa4380e5c",
+      "size": 11066
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r002/bounded-evidence-20261109-v1.R3.r002.a001/result.json",
+      "sha256": "ea37ca9f354dc6e943df8f6a3b7faa6fa13aa0f30052e366fce205604430698c",
+      "size": 16019
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r002/bounded-evidence-20261109-v1.R3.r002.a001/tool_calls.json",
+      "sha256": "592b7c828647c5e81d5ff7fdf4238c9f182fc14b2ece0ba609dffa94baabbc2e",
+      "size": 7556
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r002/bounded-evidence-20261109-v1.R3.r002.a001/transcript.json",
+      "sha256": "3c04ad4adfffb4663b03d148d3722c191e9c70f713f7d16c3811835603ebf1f5",
+      "size": 38188
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r002/bounded-evidence-20261109-v1.R3.r002.a001/usage.json",
+      "sha256": "5994c96308abe6cc36a6955589e44beedb5ac33ab82d23cbea5c5e2ca368188e",
+      "size": 1606
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r003/bounded-evidence-20261109-v1.R3.r003.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r003/bounded-evidence-20261109-v1.R3.r003.a001/replay_audit.json",
+      "sha256": "b27c62126a254d17b849b5a763effbc63ba51cfb331ed0c49cd6d7511727c01f",
+      "size": 6491
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r003/bounded-evidence-20261109-v1.R3.r003.a001/result.json",
+      "sha256": "87ee61a3bf2f89aade930602ee249388282cf9de85493e3d01ba1dae1e639e8a",
+      "size": 11009
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r003/bounded-evidence-20261109-v1.R3.r003.a001/tool_calls.json",
+      "sha256": "9b0f3715ab23482da797803969244c7dddcbb33aaa3f23c89c5e61b2820462f4",
+      "size": 4661
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r003/bounded-evidence-20261109-v1.R3.r003.a001/transcript.json",
+      "sha256": "2300d35c31cc9b0c33d4aa228dac5a9f6cd2cbe7de6b4ed6a2a195759c2cfe4a",
+      "size": 26115
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r003/bounded-evidence-20261109-v1.R3.r003.a001/usage.json",
+      "sha256": "5d0bc68c3980f3885e2d82bc94f628fb4d5295a403f3c31ec9521c7d579c2472",
+      "size": 1205
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r004/bounded-evidence-20261109-v1.R3.r004.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r004/bounded-evidence-20261109-v1.R3.r004.a001/replay_audit.json",
+      "sha256": "9d79273c20641d3e466a452e273b2dea3f2c5a2374ed64ec81bec2da09472f4d",
+      "size": 12728
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r004/bounded-evidence-20261109-v1.R3.r004.a001/result.json",
+      "sha256": "9d96ee9204af7d123271663aa622c0ece4d66c4af22c8574a9c875a6e13300c8",
+      "size": 69477
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r004/bounded-evidence-20261109-v1.R3.r004.a001/tool_calls.json",
+      "sha256": "5148b9796b46fb368f5d6c69799d65969670345794a1eca4f6439df4f46f6480",
+      "size": 33879
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r004/bounded-evidence-20261109-v1.R3.r004.a001/transcript.json",
+      "sha256": "4cbdcf97fa0da5a6dc6f36453f578b0034bd5dfa95ecec7270dda4ff3a1e71c3",
+      "size": 68555
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r004/bounded-evidence-20261109-v1.R3.r004.a001/usage.json",
+      "sha256": "3a9c2f11619d824b725e93396bf26dd662c75e92e3cf52a2891975313f84e6cb",
+      "size": 1610
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r005/bounded-evidence-20261109-v1.R3.r005.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r005/bounded-evidence-20261109-v1.R3.r005.a001/replay_audit.json",
+      "sha256": "ab98f29eb53eca8355df67d3204fa8ff5be0bec4a62e8be8d8c1269c90998661",
+      "size": 15825
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r005/bounded-evidence-20261109-v1.R3.r005.a001/result.json",
+      "sha256": "95039f51b2e3cb6357910b3e55e0741805d295f3374be0d21dda0d4a2e32ed6d",
+      "size": 20880
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r005/bounded-evidence-20261109-v1.R3.r005.a001/tool_calls.json",
+      "sha256": "c5882c961537700a57667ad01c81507a4f536110383747f7db958c6999905d9d",
+      "size": 10636
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r005/bounded-evidence-20261109-v1.R3.r005.a001/transcript.json",
+      "sha256": "c81dfe886d97239d44cc452984e1bdce4601f61fcbabdb542fba27e693ce1345",
+      "size": 52962
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r005/bounded-evidence-20261109-v1.R3.r005.a001/usage.json",
+      "sha256": "c3cc990510ebefd6f60735896bbf29056fb7041c8821543f404eb7872d1aeaaa",
+      "size": 2007
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r006/bounded-evidence-20261109-v1.R3.r006.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r006/bounded-evidence-20261109-v1.R3.r006.a001/replay_audit.json",
+      "sha256": "9d79273c20641d3e466a452e273b2dea3f2c5a2374ed64ec81bec2da09472f4d",
+      "size": 12728
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r006/bounded-evidence-20261109-v1.R3.r006.a001/result.json",
+      "sha256": "726829126ac4c78cdcac9ef667998e4d96d9108a9019731e8c424c3fc6c5c477",
+      "size": 64472
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r006/bounded-evidence-20261109-v1.R3.r006.a001/tool_calls.json",
+      "sha256": "5e3b9e84c52ea75d172dcbfe7e8752b35a063a307797580ace493555f5dc83b8",
+      "size": 33879
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r006/bounded-evidence-20261109-v1.R3.r006.a001/transcript.json",
+      "sha256": "7397c7226ef3d7931a7cd41277ba615a90288759e762120a3b56308dc39627c7",
+      "size": 67735
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r006/bounded-evidence-20261109-v1.R3.r006.a001/usage.json",
+      "sha256": "5853f789da68525c0fc4da4823c498bda23f94b91b8700fba1241c333b7969e0",
+      "size": 1608
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r007/bounded-evidence-20261109-v1.R3.r007.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r007/bounded-evidence-20261109-v1.R3.r007.a001/replay_audit.json",
+      "sha256": "9d79273c20641d3e466a452e273b2dea3f2c5a2374ed64ec81bec2da09472f4d",
+      "size": 12728
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r007/bounded-evidence-20261109-v1.R3.r007.a001/result.json",
+      "sha256": "1e952dd321e23388eb9e4562e65f6f5a8be1c16c3ad069f4e16c126b834c5780",
+      "size": 64475
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r007/bounded-evidence-20261109-v1.R3.r007.a001/tool_calls.json",
+      "sha256": "62e3ca282b072c7f7e76af868aef1a7913c185847fb1cd331a7c48306180277b",
+      "size": 33879
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r007/bounded-evidence-20261109-v1.R3.r007.a001/transcript.json",
+      "sha256": "43522575a9a820df8027be759a8bf42649af077cfe2f493aa52470b8d094160b",
+      "size": 67450
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r007/bounded-evidence-20261109-v1.R3.r007.a001/usage.json",
+      "sha256": "5d32f3a53108f74f05a74d7c816f2a6cd406270c3eaf4844f2f47142102a1bde",
+      "size": 1610
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r008/bounded-evidence-20261109-v1.R3.r008.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r008/bounded-evidence-20261109-v1.R3.r008.a001/replay_audit.json",
+      "sha256": "9d79273c20641d3e466a452e273b2dea3f2c5a2374ed64ec81bec2da09472f4d",
+      "size": 12728
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r008/bounded-evidence-20261109-v1.R3.r008.a001/result.json",
+      "sha256": "4dcbb96c961e71d00c1d4cc0d1d8e4403a8c94e4c207e616b9a2a46b222e4084",
+      "size": 68234
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r008/bounded-evidence-20261109-v1.R3.r008.a001/tool_calls.json",
+      "sha256": "c4c7fc9a33068ee3c6ee8e5159aa066431bbc7eb392a3ecd85fc767ec2169914",
+      "size": 33879
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r008/bounded-evidence-20261109-v1.R3.r008.a001/transcript.json",
+      "sha256": "482a83c55ee6197fcbd834496bcb4e6b1c7acf3cb22669911549397e2be2173e",
+      "size": 67751
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r008/bounded-evidence-20261109-v1.R3.r008.a001/usage.json",
+      "sha256": "4b26953af1e645767c493398b6c140134dda9ae6f9f8c6561eb713f96d2cb753",
+      "size": 1610
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r009/bounded-evidence-20261109-v1.R3.r009.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r009/bounded-evidence-20261109-v1.R3.r009.a001/replay_audit.json",
+      "sha256": "da424e3eb48002d9ef8f1a484de462bc2171d76db1db4e2af2aba0efcbae6069",
+      "size": 22065
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r009/bounded-evidence-20261109-v1.R3.r009.a001/result.json",
+      "sha256": "0c795f241e7bed446baa4a47634b7c3aff62332192b59a869cc93ee84fee1e2d",
+      "size": 74238
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r009/bounded-evidence-20261109-v1.R3.r009.a001/tool_calls.json",
+      "sha256": "7478cb7ffbc723ddec4b64fca1952cc25327cd04882270ca6a845a04a5881284",
+      "size": 39860
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r009/bounded-evidence-20261109-v1.R3.r009.a001/transcript.json",
+      "sha256": "497598261960cae76f6041c7b7e3926c6d0aa3197ed29b21add60344de5ca56c",
+      "size": 100059
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r009/bounded-evidence-20261109-v1.R3.r009.a001/usage.json",
+      "sha256": "3f098233931c3e02b30f22a73d819d9d6a47481d593f4a79f9bae1893c68e137",
+      "size": 2412
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r010/bounded-evidence-20261109-v1.R3.r010.a001/configuration.json",
+      "sha256": "ba5a903c62e5c08b73b5b354db2fee7c0dba4bcdc3f217a743ae187a7e34adfd",
+      "size": 5691
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r010/bounded-evidence-20261109-v1.R3.r010.a001/replay_audit.json",
+      "sha256": "c88f70178b969e956ece6b8246724f8e3c33d176a21f249af733ef2fa4380e5c",
+      "size": 11066
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r010/bounded-evidence-20261109-v1.R3.r010.a001/result.json",
+      "sha256": "d9df45b30cada465f28dd3c41d274e2046fdf10c5119035d9caf0e00bbe3696b",
+      "size": 16123
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r010/bounded-evidence-20261109-v1.R3.r010.a001/tool_calls.json",
+      "sha256": "2f134dee3085aa836cf451e3f368068eeba12cef7dfefb6f61a21f4963f55848",
+      "size": 7556
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r010/bounded-evidence-20261109-v1.R3.r010.a001/transcript.json",
+      "sha256": "9aee95b3e51ff70e484303a6b84ff45cf1fe40cd5072023ba6b211962d3c8898",
+      "size": 38324
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v1/R3/r010/bounded-evidence-20261109-v1.R3.r010.a001/usage.json",
+      "sha256": "8e2e03919d1bd4e7c516ba49e3fbc5f474e88f3744455381d6f0ff17b5623d91",
+      "size": 1605
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r001/bounded-evidence-20261109-v2.R1.r001.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r001/bounded-evidence-20261109-v2.R1.r001.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r001/bounded-evidence-20261109-v2.R1.r001.a001/result.json",
+      "sha256": "bda9a767927defdb673c926d9b1119b2cd32169b9539bbf3c480486061326e84",
+      "size": 68489
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r001/bounded-evidence-20261109-v2.R1.r001.a001/tool_calls.json",
+      "sha256": "0feb1cdb5648299dd613370a52ac927e9f71122bb0e504722b44e227dc314ebc",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r001/bounded-evidence-20261109-v2.R1.r001.a001/transcript.json",
+      "sha256": "367211d26755409b991f7e34c4fe9b02112d9ec85c35b61eedd0410f50ee824b",
+      "size": 48039
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r001/bounded-evidence-20261109-v2.R1.r001.a001/usage.json",
+      "sha256": "15cdcc30944ee160d94273feb154fc9831a20e317271d03393c9f45fce965aab",
+      "size": 808
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r002/bounded-evidence-20261109-v2.R1.r002.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r002/bounded-evidence-20261109-v2.R1.r002.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r002/bounded-evidence-20261109-v2.R1.r002.a001/result.json",
+      "sha256": "961899e025d5851497882d7383e6534612f696a5f400d9dfce5e3201f17bb9b2",
+      "size": 69521
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r002/bounded-evidence-20261109-v2.R1.r002.a001/tool_calls.json",
+      "sha256": "22ddf3a0589de35233acf070415550d7fe7ed46e4f4bf9a440704dd20c59f9a6",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r002/bounded-evidence-20261109-v2.R1.r002.a001/transcript.json",
+      "sha256": "2db8d4c3d1b5b9638aa5fed0511a8e442541e1070b4ad31eff38c02a37d6ce31",
+      "size": 49071
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r002/bounded-evidence-20261109-v2.R1.r002.a001/usage.json",
+      "sha256": "4a651822e875672fec8939fe217dbe7bc3c09bdb9ac2c62d1c01e1d945060cf8",
+      "size": 808
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r003/bounded-evidence-20261109-v2.R1.r003.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r003/bounded-evidence-20261109-v2.R1.r003.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r003/bounded-evidence-20261109-v2.R1.r003.a001/result.json",
+      "sha256": "237c312966d2724493692d243a938b9011fd25e0300eec93b544fb69913486ed",
+      "size": 70484
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r003/bounded-evidence-20261109-v2.R1.r003.a001/tool_calls.json",
+      "sha256": "a1708e9c4f40ee5e98744cd1ae1b873a7b850ae6a0def3662b97249689feb46e",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r003/bounded-evidence-20261109-v2.R1.r003.a001/transcript.json",
+      "sha256": "081a03da86812f38dd479c6e4387140fe2526935d690ac3617d0ef3cac766bbd",
+      "size": 50034
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r003/bounded-evidence-20261109-v2.R1.r003.a001/usage.json",
+      "sha256": "e7566fe882cda6143ba906c652b990ba1728d4441ae1f8d0f0ddadc169620465",
+      "size": 808
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r004/bounded-evidence-20261109-v2.R1.r004.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r004/bounded-evidence-20261109-v2.R1.r004.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r004/bounded-evidence-20261109-v2.R1.r004.a001/result.json",
+      "sha256": "125c1ce834c4a45d4dccd457c3411b6810a2661da2e5d2e267d3916e0b4a5478",
+      "size": 67981
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r004/bounded-evidence-20261109-v2.R1.r004.a001/tool_calls.json",
+      "sha256": "94411614dd1f420b0b4fe1534b7c74f8d93f9ca0bd0f117788852c7db9003cbb",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r004/bounded-evidence-20261109-v2.R1.r004.a001/transcript.json",
+      "sha256": "b50bad9820546ed2d53b2b23bb0df9b014e76327655061d31f15c2923e136ec8",
+      "size": 47532
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r004/bounded-evidence-20261109-v2.R1.r004.a001/usage.json",
+      "sha256": "7b78098938b0b7405b727722045790f8b47ba13c5671b87a83b2d630d9ad67fe",
+      "size": 808
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r005/bounded-evidence-20261109-v2.R1.r005.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r005/bounded-evidence-20261109-v2.R1.r005.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r005/bounded-evidence-20261109-v2.R1.r005.a001/result.json",
+      "sha256": "8900742e7ff41f02ebf1f4caa71a72a44011a644e09368c8ffa7b24b5424abad",
+      "size": 68045
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r005/bounded-evidence-20261109-v2.R1.r005.a001/tool_calls.json",
+      "sha256": "67ce1e9670b97e6fc3bbdbdcee6819b7d707c98479a304b45281b8ecb2f2f64b",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r005/bounded-evidence-20261109-v2.R1.r005.a001/transcript.json",
+      "sha256": "6f67882c54d20538303921d5d02416753d66b29394605a4e12867c0a0ef645a7",
+      "size": 47595
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r005/bounded-evidence-20261109-v2.R1.r005.a001/usage.json",
+      "sha256": "f319ed482f1724101343183d68940cc723eb7b24f84b9e9c4b53fb8c202f962a",
+      "size": 808
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r006/bounded-evidence-20261109-v2.R1.r006.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r006/bounded-evidence-20261109-v2.R1.r006.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r006/bounded-evidence-20261109-v2.R1.r006.a001/result.json",
+      "sha256": "c2fc4e4eef2b5fb8be088d8909abe98cc781d1408f74eb8b6cae477c3aefa8c1",
+      "size": 70129
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r006/bounded-evidence-20261109-v2.R1.r006.a001/tool_calls.json",
+      "sha256": "86e2546a62ec286d619ee64069ae4a7788fdd049d6188aa3cc7ea4c9051dd83f",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r006/bounded-evidence-20261109-v2.R1.r006.a001/transcript.json",
+      "sha256": "1fdeb6d1f032f987033b2ea7ecd614d9903813f17cee80d49a86bb8f3ba02a0e",
+      "size": 49679
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r006/bounded-evidence-20261109-v2.R1.r006.a001/usage.json",
+      "sha256": "6c0c21cbadd67c1e6cc054c8ea045d087db555691000aa3aaa74f40e80b38d89",
+      "size": 808
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r007/bounded-evidence-20261109-v2.R1.r007.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r007/bounded-evidence-20261109-v2.R1.r007.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r007/bounded-evidence-20261109-v2.R1.r007.a001/result.json",
+      "sha256": "c4550d82dc551ce095803cb42eaa32d17d0efe988bdb9db24b83a40e1f93414e",
+      "size": 68032
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r007/bounded-evidence-20261109-v2.R1.r007.a001/tool_calls.json",
+      "sha256": "a4ab7ba2b419c29a09c744698a039423345f4e5692af3ba1e52848ed70b21571",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r007/bounded-evidence-20261109-v2.R1.r007.a001/transcript.json",
+      "sha256": "fed3d2b05d43e39eceb99a37a682548a9a480b692ff27e91c6209c794288490b",
+      "size": 47582
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r007/bounded-evidence-20261109-v2.R1.r007.a001/usage.json",
+      "sha256": "a92e19ece8dabb0c9939bc3e0ce4f189807edf8ea9f204e9b4b41ab134252ae6",
+      "size": 808
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r008/bounded-evidence-20261109-v2.R1.r008.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r008/bounded-evidence-20261109-v2.R1.r008.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r008/bounded-evidence-20261109-v2.R1.r008.a001/result.json",
+      "sha256": "f58ae78d690d8e5da8b1a893ffe9a667d1f8dfd8d9422669784042f79e179e56",
+      "size": 69275
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r008/bounded-evidence-20261109-v2.R1.r008.a001/tool_calls.json",
+      "sha256": "abd6a5ae07ca917c0ccd82dcc950e3b3db71cfea8c4b493561c84fcd09f91638",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r008/bounded-evidence-20261109-v2.R1.r008.a001/transcript.json",
+      "sha256": "099d2b05f9dff24e1372714c29793ecb60dde7cfed21ea912da5715c3c8641a7",
+      "size": 49441
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r008/bounded-evidence-20261109-v2.R1.r008.a001/usage.json",
+      "sha256": "6e05daf31600f8aebd520708b58c7c3e40533a48c285ce2f79ff1307dfc4e335",
+      "size": 808
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r009/bounded-evidence-20261109-v2.R1.r009.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r009/bounded-evidence-20261109-v2.R1.r009.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r009/bounded-evidence-20261109-v2.R1.r009.a001/result.json",
+      "sha256": "8712a509c35e36ba11ea2580aff4e581298f55c7ce6857a171a129cdc126ebe2",
+      "size": 67827
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r009/bounded-evidence-20261109-v2.R1.r009.a001/tool_calls.json",
+      "sha256": "00e1783e8ef868016636bef191177fc4e3a33b64b7118ed91f4d3e8a8bc4c711",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r009/bounded-evidence-20261109-v2.R1.r009.a001/transcript.json",
+      "sha256": "579b0ccc98968c60f6d9c4db5cc9b44cd4a34c7898ed79e33bf212d224deae55",
+      "size": 47378
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r009/bounded-evidence-20261109-v2.R1.r009.a001/usage.json",
+      "sha256": "88e6d8a74ff0a643771de51ee837e0adca947b87f1ff49881062d18c30ad057c",
+      "size": 808
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r010/bounded-evidence-20261109-v2.R1.r010.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r010/bounded-evidence-20261109-v2.R1.r010.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r010/bounded-evidence-20261109-v2.R1.r010.a001/result.json",
+      "sha256": "48f463f3f9d004f77b1c3d60a2f7205a43745a605ece0792e9c9beb603af02aa",
+      "size": 67936
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r010/bounded-evidence-20261109-v2.R1.r010.a001/tool_calls.json",
+      "sha256": "9802c3ab42ca5a5d1bcb2e8cc546657850a50764f97c7baed9e41474427f31a8",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r010/bounded-evidence-20261109-v2.R1.r010.a001/transcript.json",
+      "sha256": "3c985122aae67d6b6e0d1cd782c6ab2f3e308f981c4ba97db655cefd200ecff1",
+      "size": 47486
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R1/r010/bounded-evidence-20261109-v2.R1.r010.a001/usage.json",
+      "sha256": "f5ba62cccaaa2f0c5f726205328204fc078cfdf63bf4b992d0765d556cd72ee8",
+      "size": 808
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r001/bounded-evidence-20261109-v2.R2.r001.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r001/bounded-evidence-20261109-v2.R2.r001.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r001/bounded-evidence-20261109-v2.R2.r001.a001/result.json",
+      "sha256": "ea45250f8c069586b53ac41e91f242318c024e93926a2a344df1b6bce0900b77",
+      "size": 68369
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r001/bounded-evidence-20261109-v2.R2.r001.a001/tool_calls.json",
+      "sha256": "15e57afbfec23d274e51b262cf53e774424c06070066479baaf2775d850d2de8",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r001/bounded-evidence-20261109-v2.R2.r001.a001/transcript.json",
+      "sha256": "ae7a632e90f8036bdab35f6f99085ffee973d706b7f38b56efd5a06aa0a8ae9b",
+      "size": 48517
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r001/bounded-evidence-20261109-v2.R2.r001.a001/usage.json",
+      "sha256": "c6d87a7422559a18b9aa5728a40db4fb9032c864ea42a75b5067168960a1b7fc",
+      "size": 808
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r002/bounded-evidence-20261109-v2.R2.r002.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r002/bounded-evidence-20261109-v2.R2.r002.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r002/bounded-evidence-20261109-v2.R2.r002.a001/result.json",
+      "sha256": "afd2570a06888b5de93469a6d345239b633226fb6af392a9e7360ee1d8aad8ac",
+      "size": 67707
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r002/bounded-evidence-20261109-v2.R2.r002.a001/tool_calls.json",
+      "sha256": "5dbcd29c91f598175c11db2c61a7accb44a86772a7e30c80f7950fb584443128",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r002/bounded-evidence-20261109-v2.R2.r002.a001/transcript.json",
+      "sha256": "29ead740161f117a464868529c36f9f56392cc46f995dc7b1da96c1d87a97233",
+      "size": 47720
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r002/bounded-evidence-20261109-v2.R2.r002.a001/usage.json",
+      "sha256": "2dea51275320b947d26c34f167104f418d5daf945a42753927142952104340fd",
+      "size": 807
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r003/bounded-evidence-20261109-v2.R2.r003.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r003/bounded-evidence-20261109-v2.R2.r003.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r003/bounded-evidence-20261109-v2.R2.r003.a001/result.json",
+      "sha256": "910bb8a971b2f2a083ebb3949db20a96a2f54dd117cf76a76a717d7062c20730",
+      "size": 69970
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r003/bounded-evidence-20261109-v2.R2.r003.a001/tool_calls.json",
+      "sha256": "176aa618581088029cfa86b892927d50d63ac74788d308c9101a95455608cf1f",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r003/bounded-evidence-20261109-v2.R2.r003.a001/transcript.json",
+      "sha256": "70317ad0ba67ec6aa1c3f34b416d0e830117b3b39dfbb6a3172b1f3881fb2662",
+      "size": 49627
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r003/bounded-evidence-20261109-v2.R2.r003.a001/usage.json",
+      "sha256": "d3d40916df041040719c0fdc85c2c68a90030365651598318af8a942d6750b8d",
+      "size": 807
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r004/bounded-evidence-20261109-v2.R2.r004.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r004/bounded-evidence-20261109-v2.R2.r004.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r004/bounded-evidence-20261109-v2.R2.r004.a001/result.json",
+      "sha256": "eb6dc246b948d589b7343a5049be253869c99bc71d56bbd6f893b9b9bbafdd14",
+      "size": 67752
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r004/bounded-evidence-20261109-v2.R2.r004.a001/tool_calls.json",
+      "sha256": "573fa49d98542688bfef5d206dc801a8c193b63444f6f3816d0a46e69e33d536",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r004/bounded-evidence-20261109-v2.R2.r004.a001/transcript.json",
+      "sha256": "0f2174d95cb3c4fc956e2d87898b8574b24d18bee868179c125304ba67da6a08",
+      "size": 47766
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r004/bounded-evidence-20261109-v2.R2.r004.a001/usage.json",
+      "sha256": "1b8aaa4187d4335b4ff651a4f0254de12ddbf6ba6a58b647a5c4b8e29df73c40",
+      "size": 808
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r005/bounded-evidence-20261109-v2.R2.r005.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r005/bounded-evidence-20261109-v2.R2.r005.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r005/bounded-evidence-20261109-v2.R2.r005.a001/result.json",
+      "sha256": "f6705cdf73449d63ca28c8b8e865392758cf442347e72599208eb05899df090b",
+      "size": 67666
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r005/bounded-evidence-20261109-v2.R2.r005.a001/tool_calls.json",
+      "sha256": "aef5d0e02946fd539d8e79b4b0553438f7552c96c5901fc8b14dd1ac27bbace9",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r005/bounded-evidence-20261109-v2.R2.r005.a001/transcript.json",
+      "sha256": "8681f8d056f5af7e2ca816c2e0bf4aaee9f4e004a69c9dc1ca2f7712aab6993b",
+      "size": 47747
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r005/bounded-evidence-20261109-v2.R2.r005.a001/usage.json",
+      "sha256": "80069608b91707dcc5209a56223e9b8620de02818d2ecb67222d880800b5ec41",
+      "size": 807
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r006/bounded-evidence-20261109-v2.R2.r006.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r006/bounded-evidence-20261109-v2.R2.r006.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r006/bounded-evidence-20261109-v2.R2.r006.a001/result.json",
+      "sha256": "6c7823222274c321a9ff2e9cede7dbd014baa1abe49896274d1156e2d9771e0c",
+      "size": 69897
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r006/bounded-evidence-20261109-v2.R2.r006.a001/tool_calls.json",
+      "sha256": "c90bfd1b847a74f7100f6980d5c8a5dbd9117c60f3e80f681c318b1f65e29160",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r006/bounded-evidence-20261109-v2.R2.r006.a001/transcript.json",
+      "sha256": "0180e10d05b4010ff1144c640a124d6c1cc01086312b211dff5b490cba41dd67",
+      "size": 49931
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r006/bounded-evidence-20261109-v2.R2.r006.a001/usage.json",
+      "sha256": "7d95b8371a9054b69d583f832b6f27568e9baef337271916ae2ee66f6295ee92",
+      "size": 808
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r007/bounded-evidence-20261109-v2.R2.r007.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r007/bounded-evidence-20261109-v2.R2.r007.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r007/bounded-evidence-20261109-v2.R2.r007.a001/result.json",
+      "sha256": "1f4af4d7215149ceab24643b38d9424c5960a31bc26414c54bddc09b37dc1245",
+      "size": 67463
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r007/bounded-evidence-20261109-v2.R2.r007.a001/tool_calls.json",
+      "sha256": "0cdd3f3a67b6b40fed64377495625f8301c524350e0c4ce82ffb09d584e6ff47",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r007/bounded-evidence-20261109-v2.R2.r007.a001/transcript.json",
+      "sha256": "2d47af4c33b16370d49e89d2ace1c5c1f703e92d59386131bd7ebb5500bcc36b",
+      "size": 47730
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r007/bounded-evidence-20261109-v2.R2.r007.a001/usage.json",
+      "sha256": "e4adb304bc048ebe6cd849116251f9847853ba67ab0d234446e3edce732bd1b3",
+      "size": 807
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r008/bounded-evidence-20261109-v2.R2.r008.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r008/bounded-evidence-20261109-v2.R2.r008.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r008/bounded-evidence-20261109-v2.R2.r008.a001/result.json",
+      "sha256": "c9a8c6648178757c64f004140744b82f3a4731390858e324b63d5fa2b6995bbd",
+      "size": 67840
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r008/bounded-evidence-20261109-v2.R2.r008.a001/tool_calls.json",
+      "sha256": "366b66023a2d3dd97141cb29caadb00c7eca3b0ca5bc3d7021317fbd883730cc",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r008/bounded-evidence-20261109-v2.R2.r008.a001/transcript.json",
+      "sha256": "2593df8248ecf4e745b56883ad64e0347d354c086ded89398ed27f9605ff75c1",
+      "size": 47988
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r008/bounded-evidence-20261109-v2.R2.r008.a001/usage.json",
+      "sha256": "c8c0049e1b6e221b3067fd4560ae9df9678a7748c7212f7f67e8c0b52baaaf60",
+      "size": 808
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r009/bounded-evidence-20261109-v2.R2.r009.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r009/bounded-evidence-20261109-v2.R2.r009.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r009/bounded-evidence-20261109-v2.R2.r009.a001/result.json",
+      "sha256": "ba947fd01a2db0ce5d35caca79f7840d4cf361c7f3fad4bbd02876431a261e3d",
+      "size": 67788
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r009/bounded-evidence-20261109-v2.R2.r009.a001/tool_calls.json",
+      "sha256": "b128e69ec554ac8771c6f446c59c32d702a46250f6b32ef6113277bf52b5798d",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r009/bounded-evidence-20261109-v2.R2.r009.a001/transcript.json",
+      "sha256": "85b621af3096ec96a68fddd15cc4ddfadeb5fe79a9a774054c9ef1dcad6a6da9",
+      "size": 48051
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r009/bounded-evidence-20261109-v2.R2.r009.a001/usage.json",
+      "sha256": "58502e920e25b92eb026a177c6f376fdd0987e9278487c8fd939689263634daa",
+      "size": 807
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r010/bounded-evidence-20261109-v2.R2.r010.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r010/bounded-evidence-20261109-v2.R2.r010.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r010/bounded-evidence-20261109-v2.R2.r010.a001/result.json",
+      "sha256": "68faad66368ae14ef5a5b63454e531efec9a7ed46a7c2f76d70ddbe2618f8277",
+      "size": 68150
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r010/bounded-evidence-20261109-v2.R2.r010.a001/tool_calls.json",
+      "sha256": "86440bfa8b1e33566367a310409bd3e3ddde1bb5029c2f1765de7e8d1169ad45",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r010/bounded-evidence-20261109-v2.R2.r010.a001/transcript.json",
+      "sha256": "313ebff86cef8874905d824cb2f6cb72cc885ea6512ccbd8e934fed574061e7c",
+      "size": 48303
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R2/r010/bounded-evidence-20261109-v2.R2.r010.a001/usage.json",
+      "sha256": "6600d127eba7b6a3f3eb6e6897022c94eff68f48dc510e437cde5b1c431732c4",
+      "size": 807
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r001/bounded-evidence-20261109-v2.R3.r001.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r001/bounded-evidence-20261109-v2.R3.r001.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r001/bounded-evidence-20261109-v2.R3.r001.a001/result.json",
+      "sha256": "5111755a14818996bf1e2fb5e7d048b83039740b574562b3866ada3960cb4085",
+      "size": 68904
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r001/bounded-evidence-20261109-v2.R3.r001.a001/tool_calls.json",
+      "sha256": "12c2357f8617dea5602bfc329a6ef85a9d2afceb7294ee6729ddbca615332720",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r001/bounded-evidence-20261109-v2.R3.r001.a001/transcript.json",
+      "sha256": "15e6e6b716cb154af04f9a1c1b9738c00a590943b700815efe0d3f10425f954f",
+      "size": 49642
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r001/bounded-evidence-20261109-v2.R3.r001.a001/usage.json",
+      "sha256": "aa51ebc745ae9657fa8aa790c5bb2010532bc6ef6e6554b95251c5820b4450f3",
+      "size": 808
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r002/bounded-evidence-20261109-v2.R3.r002.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r002/bounded-evidence-20261109-v2.R3.r002.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r002/bounded-evidence-20261109-v2.R3.r002.a001/result.json",
+      "sha256": "c2232c47e8f98dc78efcb24cb336c9f635832f46e792aab5c6e0d3b11cc5939e",
+      "size": 69326
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r002/bounded-evidence-20261109-v2.R3.r002.a001/tool_calls.json",
+      "sha256": "39e21a0eb3bc5d81584f938f71d55a8735f457102e4482c4b216c1a45385beb2",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r002/bounded-evidence-20261109-v2.R3.r002.a001/transcript.json",
+      "sha256": "da1c5560881400785542717df6949948eb4e321b11ca10c8ca71e6601b972057",
+      "size": 49316
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r002/bounded-evidence-20261109-v2.R3.r002.a001/usage.json",
+      "sha256": "95508b65126cf7ba3d692db8faccbe02a8527d3c730b227926275ebb3e097553",
+      "size": 808
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r003/bounded-evidence-20261109-v2.R3.r003.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r003/bounded-evidence-20261109-v2.R3.r003.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r003/bounded-evidence-20261109-v2.R3.r003.a001/result.json",
+      "sha256": "fdf661948962163cd4578baa139575187a7ec3142e87c619007ece05b3d91cbc",
+      "size": 69108
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r003/bounded-evidence-20261109-v2.R3.r003.a001/tool_calls.json",
+      "sha256": "94b7b81ef93a327e32652213fe8bc70263618e2b7f8651762d6816b4bcb09ca0",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r003/bounded-evidence-20261109-v2.R3.r003.a001/transcript.json",
+      "sha256": "804e341e2c9d6fbc919364eea42abd2fa425bbb4b2df74a6b8e7eef2127d1b31",
+      "size": 49099
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r003/bounded-evidence-20261109-v2.R3.r003.a001/usage.json",
+      "sha256": "204db4f2440a6fbbe6df867623b572cbd589cf6cc22f618c1ce2a6d04a84fb00",
+      "size": 808
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r004/bounded-evidence-20261109-v2.R3.r004.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r004/bounded-evidence-20261109-v2.R3.r004.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r004/bounded-evidence-20261109-v2.R3.r004.a001/result.json",
+      "sha256": "3756e2bd2079c10af9a403178afb94771c17d61d2da44c30a53c6394de4d7e5b",
+      "size": 69073
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r004/bounded-evidence-20261109-v2.R3.r004.a001/tool_calls.json",
+      "sha256": "b26fcd436dc5ede5fc071f46f0ba14667106c69da2e7ee2019ce84f126a179c2",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r004/bounded-evidence-20261109-v2.R3.r004.a001/transcript.json",
+      "sha256": "be5ac52f54c48b979514bdd62f3932b70f306dd5bad714d0d5f54f5d80fa9af9",
+      "size": 49063
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r004/bounded-evidence-20261109-v2.R3.r004.a001/usage.json",
+      "sha256": "5af93cd5e9a2a7ce1e62a43f51a08741e5b07582c3254d7d108b8a359ab4ce97",
+      "size": 808
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r005/bounded-evidence-20261109-v2.R3.r005.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r005/bounded-evidence-20261109-v2.R3.r005.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r005/bounded-evidence-20261109-v2.R3.r005.a001/result.json",
+      "sha256": "636cf364c3b7892953c6ca430160032aae767b19b5cd74bef59b769435c61fd1",
+      "size": 68811
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r005/bounded-evidence-20261109-v2.R3.r005.a001/tool_calls.json",
+      "sha256": "c853d5b808a951e619182e20bfe81f201e72bd8887533620d27996f72dd7470a",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r005/bounded-evidence-20261109-v2.R3.r005.a001/transcript.json",
+      "sha256": "c3d04dc2db929f0f891a9aff9556b5623cdf50849e9e972d69c60a90e77c3b5d",
+      "size": 48801
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r005/bounded-evidence-20261109-v2.R3.r005.a001/usage.json",
+      "sha256": "386894550a152974b6bbc085d0f2ab076bab1b773152917c6e5b6c81177af558",
+      "size": 808
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r006/bounded-evidence-20261109-v2.R3.r006.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r006/bounded-evidence-20261109-v2.R3.r006.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r006/bounded-evidence-20261109-v2.R3.r006.a001/result.json",
+      "sha256": "c85f75b4e2e260e5caa61d12d6783712c95e916a441bb975b4a08b238308b3ed",
+      "size": 69468
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r006/bounded-evidence-20261109-v2.R3.r006.a001/tool_calls.json",
+      "sha256": "507791d25fac6b51969d577f71bd368c6a9226e4f8c08a4062bc3c1699223858",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r006/bounded-evidence-20261109-v2.R3.r006.a001/transcript.json",
+      "sha256": "51cf6105a6dfc46455f55c936d4e88d55313b5bce52d37a71f39804b888a70ae",
+      "size": 49890
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r006/bounded-evidence-20261109-v2.R3.r006.a001/usage.json",
+      "sha256": "840c1337a180d602819b14f9d2b39fc8c99f33ffbe1c5d44a938511a278f82d0",
+      "size": 808
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r007/bounded-evidence-20261109-v2.R3.r007.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r007/bounded-evidence-20261109-v2.R3.r007.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r007/bounded-evidence-20261109-v2.R3.r007.a001/result.json",
+      "sha256": "186deff66d62e131f413e5a9e18206b98abb92fe4ef9f197ce86ee7d522aae2e",
+      "size": 68847
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r007/bounded-evidence-20261109-v2.R3.r007.a001/tool_calls.json",
+      "sha256": "5f662383b0e440c2052eff792a230e802a7de32bd4ec4e2006bceb38cb9d924b",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r007/bounded-evidence-20261109-v2.R3.r007.a001/transcript.json",
+      "sha256": "1b1dec78d2d279aaa03676c9fc012966380d9f364714477091a5b99a6747c9d8",
+      "size": 48837
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r007/bounded-evidence-20261109-v2.R3.r007.a001/usage.json",
+      "sha256": "a857e6520231977c225d5f74b914efb4188de2640b05e2e8fb99c12694dab6e7",
+      "size": 808
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r008/bounded-evidence-20261109-v2.R3.r008.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r008/bounded-evidence-20261109-v2.R3.r008.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r008/bounded-evidence-20261109-v2.R3.r008.a001/result.json",
+      "sha256": "7236a352f154953c91b3d9775df4f60890bb7ca73fb8ffaf504da68b410cf18d",
+      "size": 69447
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r008/bounded-evidence-20261109-v2.R3.r008.a001/tool_calls.json",
+      "sha256": "4f197483bad4b988aabc318f304a2db4ee5b6624581cecd60c4860a2c240d550",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r008/bounded-evidence-20261109-v2.R3.r008.a001/transcript.json",
+      "sha256": "eac6d34c58fb468c3d5270ceec0e0c7b4f80f6294262c960fd17c8021400516f",
+      "size": 50137
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r008/bounded-evidence-20261109-v2.R3.r008.a001/usage.json",
+      "sha256": "1ed258727c4896a66d90a2e8d714b265cbbf1145ed6233e6ae4661f614e090ca",
+      "size": 806
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r009/bounded-evidence-20261109-v2.R3.r009.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r009/bounded-evidence-20261109-v2.R3.r009.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r009/bounded-evidence-20261109-v2.R3.r009.a001/result.json",
+      "sha256": "7b1798279d226e56b33cc1c59b5ada22a1ba88dc80bea992d5256b3c345b6c26",
+      "size": 69195
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r009/bounded-evidence-20261109-v2.R3.r009.a001/tool_calls.json",
+      "sha256": "5075f39acfa2d2e3b5ead2acf80f759a18417fd6885816a7692c1c90e2bba08a",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r009/bounded-evidence-20261109-v2.R3.r009.a001/transcript.json",
+      "sha256": "25854a67b5dd4258d2af0fca0726dd67cafdb26482cb809ae92f3eda2b75ca73",
+      "size": 49185
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r009/bounded-evidence-20261109-v2.R3.r009.a001/usage.json",
+      "sha256": "5f840dd9c17564de0aa2888dd9ae8dc18c34a6f0bf56b47373893e511d575cd8",
+      "size": 808
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r010/bounded-evidence-20261109-v2.R3.r010.a001/configuration.json",
+      "sha256": "05d4c9eee67c5708478fa8ddca7669cba228cfbdb5218ad943da685d40dd8528",
+      "size": 6338
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r010/bounded-evidence-20261109-v2.R3.r010.a001/replay_audit.json",
+      "sha256": "50319e3c694cef739efce7e4ff932bd8ac0e8c45673a3ad7f7606f08cedc378a",
+      "size": 13095
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r010/bounded-evidence-20261109-v2.R3.r010.a001/result.json",
+      "sha256": "07ef507d27e9abb465a32371623addf63aaf49917e4eb6ca9ba34b947313298a",
+      "size": 69432
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r010/bounded-evidence-20261109-v2.R3.r010.a001/tool_calls.json",
+      "sha256": "0f5b8058a0cb4fb7ebae7bfb86adc2cce42139334d54b3762b967b54907c5dfb",
+      "size": 35358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r010/bounded-evidence-20261109-v2.R3.r010.a001/transcript.json",
+      "sha256": "5838f3c490af45f8c3e2dea14c88f87e60ffebb2d9ada582c752e80f49709204",
+      "size": 49876
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-runs-20261109-v2/R3/r010/bounded-evidence-20261109-v2.R3.r010.a001/usage.json",
+      "sha256": "809d1279b3381eae2a44caae246a1b7fe303da1f7631f823a1dc3f58c85f3f65",
+      "size": 808
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-sensitivity-20261109-v2-r2/attempts.csv",
+      "sha256": "285977c2ace08f39cc353d584e315cd51cf042c4094264723f9c731bd3f28f5f",
+      "size": 4367
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-sensitivity-20261109-v2-r2/compact_summary.json",
+      "sha256": "950c8e4a9300bf286578713d48a90e90ee19d9d524b35efd8a27dc0160c112ef",
+      "size": 5051
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-sensitivity-20261109-v2-r2/independent_review.json",
+      "sha256": "f2cb80e9b5ca8488dd9aeb62e5a8795a5c8d441b16d81859af88c68f86ca24f6",
+      "size": 2548
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-sensitivity-20261109-v2-r2/source_manifest.json",
+      "sha256": "16c8e2746bb34c086abaa17398c697949be82ab171b81700b5de1f38488f2716",
+      "size": 14367
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-sensitivity-20261109-v2-r2/summary.json",
+      "sha256": "c6fd1a637b113ea91b9738e5812737001c30b8862e6d99da6fe0bbea099d7930",
+      "size": 1326703
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-sensitivity-20261109-v2-r2/validation.json",
+      "sha256": "3541e093716bba52a1c9a8c2bf56fc884abb03d14214b281de168140194a913a",
+      "size": 821
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-sensitivity-20261109-v2/attempts.csv",
+      "sha256": "dd9091e27a72ce9a86602fa59e35449ab4146436cca86885c84eb9195ce0d0c8",
+      "size": 4097
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-sensitivity-20261109-v2/compact_summary.json",
+      "sha256": "ef0d285b7e5520403f5cb4cb131a349b39947cc067ba8a132f0d879eead0b192",
+      "size": 5054
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-sensitivity-20261109-v2/parser_revision_v1.py",
+      "sha256": "03856f13450e034fb451c859455d74a416c92c105fd83678af89dbc6f6c6cd59",
+      "size": 11911
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-sensitivity-20261109-v2/source_manifest.json",
+      "sha256": "0941b7c7572bd264db600c69c8a2c2a2769dd734dcbb9035783e858d729efcde",
+      "size": 14367
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-sensitivity-20261109-v2/summary.json",
+      "sha256": "e03e039912382116901342c8b4d38df5b16a6442747023a8cae2c3df5215e2d7",
+      "size": 1100964
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-summary-20261109-v1/attempts.csv",
+      "sha256": "82269ded36ce0702bfb23914d988db6f19dd6ded3c7210f1783f7a6616fe7a0b",
+      "size": 17348
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-summary-20261109-v1/closeout.json",
+      "sha256": "9a2694d331a275e41bdd870b3fd6f38a223f727cb9c15e231ced33b976517f6e",
+      "size": 2453
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-summary-20261109-v1/summary.json",
+      "sha256": "eb3e5233a16ec6229a241c26ebf4b245b26ab22c026ffbe72e06fcbeb8af47d7",
+      "size": 325039
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-summary-20261109-v2/attempts.csv",
+      "sha256": "347d0c759f9b28ceff6252184251a2117b9da0d735933272fa1048c8a76cd25b",
+      "size": 18328
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-summary-20261109-v2/closeout.json",
+      "sha256": "4a3d8fdf5955f15e98a8391ef0cc0d807ac17210fc5f9a919de6b61572903d33",
+      "size": 5008
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/bounded-summary-20261109-v2/summary.json",
+      "sha256": "f5391c1923c41fc613b9c20e1ce8a2ef620e4544b2ff6674243de7ead47fce08",
+      "size": 1298830
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/coordination/bounded-v2-offline-evidence.json",
+      "sha256": "9e058b0a26e3ddcd15d12e3a9cc7fe742497249094952abfa15756cf9f7bacb3",
+      "size": 2399
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/coordination/bounded_v2_extraction_taxonomy_20261109.csv",
+      "sha256": "486b81cb34a4203a28758a4e627eaba672dd5ecb36150cf76a200763260a8639",
+      "size": 4480
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/coordination/bounded_v2_failed_numeric_fields_20261109.csv",
+      "sha256": "bb0db058cfbd37de95c88acf72d639667971a3b5f483f2fea6690a14208d761c",
+      "size": 10417
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/coordination/bounded_v2_numeric_taxonomy_20261109.json",
+      "sha256": "4e12a104d3df0e595921ab5adecf12da1f29d67e4dbdf3eaacbac38dff39e47c",
+      "size": 16218
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/coordination/bounded_v2_outcome_review_20261109.json",
+      "sha256": "bfa760a1df6d869c8bbb5601093823e5daa3a3ddd7b73303d3f1cfc1161799d6",
+      "size": 2618
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/coordination/frozen_launch_audit_20261109.final.json",
+      "sha256": "e60a288b679b10874fb52017c7824293dba1556b415174d574e46fd42c3070a2",
+      "size": 1505
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/coordination/frozen_launch_audit_20261109.json",
+      "sha256": "ff169576dea31fe04ce2c0a29d49e2756f83ab6619d95ed6ae1281d31e968d27",
+      "size": 35054
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/coordination/frozen_launch_audit_20261109.summary.json",
+      "sha256": "3a96694d33723e5dfa01572eb5261c7caad5ebffe2caab335b7f005a52d43bc6",
+      "size": 1711
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/coordination/model_availability_20261109.json",
+      "sha256": "5c9481cd3ab682756f9cfc7da12cb52bd62aed62194cb8d075d2654dde9d6b51",
+      "size": 348
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/raw-evidence-staging-20261109/historical_provenance/candidates/ism_her7_PSM_17.csv",
+      "sha256": "8abba743bd52eeb87a7dc985cc17ce194d0261f91da3dab6e3f8cf610dc1c69e",
+      "size": 5931
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/raw-evidence-staging-20261109/historical_provenance/candidates/ism_meox1_20.csv",
+      "sha256": "7c5aa8d8af97df675311ff356eb2b640cbc15b83ed9c65d667acc185039afa54",
+      "size": 5928
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/raw-evidence-staging-20261109/historical_provenance/candidates/ism_randomA.csv",
+      "sha256": "8d925b674da71fb2a0d0c9f3f39f4b4a6580d905e7a352e39660d3890a482ef3",
+      "size": 5940
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/raw-evidence-staging-20261109/historical_provenance/mapping.json",
+      "sha256": "8d8fd311816697102ad88fe4b678551ee6e36745f40416ae7a8758367a89d366",
+      "size": 9319
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/raw-evidence-staging-20261109/historical_provenance/raw_tool_calls.json",
+      "sha256": "90067b1556c9e507d8d94dcee689db2637ef53c312b418bd1095035d4e055bc3",
+      "size": 1303271
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/raw-evidence-staging-20261109/historical_provenance/run_meta.json",
+      "sha256": "9d8243f178f188f4149e6dd0dbec3363cc2075ccf1d558e0e28624e30f9de5f4",
+      "size": 13835
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/raw-evidence-staging-20261109/historical_provenance/snapshot/configs/constructs.yaml",
+      "sha256": "7398da7654a6e982357013ca4a27b9c4b0004bbbfb523fb2c946ccc57f1838bc",
+      "size": 4610
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/raw-evidence-staging-20261109/historical_provenance/snapshot/configs/paths.yaml",
+      "sha256": "1e63e7ad2559e5c10aa869e6712cf48f8cfcf02336b55f8c62dcad8eb96efd92",
+      "size": 1461
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/raw-evidence-staging-20261109/historical_provenance/snapshot/data/fluorescent_proteins.fa",
+      "sha256": "1dd5ac39cdef9709009e739496a49b6b7054ac39d2f25a4f630260cde856e937",
+      "size": 8826
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/raw-evidence-staging-20261109/historical_provenance/snapshot/data/minimal_promoters.fa",
+      "sha256": "63f321d09aca12c97fa2c1e4868d4bb9a4f22b1748ccebbe7309fba2828e6cd0",
+      "size": 200
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/raw-evidence-staging-20261109/historical_provenance/snapshot/data/task_to_celltype_mapping.json",
+      "sha256": "b78904fcf1287773b3a1e00cc28bd46a56b301dfa11dbeb14d4ce581c25ff17a",
+      "size": 43611
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/raw-evidence-staging-20261109/historical_provenance/snapshot/data/utr_sequences.fa",
+      "sha256": "b7d555c105bb8527d10ed0c53c3f648dbf88941a98920ce26244dd3816f25257",
+      "size": 148
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/raw-evidence-staging-20261109/historical_provenance/snapshot/src/agenticcre/construct/registry.py",
+      "sha256": "9c19920fa92c5a2c14828c3ce65c3679bb2abe218603661c1b3b62d4c82c21e7",
+      "size": 16964
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/raw-evidence-staging-20261109/historical_provenance/snapshot/src/agenticcre/mcp/prediction_server.py",
+      "sha256": "4007213f7c73e9151bf3facef43906cf17061d2e7e725bb16fb74c6496094a4b",
+      "size": 24358
+    },
+    {
+      "path": "analysis/reproducibility-study/outputs/raw-evidence-staging-20261109/historical_provenance/snapshot/src/agenticcre/sdk/tools/decima_tools.py",
+      "sha256": "f2ee10dd4d55f34ce30a45aa2353ba0074bbfa07073669671f15db14b4b15f29",
+      "size": 65297
+    }
+  ],
+  "schema_version": 1
+}

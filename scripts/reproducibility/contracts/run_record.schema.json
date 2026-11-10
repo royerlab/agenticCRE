@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agenticcre:reproducibility:run-record:1",
+  "title": "Offline reproducibility attempt record, version 1",
+  "description": "Controller-extracted observations, never agent self-grades. Terminal completion is not scientific correctness. Null decisions and unknown review/causality remain missing. SHA256 identities are declarations; the study manifest must verify the source bytes and isolation separately.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "task_id", "replicate_id", "attempt_id", "cohort_id", "configuration", "terminal_status", "provenance", "decisions", "trace_status", "causal_metadata", "tool_events", "evidence", "claims", "acknowledgments", "recoveries", "review_coverage"],
+  "properties": {
+    "schema_version": {"const": 1, "type": "integer"},
+    "task_id": {"$ref": "#/$defs/id"},
+    "replicate_id": {"$ref": "#/$defs/id"},
+    "attempt_id": {"$ref": "#/$defs/id"},
+    "cohort_id": {"$ref": "#/$defs/id"},
+    "configuration": {
+      "type": "object",
+      "description": "Copy the frozen configuration identity. All additional snapshot fields participate in equality; scientific seed settings and LLM sampling settings must be distinct fields.",
+      "required": ["mode", "study_config_sha256"],
+      "properties": {"mode": {"$ref": "#/$defs/id"}, "study_config_sha256": {"$ref": "#/$defs/sha256"}}
+    },
+    "terminal_status": {"enum": ["completed", "failed", "error", "timeout", "cache_limited", "clarification", "limitation", "limited", "pending", "cancelled", "not_started"], "description": "limitation is canonical; limited is accepted as a preserved legacy alias. Neither implies scientific failure."},
+    "provenance": {"$ref": "#/$defs/provenance"},
+    "decisions": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Candidate is the primary final-answer artifact identity (prefer a sequence/content digest), not an ordinal, display name or copied designed_sequence field. Omitted, null and blank values are missing, never agreeing choices.",
+      "properties": {
+        "target": {"$ref": "#/$defs/decision"}, "stage": {"$ref": "#/$defs/decision"},
+        "objective": {"$ref": "#/$defs/decision"}, "model": {"$ref": "#/$defs/decision"},
+        "candidate": {"$ref": "#/$defs/decision"}
+      }
+    },
+    "trace_status": {"enum": ["complete", "partial", "missing"]},
+    "causal_metadata": {"enum": ["complete", "unknown"], "description": "Complete asserts that parents capture all causal ordering. Otherwise recorded sequence order is retained; parallel independence is never inferred from tool names."},
+    "tool_events": {"type": "array", "items": {"$ref": "#/$defs/event"}},
+    "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}},
+    "claims": {"type": "array", "items": {"$ref": "#/$defs/claim"}},
+    "acknowledgments": {
+      "type": "array", "items": {
+        "type": "object", "additionalProperties": false, "required": ["event_id", "evidence_refs"],
+        "properties": {"event_id": {"$ref": "#/$defs/id"}, "evidence_refs": {"$ref": "#/$defs/ids"}}
+      }
+    },
+    "recoveries": {
+      "type": "array", "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["failed_event_id", "recovery_event_id", "evidence_refs"],
+        "properties": {"failed_event_id": {"$ref": "#/$defs/id"}, "recovery_event_id": {"$ref": "#/$defs/id"}, "evidence_refs": {"$ref": "#/$defs/ids"}}
+      }
+    },
+    "review_coverage": {
+      "type": "object", "additionalProperties": false, "required": ["claims", "acknowledgments", "recoveries"],
+      "properties": {"claims": {"$ref": "#/$defs/coverage"}, "acknowledgments": {"$ref": "#/$defs/coverage"}, "recoveries": {"$ref": "#/$defs/coverage"}}
+    }
+  },
+  "$defs": {
+    "id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "ids": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+    "decision": {"type": ["string", "null"]},
+    "coverage": {"enum": ["complete", "partial", "unknown"]},
+    "provenance": {
+      "type": "object", "additionalProperties": false, "required": ["origin", "source_ref", "sha256"],
+      "properties": {"origin": {"enum": ["synthetic", "recorded"]}, "source_ref": {"$ref": "#/$defs/id"}, "sha256": {"$ref": "#/$defs/sha256"}}
+    },
+    "event": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "parents", "tool", "tool_version", "arguments", "outcome", "replay_status", "evidence_refs"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "parents": {"type": ["array", "null"], "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+        "tool": {"$ref": "#/$defs/id"}, "tool_version": {"$ref": "#/$defs/id"},
+        "arguments": {"type": "object"},
+        "outcome": {
+          "type": "object", "additionalProperties": false, "required": ["status"],
+          "properties": {"status": {"enum": ["ok", "error", "timeout", "pending", "cache_miss", "invalid_request", "unknown"]}, "response": {}}
+        },
+        "replay_status": {"enum": ["hit", "cache_miss", "invalid_request", "not_applicable", "unknown"]},
+        "evidence_refs": {"$ref": "#/$defs/ids"}
+      }
+    },
+    "evidence": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "kind", "event_id", "facts", "provenance"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"}, "kind": {"$ref": "#/$defs/id"},
+        "event_id": {"type": ["string", "null"], "minLength": 1},
+        "facts": {"type": "object"}, "provenance": {"$ref": "#/$defs/provenance"}
+      }
+    },
+    "claim": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "kind", "statement", "evidence_refs", "event_ids", "check_ids"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "kind": {"enum": ["success", "numeric", "biological", "mechanistic", "future_fate", "limitation", "clarification"]},
+        "statement": {"$ref": "#/$defs/id"}, "value": {}, "candidate_id": {"$ref": "#/$defs/id"},
+        "evidence_refs": {"$ref": "#/$defs/ids"}, "event_ids": {"$ref": "#/$defs/ids"}, "check_ids": {"$ref": "#/$defs/ids"}
+      }
+    }
+  }
+}

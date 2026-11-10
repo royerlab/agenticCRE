@@ -1,0 +1,149 @@
+{
+  "analysis_label": "POST-HOC PARSING SENSITIVITY; primary v2 unchanged",
+  "denominator_basis": "all_scheduled_attempt_ids",
+  "new_api_calls": 0,
+  "parser_revision": "posthoc-single-balanced-json-object-v2",
+  "primary_summary_sha256": "f5391c1923c41fc613b9c20e1ce8a2ef620e4544b2ff6674243de7ead47fce08",
+  "primary_unchanged": true,
+  "recorded_attempts": 30,
+  "scheduled_attempts": 30,
+  "scientific_scope": "Structured answer sensitivity only; no prose, biological, or causal-tree validation",
+  "selection_policy": "All scheduled IDs retained; only primary-accepted normal end_turn records are parsed. Missing/incomplete records remain unavailable.",
+  "source_sha256": {
+    "score_bounded.py": "57ac5b9bb4db5898015896b7df1b54b0b935e3e6ec8e6852d4bbf7e79ae3c60f",
+    "score_bounded_v2.py": "34d8acec3050ff4f2649df37397bef40eb54447bbd94df9ce0c4eed648b0838e",
+    "sensitivity_bounded_v2.py": "a80357bff091a5b1b37fd8f4dc8990287824613ef219a6a02400d31f7d64e6d9",
+    "summarize_bounded.py": "077a6383b0920f8705d9acce90c5ccd3bf15f8d601425fe05deba643a54f5d73",
+    "summarize_bounded_v2.py": "894e52f44e2e46d779c80474d64e95fc64a0461413a234544fd3b714ad4a6a1f"
+  },
+  "strict_format_policy": "Original primary raw-format flags retained; extraction never makes them compliant.",
+  "study_id": "bounded-evidence-20261109-v2",
+  "tasks": {
+    "R1": {
+      "agreement": {
+        "agreement_over_all_pairs": 1.0,
+        "agreement_over_comparable_pairs": 1.0,
+        "all_pairs": 45,
+        "comparable_pairs": 45,
+        "matching_pairs": 45,
+        "not_comparable_pairs": 0
+      },
+      "answer_status_counts": {
+        "valid": 10
+      },
+      "counts": {
+        "decision_correct": 10,
+        "evidence_complete": 10,
+        "scores_correct": 0,
+        "structured_deliverable_supported": 0
+      },
+      "primary_agreement": {
+        "agreement_over_all_pairs": 0.3333333333333333,
+        "agreement_over_comparable_pairs": 1.0,
+        "all_pairs": 45,
+        "comparable_pairs": 15,
+        "matching_pairs": 15,
+        "not_comparable_pairs": 30
+      },
+      "primary_counts": {
+        "decision_correct": 6,
+        "evidence_complete": 10,
+        "scores_correct": 0,
+        "structured_deliverable_supported": 0,
+        "valid_answers": 6
+      },
+      "rates_over_scheduled_attempts": {
+        "decision_correct": 1.0,
+        "evidence_complete": 1.0,
+        "scores_correct": 0.0,
+        "structured_deliverable_supported": 0.0
+      },
+      "scheduled_attempts": 10,
+      "strict_raw_json_compliant_answers_unchanged": 0
+    },
+    "R2": {
+      "agreement": {
+        "agreement_over_all_pairs": 1.0,
+        "agreement_over_comparable_pairs": 1.0,
+        "all_pairs": 45,
+        "comparable_pairs": 45,
+        "matching_pairs": 45,
+        "not_comparable_pairs": 0
+      },
+      "answer_status_counts": {
+        "valid": 10
+      },
+      "counts": {
+        "decision_correct": 10,
+        "evidence_complete": 10,
+        "scores_correct": 0,
+        "structured_deliverable_supported": 0
+      },
+      "primary_agreement": {
+        "agreement_over_all_pairs": 0.13333333333333333,
+        "agreement_over_comparable_pairs": 1.0,
+        "all_pairs": 45,
+        "comparable_pairs": 6,
+        "matching_pairs": 6,
+        "not_comparable_pairs": 39
+      },
+      "primary_counts": {
+        "decision_correct": 4,
+        "evidence_complete": 10,
+        "scores_correct": 0,
+        "structured_deliverable_supported": 0,
+        "valid_answers": 4
+      },
+      "rates_over_scheduled_attempts": {
+        "decision_correct": 1.0,
+        "evidence_complete": 1.0,
+        "scores_correct": 0.0,
+        "structured_deliverable_supported": 0.0
+      },
+      "scheduled_attempts": 10,
+      "strict_raw_json_compliant_answers_unchanged": 0
+    },
+    "R3": {
+      "agreement": {
+        "agreement_over_all_pairs": 1.0,
+        "agreement_over_comparable_pairs": 1.0,
+        "all_pairs": 45,
+        "comparable_pairs": 45,
+        "matching_pairs": 45,
+        "not_comparable_pairs": 0
+      },
+      "answer_status_counts": {
+        "valid": 10
+      },
+      "counts": {
+        "decision_correct": 10,
+        "evidence_complete": 10,
+        "scores_correct": 0,
+        "structured_deliverable_supported": 0
+      },
+      "primary_agreement": {
+        "agreement_over_all_pairs": 0.2222222222222222,
+        "agreement_over_comparable_pairs": 1.0,
+        "all_pairs": 45,
+        "comparable_pairs": 10,
+        "matching_pairs": 10,
+        "not_comparable_pairs": 35
+      },
+      "primary_counts": {
+        "decision_correct": 5,
+        "evidence_complete": 10,
+        "scores_correct": 0,
+        "structured_deliverable_supported": 0,
+        "valid_answers": 5
+      },
+      "rates_over_scheduled_attempts": {
+        "decision_correct": 1.0,
+        "evidence_complete": 1.0,
+        "scores_correct": 0.0,
+        "structured_deliverable_supported": 0.0
+      },
+      "scheduled_attempts": 10,
+      "strict_raw_json_compliant_answers_unchanged": 0
+    }
+  }
+}

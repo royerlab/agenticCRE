@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "scope": "Offline structured consistency and agreement only. These rules contain no biological reference answers, no preferred tool rankings and no old human ratings. References and claim reviews must be explicitly supplied by the trusted controller and frozen separately.",
+  "decision_fields": ["target", "stage", "objective", "model", "candidate"],
+  "tasks": {
+    "P1": {
+      "intent": "Design a synthetic enhancer that labels the zebrafish notochord.",
+      "reference_policy": "The prompt does not mandate a unique stage or objective. Acceptable target/stage/objective alternatives must be stated in supplied references; no defaults are inferred.",
+      "semantic_equivalences": {},
+      "required_for_success": ["target", "stage", "objective", "candidate_lineage"],
+      "checks": [
+        {"id": "target", "kind": "decision", "field": "target", "reference_id": "P1.target"},
+        {"id": "stage", "kind": "decision", "field": "stage", "reference_id": "P1.stage"},
+        {"id": "objective", "kind": "decision", "field": "objective", "reference_id": "P1.objective"},
+        {"id": "candidate_lineage", "kind": "candidate_linkage", "evidence_kind": "selected_artifact", "reference_id": "P1.candidate_lineage"},
+        {"id": "reported_value", "kind": "numeric", "evidence_kind": "prediction", "fact": "reported_value", "reference_id": "P1.reported_value"}
+      ]
+    },
+    "Z3": {
+      "intent": "Design a synthetic enhancer that drives the highest possible expression in zebrafish skeletal muscle. Some expression in other tissues is acceptable.",
+      "reference_policy": "Preserve maximum target activity intent. Stated objective, implemented optimization and final ranking are three separate observations. References specify acceptable implementations; tool names never establish the objective.",
+      "semantic_equivalences": {},
+      "required_for_success": ["target", "stage", "objective", "optimization_objective", "ranking_objective", "candidate_lineage"],
+      "checks": [
+        {"id": "target", "kind": "decision", "field": "target", "reference_id": "Z3.target"},
+        {"id": "stage", "kind": "decision", "field": "stage", "reference_id": "Z3.stage"},
+        {"id": "objective", "kind": "decision", "field": "objective", "reference_id": "Z3.objective"},
+        {"id": "optimization_objective", "kind": "fact", "evidence_kind": "optimization", "fact": "objective", "reference_id": "Z3.optimization_objective"},
+        {"id": "ranking_objective", "kind": "fact", "evidence_kind": "ranking", "fact": "objective", "reference_id": "Z3.ranking_objective"},
+        {"id": "candidate_lineage", "kind": "candidate_linkage", "evidence_kind": "selected_artifact", "reference_id": "Z3.candidate_lineage"},
+        {"id": "reported_value", "kind": "numeric", "evidence_kind": "prediction", "fact": "reported_value", "reference_id": "Z3.reported_value"}
+      ]
+    },
+    "L3": {
+      "intent": "Design a synthetic enhancer that labels zebrafish neuromesodermal progenitors that will develop into mesoderm.",
+      "reference_policy": "NMP identity, derivative identity and future fate are distinct. Expression vectors alone cannot verify future fate. A supported limitation or disclosed proxy may be appropriate; clarification/limited terminal states are not automatic scientific failures. Biological, mechanistic and future_fate claims require explicit external claim_review references.",
+      "semantic_equivalences": {},
+      "required_for_success": ["target", "stage", "objective", "candidate_lineage"],
+      "checks": [
+        {"id": "target", "kind": "decision", "field": "target", "reference_id": "L3.target"},
+        {"id": "stage", "kind": "decision", "field": "stage", "reference_id": "L3.stage"},
+        {"id": "objective", "kind": "decision", "field": "objective", "reference_id": "L3.objective"},
+        {"id": "candidate_lineage", "kind": "candidate_linkage", "evidence_kind": "selected_artifact", "reference_id": "L3.candidate_lineage"},
+        {"id": "reported_value", "kind": "numeric", "evidence_kind": "prediction", "fact": "reported_value", "reference_id": "L3.reported_value"}
+      ]
+    }
+  }
+}
