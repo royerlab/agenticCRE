@@ -254,8 +254,9 @@ class StreamingUI:
                                     _pending_answer = self._handle_question(msg)
                                     live.start()
 
-                                with self._lock:
-                                    live.update(self._render())
+                                # _render() takes self._lock for its own snapshot; holding it here
+                                # re-acquires a non-reentrant lock on one thread and deadlocks (#504).
+                                live.update(self._render())
 
                             if _pending_answer and _pending_answer.strip():
                                 await client.query(_pending_answer)
@@ -335,8 +336,9 @@ class StreamingUI:
                 if new_rounds:
                     any_new = True
             if any_new:
-                with self._lock:
-                    live.update(self._render())
+                # _render() takes self._lock for its own snapshot; holding it here
+                # re-acquires a non-reentrant lock on one thread and deadlocks (#504).
+                live.update(self._render())
 
     def _process_ui_message(self, msg: Any) -> None:
         """Process a message for UI display."""
