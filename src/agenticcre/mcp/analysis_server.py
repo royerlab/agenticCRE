@@ -780,14 +780,18 @@ async def compute_qc_score_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 async def fimo_scan_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     """MCP wrapper around comp_bio_tools.fimo_scan."""
     mod = _get_fimo()
+    is_error = False
     try:
         result = await asyncio.to_thread(mod.fimo_scan, **args)
     except FileNotFoundError as e:
-        # Helpful, structured error: missing PWM data.
+        # Helpful, structured error: missing PWM data. Mark the envelope
+        # explicitly; metadata.error alone is not a transport failure.
+        is_error = True
         result = {
             "matches": [],
             "metadata": {
                 "motif_db": args.get("motif_db", "hocomoco_v12"),
+                "motif_db_is_real": False,
                 "p_threshold": args.get("p_threshold", 1e-4),
                 "organism": args.get("organism", "zebrafish"),
                 "n_motifs_scanned": 0,
@@ -797,7 +801,10 @@ async def fimo_scan_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
                 "error": str(e),
             },
         }
-    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+    return {
+        "content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}],
+        "isError": is_error,
+    }
 
 
 @tool(

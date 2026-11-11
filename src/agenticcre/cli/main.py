@@ -316,6 +316,9 @@ def _run_demo_mode(
             console.print(traceback.format_exc())
         raise typer.Exit(1)
 
+    if not result.get("success"):
+        raise typer.Exit(1)
+
 
 def _run_dry_run(
     goal: str,

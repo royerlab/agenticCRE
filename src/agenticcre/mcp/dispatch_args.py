@@ -18,8 +18,10 @@ Each dispatcher family has one table:
 - OPTIMIZATION_KEYS for optimize_sequence.
 - PREDICTION_KEYS for predict_activity, filter_celltypes and list_celltypes.
 
-The tables differ in one key. Both optimizers take ``target_celltype``. The gReLU
-prediction functions do not, so PREDICTION_KEYS lists it as Decima-only.
+Both optimizers take ``target_celltype`` and ``seed``. The gReLU prediction
+functions do not take ``target_celltype``, so PREDICTION_KEYS lists it as
+Decima-only. That table also retains its existing filtering of ``seed`` on
+the Decima prediction path, where no random initialization takes place.
 tests/unit/test_dispatch_args.py checks both tables against the real signatures.
 """
 
@@ -47,13 +49,16 @@ OPTIMIZATION_KEYS = BackendKeys(
         "peak_timepoint", "ratio_epsilon",
     }),
     grelu_only=frozenset({
-        "organism", "off_target_celltypes", "element_window", "batch_size", "seed", "device",
+        "organism", "off_target_celltypes", "element_window", "batch_size", "device",
     }),
 )
 
 PREDICTION_KEYS = BackendKeys(
     decima_only=OPTIMIZATION_KEYS.decima_only | {"return_full", "target_celltype"},
     grelu_only=OPTIMIZATION_KEYS.grelu_only | {
+        # Numeric seeds are shared by the optimizers. Preserve prediction
+        # dispatchers' existing handling of this unused key.
+        "seed",
         "celltypes", "aggregate_length", "contains", "assay", "max_rows",
     },
 )

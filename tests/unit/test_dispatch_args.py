@@ -66,8 +66,8 @@ def test_drop_removes_the_foreign_keys_in_place_and_returns_them_sorted():
 
     dropped = drop_other_backend_args("decima", payload, OPTIMIZATION_KEYS)
 
-    assert dropped == ["organism", "seed"]
-    assert payload == {"target_celltype": "t", "timepoint": "x"}
+    assert dropped == ["organism"]
+    assert payload == {"seed": 1, "target_celltype": "t", "timepoint": "x"}
 
 
 @pytest.mark.parametrize("model", ["grelu-catlas", "no-such-model"])

@@ -144,6 +144,126 @@ class TestFimoScanMissingData:
         assert "AGENTICCRE_VIERSTRA_V2_PWM_DIR" in str(excinfo.value)
 
 
+@pytest.fixture(params=["hocomoco_v12", "vierstra_v2"])
+def local_meme_database(request, tmp_path, monkeypatch):
+    env_var = f"AGENTICCRE_{request.param.upper()}_PWM_DIR"
+    monkeypatch.setenv(env_var, str(tmp_path))
+    return request.param
+
+
+class TestFimoScanMemeDatabaseLoading:
+    """A failed database load must not masquerade as biological no-hits."""
+
+    def test_missing_directory_raises(self, local_meme_database, tmp_path, monkeypatch):
+        from agenticcre.sdk.tools.comp_bio_tools import fimo_scan
+
+        env_var = f"AGENTICCRE_{local_meme_database.upper()}_PWM_DIR"
+        monkeypatch.setenv(env_var, str(tmp_path / "missing"))
+        with pytest.raises(FileNotFoundError, match=env_var):
+            fimo_scan("ACGT" * 10, motif_db=local_meme_database)
+
+    def test_no_meme_files_raises(self, local_meme_database, tmp_path):
+        from agenticcre.sdk.tools.comp_bio_tools import fimo_scan
+
+        (tmp_path / "README.txt").write_text("No motif data installed yet.")
+        with pytest.raises(FileNotFoundError, match="No .meme files") as excinfo:
+            fimo_scan("ACGT" * 10, motif_db=local_meme_database)
+        assert str(tmp_path) in str(excinfo.value)
+
+    def test_all_malformed_files_raise(self, local_meme_database, tmp_path):
+        from agenticcre.sdk.tools.comp_bio_tools import fimo_scan
+
+        (tmp_path / "broken.meme").write_text("MEME version 4\nMOTIF broken\n")
+        (tmp_path / "empty.meme").write_text("")
+        with pytest.raises(ValueError, match="No readable MEME motifs") as excinfo:
+            fimo_scan("ACGT" * 10, motif_db=local_meme_database)
+        message = str(excinfo.value)
+        assert str(tmp_path) in message
+        assert "all 2 .meme files failed to load" in message
+        assert "broken.meme" in message
+        assert "No PWM data" in message
+
+    def test_unreadable_file_raises(self, local_meme_database, tmp_path, monkeypatch):
+        from agenticcre.sdk.tools.comp_bio_tools import fimo_scan
+
+        meme_path = _write_test_pwm(tmp_path)
+        read_text = Path.read_text
+
+        def deny_motif_read(path, *args, **kwargs):
+            if path == meme_path:
+                raise PermissionError("fixture read denied")
+            return read_text(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "read_text", deny_motif_read)
+        with pytest.raises(ValueError, match="No readable MEME motifs") as excinfo:
+            fimo_scan("ACGT" * 10, motif_db=local_meme_database)
+        assert "PermissionError" in str(excinfo.value)
+        assert meme_path.name in str(excinfo.value)
+
+    def test_unreadable_directory_raises(
+        self, local_meme_database, tmp_path, monkeypatch
+    ):
+        from agenticcre.sdk.tools.comp_bio_tools import fimo_scan
+
+        iterdir = Path.iterdir
+
+        def deny_directory_read(path):
+            if path == tmp_path:
+                raise PermissionError("fixture directory read denied")
+            return iterdir(path)
+
+        monkeypatch.setattr(Path, "iterdir", deny_directory_read)
+        with pytest.raises(PermissionError, match="directory read denied"):
+            fimo_scan("ACGT" * 10, motif_db=local_meme_database)
+
+    def test_valid_motif_survives_a_malformed_file(self, local_meme_database, tmp_path):
+        from agenticcre.sdk.tools.comp_bio_tools import fimo_scan
+
+        _write_test_pwm(tmp_path)
+        (tmp_path / "broken.meme").write_text("not a MEME motif")
+        result = fimo_scan(
+            "AAAAGGTTCAAA", motif_db=local_meme_database, p_threshold=1e-2
+        )
+        assert result["metadata"]["n_motifs_scanned"] == 1
+        assert result["metadata"]["motif_db_is_real"] is True
+        assert "error" not in result["metadata"]
+        assert any(match["matched_sequence"] == "AGGTTC" for match in result["matches"])
+
+    def test_valid_scan_with_no_matches_succeeds(self, local_meme_database, tmp_path):
+        from agenticcre.sdk.tools.comp_bio_tools import fimo_scan
+
+        _write_test_pwm(tmp_path)
+        result = fimo_scan("C" * 40, motif_db=local_meme_database, p_threshold=1e-2)
+        assert result["matches"] == []
+        assert result["metadata"]["n_motifs_scanned"] == 1
+        assert result["metadata"]["n_tests"] == 70
+        assert result["metadata"]["motif_db_is_real"] is True
+        assert "error" not in result["metadata"]
+
+    @pytest.mark.parametrize("filter_kind", ["organism", "tf"])
+    def test_filter_selecting_no_motifs_succeeds(
+        self, local_meme_database, tmp_path, filter_kind
+    ):
+        from agenticcre.sdk.tools.comp_bio_tools import fimo_scan
+
+        body = _TEST_PWM_AGGTTC
+        if filter_kind == "organism":
+            body = "# organism: human\n" + body
+        _write_test_pwm(tmp_path, body=body)
+        # The readable motif is counted before filtering, even with an
+        # unreadable file alongside it.
+        (tmp_path / "broken.meme").write_text("not a MEME motif")
+        result = fimo_scan(
+            "AAAAGGTTCAAA", motif_db=local_meme_database,
+            tf_filter=["ABSENT_TF"] if filter_kind == "tf" else None,
+        )
+        assert result["matches"] == []
+        assert result["metadata"]["n_motifs_scanned"] == 0
+        assert result["metadata"]["n_tests"] == 0
+        assert result["metadata"]["motif_db_is_real"] is True
+        assert "error" not in result["metadata"]
+
+
 class TestFimoScanCoverageCaveat:
     """§3.2 of docs/reference/human-curation-review.md is binding: coverage caveat MUST
     be present in every response, regardless of motif_db."""

@@ -75,6 +75,50 @@ def test_stream_repl_retains_interactive_exit_semantics():
     assert outcome.exit_code == 0, outcome.output
 
 
+def test_demo_missing_data_exits_with_failure_without_writing_outputs(tmp_path):
+    output = tmp_path / 'output'
+    outcome = CliRunner().invoke(app, [
+        'design', 'Replay a demo', '--demo', '--no-demo-plots',
+        '--demo-data', str(tmp_path / 'missing'), '--output', str(output),
+    ])
+
+    assert outcome.exit_code == 1, outcome.output
+    assert 'DEMO FAILED' in outcome.output
+    assert 'Failed to load demo data' in outcome.output
+    assert 'Error in demo mode' not in outcome.output
+    assert not output.exists()
+
+
+def test_demo_success_exits_zero_and_preserves_outputs(tmp_path):
+    result = {
+        'success': True,
+        'target_celltype': 'myotome',
+        'timepoint': '16hpf',
+        'scores': {'specificity': 0.5},
+        'designed_sequence': 'ACGT',
+    }
+    with patch('agenticcre.cli.demo_mode.run_demo_mode', return_value=result):
+        outcome = CliRunner().invoke(app, [
+            'design', 'Replay a demo', '--demo', '--no-demo-plots',
+            '--output', str(tmp_path),
+        ])
+
+    assert outcome.exit_code == 0, outcome.output
+    assert 'DEMO COMPLETE' in outcome.output
+    saved = json.loads((tmp_path / 'demo_result.json').read_text())
+    assert saved['success'] is True
+    assert saved['sequence_length'] == 4
+    assert (tmp_path / 'sequence.txt').read_text() == 'ACGT'
+
+
+def test_demo_interruption_exits_cancelled():
+    with patch('agenticcre.cli.demo_mode.run_demo_mode', side_effect=KeyboardInterrupt):
+        outcome = CliRunner().invoke(app, ['design', 'Replay a demo', '--demo'])
+
+    assert outcome.exit_code == 130, outcome.output
+    assert 'Demo cancelled by user' in outcome.output
+
+
 def test_real_streaming_ui_interruption_is_cancelled_before_finalization(tmp_path):
     """Run the actual UI/finalizer; only the SDK transport is interrupted."""
     from agenticcre.agent import AgenticCREAgent

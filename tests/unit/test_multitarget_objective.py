@@ -565,15 +565,15 @@ def test_softmin_beta_is_dropped_on_the_grelu_branch():
     assert out["ignored_args"] == ["softmin_beta"]
 
 
-def test_seed_and_off_targets_are_dropped_on_the_decima_branch():
+def test_seed_is_forwarded_and_off_targets_are_dropped_on_the_decima_branch():
     seen, out = _dispatch({
         "target_celltype": "notochord", "model": "decima",
         "seed": 7, "off_target_celltypes": ["heart"],
     })
     assert seen["tool"] == "decima_optimize"
-    assert "seed" not in seen["payload"]
+    assert seen["payload"]["seed"] == 7
     assert "off_target_celltypes" not in seen["payload"]
-    assert out["ignored_args"] == ["off_target_celltypes", "seed"]
+    assert out["ignored_args"] == ["off_target_celltypes"]
     assert "no effect" in out["ignored_args_reason"]
 
 

@@ -614,6 +614,7 @@ class TestAnalysisServer:
             })
 
             parsed = json.loads(result["content"][0]["text"])
+            assert result.get("isError", False) is False
             assert parsed["matches"][0]["tf_name"] == "PAX2"
             assert "coverage_caveat" in parsed["metadata"]
 
@@ -637,7 +638,9 @@ class TestAnalysisServer:
             })
 
             parsed = json.loads(result["content"][0]["text"])
+            assert result["isError"] is True
             assert parsed["matches"] == []
+            assert parsed["metadata"]["motif_db_is_real"] is False
             assert "error" in parsed["metadata"]
             assert "coverage_caveat" in parsed["metadata"]
 

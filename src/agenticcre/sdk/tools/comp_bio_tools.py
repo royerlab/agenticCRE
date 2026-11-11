@@ -439,11 +439,12 @@ def fimo_scan(
         and ``metadata.n_tests`` excludes those windows on both paths.
 
     Raises:
-        ValueError: invalid sequence, unsupported ``motif_db``, or
+        ValueError: invalid sequence, unsupported ``motif_db``,
             organism / motif_db combination not supported (e.g.
-            ``motif_db="cisbp"`` for ``organism="human"``).
-        FileNotFoundError: PWM data directory env var is unset or invalid;
-            the error message cites the env var name + download URL.
+            ``motif_db="cisbp"`` for ``organism="human"``), or no readable
+            MEME motifs in a HOCOMOCO / Vierstra directory.
+        FileNotFoundError: PWM data directory env var is unset or invalid,
+            or a HOCOMOCO / Vierstra directory contains no ``.meme`` files.
     """
     seq = _validate_sequence(sequence)
 
@@ -819,18 +820,42 @@ def _load_pwm_directory(
 
     Returns a list of dicts ``{motif_id, tf_name, pwm}`` where ``pwm``
     is an ``np.ndarray`` of shape ``(L, 4)`` (probability per ACGT,
-    rows sum to ~1). Empty list if the directory has no .meme files.
+    rows sum to ~1). An empty list means readable motifs existed but none
+    matched the organism filter. Missing files or an entirely unreadable
+    database raise instead of being reported as a scan with no hits.
     """
+    # Unlike glob, iterdir propagates directory read errors.
+    meme_paths = sorted(path for path in pwm_dir.iterdir() if path.suffix == ".meme")
+    if not meme_paths:
+        raise FileNotFoundError(
+            f"No .meme files found in PWM data directory {pwm_dir}. "
+            "Expected one MEME-format .meme file per motif."
+        )
+
     motifs: List[Dict[str, Any]] = []
-    for meme_path in sorted(pwm_dir.glob("*.meme")):
+    n_parsed = 0
+    first_failure = ""
+    for meme_path in meme_paths:
         try:
             parsed = _parse_meme_file(meme_path)
-        except Exception:
-            continue  # skip malformed files; never fail a whole scan
-        # Optional per-organism filter
+        except (OSError, ValueError) as exc:
+            if not first_failure:
+                first_failure = f"{meme_path.name}: {type(exc).__name__}: {exc}"
+            continue  # A bad file need not prevent scanning other readable motifs.
+        n_parsed += 1
+        # Optional per-organism filter. Count successful loads before it:
+        # no matching organism is different from a database load failure.
         if parsed.get("organism") and parsed["organism"] != organism:
             continue
         motifs.append(parsed)
+
+    if n_parsed == 0:
+        raise ValueError(
+            f"No readable MEME motifs found in PWM data directory {pwm_dir}: "
+            f"all {len(meme_paths)} .meme files failed to load. "
+            f"First failure: {first_failure}. "
+            "Check file permissions and MEME-format PWM data."
+        )
     return motifs
 
 
