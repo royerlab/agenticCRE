@@ -124,6 +124,11 @@ class StreamingUI:
         self._done = False
         self._goal = ""  # the design prompt — pinned at the very top of the dashboard
         self._lock = threading.Lock()
+        self._live = None
+        self._agent = None
+        self._allowed_tools: List[str] = []
+        self._user_answers: List[Dict[str, str]] = []
+        self._clarifications: Dict[str, str] = {}
 
     async def run_agent(
         self,
@@ -152,12 +157,8 @@ class StreamingUI:
             repl: If True, after the agent finishes, prompt for follow-ups
                 in the same session (preserves agent context).
 
-        AskUserQuestion limitations (SDK ≤0.1.45):
-        - The CLI subprocess has stdin=PIPE (stream-JSON protocol), so it cannot
-          read raw terminal input for AskUserQuestion.
-        - Workaround: we detect the question in the AssistantMessage stream,
-          prompt the user, and send the answer as the next user turn via
-          client.query(). The agent sees it in its next reasoning step.
+        AskUserQuestion is answered by the SDK permission callback. Its
+        tool result contains the user's answers before the agent continues.
         """
         from agenticcre.agent import AgenticCREAgent
         from claude_agent_sdk import ClaudeSDKClient
@@ -205,10 +206,15 @@ class StreamingUI:
             max_turns=max_turns,
             log_dir=log_dir,
             interactive=self.interactive,
+            confirm_design_plan=self.interactive,
+            clarify_at_start=self.interactive,
+            can_use_tool=self._can_use_tool if self.interactive else None,
             execution_profile=execution_profile,
         )
 
+        self._agent = agent
         options = agent._build_options(prompt)
+        self._allowed_tools = list(options.allowed_tools)
         if log_dir:
             self.console.print(
                 f"[agcre.dim]Logging session to: {agent._hooks.session_dir}[/agcre.dim]\n"
@@ -221,6 +227,7 @@ class StreamingUI:
             refresh_per_second=4,
             transient=False,
         ) as live:
+            self._live = live
             # Background task: polls ISM viewers every 2s even when the agent
             # is blocked waiting for a long-running SLURM job.
             poll_task = asyncio.create_task(self._poll_viewers_background(live))
@@ -235,36 +242,34 @@ class StreamingUI:
                         with self._lock:
                             self._done = False
 
+                        # Approval belongs to this task's plan, never a prior
+                        # REPL turn in the same SDK conversation.
+                        agent._result.metadata.pop("user_approved_plan", None)
                         await client.query(current_prompt)
 
-                        # Inner loop: one iteration per agent turn within this task.
-                        # If the agent asks a question, inject the user's answer
-                        # as the next turn. Bounded by max_turns to be safe.
+                        # Interactive questions resolve inside the SDK callback.
+                        # The noninteractive stream keeps its headless recovery
+                        # turn for unexpected AskUserQuestion calls.
                         for _turn in range(max_turns + 5):
-                            _pending_answer: Optional[str] = None
-
+                            pending_headless_answer = False
                             async for msg in client.receive_response():
                                 agent._messages.append(msg)
                                 agent._process_message(msg)
                                 self._process_ui_message(msg)
                                 self._check_for_ism_csv(msg)
-
-                                if self._should_handle_question(msg):
-                                    live.stop()
-                                    _pending_answer = self._handle_question(msg)
-                                    live.start()
-
-                                # _render() takes self._lock for its own snapshot; holding it here
-                                # re-acquires a non-reentrant lock on one thread and deadlocks (#504).
+                                if not self.interactive and self._should_handle_question(msg):
+                                    pending_headless_answer = True
                                 live.update(self._render())
-
-                            if _pending_answer and _pending_answer.strip():
-                                await client.query(_pending_answer)
+                            if pending_headless_answer:
+                                from agenticcre.agent import HEADLESS_ASKUSER_SENTINEL
+                                await client.query(HEADLESS_ASKUSER_SENTINEL)
                             else:
-                                break  # task complete
+                                break
 
                         # Task done — REPL: ask for next message
-                        if not repl or not self.interactive:
+                        if (not repl or not self.interactive
+                                or agent._result.metadata.get("user_declined_plan")
+                                or agent._result.metadata.get("user_cancelled")):
                             break
 
                         live.stop()
@@ -293,6 +298,7 @@ class StreamingUI:
                 interrupted = True
                 self.console.print("\n[agcre.warn]Agent stopped by user.[/agcre.warn]")
             finally:
+                self._live = None
                 poll_task.cancel()
                 try:
                     await poll_task
@@ -302,14 +308,20 @@ class StreamingUI:
         # Final result + log dir reminder
         from agenticcre.hooks import FileLoggingHooks
 
-        result = agent.get_design_result(user_goal=prompt)
+        if interrupted:
+            agent._result.metadata["user_cancelled"] = True
+        result = agent.get_design_result(
+            user_goal=prompt,
+            clarifications=self._clarifications,
+        )
+        if self._user_answers:
+            result.metadata["user_answers"] = list(self._user_answers)
         if interrupted:
             # Finalization can promote a pending result to completed. Preserve
             # the actual interruption before logging or returning to the CLI.
             result.status = "cancelled"
             result.success = False
-            if not result.error_message:
-                result.error_message = "Agent stopped by user"
+            result.error_message = "Agent stopped by user"
         if log_dir and isinstance(agent._hooks, FileLoggingHooks):
             agent._hooks.end_session(result)
         self._print_final_result(result)
@@ -453,17 +465,13 @@ class StreamingUI:
                     )
                     self._ism_lead_label = "ISM"
 
-    def _should_handle_question(self, msg: Any) -> bool:
-        """Check if message contains an AskUserQuestion tool use."""
+    @staticmethod
+    def _should_handle_question(msg: Any) -> bool:
         from claude_agent_sdk import AssistantMessage, ToolUseBlock
-
-        if not isinstance(msg, AssistantMessage):
-            return False
-
-        for block in msg.content:
-            if isinstance(block, ToolUseBlock) and block.name == "AskUserQuestion":
-                return True
-        return False
+        return (isinstance(msg, AssistantMessage) and any(
+            isinstance(block, ToolUseBlock) and block.name == "AskUserQuestion"
+            for block in msg.content
+        ))
 
     @staticmethod
     def _question_items(tool_input: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -474,88 +482,163 @@ class StreamingUI:
             if items:
                 return items
 
-        return [
-            {
-                "header": tool_input.get("header", ""),
-                "question": tool_input.get("question", "The agent has a question:"),
-                "options": tool_input.get("options", []),
-                "multiSelect": tool_input.get("multiSelect", False),
-            }
-        ]
+        return [{
+            "header": tool_input.get("header", ""),
+            "question": tool_input.get("question", "The agent has a question:"),
+            "options": tool_input.get("options", []),
+            "multiSelect": tool_input.get("multiSelect", False),
+        }]
 
-    def _handle_question(self, msg: Any) -> str:
-        """Handle an AskUserQuestion by prompting the user."""
-        from claude_agent_sdk import ToolUseBlock
+    @staticmethod
+    def _startup_topics(questions: List[Dict[str, Any]]) -> set:
+        """Identify the four required start-of-run fields in one SDK batch."""
+        topics = set()
+        for item in questions:
+            label = (str(item.get("header") or "") + " " +
+                     str(item.get("question") or "")).casefold()
+            if "organism" in label or "species" in label:
+                topics.add("organism")
+            if (("celltype" in label or "cell type" in label or "target" in label)
+                    and ("timepoint" in label or "time point" in label
+                         or "stage" in label or "when" in label)):
+                topics.add("target_timepoint")
+            if "experiment" in label or "assay" in label:
+                topics.add("experiment")
+            if "specificity" in label or "tolerance" in label:
+                topics.add("specificity")
+        return topics
 
-        if not self.interactive:
-            from agenticcre.agent import HEADLESS_ASKUSER_SENTINEL
+    @staticmethod
+    def _is_plan_question(item: Dict[str, Any]) -> bool:
+        labels = {
+            str(option.get("label", "")).casefold()
+            for option in item.get("options", [])
+            if isinstance(option, dict)
+        }
+        return "proceed" in labels and bool(labels & {"modify", "decline"})
 
-            return HEADLESS_ASKUSER_SENTINEL
+    def _handle_question(self, tool_input: Dict[str, Any]) -> Dict[str, str]:
+        """Prompt on the terminal and return SDK question-text -> actual answer."""
+        questions = self._question_items(tool_input)
+        question_text = Text()
+        for question_index, item in enumerate(questions, 1):
+            header = str(item.get("header") or "").strip()
+            question = str(item.get("question") or "The agent has a question:")
+            if len(questions) > 1:
+                question_text.append(f"{question_index}. ", style="bold")
+            if header:
+                question_text.append(f"{header}: ", style="bold")
+            question_text.append(question + "\n")
+            for option_index, option in enumerate(item.get("options") or [], 1):
+                label = str(option.get("label") or option_index) if isinstance(option, dict) else str(option)
+                description = str(option.get("description") or "") if isinstance(option, dict) else ""
+                question_text.append(f"   {option_index}. {label}")
+                if description:
+                    question_text.append(f" — {description}", style="dim")
+                question_text.append("\n")
+            if item.get("multiSelect"):
+                question_text.append("   Select one or more options.\n", style="dim")
+            if question_index < len(questions):
+                question_text.append("\n")
+        self.console.print()
+        self.console.print(Panel(
+            question_text, title="[agcre.warn]Agent Question[/agcre.warn]",
+            border_style="agcre.warn", padding=(1, 2),
+        ))
+        answers: Dict[str, str] = {}
+        for question_index, item in enumerate(questions, 1):
+            prompt_label = "Your answer"
+            if len(questions) > 1:
+                prompt_label += f" ({question_index}/{len(questions)})"
+            options = item.get("options") or []
+            labels = [str(option.get("label") or index) if isinstance(option, dict) else str(option)
+                      for index, option in enumerate(options, 1)]
+            while True:
+                raw = Prompt.ask(
+                    f"[agcre.warn]{prompt_label}[/agcre.warn]",
+                    console=self.console,
+                ).strip()
+                if not raw:
+                    raise EOFError("Question cancelled without an answer")
+                choices = [part.strip() for part in raw.split(",")] if item.get("multiSelect") else [raw]
+                chosen = []
+                for choice in choices:
+                    if choice.isdecimal() and 1 <= int(choice) <= len(labels):
+                        chosen.append(labels[int(choice) - 1])
+                    else:
+                        chosen.append(next((label for label in labels if label.casefold() == choice.casefold()), choice))
+                answer = ", ".join(chosen)
+                if self._is_plan_question(item) and answer.casefold() not in {"proceed", "modify", "decline", "no", "cancel"}:
+                    self.console.print("[agcre.warn]Choose Proceed, Modify, or Decline.[/agcre.warn]")
+                    continue
+                break
+            question = str(item.get("question") or f"Question {question_index}")
+            answers[question] = answer
+            self._user_answers.append({"question": question, "answer": answer})
+            if not self._is_plan_question(item):
+                self._clarifications[question] = answer
+        self.console.print()
+        return answers
 
-        for block in msg.content:
-            if isinstance(block, ToolUseBlock) and block.name == "AskUserQuestion":
-                tool_input = block.input if isinstance(block.input, dict) else {}
-                questions = self._question_items(tool_input)
-                question_text = Text()
+    async def _can_use_tool(self, tool_name: str, input_data: Dict[str, Any], context: Any):
+        """Return a structured SDK answer before AskUserQuestion completes."""
+        from claude_agent_sdk import PermissionResultAllow, PermissionResultDeny
 
-                for question_index, item in enumerate(questions, 1):
-                    header = str(item.get("header") or "").strip()
-                    question = str(item.get("question") or "The agent has a question:")
-                    if len(questions) > 1:
-                        question_text.append(f"{question_index}. ", style="bold")
-                    if header:
-                        question_text.append(f"{header}: ", style="bold")
-                    question_text.append(question + "\n")
+        agent = self._agent
+        if agent is None:
+            return PermissionResultDeny(message="No interactive agent is active", interrupt=True)
+        if agent._result.metadata.get("user_declined_plan") or agent._result.metadata.get("user_cancelled"):
+            return PermissionResultDeny(message="The user stopped this run", interrupt=True)
+        if tool_name != "AskUserQuestion":
+            # Tool-only scientific tools are in the SDK inventory; an
+            # unanticipated permission request is never silently approved.
+            if agent.execution_profile == "tool-only":
+                from fnmatch import fnmatchcase
+                if any(fnmatchcase(tool_name, pattern) for pattern in self._allowed_tools):
+                    return PermissionResultAllow(updated_input=input_data)
+                return PermissionResultDeny(message=f"Unapproved tool request: {tool_name}")
+            if self._live is not None:
+                self._live.stop()
+            try:
+                decision = Prompt.ask(
+                    f"Allow {tool_name}? [y/N]", default="n", console=self.console,
+                ).strip().casefold()
+            except (EOFError, KeyboardInterrupt):
+                agent._result.metadata["user_cancelled"] = True
+                return PermissionResultDeny(message="User cancelled", interrupt=True)
+            finally:
+                if self._live is not None:
+                    self._live.start()
+            if decision in {"y", "yes"}:
+                return PermissionResultAllow(updated_input=input_data)
+            return PermissionResultDeny(message="User denied tool permission")
 
-                    options = item.get("options") or []
-                    for option_index, option in enumerate(options, 1):
-                        if isinstance(option, dict):
-                            label = str(option.get("label") or option_index)
-                            description = str(option.get("description") or "")
-                        else:
-                            label = str(option)
-                            description = ""
-                        question_text.append(f"   {option_index}. {label}")
-                        if description:
-                            question_text.append(f" — {description}", style="dim")
-                        question_text.append("\n")
-                    if item.get("multiSelect"):
-                        question_text.append(
-                            "   Select one or more options.\n", style="dim"
-                        )
-                    if question_index < len(questions):
-                        question_text.append("\n")
+        if self._live is not None:
+            self._live.stop()
+        try:
+            answers = self._handle_question(input_data)
+        except (EOFError, KeyboardInterrupt):
+            agent._result.metadata["user_cancelled"] = True
+            return PermissionResultDeny(message="User cancelled question", interrupt=True)
+        finally:
+            if self._live is not None:
+                self._live.start()
 
-                self.console.print()
-                self.console.print(
-                    Panel(
-                        question_text,
-                        title="[agcre.warn]Agent Question[/agcre.warn]",
-                        border_style="agcre.warn",
-                        padding=(1, 2),
-                    )
-                )
-                answers = []
-                for question_index, item in enumerate(questions, 1):
-                    prompt_label = "Your answer"
-                    if len(questions) > 1:
-                        prompt_label += f" ({question_index}/{len(questions)})"
-                    answer = Prompt.ask(
-                        f"[agcre.warn]{prompt_label}[/agcre.warn]",
-                        console=self.console,
-                    )
-                    question = str(item.get("question") or f"Question {question_index}")
-                    answers.append((question, answer))
-                self.console.print()
-                if len(answers) == 1:
-                    return answers[0][1]
-                formatted = ["Answers to the agent's questions:"]
-                formatted.extend(
-                    f"- {question}: {answer}" for question, answer in answers
-                )
-                return "\n".join(formatted)
-
-        return ""
+        for item in self._question_items(input_data):
+            question = str(item.get("question") or "The agent has a question:")
+            answer = answers.get(question, "")
+            if self._is_plan_question(item):
+                if answer.casefold() in {"decline", "no", "cancel"}:
+                    agent._result.metadata["user_declined_plan"] = True
+                    return PermissionResultDeny(message="User declined the design plan", interrupt=True)
+                if answer.casefold() == "proceed":
+                    agent._result.metadata["user_approved_plan"] = True
+        questions = self._question_items(input_data)
+        if (len(questions) == 4 and
+                self._startup_topics(questions) ==
+                {"organism", "target_timepoint", "experiment", "specificity"}):
+            agent._result.metadata["user_clarification_complete"] = True
+        return PermissionResultAllow(updated_input={**input_data, "answers": answers})
 
     def _resolve_layout_mode(self) -> str:
         """Resolve the effective layout branch for :meth:`_render`.

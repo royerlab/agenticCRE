@@ -122,30 +122,19 @@ def _summarize_result(content: Any, max_len: int = 1000) -> str:
 
 
 def _find_claude_cli() -> Optional[str]:
-    """Find the Claude CLI binary, checking common HPC locations."""
-    import shutil
+    """Honor an explicit override; otherwise use the SDK's bundled CLI.
+
+    Passing a PATH executable to the SDK replaces its tested bundled build.
+    Leaving ``cli_path`` unset lets the SDK select that build itself.
+    """
     import os
 
-    # Explicit override
     override = os.environ.get("AGENTICCRE_CLAUDE_BIN")
-    if override and os.path.isfile(override) and os.access(override, os.X_OK):
-        return override
-
-    # Check if already on PATH
-    found = shutil.which("claude")
-    if found:
-        return found
-
-    # Check known install locations (set AGENTICCRE_CLAUDE_BIN for custom paths)
-    candidates = [
-        os.path.expanduser("~/claude-code/bin/claude"),
-        os.path.expanduser("~/.local/bin/claude"),
-    ]
-    for path in candidates:
-        if os.path.isfile(path) and os.access(path, os.X_OK):
-            return path
-
-    return None  # Let SDK try its bundled version
+    if override:
+        if os.path.isfile(override) and os.access(override, os.X_OK):
+            return override
+        raise FileNotFoundError("AGENTICCRE_CLAUDE_BIN must name an executable file")
+    return None
 
 
 HARNESS_TOOLS = [
@@ -280,6 +269,7 @@ class AgenticCREAgent:
         enable_sdk_hooks: bool = True,
         headless_auto_answer: bool = True,
         interactive: bool = False,
+        can_use_tool: Optional[Any] = None,
         effort: Optional[str] = "xhigh",
         thinking: Optional[Dict[str, Any]] = None,
         execution_profile: str = "tool-only",
@@ -333,6 +323,7 @@ class AgenticCREAgent:
         # gate with real candidate labels as options; headless=fetch-all-then-map).
         # The streaming CLI sets this True; batch/headless runs leave it False.
         self.interactive = interactive
+        self.can_use_tool = can_use_tool
         self._ran_headless = False
         self._headless_guard_error: Optional[str] = None
 
@@ -412,18 +403,28 @@ class AgenticCREAgent:
             print(f"[CLI] {line}", file=sys.stderr, end="")
 
     def _resolve_cli_version(self) -> Optional[str]:
-        """Which `claude` build actually ran. Recorded because the CLI resolves
-        per-model effort defaults itself, so the same code can run at a
-        different reasoning depth after an upgrade."""
+        """Return the selected CLI's reported version without a model call."""
+        import subprocess
         try:
-            path = Path(self.cli_path or _find_claude_cli() or "").resolve()
-        except Exception:
+            selected = self.cli_path or _find_claude_cli()
+            if selected is None:
+                import claude_agent_sdk
+                import os
+                selected = (
+                    Path(claude_agent_sdk.__file__).parent / "_bundled" /
+                    ("claude.exe" if os.name == "nt" else "claude")
+                )
+                if not selected.is_file():
+                    return None
+            completed = subprocess.run(
+                [str(selected), "--version"], capture_output=True,
+                text=True, timeout=5, check=False,
+            )
+            if completed.returncode != 0:
+                return None
+            return (completed.stdout or completed.stderr).strip() or None
+        except (OSError, ValueError, subprocess.TimeoutExpired):
             return None
-        # Installs are laid out as .../versions/<semver>/<binary>.
-        for part in (path.name, *(p.name for p in path.parents)):
-            if part and part[0].isdigit() and part.count(".") >= 2:
-                return part
-        return str(path) or None
 
     def _build_options(self, goal: str = "") -> ClaudeAgentOptions:
         """Build ClaudeAgentOptions with MCP servers, agents, and hooks."""
@@ -620,6 +621,37 @@ class AgenticCREAgent:
         # trusted-shell/bypassPermissions. An empty return preserves other
         # permission decisions; this guard never auto-approves a tool.
         sdk_hooks = self._hooks.as_sdk_hooks() if self.enable_sdk_hooks else {}
+        if self.can_use_tool is not None:
+            from claude_agent_sdk import HookMatcher
+
+            async def guard_interactive_controls(input_data, tool_use_id, context):
+                name = str(input_data.get("tool_name") or "")
+                args = input_data.get("tool_input") or {}
+                if self._result.metadata.get("user_declined_plan") or self._result.metadata.get("user_cancelled"):
+                    reason = "The user declined or cancelled the interactive question. Stop this run."
+                elif (self.use_harness and self.clarify_at_start
+                      and not self._result.metadata.get("user_clarification_complete")
+                      and name not in {"AskUserQuestion", "ToolSearch"}):
+                    reason = "Answer the start-of-run clarification before scientific work."
+                elif (self.use_harness and self.confirm_design_plan
+                      and not self._result.metadata.get("user_approved_plan")
+                      and (name.startswith("mcp__optimization__")
+                           or name.startswith("mcp__mammalian__") and "optimize" in name
+                           or name in {"Task", "Agent"} and isinstance(args, dict)
+                           and args.get("subagent_type") == "ai-ml-scientist-agent")):
+                    reason = "Obtain design-plan approval before optimization."
+                else:
+                    return {}
+                return {"hookSpecificOutput": {
+                    "hookEventName": "PreToolUse",
+                    "permissionDecision": "deny",
+                    "permissionDecisionReason": reason,
+                }}
+
+            sdk_hooks.setdefault("PreToolUse", []).insert(0, HookMatcher(hooks=[guard_interactive_controls]))
+            # An allow rule can resolve AskUserQuestion before can_use_tool
+            # sees it, so expose the builtin without pre-approving it.
+            allowed_tools = [name for name in allowed_tools if name != "AskUserQuestion"]
         if not self.interactive or self._ran_headless:
             from claude_agent_sdk import HookMatcher
             sdk_hooks.setdefault("PreToolUse", []).insert(0, HookMatcher(
@@ -680,7 +712,8 @@ class AgenticCREAgent:
             # A type checker will flag it; that is a stale annotation, not a bug.
             effort=self.effort,
             thinking=self.thinking,
-            permission_mode="default" if restricted else "bypassPermissions",
+            permission_mode="default" if restricted or self.can_use_tool else "bypassPermissions",
+            can_use_tool=self.can_use_tool,
             env=env,
             cli_path=self.cli_path or _find_claude_cli(),
             stderr=self._handle_stderr,
