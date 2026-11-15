@@ -54,6 +54,21 @@ def check_predictions(first, repeated, changed, expected_heads):
             'repeatability': True, 'input_sensitivity': True, 'max_abs_change': delta}
 
 
+def check_target_selection(tool, celltype, timepoint):
+    """Verify the requested pilot target through the loaded production task table."""
+    target, background = tool.filter_celltypes(celltype, timepoint)
+    if target.empty or background.empty:
+        raise ValueError('Pilot target and background must both resolve in the loaded checkpoint')
+    target_indices = [int(index) for index in target.index]
+    background_indices = [int(index) for index in background.index]
+    if set(target_indices) & set(background_indices):
+        raise ValueError('Pilot target and background overlap')
+    return {'celltype': celltype, 'timepoint': timepoint,
+            'target_indices': target_indices, 'background_indices': background_indices,
+            'task_metadata_sha256': hashlib.sha256(
+                tool.task_df.to_json(orient='records').encode('utf-8')).hexdigest()}
+
+
 def verify_source(source, expected_commit):
     if not re.fullmatch(r'[a-f0-9]{40}', expected_commit):
         raise ValueError('Runtime source commit must be a full lowercase Git SHA')
@@ -131,6 +146,9 @@ def run(args):
     if len(tool.task_df) != args.expected_heads:
         raise ValueError(f'Checkpoint contains {len(tool.task_df)} tasks, expected {args.expected_heads}')
     checks = check_predictions(first, repeated, changed, args.expected_heads)
+    target_resolution = None
+    if args.target_celltype is not None:
+        target_resolution = check_target_selection(tool, args.target_celltype, args.timepoint)
     if tool.oracle_calls != 3:
         raise ValueError('Expected exactly three production prediction calls')
     return {
@@ -144,6 +162,7 @@ def run(args):
         'context_seed': 1729, 'context_length': len(context), 'threads': args.threads,
         'expected_heads': args.expected_heads, 'source_clean': True,
         'checks': checks, 'oracle_calls': tool.oracle_calls,
+        'target_resolution': target_resolution,
         'predictions': {'first': first.tolist(), 'repeat': repeated.tolist(), 'changed': changed.tolist()},
         'limits': ['Reference-genome retrieval and biological accuracy were not tested.',
                    'Checkpoint acquisition is staged; inspect its separate provenance record.'],
@@ -158,8 +177,12 @@ def main(argv=None):
     parser.add_argument('--source-commit', required=True)
     parser.add_argument('--expected-heads', type=int, default=304)
     parser.add_argument('--threads', type=int, default=4)
+    parser.add_argument('--target-celltype', help='Optional pilot target to resolve against the loaded tasks')
+    parser.add_argument('--timepoint', help='Required with --target-celltype')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args(argv)
+    if bool(args.target_celltype) != bool(args.timepoint):
+        parser.error('--target-celltype and --timepoint must be supplied together')
     if args.threads < 1 or args.expected_heads < 1:
         parser.error('threads and expected-heads must be positive')
     started = time.monotonic()
