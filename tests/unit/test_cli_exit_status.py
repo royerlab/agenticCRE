@@ -122,8 +122,9 @@ def test_demo_interruption_exits_cancelled():
 def test_real_streaming_ui_interruption_is_cancelled_before_finalization(tmp_path):
     """Run the actual UI/finalizer; only the SDK transport is interrupted."""
     from agenticcre.agent import AgenticCREAgent
+    from claude_agent_sdk import ClaudeAgentOptions
 
-    with patch.object(AgenticCREAgent, '_build_options', return_value=object()), \
+    with patch.object(AgenticCREAgent, '_build_options', return_value=ClaudeAgentOptions()), \
             patch('claude_agent_sdk.ClaudeSDKClient') as sdk:
         client = sdk.return_value.__aenter__.return_value
         client.query = AsyncMock(side_effect=KeyboardInterrupt)
