@@ -1641,7 +1641,8 @@ class AgenticCREAgent:
         requested = self._result.metadata.get("requested_task")
         if requested is not None:
             return requested == "design"
-        return (self._goal_requests_design(user_goal or self._last_user_goal)
+        return (self._result.metadata.get("user_approved_plan") is True
+                or self._goal_requests_design(user_goal or self._last_user_goal)
                 or self._run_attempted_design())
 
     def _ml_report_declares_design(self) -> bool:

@@ -376,3 +376,12 @@ def test_analysis_oracle_failure_is_not_recovered_by_report_write_but_oracle_ret
     emit(agent, "decima_predict", {"predictions": [0.2]}, uid="retry")
     result = agent.get_design_result(user_goal="Analyze this sequence")
     assert result.status == "completed" and result.success
+
+
+def test_approved_plan_is_design_intent_even_when_goal_wording_is_ambiguous():
+    agent = AgenticCREAgent(verbose=False)
+    agent._result.metadata["user_approved_plan"] = True
+    emit(agent, "atlas_search", {"matches": []})
+    result = agent.get_design_result(user_goal="I would like a muscle-specific enhancer")
+    assert result.status == "incomplete" and not result.success
+    assert result.metadata["task_intent"] == "design"
