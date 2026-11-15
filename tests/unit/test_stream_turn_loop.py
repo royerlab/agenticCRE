@@ -82,7 +82,7 @@ def _ui():
 
 def test_run_agent_gets_through_one_message(monkeypatch):
     monkeypatch.setattr(claude_agent_sdk, "ClaudeSDKClient", _FakeClient)
-    monkeypatch.setattr(AgenticCREAgent, "_build_options", lambda self, goal="": object())
+    monkeypatch.setattr(AgenticCREAgent, "_build_options", lambda self, goal="": claude_agent_sdk.ClaudeAgentOptions())
     ui = _ui()
 
     alive, box = _run_in_thread(

@@ -915,6 +915,7 @@ Whether or not revise rounds occurred, assemble the master report:
 TURN_COMPLETION_INVARIANT = """
 ## Turn-completion invariant (read before you start any work)
 
+Unfinished work is not re-invoked automatically.
 A follow-up user turn does not resume a tool or sub-agent left unfinished.
 No scheduler callback or background completion notification reaches this
 workflow. Finish or explicitly fail the work you start before closing the
