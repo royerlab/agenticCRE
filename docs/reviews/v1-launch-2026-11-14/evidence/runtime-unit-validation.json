@@ -54,6 +54,24 @@
       "seconds": 282.88,
       "command": "env -u AGENTICCRE_ZEBRAFISH_CHECKPOINT AGENTICCRE_PATHS_FILE=/tmp/agenticcre-no-config-launch-review.yaml DECIMA_CHECKPOINT_DIR=/tmp/agenticcre-no-checkpoint-launch-review XDG_CONFIG_HOME=/tmp/agenticcre-empty-config-launch-review LD_LIBRARY_PATH=/home/yang-joon.kim/.conda/envs/gReLu/lib PYTHONPATH=src TEST_MODE=fast MPLBACKEND=Agg /home/yang-joon.kim/.conda/envs/gReLu/bin/python -m pytest -q tests/unit -m 'not e2e and not slow'",
       "note": "Stopped during optional NumPy linear algebra to bound local checks; full CI remains authoritative. This run started before the final prompt-test adjustment; it is not whole-suite acceptance."
+    },
+    {
+      "name": "ci_sdk_stream_and_colored_cli_regressions",
+      "environment": "legacy_local",
+      "status": "passed",
+      "passed": 24,
+      "seconds": 5.32,
+      "command": "env -u AGENTICCRE_ZEBRAFISH_CHECKPOINT AGENTICCRE_PATHS_FILE=/tmp/agenticcre-no-config-launch-review.yaml DECIMA_CHECKPOINT_DIR=/tmp/agenticcre-no-checkpoint-launch-review XDG_CONFIG_HOME=/tmp/agenticcre-empty-config-launch-review LD_LIBRARY_PATH=/home/yang-joon.kim/.conda/envs/gReLu/lib PYTHONPATH=src TEST_MODE=fast /home/yang-joon.kim/.conda/envs/gReLu/bin/python -m pytest -q tests/test_tool_access_runner.py tests/unit/test_stream_questions.py",
+      "note": "After CI run 43669667188 exposed a removed private SDK event and ANSI-sensitive assertions. Test now delivers a transport result through the SDK reader and checks finite-prompt control-channel lifetime. CLI checks cover forced color and plain output."
+    },
+    {
+      "name": "ci_sdk_stream_and_colored_cli_regressions",
+      "environment": "sdk_compatibility",
+      "status": "passed",
+      "passed": 24,
+      "seconds": 4.87,
+      "command": "env -u AGENTICCRE_ZEBRAFISH_CHECKPOINT AGENTICCRE_PATHS_FILE=/tmp/agenticcre-no-config-launch-review.yaml DECIMA_CHECKPOINT_DIR=/tmp/agenticcre-no-checkpoint-launch-review XDG_CONFIG_HOME=/tmp/agenticcre-empty-config-launch-review PYTHONPATH=src:../launch-sdk-compat-venv/lib/python3.11/site-packages:../launch-validation-2026-11-14/base-venv/lib/python3.11/site-packages TEST_MODE=fast FORCE_COLOR=1 ../launch-sdk-compat-venv/bin/python -m pytest -q tests/test_tool_access_runner.py tests/unit/test_stream_questions.py",
+      "note": "After CI run 43669667188 exposed a removed private SDK event and ANSI-sensitive assertions. Test now delivers a transport result through the SDK reader and checks finite-prompt control-channel lifetime. CLI checks cover forced color and plain output."
     }
   ],
   "independent_review": [

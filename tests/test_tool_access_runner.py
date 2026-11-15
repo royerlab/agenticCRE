@@ -330,39 +330,61 @@ def test_only_known_resource_terminal_without_interruption_continues_batch():
     assert not runner._safe_batch_outcome({**capped, "cost_status": "unknown"})
 
 
-def test_installed_sdk_stream_input_keeps_control_channel_open_until_result(monkeypatch):
-    """Exercise real SDK stream closure with a fake terminal signal, no API calls."""
+def test_installed_sdk_stream_input_keeps_control_channel_open_until_result():
+    """Exercise real SDK stream closure through transport frames, no API calls."""
     from claude_agent_sdk._internal.query import Query
-    monkeypatch.setenv("CLAUDE_CODE_STREAM_CLOSE_TIMEOUT", "30")
+
     class FakeTransport:
         def __init__(self):
             self.writes = []
             self.input_ended = False
+            self.messages = asyncio.Queue()
+
         async def write(self, data):
             self.writes.append(data)
+
         async def end_input(self):
             self.input_ended = True
+
+        async def read_messages(self):
+            while True:
+                yield await self.messages.get()
+
+        async def close(self):
+            pass
+
     async def probe():
         transport = FakeTransport()
         sdk_query = Query(transport=transport, is_streaming_mode=True,
                           sdk_mcp_servers={"study": object()})
-        terminal_seen = asyncio.Event()
+        prompt_exhausted = asyncio.Event()
+
         async def prompt_stream():
             yield {"type": "user", "message": {"role": "user", "content": "fake"}}
-            await terminal_seen.wait()
+            prompt_exhausted.set()
+
+        await sdk_query.start()
         driver = asyncio.create_task(sdk_query.stream_input(prompt_stream()))
-        await asyncio.sleep(0.08)
-        assert transport.writes and not transport.input_ended
-        # The fake transport never parses a ResultMessage, so deliver its
-        # equivalent first-result signal explicitly. A finite await prevents
-        # future SDK changes from holding the entire CI process open.
-        terminal_seen.set()
-        sdk_query._first_result_event.set()
         try:
+            await asyncio.wait_for(prompt_exhausted.wait(), timeout=2)
+            # Exhausting a finite prompt must not close the control channel
+            # while a tool or permission response could still be needed.
+            await asyncio.sleep(0.05)
+            assert transport.writes and not transport.input_ended
+            assert not driver.done()
+
+            # Feed the wire-level result through the SDK reader instead of
+            # setting a private event that changes between SDK releases.
+            result = {"type": "result", "subtype": "success", "is_error": False}
+            await transport.messages.put(result)
+            received = sdk_query.receive_messages()
+            assert await asyncio.wait_for(received.__anext__(), timeout=2) == result
             await asyncio.wait_for(driver, timeout=2)
+            assert transport.input_ended
         finally:
             if not driver.done():
                 driver.cancel()
                 await asyncio.wait({driver}, timeout=1)
-        assert transport.input_ended
+            await sdk_query.close()
+
     asyncio.run(probe())

@@ -4,6 +4,8 @@ import asyncio
 import io
 from unittest.mock import patch
 
+import pytest
+
 from claude_agent_sdk import PermissionResultAllow, PermissionResultDeny
 from rich.prompt import Prompt
 
@@ -177,17 +179,23 @@ def test_partial_answers_survive_cancellation(monkeypatch):
     assert ui._clarifications == {"Which organism?": "Human"}
 
 
-def test_no_ui_rejects_interactive_combination_and_missing_goal():
+@pytest.mark.parametrize("force_color", [False, True])
+def test_no_ui_rejects_interactive_combination_and_missing_goal(monkeypatch, force_color):
+    from click import unstyle
     from typer.testing import CliRunner
     from agenticcre.cli.main import app
 
+    if force_color:
+        monkeypatch.setenv("FORCE_COLOR", "1")
+    else:
+        monkeypatch.delenv("FORCE_COLOR", raising=False)
     runner = CliRunner()
-    mixed = runner.invoke(app, ["design", "goal", "--no-ui", "--interactive"])
-    missing = runner.invoke(app, ["design", "--no-ui"])
+    mixed = runner.invoke(app, ["design", "goal", "--no-ui", "--interactive"], color=force_color)
+    missing = runner.invoke(app, ["design", "--no-ui"], color=force_color)
     assert mixed.exit_code != 0
-    assert "--no-ui is batch mode" in mixed.output
+    assert "--no-ui is batch mode" in unstyle(mixed.output)
     assert missing.exit_code != 0
-    assert "--no-ui requires a goal" in missing.output
+    assert "--no-ui requires a goal" in unstyle(missing.output)
 
 
 def test_unrelated_questions_cannot_unlock_science(monkeypatch):
