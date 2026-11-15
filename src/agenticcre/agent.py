@@ -45,6 +45,7 @@ from claude_agent_sdk import (
 )
 
 from agenticcre.tool_results import parse_tool_output, tool_call_error, tool_call_outcome
+from agenticcre.task_outcome import goal_requests_design
 from agenticcre.data import paths
 from agenticcre.sdk_agents import (
     get_all_agents,
@@ -339,6 +340,7 @@ class AgenticCREAgent:
         self._session_id = str(uuid.uuid4())[:8]
         self._runtime_session_dir: Optional[Path] = None
         self._tool_failure_error: Optional[str] = None
+        self._oracle_failure_error: Optional[str] = None
         self._report_export_error: Optional[str] = None
         self._client: Optional[ClaudeSDKClient] = None
         self._result = DesignResult()
@@ -1386,6 +1388,37 @@ class AgenticCREAgent:
                 self._result.status = "failed"
                 self._result.error_message = error
 
+    def _apply_unrecovered_oracle_failure(self) -> None:
+        """A failed scientific oracle cannot be cleared by a report or lookup."""
+        oracle_calls = []
+        for call in self._result.tool_calls:
+            bare = _strip_mcp_prefix(call.get("tool_name", ""))
+            if (bare in SEQUENCE_PRODUCING_TOOLS or bare in {
+                "decima_predict", "grelu_predict", "predict_activity",
+                "mammalian_predict", "quick_ood_score",
+            }):
+                oracle_calls.append(call)
+        failures = [c for c in oracle_calls if tool_call_outcome(c) == "failure"]
+        successes = [c for c in oracle_calls if tool_call_outcome(c) == "success"]
+        error = None
+        if failures and not successes and not self._result.sequence_is_tool_derived:
+            last = failures[-1]
+            error = (f"Scientific oracle failed ({_strip_mcp_prefix(last.get('tool_name', ''))}): "
+                     f"{tool_call_error(last) or 'unknown error'}")
+        previous = self._oracle_failure_error
+        self._oracle_failure_error = error
+        if not error and previous and self._result.status == "failed" and self._result.error_message == previous:
+            self._result.status = "designed" if self._result.sequence_is_tool_derived else "completed"
+            self._result.success = True
+            self._result.error_message = None
+        elif error and (self._result.status in {"pending", "completed", "designed", "incomplete"}
+                        or (previous and self._result.error_message == previous)):
+            # Preserve an existing, more specific terminal diagnosis (for
+            # example an uncollected job, SDK error, or prose provenance).
+            self._result.status = "failed"
+            self._result.success = False
+            self._result.error_message = error
+
     def _set_designed_sequence(
         self,
         sequence: Optional[str],
@@ -1602,27 +1635,7 @@ class AgenticCREAgent:
                 return True
         return self._ml_report_declares_design()
 
-    @staticmethod
-    def _goal_requests_design(goal: str) -> bool:
-        """Recognize an explicit request to make DNA, not a report about design.
-
-        Ambiguous goals can use ``metadata['requested_task']`` explicitly.
-        """
-        match = re.match(
-            r"^\s*(?:(?:please|can you|could you|i want you to|i need you to)\s+)*"
-            r"(?:design|create|build|optimize|generate)\b(?P<object>.*)",
-            goal or "", re.IGNORECASE | re.DOTALL,
-        )
-        if not match:
-            return False
-        object_text = match.group("object")
-        if re.match(r"^\s*(?:an?\s+|the\s+)?(?:report|summary|analysis|chart|figure|table|comparison)\b",
-                    object_text, re.IGNORECASE):
-            return False
-        return bool(re.search(
-            r"\b(?:enhancer|promoter|regulatory element|dna|sequence|cre|construct)\b",
-            object_text, re.IGNORECASE,
-        ))
+    _goal_requests_design = staticmethod(goal_requests_design)
 
     def _requested_design(self, user_goal: str) -> bool:
         requested = self._result.metadata.get("requested_task")
@@ -2763,6 +2776,9 @@ class AgenticCREAgent:
                 terminal.get("subtype") or "SDK run failed"
             )
 
+        # A successful report write cannot conceal a failed oracle. The
+        # requested-design check then distinguishes incomplete work from it.
+        self._apply_unrecovered_oracle_failure()
         # Explicit refusal and cancellation take precedence over a terminal
         # transport verdict; all other design outcomes use that verdict.
         self._finalize_task_outcome(user_goal)

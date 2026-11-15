@@ -353,3 +353,23 @@ def test_analysis_phrasing_with_design_words_stays_analysis(goal):
     emit(agent, "atlas_search", {"matches": []})
     result = agent.get_design_result(user_goal=goal)
     assert result.status == "completed" and result.success
+
+
+def test_unrecognized_design_goal_still_fails_when_every_oracle_fails():
+    agent = AgenticCREAgent(verbose=False)
+    emit(agent, "write_session_report", {"status": "written"}, uid="report")
+    emit(agent, "decima_predict", {"error": "checkpoint unavailable"}, uid="oracle")
+    result = agent.get_design_result(user_goal="I would like a muscle-specific enhancer")
+    assert result.status == "failed" and not result.success
+    assert "checkpoint unavailable" in result.error_message
+
+
+def test_analysis_oracle_failure_is_not_recovered_by_report_write_but_oracle_retry_is():
+    agent = AgenticCREAgent(verbose=False)
+    emit(agent, "decima_predict", {"error": "GPU unavailable"}, uid="predict")
+    emit(agent, "write_session_report", {"status": "written"}, uid="report")
+    result = agent.get_design_result(user_goal="Analyze this sequence")
+    assert result.status == "failed" and not result.success
+    emit(agent, "decima_predict", {"predictions": [0.2]}, uid="retry")
+    result = agent.get_design_result(user_goal="Analyze this sequence")
+    assert result.status == "completed" and result.success
