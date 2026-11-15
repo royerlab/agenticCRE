@@ -1,8 +1,10 @@
 # Checkpoint-gated Danio optimization pilot
 
-Status on 2026-10-16: prepared, **not executed**. The owner is correcting the
-DanioDecima checkpoint separately. Do not use a previously staged checkpoint
-or the October 8 inference receipt as evidence that this correction is done.
+Status on 2026-11-14: prepared, **not executed**. The corrected checkpoint is
+published at [Zenodo version 23699899](https://zenodo.org/records/23699899), with
+publisher MD5 `c15bb5c184ac8685253dde9b1fc01388`. The manifest now pins this file.
+The October 8 staged inference receipt does not establish public acquisition or
+completion of this installed design pilot.
 MPRA-Gosai is outside the release scope.
 
 The first case is a small, optimization-only software acceptance run for

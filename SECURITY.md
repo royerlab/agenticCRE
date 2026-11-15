@@ -100,10 +100,12 @@ collaborators.
 
 Eight zebrafish data artifacts are lab-internal. `src/agenticcre/data/data_manifest.yaml`
 records a planned Zenodo deposition for each one and no record identifier yet: every `doi` field
-reads `TBD`. The zebrafish checkpoint is different. The manifest gives it Zenodo record 20348536
-and DOI 10.5281/zenodo.20348536, and records that as of 2026-09-10 the published file under that
-record is the wrong checkpoint, with a re-upload pending. Read the manifest entry before you
-treat either as published. `README.md`, section "Model weights and access", holds the rest.
+reads `TBD`. The zebrafish checkpoint is published separately at
+[Zenodo version 23699899](https://zenodo.org/records/23699899). The manifest pins
+the best-validation file and publisher MD5. Verify the staged file with
+`agenticcre fetch-data --check -a daniodecima_checkpoint`; the previous version used
+the same filename for different bytes. Publication of weights does not publish the
+eight discovery datasets. See `README.md`, section "Model weights and access".
 
 ## Pre-commit hooks
 
@@ -136,4 +138,4 @@ Include the description, the steps to reproduce, the impact, and a suggested fix
 
 ---
 
-Last reviewed 2026-09-17.
+Checkpoint provenance updated 2026-11-14. Other sections retain their 2026-09-17 review date.

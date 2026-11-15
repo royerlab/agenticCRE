@@ -88,20 +88,22 @@ select CPU unless a separate check selects and exercises MPS.
 
 ## Optional pretrained DanioDecima CPU inference
 
-The release checkpoint correction is pending as of 2026-10-16. Execute this
-procedure only after the corrected file/source and expected task metadata have
-been independently verified. The historical epoch-5/304-head receipt below
-does not establish that a newly published checkpoint is compatible. The
-[optimization pilot](danio-optimization-pilot.md) remains gated on that correction.
+The corrected checkpoint is published at [Zenodo version 23699899](https://zenodo.org/records/23699899).
+The manifest pins its MD5. Download and verify it with `agenticcre fetch-data -a
+daniodecima_checkpoint` and `agenticcre fetch-data --check -a daniodecima_checkpoint`.
+Verify the source and actual task metadata before inference. The historical
+staged receipt does not establish current public acquisition or completion of the
+[installed optimization pilot](danio-optimization-pilot.md).
 
 The opt-in `pretrained_inference` check is a separate evidence scope from the
 base install and runtime import checks. It requires an isolated environment
 with the AgenticCRE package installed, the custom DanioDecima dependencies,
 the pinned public source checkout at commit
 `4fdf4eee7a86eab14abe040b6e6263fe906af76e`, and the staged epoch-5 checkpoint
-plus its independently verified SHA256. No public checkpoint URL is recorded
-here, so the test consumes an already staged file whose digest is supplied by
-the caller. It uses CPU, 4 threads by default, and a 524,288-base deterministic
+plus its independently verified SHA256. The public file is
+[`DanioDecima-Human_Decima_rep0.ckpt`](https://zenodo.org/records/23699899/files/DanioDecima-Human_Decima_rep0.ckpt?download=1).
+The test consumes the staged file and a caller-supplied SHA256; acquisition remains
+a separate evidence step. It uses CPU, 4 threads by default, and a 524,288-base deterministic
 synthetic A/C/G/T context. It does not fetch a genome or assert biological
 accuracy. The large model can use substantial RAM and CPU time; run it only in
 a provisioned environment.

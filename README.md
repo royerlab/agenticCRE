@@ -9,7 +9,8 @@ and delegates to role-based specialist sub-agents for design, prediction, and in
 **First-release scope:** DanioDecima and CZ CELLxGENE Census access.
 MPRA-Gosai inference is out of scope. The broader model registry below describes
 available adapters, not release-qualified runtimes. The corrected Danio checkpoint
-and [optimization pilot](docs/reference/danio-optimization-pilot.md) remain pending;
+is published at [Zenodo version 23699899](https://zenodo.org/records/23699899).
+The [installed optimization pilot](docs/reference/danio-optimization-pilot.md) remains a release gate;
 Census human/mouse access does not provide zebrafish discovery data. See the
 [current release checklist](https://github.com/royerlab/agenticCRE/issues/383) and
 [executed installation evidence](docs/reference/installation-validation.md).
@@ -36,8 +37,8 @@ agenticcre fetch-data -a mouse_mm10_fasta     # mouse Borzoi, the only mouse ora
 ```
 
 Human Decima runs in its own conda env, which `make env-decima-hf` creates, and reads its own
-hg38 FASTA. The zebrafish checkpoint acquisition route still requires the correction
-tracked in [#347](https://github.com/royerlab/agenticCRE/issues/347).
+hg38 FASTA. The zebrafish manifest pins the corrected public checkpoint and its
+publisher checksum. Verify the staged file before inference.
 Read [Model weights and access](#model-weights-and-access) before you decide whether this tool
 fits your work.
 
@@ -148,7 +149,7 @@ table follows the loader, because that is what runs.
 | Human | MPRA-Gosai (`mpra-gosai`) | Public | `Genentech/human-mpra-gosai-2024-model` | predict + optimize |
 | Human | HF Decima (`decima`) | Public | `Genentech/decima-model` (`rep0.safetensors`) | predict only |
 | Mouse | Borzoi (`borzoi`) | Public | `Genentech/borzoi-model` (`mouse_rep0.ckpt`) | predict + optimize |
-| Zebrafish | DanioDecima | **Correction pending** | Zenodo route recorded in manifest; see [#347](https://github.com/royerlab/agenticCRE/issues/347) | predict + greedy ISM; corrected-checkpoint pilot pending |
+| Zebrafish | DanioDecima | Public | [Zenodo version 23699899](https://zenodo.org/records/23699899), pinned checksum | predict + greedy ISM; installed design pilot pending |
 
 The optional mammalian loaders acquire their own checkpoints. gReLU downloads four on demand: the two Borzoi
 replicates, ATAC-CATlas and MPRA-Gosai are the four entries of `MODEL_REGISTRY`
@@ -163,10 +164,12 @@ Staging reference data is another; see the genome FASTA paragraph below.
 reads prediction-only. `catlas`, `mpra-gosai` and `decima` reject `organism="mouse"`; Borzoi is
 the only mouse oracle.
 
-The checked-in `daniodecima_checkpoint` manifest points to a versioned Zenodo record,
-but its notes flag a wrong training checkpoint; the corrected asset is pending the
-owner's work in [#347](https://github.com/royerlab/agenticCRE/issues/347). Verify the
-corrected file, source revision and task metadata before running the
+The `daniodecima_checkpoint` manifest pins Zenodo version `23699899` and MD5
+`c15bb5c184ac8685253dde9b1fc01388` for the best-validation epoch-5 checkpoint.
+The previous version used the same filename for different bytes. Use
+`agenticcre fetch-data -a daniodecima_checkpoint` and then
+`agenticcre fetch-data --check -a daniodecima_checkpoint`. Use `--force` to replace
+an old cached copy after a failed checksum check. Verify source revision and task metadata before the
 [Danio pilot](docs/reference/danio-optimization-pilot.md). A prior staged-checkpoint
 smoke does not validate the corrected public download. Additional zebrafish discovery
 assets still have placeholder public sources; [#349](https://github.com/royerlab/agenticCRE/issues/349)
@@ -338,10 +341,10 @@ records as rejected by newer models. The SDK-native path sends no raw `temperatu
 # Primary entry: the full role-based design pipeline
 agenticcre design "Design a muscle-specific enhancer at 16hpf" -O results/myotome/
 
-# Mock tools and live LLM calls. On a host with sbatch this still submits real GPU jobs.
+# Mock scientific tools and live LLM calls. This path executes directly.
 agenticcre design --dry-run "Design an eye enhancer at 24hpf"
 
-# Predict and browse cell types. Both need the lab-internal zebrafish checkpoint.
+# Predict and browse cell types. Both need the configured zebrafish checkpoint.
 agenticcre predict "$SEQUENCE"        # routes to SLURM from a login node
 agenticcre list-celltypes --timepoint 24hpf
 
@@ -349,10 +352,9 @@ agenticcre list-celltypes --timepoint 24hpf
 agenticcre stream "Design a muscle-specific enhancer at 16hpf"
 ```
 
-`--dry-run` replaces the tool implementations with mocks, and it does not change how tool calls
-are routed. `_run_dry_run` builds the client without an execution mode, so the mode stays `auto`,
-and `auto` on a login node means SLURM. The `--execution direct` flag does not reach the dry-run
-path. To keep a dry-run entirely local, run it on a host with no `sbatch`.
+`--dry-run` uses mock scientific tools and forces direct execution, including on HPC
+login nodes. It does not submit scheduler jobs. It still makes live LLM requests and
+can incur API costs. A dry run does not validate checkpoint loading or model predictions.
 
 The viewers below read files that an earlier run wrote. The paths are examples; this repository
 ships no `results/` or `logs/` directory. Point `agenticcre watch` at a file that does not exist

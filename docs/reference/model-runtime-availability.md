@@ -134,7 +134,9 @@ The October 5 import-only probe did not load a checkpoint. The October 8 clean
 Linux acceptance test additionally loaded the separately staged, SHA256-verified
 best-validation checkpoint with this pinned source and exercised three production
 predictions. Public checkpoint acquisition remains outside that staged test;
-checkpoint publication is tracked separately in issue #347.
+the corrected checkpoint is now published at [Zenodo version 23699899](https://zenodo.org/records/23699899)
+and pinned in the manifest. Current acquisition and installed design acceptance
+remain separate from that historical test.
 
 The small, already committed temporal task mapping is bundled in both wheels and
 source distributions, so stage validation no longer requires a source checkout.
