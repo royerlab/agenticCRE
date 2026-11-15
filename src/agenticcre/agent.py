@@ -2579,7 +2579,7 @@ class AgenticCREAgent:
         if result.metadata.get("user_cancelled") or result.status == "cancelled":
             result.status = "cancelled"
             result.success = False
-            result.error_message = result.error_message or "Agent stopped by user"
+            result.error_message = "Agent stopped by user"
             return
         if not requested:
             return

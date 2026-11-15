@@ -336,8 +336,11 @@ def test_cancellation_dominates_successful_non_design_tool():
     agent = AgenticCREAgent(verbose=False)
     emit(agent, "atlas_search", {"matches": []})
     agent._result.metadata["user_cancelled"] = True
+    agent._result.error_message = "Earlier incomplete design"
     result = agent.get_design_result(user_goal="Design an enhancer")
     assert result.status == "cancelled" and result.success is False
+    assert result.error_message == "Agent stopped by user"
+    assert result.reasoning.metadata["task_outcome"]["error_message"] == result.error_message
 
 
 def test_goal_intent_is_recomputed_after_an_earlier_empty_goal():
