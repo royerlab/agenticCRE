@@ -342,6 +342,7 @@ class AgenticCREAgent:
         self._report_export_error: Optional[str] = None
         self._client: Optional[ClaudeSDKClient] = None
         self._result = DesignResult()
+        self._last_user_goal = ""
         self._final_text = ""
         self._messages: List[Any] = []
 
@@ -1601,6 +1602,35 @@ class AgenticCREAgent:
                 return True
         return self._ml_report_declares_design()
 
+    @staticmethod
+    def _goal_requests_design(goal: str) -> bool:
+        """Recognize an explicit request to make DNA, not a report about design.
+
+        Ambiguous goals can use ``metadata['requested_task']`` explicitly.
+        """
+        match = re.match(
+            r"^\s*(?:(?:please|can you|could you|i want you to|i need you to)\s+)*"
+            r"(?:design|create|build|optimize|generate)\b(?P<object>.*)",
+            goal or "", re.IGNORECASE | re.DOTALL,
+        )
+        if not match:
+            return False
+        object_text = match.group("object")
+        if re.match(r"^\s*(?:an?\s+|the\s+)?(?:report|summary|analysis|chart|figure|table|comparison)\b",
+                    object_text, re.IGNORECASE):
+            return False
+        return bool(re.search(
+            r"\b(?:enhancer|promoter|regulatory element|dna|sequence|cre|construct)\b",
+            object_text, re.IGNORECASE,
+        ))
+
+    def _requested_design(self, user_goal: str) -> bool:
+        requested = self._result.metadata.get("requested_task")
+        if requested is not None:
+            return requested == "design"
+        return (self._goal_requests_design(user_goal or self._last_user_goal)
+                or self._run_attempted_design())
+
     def _ml_report_declares_design(self) -> bool:
         """Report whether the AI/ML role's report declares a design run.
 
@@ -2522,6 +2552,80 @@ class AgenticCREAgent:
                 )
         return self._hooks.get_trace()
 
+    def _finalize_task_outcome(self, user_goal: str) -> None:
+        """A requested design without verified DNA cannot finish as analysis."""
+        result = self._result
+        requested = self._requested_design(user_goal)
+        result.metadata["task_intent"] = "design" if requested else "analysis"
+        previous_error = result.metadata.get("incomplete_design_error")
+        if result.metadata.get("user_declined_plan"):
+            result.status = "declined"
+            result.success = False
+            result.error_message = "User declined the design plan"
+            return
+        if result.metadata.get("user_cancelled") or result.status == "cancelled":
+            result.status = "cancelled"
+            result.success = False
+            result.error_message = result.error_message or "Agent stopped by user"
+            return
+        if not requested:
+            return
+        if result.designed_sequence and result.sequence_is_tool_derived:
+            if result.status == "incomplete" or (previous_error and result.error_message == previous_error):
+                result.status = "designed"
+                result.success = True
+                result.error_message = None
+                result.metadata.pop("incomplete_design_error", None)
+            return
+        if result.metadata.get("design_selection_required") and result.metadata.get("design_candidates"):
+            return  # Valid candidate set; the caller still needs to choose a winner.
+        if result.status in {"failed", "error", STATUS_UNVERIFIED_SEQUENCE}:
+            result.success = False
+            return
+        errors = result.metadata.get("tool_errors") or []
+        if errors:
+            last = errors[-1]
+            result.status = "failed"
+            message = f"Requested design failed after {last['tool_name']}: {last['error']}"
+        else:
+            result.status = "incomplete"
+            message = "Requested design ended without a tool-derived sequence"
+        result.success = False
+        result.error_message = message
+        result.metadata["incomplete_design_error"] = message
+
+    def _record_final_outcome(self, master: Optional[MasterReport]) -> None:
+        """Keep trace and persisted report status aligned with the result."""
+        result = self._result
+        def outcome():
+            return {"status": result.status, "success": result.success,
+                    "error_message": result.error_message,
+                    "task_intent": result.metadata.get("task_intent")}
+
+        if master is not None:
+            master.audit_json["task_outcome"] = outcome()
+            master.summary_markdown = (
+                f"> **Task outcome: {result.status.upper()}**"
+                + (f" — {result.error_message}" if result.error_message else "")
+                + "\n\n" + master.summary_markdown
+            )
+            # The report is assembled before all terminal guards have run.
+            session_dir = self._session_dir()
+            if session_dir is not None:
+                try:
+                    (session_dir / "master_report.json").write_text(master.to_json())
+                    (session_dir / "master_report.md").write_text(master.summary_markdown)
+                except OSError as exc:
+                    message = f"Final outcome report could not be persisted: {exc}"
+                    result.metadata["report_outcome_write_error"] = str(exc)
+                    if result.success:
+                        result.status = "failed"
+                        result.success = False
+                        result.error_message = message
+                    master.audit_json["task_outcome"] = outcome()
+        if result.reasoning is not None:
+            result.reasoning.metadata["task_outcome"] = outcome()
+
     def get_design_result(
         self,
         user_goal: str = "",
@@ -2555,6 +2659,8 @@ class AgenticCREAgent:
                 (D-6). When None and the role-based pipeline produced
                 reports, falls back to ``_default_clarifications()``.
         """
+        if user_goal:
+            self._last_user_goal = user_goal
         # Try extracting from tool outputs
         self._extract_results_from_tool_calls()
 
@@ -2656,5 +2762,10 @@ class AgenticCREAgent:
             self._result.error_message = terminal.get("result") or str(
                 terminal.get("subtype") or "SDK run failed"
             )
+
+        # Explicit refusal and cancellation take precedence over a terminal
+        # transport verdict; all other design outcomes use that verdict.
+        self._finalize_task_outcome(user_goal)
+        self._record_final_outcome(master)
 
         return self._result

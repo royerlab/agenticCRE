@@ -295,3 +295,61 @@ def test_nullable_error_field_does_not_discard_valid_design():
     result = agent.get_design_result()
     assert result.status == "designed" and result.success
     assert result.designed_sequence == SEQ and result.scores == {"best_score": 0}
+
+
+def test_requested_design_with_failed_oracle_and_successful_report_is_failure():
+    agent = AgenticCREAgent(verbose=False)
+    emit(agent, "write_session_report", {"status": "written"}, uid="report")
+    emit(agent, "decima_predict", {"success": False, "message": "checkpoint missing"}, uid="oracle")
+    for _ in range(2):
+        result = agent.get_design_result(user_goal="Design a myotome enhancer")
+        assert result.status == "failed" and result.success is False
+        assert "checkpoint missing" in result.error_message
+        assert result.reasoning.metadata["task_outcome"]["status"] == "failed"
+    assert [step.outcome for step in result.reasoning.steps] == ["success", "failure"]
+
+
+def test_requested_design_without_attempt_is_incomplete_but_analysis_can_complete():
+    design = AgenticCREAgent(verbose=False)
+    emit(design, "atlas_search", {"matches": []})
+    result = design.get_design_result(user_goal="Please create an enhancer")
+    assert result.status == "incomplete" and not result.success
+    assert "without a tool-derived sequence" in result.summary()
+
+    analysis = AgenticCREAgent(verbose=False)
+    emit(analysis, "atlas_search", {"matches": []})
+    result = analysis.get_design_result(user_goal="Analyze the design of this enhancer")
+    assert result.status == "completed" and result.success
+
+
+def test_plan_refusal_dominates_successful_non_design_tool_and_repeated_finalization():
+    agent = AgenticCREAgent(verbose=False)
+    emit(agent, "atlas_search", {"matches": []})
+    agent._result.metadata["user_declined_plan"] = True
+    for _ in range(2):
+        result = agent.get_design_result(user_goal="Design an enhancer")
+        assert result.status == "declined" and result.success is False
+        assert result.reasoning.metadata["task_outcome"]["status"] == "declined"
+
+
+def test_cancellation_dominates_successful_non_design_tool():
+    agent = AgenticCREAgent(verbose=False)
+    emit(agent, "atlas_search", {"matches": []})
+    agent._result.metadata["user_cancelled"] = True
+    result = agent.get_design_result(user_goal="Design an enhancer")
+    assert result.status == "cancelled" and result.success is False
+
+
+def test_goal_intent_is_recomputed_after_an_earlier_empty_goal():
+    agent = AgenticCREAgent(verbose=False)
+    emit(agent, "atlas_search", {"matches": []})
+    assert agent.get_design_result().status == "completed"
+    assert agent.get_design_result(user_goal="Can you please design an enhancer?").status == "incomplete"
+
+
+@pytest.mark.parametrize("goal", ["Create a report comparing models", "Analyze the design of this enhancer"])
+def test_analysis_phrasing_with_design_words_stays_analysis(goal):
+    agent = AgenticCREAgent(verbose=False)
+    emit(agent, "atlas_search", {"matches": []})
+    result = agent.get_design_result(user_goal=goal)
+    assert result.status == "completed" and result.success
