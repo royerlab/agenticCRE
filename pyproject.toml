@@ -58,7 +58,7 @@ dependencies = [
     # bound only with a run of tests/unit against the newer SDK.
     "anthropic>=0.39.0,<1",
     "openai>=1.0",
-    "claude-agent-sdk>=0.1.45",
+    "claude-agent-sdk==0.2.165",
     "jupytext>=1.14",
     "h5py>=3.7",
     "tqdm>=4.65",
