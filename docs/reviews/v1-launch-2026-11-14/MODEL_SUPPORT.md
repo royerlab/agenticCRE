@@ -1,5 +1,8 @@
 # Biological model support for V1
 
+Follow-up: [executed checks and remaining gates](CHECK_RESULTS.md).
+The assessment below records the original main snapshot.
+
 Recommend DanioDecima as the first qualified design workflow. MPRA-Gosai is the
 strongest candidate for one additional model. Human CATlas is next. Do not make
 six model entries into six supported design promises.

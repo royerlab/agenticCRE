@@ -42,6 +42,10 @@ publisher checksum. Verify the staged file before inference.
 Read [Model weights and access](#model-weights-and-access) before you decide whether this tool
 fits your work.
 
+For an installed HPC terminal check, follow the
+[interactive control procedure](docs/reference/interactive-hpc-validation.md).
+It tests clarification, refusal, and cancellation before a scientific design run.
+
 ## Architecture
 
 ```
@@ -126,9 +130,12 @@ agenticcre stream "Your goal" --execution-profile trusted-shell
 
 The Python API exposes the same option as `AgenticCREAgent(execution_profile="trusted-shell")`
 and `AgenticCREAgent.run(..., execution_profile="trusted-shell")`. This profile restores
-the unrestricted built-in tool inventory, role shell access, and `bypassPermissions`.
-Commands run with your account's filesystem, credential, and network access without
-per-call approval. The default is `tool-only`; unknown profile names fail before execution.
+the unrestricted built-in tool inventory and role shell access. In interactive mode,
+clarifications and design-plan approval use the terminal callback. This does not
+promise approval before every shell command; explicitly allowed tools can run directly.
+Batch trusted-shell mode uses `bypassPermissions`. Commands retain your account's
+filesystem, credential, and network access. The default is `tool-only`; unknown
+profile names fail before execution.
 The profile applies to the SDK engine; the explicit legacy engine retains its existing
 registered-tool workflow.
 
@@ -239,8 +246,8 @@ pip install -e .'[dev]'
 make env-laptop         # creates the 'agenticcre-local' conda env + dev extras + pre-commit
 
 # `agenticcre design` (default `--engine sdk`) and `agenticcre stream` reach the model through
-# the Claude Code CLI, so they need the CLI and no API key of their own:
-npm install -g @anthropic-ai/claude-code
+# the Claude Agent SDK's bundled CLI. Use an authenticated Claude account or
+# ANTHROPIC_API_KEY. A global CLI install is optional for account-login management.
 
 # `design --dry-run` and `design --engine legacy` call the `anthropic` SDK directly, so they do
 # need a key. Without one they exit with "Could not resolve authentication method."
@@ -250,9 +257,9 @@ export ANTHROPIC_API_KEY=sk-ant-...
 For a fresh, dependency-complete Linux wheel check outside the checkout, use the
 [clean-install acceptance script](docs/reference/clean-install-acceptance.md).
 
-The CLI accepts either a logged-in Claude account or `ANTHROPIC_API_KEY`. `_find_claude_cli`
-(`src/agenticcre/agent.py:111`) looks for the binary in `AGENTICCRE_CLAUDE_BIN`, then on `PATH`,
-then in `~/claude-code/bin` and `~/.local/bin`. `agenticcre predict`, `list-celltypes`, `watch`,
+The CLI accepts either a logged-in Claude account or `ANTHROPIC_API_KEY`. SDK runs
+use the bundled CLI by default. An explicit `AGENTICCRE_CLAUDE_BIN` executable
+overrides that selection and needs separate qualification. `agenticcre predict`, `list-celltypes`, `watch`,
 `ism-demo`, `seeds-demo`, `review` and `replay` call no language model and need no credential.
 
 > The mammalian native HF Decima checkpoint uses a separate conda env, created with

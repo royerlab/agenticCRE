@@ -1,5 +1,8 @@
 # V1 launch review — 14 November 2026
 
+Follow-up: [executed checks and remaining gates](CHECK_RESULTS.md).
+The assessment below records the original main snapshot.
+
 The intended DanioDecima checkpoint is now public. This closes the publication blocker.
 AgenticCRE still needs to adopt that release and complete the installed design rehearsal.
 Current CI and interactive outcome handling also need repair before the advertised V1 launch.

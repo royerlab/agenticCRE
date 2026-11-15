@@ -1,0 +1,20 @@
+{
+  "status": "passed",
+  "date": "2026-11-14",
+  "method": "production fetch-data CLI; initially absent destination; public HTTPS Zenodo record",
+  "tested_code_commit": "1dd63939",
+  "record_id": "23699899",
+  "doi": "10.5281/zenodo.23699899",
+  "filename": "DanioDecima-Human_Decima_rep0.ckpt",
+  "download_url": "https://zenodo.org/api/records/23699899/files/DanioDecima-Human_Decima_rep0.ckpt/content",
+  "size_bytes": 2062750524,
+  "md5": "c15bb5c184ac8685253dde9b1fc01388",
+  "sha256": "e31a2f2c96da4f1e9493139847e40d2d91fd352e3825b9fbae5ab9d119d56642",
+  "destination": "models/daniodecima/version_0/checkpoints/epoch-daniodecima.ckpt",
+  "checks": [
+    "Production fetch verified manifest MD5.",
+    "Acceptance helper verified SHA256.",
+    "Production loader selected the renamed file."
+  ],
+  "raw_fetch_log_sha256": "813eb32ec77690fe002f0ca0c1822c88471506db1974bd1832cc37dd438b7e5d"
+}
