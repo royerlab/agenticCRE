@@ -279,8 +279,9 @@ live and can incur API costs. This mode does not establish model correctness.
 ## The execution model is part of responsible use
 
 The default SDK profile is tool-only. It removes unrestricted shell tools from
-the model inventory. The explicit trusted-shell profile restores shell access and
-`bypassPermissions`. Tool-only execution is not an operating-system sandbox: scientific
+the model inventory. The explicit trusted-shell profile restores shell access.
+Interactive approval and shell availability are separate controls. Tool-only
+execution is not an operating-system sandbox: scientific
 tools still execute with the user account's permissions. Read the execution model
 in [SECURITY.md](../SECURITY.md) and select the appropriate account and profile.
 

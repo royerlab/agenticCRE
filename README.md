@@ -198,8 +198,8 @@ alone and read no genome.
 
 | Hardware | What works |
 |---|---|
-| Laptop or any CPU host, no GPU | agent planning, CZ CELLxGENE Census discovery, motif scans, promoter extraction, differential expression, and the `make test-fast` and `make test` suites. `make test-e2e` is the exclusion: it checks for `sbatch` first and exits with `sbatch not found` on a host without SLURM. Routing does not depend on the GPU. Every tool outside `SLURM_ELIGIBLE_TOOLS` always runs in process, and on a host with no `sbatch` the eight in that set run in process too, where they need a GPU and fail. A CPU login node that has `sbatch` submits those eight to SLURM instead. Either way a gReLU tool fails at `import grelu` first unless you installed gReLU yourself. |
-| One GPU | human and mouse predict and optimize; zebrafish predict and ISM, if you hold the checkpoint. |
+| CPU host | Planning, data discovery, motif scans, and other CPU tools, with their required data and dependencies. Historical Linux DanioDecima and Mac/Linux MPRA-Gosai CPU inference receipts exist. Model loading still needs compatible optional runtimes, weights, and sufficient memory. These receipts do not qualify every model or a complete design workflow. |
+| GPU host | Model calls can use a compatible CUDA/PyTorch environment and sufficient device memory. GPU presence alone does not establish a qualified model or optimizer. |
 | SLURM cluster | the eight tools in `SLURM_ELIGIBLE_TOOLS` (`decima_predict`, `decima_optimize`, `multi_init_optimize`, `similarity_optimize`, `grelu_optimize`, `ledidi_edit`, `ledidi_optimize`, `ledidi_compare_to_ism`). From a login node the router submits these to SLURM on its own. |
 
 The router decides by looking for `sbatch` on `PATH` and by classifying the node. On a host
@@ -284,8 +284,8 @@ neither is readable. See
 
 #### macOS (Apple Silicon) with `uv`, no conda
 
-This gives the CPU environment. GPU forward passes and the SLURM-routed optimizers still need a
-GPU host.
+This creates a CPU environment. Model and optimizer qualification depends on the
+selected runtime and device. CUDA execution requires a compatible GPU host.
 
 ```bash
 uv --version || curl -LsSf https://astral.sh/uv/install.sh | sh
