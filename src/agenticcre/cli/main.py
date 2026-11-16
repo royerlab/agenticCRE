@@ -109,7 +109,7 @@ def design(
     no_ui: bool = typer.Option(
         False,
         "--no-ui",
-        help="Disable rich UI (plain text output)"
+        help="Batch mode with plain text output; no interactive questions or plan approval"
     ),
     dry_run: bool = typer.Option(
         False,
@@ -182,6 +182,10 @@ def design(
     from agenticcre.sdk.execution_profile import EXECUTION_PROFILES
     if execution_profile not in EXECUTION_PROFILES:
         raise typer.BadParameter(f"Choose one of {EXECUTION_PROFILES}", param_hint="--execution-profile")
+    if no_ui and interactive:
+        raise typer.BadParameter("--no-ui is batch mode and cannot be combined with --interactive")
+    if no_ui and not goal and not demo:
+        raise typer.BadParameter("--no-ui requires a goal")
     print_banner()
 
     # Handle demo mode first (takes precedence over dry-run)
@@ -597,8 +601,8 @@ def _run_plain(
 
     engine="sdk" (default) runs the SDK-native AgenticCREAgent in one-shot
     batch mode. The interactive AskUserQuestion gates (design-plan
-    confirmation, start-of-run clarification) are disabled because --no-ui
-    batch mode has no human to answer them. engine="legacy" runs the previous
+    confirmation, start-of-run clarification) are disabled by this explicit
+    batch choice. engine="legacy" runs the previous
     custom-loop AgenticCREClient.
     """
     if engine == "sdk":

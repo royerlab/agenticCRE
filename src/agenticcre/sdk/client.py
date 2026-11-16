@@ -50,6 +50,8 @@ from agenticcre.llm import (
 
 # Local imports
 from agenticcre.sdk.agent_definitions import get_all_agents, AgentDefinition
+from agenticcre.task_outcome import goal_requests_design
+from agenticcre.tool_results import tool_call_error
 from agenticcre.sdk.prompts import get_orchestrator_prompt, TOOL_RISK_CLASSIFICATION
 from agenticcre.sdk.tools import get_all_tool_schemas, handle_tool_call, get_available_tools
 from agenticcre.sdk.result import (
@@ -1023,7 +1025,7 @@ class AgenticCREClient:
                     start_time = time.time()
                     try:
                         tool_output = self._execute_tool(tool_name, tool_input)
-                        success = "error" not in tool_output
+                        success = tool_call_error({"tool_output": tool_output}) is None
                         duration = time.time() - start_time
 
                         # Update reasoning step outcome
@@ -1094,6 +1096,11 @@ class AgenticCREClient:
 
         # Finalize result status
         self._finalize_result_status(result)
+        reasoning_trace.metadata["task_outcome"] = {
+            "status": result.status, "success": result.success,
+            "error_message": result.error_message,
+            "task_intent": result.metadata.get("task_intent"),
+        }
 
         # Save reasoning trace to log files
         self.logger.save_reasoning_trace(reasoning_trace)
@@ -1137,10 +1144,19 @@ class AgenticCREClient:
             tc.get('tool_name') in design_tools for tc in result.tool_calls
         )
         has_errors = any(
-            not tc.get('success', True) for tc in result.tool_calls
+            not tc.get('success', True) or tool_call_error(tc) is not None
+            for tc in result.tool_calls
         )
+        explicit_task = result.metadata.get("requested_task")
+        requested = (explicit_task == "design" if explicit_task is not None
+                     else goal_requests_design(result.metadata.get("goal", "")) or optimization_called)
+        result.metadata["task_intent"] = "design" if requested else "analysis"
 
-        if result.designed_sequence and result.sequence_is_tool_derived:
+        if result.metadata.get("user_declined_plan"):
+            result.status = "declined"
+            result.success = False
+            result.error_message = "User declined the design plan"
+        elif result.designed_sequence and result.sequence_is_tool_derived:
             # Sequence was designed successfully
             result.status = "designed"
             result.success = True
@@ -1156,6 +1172,17 @@ class AgenticCREClient:
             result.success = False
             if not result.error_message:
                 result.error_message = "Optimization completed but no sequence returned"
+        elif requested and has_errors:
+            result.status = "failed"
+            result.success = False
+            if not result.error_message:
+                last = next((tc for tc in reversed(result.tool_calls)
+                             if not tc.get("success", True) or tool_call_error(tc)), {})
+                result.error_message = tool_call_error(last) or last.get("error") or "Requested design tool failed"
+        elif requested:
+            result.status = "incomplete"
+            result.success = False
+            result.error_message = result.error_message or "Requested design ended without a tool-derived sequence"
         elif len(result.tool_calls) > 0 and not has_errors:
             # Analysis task completed successfully (no design expected)
             result.status = "completed"

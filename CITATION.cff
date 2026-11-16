@@ -7,6 +7,7 @@ abstract: >-
   stage, scores it against sequence-to-expression oracles, and records the
   reasoning behind each design.
 type: software
+version: 0.1.0
 license: BSD-3-Clause
 repository-code: "https://github.com/royerlab/agenticCRE"
 
@@ -29,15 +30,16 @@ authors:
 
 # The zebrafish oracle this project designs against is a separate contribution by
 # a separate person. It is credited here rather than in the code comments that
-# used to carry it. There is no publication or DOI for it in this repository, so
-# this reference records what the tree records and no more.
+# used to carry it. Cite the immutable version used by the data manifest.
 references:
   - type: software
     title: "DanioDecima zebrafish Decima checkpoints"
+    doi: "10.5281/zenodo.23699899"
+    version: "v0.1.1-preprint"
     abstract: >-
       Decima checkpoints fine-tuned on the Zebrahub multiome atlas (GRCz11, 304
-      task heads). Used by this project as its primary oracle. No public release
-      or DOI is recorded in this repository.
+      task heads). This project selects the Human_Decima rep0 best-validation
+      checkpoint from the versioned public deposit as its primary oracle.
     authors:
       - given-names: Mathias
         family-names: Voges

@@ -699,19 +699,6 @@ sub-agent. Example: "User chose: organism=zebrafish, celltype=MHB at
 <<ZF_DEFAULT_STAGE>>, experiment=transgenic reporter, tolerance=strict. Per the
 decision table I'll use objective=log_gap with stopping criterion <25%."
 
-### Defaults when the gate is disabled
-
-When ``clarify_at_start=False`` (one-shot ``query()`` mode, M6 SLURM
-batch, autoresearch loops), do NOT call ``AskUserQuestion``. Apply
-these defaults and announce them in your first reasoning turn:
-
-- organism = zebrafish
-- celltype + timepoint = parse from the user's prompt; if not parseable,
-  state explicitly that the request is under-specified and proceed with
-  the most defensible interpretation.
-- experiment = transgenic reporter (Tol2 / pIGLET)
-- tolerance = balanced
-- objective = log_gap (per the table above)
 """
 
 
@@ -730,9 +717,10 @@ GPU compute time.
 1. Parse the user's request and fill in defaults for anything unspecified
 2. Optionally call `decima_filter_tasks` to verify the target cell type exists
    and get task counts (helps the user confirm they picked the right cell type)
-3. Present the plan using AskUserQuestion with two options:
+3. Present the plan using AskUserQuestion with three options:
    - **Proceed** — execute the plan as shown
    - **Modify** — user wants to change one or more parameters
+   - **Decline** — stop without executing the plan
 
 ### Plan Template
 
@@ -767,12 +755,10 @@ Background tasks:  {N_background} cell types
 ### Rules
 - You MAY call `decima_filter_tasks` before presenting the plan to populate
   the target/background task counts. This is a LOW-risk tool — just call it.
-- Maximum **2 confirmation rounds** — if the user says "Modify" twice,
-  proceed with whatever parameters they've settled on.
-- If the user says "Proceed", execute the plan without further questions.
-- If the user's original request is highly specific (e.g., "optimize for
-  myotome at <<ZF_DEFAULT_STAGE>> using log_gap with 200 rounds"), you may skip confirmation
-  and proceed directly.
+- If the user says "Modify", revise the plan and ask for approval again.
+- If the user says "Decline", stop. Do not call scientific tools or delegate
+  any more work in this run.
+- Never skip confirmation, even if the initial request is specific.
 """
 
 
@@ -929,12 +915,11 @@ Whether or not revise rounds occurred, assemble the master report:
 TURN_COMPLETION_INVARIANT = """
 ## Turn-completion invariant (read before you start any work)
 
-You will NOT be re-invoked. This process runs headless: no human prompts you,
-no scheduler calls you back, and no completion notification of any kind
-reaches you. A turn that ends while work you started is still outstanding
-ends the RUN. The transport closes with your turn, every sub-agent, job and
-background process you started dies with it, and the run is recorded from
-whatever sits on disk at that moment.
+Unfinished work is not re-invoked automatically.
+A follow-up user turn does not resume a tool or sub-agent left unfinished.
+No scheduler callback or background completion notification reaches this
+workflow. Finish or explicitly fail the work you start before closing the
+current turn. A pending handle is not a completed scientific result.
 
 The invariant is one sentence:
 
@@ -970,8 +955,8 @@ The background path also answers you in its own words, and those words are
 wrong for this run. It reports that the agent is working in the background,
 that you will be notified automatically when it completes, and that you should
 continue other work or respond to the user in the meantime. No notification
-reaches you here, and no user is waiting to be answered. This instruction
-overrides that text.
+reaches this workflow for that background task. This instruction overrides
+that text.
 
 A delegation that still comes back as an asynchronous launch (a result
 carrying ``"status":"async_launched"``, or the words "launched successfully")
@@ -984,10 +969,10 @@ A delegation is consumed when you hold its result AND the report file it was
 asked to write exists on disk. Read that file before you move on. A sub-agent
 that has died reports nothing, so more waiting cannot tell you what happened.
 
-### Endings that end the run
+### Endings that leave work unfinished
 
 These are the shapes a stalled turn emits. When your closing text says one of
-these about work you started, you are ending the RUN:
+these about work you started, the result remains missing:
 
 - "waiting" as in "Waiting for it to complete."
 - "pausing" as in "Pausing here until the job returns."

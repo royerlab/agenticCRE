@@ -73,7 +73,7 @@ doctor:  ## Check environment: module/conda/GPU/SLURM/API key/Claude CLI/import 
 	@printf "  GPU           : "; command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi -L >/dev/null 2>&1 && echo "PASS ($$(nvidia-smi -L 2>/dev/null | head -1))" || echo "none (CPU-only; GPU tools must run on HPC/SLURM)"
 	@printf "  SLURM (sbatch): "; command -v sbatch >/dev/null 2>&1 && echo "PASS" || echo "absent (no SLURM offload)"
 	@printf "  ANTHROPIC key : "; [ -n "$$ANTHROPIC_API_KEY" ] && echo "PASS (set)" || echo "FAIL  → export ANTHROPIC_API_KEY=sk-ant-..."
-	@printf "  Claude CLI    : "; command -v claude >/dev/null 2>&1 && echo "PASS ($$(command -v claude))" || echo "FAIL  → npm install -g @anthropic-ai/claude-code"
+	@$(CONDA_RUN) python -c 'from pathlib import Path; import claude_agent_sdk; p = Path(claude_agent_sdk.__file__).parent / "_bundled" / "claude"; print("  SDK CLI       : " + ("PASS (bundled)" if p.is_file() else "MISSING (reinstall claude-agent-sdk)"))' 2>/dev/null || echo "  SDK CLI       : unavailable (install the package environment)"
 	@printf "  agenticcre    : "; conda run -n $(ENV) python -c 'import agenticcre,sys; print("PASS", agenticcre.__file__)' 2>/dev/null || echo "FAIL  → run 'make install ENV=$(ENV)'"
 	@echo "──────────────────────────────────────────────────────────────────────"
 
@@ -115,8 +115,8 @@ env-laptop:  ## Laptop: create a CPU conda env (agenticcre-local) and install wi
 	conda run -n $(LAPTOP_ENV) pre-commit install
 	@echo ""
 	@echo "Activate with:  conda activate $(LAPTOP_ENV)"
-	@echo "Live agent runs also need the Claude Code CLI:  npm install -g @anthropic-ai/claude-code"
-	@echo "GPU forward passes (decima/grelu/borzoi) are NOT available on a laptop — run those on HPC."
+	@echo "Live SDK runs use the bundled Claude CLI and require Claude authentication."
+	@echo "Model execution needs its optional runtime and weights. CPU/device support is qualified per model."
 
 .PHONY: env-decima-hf
 env-decima-hf:  ## HPC: create/update the isolated mammalian HF Decima env (gReLu-decima-hf)

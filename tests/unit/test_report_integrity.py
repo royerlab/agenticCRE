@@ -1,6 +1,8 @@
 import json
 import math
+from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 from agenticcre.report_integrity import validate_claims, claim_banner
@@ -213,3 +215,38 @@ def test_invalid_metric_rejects_entire_ranked_population_and_result(tmp_path, va
     assert not (tmp_path / 'final_sequences.fasta').exists()
     assert (tmp_path / 'final_sequences.MISSING').exists()
     assert 'bad' not in (tmp_path / 'ranked_candidates.csv').read_text()
+
+
+def test_master_report_persists_final_task_outcome(tmp_path):
+    (tmp_path / 'biologist_report.json').write_text(json.dumps({
+        'target_celltype': 'myotome', 'organism': 'zebrafish',
+    }))
+    agent = AgenticCREAgent(log_dir=str(tmp_path), verbose=False)
+    agent._hooks.session_dir = tmp_path
+    agent._result.tool_calls = [
+        {'tool_name': 'decima_predict', 'tool_output': {'error': 'GPU unavailable'}},
+        {'tool_name': 'write_session_report', 'tool_output': {'status': 'written'}},
+    ]
+    result = agent.get_design_result(user_goal='Design a myotome enhancer')
+    report = json.loads((tmp_path / 'master_report.json').read_text())
+    assert result.status == 'failed' and not result.success
+    assert report['audit_json']['task_outcome']['status'] == 'failed'
+    assert report['summary_markdown'] == (tmp_path / 'master_report.md').read_text()
+    assert 'Task outcome: FAILED' in report['summary_markdown']
+    agent._hooks.end_session(result)
+    trace = json.loads((tmp_path / 'reasoning_trace.json').read_text())
+    assert trace['metadata']['task_outcome']['status'] == 'failed'
+
+
+def test_final_report_write_failure_revokes_success(tmp_path):
+    agent = AgenticCREAgent(verbose=False)
+    agent._runtime_session_dir = tmp_path
+    agent._result.status = 'completed'
+    agent._result.success = True
+    master = SimpleNamespace(audit_json={}, summary_markdown='analysis',
+                             to_json=lambda: '{}')
+    with patch.object(Path, 'write_text', side_effect=OSError('disk full')):
+        agent._record_final_outcome(master)
+    assert agent._result.status == 'failed' and not agent._result.success
+    assert 'disk full' in agent._result.error_message
+    assert master.audit_json['task_outcome']['status'] == 'failed'

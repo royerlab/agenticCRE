@@ -598,6 +598,9 @@ class DesignResult:
           is empty, because no oracle scored that sequence; any scores the
           run had recorded for another sequence are moved to
           ``metadata["scores_not_for_designed_sequence"]``.
+        - "incomplete": A requested design ended without a tool-derived sequence
+        - "declined": The user refused the proposed design plan
+        - "cancelled": The user stopped the run
         - "failed": Task failed (errors occurred)
         - "error": Critical error prevented completion
     """
@@ -774,6 +777,9 @@ class DesignResult:
                 "produced it)"
             ),
             "failed": "FAILED",
+            "incomplete": "INCOMPLETE DESIGN",
+            "declined": "DECLINED BY USER",
+            "cancelled": "CANCELLED BY USER",
             "error": "ERROR",
             "pending": "PENDING",
         }.get(self.status, self.status.upper())

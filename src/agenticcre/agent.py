@@ -45,6 +45,7 @@ from claude_agent_sdk import (
 )
 
 from agenticcre.tool_results import parse_tool_output, tool_call_error, tool_call_outcome
+from agenticcre.task_outcome import goal_requests_design
 from agenticcre.data import paths
 from agenticcre.sdk_agents import (
     get_all_agents,
@@ -121,30 +122,19 @@ def _summarize_result(content: Any, max_len: int = 1000) -> str:
 
 
 def _find_claude_cli() -> Optional[str]:
-    """Find the Claude CLI binary, checking common HPC locations."""
-    import shutil
+    """Honor an explicit override; otherwise use the SDK's bundled CLI.
+
+    Passing a PATH executable to the SDK replaces its tested bundled build.
+    Leaving ``cli_path`` unset lets the SDK select that build itself.
+    """
     import os
 
-    # Explicit override
     override = os.environ.get("AGENTICCRE_CLAUDE_BIN")
-    if override and os.path.isfile(override) and os.access(override, os.X_OK):
-        return override
-
-    # Check if already on PATH
-    found = shutil.which("claude")
-    if found:
-        return found
-
-    # Check known install locations (set AGENTICCRE_CLAUDE_BIN for custom paths)
-    candidates = [
-        os.path.expanduser("~/claude-code/bin/claude"),
-        os.path.expanduser("~/.local/bin/claude"),
-    ]
-    for path in candidates:
-        if os.path.isfile(path) and os.access(path, os.X_OK):
-            return path
-
-    return None  # Let SDK try its bundled version
+    if override:
+        if os.path.isfile(override) and os.access(override, os.X_OK):
+            return override
+        raise FileNotFoundError("AGENTICCRE_CLAUDE_BIN must name an executable file")
+    return None
 
 
 HARNESS_TOOLS = [
@@ -279,6 +269,7 @@ class AgenticCREAgent:
         enable_sdk_hooks: bool = True,
         headless_auto_answer: bool = True,
         interactive: bool = False,
+        can_use_tool: Optional[Any] = None,
         effort: Optional[str] = "xhigh",
         thinking: Optional[Dict[str, Any]] = None,
         execution_profile: str = "tool-only",
@@ -332,6 +323,7 @@ class AgenticCREAgent:
         # gate with real candidate labels as options; headless=fetch-all-then-map).
         # The streaming CLI sets this True; batch/headless runs leave it False.
         self.interactive = interactive
+        self.can_use_tool = can_use_tool
         self._ran_headless = False
         self._headless_guard_error: Optional[str] = None
 
@@ -339,9 +331,11 @@ class AgenticCREAgent:
         self._session_id = str(uuid.uuid4())[:8]
         self._runtime_session_dir: Optional[Path] = None
         self._tool_failure_error: Optional[str] = None
+        self._oracle_failure_error: Optional[str] = None
         self._report_export_error: Optional[str] = None
         self._client: Optional[ClaudeSDKClient] = None
         self._result = DesignResult()
+        self._last_user_goal = ""
         self._final_text = ""
         self._messages: List[Any] = []
 
@@ -409,18 +403,28 @@ class AgenticCREAgent:
             print(f"[CLI] {line}", file=sys.stderr, end="")
 
     def _resolve_cli_version(self) -> Optional[str]:
-        """Which `claude` build actually ran. Recorded because the CLI resolves
-        per-model effort defaults itself, so the same code can run at a
-        different reasoning depth after an upgrade."""
+        """Return the selected CLI's reported version without a model call."""
+        import subprocess
         try:
-            path = Path(self.cli_path or _find_claude_cli() or "").resolve()
-        except Exception:
+            selected = self.cli_path or _find_claude_cli()
+            if selected is None:
+                import claude_agent_sdk
+                import os
+                selected = (
+                    Path(claude_agent_sdk.__file__).parent / "_bundled" /
+                    ("claude.exe" if os.name == "nt" else "claude")
+                )
+                if not selected.is_file():
+                    return None
+            completed = subprocess.run(
+                [str(selected), "--version"], capture_output=True,
+                text=True, timeout=5, check=False,
+            )
+            if completed.returncode != 0:
+                return None
+            return (completed.stdout or completed.stderr).strip() or None
+        except (OSError, ValueError, subprocess.TimeoutExpired):
             return None
-        # Installs are laid out as .../versions/<semver>/<binary>.
-        for part in (path.name, *(p.name for p in path.parents)):
-            if part and part[0].isdigit() and part.count(".") >= 2:
-                return part
-        return str(path) or None
 
     def _build_options(self, goal: str = "") -> ClaudeAgentOptions:
         """Build ClaudeAgentOptions with MCP servers, agents, and hooks."""
@@ -617,6 +621,37 @@ class AgenticCREAgent:
         # trusted-shell/bypassPermissions. An empty return preserves other
         # permission decisions; this guard never auto-approves a tool.
         sdk_hooks = self._hooks.as_sdk_hooks() if self.enable_sdk_hooks else {}
+        if self.can_use_tool is not None:
+            from claude_agent_sdk import HookMatcher
+
+            async def guard_interactive_controls(input_data, tool_use_id, context):
+                name = str(input_data.get("tool_name") or "")
+                args = input_data.get("tool_input") or {}
+                if self._result.metadata.get("user_declined_plan") or self._result.metadata.get("user_cancelled"):
+                    reason = "The user declined or cancelled the interactive question. Stop this run."
+                elif (self.use_harness and self.clarify_at_start
+                      and not self._result.metadata.get("user_clarification_complete")
+                      and name not in {"AskUserQuestion", "ToolSearch"}):
+                    reason = "Answer the start-of-run clarification before scientific work."
+                elif (self.use_harness and self.confirm_design_plan
+                      and not self._result.metadata.get("user_approved_plan")
+                      and (name.startswith("mcp__optimization__")
+                           or name.startswith("mcp__mammalian__") and "optimize" in name
+                           or name in {"Task", "Agent"} and isinstance(args, dict)
+                           and args.get("subagent_type") == "ai-ml-scientist-agent")):
+                    reason = "Obtain design-plan approval before optimization."
+                else:
+                    return {}
+                return {"hookSpecificOutput": {
+                    "hookEventName": "PreToolUse",
+                    "permissionDecision": "deny",
+                    "permissionDecisionReason": reason,
+                }}
+
+            sdk_hooks.setdefault("PreToolUse", []).insert(0, HookMatcher(hooks=[guard_interactive_controls]))
+            # An allow rule can resolve AskUserQuestion before can_use_tool
+            # sees it, so expose the builtin without pre-approving it.
+            allowed_tools = [name for name in allowed_tools if name != "AskUserQuestion"]
         if not self.interactive or self._ran_headless:
             from claude_agent_sdk import HookMatcher
             sdk_hooks.setdefault("PreToolUse", []).insert(0, HookMatcher(
@@ -677,7 +712,8 @@ class AgenticCREAgent:
             # A type checker will flag it; that is a stale annotation, not a bug.
             effort=self.effort,
             thinking=self.thinking,
-            permission_mode="default" if restricted else "bypassPermissions",
+            permission_mode="default" if restricted or self.can_use_tool else "bypassPermissions",
+            can_use_tool=self.can_use_tool,
             env=env,
             cli_path=self.cli_path or _find_claude_cli(),
             stderr=self._handle_stderr,
@@ -1385,6 +1421,37 @@ class AgenticCREAgent:
                 self._result.status = "failed"
                 self._result.error_message = error
 
+    def _apply_unrecovered_oracle_failure(self) -> None:
+        """A failed scientific oracle cannot be cleared by a report or lookup."""
+        oracle_calls = []
+        for call in self._result.tool_calls:
+            bare = _strip_mcp_prefix(call.get("tool_name", ""))
+            if (bare in SEQUENCE_PRODUCING_TOOLS or bare in {
+                "decima_predict", "grelu_predict", "predict_activity",
+                "mammalian_predict", "quick_ood_score",
+            }):
+                oracle_calls.append(call)
+        failures = [c for c in oracle_calls if tool_call_outcome(c) == "failure"]
+        successes = [c for c in oracle_calls if tool_call_outcome(c) == "success"]
+        error = None
+        if failures and not successes and not self._result.sequence_is_tool_derived:
+            last = failures[-1]
+            error = (f"Scientific oracle failed ({_strip_mcp_prefix(last.get('tool_name', ''))}): "
+                     f"{tool_call_error(last) or 'unknown error'}")
+        previous = self._oracle_failure_error
+        self._oracle_failure_error = error
+        if not error and previous and self._result.status == "failed" and self._result.error_message == previous:
+            self._result.status = "designed" if self._result.sequence_is_tool_derived else "completed"
+            self._result.success = True
+            self._result.error_message = None
+        elif error and (self._result.status in {"pending", "completed", "designed", "incomplete"}
+                        or (previous and self._result.error_message == previous)):
+            # Preserve an existing, more specific terminal diagnosis (for
+            # example an uncollected job, SDK error, or prose provenance).
+            self._result.status = "failed"
+            self._result.success = False
+            self._result.error_message = error
+
     def _set_designed_sequence(
         self,
         sequence: Optional[str],
@@ -1600,6 +1667,16 @@ class AgenticCREAgent:
             if bare_name in SEQUENCE_PRODUCING_TOOLS:
                 return True
         return self._ml_report_declares_design()
+
+    _goal_requests_design = staticmethod(goal_requests_design)
+
+    def _requested_design(self, user_goal: str) -> bool:
+        requested = self._result.metadata.get("requested_task")
+        if requested is not None:
+            return requested == "design"
+        return (self._result.metadata.get("user_approved_plan") is True
+                or self._goal_requests_design(user_goal or self._last_user_goal)
+                or self._run_attempted_design())
 
     def _ml_report_declares_design(self) -> bool:
         """Report whether the AI/ML role's report declares a design run.
@@ -2522,6 +2599,80 @@ class AgenticCREAgent:
                 )
         return self._hooks.get_trace()
 
+    def _finalize_task_outcome(self, user_goal: str) -> None:
+        """A requested design without verified DNA cannot finish as analysis."""
+        result = self._result
+        requested = self._requested_design(user_goal)
+        result.metadata["task_intent"] = "design" if requested else "analysis"
+        previous_error = result.metadata.get("incomplete_design_error")
+        if result.metadata.get("user_declined_plan"):
+            result.status = "declined"
+            result.success = False
+            result.error_message = "User declined the design plan"
+            return
+        if result.metadata.get("user_cancelled") or result.status == "cancelled":
+            result.status = "cancelled"
+            result.success = False
+            result.error_message = "Agent stopped by user"
+            return
+        if not requested:
+            return
+        if result.designed_sequence and result.sequence_is_tool_derived:
+            if result.status == "incomplete" or (previous_error and result.error_message == previous_error):
+                result.status = "designed"
+                result.success = True
+                result.error_message = None
+                result.metadata.pop("incomplete_design_error", None)
+            return
+        if result.metadata.get("design_selection_required") and result.metadata.get("design_candidates"):
+            return  # Valid candidate set; the caller still needs to choose a winner.
+        if result.status in {"failed", "error", STATUS_UNVERIFIED_SEQUENCE}:
+            result.success = False
+            return
+        errors = result.metadata.get("tool_errors") or []
+        if errors:
+            last = errors[-1]
+            result.status = "failed"
+            message = f"Requested design failed after {last['tool_name']}: {last['error']}"
+        else:
+            result.status = "incomplete"
+            message = "Requested design ended without a tool-derived sequence"
+        result.success = False
+        result.error_message = message
+        result.metadata["incomplete_design_error"] = message
+
+    def _record_final_outcome(self, master: Optional[MasterReport]) -> None:
+        """Keep trace and persisted report status aligned with the result."""
+        result = self._result
+        def outcome():
+            return {"status": result.status, "success": result.success,
+                    "error_message": result.error_message,
+                    "task_intent": result.metadata.get("task_intent")}
+
+        if master is not None:
+            master.audit_json["task_outcome"] = outcome()
+            master.summary_markdown = (
+                f"> **Task outcome: {result.status.upper()}**"
+                + (f" — {result.error_message}" if result.error_message else "")
+                + "\n\n" + master.summary_markdown
+            )
+            # The report is assembled before all terminal guards have run.
+            session_dir = self._session_dir()
+            if session_dir is not None:
+                try:
+                    (session_dir / "master_report.json").write_text(master.to_json())
+                    (session_dir / "master_report.md").write_text(master.summary_markdown)
+                except OSError as exc:
+                    message = f"Final outcome report could not be persisted: {exc}"
+                    result.metadata["report_outcome_write_error"] = str(exc)
+                    if result.success:
+                        result.status = "failed"
+                        result.success = False
+                        result.error_message = message
+                    master.audit_json["task_outcome"] = outcome()
+        if result.reasoning is not None:
+            result.reasoning.metadata["task_outcome"] = outcome()
+
     def get_design_result(
         self,
         user_goal: str = "",
@@ -2555,6 +2706,8 @@ class AgenticCREAgent:
                 (D-6). When None and the role-based pipeline produced
                 reports, falls back to ``_default_clarifications()``.
         """
+        if user_goal:
+            self._last_user_goal = user_goal
         # Try extracting from tool outputs
         self._extract_results_from_tool_calls()
 
@@ -2656,5 +2809,13 @@ class AgenticCREAgent:
             self._result.error_message = terminal.get("result") or str(
                 terminal.get("subtype") or "SDK run failed"
             )
+
+        # A successful report write cannot conceal a failed oracle. The
+        # requested-design check then distinguishes incomplete work from it.
+        self._apply_unrecovered_oracle_failure()
+        # Explicit refusal and cancellation take precedence over a terminal
+        # transport verdict; all other design outcomes use that verdict.
+        self._finalize_task_outcome(user_goal)
+        self._record_final_outcome(master)
 
         return self._result

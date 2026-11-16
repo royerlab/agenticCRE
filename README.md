@@ -9,7 +9,8 @@ and delegates to role-based specialist sub-agents for design, prediction, and in
 **First-release scope:** DanioDecima and CZ CELLxGENE Census access.
 MPRA-Gosai inference is out of scope. The broader model registry below describes
 available adapters, not release-qualified runtimes. The corrected Danio checkpoint
-and [optimization pilot](docs/reference/danio-optimization-pilot.md) remain pending;
+is published at [Zenodo version 23699899](https://zenodo.org/records/23699899).
+The [installed optimization pilot](docs/reference/danio-optimization-pilot.md) remains a release gate;
 Census human/mouse access does not provide zebrafish discovery data. See the
 [current release checklist](https://github.com/royerlab/agenticCRE/issues/383) and
 [executed installation evidence](docs/reference/installation-validation.md).
@@ -36,10 +37,14 @@ agenticcre fetch-data -a mouse_mm10_fasta     # mouse Borzoi, the only mouse ora
 ```
 
 Human Decima runs in its own conda env, which `make env-decima-hf` creates, and reads its own
-hg38 FASTA. The zebrafish checkpoint acquisition route still requires the correction
-tracked in [#347](https://github.com/royerlab/agenticCRE/issues/347).
+hg38 FASTA. The zebrafish manifest pins the corrected public checkpoint and its
+publisher checksum. Verify the staged file before inference.
 Read [Model weights and access](#model-weights-and-access) before you decide whether this tool
 fits your work.
+
+For an installed HPC terminal check, follow the
+[interactive control procedure](docs/reference/interactive-hpc-validation.md).
+It tests clarification, refusal, and cancellation before a scientific design run.
 
 ## Architecture
 
@@ -125,9 +130,12 @@ agenticcre stream "Your goal" --execution-profile trusted-shell
 
 The Python API exposes the same option as `AgenticCREAgent(execution_profile="trusted-shell")`
 and `AgenticCREAgent.run(..., execution_profile="trusted-shell")`. This profile restores
-the unrestricted built-in tool inventory, role shell access, and `bypassPermissions`.
-Commands run with your account's filesystem, credential, and network access without
-per-call approval. The default is `tool-only`; unknown profile names fail before execution.
+the unrestricted built-in tool inventory and role shell access. In interactive mode,
+clarifications and design-plan approval use the terminal callback. This does not
+promise approval before every shell command; explicitly allowed tools can run directly.
+Batch trusted-shell mode uses `bypassPermissions`. Commands retain your account's
+filesystem, credential, and network access. The default is `tool-only`; unknown
+profile names fail before execution.
 The profile applies to the SDK engine; the explicit legacy engine retains its existing
 registered-tool workflow.
 
@@ -148,7 +156,7 @@ table follows the loader, because that is what runs.
 | Human | MPRA-Gosai (`mpra-gosai`) | Public | `Genentech/human-mpra-gosai-2024-model` | predict + optimize |
 | Human | HF Decima (`decima`) | Public | `Genentech/decima-model` (`rep0.safetensors`) | predict only |
 | Mouse | Borzoi (`borzoi`) | Public | `Genentech/borzoi-model` (`mouse_rep0.ckpt`) | predict + optimize |
-| Zebrafish | DanioDecima | **Correction pending** | Zenodo route recorded in manifest; see [#347](https://github.com/royerlab/agenticCRE/issues/347) | predict + greedy ISM; corrected-checkpoint pilot pending |
+| Zebrafish | DanioDecima | Public | [Zenodo version 23699899](https://zenodo.org/records/23699899), pinned checksum | predict + greedy ISM; installed design pilot pending |
 
 The optional mammalian loaders acquire their own checkpoints. gReLU downloads four on demand: the two Borzoi
 replicates, ATAC-CATlas and MPRA-Gosai are the four entries of `MODEL_REGISTRY`
@@ -163,10 +171,12 @@ Staging reference data is another; see the genome FASTA paragraph below.
 reads prediction-only. `catlas`, `mpra-gosai` and `decima` reject `organism="mouse"`; Borzoi is
 the only mouse oracle.
 
-The checked-in `daniodecima_checkpoint` manifest points to a versioned Zenodo record,
-but its notes flag a wrong training checkpoint; the corrected asset is pending the
-owner's work in [#347](https://github.com/royerlab/agenticCRE/issues/347). Verify the
-corrected file, source revision and task metadata before running the
+The `daniodecima_checkpoint` manifest pins Zenodo version `23699899` and MD5
+`c15bb5c184ac8685253dde9b1fc01388` for the best-validation epoch-5 checkpoint.
+The previous version used the same filename for different bytes. Use
+`agenticcre fetch-data -a daniodecima_checkpoint` and then
+`agenticcre fetch-data --check -a daniodecima_checkpoint`. Use `--force` to replace
+an old cached copy after a failed checksum check. Verify source revision and task metadata before the
 [Danio pilot](docs/reference/danio-optimization-pilot.md). A prior staged-checkpoint
 smoke does not validate the corrected public download. Additional zebrafish discovery
 assets still have placeholder public sources; [#349](https://github.com/royerlab/agenticCRE/issues/349)
@@ -195,8 +205,8 @@ alone and read no genome.
 
 | Hardware | What works |
 |---|---|
-| Laptop or any CPU host, no GPU | agent planning, CZ CELLxGENE Census discovery, motif scans, promoter extraction, differential expression, and the `make test-fast` and `make test` suites. `make test-e2e` is the exclusion: it checks for `sbatch` first and exits with `sbatch not found` on a host without SLURM. Routing does not depend on the GPU. Every tool outside `SLURM_ELIGIBLE_TOOLS` always runs in process, and on a host with no `sbatch` the eight in that set run in process too, where they need a GPU and fail. A CPU login node that has `sbatch` submits those eight to SLURM instead. Either way a gReLU tool fails at `import grelu` first unless you installed gReLU yourself. |
-| One GPU | human and mouse predict and optimize; zebrafish predict and ISM, if you hold the checkpoint. |
+| CPU host | Planning, data discovery, motif scans, and other CPU tools, with their required data and dependencies. Historical Linux DanioDecima and Mac/Linux MPRA-Gosai CPU inference receipts exist. Model loading still needs compatible optional runtimes, weights, and sufficient memory. These receipts do not qualify every model or a complete design workflow. |
+| GPU host | Model calls can use a compatible CUDA/PyTorch environment and sufficient device memory. GPU presence alone does not establish a qualified model or optimizer. |
 | SLURM cluster | the eight tools in `SLURM_ELIGIBLE_TOOLS` (`decima_predict`, `decima_optimize`, `multi_init_optimize`, `similarity_optimize`, `grelu_optimize`, `ledidi_edit`, `ledidi_optimize`, `ledidi_compare_to_ism`). From a login node the router submits these to SLURM on its own. |
 
 The router decides by looking for `sbatch` on `PATH` and by classifying the node. On a host
@@ -236,8 +246,8 @@ pip install -e .'[dev]'
 make env-laptop         # creates the 'agenticcre-local' conda env + dev extras + pre-commit
 
 # `agenticcre design` (default `--engine sdk`) and `agenticcre stream` reach the model through
-# the Claude Code CLI, so they need the CLI and no API key of their own:
-npm install -g @anthropic-ai/claude-code
+# the Claude Agent SDK's bundled CLI. Use an authenticated Claude account or
+# ANTHROPIC_API_KEY. A global CLI install is optional for account-login management.
 
 # `design --dry-run` and `design --engine legacy` call the `anthropic` SDK directly, so they do
 # need a key. Without one they exit with "Could not resolve authentication method."
@@ -247,9 +257,9 @@ export ANTHROPIC_API_KEY=sk-ant-...
 For a fresh, dependency-complete Linux wheel check outside the checkout, use the
 [clean-install acceptance script](docs/reference/clean-install-acceptance.md).
 
-The CLI accepts either a logged-in Claude account or `ANTHROPIC_API_KEY`. `_find_claude_cli`
-(`src/agenticcre/agent.py:111`) looks for the binary in `AGENTICCRE_CLAUDE_BIN`, then on `PATH`,
-then in `~/claude-code/bin` and `~/.local/bin`. `agenticcre predict`, `list-celltypes`, `watch`,
+The CLI accepts either a logged-in Claude account or `ANTHROPIC_API_KEY`. SDK runs
+use the bundled CLI by default. An explicit `AGENTICCRE_CLAUDE_BIN` executable
+overrides that selection and needs separate qualification. `agenticcre predict`, `list-celltypes`, `watch`,
 `ism-demo`, `seeds-demo`, `review` and `replay` call no language model and need no credential.
 
 > The mammalian native HF Decima checkpoint uses a separate conda env, created with
@@ -281,8 +291,8 @@ neither is readable. See
 
 #### macOS (Apple Silicon) with `uv`, no conda
 
-This gives the CPU environment. GPU forward passes and the SLURM-routed optimizers still need a
-GPU host.
+This creates a CPU environment. Model and optimizer qualification depends on the
+selected runtime and device. CUDA execution requires a compatible GPU host.
 
 ```bash
 uv --version || curl -LsSf https://astral.sh/uv/install.sh | sh
@@ -338,10 +348,10 @@ records as rejected by newer models. The SDK-native path sends no raw `temperatu
 # Primary entry: the full role-based design pipeline
 agenticcre design "Design a muscle-specific enhancer at 16hpf" -O results/myotome/
 
-# Mock tools and live LLM calls. On a host with sbatch this still submits real GPU jobs.
+# Mock scientific tools and live LLM calls. This path executes directly.
 agenticcre design --dry-run "Design an eye enhancer at 24hpf"
 
-# Predict and browse cell types. Both need the lab-internal zebrafish checkpoint.
+# Predict and browse cell types. Both need the configured zebrafish checkpoint.
 agenticcre predict "$SEQUENCE"        # routes to SLURM from a login node
 agenticcre list-celltypes --timepoint 24hpf
 
@@ -349,10 +359,9 @@ agenticcre list-celltypes --timepoint 24hpf
 agenticcre stream "Design a muscle-specific enhancer at 16hpf"
 ```
 
-`--dry-run` replaces the tool implementations with mocks, and it does not change how tool calls
-are routed. `_run_dry_run` builds the client without an execution mode, so the mode stays `auto`,
-and `auto` on a login node means SLURM. The `--execution direct` flag does not reach the dry-run
-path. To keep a dry-run entirely local, run it on a host with no `sbatch`.
+`--dry-run` uses mock scientific tools and forces direct execution, including on HPC
+login nodes. It does not submit scheduler jobs. It still makes live LLM requests and
+can incur API costs. A dry run does not validate checkpoint loading or model predictions.
 
 The viewers below read files that an earlier run wrote. The paths are examples; this repository
 ships no `results/` or `logs/` directory. Point `agenticcre watch` at a file that does not exist

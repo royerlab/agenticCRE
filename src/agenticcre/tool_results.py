@@ -43,6 +43,8 @@ def tool_call_error(call: dict) -> Optional[str]:
         error = payload.get("error")
         if isinstance(error, str) and error.strip():
             return error
+        if payload.get("success") is False:
+            return str(payload.get("message") or "Tool reported success=false")
         if str(payload.get("status", "")).lower() in ("error", "failed", "cancelled"):
             return str(payload.get("message") or payload["status"])
     if explicit_error:

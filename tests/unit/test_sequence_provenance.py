@@ -294,6 +294,28 @@ class TestTheLegacyClientNeedsAToolSequenceToo:
         assert result.status == "completed"
         assert result.success is True
 
+    def test_legacy_requested_design_without_tool_is_incomplete(self):
+        result = DesignResult(metadata={"goal": "Design a myotome enhancer"})
+        AgenticCREClient._finalize_result_status(result)
+        assert result.status == "incomplete" and not result.success
+
+    def test_legacy_analysis_without_tool_can_complete(self):
+        result = DesignResult(metadata={"goal": "Create a report comparing models"})
+        AgenticCREClient._finalize_result_status(result)
+        assert result.status == "completed" and result.success
+
+    def test_legacy_failed_oracle_and_successful_report_fail_design(self):
+        result = DesignResult(metadata={"goal": "Create a myotome enhancer"})
+        result.tool_calls = [
+            {"tool_name": "decima_predict", "tool_output": {"success": False,
+             "message": "checkpoint missing"}, "success": True},
+            {"tool_name": "write_session_report", "tool_output": {"status": "written"},
+             "success": True},
+        ]
+        AgenticCREClient._finalize_result_status(result)
+        assert result.status == "failed" and not result.success
+        assert "checkpoint missing" in result.error_message
+
     def test_a_failed_design_tool_still_reports_optimization_failed(self):
         result = DesignResult()
         result.tool_calls.append(self._design_call(success=False))
@@ -839,7 +861,8 @@ class TestAnalysisRunKeepsItsStatus:
         result = agent.get_design_result(user_goal=DESIGN_GOAL)
 
         assert result.designed_sequence is None
-        assert result.status == "completed"
+        assert result.status == "incomplete"
+        assert result.success is False
         assert result.metadata["unattributed_final_text_sequence"] == (
             PROSE_SEQUENCE
         )
@@ -848,11 +871,9 @@ class TestAnalysisRunKeepsItsStatus:
 class TestDesignAttemptDetection:
     """What counts as "this run attempted a design".
 
-    The question is answered from what the run recorded: a call to a
-    sequence-producing tool, or an AI/ML role report declaring a design
-    run. The goal text is not read at all, because a keyword test fails
-    in both directions — it misses "create a 200 bp enhancer" and it
-    fires on "analyse the design of this enhancer".
+    Sequence provenance is answered from recorded tool calls and role
+    reports. Explicit goal wording can mark a missing requested design as
+    incomplete, but it never turns a prose sequence into designed DNA.
     """
 
     # Design requests a keyword list built from design/optimise/engineer
@@ -960,8 +981,8 @@ class TestDesignAttemptDetection:
 
         assert agent._run_attempted_design() is False
 
-    def test_goal_wording_alone_never_counts(self):
-        """Neither phrasing list moves the answer, in either direction."""
+    def test_goal_wording_never_promotes_prose_to_designed_dna(self):
+        """Explicit design wording may change outcome, not provenance."""
         for goal in self.DESIGN_PHRASINGS + self.ANALYSIS_PHRASINGS:
             agent = AgenticCREAgent()
             agent._final_text = f"{goal}: {PROSE_SEQUENCE}"
@@ -969,7 +990,8 @@ class TestDesignAttemptDetection:
             result = agent.get_design_result(user_goal=goal)
 
             assert result.designed_sequence is None, goal
-            assert result.status == "completed", goal
+            expected = "incomplete" if agent._goal_requests_design(goal) else "completed"
+            assert result.status == expected, goal
 
     def test_a_design_attempt_is_refused_under_any_wording(self):
         """Once a design tool ran, the wording of the goal is irrelevant."""

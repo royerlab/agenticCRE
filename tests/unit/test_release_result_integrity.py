@@ -295,3 +295,93 @@ def test_nullable_error_field_does_not_discard_valid_design():
     result = agent.get_design_result()
     assert result.status == "designed" and result.success
     assert result.designed_sequence == SEQ and result.scores == {"best_score": 0}
+
+
+def test_requested_design_with_failed_oracle_and_successful_report_is_failure():
+    agent = AgenticCREAgent(verbose=False)
+    emit(agent, "write_session_report", {"status": "written"}, uid="report")
+    emit(agent, "decima_predict", {"success": False, "message": "checkpoint missing"}, uid="oracle")
+    for _ in range(2):
+        result = agent.get_design_result(user_goal="Design a myotome enhancer")
+        assert result.status == "failed" and result.success is False
+        assert "checkpoint missing" in result.error_message
+        assert result.reasoning.metadata["task_outcome"]["status"] == "failed"
+    assert [step.outcome for step in result.reasoning.steps] == ["success", "failure"]
+
+
+def test_requested_design_without_attempt_is_incomplete_but_analysis_can_complete():
+    design = AgenticCREAgent(verbose=False)
+    emit(design, "atlas_search", {"matches": []})
+    result = design.get_design_result(user_goal="Please create an enhancer")
+    assert result.status == "incomplete" and not result.success
+    assert "without a tool-derived sequence" in result.summary()
+
+    analysis = AgenticCREAgent(verbose=False)
+    emit(analysis, "atlas_search", {"matches": []})
+    result = analysis.get_design_result(user_goal="Analyze the design of this enhancer")
+    assert result.status == "completed" and result.success
+
+
+def test_plan_refusal_dominates_successful_non_design_tool_and_repeated_finalization():
+    agent = AgenticCREAgent(verbose=False)
+    emit(agent, "atlas_search", {"matches": []})
+    agent._result.metadata["user_declined_plan"] = True
+    for _ in range(2):
+        result = agent.get_design_result(user_goal="Design an enhancer")
+        assert result.status == "declined" and result.success is False
+        assert result.reasoning.metadata["task_outcome"]["status"] == "declined"
+
+
+def test_cancellation_dominates_successful_non_design_tool():
+    agent = AgenticCREAgent(verbose=False)
+    emit(agent, "atlas_search", {"matches": []})
+    agent._result.metadata["user_cancelled"] = True
+    agent._result.error_message = "Earlier incomplete design"
+    result = agent.get_design_result(user_goal="Design an enhancer")
+    assert result.status == "cancelled" and result.success is False
+    assert result.error_message == "Agent stopped by user"
+    assert result.reasoning.metadata["task_outcome"]["error_message"] == result.error_message
+
+
+def test_goal_intent_is_recomputed_after_an_earlier_empty_goal():
+    agent = AgenticCREAgent(verbose=False)
+    emit(agent, "atlas_search", {"matches": []})
+    assert agent.get_design_result().status == "completed"
+    assert agent.get_design_result(user_goal="Can you please design an enhancer?").status == "incomplete"
+
+
+@pytest.mark.parametrize("goal", ["Create a report comparing models", "Analyze the design of this enhancer"])
+def test_analysis_phrasing_with_design_words_stays_analysis(goal):
+    agent = AgenticCREAgent(verbose=False)
+    emit(agent, "atlas_search", {"matches": []})
+    result = agent.get_design_result(user_goal=goal)
+    assert result.status == "completed" and result.success
+
+
+def test_unrecognized_design_goal_still_fails_when_every_oracle_fails():
+    agent = AgenticCREAgent(verbose=False)
+    emit(agent, "write_session_report", {"status": "written"}, uid="report")
+    emit(agent, "decima_predict", {"error": "checkpoint unavailable"}, uid="oracle")
+    result = agent.get_design_result(user_goal="I would like a muscle-specific enhancer")
+    assert result.status == "failed" and not result.success
+    assert "checkpoint unavailable" in result.error_message
+
+
+def test_analysis_oracle_failure_is_not_recovered_by_report_write_but_oracle_retry_is():
+    agent = AgenticCREAgent(verbose=False)
+    emit(agent, "decima_predict", {"error": "GPU unavailable"}, uid="predict")
+    emit(agent, "write_session_report", {"status": "written"}, uid="report")
+    result = agent.get_design_result(user_goal="Analyze this sequence")
+    assert result.status == "failed" and not result.success
+    emit(agent, "decima_predict", {"predictions": [0.2]}, uid="retry")
+    result = agent.get_design_result(user_goal="Analyze this sequence")
+    assert result.status == "completed" and result.success
+
+
+def test_approved_plan_is_design_intent_even_when_goal_wording_is_ambiguous():
+    agent = AgenticCREAgent(verbose=False)
+    agent._result.metadata["user_approved_plan"] = True
+    emit(agent, "atlas_search", {"matches": []})
+    result = agent.get_design_result(user_goal="I would like a muscle-specific enhancer")
+    assert result.status == "incomplete" and not result.success
+    assert result.metadata["task_intent"] == "design"

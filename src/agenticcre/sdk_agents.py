@@ -545,7 +545,7 @@ Then call ``decima_optimize_seeds_wait(run_id)``. Record one
 ``ism_designs`` entry per (start, objective).
 
 **MANDATORY — never fire-and-forget ISM.** ``decima_optimize_seeds`` is
-non-blocking: it returns a ``run_id`` immediately. This is a headless batch run
+non-blocking: it returns a ``run_id`` immediately. This role task
 with NO background-task-completion notification and NO way to be "woken up" when
 the SLURM jobs finish. You MUST call ``decima_optimize_seeds_wait(run_id)`` (it
 blocks until completion) and use its results before ending your turn. Do NOT

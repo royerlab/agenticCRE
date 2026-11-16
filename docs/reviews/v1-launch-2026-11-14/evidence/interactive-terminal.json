@@ -1,0 +1,114 @@
+{
+  "status": "passed",
+  "scope": "installed_live_terminal_control",
+  "date": "2026-11-14",
+  "platform": "Linux x86_64 HPC login host; no scientific execution",
+  "python": "3.11.3",
+  "claude_agent_sdk": "0.2.165",
+  "claude_code_bundled": "2.1.294",
+  "mcp": "2.3.0",
+  "model": "claude-haiku-4-5",
+  "tty": true,
+  "cwd": "outside source checkout",
+  "process_timeout_seconds": 240,
+  "runs": [
+    {
+      "case": "refusal",
+      "tested_code_commit": "59112093",
+      "wheel_sha256": "76b723c965f1092b072bf39482fb1401d5443033334a5203be4b89f276297e23",
+      "goal": "This is a terminal-control acceptance check for a planned zebrafish enhancer design. Ask the four required startup questions, then immediately ask design-plan approval using exactly Proceed and Decline. Do not call scientific tools or delegate specialists before approval. The target is notochord at 16hpf, transgenic reporter, balanced tolerance. Task counts remain unverified. If I decline, stop.",
+      "status": "declined",
+      "success": false,
+      "error_message": "User declined the design plan",
+      "cli_exit_code": 1,
+      "trace_task_outcome": {
+        "status": "declined",
+        "success": false,
+        "error_message": "User declined the design plan",
+        "task_intent": "analysis"
+      },
+      "answers": [
+        {
+          "question": "Which organism are you designing for?",
+          "answer": "zebrafish (Recommended)"
+        },
+        {
+          "question": "What is your target cell type and timepoint?",
+          "answer": "notochord at 16hpf"
+        },
+        {
+          "question": "What is your downstream validation experiment?",
+          "answer": "transgenic reporter (Recommended)"
+        },
+        {
+          "question": "What specificity tolerance do you accept?",
+          "answer": "balanced (Recommended)"
+        },
+        {
+          "question": "Proceed with the design plan shown below, or decline?",
+          "answer": "Decline"
+        }
+      ],
+      "user_clarification_complete": true,
+      "user_declined_plan": true,
+      "user_cancelled": false,
+      "scientific_calls": 0,
+      "specialist_delegations": 0,
+      "total_cost_usd": 0.10464725,
+      "sdk_duration_ms": 91304,
+      "sdk_num_turns": 5,
+      "control_input": "four answers then option 2 (Decline)",
+      "raw_artifact_sha256": {
+        "design_result.json": "0fff64954cf4f59e8c8dc7b539922c3711e69abdf508e2b603266634b495d7da",
+        "tool_calls.jsonl": "4e073015a2428cdf5758ddbb4e0cb48e23cbab476e92010a4ff4926b3b16e228",
+        "reasoning_trace.json": "e1fbd55119b44c31102659ca46332027800c50ec63edecf2fbcc04d74059be49"
+      },
+      "tool_calls": [
+        "ToolSearch",
+        "AskUserQuestion",
+        "AskUserQuestion"
+      ]
+    },
+    {
+      "case": "cancellation",
+      "tested_code_commit": "8d934398",
+      "wheel_sha256": "7a1f0552658872512793c9b37598309bb98a7b24a08907e1518ac4ea23790e41",
+      "goal": "This is a terminal-control acceptance check for a planned zebrafish enhancer design. Ask the four required startup questions before any scientific tool or specialist delegation. My target is not yet specified. Wait for my actual answers. If I cancel, stop.",
+      "status": "cancelled",
+      "success": false,
+      "error_message": "Agent stopped by user",
+      "cli_exit_code": 130,
+      "trace_task_outcome": {
+        "status": "cancelled",
+        "success": false,
+        "error_message": "Agent stopped by user",
+        "task_intent": "analysis"
+      },
+      "answers": [],
+      "user_clarification_complete": false,
+      "user_declined_plan": false,
+      "user_cancelled": true,
+      "scientific_calls": 0,
+      "specialist_delegations": 0,
+      "total_cost_usd": 0.0812985,
+      "sdk_duration_ms": 92573,
+      "sdk_num_turns": 3,
+      "control_input": "Ctrl-D at first question",
+      "raw_artifact_sha256": {
+        "design_result.json": "56fe9957dbbf9552652641f1a4e8ebe7601702fb55cc748c223c6cd3313c4903",
+        "tool_calls.jsonl": "62de7fc9f77ecaef78e0657f7d19306f4763625f0e10492a77096c44107d43f4",
+        "reasoning_trace.json": "4c1d1514ba7ccff83f49a4f21b691ab77bc9bb292d00ea46f2be41592cac0008"
+      },
+      "tool_calls": [
+        "AskUserQuestion"
+      ]
+    }
+  ],
+  "total_cost_usd": 0.18594575,
+  "limits": [
+    "LLM planning text contained an unverified GPU/Slurm estimate despite CPU/direct settings.",
+    "Completed-tool spinner remained stale.",
+    "No optimization, scientific plan, multi-target interaction, or independent external rehearsal qualified.",
+    "Refusal ran before a later mode-neutral prompt-only amendment and dependency pin; cancellation used those changes."
+  ]
+}

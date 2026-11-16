@@ -15,8 +15,8 @@ agent backgrounded a sleep-poll loop instead and stalled the same way. A ban
 names one route; the invariant covers every route. So these tests assert the
 MECHANISM of the rule, not one phrase:
 
-- the prompt states that the agent is NOT re-invoked and that a turn ending
-  with outstanding work ends the RUN;
+- the prompt states that unfinished work is not resumed automatically and
+  must be finished or explicitly failed before closing the current turn;
 - it states the positive obligation to consume the result in the SAME turn;
 - it names the stop-words the failing run actually emitted;
 - the invariant survives when every tool-named line is stripped out, which is
@@ -86,7 +86,9 @@ RE_NO_REINVOKE = re.compile(r"\b(not|never)\b[^.\n]{0,40}\bre-?invoked\b", re.I)
 RE_NO_NOTIFICATION = re.compile(
     r"\bno\b[^.\n]{0,40}\bnotification\b|\bnotification\b[^.\n]{0,40}\bnever\b", re.I
 )
-RE_TURN_ENDS_RUN = re.compile(r"\bends?\b[^.\n]{0,30}\bthe run\b", re.I)
+RE_FINISH_BEFORE_TURN_END = re.compile(
+    r"\bfinish\b[^.]{0,140}\bbefore\b[^.]{0,50}\bturn\b", re.I
+)
 RE_SAME_TURN = re.compile(r"\bsame turn\b", re.I)
 RE_CONSUME = re.compile(r"\b(consume[sd]?|finish(es|ed)?|collect(s|ed)?|result)\b", re.I)
 # A clause that reaches mechanisms the prompt never lists by name. Without one,
@@ -188,13 +190,13 @@ def _scan_stop_words(final_text: str, declared: tuple[str, ...]) -> list[str]:
 def test_prompt_states_no_reinvocation(name):
     text = DELEGATING_PROMPTS[name]()
     assert RE_NO_REINVOKE.search(text), (
-        f"{name}: prompt never says the agent will not be re-invoked"
+        f"{name}: prompt never says unfinished work is not re-invoked automatically"
     )
     assert RE_NO_NOTIFICATION.search(text), (
         f"{name}: prompt never says there is no completion notification"
     )
-    assert RE_TURN_ENDS_RUN.search(text), (
-        f"{name}: prompt never says a turn ending with outstanding work ends the RUN"
+    assert RE_FINISH_BEFORE_TURN_END.search(text), (
+        f"{name}: prompt never requires finishing work before closing the turn"
     )
 
 
@@ -235,17 +237,17 @@ def test_invariant_survives_stripping_every_tool_named_line(name):
     """Strip every line naming a tool. The rule must still be stated.
 
     This is the test a reworded ban list fails. "Do NOT call the Agent tool in
-    the background" and "do NOT sleep-poll" both vanish here; "you will not be
-    re-invoked, and a turn that ends with work outstanding ends the run"
-    survives.
+    the background" and "do NOT sleep-poll" both vanish here; the obligation
+    to finish work before closing the current turn survives. The invariant
+    must apply to both headless execution and interactive follow-ups.
     """
     agnostic = _strip_tool_lines(DELEGATING_PROMPTS[name]())
     assert RE_NO_REINVOKE.search(agnostic), (
         f"{name}: the no-re-invocation statement is only carried by "
         f"tool-specific lines"
     )
-    assert RE_TURN_ENDS_RUN.search(agnostic), (
-        f"{name}: 'ends the run' is only carried by tool-specific lines"
+    assert RE_FINISH_BEFORE_TURN_END.search(agnostic), (
+        f"{name}: the finish-before-turn-end obligation is only carried by tool-specific lines"
     )
     assert RE_SAME_TURN.search(agnostic), (
         f"{name}: the same-turn obligation is only carried by tool-specific lines"
@@ -361,7 +363,7 @@ def test_invariant_survives_the_ledidi_optimizer_lever(monkeypatch):
     assert "never fire-and-forget ISM" not in text
 
     assert RE_NO_REINVOKE.search(text)
-    assert RE_TURN_ENDS_RUN.search(text)
+    assert RE_FINISH_BEFORE_TURN_END.search(text)
     assert RE_SAME_TURN.search(text)
     assert RE_RUN_IN_BACKGROUND_FALSE.search(text)
 

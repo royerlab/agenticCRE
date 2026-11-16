@@ -254,5 +254,9 @@ def test_real_manifest_entry_is_a_resolvable_zenodo_source():
 
     src = paths.artifact("daniodecima_checkpoint")["source"]
     assert src["type"] == "zenodo"
-    assert fd.zenodo_record_id(src) == "20348536"
-    assert not fd._is_placeholder(src["filename"])
+    assert fd.zenodo_record_id(src) == "23699899"
+    assert src["doi"] == "10.5281/zenodo.23699899"
+    assert src["filename"] == "DanioDecima-Human_Decima_rep0.ckpt"
+    assert fd.expected_checksum(paths.artifact("daniodecima_checkpoint")) == (
+        "md5", "c15bb5c184ac8685253dde9b1fc01388"
+    )

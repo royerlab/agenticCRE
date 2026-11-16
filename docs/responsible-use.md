@@ -30,7 +30,7 @@ Three organisms. The table follows the `(model, organism)` validation in
 
 | Organism | Oracle | Weights | Capability |
 |---|---|---|---|
-| Zebrafish | DanioDecima, Zebrahub-trained | Zenodo record 20348536; the published file is the wrong checkpoint | predict, greedy ISM, Ledidi gradient descent |
+| Zebrafish | DanioDecima, Zebrahub-trained | Zenodo version 23699899; pinned best-validation checkpoint | predict, greedy ISM, Ledidi gradient descent |
 | Human | Borzoi, ATAC-CATlas, MPRA-Gosai | Public | predict and optimize |
 | Human | HF Decima | Public | predict only |
 | Mouse | Borzoi | Public | predict and optimize |
@@ -43,12 +43,11 @@ Two points on that zebrafish row. The zebrafish optimizers are greedy ISM and Le
 `ledidi_optimize` is exposed as an agent-facing tool and runs gradient descent over the sequence
 (`src/agenticcre/mcp/optimization_server.py:885-888`).
 
-The checkpoint's provenance needs both halves stated together.
-`src/agenticcre/data/data_manifest.yaml:27-39` gives it Zenodo record 20348536 and DOI
-10.5281/zenodo.20348536. The entry's own `notes` field records that as of 2026-09-10 the file
-published under that record is the HPC `last.ckpt`, not the wanted epoch-5 checkpoint, and that a
-re-upload is pending. Downloading the record therefore does not get you the weights this
-repository runs on. Both halves must appear wherever the checkpoint is described.
+The manifest pins [Zenodo version 23699899](https://zenodo.org/records/23699899),
+DOI `10.5281/zenodo.23699899`, and MD5 `c15bb5c184ac8685253dde9b1fc01388`.
+This is the intended epoch-5 checkpoint. Version 20348536 used the same filename
+for a different checkpoint. Verify the downloaded bytes and the runtime-selected
+file. Publication alone does not establish a complete installed design workflow.
 
 Cell-type discovery for human and mouse reads the CZ CELLxGENE Census, a public aggregated
 single-cell atlas (`src/agenticcre/sdk/tools/census_tools.py:6`). The repository handles no
@@ -271,19 +270,20 @@ all 23 imaged series and returned no value: every row carries `value_status=REFU
 (`analysis/wetlab-validation-imaging/README.md:197-198`). The batch supports one claim, that the
 rig, the reporter and the injection worked. It supports no cross-arm magnitude comparison.
 
-### 5. A dry run is not a local run
+### 5. A dry run still uses a live LLM
 
-`agenticcre design --dry-run` replaces the tool implementations with mocks and does not change
-how tool calls are routed. On a host with `sbatch` it submits real GPU jobs (`README.md`,
-"Command-line interface").
+`agenticcre design --dry-run` uses mock scientific tools and forces direct execution.
+It does not submit scheduler jobs, including on HPC login nodes. LLM requests remain
+live and can incur API costs. This mode does not establish model correctness.
 
 ## The execution model is part of responsible use
 
-A live agent run receives an unsandboxed shell on the machine you start it from.
-`permission_mode="bypassPermissions"` is set at `src/agenticcre/agent.py:575`, all three role
-sub-agents receive the `Bash` tool, and no deny list exists. Read the "Security: what a live run
-grants" section of `README.md` before the first live command, and start the software only from an
-account whose shell access you are willing to hand to a language model.
+The default SDK profile is tool-only. It removes unrestricted shell tools from
+the model inventory. The explicit trusted-shell profile restores shell access.
+Interactive approval and shell availability are separate controls. Tool-only
+execution is not an operating-system sandbox: scientific
+tools still execute with the user account's permissions. Read the execution model
+in [SECURITY.md](../SECURITY.md) and select the appropriate account and profile.
 
 ## Unknowns a person must settle
 
@@ -294,14 +294,13 @@ and a person must supply each one before the project makes a public claim that d
    for collaborator use.
 2. Whether any oracle has been calibrated against measured enhancer activity outside this
    repository.
-3. Whether Zenodo record 20348536 now carries the correct epoch-5 DanioDecima checkpoint. The
-   manifest records the re-upload as pending and leaves `checksum: TBD`
-   (`src/agenticcre/data/data_manifest.yaml`). The terms are already recorded there: Genentech
-   Non-Commercial Software License v1.0. Someone must confirm the file and set the checksum before
-   the repository tells a reader the weights are available.
+3. Whether the installed release passes the corrected-checkpoint inference and design
+   acceptance procedures. The intended weights are published and pinned, but this alone
+   does not qualify the installed workflow. The manifest records the separate model terms.
 4. The named owner of this document, and the review cadence for it. This document has no owner
    recorded anywhere in the repository, and the date below is a read date, not a review commitment.
 
 ---
 
-Last reviewed 2026-09-17. Every citation above was read on that date against this tree.
+Checkpoint and execution sections updated 2026-11-14. Other sections retain their
+2026-09-17 review date.

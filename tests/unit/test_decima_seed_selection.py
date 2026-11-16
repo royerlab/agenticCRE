@@ -42,9 +42,19 @@ class _SequenceOracle(ZebrafishDecimaTools):
         return np.array([target, 0.5, 0.75, 1.0], dtype=float)
 
 
+SYNTHETIC_STAGE = "16hpf"
+
+
+@pytest.fixture(autouse=True)
+def synthetic_checkpoint(monkeypatch):
+    # The fake oracle uses a Zebrahub-style task table. Never infer its stage
+    # vocabulary from the developer's configured checkpoint or HPC paths.
+    monkeypatch.setenv("AGENTICCRE_ZEBRAFISH_CHECKPOINT", "zebrahub")
+
+
 @pytest.fixture
 def run_args(monkeypatch, tmp_path):
-    stage = decima_tools.resolve_stage()
+    stage = SYNTHETIC_STAGE
     oracle = _SequenceOracle(stage)
     monkeypatch.setattr(decima_tools, "get_tools_instance", lambda **kw: oracle)
     args = {
@@ -170,6 +180,7 @@ def test_parallel_seed_configs_forward_each_numeric_seed(monkeypatch, tmp_path):
     async def submit_and_wait():
         response = await optimization_server.decima_optimize_seeds_mcp.handler({
             "target_celltype": "target",
+            "timepoint": SYNTHETIC_STAGE,
             "seeds": [
                 {"seed": 0, "output_csv": str(tmp_path / "zero.csv")},
                 {"seed": 777, "output_csv": str(tmp_path / "other.csv")},
@@ -180,5 +191,6 @@ def test_parallel_seed_configs_forward_each_numeric_seed(monkeypatch, tmp_path):
 
     asyncio.run(submit_and_wait())
     assert [payload["seed"] for payload in received] == [0, 777]
+    assert all(payload["timepoint"] == SYNTHETIC_STAGE for payload in received)
     schema = optimization_server.decima_optimize_seeds_mcp.input_schema
     assert schema["properties"]["seeds"]["items"]["properties"]["seed"]["type"] == "integer"

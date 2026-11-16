@@ -2,7 +2,8 @@
 # This does not constrain the runtime installed by users.
 torch==2.6.0+cpu
 
-# Match the SDK version audited for the tool-access study in CI tests.
-claude-agent-sdk==0.1.45
+# Exercise the SDK and bundled CLI selected for the interactive launch path.
+# Historical study environments retain their separate frozen requirements.
+claude-agent-sdk==0.2.165
 # The frozen study used this MCP release; newer releases remove Server.list_tools.
 mcp==1.26.0

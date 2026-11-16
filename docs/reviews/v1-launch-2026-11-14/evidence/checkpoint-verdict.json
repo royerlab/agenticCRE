@@ -1,0 +1,15 @@
+{
+  "review_date_local": "2026-11-14",
+  "reviewed_commit": "7d2bd61b7dd7850db94b741c0bbce7ea52930ca9",
+  "publication_verified": true,
+  "verification_scope": "Public record metadata and small published manifest; no checkpoint bytes downloaded or executed.",
+  "published_record": 23699899,
+  "published_version": "v0.1.1-preprint",
+  "published_file": "DanioDecima-Human_Decima_rep0.ckpt",
+  "published_checksum": "md5:c15bb5c184ac8685253dde9b1fc01388",
+  "source_manifest_record": 20348536,
+  "source_manifest_checksum": "TBD",
+  "old_record_checksum": "md5:46b73ffeba2469aabed01064bcc715c4",
+  "integration_complete": false,
+  "published_manifest": "https://zenodo.org/records/23699899/files/MANIFEST.md?download=1"
+}

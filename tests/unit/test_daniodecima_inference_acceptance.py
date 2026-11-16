@@ -92,3 +92,28 @@ def test_private_pycache_prefix_is_temporary_and_restored(monkeypatch):
 
     assert sys.pycache_prefix == previous
     assert not observed['cache'].exists()
+
+
+@pytest.mark.parametrize('target_indices,background_indices', [([], [1]), ([0], []), ([0], [0])])
+def test_pilot_target_selection_rejects_empty_or_overlapping_tasks(target_indices, background_indices):
+    import pandas as pd
+    from types import SimpleNamespace
+
+    tasks = pd.DataFrame({'celltype': ['target', 'background']})
+    tool = SimpleNamespace(task_df=tasks, filter_celltypes=lambda celltype, stage: (
+        tasks.loc[target_indices], tasks.loc[background_indices]))
+    with pytest.raises(ValueError):
+        PROBE['check_target_selection'](tool, 'target', '16hpf')
+
+
+def test_pilot_target_selection_records_production_task_indices():
+    import pandas as pd
+    from types import SimpleNamespace
+
+    tasks = pd.DataFrame({'celltype': ['background', 'target', 'background']})
+    tool = SimpleNamespace(task_df=tasks, filter_celltypes=lambda celltype, stage: (
+        tasks.loc[[1]], tasks.loc[[0, 2]]))
+    result = PROBE['check_target_selection'](tool, 'target', '16hpf')
+    assert result['target_indices'] == [1]
+    assert result['background_indices'] == [0, 2]
+    assert len(result['task_metadata_sha256']) == 64
