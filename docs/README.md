@@ -51,6 +51,7 @@ scaffold; its own header states the bounds.
 | File | What it covers |
 |---|---|
 | [architecture/sdk-architecture.md](architecture/sdk-architecture.md) | Agent SDK integration, MCP servers, role sub-agents, hooks, data model |
+| [reference/agent-harness.md](reference/agent-harness.md) | Shared infrastructure versus role-specific guidance; evaluation evidence and continuation guide |
 | [architecture/execution-model.md](architecture/execution-model.md) | Login-node versus SLURM routing |
 | [architecture/hook-ipc-modes.md](architecture/hook-ipc-modes.md) | Hook IPC options and their workarounds |
 
