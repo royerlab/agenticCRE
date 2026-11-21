@@ -367,8 +367,8 @@ async def refine_promoter_boundaries_mcp(args: Dict[str, Any]) -> Dict[str, Any]
 @tool(
     "de_analysis",
     enrich_description(
-        "Compute differentially expressed genes for a target cell type compared "
-        "to all other cell types. Returns top genes with log fold changes and p-values",
+        "Compute differential expression in the local Zebrahub RNA atlas for "
+        "a zebrafish cell type. Returns ranked genes with log fold changes and p-values",
         "de_analysis",
         when_to_use="Use to find marker genes whose promoters can seed optimization",
     ),
@@ -675,9 +675,8 @@ async def census_validate_expression_mcp(args: Dict[str, Any]) -> Dict[str, Any]
     enrich_description(
         "Compute Wilcoxon top-N marker genes for a target celltype vs "
         "off-targets in CZ CELLxGENE Census via scanpy.rank_genes_groups. "
-        "Returns ranked Ensembl IDs with log-fold-change and adjusted p-value. "
-        "Use to pick endogenous regulatory regions for ISM seeds — top "
-        "markers' promoters are good cell-type-specific enhancer candidates. "
+        "Returns ranked Ensembl IDs and gene symbols with log-fold-change and "
+        "adjusted p-value. These markers identify loci for regulatory annotation. "
         "Subsamples to max_cells (default 50,000); ~30-90s for max_cells=50k, "
         "~10s for max_cells=5k.",
         "census_de_genes",
@@ -702,7 +701,7 @@ async def census_validate_expression_mcp(args: Dict[str, Any]) -> Dict[str, Any]
             "max_cells": {
                 "type": "integer",
                 "default": 50000,
-                "description": "5,000 = fast; 50,000+ = publication-quality.",
+                "description": "Maximum total cells sampled for the comparison.",
             },
             "use_tissue_general": {"type": "boolean", "default": True},
             "seed": {"type": "integer", "default": 0},

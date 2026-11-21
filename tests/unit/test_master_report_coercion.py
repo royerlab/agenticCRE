@@ -5,7 +5,36 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from agenticcre.agent import AgenticCREAgent
+from agenticcre.sdk.result import BiologistReport
+
+
+@pytest.mark.parametrize("source", ["annotated_cre", "encode_screen", "ncbi_rfe"])
+def test_annotated_candidate_retains_locus_evidence(source: str) -> None:
+    provider = "encode_screen" if source == "annotated_cre" else source
+    data = {
+        "organism": "mouse", "celltype": "test", "timepoint": "unspecified",
+        "de_genes": [], "marker_genes_consulted": ["GeneA"],
+        "candidates": [{
+            "gene": "GeneA", "source": source, "sequence": "ACGT",
+            "assembly": "mm10" if provider == "encode_screen" else "GRCm39",
+            "coords": "chr1:8-11", "cre_id": "element-1",
+            "coordinate_convention": "1-based inclusive",
+            "provenance": {"annotation_provider": provider} if source == "annotated_cre" else {},
+        }],
+    }
+    normalized = AgenticCREAgent._coerce_biologist_report_data(data)
+    report = BiologistReport.from_dict(normalized)
+    assert report.de_genes == []
+    assert "GeneA" in report.notes
+    candidate = report.to_dict()["candidates"][0]
+    assert candidate["source"] == "annotated_cre"
+    assert candidate["provenance"] == {
+        "annotation_provider": provider, "assembly": data["candidates"][0]["assembly"],
+        "cre_id": "element-1", "coordinate_convention": "1-based inclusive",
+    }
 
 
 def test_master_report_assembly_coerces_live_agent_report_aliases(tmp_path: Path) -> None:

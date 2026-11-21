@@ -215,6 +215,24 @@ class TestOrchestratorPrompt:
         assert "balanced" in prompt or "transgenic" in prompt
 
 
+@pytest.mark.parametrize(("organism", "de_tool"), [
+    ("zebrafish", "de_analysis"),
+    ("human", "census_de_genes"),
+    ("mouse", "census_de_genes"),
+])
+def test_biologist_receives_atlas_de_tool_in_default_profile(organism, de_tool, tmp_path, monkeypatch):
+    from agenticcre.agent import AgenticCREAgent
+
+    monkeypatch.setattr("agenticcre.agent.tempfile.tempdir", str(tmp_path))
+    options = AgenticCREAgent(organism=organism, verbose=False)._build_options("design")
+    biologist = options.agents["biologist-agent"]
+    assert f"mcp__discovery__{de_tool}" in biologist.tools
+    assert "mcp__discovery__*" in options.allowed_tools
+    instructions = biologist.prompt.split("### Q2 — Anchor genes", 1)[1].split("### Q3", 1)[0]
+    species_clause = "Zebrafish" if organism == "zebrafish" else "Human and mouse"
+    assert f"{species_clause}: call ``{de_tool}(" in instructions
+
+
 class TestBiologistToolBoundaryD11:
     """D-11 / D-13: activity prediction is the ML scientist's domain.
 
