@@ -1,4 +1,4 @@
-"""Fit the original annotations to the new typeface in the Figure 1 SI plates."""
+"""Fit the original annotations to the print size in the Figure 1 SI plates."""
 
 # text_N identifies a Matplotlib annotation in the pinned source SVG. Distances
 # are in the source viewBox, where one unit is approximately one printed point.
@@ -40,12 +40,12 @@ OFFSETS = {
 }
 
 
-def adjust(stem, node, label, size, weight):
+def adjust(stem, node, label):
     """Typeset individual text nodes in the available space around their data."""
     parent = next((a for a in node.iterancestors()
                    if a.get("id", "").startswith("text_")), None)
     if parent is None:
-        return size, weight
+        return
     number = int(parent.get("id").split("_")[1])
     shift = OFFSETS.get(stem, {}).get(number)
     if shift:
@@ -55,11 +55,3 @@ def adjust(stem, node, label, size, weight):
         else:
             transform = node.get("transform", "")
             node.set("transform", f"translate({shift[0]} {shift[1]}) {transform}".strip())
-
-    if stem == "SI-02" and 8 <= number <= 32:
-        size = 6.5  # All 25 category labels share the same fixed-width margin.
-    elif stem == "SI-03" and 40 <= number <= 55:
-        size = 6.5  # Four columns above panel c.
-    elif stem == "SI-05" and number in (50, 51, 52, 56, 57):
-        size = 6    # Labels centred in individual signed bar segments.
-    return size, weight

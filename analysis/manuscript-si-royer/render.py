@@ -18,7 +18,8 @@ import layout_evaluation
 BASE = "dd7408221078670d51a6639ac33a4b9b3d937a24"
 WIDTH_MM = 165.9
 SVG = "{http://www.w3.org/2000/svg}"
-FONT = "Liberation Sans"
+FONT = "Avenir Light"
+ROMAN = "Avenir"
 FONT_SIZE = re.compile(r"(\d+(?:\.\d+)?)px")
 DPI = 300
 # Darker ink variants of bright data colours for short labels on white paper.
@@ -60,16 +61,22 @@ def restyle(content, stem):
         old = css.pop("font")
         old_size = float(FONT_SIZE.search(old).group(1))
         label = "".join(node.itertext())
-        panel = old_size == 8 and re.fullmatch(r"[a-e]", label)
-        size = 10 if panel else (8 if old_size == 8 else 7)
-        weight = "bold" if panel or old.startswith("6px 'Avenir',") else "normal"
-        size, weight = layout.adjust(stem, node, label, size, weight)
+        # The source uses Avenir Roman for a small set of emphasized labels.
+        # Light is a separate font family, with its own regular face.
+        family = re.search(r"'([^']+)'", old).group(1)
+        if family not in (FONT, ROMAN) or old_size not in (6, 8):
+            raise ValueError(f"Unexpected original type on {stem}: {old}")
+        layout.adjust(stem, node, label)
         if css.get("fill") in LABEL_INK:
             css["fill"] = LABEL_INK[css["fill"]]
-        css.update({"font-family": FONT, "font-weight": weight, "font-size": f"{size / pt_per_unit:.5f}px"})
+        css.update({
+            "font-family": f"'{family}', Arial, sans-serif",
+            "font-weight": "normal",
+            "font-size": f"{old_size / pt_per_unit:.5f}px",
+        })
         node.set("style", "; ".join(f"{key}: {value}" for key, value in css.items()))
         # These five MathText runs contain ordinary text with per-glyph offsets
-        # measured in Avenir. Let the new face supply its own advances.
+        # measured at the source scale. Let the face at print size set its advances.
         if node.tag == f"{SVG}tspan" and node.get("x"):
             node.set("x", node.get("x").split()[0])
     # Serializing the entire DOM folds thousands of original path coordinates
@@ -122,6 +129,9 @@ def render(repo, stem, stage, renderer):
             for name in ("render.py", "layout_architecture.py", "layout_evaluation.py")
         },
         "font": FONT,
+        "emphasis_font": "Avenir Roman",
+        "label_pt": 6,
+        "panel_letter_pt": 8,
         "width_mm": WIDTH_MM,
         "png_dpi": DPI,
         "pdf_renderer": renderer,
@@ -145,10 +155,10 @@ def main():
         if set(args.figure) - {p.name for p in items}:
             parser.error("unknown or unpublished figure")
         items = [p for p in items if p.name in args.figure]
-    for face in ("Regular", "Bold"):
-        match = subprocess.check_output(["fc-match", "-f", "%{family}/%{style}", f"{FONT}:style={face}"], text=True)
-        if match != f"{FONT}/{face}":
-            parser.error(f"install {FONT} {face} (found {match})")
+    for family, postscript_name in ((FONT, "AvenirLight-Regular"), (ROMAN, "Avenir-Roman")):
+        match = subprocess.check_output(["fc-match", "-f", "%{postscriptname}", family], text=True)
+        if match != postscript_name:
+            parser.error(f"{family} requires {postscript_name} (fontconfig found {match})")
     renderer = subprocess.check_output(["inkscape", "--version"], text=True).strip()
     args.output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".royer-si-", dir=args.output) as directory:
