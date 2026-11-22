@@ -382,16 +382,14 @@ def load_config(
 
 
 def _ensure_config_loaded() -> None:
-    global _config_loaded
+    """Read the YAML file once per process, on the first lookup that needs it.
+
+    ``load_config`` sets the flag only after it finishes, so a malformed file
+    raises again on the next lookup rather than being swallowed into an empty
+    registry. Editing the file and retrying therefore works without a restart.
+    """
     if not _config_loaded:
-        # Set the flag first: a malformed file must raise once per call site,
-        # not turn every later lookup into the same parse error.
-        _config_loaded = True
-        try:
-            load_config()
-        except Exception:
-            _config_loaded = False
-            raise
+        load_config()
 
 
 def config_source() -> Optional[str]:

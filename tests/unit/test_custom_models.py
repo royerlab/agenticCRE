@@ -287,6 +287,26 @@ def test_load_config_raises_when_an_explicit_path_is_missing(tmp_path):
         cm.load_config(tmp_path / "nothing-here.yaml", replace=True)
 
 
+def test_a_malformed_config_raises_on_every_lookup(monkeypatch, tmp_path):
+    """The read is cached, but a failed read is not: repairing the file works."""
+    path = _write_yaml(tmp_path, "models:\n  - name: broken\n")
+    monkeypatch.setattr(cm, "default_config_path", lambda: path)
+    cm.clear_custom_models()
+
+    for _ in range(2):
+        with pytest.raises(ValueError, match="needs a non-empty 'organism'"):
+            cm.resolve_model_config("anything", "human")
+
+    _write_yaml(tmp_path, """
+models:
+  - name: fixed
+    organism: human
+    source: huggingface
+    repo_id: a/b
+""")
+    assert cm.resolve_model_config("fixed", "human")["repo_id"] == "a/b"
+
+
 def test_repo_default_config_parses():
     """The file shipped in configs/ must load, since every lookup reads it."""
     repo_config = Path(__file__).resolve().parents[2] / "configs" / "custom_models.yaml"
