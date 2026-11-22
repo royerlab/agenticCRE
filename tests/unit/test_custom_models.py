@@ -1,0 +1,460 @@
+"""Unit tests for custom gReLU model registration and loading.
+
+Two groups of tests live here.
+
+The first asserts that the four built-in ``(model, organism)`` pairs still
+resolve to exactly the configuration they had before custom registration
+existed. Those expectations are written out as literals in this file. They are
+not read from ``MODEL_REGISTRY``, because a test that reads its expected value
+from the constant under test changes its expectation whenever the constant
+changes and therefore cannot fail.
+
+The second builds a custom model end to end. No network and no GPU: a small
+``nn.Module`` is adapted, written to a checkpoint and read back.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from tests.grelu_stub import ensure_grelu, is_stub
+
+ensure_grelu()
+
+from agenticcre.tools import custom_models as cm  # noqa: E402
+
+
+requires_real_grelu = pytest.mark.skipif(
+    is_stub(),
+    reason="needs the real gReLU package; tests/grelu_stub.py does not build models",
+)
+
+
+@pytest.fixture(autouse=True)
+def isolated_registry(monkeypatch, tmp_path):
+    """Give every test an empty custom registry and no config file.
+
+    ``clear_custom_models`` also forgets that the YAML was read, so a test that
+    does not write one sees no custom entries at all.
+    """
+    monkeypatch.setenv(cm.CUSTOM_MODELS_ENV, str(tmp_path / "absent.yaml"))
+    monkeypatch.setattr(cm, "default_config_path", lambda: None)
+    cm.clear_custom_models()
+    cm._config_loaded = True
+    yield
+    cm.clear_custom_models()
+
+
+# ---------------------------------------------------------------------------
+# The four built-in entries must not change
+# ---------------------------------------------------------------------------
+
+#: Written out by hand from the registry as it stood at 8f945f87. Keep these
+#: literal. Reading them from MODEL_REGISTRY would make the test unfalsifiable.
+EXPECTED_BUILTIN = {
+    ("borzoi", "human"): {
+        "repo_id": "Genentech/borzoi-model",
+        "filename": "human_rep0.ckpt",
+        "genome": "hg38",
+        "seq_len": 524288,
+        "description": "Borzoi human (hg38) - 7,611 tracks: RNA-seq, ATAC, CAGE, ChIP, DNase",
+        "needs_insertion_site": True,
+    },
+    ("borzoi", "mouse"): {
+        "repo_id": "Genentech/borzoi-model",
+        "filename": "mouse_rep0.ckpt",
+        "genome": "mm10",
+        "seq_len": 524288,
+        "description": "Borzoi mouse (mm10) - 2,608 tracks: RNA-seq, ATAC, CAGE, ChIP, DNase",
+        "needs_insertion_site": True,
+    },
+    ("catlas", "human"): {
+        "repo_id": "Genentech/human-atac-catlas-model",
+        "filename": "model.ckpt",
+        "genome": "hg38",
+        "seq_len": None,
+        "description": "Human ATAC-CATlas - 204 cell types, binary accessibility",
+        "needs_insertion_site": False,
+    },
+    ("mpra-gosai", "human"): {
+        "repo_id": "Genentech/human-mpra-gosai-2024-model",
+        "filename": "model.ckpt",
+        "genome": "hg38",
+        "seq_len": None,
+        "description": "Human MPRA (Gosai 2024) - K562, HepG2, SKNSH log2FC",
+        "needs_insertion_site": False,
+    },
+}
+
+
+@pytest.mark.parametrize("key", sorted(EXPECTED_BUILTIN))
+def test_builtin_resolves_to_its_literal_config(key):
+    model, organism = key
+    assert cm.resolve_model_config(model, organism) == EXPECTED_BUILTIN[key]
+
+
+@pytest.mark.parametrize("key", sorted(EXPECTED_BUILTIN))
+def test_builtin_reaches_grelu_tools_unchanged(key):
+    from agenticcre.tools.grelu_tools import GReLUTools
+
+    model, organism = key
+    tools = GReLUTools(model=model, organism=organism, device="cpu")
+    assert tools.config == EXPECTED_BUILTIN[key]
+
+
+def test_builtin_registry_holds_exactly_these_four():
+    from agenticcre.tools.grelu_tools import MODEL_REGISTRY
+
+    assert set(MODEL_REGISTRY) == set(EXPECTED_BUILTIN)
+
+
+def test_custom_registration_cannot_shadow_a_builtin():
+    with pytest.raises(ValueError, match="built-in"):
+        cm.register_custom_model(
+            "mpra-gosai", "human", "huggingface", repo_id="someone/else",
+        )
+
+
+def test_a_custom_entry_does_not_disturb_a_builtin():
+    cm.register_custom_model(
+        "mpra-gosai", "zebrafish", "huggingface", repo_id="someone/else",
+    )
+    assert cm.resolve_model_config("mpra-gosai", "human") == EXPECTED_BUILTIN[("mpra-gosai", "human")]
+
+
+# ---------------------------------------------------------------------------
+# Registration and validation
+# ---------------------------------------------------------------------------
+
+def test_register_huggingface_entry():
+    config = cm.register_custom_model(
+        "enformer", "human", "huggingface",
+        repo_id="Genentech/enformer-model", genome="hg38",
+        needs_insertion_site=True, description="test entry",
+    )
+    assert config == {
+        "source": "huggingface",
+        "description": "test entry",
+        "genome": "hg38",
+        "seq_len": None,
+        "needs_insertion_site": True,
+        "repo_id": "Genentech/enformer-model",
+        "filename": "model.ckpt",
+    }
+    assert cm.resolve_model_config("enformer", "human") == config
+
+
+def test_register_rejects_a_duplicate_without_overwrite():
+    cm.register_custom_model("m", "human", "huggingface", repo_id="a/b")
+    with pytest.raises(ValueError, match="already registered"):
+        cm.register_custom_model("m", "human", "huggingface", repo_id="c/d")
+    cm.register_custom_model("m", "human", "huggingface", repo_id="c/d", overwrite=True)
+    assert cm.resolve_model_config("m", "human")["repo_id"] == "c/d"
+
+
+def test_register_rejects_an_unknown_source():
+    with pytest.raises(ValueError, match="is not supported"):
+        cm.register_custom_model("m", "human", "wandb", repo_id="a/b")
+
+
+def test_register_rejects_an_unknown_field():
+    with pytest.raises(ValueError, match="Unknown field"):
+        cm.register_custom_model("m", "human", "huggingface", repo_id="a/b", revision="main")
+
+
+def test_huggingface_needs_a_repo_id():
+    with pytest.raises(ValueError, match="needs a 'repo_id'"):
+        cm.register_custom_model("m", "human", "huggingface")
+
+
+def test_checkpoint_needs_a_path():
+    with pytest.raises(ValueError, match="needs a 'path'"):
+        cm.register_custom_model("m", "human", "checkpoint")
+
+
+def test_factory_needs_a_seq_len():
+    with pytest.raises(ValueError, match="needs 'seq_len'"):
+        cm.register_custom_model("m", "human", "factory", factory="pkg.mod:build")
+
+
+def test_factory_needs_a_dotted_callable():
+    with pytest.raises(ValueError, match="module.path:callable"):
+        cm.register_custom_model("m", "human", "factory", factory="pkg.mod.build", seq_len=200)
+
+
+def test_factory_tasks_need_a_name():
+    with pytest.raises(ValueError, match="non-empty 'name'"):
+        cm.register_custom_model(
+            "m", "human", "factory", factory="pkg.mod:build", seq_len=200,
+            tasks=[{"assay": "MPRA"}],
+        )
+
+
+def test_unknown_pair_names_both_registries():
+    cm.register_custom_model("mine", "human", "huggingface", repo_id="a/b")
+    with pytest.raises(ValueError) as excinfo:
+        cm.resolve_model_config("nope", "human")
+    message = str(excinfo.value)
+    assert "Unsupported" in message
+    assert "('borzoi', 'human')" in message
+    assert "('mine', 'human')" in message
+
+
+# ---------------------------------------------------------------------------
+# YAML configuration
+# ---------------------------------------------------------------------------
+
+def _write_yaml(tmp_path: Path, text: str) -> Path:
+    path = tmp_path / "custom_models.yaml"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_load_config_registers_entries(tmp_path):
+    path = _write_yaml(tmp_path, """
+models:
+  - name: lab-mpra
+    organism: human
+    source: checkpoint
+    path: weights/lab.ckpt
+    genome: hg38
+    seq_len: 200
+    description: in-house
+""")
+    registered = cm.load_config(path, replace=True)
+    assert [entry["model"] for entry in registered] == ["lab-mpra"]
+    config = cm.resolve_model_config("lab-mpra", "human")
+    assert config["source"] == "checkpoint"
+    assert config["seq_len"] == 200
+    # A relative path resolves against the config file's own directory.
+    assert config["path"] == str(tmp_path / "weights" / "lab.ckpt")
+
+
+def test_load_config_reads_utf8_regardless_of_locale(tmp_path):
+    """Issue #518: a text-mode open with no encoding follows the locale."""
+    path = _write_yaml(tmp_path, """
+models:
+  - name: naive
+    organism: human
+    source: huggingface
+    repo_id: lab/naive
+    description: "Mesencéphalon reporter — café"
+""")
+    cm.load_config(path, replace=True)
+    assert cm.resolve_model_config("naive", "human")["description"] == (
+        "Mesencéphalon reporter — café"
+    )
+
+
+def test_load_config_accepts_an_empty_models_list(tmp_path):
+    path = _write_yaml(tmp_path, "models: []\n")
+    assert cm.load_config(path, replace=True) == []
+    assert cm.list_custom_models() == []
+
+
+def test_load_config_rejects_a_duplicate_key(tmp_path):
+    path = _write_yaml(tmp_path, """
+models:
+  - name: dup
+    organism: human
+    source: huggingface
+    repo_id: a/b
+  - name: dup
+    organism: human
+    source: huggingface
+    repo_id: c/d
+""")
+    with pytest.raises(ValueError, match="registered twice"):
+        cm.load_config(path, replace=True)
+
+
+def test_load_config_rejects_a_builtin_key(tmp_path):
+    path = _write_yaml(tmp_path, """
+models:
+  - name: borzoi
+    organism: human
+    source: huggingface
+    repo_id: someone/else
+""")
+    with pytest.raises(ValueError, match="built-in"):
+        cm.load_config(path, replace=True)
+
+
+def test_load_config_raises_when_an_explicit_path_is_missing(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        cm.load_config(tmp_path / "nothing-here.yaml", replace=True)
+
+
+def test_repo_default_config_parses():
+    """The file shipped in configs/ must load, since every lookup reads it."""
+    repo_config = Path(__file__).resolve().parents[2] / "configs" / "custom_models.yaml"
+    assert repo_config.is_file()
+    assert cm.load_config(repo_config, replace=True) == []
+
+
+# ---------------------------------------------------------------------------
+# Dispatcher names
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize(
+    "dispatcher_name,expected",
+    [
+        ("grelu-borzoi", "borzoi"),
+        ("grelu-catlas", "catlas"),
+        ("grelu-mpra-gosai", "mpra-gosai"),
+        ("grelu-lab-cnn", "lab-cnn"),
+        ("decima", None),
+        ("daniodecima", None),
+        ("grelu-", None),
+        ("", None),
+    ],
+)
+def test_grelu_name_from_dispatcher(dispatcher_name, expected):
+    assert cm.grelu_name_from_dispatcher(dispatcher_name) == expected
+
+
+# ---------------------------------------------------------------------------
+# End to end: an arbitrary nn.Module, no network, no GPU
+# ---------------------------------------------------------------------------
+
+def build_tiny_model():
+    """Two-task scorer over a 20 bp element. Named at module level so the
+    factory path can import it as ``tests.unit.test_custom_models:build_tiny_model``."""
+    import torch
+    from torch import nn
+
+    torch.manual_seed(0)
+    return nn.Sequential(
+        nn.Flatten(start_dim=1), nn.Linear(4 * 20, 8), nn.ReLU(), nn.Linear(8, 2),
+    )
+
+
+TINY_TASKS = [
+    {"name": "cellA", "assay": "MPRA", "description": "first task"},
+    {"name": "cellB", "assay": "MPRA", "description": "second task"},
+]
+
+
+@requires_real_grelu
+def test_adapt_torch_module_produces_grelu_shapes():
+    model = cm.adapt_torch_module(build_tiny_model(), tasks=TINY_TASKS, seq_len=20)
+    import numpy as np
+
+    preds = np.asarray(model.predict_on_seqs(["ACGT" * 5, "TTTT" * 5], device="cpu"))
+    assert preds.shape == (2, 2, 1)
+    assert model.data_params["tasks"]["name"] == ["cellA", "cellB"]
+    assert model.data_params["train"]["seq_len"] == 20
+
+
+@requires_real_grelu
+def test_adapt_torch_module_splits_off_a_trailing_activation():
+    from torch import nn
+
+    base = build_tiny_model()
+    model = cm.adapt_torch_module(
+        nn.Sequential(*list(base), nn.Sigmoid()), tasks=TINY_TASKS, seq_len=20,
+    )
+    assert isinstance(model.activation, nn.Sigmoid)
+
+
+@requires_real_grelu
+def test_adapt_torch_module_refuses_an_ambiguous_tail():
+    from torch import nn
+
+    base = build_tiny_model()
+    with pytest.raises(ValueError, match="ambiguous"):
+        cm.adapt_torch_module(
+            nn.Sequential(*list(base), nn.Sigmoid(), nn.Dropout(0.1)),
+            tasks=TINY_TASKS, seq_len=20,
+        )
+
+
+@requires_real_grelu
+def test_factory_source_loads_through_grelu_tools():
+    """A registered factory reaches GReLUTools and its task names resolve."""
+    from agenticcre.tools.grelu_tools import GReLUTools
+
+    cm.register_custom_model(
+        "tiny-cnn", "human", "factory",
+        factory="tests.unit.test_custom_models:build_tiny_model",
+        seq_len=20, genome="hg38", tasks=TINY_TASKS,
+        description="two-task test model",
+    )
+
+    tools = GReLUTools(model="tiny-cnn", organism="human", device="cpu")
+    result = tools.predict_activity("ACGT" * 5, celltypes=["cellB"])
+
+    assert result["total_tracks"] == 2
+    assert tools._resolve_celltypes(["cellA"]) == [0]
+    assert tools._resolve_celltypes(["cellB"]) == [1]
+    assert list(result["filtered"]) == ["[1] cellB | second task | MPRA"]
+    assert tools.config["seq_len"] == 20
+
+
+@requires_real_grelu
+def test_checkpoint_source_loads_a_local_file(tmp_path):
+    """A .ckpt written here loads back through the registry, without network."""
+    import torch
+
+    from agenticcre.tools.grelu_tools import GReLUTools
+
+    model = cm.adapt_torch_module(build_tiny_model(), tasks=TINY_TASKS, seq_len=20)
+    checkpoint = {
+        "state_dict": model.state_dict(),
+        "hyper_parameters": dict(model.hparams),
+        "pytorch-lightning_version": "2.0.0",
+    }
+    model.on_save_checkpoint(checkpoint)
+    path = tmp_path / "tiny.ckpt"
+    torch.save(checkpoint, path)
+
+    cm.register_custom_model(
+        "tiny-ckpt", "human", "checkpoint", path=str(path), genome="hg38",
+    )
+    tools = GReLUTools(model="tiny-ckpt", organism="human", device="cpu")
+    result = tools.predict_activity("ACGT" * 5, celltypes=["cellA", "cellB"])
+
+    assert result["total_tracks"] == 2
+    assert len(result["filtered"]) == 2
+    # seq_len was not declared, so it came from the checkpoint's data_params.
+    assert tools.config["seq_len"] == 20
+
+
+@requires_real_grelu
+def test_checkpoint_source_names_a_missing_file():
+    from agenticcre.tools.grelu_tools import GReLUTools
+
+    cm.register_custom_model(
+        "absent", "human", "checkpoint", path="/nonexistent/model.ckpt",
+    )
+    tools = GReLUTools(model="absent", organism="human", device="cpu")
+    with pytest.raises(FileNotFoundError, match="/nonexistent/model.ckpt"):
+        tools.predict_activity("ACGT" * 5)
+
+
+@requires_real_grelu
+def test_two_custom_models_load_in_one_process():
+    """GReLUTools holds its model per instance, so two coexist."""
+    from agenticcre.tools.grelu_tools import GReLUTools
+
+    cm.register_custom_model(
+        "tiny-a", "human", "factory",
+        factory="tests.unit.test_custom_models:build_tiny_model",
+        seq_len=20, tasks=TINY_TASKS,
+    )
+    cm.register_custom_model(
+        "tiny-b", "human", "factory",
+        factory="tests.unit.test_custom_models:build_tiny_model",
+        seq_len=20, tasks=[{"name": "cellC"}, {"name": "cellD"}],
+    )
+
+    first = GReLUTools(model="tiny-a", organism="human", device="cpu")
+    second = GReLUTools(model="tiny-b", organism="human", device="cpu")
+    first.predict_activity("ACGT" * 5)
+    second.predict_activity("ACGT" * 5)
+
+    assert list(first._tasks_df["name"]) == ["cellA", "cellB"]
+    assert list(second._tasks_df["name"]) == ["cellC", "cellD"]
+    assert first._model is not second._model

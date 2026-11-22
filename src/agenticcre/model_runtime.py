@@ -30,6 +30,32 @@ def require_grelu_resources():
     return resources
 
 
+def require_grelu_lightning():
+    """Import gReLU's LightningModel class; do not read any weights.
+
+    `require_grelu_resources` covers the model-zoo download path. A local
+    checkpoint and an adapted PyTorch module need the class itself, which lives
+    in `grelu.lightning`.
+    """
+    try:
+        lightning = importlib.import_module('grelu.lightning')
+    except Exception as exc:
+        raise ModelRuntimeUnavailable(
+            "The gReLU model runtime is unavailable or has incompatible native dependencies. "
+            "Install the optional runtime with `python -m pip install 'agenticcre[grelu]'` "
+            "in a separate environment, then verify `import grelu.lightning`. "
+            "See docs/reference/model-runtime-availability.md. "
+            f"Original import error: {type(exc).__name__}: {exc}"
+        ) from exc
+    model_class = getattr(lightning, 'LightningModel', None)
+    if not isinstance(model_class, type):
+        raise ModelRuntimeUnavailable(
+            "The imported grelu.lightning lacks LightningModel; install the version "
+            "specified by agenticcre[grelu] and restart this process."
+        )
+    return model_class
+
+
 def require_daniodecima_class(source_dir: str | None):
     """Import the custom zebrafish implementation, never the unrelated Lightning API.
 
