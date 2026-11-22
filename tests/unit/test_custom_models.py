@@ -357,6 +357,11 @@ TINY_TASKS = [
 ]
 
 
+def build_tiny_lightning_model():
+    """A factory that returns a LightningModel, not a bare nn.Module."""
+    return cm.adapt_torch_module(build_tiny_model(), tasks=TINY_TASKS, seq_len=20)
+
+
 @requires_real_grelu
 def test_adapt_torch_module_produces_grelu_shapes():
     model = cm.adapt_torch_module(build_tiny_model(), tasks=TINY_TASKS, seq_len=20)
@@ -411,6 +416,83 @@ def test_factory_source_loads_through_grelu_tools():
     assert tools._resolve_celltypes(["cellB"]) == [1]
     assert list(result["filtered"]) == ["[1] cellB | second task | MPRA"]
     assert tools.config["seq_len"] == 20
+
+
+@requires_real_grelu
+def test_factory_may_return_a_lightning_model_directly():
+    """The factory need not hand back a bare module; a LightningModel is used as is."""
+    from agenticcre.tools.grelu_tools import GReLUTools
+
+    cm.register_custom_model(
+        "tiny-lightning", "human", "factory",
+        factory="tests.unit.test_custom_models:build_tiny_lightning_model",
+        seq_len=20,
+    )
+    tools = GReLUTools(model="tiny-lightning", organism="human", device="cpu")
+    result = tools.predict_activity("ACGT" * 5, celltypes=["cellA"])
+
+    assert result["total_tracks"] == 2
+    assert list(result["filtered"]) == ["[0] cellA | first task | MPRA"]
+
+
+@requires_real_grelu
+def test_factory_tasks_can_come_from_a_csv(tmp_path):
+    from agenticcre.tools.grelu_tools import GReLUTools
+
+    csv_path = tmp_path / "tasks.csv"
+    csv_path.write_text("name,assay\ncellA,MPRA\ncellB,MPRA\n", encoding="utf-8")
+
+    cm.register_custom_model(
+        "tiny-csv", "human", "factory",
+        factory="tests.unit.test_custom_models:build_tiny_model",
+        seq_len=20, tasks_csv=str(csv_path),
+    )
+    tools = GReLUTools(model="tiny-csv", organism="human", device="cpu")
+    tools.predict_activity("ACGT" * 5)
+
+    assert list(tools._tasks_df["name"]) == ["cellA", "cellB"]
+
+
+@requires_real_grelu
+def test_a_tasks_csv_without_a_name_column_is_rejected(tmp_path):
+    from agenticcre.tools.grelu_tools import GReLUTools
+
+    csv_path = tmp_path / "tasks.csv"
+    csv_path.write_text("label,assay\ncellA,MPRA\n", encoding="utf-8")
+
+    cm.register_custom_model(
+        "tiny-bad-csv", "human", "factory",
+        factory="tests.unit.test_custom_models:build_tiny_model",
+        seq_len=20, tasks_csv=str(csv_path),
+    )
+    tools = GReLUTools(model="tiny-bad-csv", organism="human", device="cpu")
+    with pytest.raises(ValueError, match="no 'name' column"):
+        tools.predict_activity("ACGT" * 5)
+
+
+@requires_real_grelu
+def test_a_factory_returning_a_bare_module_without_tasks_is_rejected():
+    from agenticcre.tools.grelu_tools import GReLUTools
+
+    cm.register_custom_model(
+        "tiny-no-tasks", "human", "factory",
+        factory="tests.unit.test_custom_models:build_tiny_model", seq_len=20,
+    )
+    tools = GReLUTools(model="tiny-no-tasks", organism="human", device="cpu")
+    with pytest.raises(ValueError, match="must declare 'tasks' or 'tasks_csv'"):
+        tools.predict_activity("ACGT" * 5)
+
+
+def test_a_factory_that_cannot_be_imported_names_the_module():
+    from agenticcre.tools.grelu_tools import GReLUTools
+
+    cm.register_custom_model(
+        "tiny-missing", "human", "factory",
+        factory="no_such_module_here:build", seq_len=20, tasks=TINY_TASKS,
+    )
+    tools = GReLUTools(model="tiny-missing", organism="human", device="cpu")
+    with pytest.raises(ValueError, match="no_such_module_here"):
+        tools.predict_activity("ACGT" * 5)
 
 
 @requires_real_grelu
