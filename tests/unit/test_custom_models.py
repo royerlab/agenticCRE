@@ -461,10 +461,13 @@ def test_checkpoint_source_names_a_missing_file():
 def _grelu_model_schemas():
     """Every tool schema whose ``model`` field can name a gReLU checkpoint.
 
-    Listed by hand. The gReLU model field is declared in four modules, and a
-    past fix to this family of schemas missed one of them. A tool added to one
-    of these modules without being listed here is not covered, so keep the list
-    in step with the servers.
+    Discovered, not listed. The gReLU model field is declared across three
+    modules, and a past fix to this family of schemas missed one of them, so a
+    hand-written list would reproduce that failure: a tool added with an
+    enumerated model field would simply not appear and nothing would fail.
+
+    agenticcre.mcp.mammalian_server is deliberately not scanned. Its model
+    vocabulary is closed by design and this change does not open it.
     """
     from agenticcre.mcp import optimization_server as opt
     from agenticcre.mcp import prediction_server as pred
@@ -475,21 +478,19 @@ def _grelu_model_schemas():
         for schema in GRELU_TOOL_SCHEMAS
         if "model" in schema["input_schema"]["properties"]
     }
-    for tool in (
-        pred.grelu_predict_mcp,
-        pred.grelu_list_celltypes_mcp,
-        pred.predict_activity_mcp,
-        pred.filter_celltypes_mcp,
-        pred.list_celltypes_mcp,
-        opt.grelu_optimize_mcp,
-        opt.optimize_sequence_mcp,
-    ):
-        schemas[f"mcp:{tool.name}"] = tool.input_schema
+    for module in (pred, opt):
+        for value in vars(module).values():
+            name = getattr(value, "name", None)
+            schema = getattr(value, "input_schema", None)
+            if not isinstance(name, str) or not isinstance(schema, dict):
+                continue
+            if "model" in schema.get("properties", {}):
+                schemas[f"mcp:{name}"] = schema
     return schemas
 
 
-def test_every_gelu_model_field_is_listed():
-    """The hand-written list above must cover the tools that exist."""
+def test_every_grelu_model_field_is_accounted_for():
+    """Name the surface, so adding or removing a model-carrying tool shows up."""
     assert set(_grelu_model_schemas()) == {
         "grelu_predict",
         "grelu_list_celltypes",
