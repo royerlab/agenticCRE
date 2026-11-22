@@ -40,10 +40,11 @@ models: []
 #   organism: human
 #   source: huggingface
 #   repo_id: Genentech/enformer-model
-#   filename: model.ckpt
+#   filename: human.ckpt          # that repo ships human.ckpt and mouse.ckpt
 #   genome: hg38
+#   seq_len: 196608
 #   needs_insertion_site: true
-#   description: Enformer human, 196 kb context
+#   description: Enformer human, 5,313 tracks, 196 kb context
 
 # --- source: checkpoint ------------------------------------------------------
 # A local .ckpt that LightningModel.load_from_checkpoint can open. gReLU writes

@@ -51,10 +51,15 @@ models:
     organism: human
     source: huggingface
     repo_id: Genentech/enformer-model
-    filename: model.ckpt
+    filename: human.ckpt
     genome: hg38
+    seq_len: 196608
     needs_insertion_site: true
 ```
+
+`filename` is the file inside the repository, and it is not always `model.ckpt`: the Enformer
+repository ships `human.ckpt` and `mouse.ckpt`. The table in
+[grelu-doc.md](grelu-doc.md) lists the filenames of the repositories this project has surveyed.
 
 gReLU 1.1.0's `load_model` takes no revision argument, so the download follows
 the repository's default branch. Pin a checkpoint by downloading it once and
