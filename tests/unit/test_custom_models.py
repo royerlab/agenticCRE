@@ -1,16 +1,23 @@
 """Unit tests for custom gReLU model registration and loading.
 
-Two groups of tests live here.
+Four groups of tests live here.
 
-The first asserts that the four built-in ``(model, organism)`` pairs still
-resolve to exactly the configuration they had before custom registration
-existed. Those expectations are written out as literals in this file. They are
-not read from ``MODEL_REGISTRY``, because a test that reads its expected value
-from the constant under test changes its expectation whenever the constant
-changes and therefore cannot fail.
+**The four built-in entries must not change.** Their expected configurations are
+written out as literals in this file. They are not read from
+``MODEL_REGISTRY``, because a test that reads its expected value from the
+constant under test changes its expectation whenever the constant changes and
+therefore cannot fail.
 
-The second builds a custom model end to end. No network and no GPU: a small
-``nn.Module`` is adapted, written to a checkpoint and read back.
+**Registration and the YAML file.** Field validation, collisions with a built-in
+key, and what a malformed config does to a later lookup.
+
+**The agent-facing layer.** Every tool schema that carries a gReLU ``model``
+field is discovered and checked for a closed enumeration, and the dispatchers
+are shown routing a custom name.
+
+**Loading, end to end.** No network and no GPU: a small ``nn.Module`` is
+adapted, written to a checkpoint, read back, and run through ISM evolution.
+Those tests need the real gReLU package and skip under ``tests/grelu_stub.py``.
 """
 
 from __future__ import annotations
