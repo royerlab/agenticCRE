@@ -434,6 +434,168 @@ def test_checkpoint_source_names_a_missing_file():
         tools.predict_activity("ACGT" * 5)
 
 
+# ---------------------------------------------------------------------------
+# The agent-facing layer: a name a Python caller can pass must reach the schema
+# ---------------------------------------------------------------------------
+
+def _grelu_model_schemas():
+    """Every tool schema whose ``model`` field can name a gReLU checkpoint.
+
+    Listed by hand. The gReLU model field is declared in four modules, and a
+    past fix to this family of schemas missed one of them. A tool added to one
+    of these modules without being listed here is not covered, so keep the list
+    in step with the servers.
+    """
+    from agenticcre.mcp import optimization_server as opt
+    from agenticcre.mcp import prediction_server as pred
+    from agenticcre.sdk.tools.grelu_tools import GRELU_TOOL_SCHEMAS
+
+    schemas = {
+        schema["name"]: schema["input_schema"]
+        for schema in GRELU_TOOL_SCHEMAS
+        if "model" in schema["input_schema"]["properties"]
+    }
+    for tool in (
+        pred.grelu_predict_mcp,
+        pred.grelu_list_celltypes_mcp,
+        pred.predict_activity_mcp,
+        pred.filter_celltypes_mcp,
+        pred.list_celltypes_mcp,
+        opt.grelu_optimize_mcp,
+        opt.optimize_sequence_mcp,
+    ):
+        schemas[f"mcp:{tool.name}"] = tool.input_schema
+    return schemas
+
+
+def test_every_gelu_model_field_is_listed():
+    """The hand-written list above must cover the tools that exist."""
+    assert set(_grelu_model_schemas()) == {
+        "grelu_predict",
+        "grelu_list_celltypes",
+        "grelu_optimize",
+        "mcp:grelu_predict",
+        "mcp:grelu_list_celltypes",
+        "mcp:predict_activity",
+        "mcp:filter_celltypes",
+        "mcp:list_celltypes",
+        "mcp:grelu_optimize",
+        "mcp:optimize_sequence",
+    }
+
+
+@pytest.mark.parametrize("tool_name", sorted(_grelu_model_schemas()))
+def test_model_field_is_not_a_closed_enum(tool_name):
+    """A custom name must be passable. An enum of the built-ins forbids that."""
+    field = _grelu_model_schemas()[tool_name]["properties"]["model"]
+    assert "enum" not in field, (
+        f"{tool_name} enumerates its model names, so a checkpoint registered in "
+        f"configs/custom_models.yaml can never be passed to it."
+    )
+    assert "custom_models.yaml" in field["description"]
+
+
+@pytest.mark.parametrize("tool_name", sorted(_grelu_model_schemas()))
+def test_organism_field_is_not_a_closed_enum(tool_name):
+    """A custom model declares its own organism, which may be neither of the two."""
+    properties = _grelu_model_schemas()[tool_name]["properties"]
+    if "organism" not in properties:
+        pytest.skip(f"{tool_name} advertises no organism field")
+    assert "enum" not in properties["organism"]
+
+
+def test_predict_activity_routes_a_custom_name_to_grelu():
+    from agenticcre.mcp import prediction_server as pred
+
+    tool_name, payload, _ = pred._resolve_predict(
+        {"sequence": "ACGT", "model": "grelu-lab-cnn", "organism": "human"}
+    )
+    assert tool_name == "grelu_predict"
+    assert payload["model"] == "lab-cnn"
+
+
+def test_list_celltypes_routes_a_custom_name_to_grelu(monkeypatch):
+    from types import SimpleNamespace
+
+    from agenticcre.mcp import prediction_server as pred
+
+    seen = {}
+
+    def grelu_list_celltypes(**kwargs):
+        seen.update(kwargs)
+        return {"total_tracks": 2}
+
+    monkeypatch.setattr(
+        pred, "_get_grelu",
+        lambda: SimpleNamespace(grelu_list_celltypes=grelu_list_celltypes),
+    )
+    pred._dispatch_list_celltypes({"model": "grelu-lab-cnn", "organism": "human"})
+    assert seen == {"model": "lab-cnn", "organism": "human"}
+
+
+@pytest.mark.asyncio
+async def test_optimize_sequence_routes_a_custom_name_to_grelu(monkeypatch):
+    from agenticcre.mcp import optimization_server as opt
+
+    sent = []
+
+    async def execute(tool_name, payload, **kwargs):
+        sent.append((tool_name, dict(payload)))
+        return {"best_sequence": "ACGT"}
+
+    monkeypatch.setattr(opt, "execute_with_slurm", execute)
+    await opt.optimize_sequence_mcp.handler(
+        {"target_celltype": "cellA", "model": "grelu-lab-cnn", "organism": "human"}
+    )
+    assert sent == [
+        ("grelu_optimize", {"target_celltype": "cellA", "model": "lab-cnn",
+                            "organism": "human"}),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_unknown_dispatcher_name_still_raises(monkeypatch):
+    from agenticcre.mcp import optimization_server as opt
+    from agenticcre.mcp import prediction_server as pred
+
+    with pytest.raises(ValueError, match="Unknown model"):
+        pred._resolve_predict({"sequence": "ACGT", "model": "enformer"})
+    with pytest.raises(ValueError, match="Unknown model"):
+        await opt.optimize_sequence_mcp.handler(
+            {"target_celltype": "cellA", "model": "enformer"}
+        )
+
+
+def test_list_models_reports_builtin_and_custom():
+    from agenticcre.sdk.tools.grelu_tools import grelu_list_models
+
+    cm.register_custom_model(
+        "lab-cnn", "human", "huggingface", repo_id="lab/cnn", description="mine",
+    )
+    report = grelu_list_models()
+
+    assert report["builtin_count"] == 4
+    assert report["custom_count"] == 1
+    names = {(entry["model"], entry["organism"]) for entry in report["models"]}
+    assert ("borzoi", "mouse") in names
+    assert ("lab-cnn", "human") in names
+    assert "grelu-lab-cnn" in report["dispatcher_names"]
+
+
+@pytest.mark.asyncio
+async def test_list_models_mcp_tool_returns_the_same_report():
+    import json
+
+    from agenticcre.mcp import prediction_server as pred
+
+    cm.register_custom_model("lab-cnn", "human", "huggingface", repo_id="lab/cnn")
+    out = await pred.list_models_mcp.handler({})
+    body = json.loads(out["content"][0]["text"])
+
+    assert body["custom_count"] == 1
+    assert "grelu-lab-cnn" in body["dispatcher_names"]
+
+
 @requires_real_grelu
 def test_two_custom_models_load_in_one_process():
     """GReLUTools holds its model per instance, so two coexist."""

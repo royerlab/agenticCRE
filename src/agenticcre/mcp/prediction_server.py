@@ -45,6 +45,14 @@ from agenticcre.sdk.tools.decima_tools import (
     checkpoint_head_phrase,
     stage_schema_fields,
 )
+# Schema text and the dispatcher name rule for gReLU models, built-in and
+# custom. This module imports nothing heavier than the standard library.
+from agenticcre.tools.custom_models import (
+    DISPATCHER_MODEL_DESCRIPTION,
+    MODEL_ARG_DESCRIPTION,
+    ORGANISM_ARG_DESCRIPTION,
+    grelu_name_from_dispatcher,
+)
 
 # Lazy imports to avoid loading heavy dependencies at module level
 _decima = None
@@ -242,16 +250,13 @@ async def decima_list_celltypes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             },
             "organism": {
                 "type": "string",
-                "enum": ["human", "mouse"],
                 "default": "human",
+                "description": ORGANISM_ARG_DESCRIPTION,
             },
             "model": {
                 "type": "string",
-                "enum": ["borzoi", "catlas", "mpra-gosai"],
                 "default": "mpra-gosai",
-                "description": (
-                    "catlas and mpra-gosai are human-only; borzoi supports both species."
-                ),
+                "description": MODEL_ARG_DESCRIPTION,
             },
             "celltypes": {
                 "type": "array",
@@ -298,13 +303,13 @@ async def grelu_predict_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             },
             "organism": {
                 "type": "string",
-                "enum": ["human", "mouse"],
                 "default": "human",
+                "description": ORGANISM_ARG_DESCRIPTION,
             },
             "model": {
                 "type": "string",
-                "enum": ["borzoi", "catlas", "mpra-gosai"],
                 "default": "mpra-gosai",
+                "description": MODEL_ARG_DESCRIPTION,
             },
             "contains": {
                 "type": "string",
@@ -334,6 +339,30 @@ async def grelu_list_celltypes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 
+@tool(
+    "list_models",
+    enrich_description(
+        "List every gReLU (model, organism) pair these tools accept: the four "
+        "built-in checkpoints plus anything registered in "
+        "configs/custom_models.yaml or named by AGENTICCRE_CUSTOM_MODELS. Each "
+        "row carries the model name, the organism, the input length, whether "
+        "the model needs a whole-locus input, and where its weights come from. "
+        "Loads no weights and reads no network. Zebrafish Decima is a separate "
+        "backend, reached with model='decima' or 'daniodecima'",
+        "list_models",
+        when_to_use=(
+            "Use when you need a model other than borzoi, catlas or "
+            "mpra-gosai, or to check which organism a model covers"
+        ),
+    ),
+    {"type": "object", "properties": {}, "required": []},
+)
+async def list_models_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_grelu()
+    result = await asyncio.to_thread(mod.grelu_list_models)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
 # ---------------------------------------------------------------------------
 # Role-agnostic dispatchers (D-1: predict_activity, filter_celltypes,
 # list_celltypes)
@@ -344,11 +373,17 @@ async def grelu_list_celltypes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 # implementation modules — no duplicated logic.
 
 
-_GRELU_MODELS = {
-    "grelu-borzoi": "borzoi",
-    "grelu-catlas": "catlas",
-    "grelu-mpra-gosai": "mpra-gosai",
-}
+# A dispatcher name routes to gReLU when it carries the ``grelu-`` prefix;
+# `grelu_name_from_dispatcher` strips it. The built-in names 'grelu-borzoi',
+# 'grelu-catlas' and 'grelu-mpra-gosai' follow that rule, and so does a
+# checkpoint registered in configs/custom_models.yaml. There is deliberately no
+# second table of model names here: GReLUTools rejects a name that neither
+# registry holds, so the registries stay the one place that decides.
+
+_UNKNOWN_MODEL_HINT = (
+    "Choices: 'decima', 'daniodecima', or 'grelu-<name>' for a gReLU model. "
+    "Call list_models for every registered gReLU name."
+)
 
 
 def _resolve_predict(args: Dict[str, Any]) -> Tuple[str, Dict[str, Any], List[str]]:
@@ -368,7 +403,7 @@ def _resolve_predict(args: Dict[str, Any]) -> Tuple[str, Dict[str, Any], List[st
         # daniodecima is the zebrafish checkpoint name; decima_predict
         # already loads the appropriate weights based on environment.
         tool_name = "decima_predict"
-    elif model in _GRELU_MODELS:
+    elif grelu_name_from_dispatcher(model):
         # Schema clients can materialize false defaults for Decima-only controls.
         # A false value is removed without a report. A true value raises.
         for key in ("legacy_scaffold", "return_full"):
@@ -376,14 +411,11 @@ def _resolve_predict(args: Dict[str, Any]) -> Tuple[str, Dict[str, Any], List[st
                 raise ValueError(f"{key}=True is supported only for Decima predictions")
         tool_name = "grelu_predict"
     else:
-        raise ValueError(
-            f"Unknown model={model!r}. Choices: 'decima', 'daniodecima', "
-            f"'grelu-borzoi', 'grelu-catlas', 'grelu-mpra-gosai'."
-        )
+        raise ValueError(f"Unknown model={model!r}. {_UNKNOWN_MODEL_HINT}")
 
     dropped = drop_other_backend_args(model, payload, PREDICTION_KEYS)
     if tool_name == "grelu_predict":
-        payload["model"] = _GRELU_MODELS[model]
+        payload["model"] = grelu_name_from_dispatcher(model)
     return tool_name, payload, dropped
 
 
@@ -405,16 +437,13 @@ def _dispatch_filter_celltypes(args: Dict[str, Any]) -> Dict[str, Any]:
 
     if model in ("decima", "daniodecima"):
         result = _get_decima().decima_filter_tasks(**payload)
-    elif model in _GRELU_MODELS:
+    elif grelu_name_from_dispatcher(model):
         # gReLU surfaces filtering through list_celltypes(contains=...)
         # which returns the filtered tracks subset. Map there.
-        payload["model"] = _GRELU_MODELS[model]
+        payload["model"] = grelu_name_from_dispatcher(model)
         result = _get_grelu().grelu_list_celltypes(**payload)
     else:
-        raise ValueError(
-            f"Unknown model={model!r}. Choices: 'decima', 'daniodecima', "
-            f"'grelu-borzoi', 'grelu-catlas', 'grelu-mpra-gosai'."
-        )
+        raise ValueError(f"Unknown model={model!r}. {_UNKNOWN_MODEL_HINT}")
     return report_ignored_args(result, dropped, model)
 
 
@@ -426,14 +455,11 @@ def _dispatch_list_celltypes(args: Dict[str, Any]) -> Dict[str, Any]:
 
     if model in ("decima", "daniodecima"):
         result = _get_decima().decima_list_celltypes(**payload)
-    elif model in _GRELU_MODELS:
-        payload["model"] = _GRELU_MODELS[model]
+    elif grelu_name_from_dispatcher(model):
+        payload["model"] = grelu_name_from_dispatcher(model)
         result = _get_grelu().grelu_list_celltypes(**payload)
     else:
-        raise ValueError(
-            f"Unknown model={model!r}. Choices: 'decima', 'daniodecima', "
-            f"'grelu-borzoi', 'grelu-catlas', 'grelu-mpra-gosai'."
-        )
+        raise ValueError(f"Unknown model={model!r}. {_UNKNOWN_MODEL_HINT}")
     return report_ignored_args(result, dropped, model)
 
 
@@ -467,18 +493,13 @@ def _dispatch_list_celltypes(args: Dict[str, Any]) -> Dict[str, Any]:
             },
             "model": {
                 "type": "string",
-                "enum": [
-                    "decima", "daniodecima",
-                    "grelu-borzoi", "grelu-catlas", "grelu-mpra-gosai",
-                ],
                 "default": "decima",
                 "description": (
                     "Which oracle to call. ``decima``/``daniodecima`` -> "
                     "Decima (zebrafish), scoring across "
                     + checkpoint_head_phrase()
-                    + ". ``grelu-*`` -> gReLU human/mouse zoo. Borzoi "
-                    "requires 524kb input; catlas/mpra-gosai work on 200bp "
-                    "directly."
+                    + ". "
+                    + DISPATCHER_MODEL_DESCRIPTION
                 ),
             },
             "legacy_scaffold": {
@@ -514,9 +535,8 @@ def _dispatch_list_celltypes(args: Dict[str, Any]) -> Dict[str, Any]:
             ),
             "organism": {
                 "type": "string",
-                "enum": ["human", "mouse"],
                 "default": "human",
-                "description": "gReLU only: pick organism for borzoi.",
+                "description": "gReLU only. " + ORGANISM_ARG_DESCRIPTION,
             },
             "celltypes": {
                 "type": "array",
@@ -568,11 +588,12 @@ async def predict_activity_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             },
             "model": {
                 "type": "string",
-                "enum": [
-                    "decima", "daniodecima",
-                    "grelu-borzoi", "grelu-catlas", "grelu-mpra-gosai",
-                ],
                 "default": "decima",
+                "description": (
+                    "Which oracle to call. ``decima``/``daniodecima`` -> "
+                    "Decima (zebrafish). "
+                    + DISPATCHER_MODEL_DESCRIPTION
+                ),
             },
             "target_celltype": {
                 "type": "string",
@@ -584,9 +605,8 @@ async def predict_activity_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             ),
             "organism": {
                 "type": "string",
-                "enum": ["human", "mouse"],
                 "default": "human",
-                "description": "gReLU only: organism.",
+                "description": "gReLU only. " + ORGANISM_ARG_DESCRIPTION,
             },
             "contains": {
                 "type": "string",
@@ -630,11 +650,12 @@ async def filter_celltypes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             },
             "model": {
                 "type": "string",
-                "enum": [
-                    "decima", "daniodecima",
-                    "grelu-borzoi", "grelu-catlas", "grelu-mpra-gosai",
-                ],
                 "default": "decima",
+                "description": (
+                    "Which oracle to call. ``decima``/``daniodecima`` -> "
+                    "Decima (zebrafish). "
+                    + DISPATCHER_MODEL_DESCRIPTION
+                ),
             },
             "timepoint": stage_schema_fields(
                 "Decima only: developmental stage. ONE stage string, or a "
@@ -642,9 +663,8 @@ async def filter_celltypes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             ),
             "organism": {
                 "type": "string",
-                "enum": ["human", "mouse"],
                 "default": "human",
-                "description": "gReLU only: organism.",
+                "description": "gReLU only. " + ORGANISM_ARG_DESCRIPTION,
             },
             "contains": {
                 "type": "string",
@@ -675,7 +695,7 @@ async def list_celltypes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 def create_prediction_server():
     """Create the prediction MCP server.
 
-    Tools (8): 3 Decima (zebrafish) + 2 gReLU (human + mouse) +
+    Tools (9): 3 Decima (zebrafish) + 2 gReLU (human + mouse) + list_models +
     3 role-agnostic dispatchers (predict_activity / filter_celltypes /
     list_celltypes) per D-1. CODA/Malinois is deprecated — use
     grelu_predict(model='mpra-gosai') instead.
@@ -689,6 +709,7 @@ def create_prediction_server():
             decima_list_celltypes_mcp,
             grelu_predict_mcp,
             grelu_list_celltypes_mcp,
+            list_models_mcp,
             predict_activity_mcp,
             filter_celltypes_mcp,
             list_celltypes_mcp,

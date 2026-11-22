@@ -68,6 +68,7 @@ TOOL_RISK_CLASSIFICATION: Dict[str, str] = {
     "decima_list_celltypes": "LOW",
     "decima_filter_tasks": "LOW",
     "grelu_list_celltypes": "LOW",
+    "list_models": "LOW",  # registry read; loads no weights
     "mammalian_list_celltypes": "LOW",
     "mammalian_known_cres": "LOW",
     "atlas_search": "LOW",

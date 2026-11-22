@@ -529,7 +529,12 @@ class TestToolSchemas:
     def test_tool_names(self):
         from agenticcre.sdk.tools.grelu_tools import GRELU_TOOL_SCHEMAS
         names = {s["name"] for s in GRELU_TOOL_SCHEMAS}
-        assert names == {"grelu_predict", "grelu_list_celltypes", "grelu_optimize"}
+        assert names == {
+            "grelu_predict",
+            "grelu_list_celltypes",
+            "grelu_optimize",
+            "grelu_list_models",
+        }
 
 
 class TestCudaAllocConf:

@@ -642,6 +642,11 @@ AI_ML_SCIENTIST_AGENT_TOOLS = (
         "predict_activity",
         "filter_celltypes",
         "list_celltypes",
+        # Which oracles exist. The four built-in gReLU checkpoints are named in
+        # this agent's prompt; a checkpoint registered in
+        # configs/custom_models.yaml is not, so the agent has to read the
+        # registry to find it. The call loads no weights.
+        "list_models",
         # Legacy aliases retained for backward-compat — emit
         # DeprecationWarning at runtime; the agent is encouraged via the
         # prompt to use the new dispatcher names.

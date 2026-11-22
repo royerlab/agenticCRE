@@ -58,6 +58,32 @@ DEFAULT_CONFIG_RELPATH = Path("configs") / "custom_models.yaml"
 #: Prefix the dispatcher tools put in front of a gReLU-family model name.
 GRELU_DISPATCHER_PREFIX = "grelu-"
 
+#: Schema text for a gReLU ``model`` field. Every tool schema that carries one
+#: uses this string, so the agent reads the same rule at each of them. These
+#: fields are free strings and not enumerations: an enumeration of the four
+#: built-in names can never name a checkpoint the user registers.
+MODEL_ARG_DESCRIPTION = (
+    "Model name. Built in: 'borzoi' (human and mouse), 'catlas' (human), "
+    "'mpra-gosai' (human). A checkpoint registered in configs/custom_models.yaml "
+    "is named here too. Call list_models for every registered name and the "
+    "organism each one accepts."
+)
+
+#: Schema text for a gReLU ``organism`` field.
+ORGANISM_ARG_DESCRIPTION = (
+    "Organism the model was trained on. The built-in models cover 'human' and "
+    "'mouse'. A custom registration declares its own organism; call list_models "
+    "to read which organism each model accepts."
+)
+
+#: Schema text for the ``model`` field of the model-agnostic dispatcher tools.
+DISPATCHER_MODEL_DESCRIPTION = (
+    "``grelu-<name>`` routes to the gReLU backend: 'grelu-borzoi' (needs a "
+    "524 kb input), 'grelu-catlas' and 'grelu-mpra-gosai' (200 bp input), or "
+    "'grelu-<name>' for a checkpoint registered in configs/custom_models.yaml. "
+    "Call list_models for every registered name."
+)
+
 _ALLOWED_FIELDS = frozenset({
     "name", "organism", "source", "description", "genome", "seq_len",
     "needs_insertion_site", "repo_id", "filename", "path", "factory",
