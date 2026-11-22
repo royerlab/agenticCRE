@@ -617,6 +617,86 @@ async def test_list_models_mcp_tool_returns_the_same_report():
 
 
 @requires_real_grelu
+def test_yaml_registration_reaches_the_sdk_wrapper(monkeypatch, tmp_path):
+    """The whole path: a YAML file, a factory outside the package, grelu_predict."""
+    from agenticcre.sdk.tools.grelu_tools import (
+        grelu_list_celltypes,
+        grelu_predict,
+        reset_grelu_tools_instances,
+    )
+
+    (tmp_path / "labmodel.py").write_text(
+        "from torch import nn\n"
+        "def build():\n"
+        "    return nn.Sequential(nn.Flatten(start_dim=1), nn.Linear(80, 2))\n",
+        encoding="utf-8",
+    )
+    config = tmp_path / "custom_models.yaml"
+    config.write_text("""
+models:
+  - name: lab-cnn
+    organism: human
+    source: factory
+    factory: labmodel:build
+    seq_len: 20
+    genome: hg38
+    tasks:
+      - name: K562
+      - name: HepG2
+""", encoding="utf-8")
+
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.setattr(cm, "default_config_path", lambda: config)
+    cm.clear_custom_models()
+    reset_grelu_tools_instances()
+
+    assert grelu_list_celltypes(model="lab-cnn", organism="human", device="cpu")[
+        "total_tracks"
+    ] == 2
+    result = grelu_predict(
+        "ACGT" * 5, model="lab-cnn", organism="human",
+        celltypes=["K562"], device="cpu",
+    )
+    assert list(result["filtered"]) == ["[0] K562"]
+    reset_grelu_tools_instances()
+
+
+@requires_real_grelu
+def test_ism_optimization_runs_against_a_custom_model(tmp_path):
+    """grelu.design.evolve reaches a custom model. No network, no GPU."""
+    from agenticcre.sdk.tools.grelu_tools import (
+        grelu_optimize,
+        reset_grelu_tools_instances,
+    )
+
+    cm.register_custom_model(
+        "tiny-opt", "human", "factory",
+        factory="tests.unit.test_custom_models:build_tiny_model",
+        seq_len=20, tasks=TINY_TASKS,
+    )
+    reset_grelu_tools_instances()
+
+    result = grelu_optimize(
+        target_celltype="cellA", off_target_celltypes=["cellB"],
+        model="tiny-opt", organism="human",
+        start_sequence="ACGT" * 5, element_length=8, max_iterations=1,
+        device="cpu", num_workers=0, verbose=False,
+        output_csv=str(tmp_path / "trajectory.csv"),
+    )
+
+    assert result["model"] == "tiny-opt"
+    assert result["target_indices"] == [0]
+    assert result["off_target_indices"] == [1]
+    assert len(result["best_sequence"]) == 20
+    # objective='difference' is mean(target) - max(off-target).
+    assert result["best_score"] == pytest.approx(
+        result["target_mean_final"] - result["background_mean_final"], abs=1e-5,
+    )
+    assert (tmp_path / "trajectory.csv").is_file()
+    reset_grelu_tools_instances()
+
+
+@requires_real_grelu
 def test_two_custom_models_load_in_one_process():
     """GReLUTools holds its model per instance, so two coexist."""
     from agenticcre.tools.grelu_tools import GReLUTools

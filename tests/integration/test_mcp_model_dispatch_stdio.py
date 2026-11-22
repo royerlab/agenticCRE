@@ -105,6 +105,12 @@ async def test_model_backend_dispatch_success_and_operational_failure_stdio(serv
             if server == "optimization":
                 expected_names |= {"decima_optimize_seeds", "decima_optimize_seeds_wait",
                                    "compare_candidates", "rank_candidates"}
+            if server == "prediction":
+                # list_models takes no arguments and calls no model backend, so
+                # the fixture has nothing to echo and no argument to turn into
+                # an error sentinel. test_mcp_inventory_stdio.py::
+                # test_list_models_real_registry_stdio runs it for real.
+                expected_names |= {"list_models"}
             assert set(inventory) == expected_names, (server, set(inventory) ^ expected_names)
             for name, args, boundary, forwarded in cases:
                 assert name in inventory
