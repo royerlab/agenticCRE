@@ -483,7 +483,11 @@ def test_a_factory_returning_a_bare_module_without_tasks_is_rejected():
         tools.predict_activity("ACGT" * 5)
 
 
+@requires_real_grelu
 def test_a_factory_that_cannot_be_imported_names_the_module():
+    # Marked like the rest: load_model_from_config resolves grelu.lightning
+    # before it imports the factory, so under tests/grelu_stub.py this raises
+    # ModelRuntimeUnavailable instead of reaching the import error.
     from agenticcre.tools.grelu_tools import GReLUTools
 
     cm.register_custom_model(
