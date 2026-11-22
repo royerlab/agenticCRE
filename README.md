@@ -54,6 +54,10 @@ reference DNA from gene-linked or nearby regulatory regions, including accessibl
 annotated regulatory elements, and promoter windows. Literature-supported markers can
 supplement the DE results. [Zebrahub atlas](https://doi.org/10.1016/j.cell.2024.09.047) · [CELLxGENE Census](https://cellxgene-census.readthedocs.io/)
 
+In live human and mouse heart comparisons, the delegated Biologist fetched Census
+expression data and ran differential expression. For the same standalone human question,
+the orchestrator called the Census DE tool directly. [Recorded calls and results](docs/validation/biologist-census-de-2026-11-21.json)
+
 The ML coordinator scores these endogenous sequences as enhancer candidates, and the
 Computational Biologist analyzes them alongside optimized designs. A design plan can
 also select a retrieved sequence as an optimization seed. The zebrafish midbrain–hindbrain
