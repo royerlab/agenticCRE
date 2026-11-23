@@ -126,8 +126,18 @@ class _Tools:
             cargo_seq, self.tss_offset, self.window_size)
         oh = strings_to_one_hot(inserted, add_batch_axis=True).float()
         mt = torch.tensor(mask.reshape(1, 1, -1), dtype=torch.float32)
+        # Follow the oracle onto whatever device it is on, and come back to CPU
+        # before numpy. ledidi_edit calls `wrapped_model.to(device)`, and the
+        # wrapper holds THIS object's `.model`, so on a GPU node that call moves
+        # these buffers to cuda in place. Building the input on CPU then raised
+        # "Expected all tensors to be on the same device, but found at least two
+        # devices, cuda:0 and cpu!" in 5 of these tests. They were written and
+        # verified on CPU, where the bug cannot appear; measured on GPU job
+        # 38252299, where TEST_MODE=full would actually exercise them.
+        dev = self.model.w.device
         with torch.no_grad():
-            return self.model(torch.cat([oh, mt], dim=1)).squeeze().numpy()
+            out = self.model(torch.cat([oh, mt], dim=1).to(dev))
+        return out.squeeze().cpu().numpy()
 
 
 @pytest.fixture
