@@ -26,6 +26,23 @@ import time
 from pathlib import Path
 from typing import Any, Optional
 
+# The STRUCTURED failure signal, read before any string is matched.
+#
+# The MCP layer sets `is_error` on the result block and the agent copies it
+# onto the tool-call record (`agent.py:1247`). `tool_call_error` reads that
+# flag, and also an `error` string, `success: False` and a `status` of
+# error/failed/cancelled inside the payload. It is the SAME function the
+# agent calls to build `metadata.tool_errors`, so the trace and the agent's
+# own error list now agree by construction rather than by coincidence. Issue
+# #500 opened on a run where those two views disagreed and nothing compared
+# them.
+#
+# This import is deliberately NOT wrapped in try/except. A missing
+# `agenticcre` has to raise here, because the fallback would be the exact
+# defect this module is fixing: the ratio reverting to string matching alone
+# and reporting a confident 0.0.
+from agenticcre.tool_results import tool_call_error
+
 VERDICTS = (
     "feasible", "data_absent", "label_unresolved",
     "biology_impossible", "resolution_limited",
@@ -424,18 +441,46 @@ def _return_blob(call: dict) -> Optional[str]:
     return json.dumps(ret, default=str)
 
 
-def infra_failure_ratio(tool_calls: list) -> tuple[float, list[str]]:
+def _sign_hit(blob: str) -> Optional[str]:
+    """The first DEAD_BACKEND_SIGNS entry present in a return blob."""
+    for sign in DEAD_BACKEND_SIGNS:
+        if sign.lower() in blob.lower():
+            return sign
+    return None
+
+
+def infra_failure_ratio(tool_calls: list) -> tuple[Optional[float], list[str]]:
     """Fraction of MCP tool returns that are actually backend failures.
+
+    THREE signals, in order of trust. A call counts once, whichever fires.
+
+    1. An ABSENT return. A missing return is not a result.
+    2. A ``structured_error`` recorded on the call by ``build_trace``, from
+       the MCP ``is_error`` flag and the payload's own error fields.
+    3. A ``DEAD_BACKEND_SIGNS`` string in the return text.
+
+    Signal 2 is what this fix adds, for issue #500. Before it, a backend
+    failure counted only if its text contained a known string, so the
+    ENCODE SCREEN outage of 2026-11-07 — 4 of 16 ``mammalian_known_cres``
+    calls dead, all four recorded in the agent's own ``metadata.tool_errors``
+    — scored 0.0. Every failure mode joined the list only after it had been
+    missed once. A structured flag is set by the layer that failed, so it
+    needs no prior sighting.
 
     The DENOMINATOR stays MCP-only: Bash/Read legitimately return "not found"
     while an agent is exploring, and folding every tool in dilutes the ratio
     (measured on run3: armA_X5 drops 0.500 -> 0.333). Non-MCP backend
     failures are reported by ``other_tool_failures`` instead, so the filter
     hides nothing.
+
+    Returns ``(None, [])`` when the run made NO MCP call. There is no
+    denominator, so there is no ratio; 0.0 would read as "measured, and
+    clean". See ``unclassified_infra_failures`` for the coverage figure that
+    belongs beside the ratio.
     """
     mcp = [c for c in (tool_calls or []) if str(c.get("name") or "").startswith("mcp__")]
     if not mcp:
-        return 0.0, []
+        return None, []
     hits = []
     for c in mcp:
         blob = _return_blob(c)
@@ -446,11 +491,66 @@ def infra_failure_ratio(tool_calls: list) -> tuple[float, list[str]]:
             # L6 and Z3.
             hits.append(f"{c.get('name')}: full_return absent")
             continue
-        for sign in DEAD_BACKEND_SIGNS:
-            if sign.lower() in blob.lower():
-                hits.append(f"{c.get('name')}: {sign}")
-                break
+        sign = _sign_hit(blob)
+        if sign is not None:
+            hits.append(f"{c.get('name')}: {sign}")
+            continue
+        # Reached only when no sign matched. A trace written before this
+        # field existed carries no `structured_error`, so every run3 count
+        # measured by the tests below is unchanged by this branch.
+        structured = (c or {}).get("structured_error")
+        if structured:
+            hits.append(f"{c.get('name')}: unlisted tool error: "
+                        f"{str(structured)[:160]}")
     return len(hits) / len(mcp), hits
+
+
+def unclassified_infra_failures(tool_calls: list) -> list[str]:
+    """MCP failures that the SIGN LIST did not name — the ratio's coverage.
+
+    A ratio with no coverage figure cannot be read: 0.0 means "no failures"
+    and "no failure I can see" equally. This counts the MCP calls that
+    ``structured_error`` caught and no ``DEAD_BACKEND_SIGNS`` entry matched.
+
+    A non-zero count says the sign list is behind the failures the harness is
+    actually hitting, and names them, so the next outage does not need its own
+    string added after the fact. An absent return is NOT counted here: it is
+    already named exactly by the ratio.
+    """
+    out = []
+    for c in tool_calls or []:
+        if not str((c or {}).get("name") or "").startswith("mcp__"):
+            continue
+        blob = _return_blob(c)
+        if blob is None:
+            continue
+        if _sign_hit(blob) is not None:
+            continue
+        structured = (c or {}).get("structured_error")
+        if structured:
+            out.append(f"{c.get('name')}: {str(structured)[:160]}")
+    return out
+
+
+INFRA_GATE_THRESHOLD = 0.5
+
+
+def infra_gate_verdict(ratio: Optional[float],
+                       threshold: float = INFRA_GATE_THRESHOLD) -> str:
+    """Three outcomes for the run guard, never two.
+
+    ``not_computed`` is the one issue #500 was missing. The guard read
+    ``trace.get("infra_failure_ratio", 0.0)``, so a trace with no ratio took
+    the same path as a trace measured clean. A boolean pass/fail cannot carry
+    "I did not measure this", and a guard that reports a pass it never ran is
+    worse than no guard.
+
+    A ``not_computed`` run is NOT failed here. No MCP call is not evidence of
+    a dead backend. It is recorded so a reader can see the guard did not run.
+    """
+    if ratio is None:
+        return "not_computed"
+    return "failed" if ratio >= threshold else "passed"
 
 
 def other_tool_failures(tool_calls: list) -> list[str]:
@@ -556,21 +656,36 @@ def build_trace(*, run_id: str, item: dict, rep: int, arm: str, meta: dict,
     raw_calls = (getattr(result, "tool_calls", None) or []) if result else []
     for i, tc in enumerate(raw_calls):
         tc = tc if isinstance(tc, dict) else getattr(tc, "__dict__", {}) or {}
+        ret = tc.get("tool_output")
+        if ret is None:
+            ret = tc.get("result")
         tcs.append({
             "index": i,
             "name": tc.get("tool_name") or tc.get("name"),
             "full_args": tc.get("tool_input") or tc.get("args"),
-            "full_return": tc.get("tool_output") or tc.get("result"),
+            "full_return": ret,
             "timestamp": tc.get("timestamp"),
             "duration_ms": tc.get("duration_ms"),
             "ok": bool(tc.get("success", True)) and not tc.get("error"),
             "error": tc.get("error"),
+            # The MCP layer's own verdict on this call, carried into the
+            # trace so the health fields can read a FLAG instead of guessing
+            # from text. `ok` above reads `success`/`error`, which these
+            # records do not carry (issue #503), so it is always True and
+            # cannot serve. Normalised here because a record may name its
+            # payload `tool_output` or `result`.
+            "structured_error": tool_call_error({
+                "tool_output": ret,
+                "is_error": tc.get("is_error"),
+                "success": tc.get("success"),
+            }),
         })
 
     reasoning = list(getattr(result, "reasoning_trace", None) or []) if result else []
     schema_obj, schema_err = extract_schema_json(final_text)
     violations = validate_schema(schema_obj) if schema_obj else [schema_err or "absent"]
     infra_ratio, infra_hits = infra_failure_ratio(tcs)
+    unclassified = unclassified_infra_failures(tcs)
     other_fails = other_tool_failures(tcs)
     degraded = degraded_backend_returns(tcs)
 
@@ -594,8 +709,20 @@ def build_trace(*, run_id: str, item: dict, rep: int, arm: str, meta: dict,
         "schema_valid": not violations,
         "schema_violations": violations,
         "schema_warnings": collect_warnings(schema_obj, tcs),
-        "infra_failure_ratio": round(infra_ratio, 3),
+        # `null`, never 0.0, when the run made no MCP call. A reader must be
+        # able to tell "measured, and clean" from "there was nothing to
+        # measure"; 0.0 says the first while meaning the second.
+        "infra_failure_ratio": None if infra_ratio is None else round(infra_ratio, 3),
+        "infra_failure_ratio_note": (
+            "not computed: the run made no MCP call, so the ratio has no "
+            "denominator" if infra_ratio is None else None),
         "infra_failures": infra_hits[:12],
+        # The ratio's COVERAGE. How many of the failures above the sign list
+        # could not name, caught only by the MCP error flag. Non-zero means
+        # the sign list is behind the failures this harness is hitting, and
+        # that the ratio would have under-reported before issue #500.
+        "n_infra_unclassified": len(unclassified),
+        "infra_unclassified": unclassified[:12],
         # Reported separately so the mcp__-only denominator cannot hide them.
         "n_other_tool_failures": len(other_fails),
         "other_tool_failures": other_fails[:12],

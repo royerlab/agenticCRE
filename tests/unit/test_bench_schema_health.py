@@ -155,12 +155,43 @@ def test_v1_pre_patch_control_is_22_of_37_nonzero_and_44_mcp_hits():
 
 @requires_corpus
 def test_v1_post_patch_is_25_of_37_nonzero_and_80_mcp_hits():
+    """Unchanged by the #500 fix, and that is the point.
+
+    The #500 fix adds a structured signal read from `structured_error`, a
+    field `build_trace` began writing only after these 37 traces were
+    assembled. None of them carries it, so neither count moves. These two
+    numbers measure the SIGN LIST, and the sign list is untouched.
+    """
     nonzero = hits = 0
     for trace in _traces():
         ratio, found = bs.infra_failure_ratio(trace.get("tool_calls"))
-        nonzero += ratio > 0
+        nonzero += ratio is not None and ratio > 0
         hits += len(found)
     assert (nonzero, hits) == (25, 80)
+
+
+@requires_corpus
+def test_v1_exactly_one_trace_is_not_computed_and_it_shipped_a_clean_zero():
+    """#500's second default, in the shipped corpus.
+
+    ``armA_Z5_rep00`` made ZERO tool calls. The ratio had no denominator, so
+    it returned 0.0 and the trace shipped a header reading "0% of MCP calls
+    failed" for a run that called nothing. It now reads null.
+
+    The run_id and the count are written out as literals. Reading them from
+    the corpus would make this test agree with whatever the corpus says.
+    """
+    not_computed = {}
+    for trace in _traces():
+        ratio, _ = bs.infra_failure_ratio(trace.get("tool_calls"))
+        if ratio is None:
+            not_computed[trace["run_id"]] = {
+                "n_tool_calls": len(trace.get("tool_calls") or []),
+                "shipped_ratio": trace.get("infra_failure_ratio"),
+            }
+    assert not_computed == {
+        "armA_Z5_rep00": {"n_tool_calls": 0, "shipped_ratio": 0.0},
+    }
 
 
 @requires_corpus
@@ -169,7 +200,9 @@ def test_v1_newly_nonzero_traces_are_exactly_c4_n2_z4():
     for trace in _traces():
         before, _ = _pre_patch_infra_failure_ratio(trace.get("tool_calls"))
         after, _ = bs.infra_failure_ratio(trace.get("tool_calls"))
-        if before == 0 and after > 0:
+        # `after` is None for a run with no MCP call, which is not a flip to
+        # nonzero. armA_Z5 is the only one; it was 0.0 before and is null now.
+        if before == 0 and after is not None and after > 0:
             newly[trace["run_id"]] = round(after, 3)
     assert newly == {
         "armA_C4_rep00": 0.008,
@@ -195,7 +228,9 @@ def test_v1_x5_reads_0_500_in_both_controls_so_no_trace_crosses_the_gate():
             assert round(after, 3) == 0.5
         if before >= 0.5:
             at_or_above_before.add(trace["run_id"])
-        if after >= 0.5:
+        # A null ratio does not trip the gate. It is recorded as not computed
+        # instead, which is what `infra_gate_verdict` is for.
+        if after is not None and after >= 0.5:
             at_or_above_after.add(trace["run_id"])
     assert at_or_above_before == {"armA_X5_rep00"}
     assert at_or_above_after == {"armA_X5_rep00"}
