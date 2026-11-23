@@ -204,12 +204,26 @@ async def run_cell(task: dict, rep: int, cell_dir: Path, model: str,
             # errors arrive as ordinary tool RESULTS (ok=True), so nothing else
             # catches them. Observed: C4 returned data_absent after every
             # prediction call failed with HDF5 "locking protocol".
-            meta["infra_failure_ratio"] = trace.get("infra_failure_ratio", 0.0)
-            if meta["infra_failure_ratio"] >= 0.5:
+            # `.get(..., 0.0)` used to turn an ABSENT ratio into a passing
+            # 0.0, so a trace that never computed the field read as a clean
+            # run (issue #500). An absent or null ratio is now carried as
+            # None and the gate is recorded as not run, rather than as
+            # silently passed.
+            ratio = trace.get("infra_failure_ratio")
+            meta["infra_failure_ratio"] = ratio
+            meta["n_infra_unclassified"] = trace.get("n_infra_unclassified")
+            verdict = bs.infra_gate_verdict(ratio)
+            meta["infra_failure_gate"] = verdict
+            if verdict == "not_computed":
+                meta["infra_failure_note"] = (
+                    trace.get("infra_failure_ratio_note")
+                    or "infra_failure_ratio absent from the trace; the >=0.5 "
+                       "gate did not run and this run is NOT certified healthy")
+            elif verdict == "failed":
                 meta["status"] = "error"
                 meta["failure_class"] = "dead_backend"
                 meta["error"] = (
-                    f"{100 * meta['infra_failure_ratio']:.0f}% of MCP calls hit "
+                    f"{100 * ratio:.0f}% of MCP calls hit "
                     f"backend failures: {trace.get('infra_failures')}")
 
             # Persist the trace/runs row only AFTER the guard has settled
