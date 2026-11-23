@@ -103,19 +103,90 @@ def _resolve_from_cache(key: str) -> Optional[str]:
         return None
 
 
-def repo_root() -> Path:
-    """Repository root. Honours ``$AGENTICCRE_REPO_ROOT`` (useful when the
-    package is pip-installed away from the data tree); otherwise derived
-    relative to this file (``src/agenticcre/data/paths.py`` -> repo root)."""
+def package_root() -> Path:
+    """The directory of the installed ``agenticcre`` package.
+
+    Derived from this file rather than from ``importlib.resources``, because
+    every consumer of repo-internal data opens it by filesystem path. The two
+    agree for a directory install, which is the only form this package takes.
+    """
+    return Path(__file__).resolve().parents[1]
+
+
+def bundled_root() -> Optional[Path]:
+    """``agenticcre/_resources``, or ``None`` when the install has no such tree.
+
+    ``setup.py`` copies each entry of ``RUNTIME_RESOURCES`` into this directory
+    at build time, so a wheel carries the canonical files inside the package.
+    """
+    root = package_root() / "_resources"
+    return root if root.is_dir() else None
+
+
+def checkout_root() -> Optional[Path]:
+    """The source checkout that owns this package, or ``None``.
+
+    The candidate must hold THIS package at ``src/agenticcre``, the same test
+    ``ConstructRegistry._get_project_root`` applies. An unverified parent walk
+    from ``site-packages`` lands on the virtual environment, where an unrelated
+    ``configs`` or ``data`` directory can answer for the package.
+    """
+    package = package_root()
+    candidate = package.parent.parent  # <root>/src/agenticcre -> <root>
+    nested = candidate / "src" / "agenticcre"
+    try:
+        if nested.is_dir() and nested.resolve() == package:
+            return candidate
+    except OSError:  # pragma: no cover - unreadable ancestor
+        return None
+    return None
+
+
+def _repo_roots() -> list:
+    """Candidate roots for repo-internal data, highest precedence first.
+
+    ``$AGENTICCRE_REPO_ROOT`` is an override, so when it is set it is the only
+    candidate. Without it the source checkout wins over the bundled resources,
+    which keeps an editable install reading the files a developer edits.
+    """
     env = os.environ.get("AGENTICCRE_REPO_ROOT")
     if env:
-        return Path(env)
-    return Path(__file__).resolve().parents[3]
+        return [Path(env)]
+    return [root for root in (checkout_root(), bundled_root()) if root is not None]
+
+
+def repo_root() -> Path:
+    """Root for repo-internal data (data committed to this repository).
+
+    Order: ``$AGENTICCRE_REPO_ROOT`` -> the source checkout that owns this
+    package -> the bundled resources inside the installed package.
+
+    An installed package has no checkout, so the walk ends at
+    ``agenticcre/_resources``. That directory holds exactly the files
+    ``setup.py`` copies in. A file absent from it raises the caller's own
+    missing-file error, instead of resolving to a directory outside the package
+    that the package does not own.
+    """
+    roots = _repo_roots()
+    if roots:
+        return roots[0]
+    return package_root()
 
 
 def repo_path(*parts: str) -> Path:
     """A path under the repository (e.g. ``repo_path('data', 'atlases')``).
-    Use for data committed to this repo so a fresh clone resolves it."""
+
+    Returns the first candidate root that holds the path, so a checkout that
+    was also built resolves either way. When no root holds it, returns the path
+    under ``repo_root()`` so the caller raises its own missing-file error naming
+    a path the reader can act on.
+    """
+    if not parts:
+        return repo_root()
+    for root in _repo_roots():
+        candidate = root.joinpath(*parts)
+        if candidate.exists():
+            return candidate
     return repo_root().joinpath(*parts)
 
 

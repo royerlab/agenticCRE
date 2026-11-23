@@ -30,6 +30,8 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 import pandas as pd
 
+from agenticcre.data import paths
+from agenticcre.design.similarity_weighted_loss import SIMILARITY_MATRIX_HINT
 from agenticcre.sdk.tools._opt_cap import clamp_opt_iterations
 
 
@@ -41,24 +43,31 @@ def _load_similarity_data(project_root: Optional[Path] = None):
         Tuple of (similarity_matrix, task_to_celltype)
     """
     if project_root is None:
-        project_root = Path(__file__).resolve().parent.parent.parent.parent.parent
+        similarity_path = paths.repo_path(
+            "data", "similarities", "celltype_similarity_cosine.csv"
+        )
+        mapping_path = paths.repo_path("data", "task_to_celltype_mapping.json")
+    else:
+        project_root = Path(project_root)
+        similarity_path = (
+            project_root / "data" / "similarities" / "celltype_similarity_cosine.csv"
+        )
+        mapping_path = project_root / "data" / "task_to_celltype_mapping.json"
 
     # Load similarity matrix
-    similarity_path = project_root / "data" / "similarities" / "celltype_similarity_cosine.csv"
     if not similarity_path.exists():
         raise FileNotFoundError(
-            f"Similarity matrix not found at {similarity_path}. "
-            "Run: python scripts/compute_zebrahub_similarity.py"
+            f"Similarity matrix not found at {similarity_path}. " + SIMILARITY_MATRIX_HINT
         )
     similarity_matrix = pd.read_csv(similarity_path, index_col=0)
 
     # Load task-to-celltype mapping
     import json
-    mapping_path = project_root / "data" / "task_to_celltype_mapping.json"
     if not mapping_path.exists():
         raise FileNotFoundError(
             f"Task mapping not found at {mapping_path}. "
-            "Run: python scripts/create_task_celltype_mapping.py"
+            "Reinstall agenticcre so setup.py copies it into agenticcre/_resources, "
+            "or run from a source checkout that keeps it under data/."
         )
     with open(mapping_path) as f:
         task_to_celltype = {int(k): v for k, v in json.load(f).items()}

@@ -45,7 +45,11 @@ def test_preserve_explicit_error_structured_content_and_resource_metadata():
 def test_committed_registry_and_fallback_resolve_same_model_axes(monkeypatch):
     monkeypatch.delenv('ATLAS_REGISTRY_PATH', raising=False)
     default = atlas_tools._load_registry()
-    fallback = atlas_tools._load_registry('/does-not-exist/atlas_registry.json')
+    # Ask for the built-in registry directly. Routing through a missing path no
+    # longer reaches it: an explicitly chosen path that does not exist raises,
+    # so a wrong $ATLAS_REGISTRY_PATH cannot serve different citations in
+    # silence (issue #450).
+    fallback = atlas_tools._validate_registry(atlas_tools._get_builtin_registry())
     for atlas_id in ('zebrahub', 'daniocell'):
         actual = default['zebrafish'][atlas_id]
         builtin = fallback['zebrafish'][atlas_id]

@@ -26,6 +26,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+from agenticcre.data import paths
 from agenticcre.sdk.execution import SLURMStatusCallback
 
 
@@ -142,26 +143,30 @@ class SLURMToolExecutor:
         self._active_jobs: Dict[str, JobState] = {}
 
     def _find_runner_script(self) -> Path:
-        """Find the SLURM runner script."""
-        # Try relative to package
-        package_dir = Path(__file__).parent.parent.parent.parent  # agenticcre root
-        script_path = package_dir / "scripts" / "slurm" / "slurm_tool_runner.sh"
+        """Find the SLURM runner script.
 
-        if script_path.exists():
-            return script_path
+        ``scripts/`` is not part of the installed package, so an installed user
+        must say where it is. Raise here with that instruction, rather than
+        return a bare relative path and let ``sbatch`` fail on a file the user
+        was told about but does not have.
+        """
+        candidates = [
+            paths.repo_path("scripts", "slurm", "slurm_tool_runner.sh"),
+            # Legacy flat path (pre-reorganization).
+            paths.repo_path("scripts", "slurm_tool_runner.sh"),
+            Path.cwd() / "scripts" / "slurm" / "slurm_tool_runner.sh",
+        ]
+        for candidate in candidates:
+            if candidate.is_file():
+                return candidate
 
-        # Legacy flat path (pre-reorganization)
-        legacy_path = package_dir / "scripts" / "slurm_tool_runner.sh"
-        if legacy_path.exists():
-            return legacy_path
-
-        # Try current working directory
-        cwd_path = Path.cwd() / "scripts" / "slurm" / "slurm_tool_runner.sh"
-        if cwd_path.exists():
-            return cwd_path
-
-        # Fallback: will error on submit if not found
-        return Path("scripts/slurm/slurm_tool_runner.sh")
+        searched = ", ".join(str(candidate) for candidate in candidates)
+        raise FileNotFoundError(
+            "SLURM runner script not found. The scripts/ directory ships with "
+            "the source checkout, not with the installed package. Pass "
+            "runner_script= to SLURMToolExecutor, or point $AGENTICCRE_REPO_ROOT at "
+            f"a checkout. Searched: {searched}."
+        )
 
     def _generate_job_name(self, tool_name: str) -> str:
         """Generate a unique job name."""

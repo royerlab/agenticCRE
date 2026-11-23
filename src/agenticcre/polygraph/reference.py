@@ -1,8 +1,9 @@
 """
 Reference sequence management for Polygraph OOD analysis.
 
-Handles loading precomputed reference sequence sets and their metadata.
-Reference sets are built by _archive/scripts-2026-05/polygraph/build_reference_set.py.
+Handles loading precomputed reference sequence sets and their metadata. The sets
+are tracked in the repository under data/references/. The builder that made them
+is archived at _archive/scripts-2026-05/polygraph/build_reference_set.py.
 """
 
 from pathlib import Path
@@ -11,9 +12,17 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 import pandas as pd
 
+from agenticcre.data import paths
 
-# Path to data/references/ relative to repo root
-_DATA_DIR = Path(__file__).resolve().parent.parent.parent.parent / "data" / "references"
+
+# The reference sets are tracked in the repository under data/references/ and
+# are too large to copy into the wheel. State that in the error, so an installed
+# user reads one instruction that works instead of a path that cannot exist.
+_MISSING_HINT = (
+    "The Polygraph reference sets are 40 MB and ship with the source checkout, "
+    "not with the wheel. Clone https://github.com/royerlab/agenticCRE and run "
+    "from it, or point $AGENTICCRE_REPO_ROOT at a checkout."
+)
 
 # Available reference sets and their files
 REFERENCE_SETS: Dict[str, Dict[str, str]] = {
@@ -52,18 +61,24 @@ REFERENCE_SETS: Dict[str, Dict[str, str]] = {
 
 
 def get_reference_dir() -> Path:
-    """Get the reference data directory, checking multiple locations."""
-    if _DATA_DIR.exists():
-        return _DATA_DIR
+    """Get the reference data directory.
 
-    # Check if we're in a worktree — look for data/references/ relative to cwd
+    Resolves through ``agenticcre.data.paths``, which reads
+    ``$AGENTICCRE_REPO_ROOT``, then the source checkout that owns this package,
+    then the resources bundled into the installed package. The
+    working-directory lookup stays for a locally staged reference set.
+    """
+    resolved = paths.repo_path("data", "references")
+    if resolved.is_dir():
+        return resolved
+
     cwd_data = Path.cwd() / "data" / "references"
-    if cwd_data.exists():
+    if cwd_data.is_dir():
         return cwd_data
 
     raise FileNotFoundError(
-        f"Reference data directory not found at {_DATA_DIR} or ./data/references/. "
-        "Run _archive/scripts-2026-05/polygraph/build_reference_set.py first."
+        f"Reference data directory not found at {resolved} or ./data/references/. "
+        + _MISSING_HINT
     )
 
 
@@ -95,10 +110,7 @@ def load_reference_sequences(
         tsv_path = ref_dir / REFERENCE_SETS[reference_set]["tsv"]
 
     if not tsv_path.exists():
-        raise FileNotFoundError(
-            f"Reference file not found: {tsv_path}. "
-            "Run _archive/scripts-2026-05/polygraph/build_reference_set.py first."
-        )
+        raise FileNotFoundError(f"Reference file not found: {tsv_path}. " + _MISSING_HINT)
 
     df = pd.read_csv(tsv_path, sep="\t", header=None, names=["Sequence", "Group"])
 
@@ -117,7 +129,7 @@ def load_reference_metadata(reference_set: str = "zebrafish_atac") -> pd.DataFra
     meta_path = ref_dir / REFERENCE_SETS[reference_set]["metadata"]
 
     if not meta_path.exists():
-        raise FileNotFoundError(f"Metadata not found: {meta_path}")
+        raise FileNotFoundError(f"Metadata not found: {meta_path}. " + _MISSING_HINT)
 
     return pd.read_csv(meta_path)
 
