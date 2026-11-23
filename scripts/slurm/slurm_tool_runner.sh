@@ -26,8 +26,19 @@ set -e  # Exit on error
 # Default Configuration
 # ----------------------------------------------------------------------------
 
-# Default checkpoint directory
-DEFAULT_CHECKPOINT_DIR="${AGENTICCRE_DECIMA_CHECKPOINT:-/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0}"
+# Default checkpoint directory.
+#
+# There is deliberately NO built-in path here. The value that used to sit in this
+# slot contained a colleague's username, and commit aed640a replaced that
+# username with the literal placeholder REDACTED-USER for the public release.
+# The placeholder then stayed in place AS A DEFAULT, so an unconfigured child job
+# exported a path that cannot exist on any machine and proceeded to load a model
+# from it. On 2026-11-09 that cost run 37980345 fifteen GPU allocations, every
+# one of which died on "No epoch checkpoint files found"; no ISM ran.
+#
+# A default that cannot resolve is worse than no default: it turns "unconfigured"
+# into "configured wrong", which fails later and reads as a model problem.
+DEFAULT_CHECKPOINT_DIR="${AGENTICCRE_DECIMA_CHECKPOINT:-}"
 
 # Conda environment to activate
 CONDA_ENV="${AGENTICCRE_CONDA_ENV:-gReLu}"
@@ -155,10 +166,52 @@ if [[ -d "$DECIMA_SRC_DIR" ]]; then
     export PYTHONPATH="${DECIMA_SRC_DIR}${PYTHONPATH:+:${PYTHONPATH}}"
 fi
 
-# Verify checkpoint exists (for Decima tools)
-if [[ "$TOOL_NAME" == decima_* ]] && [[ ! -d "$DECIMA_CHECKPOINT_DIR" ]]; then
-    echo "Warning: Decima checkpoint directory not found: $DECIMA_CHECKPOINT_DIR"
+# Verify the checkpoint exists, and REFUSE rather than warn.
+#
+# This was a warning until 2026-11-09. A decima_* tool with no checkpoint cannot
+# succeed, so continuing spends a GPU allocation to produce an error, and the
+# error it produces ("No epoch checkpoint files found") reads as a model or data
+# problem rather than as an unset path. Run 37980345 lost 15 child jobs this way
+# while this check printed the correct diagnosis 15 times and carried on.
+#
+# The block between the two markers below is executed verbatim by
+# tests/unit/test_decima_checkpoint_guard.py, which extracts it from this file
+# rather than re-implementing it. Keep the markers, and keep the block free of
+# anything defined elsewhere in this script apart from the two variables it
+# reads: TOOL_NAME and DECIMA_CHECKPOINT_DIR.
+# --- BEGIN decima checkpoint guard ---
+if [[ "$TOOL_NAME" == decima_* ]]; then
+    if [[ -z "$DECIMA_CHECKPOINT_DIR" ]]; then
+        echo "ERROR: $TOOL_NAME needs a Decima checkpoint and none is configured." >&2
+        echo "  Set DECIMA_CHECKPOINT_DIR, or AGENTICCRE_DECIMA_CHECKPOINT, or add" >&2
+        echo "  decima_checkpoint to ~/.config/agenticcre/paths.yaml or configs/paths.yaml." >&2
+        echo "  The submitting job should export the path its own resolver found, so the" >&2
+        echo "  child resolves the same checkpoint as the coordinator." >&2
+        exit 78   # EX_CONFIG
+    fi
+    if [[ ! -d "$DECIMA_CHECKPOINT_DIR" ]]; then
+        echo "ERROR: Decima checkpoint directory does not exist: $DECIMA_CHECKPOINT_DIR" >&2
+        echo "  A path that does not resolve is not a usable default. Fix the" >&2
+        echo "  configuration rather than letting this job load a model from nowhere." >&2
+        exit 78
+    fi
+    # Search recursively, to match ZebrafishDecimaTools._find_checkpoint_file(),
+    # which globs "**/*epoch*.ckpt". A check that only looked under
+    # $DIR/checkpoints/ would refuse a directory the loader accepts, because an
+    # operator may point DECIMA_CHECKPOINT_DIR at the inner checkpoints/ folder.
+    if [[ -z "$(find "$DECIMA_CHECKPOINT_DIR" -name '*epoch*.ckpt' -print -quit 2>/dev/null)" ]]; then
+        echo "ERROR: no *epoch*.ckpt under $DECIMA_CHECKPOINT_DIR" >&2
+        echo "  Found instead: $(find "$DECIMA_CHECKPOINT_DIR" -name '*.ckpt' -printf '%f ' 2>/dev/null)" >&2
+        echo "  There are TWO zebrafish Decima checkpoints. This project globs *epoch*" >&2
+        echo "  and loads the best-validation checkpoint. last.ckpt is where training" >&2
+        echo "  stopped, it is the same size, and it predicts different activity, so a" >&2
+        echo "  directory holding only last.ckpt is the WRONG checkpoint, not an empty" >&2
+        echo "  one. Refusing here rather than reporting a number no figure matches." >&2
+        echo "  Fetch the right file: agenticcre fetch-data --artifact daniodecima_checkpoint" >&2
+        exit 78
+    fi
 fi
+# --- END decima checkpoint guard ---
 
 echo ""
 echo "Environment:"

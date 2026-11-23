@@ -555,7 +555,20 @@ class ZebrafishDecimaTools:
             print(f"  Tasks: {len(self.task_df)}")
 
     def _find_checkpoint_file(self) -> str:
-        """Find the epoch checkpoint file in the experiment directory."""
+        """Find the epoch checkpoint file in the experiment directory.
+
+        The ``*epoch*`` glob is the only thing that separates the two zebrafish
+        Decima checkpoints. ``epoch=5-step=5514.ckpt`` is the best-validation
+        checkpoint this project uses. ``last.ckpt`` is where training stopped,
+        and the externally published copy ships that one under a name carrying
+        no "epoch". The two are the same size and differ in what they predict:
+        on the same rep0, ``last.ckpt`` gives about 22% lower notochord
+        activity (``docs/reference/daniodecima-zenodo-checkpoint-mismatch.md``).
+
+        So refuse, and say which checkpoint is present. A fallback to the only
+        available file would load the wrong model and return a plausible number
+        that matches no published figure.
+        """
         import glob
 
         checkpoint_files = glob.glob(
@@ -566,10 +579,44 @@ class ZebrafishDecimaTools:
         if not checkpoint_files:
             raise FileNotFoundError(
                 f"No epoch checkpoint files found in {self.checkpoint_dir}"
+                + self._wrong_checkpoint_hint()
             )
 
         # Return first checkpoint (sorted)
         return sorted(checkpoint_files)[0]
+
+    def _wrong_checkpoint_hint(self) -> str:
+        """Explain a checkpoint directory that holds .ckpt files but no epoch one.
+
+        Returns the empty string when the directory holds no checkpoint at all,
+        because then the plain "not found" message is already the right answer.
+        """
+        import glob
+
+        present = sorted(
+            os.path.basename(p)
+            for p in glob.glob(
+                os.path.join(self.checkpoint_dir, "**", "*.ckpt"), recursive=True
+            )
+        )
+        if not present:
+            return ""
+
+        hint = (
+            f". The directory holds {len(present)} checkpoint file(s) and none "
+            f"of them matches *epoch*: {', '.join(present)}."
+        )
+        if "last.ckpt" in present:
+            hint += (
+                " last.ckpt is the final-epoch checkpoint. This project uses the"
+                " best-validation checkpoint, which the *epoch* glob selects."
+                " The two zebrafish Decima checkpoints are the same size and"
+                " predict different activity, so loading last.ckpt here would"
+                " report a number that matches no published figure. Fetch the"
+                " best-validation checkpoint with `agenticcre fetch-data"
+                " --artifact daniodecima_checkpoint`. Do not rename last.ckpt."
+            )
+        return hint
 
     def _get_full_sequence(self) -> str:
         """Get the full genomic sequence for the TSS region."""
