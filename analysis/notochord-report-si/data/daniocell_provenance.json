@@ -1,0 +1,50 @@
+{
+  "design_job": 34667012,
+  "independent_template_job": 34784867,
+  "replay_job": "38332285",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "checkpoint": "/hpc/scratch/group.data.science/yang-joon.kim/daniodecima-daniocell/experiments/daniocell_experiments_20260406_114453/pretrained_decima-human_rep0_lr3e-05_seed42/version_0/checkpoints/epoch=8-step=7263.ckpt",
+  "original_session": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/notochord_16hpf/piglet14a_minP_mNG_job_34667012/session_20260703_105455_2e82a7ed",
+  "original_scoring_script": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/campaigns_scaffold/temporal/noto_temporal_daniocell.py",
+  "original_script_sha256": "1a90ca06b8c5d04ebaa0621d8e0e1effc258367fd441190f6f518e18a2379d38",
+  "original_scaffold": "GRCz11 pIGLET14a chr14:32826253; enhancer + 129-bp minimal promoter upstream, 30-bp leader + 711-bp mNeonGreen + 135-bp SV40 poly(A) from TSS",
+  "minp_sha256": "521c209764c6a14b5645eda8e8960b5f7b16a25855500d72c82baf30cadb83df",
+  "cargo_sha256": "c62cd5b241dfaba62540af63015109ae5f9aaadb7260eb7d5bc99f90440896fb",
+  "role": "independent DanioCell follow-up; original design oracle was Zebrahub",
+  "n_heads": 1047,
+  "n_pairs": 1042,
+  "n_stages": 14,
+  "n_celltypes": 152,
+  "sequence_aliases": [
+    [
+      "ISM_random_seed_42",
+      "ISM_random_seed_777"
+    ],
+    [
+      "ISM_NOTO16_C02_noto_v2"
+    ],
+    [
+      "ISM_NOTO16_C03_foxa2"
+    ],
+    [
+      "ISM_NOTO16_C01_tbxta"
+    ],
+    [
+      "ISM_random_seed_1337"
+    ]
+  ],
+  "inserts_sha256": {
+    "ISM_random_seed_42": "102e34ebcb6c404bc309f868937239d4c230577acc57fc07b43e2a3d59f559a8",
+    "ISM_NOTO16_C02_noto_v2": "115813dde68933070657a5f92c0b64b7817d6a847e4d95211a284bb0fd189c44",
+    "ISM_NOTO16_C03_foxa2": "c4cabe04a21af014fccd96fc0a9e1d535c723e62c231f6f36715626dd233b535",
+    "ISM_NOTO16_C01_tbxta": "4df2da81428384a0b6b7ef04fdcd308d10adb6a5b6b459323516ef70d6ee5433",
+    "ISM_random_seed_1337": "3814b7141cf0170739e5258fda84bb0d0ab33ff48103df3f02cdd7456dc5614a"
+  },
+  "control_check": {
+    "source_job": 34784867,
+    "n_values": 60,
+    "tolerance": "0.00005 absolute (four-decimal archive) + 0.002 relative",
+    "worst_absolute_delta": 4.99235153197386e-05,
+    "worst_fraction_of_tolerance": 0.44980453970157114
+  }
+}
