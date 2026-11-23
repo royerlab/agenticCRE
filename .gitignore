@@ -295,9 +295,11 @@ docs/slides/*.pptx
 # SLURM output files
 slurm-*.out
 
-# Internal AI-dev / onboarding docs — kept locally, not shipped in the public repo
-CLAUDE.md
+# Internal onboarding doc — kept local, not shipped in the public repo
 ONBOARDING.md
+# CLAUDE.md is TRACKED on purpose (2026-11-23). It carries the Work Ledger rule, and a
+# gitignored copy reached only one clone: 7 of 8 feature worktrees sampled had no CLAUDE.md
+# at all, so agents working in them ran with no project instructions.
 
 # Public-repo hygiene (CLAUDE.md "Artifact centralization & public-repo hygiene"):
 # committed examples are summaries only (HTML/.md/.csv/.fasta + master_report.json);
