@@ -41,6 +41,9 @@ from typing import Dict, List, Optional, Set, Tuple, Union
 import numpy as np
 import pandas as pd
 
+from agenticcre.data import paths
+from agenticcre.design.similarity_weighted_loss import SIMILARITY_MATRIX_HINT
+
 
 def load_tissue_data(
     project_root: Optional[Path] = None,
@@ -62,29 +65,31 @@ def load_tissue_data(
         >>> print(tissue_groups["skeletal_muscle"]["celltypes"])
         ['adaxial cell', 'muscle', 'muscle pioneer', ...]
     """
-    if project_root is None:
-        # Auto-detect project root
-        project_root = Path(__file__).resolve().parent.parent.parent.parent
-    else:
-        project_root = Path(project_root)
+    def _data_path(name: str) -> Path:
+        if project_root is None:
+            return paths.repo_path("data", name)
+        return Path(project_root) / "data" / name
+
+    missing_hint = (
+        "Reinstall agenticcre so setup.py copies it into agenticcre/_resources, "
+        "or run from a source checkout that keeps it under data/."
+    )
 
     # Load tissue group definitions
-    tissue_groups_path = project_root / "data" / "celltype_tissue_groups_refined.json"
+    tissue_groups_path = _data_path("celltype_tissue_groups_refined.json")
     if not tissue_groups_path.exists():
         raise FileNotFoundError(
-            f"Tissue groups file not found at {tissue_groups_path}. "
-            "Please ensure data/celltype_tissue_groups_refined.json exists."
+            f"Tissue groups file not found at {tissue_groups_path}. " + missing_hint
         )
     with open(tissue_groups_path) as f:
         tissue_data = json.load(f)
     tissue_groups = tissue_data.get("tissue_groups", {})
 
     # Load task-to-celltype mapping
-    task_mapping_path = project_root / "data" / "task_to_celltype_mapping.json"
+    task_mapping_path = _data_path("task_to_celltype_mapping.json")
     if not task_mapping_path.exists():
         raise FileNotFoundError(
-            f"Task-to-celltype mapping not found at {task_mapping_path}. "
-            "Please run scripts/create_task_celltype_mapping.py first."
+            f"Task-to-celltype mapping not found at {task_mapping_path}. " + missing_hint
         )
     with open(task_mapping_path) as f:
         task_to_celltype = json.load(f)
@@ -92,11 +97,10 @@ def load_tissue_data(
     task_to_celltype = {int(k): v for k, v in task_to_celltype.items()}
 
     # Load celltype-to-task mapping
-    celltype_mapping_path = project_root / "data" / "celltype_to_task_mapping.json"
+    celltype_mapping_path = _data_path("celltype_to_task_mapping.json")
     if not celltype_mapping_path.exists():
         raise FileNotFoundError(
-            f"Celltype-to-task mapping not found at {celltype_mapping_path}. "
-            "Please run scripts/create_task_celltype_mapping.py first."
+            f"Celltype-to-task mapping not found at {celltype_mapping_path}. " + missing_hint
         )
     with open(celltype_mapping_path) as f:
         celltype_data = json.load(f)
@@ -364,15 +368,20 @@ class MultiTissueLoss:
     def _load_similarity_data(self):
         """Load celltype similarity matrix for similarity_weighted mode."""
         if self.project_root is None:
-            project_root = Path(__file__).resolve().parent.parent.parent.parent
+            similarity_path = paths.repo_path(
+                "data", "similarities", "celltype_similarity_cosine.csv"
+            )
         else:
-            project_root = Path(self.project_root)
+            similarity_path = (
+                Path(self.project_root)
+                / "data"
+                / "similarities"
+                / "celltype_similarity_cosine.csv"
+            )
 
-        similarity_path = project_root / "data" / "similarities" / "celltype_similarity_cosine.csv"
         if not similarity_path.exists():
             raise FileNotFoundError(
-                f"Similarity matrix not found at {similarity_path}. "
-                "Please run scripts/compute_zebrahub_similarity.py first."
+                f"Similarity matrix not found at {similarity_path}. " + SIMILARITY_MATRIX_HINT
             )
         self.similarity_matrix = pd.read_csv(similarity_path, index_col=0)
 

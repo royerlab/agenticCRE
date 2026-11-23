@@ -51,6 +51,22 @@ from typing import Dict, List, Optional, Tuple, Union
 import numpy as np
 import pandas as pd
 
+from agenticcre.data import paths
+
+
+# data/similarities/ is git-ignored and has no published source, so the three
+# call sites that need it must say that instead of naming a build step the
+# reader cannot run. Two of them named scripts/compute_zebrahub_similarity.py,
+# which moved to _archive/scripts-2026-05/consolidation/ and is no longer a
+# runnable instruction. See issue #450.
+SIMILARITY_MATRIX_HINT = (
+    "data/similarities/celltype_similarity_cosine.csv is not distributed: it is "
+    "git-ignored and has no public source yet. notebooks/02_similarity_computation.py "
+    "builds it, but reads a Zebrahub atlas and a PCA table that are not published. "
+    "Choose another off-target mode, or set $AGENTICCRE_REPO_ROOT to a checkout "
+    "that already holds the matrix."
+)
+
 
 class SimilarityWeightedLoss:
     """
@@ -416,26 +432,30 @@ def load_similarity_data(
         {'celltype': 'myotome', 'timepoint': '16hpf', ...}
     """
     if project_root is None:
-        # Auto-detect project root
-        project_root = Path(__file__).resolve().parent.parent.parent.parent
+        similarity_path = paths.repo_path(
+            "data", "similarities", "celltype_similarity_cosine.csv"
+        )
+        mapping_path = paths.repo_path("data", "task_to_celltype_mapping.json")
     else:
         project_root = Path(project_root)
+        similarity_path = (
+            project_root / "data" / "similarities" / "celltype_similarity_cosine.csv"
+        )
+        mapping_path = project_root / "data" / "task_to_celltype_mapping.json"
 
     # Load similarity matrix (PCA-based cosine similarity)
-    similarity_path = project_root / "data" / "similarities" / "celltype_similarity_cosine.csv"
     if not similarity_path.exists():
         raise FileNotFoundError(
-            f"Similarity matrix not found at {similarity_path}. "
-            "Please run notebooks/02_similarity_computation.py first."
+            f"Similarity matrix not found at {similarity_path}. " + SIMILARITY_MATRIX_HINT
         )
     similarity_matrix = pd.read_csv(similarity_path, index_col=0)
 
     # Load task-to-celltype mapping
-    mapping_path = project_root / "data" / "task_to_celltype_mapping.json"
     if not mapping_path.exists():
         raise FileNotFoundError(
             f"Task-to-celltype mapping not found at {mapping_path}. "
-            "Please run scripts/create_task_celltype_mapping.py first."
+            "Reinstall agenticcre so setup.py copies it into agenticcre/_resources, "
+            "or run from a source checkout that keeps it under data/."
         )
     with open(mapping_path) as f:
         task_to_celltype = json.load(f)
@@ -578,8 +598,4 @@ if __name__ == "__main__":
         print("      leading to different scores when off-target activities vary.")
 
     except FileNotFoundError as e:
-        print(f"✗ Error: {e}")
-        print()
-        print("Please run the following scripts first:")
-        print("  1. scripts/compute_zebrahub_similarity.py")
-        print("  2. scripts/create_task_celltype_mapping.py")
+        print(f"Error: {e}")

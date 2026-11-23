@@ -1434,9 +1434,9 @@ class ZebrafishDecimaTools:
 
         if use_similarity_weighted:
             SWLoss, load_sim = _get_similarity_loss_class()
-            sim_matrix, task_map = load_sim(
-                project_root=Path(__file__).resolve().parent.parent.parent.parent
-            )
+            # Resolve through agenticcre.data.paths, which handles a wheel,
+            # an editable install and $AGENTICCRE_REPO_ROOT alike.
+            sim_matrix, task_map = load_sim()
             similarity_loss = SWLoss(
                 target_task_indices=target_indices.tolist(),
                 offtarget_task_indices=background_indices.tolist(),
@@ -1471,9 +1471,9 @@ class ZebrafishDecimaTools:
 
         if use_hybrid_ratio or use_two_phase:
             SWLoss, load_sim = _get_similarity_loss_class()
-            sim_matrix, task_map = load_sim(
-                project_root=Path(__file__).resolve().parent.parent.parent.parent
-            )
+            # Resolve through agenticcre.data.paths, which handles a wheel,
+            # an editable install and $AGENTICCRE_REPO_ROOT alike.
+            sim_matrix, task_map = load_sim()
             # Create base SWLoss to compute dissimilarity weights
             base_loss = SWLoss(
                 target_task_indices=target_indices.tolist(),

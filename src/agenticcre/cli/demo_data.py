@@ -16,6 +16,8 @@ from typing import Any, Dict, List, Optional
 
 import pandas as pd
 
+from agenticcre.data import paths
+
 
 @dataclass
 class ReasoningInfo:
@@ -349,10 +351,13 @@ def load_prerun_results(data_dir: Path) -> PrerunData:
 
 
 def get_default_demo_data_dir() -> Path:
-    """Get the default demo data directory."""
-    # Relative to repo root
-    repo_root = Path(__file__).parent.parent.parent.parent
-    return repo_root / "results" / "muscle-enhancer-test"
+    """Get the default demo data directory.
+
+    ``results/`` is a run-output tree, not a packaged resource, so an installed
+    user points at it with ``$AGENTICCRE_REPO_ROOT``. Resolving through the
+    central resolver keeps that one override working for every data read.
+    """
+    return paths.repo_path("results", "muscle-enhancer-test")
 
 
 def validate_demo_data(data: PrerunData) -> List[str]:

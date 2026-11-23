@@ -99,6 +99,26 @@ def test_installed_distribution_retains_runtime_resources(distributions, artifac
         sys.path.insert(0, str(target))
         import agenticcre
         assert Path(agenticcre.__file__).resolve().is_relative_to(target)
+        # Issue #450: repo-internal data must resolve inside the installed
+        # package, never by walking out of it into the environment.
+        from agenticcre.data import paths as data_paths
+        assert data_paths.checkout_root() is None, data_paths.checkout_root()
+        for parts in (
+            ("data", "task_to_celltype_mapping.json"),
+            ("data", "celltype_to_task_mapping.json"),
+            ("data", "celltype_tissue_groups_refined.json"),
+            ("data", "atlases", "atlas_registry.json"),
+            ("configs", "constructs.yaml"),
+        ):
+            resolved = data_paths.repo_path(*parts)
+            assert resolved.is_file(), resolved
+            assert resolved.is_relative_to(target / "agenticcre"), resolved
+        # The citation an installed user reads must be the shipped one. Before
+        # the fix a wheel served _get_builtin_registry(), whose citation differs.
+        from agenticcre.sdk.tools.atlas_tools import _load_registry, _get_builtin_registry
+        shipped = _load_registry()["zebrafish"]["zebrahub"]["reference"]
+        builtin = _get_builtin_registry()["zebrafish"]["zebrahub"]["reference"]
+        assert shipped == "Lange et al., bioRxiv 2023", (shipped, builtin)
         from agenticcre.skills import list_skills, load_skill
         skills = list_skills()
         assert len(skills) == 13, skills

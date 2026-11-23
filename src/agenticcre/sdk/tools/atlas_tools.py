@@ -91,13 +91,30 @@ def _validate_registry(registry: Any) -> Dict[str, Any]:
 
 
 def _load_registry(registry_path: Optional[str] = None) -> Dict[str, Any]:
-    """Load atlas registry from JSON file."""
+    """Load atlas registry from JSON file.
+
+    The shipped registry and ``_get_builtin_registry()`` disagree on citations,
+    so substituting one for the other silently reports a different literature
+    reference as fact. Resolve the default path at call time, so a wheel reads
+    the copy in ``agenticcre/_resources``. An explicitly configured path that is
+    missing raises, instead of serving the other registry without saying so.
+    """
+    explicit = registry_path is not None or "ATLAS_REGISTRY_PATH" in os.environ
     if registry_path is None:
-        registry_path = os.environ.get("ATLAS_REGISTRY_PATH", DEFAULT_REGISTRY_PATH)
+        registry_path = os.environ.get(
+            "ATLAS_REGISTRY_PATH",
+            str(paths.repo_path("data", "atlases", "atlas_registry.json")),
+        )
 
     path = Path(registry_path)
     if not path.exists():
-        # Return built-in registry as fallback
+        if explicit:
+            raise FileNotFoundError(
+                f"Atlas registry not found at {path}. The built-in registry carries "
+                "different citations, so it is not substituted for a path you chose. "
+                "Correct $ATLAS_REGISTRY_PATH, or unset it to read the shipped registry."
+            )
+        # No registry on disk: the built-in copy is the only source available.
         return _validate_registry(_get_builtin_registry())
 
     with open(path, 'r') as f:

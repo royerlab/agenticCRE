@@ -6,4 +6,6 @@ include data/utr_sequences.fa
 include data/minimal_promoters.fa
 recursive-include src/agenticcre/skills *.md
 include data/task_to_celltype_mapping.json
+include data/celltype_to_task_mapping.json
 include data/celltype_tissue_groups_refined.json
+include data/atlases/atlas_registry.json

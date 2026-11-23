@@ -71,6 +71,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+from agenticcre.data import paths
+
 # Try to import yaml, but make it optional
 try:
     import yaml
@@ -169,8 +171,8 @@ def _find_config_file() -> Optional[Path]:
     if local_path.exists():
         return local_path
 
-    # Check relative to this file (package installation)
-    package_path = Path(__file__).parent.parent.parent.parent / "configs" / "llm.yaml"
+    # Check the checkout or the resources bundled into the installed package.
+    package_path = paths.repo_path("configs", "llm.yaml")
     if package_path.exists():
         return package_path
 
