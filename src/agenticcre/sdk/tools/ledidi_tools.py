@@ -1115,6 +1115,10 @@ def ledidi_optimize(
     # on gpu-f-1: bs=16 raises, bs=2 returns best_score=-0.00099.
     batch_size: int = 2,
     n_restarts: int = 1,
+    # Base seed for the random starts of restarts 1..n-1. None keeps the
+    # historical base of 42, but each restart now gets base + restart, so the
+    # starts differ. Restart 0 always uses the caller's start_sequence.
+    seed: Optional[int] = None,
     allow_zero_edits: bool = False,
     verbose: bool = True,
     output_csv: Optional[str] = None,
@@ -1174,8 +1178,11 @@ def ledidi_optimize(
         if verbose:
             print(f"Generated random starting sequence: {len(start_sequence)} bp")
 
+    import hashlib
+
     all_results = []
     failures: List[str] = []
+    restart_starts: List[Dict[str, Any]] = []
     best_result = None
     best_score = float('-inf')
     # Restarts whose score came back floored. Held apart from the comparison
@@ -1188,11 +1195,37 @@ def ledidi_optimize(
         if verbose and n_restarts > 1:
             print(f"\n--- Restart {restart + 1}/{n_restarts} ---")
 
-        # Use different random initialization for each restart
+        # A different random initialization for each restart, which is what the
+        # comment here has always claimed and what the code did not do.
+        # generate_random_sequence's `seed` defaults to 42 and was never passed,
+        # so every restart after the first began from the SAME molecule:
+        # measured, four consecutive calls at length 160 return one md5,
+        # 82a6ef1cf8f847934dd755cdb8efb656. n_restarts=8 explored one basin
+        # eight times and differed only by Gumbel and batch noise.
+        #
+        # This matters more since the zero-edit guard landed. ledidi_optimize
+        # raises only when EVERY restart fails, so restarts are the mechanism
+        # that is supposed to rescue a marginal configuration; identical starts
+        # make their outcomes correlated and the rescue largely illusory.
+        #
+        # Behaviour changes only for n_restarts > 1. Restart 0 still uses the
+        # caller's start_sequence untouched, and nothing committed calls this
+        # function with more than one restart.
         if restart > 0:
-            current_sequence = generate_random_sequence(len(start_sequence))
+            restart_seed = (42 if seed is None else int(seed)) + restart
+            current_sequence = generate_random_sequence(
+                len(start_sequence), seed=restart_seed
+            )
         else:
+            restart_seed = None
             current_sequence = start_sequence
+        # Identify the start by content, not by nickname: distinct restart
+        # labels have stood for one molecule before.
+        restart_starts.append({
+            "restart": restart,
+            "seed": restart_seed,
+            "start_md5": hashlib.md5(current_sequence.encode()).hexdigest(),
+        })
 
         # Generate unique output path for this restart
         restart_csv = None
@@ -1291,6 +1324,11 @@ def ledidi_optimize(
         "timepoint": timepoint,
         "max_iter": max_iter,
         "n_restarts": n_restarts,
+        # Which molecule each restart actually began from, by content hash.
+        # Until this was fixed every restart after the first shared one md5, so
+        # a run reporting n_restarts=8 was one basin explored eight times, and
+        # nothing in the return said so.
+        "restart_starts": restart_starts,
         "all_results": all_results if n_restarts > 1 else None,
         "output_csv": output_csv,
     }
