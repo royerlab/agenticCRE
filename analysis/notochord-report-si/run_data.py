@@ -127,6 +127,8 @@ def snapshot_from_archive(session_dir=SESSION, curated_dir=CURATED):
     """Project only the plotted values from the verified July reports."""
     session_dir = Path(session_dir)
     run = load_run(session_dir, curated_dir)
+    if run["session_id"] != "2e82a7ed":
+        raise ValueError("Expected the July 3 notochord design session 2e82a7ed")
     keys = ("id", "source", "target_mean", "background_mean", "log_gap")
     rows = []
     for record in run["rows"]:
@@ -136,7 +138,7 @@ def snapshot_from_archive(session_dir=SESSION, curated_dir=CURATED):
             row.update(sha256=record["sha256"], offtargets=record["offtargets"])
         rows.append(row)
     return {
-        "session_id": run["session_id"], "session_dir": str(session_dir),
+        "session_id": run["session_id"], "session_dir": str(SESSION),
         "native_sha256": {name: hashlib.sha256((session_dir / name).read_bytes()).hexdigest()
                           for name in NATIVE_FILES},
         "prompt_excerpt": run["prompt_excerpt"], "rows": rows,
