@@ -12,7 +12,7 @@ information.
 - 5 reviewers × 34 traces × 15 items = 2,550 cells, **all present (100%)** as of
   2026-10-06. An earlier pass (2026-10-05) had 2,528/2,550 (99.1%); all 5 reviewers
   re-exported, and 2 cells that still had no row in any export were recovered from a direct
-  reviewer message instead (Emilia Garcia-Bompadre's P2/VER-1, Emma Spikol's L2/VER-1 — both
+  reviewer message instead (E1's P2/VER-1, E2's L2/VER-1 — both
   "forgot to click the button," confirmed by the reviewer, recorded in `parse_reviews.py`'s
   `RECOVERED` dict with the exact message quoted, never edited into the raw file). The parser
   also skipped 5 metadata rows and moved 1 free-text note into its comment field; the Excel
@@ -122,7 +122,7 @@ times, all in one cluster of cells).
 cells across all 5 reviewers (E1 9, E4 8, E3 3, E2 1, E5 1), concentrated in DEC-3 (7) and
 VER-1 (5) — late items in the rubric a reviewer occasionally left unscored. All 5 reviewers
 re-exported; 20 of the 22 cells arrived with a real score in the new export. The remaining 2
-(Emilia Garcia-Bompadre's P2/VER-1, Emma Spikol's L2/VER-1) still had no row in either export
+(E1's P2/VER-1, E2's L2/VER-1) still had no row in either export
 — both reviewers separately confirmed by message that they had simply forgotten to click the
 button, and both are recorded as Y, sourced from the message rather than a click, with the
 exact wording kept in `parse_reviews.py`'s `RECOVERED` dict and in each cell's comment field.

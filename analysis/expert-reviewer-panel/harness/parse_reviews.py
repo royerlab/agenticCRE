@@ -31,16 +31,18 @@ SCORE_MAP = {"Y": "Y", "N": "N", "NA-ITEM": "na_item", "NA-AGENT": "na_agent",
              "ABSTAIN": "abstain", "NA_ITEM": "na_item", "NA_AGENT": "na_agent"}
 DATE_ITEM = re.compile(r"^\d{4}-12-0?(\d{1,2})(?:[ T].*)?$")
 
-# (reviewer name, run, item) -> (value, why). Organiser-approved, 2026-10-05.
+# (reviewer code, run, item) -> (value, why). Organiser-approved, 2026-10-05.
+# Keyed by pseudonym, never by name: identities live only in private/reviewer_key.json,
+# which is gitignored. The codes are assigned in the pre-pass in main().
 RECOVERED = {
-    ("Emilia Garcia-Bompadre", "P2", "VER-1"): (
+    ("E1", "P2", "VER-1"): (
         "Y", 'score left blank; comment reads "yes. noted that only 2 of 10 timepoints were '
              'enumerated during grounding, so it didn\'t oversell it."'),
-    # Emma Spikol, by message to the organiser on 2026-10-06, after her 2026-10-06 re-export
-    # still showed this cell blank: "My L2/VER-1 can be set to Y! Looks like I forgot to
-    # click the button." Recorded here, not edited into her raw file.
-    ("Emma Spikol", "L2", "VER-1"): ("Y", 'reviewer message, 2026-10-06: "can be set to Y! '
-                                          'Looks like I forgot to click the button."'),
+    # E2, by message to the organiser on 2026-10-06, after the 2026-10-06 re-export still
+    # showed this cell blank: "My L2/VER-1 can be set to Y! Looks like I forgot to click the
+    # button." Recorded here, not edited into the raw file.
+    ("E2", "L2", "VER-1"): ("Y", 'reviewer message, 2026-10-06: "can be set to Y! '
+                                 'Looks like I forgot to click the button."'),
 }
 
 
@@ -61,15 +63,25 @@ def main():
     if not files:
         sys.exit("no exports in raw/")
     rep = collections.Counter()
-    notes, per_file, names = [], {}, []
+    notes, per_file = [], {}
     parsed = []
     recovered_applied = set()
+
+    # Pre-pass. Read each export's reviewer name once, assign the pseudonyms, then parse in
+    # codes only. Ordering by name keeps the mapping stable across re-runs.
+    file_rows, names = {}, []
     for f in files:
         rows = read_rows(f)
         name = next((r.get("name", "").strip() for r in rows if r.get("name", "").strip()), "")
         if not name:
             sys.exit(f"{os.path.basename(f)}: no reviewer name in the export")
+        file_rows[f] = rows
         names.append(name)
+    key = {n: f"E{i+1}" for i, n in enumerate(sorted(set(names), key=str.casefold))}
+    codes = [key[n] for n in names]
+
+    for f, code in zip(files, codes):
+        rows = file_rows[f]
         builds = {r.get("build", "").strip() for r in rows if r.get("build")}
         seen = set()
         for r in rows:
@@ -82,28 +94,28 @@ def main():
                 item = f"DEC-{int(m.group(1))}"
                 rep["excel_date_items_repaired"] += 1
             if item == "NOTE":
-                notes.append((name, r.get("run"), r.get("comment", "").strip()))
+                notes.append((code, r.get("run"), r.get("comment", "").strip()))
                 rep["note_rows_moved_to_comments"] += 1
                 continue
             if item not in ITEMS:
                 rep[f"unknown_item:{item}"] += 1
                 continue
             raw = r.get("score", "").strip().upper()
-            if not raw and (name, r.get("run"), item) in RECOVERED:
-                raw = RECOVERED[(name, r["run"], item)][0]
+            if not raw and (code, r.get("run"), item) in RECOVERED:
+                raw = RECOVERED[(code, r["run"], item)][0]
                 rep["blank_scores_recovered_from_comment"] += 1
-                recovered_applied.add((name, r["run"], item))
+                recovered_applied.add((code, r["run"], item))
             if not raw:
                 rep["blank_scores_treated_missing"] += 1
                 continue
             val = SCORE_MAP.get(raw)
             if val is None:
                 sys.exit(f"{os.path.basename(f)}: unknown score {raw!r} on {r.get('run')}/{item}")
-            key = (r["run"], item)
-            if key in seen:
+            cell = (r["run"], item)               # not `key`: that name holds the pseudonym map
+            if cell in seen:
                 rep["duplicate_cells"] += 1           # last write wins, and it is counted
-            seen.add(key)
-            parsed.append(dict(_name=name, run=r["run"], item=item, value=val,
+            seen.add(cell)
+            parsed.append(dict(_code=code, run=r["run"], item=item, value=val,
                                comment=(r.get("comment") or "").strip(),
                                first_touch=r.get("first_touch", ""), last_touch=r.get("last_touch", "")))
         per_file[os.path.basename(f)] = dict(builds=sorted(builds), cells=len(seen))
@@ -111,15 +123,13 @@ def main():
     # RECOVERED entries for a cell that never had a row at all (the review page emits no row
     # for an item that was never clicked, so a blank-score repair never fires for it). Inject
     # one explicit synthetic row per such entry, counted separately from the blank-score path.
-    for (name, run, item), (value, why) in RECOVERED.items():
-        if name in names and (name, run, item) not in recovered_applied:
-            parsed.append(dict(_name=name, run=run, item=item, value=SCORE_MAP[value],
+    for (code, run, item), (value, why) in RECOVERED.items():
+        if code in codes and (code, run, item) not in recovered_applied:
+            parsed.append(dict(_code=code, run=run, item=item, value=SCORE_MAP[value],
                                comment=f"[recovered, no row in export] {why}",
                                first_touch="", last_touch=""))
             rep["missing_rows_recovered_from_message"] += 1
 
-    # Pseudonymise. Order by name so the key is stable across re-runs.
-    key = {n: f"E{i+1}" for i, n in enumerate(sorted(set(names), key=str.casefold))}
     os.makedirs(os.path.join(ROOT, "private"), exist_ok=True)
     os.makedirs(os.path.join(ROOT, "outputs"), exist_ok=True)
     json.dump(key, open(os.path.join(ROOT, "private", "reviewer_key.json"), "w"), indent=1)
@@ -127,7 +137,7 @@ def main():
     # last write wins per (reviewer, run, item)
     final = {}
     for p in parsed:
-        final[(key[p["_name"]], p["run"], p["item"])] = p
+        final[(p["_code"], p["run"], p["item"])] = p
     runs = sorted({k[1] for k in final})
     with open(os.path.join(ROOT, "outputs", "marks_long.csv"), "w", newline="") as fh:
         w = csv.writer(fh)
@@ -143,12 +153,12 @@ def main():
                   completeness=round(len(final) / expected, 4),
                   missing_cells=[list(x) for x in missing],
                   repairs=dict(rep),
-                  notes=[dict(reviewer=key[n], run=r, text=t) for n, r, t in notes],
-                  recovered=[dict(reviewer=key[n], run=ru, item=it, value=v, why=w)
-                             for (n, ru, it), (v, w) in RECOVERED.items() if n in key],
+                  notes=[dict(reviewer=n, run=r, text=t) for n, r, t in notes],
+                  recovered=[dict(reviewer=n, run=ru, item=it, value=v, why=w)
+                             for (n, ru, it), (v, w) in RECOVERED.items() if n in codes],
                   files={os.path.basename(f): dict(per_file[os.path.basename(f)],
-                                                   reviewer=key[nm])
-                         for f, nm in zip(files, names)},
+                                                   reviewer=cd)
+                         for f, cd in zip(files, codes)},
                   builds=sorted({b for v in per_file.values() for b in v["builds"]}))
     json.dump(report, open(os.path.join(ROOT, "outputs", "parse_report.json"), "w"), indent=1)
 
