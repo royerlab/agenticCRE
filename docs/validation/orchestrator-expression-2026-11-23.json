@@ -1,0 +1,256 @@
+{
+  "entry_point": "AgenticCREAgent.run",
+  "execution_mode": "direct",
+  "test": "tests/e2e/test_orchestrator_expression.py",
+  "checkout": "Shared PR 519 worktree during implementation",
+  "runs": [
+    {
+      "session_id": "314f3fe2-262e-4a68-89c7-79bec641907b",
+      "organism": "human",
+      "goal": "Compare single-cell gene expression in human in heart tissue across stages, using annotated groups 'cardiac muscle cell' (target) and 'fibroblast' (reference). Use at most 100 cells total. Perform only differential expression. Report the data source, group counts, and three genes with log fold change and adjusted p-value.",
+      "use_harness": false,
+      "execution_profile": "tool-only",
+      "registered_agents": [],
+      "builtin_tools": [
+        "ToolSearch"
+      ],
+      "model": "claude-opus-4-7",
+      "versions": {
+        "claude-agent-sdk": "0.2.165",
+        "mcp": "2.3.0",
+        "cellxgene-census": "1.18.0",
+        "scanpy": "1.11.5"
+      },
+      "tools": [
+        "ToolSearch",
+        "mcp__discovery__census_de_genes"
+      ],
+      "tool_input": {
+        "target_celltype": "cardiac muscle cell",
+        "off_target_celltypes": [
+          "fibroblast"
+        ],
+        "tissue": "heart",
+        "organism": "human",
+        "max_cells": 100,
+        "n_genes": 3
+      },
+      "tool_use_id": "toolu_01N8FdXLQ12GhqpBFM9SQ7DS",
+      "agent_role": "",
+      "agent_id": "",
+      "result": {
+        "organism": "human",
+        "target_celltype": "cardiac muscle cell",
+        "off_target_celltypes": [
+          "fibroblast"
+        ],
+        "tissue": "heart",
+        "method": "wilcoxon",
+        "n_cells_used": 100,
+        "n_cells_target": 50,
+        "n_cells_off": 50,
+        "data_source": "CELLxGENE Census",
+        "cell_type_counts": {
+          "cardiac muscle cell": 50,
+          "fibroblast": 50
+        },
+        "subsampled": true,
+        "max_cells": 100,
+        "dropped_celltypes": [],
+        "top_genes": [
+          {
+            "feature_id": "ENSG00000155657",
+            "feature_name": "TTN",
+            "score": 8.034747123718262,
+            "log2fc": 5.477242469787598,
+            "pval": 9.377214427359589e-16,
+            "adj_pval": 5.766705556393326e-11,
+            "rank": 1
+          },
+          {
+            "feature_id": "ENSG00000122367",
+            "feature_name": "LDB3",
+            "score": 7.300555229187012,
+            "log2fc": 4.7729034423828125,
+            "pval": 2.8658258454054483e-13,
+            "adj_pval": 8.811984600744942e-09,
+            "rank": 2
+          },
+          {
+            "feature_id": "ENSG00000183230",
+            "feature_name": "CTNNA3",
+            "score": 7.21782922744751,
+            "log2fc": 5.63201904296875,
+            "pval": 5.28239219510408e-13,
+            "adj_pval": 1.0828375760743854e-08,
+            "rank": 3
+          }
+        ],
+        "guidance": "Computed top-3 cardiac muscle cell markers via Wilcoxon over 100 cells (50 target / 50 off-target). Subsampled \u2014 re-run with larger max_cells for more power.",
+        "census_version": "2025-11-08"
+      }
+    },
+    {
+      "session_id": "3de010b2-3081-4888-8169-14cc3384c0e4",
+      "organism": "mouse",
+      "goal": "Compare single-cell gene expression in mouse in heart tissue across stages, using annotated groups 'cardiac muscle cell' (target) and 'fibroblast' (reference). Use at most 100 cells total. Perform only differential expression. Report the data source, group counts, and three genes with log fold change and adjusted p-value.",
+      "use_harness": false,
+      "execution_profile": "tool-only",
+      "registered_agents": [],
+      "builtin_tools": [
+        "ToolSearch"
+      ],
+      "model": "claude-opus-4-7",
+      "versions": {
+        "claude-agent-sdk": "0.2.165",
+        "mcp": "2.3.0",
+        "cellxgene-census": "1.18.0",
+        "scanpy": "1.11.5"
+      },
+      "tools": [
+        "ToolSearch",
+        "mcp__discovery__census_de_genes"
+      ],
+      "tool_input": {
+        "target_celltype": "cardiac muscle cell",
+        "off_target_celltypes": [
+          "fibroblast"
+        ],
+        "organism": "mouse",
+        "tissue": "heart",
+        "max_cells": 100,
+        "n_genes": 10
+      },
+      "tool_use_id": "toolu_01GNsWstTohUdaGg5oJdn33f",
+      "agent_role": "",
+      "agent_id": "",
+      "result": {
+        "organism": "mouse",
+        "target_celltype": "cardiac muscle cell",
+        "off_target_celltypes": [
+          "fibroblast"
+        ],
+        "tissue": "heart",
+        "method": "wilcoxon",
+        "n_cells_used": 100,
+        "n_cells_target": 50,
+        "n_cells_off": 50,
+        "data_source": "CELLxGENE Census",
+        "cell_type_counts": {
+          "cardiac muscle cell": 50,
+          "fibroblast": 50
+        },
+        "subsampled": true,
+        "max_cells": 100,
+        "dropped_celltypes": [],
+        "top_genes": [
+          {
+            "feature_id": "ENSMUSG00000068614",
+            "feature_name": "Actc1",
+            "score": 8.61727523803711,
+            "log2fc": 10.275694847106934,
+            "pval": 6.856641447475644e-18,
+            "adj_pval": 1.2509630930563252e-14,
+            "rank": 1
+          },
+          {
+            "feature_id": "ENSMUSG00000018770",
+            "feature_name": "Atp5mc3",
+            "score": 8.61727523803711,
+            "log2fc": 3.770150661468506,
+            "pval": 6.856641447475644e-18,
+            "adj_pval": 1.2509630930563252e-14,
+            "rank": 2
+          },
+          {
+            "feature_id": "ENSMUSG00000074218",
+            "feature_name": "Cox7a1",
+            "score": 8.61727523803711,
+            "log2fc": 8.639681816101074,
+            "pval": 6.856641447475644e-18,
+            "adj_pval": 1.2509630930563252e-14,
+            "rank": 3
+          }
+        ],
+        "guidance": "Computed top-10 cardiac muscle cell markers via Wilcoxon over 100 cells (50 target / 50 off-target). Subsampled \u2014 re-run with larger max_cells for more power.",
+        "census_version": "2025-11-08"
+      }
+    },
+    {
+      "session_id": "1c2d8e94-78f7-4d83-a6af-398ff3c47644",
+      "organism": "zebrafish",
+      "goal": "Compare single-cell gene expression in zebrafish in the 16hpf Zebrahub atlas, using annotated groups 'heart' (target) and 'myotome' (reference). Use at most 100 cells total. Perform only differential expression. Report the data source, group counts, and three genes with log fold change and adjusted p-value.",
+      "use_harness": false,
+      "execution_profile": "tool-only",
+      "registered_agents": [],
+      "builtin_tools": [
+        "ToolSearch"
+      ],
+      "model": "claude-opus-4-7",
+      "versions": {
+        "claude-agent-sdk": "0.2.165",
+        "mcp": "2.3.0",
+        "cellxgene-census": "1.18.0",
+        "scanpy": "1.11.5"
+      },
+      "tools": [
+        "ToolSearch",
+        "mcp__discovery__zebrahub_de_genes"
+      ],
+      "tool_input": {
+        "target_celltype": "heart",
+        "off_target_celltypes": [
+          "myotome"
+        ],
+        "timepoint": "16hpf",
+        "max_cells": 100,
+        "top_n": 3
+      },
+      "tool_use_id": "toolu_012Ku4xwuS78NrxMKjei5FJG",
+      "agent_role": "",
+      "agent_id": "",
+      "result": {
+        "data_source": "CELLxGENE Discover",
+        "collection_id": "051dcb93-8464-4f9a-86e5-6db84a90e425",
+        "dataset_id": "e6930ca8-0ae9-4282-939e-538d27343d30",
+        "dataset_version_id": "d8051baa-e2cf-492d-9b1f-e8c0f507e4cd",
+        "dataset_title": "zf_atlas_16hpf_v4_release",
+        "asset_url": "https://datasets.cellxgene.cziscience.com/d8051baa-e2cf-492d-9b1f-e8c0f507e4cd.h5ad",
+        "timepoint": "16hpf",
+        "celltype_col": "zebrafish_anatomy_ontology_class",
+        "target_celltype": "heart",
+        "off_target_celltypes": [
+          "myotome"
+        ],
+        "cell_type_counts": {
+          "heart": 50,
+          "myotome": 50
+        },
+        "n_cells_target": 50,
+        "n_cells_off": 50,
+        "n_cells_used": 100,
+        "method": "wilcoxon",
+        "top_genes": [
+          {
+            "feature_id": "ENSDARG00000069388",
+            "feature_name": "tmem88b",
+            "log2fc": 7.5225749015808105,
+            "adj_pval": 4.366028894034406e-15
+          },
+          {
+            "feature_id": "ENSDARG00000045749",
+            "feature_name": "PPFIBP1",
+            "log2fc": 30.09258460998535,
+            "adj_pval": 9.556177061402321e-15
+          },
+          {
+            "feature_id": "ENSDARG00000101766",
+            "feature_name": "ptmab",
+            "log2fc": 2.425302743911743,
+            "adj_pval": 1.6526425993375272e-14
+          }
+        ]
+      }
+    }
+  ]
+}
