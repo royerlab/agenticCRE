@@ -238,29 +238,35 @@ def test_aggregate_length_error_names_every_value_it_accepts():
         assert name in msg, name
 
 
-def test_length_aggfunc_table_matches_the_published_mcp_enum():
+def test_length_aggfunc_table_matches_every_published_mcp_enum():
     """The tool schema must not reject a value the code accepts, or vice versa.
 
-    `grelu_predict` and `predict_activity` publish an `aggregate_length` enum
-    in the MCP prediction server. A name added to the table without a schema
+    Four tool schemas publish an `aggregate_length` enum that reaches
+    `GReLUTools.predict_activity`. A name added to the table without a schema
     edit would be accepted by the code and refused by the tool contract.
     """
     import json
     from pathlib import Path
 
-    import agenticcre.mcp.prediction_server as server
+    import agenticcre.mcp.mammalian_server as mammalian_server
+    import agenticcre.mcp.prediction_server as prediction_server
+    import agenticcre.sdk.tools.mammalian_tools as mammalian_tools
     from agenticcre.tools.grelu_tools import _LENGTH_AGGFUNCS
 
-    source = Path(server.__file__).read_text(encoding="utf-8")
-    # Every `enum` list that sits in an `aggregate_length` property block.
-    enums = []
-    for chunk in source.split('"aggregate_length": {')[1:]:
-        enum_text = chunk.split('"enum":', 1)[1].split("]", 1)[0] + "]"
-        enums.append(json.loads(enum_text))
+    modules = [prediction_server, mammalian_server, mammalian_tools]
+    found = 0
+    for module in modules:
+        source = Path(module.__file__).read_text(encoding="utf-8")
+        # Every `enum` list that sits in an `aggregate_length` property block.
+        for chunk in source.split('"aggregate_length": {')[1:]:
+            enum_text = chunk.split('"enum":', 1)[1].split("]", 1)[0] + "]"
+            enum = json.loads(enum_text)
+            assert sorted(enum) == sorted(_LENGTH_AGGFUNCS), (module.__name__, enum)
+            found += 1
 
-    assert enums, "no aggregate_length enum found in the prediction server"
-    for enum in enums:
-        assert sorted(enum) == sorted(_LENGTH_AGGFUNCS), enum
+    # The guard must fire on something, and on every site: a parser that
+    # matches nothing would pass silently.
+    assert found == 4, f"expected 4 aggregate_length enums, found {found}"
 
 
 # ===========================================================================
