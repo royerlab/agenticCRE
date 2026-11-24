@@ -20,6 +20,7 @@ Tools (12):
 """
 
 import asyncio
+import inspect
 import json
 from typing import Any, Dict
 
@@ -115,6 +116,12 @@ def _get_peaks_parts_list():
 )
 async def atlas_search_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     mod = _get_atlas()
+    signature = inspect.signature(mod.atlas_search)
+    try:
+        signature.bind(**args)
+    except TypeError as exc:
+        error = {"error": str(exc), "accepted_arguments": list(signature.parameters)}
+        return {"content": [{"type": "text", "text": json.dumps(error)}], "isError": True}
     result = await asyncio.to_thread(mod.atlas_search, **args)
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
@@ -799,7 +806,12 @@ async def census_de_genes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             },
             "target_celltype": {
                 "type": "string",
-                "description": "If given, peaks with matching top1_celltype are sorted first (case- and underscore-insensitive)",
+                "description": (
+                    "Rank peaks with matching top1_celltype first. Check target_celltype_status "
+                    "across all qualifying peaks before paging. An unknown label gets nearest_celltype_labels; "
+                    "in_vocabulary_no_top1_hit means to keep the valid target. vocabulary_unavailable "
+                    "means the tool could not verify the label against the cache."
+                ),
             },
             "min_z": {
                 "type": "number",

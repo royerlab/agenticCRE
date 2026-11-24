@@ -65,11 +65,14 @@ from __future__ import annotations
 
 import gzip
 import importlib
+import importlib.util
 import json
 import os
 import re
 import sys
 from collections import Counter
+from difflib import get_close_matches
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -182,6 +185,14 @@ _GENE_NAME_RE = re.compile(r'gene_name "([^"]+)"')
 _GENE_ID_RE = re.compile(r'gene_id "([^"]+)"')
 
 
+@lru_cache(maxsize=1)
+def _isolated_marker_utility(module, cache_identity):
+    """Give a legacy single-frame cache its own namespace per parquet identity."""
+    private = importlib.util.module_from_spec(module.__spec__)
+    module.__spec__.loader.exec_module(private)
+    return private.peaks_for_genes
+
+
 def _load_marker_utility():
     utility_path = paths.peak_parts_paths()["utility"]
     # Match preflight's installed-module fallback when the configured tree
@@ -207,6 +218,20 @@ def _load_marker_utility():
     module = importlib.import_module("marker_gene_peaks")
     if expected is not None:
         check_origin(module)
+    if hasattr(module, "_CACHE"):
+        # The V3 lab utility stores one frame in _CACHE for every
+        # cache_path. A private module keeps concurrent requests independent
+        # without resetting or replacing an already-imported module's state.
+        def query_cache(*, cache_path, **args):
+            stat = os.stat(cache_path)
+            identity = (
+                os.path.realpath(cache_path), stat.st_dev, stat.st_ino,
+                stat.st_size, stat.st_mtime_ns,
+            )
+            query = _isolated_marker_utility(module, identity)
+            return query(cache_path=cache_path, **args)
+
+        return query_cache
     return module.peaks_for_genes
 
 
@@ -460,6 +485,54 @@ def _coverage_first_priority(
     return first + rest
 
 
+def _norm_celltype(label: str) -> str:
+    return label.lower().replace("-", "_").replace(" ", "_")
+
+
+def _cache_celltype_vocabulary(cache_path: Optional[str]) -> Dict[str, str]:
+    """Read z_ column names from the parquet footer, even for a narrow query."""
+    if not cache_path:
+        return {}
+    try:
+        try:
+            import pyarrow.parquet as pq
+
+            columns = pq.read_schema(cache_path).names
+        except ImportError:
+            # pandas also supports fastparquet installations without pyarrow.
+            from fastparquet import ParquetFile
+
+            columns = ParquetFile(cache_path).columns
+    except (ImportError, OSError, ValueError):
+        return {}
+    return {
+        _norm_celltype(col[2:]): col[2:]
+        for col in columns if col.startswith("z_") and col[2:]
+    }
+
+
+def _target_celltype_result(
+    target: Optional[str], cache_path: Optional[str], rows: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """Check all qualifying peaks and, on a miss, the full cache vocabulary."""
+    status = None
+    nearest = []
+    if target:
+        key = _norm_celltype(target)
+        if any(_norm_celltype(row["top1_celltype"]) == key for row in rows):
+            status = "matched"
+        else:
+            labels = _cache_celltype_vocabulary(cache_path)
+            if not labels:
+                status = "vocabulary_unavailable"
+            elif key in labels:
+                status = "in_vocabulary_no_top1_hit"
+            else:
+                status = "not_in_vocabulary"
+                nearest = [labels[name] for name in get_close_matches(key, labels, n=3, cutoff=0)]
+    return {"target_celltype_status": status, "nearest_celltype_labels": nearest}
+
+
 def peaks_from_de_genes(
     genes: List[str],
     organism: str = "zebrafish",
@@ -525,6 +598,11 @@ def peaks_from_de_genes(
         ``strand_resolved`` is ``True`` when at least one query gene's TSS
         resolved. When it is ``False`` every row carries ``side="unknown"`` and
         ``strand=None``, so no peak may be described as upstream or downstream.
+
+        ``target_celltype_status`` reports ``matched`` across all qualifying
+        peaks before paging, ``in_vocabulary_no_top1_hit``, ``not_in_vocabulary``,
+        or ``vocabulary_unavailable``. It is null when no target was supplied.
+        Only an unknown label gets ``nearest_celltype_labels``, ranked by spelling.
 
         ``per_gene_counts`` maps each query gene to ``[n_matched, n_returned]``
         and ``genes_trimmed_out`` names the genes whose matched peaks are off
@@ -617,6 +695,7 @@ def peaks_from_de_genes(
     gtf_path = gtf_path or _resolve_gtf_path()
     if not cache_path or not os.path.isfile(cache_path):
         return {
+            **_target_celltype_result(target_celltype, None, []),
             "peaks": [],
             "status": "empty",
             "error": "cache_not_found",
@@ -654,6 +733,7 @@ def peaks_from_de_genes(
     n_total = int(len(df))
     if n_total == 0:
         return {
+            **_target_celltype_result(target_celltype, cache_path, []),
             "peaks": [],
             "status": "empty",
             "error": "no_peaks_returned",
@@ -805,14 +885,11 @@ def peaks_from_de_genes(
         rows.append(rec)
 
     # Sort: target_celltype match first, then max_z desc
-    def _norm_ct(s: str) -> str:
-        return s.lower().replace("-", "_").replace(" ", "_")
-
     if target_celltype:
-        tc_norm = _norm_ct(target_celltype)
+        tc_norm = _norm_celltype(target_celltype)
         rows.sort(
             key=lambda r: (
-                0 if _norm_ct(r["top1_celltype"]) == tc_norm else 1,
+                0 if _norm_celltype(r["top1_celltype"]) == tc_norm else 1,
                 -r["max_z"],
             )
         )
@@ -982,6 +1059,7 @@ def peaks_from_de_genes(
 
     return {
         "peaks": out_rows,
+        **_target_celltype_result(target_celltype, cache_path, rows),
         "status": "ok" if out_rows else "empty",
         "error": error,
         "reference_ok": error not in _REFERENCE_ERRORS,

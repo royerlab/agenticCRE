@@ -737,6 +737,17 @@ class TestDiscoveryServer:
     """Tests for discovery_server.py."""
 
     @pytest.mark.asyncio
+    async def test_atlas_search_forwards_arguments_accepted_by_backend(self, monkeypatch):
+        from agenticcre.mcp import discovery_server
+
+        def flexible_search(species, **filters):
+            return {"species": species, "filters": filters}
+
+        monkeypatch.setattr(discovery_server._get_atlas(), "atlas_search", flexible_search)
+        result = await discovery_server.atlas_search_mcp.handler({"species": "mouse", "query": "heart"})
+        assert json.loads(result["content"][0]["text"]) == {"species": "mouse", "filters": {"query": "heart"}}
+
+    @pytest.mark.asyncio
     async def test_de_analysis_mcp(self):
         mock_result = {"de_genes": [{"gene": "myod1", "logfc": 3.2}]}
 
