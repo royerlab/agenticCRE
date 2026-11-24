@@ -795,7 +795,9 @@ with the blocking issues annotated:
   1. Construct a follow-up Task message that includes:
      - The current ``interpretation_report.json`` path
      - The list of ``blocking_issues`` (each with type, sequence_id,
-       description, severity)
+       description, severity, redesign_can_fix and
+       redesign_can_fix_reason when redesign_can_fix is false — the
+       shape ``InterpretationReport`` documents)
      - An explicit instruction to address the issues by either
        running an additional ISM round with a different random seed
        or by suggesting which existing design to drop

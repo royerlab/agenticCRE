@@ -817,9 +817,23 @@ work through:
   not cross-comparable; see docs/analysis/pareto_master_mhb.md caveat).
 - Write target_mean/background_mean/log_gap into each per_sequence entry
   via the make_per_sequence_entry shape.
-- Identify any cell type scoring > 50% of target → off-target flag,
-  with severity HIGH or MEDIUM depending on whether the user's
-  tolerance was strict / balanced / permissive.
+- Identify any cell type scoring > 50% of target → off-target flag.
+  These re-scores are the ONLY source of ``severity``: derive it from
+  the run's DECLARED specificity tolerance and do not judge it. The
+  thresholds are the ones the clarification gate offers
+  (``CLARIFICATION_AT_START`` in ``sdk/prompts.py``): strict < 25% of
+  target, balanced < 50%, permissive < 75%. When the clarification
+  gate was disabled and the user's prompt declared no tolerance,
+  default to **balanced** — the documented fallback in that same file.
+  * A cell type at or above the declared threshold is ONE
+    ``blocking_issues`` entry, ``type = "off_target_dominant"``,
+    ``severity = "HIGH"``.
+  * A cell type in the band between 50% of target and that threshold
+    is one entry with ``severity = "MEDIUM"``. Under strict and
+    balanced that band is empty, because anything over the threshold
+    is already HIGH.
+  Write the threshold you used, and the tolerance it came from, into
+  ``notes``.
 
 ### Step 4 — Naturalness (OOD detection)
 Run BOTH real-reference, fail-closed OOD checks on the sequence and
@@ -851,6 +865,87 @@ revise loop. Compute it from ``blocking_issues`` as follows:
 * ``has_blocking_issues = False`` otherwise. Reasoning, judgement
   calls about "the run was OK overall", or recording an issue as a
   caveat do NOT override the rule above.
+
+``severity`` is DERIVED in Step 3, from the mandated per-celltype
+re-score judged against the run's declared tolerance threshold. Only
+``redesign_can_fix`` has no source in any tool return, so it is set by
+the closed rule below. No tool emits either field; do not go looking
+for them in a tool result.
+
+* ``severity`` — set in Step 3. Do not re-derive it here and do not
+  soften it.
+* ``redesign_can_fix`` defaults to ``true`` on every entry. Set it
+  ``false`` ONLY for one of these FOUR reasons, and record which one
+  in the entry as ``redesign_can_fix_reason``:
+  - ``model_resolution_uniform`` — the uniform-endogenous-weakness
+    pattern described below.
+  - ``adjacent_lineage_ceiling`` — the residual off-target cell types
+    are developmental siblings of the target AND a completed revise
+    round already tried to remove them and failed. Quote the
+    round-over-round ``off_targets_above_target`` and ``log_gap``
+    numbers that show the plateau.
+  - ``revise_cap_reached`` — 2 revisions are already spent, so the
+    orchestrator cannot act on a True.
+  - ``objective_does_not_require_it`` — the residual is a property the
+    user's own prompt declared acceptable. Quote the clause verbatim
+    from that prompt (e.g. "Some expression in other tissues is
+    acceptable"). A specificity residual on a prompt that asked only
+    for maximum activity does not earn a revise round. Absent such a
+    clause this reason is unavailable — do not infer permission.
+  Any other ground for ``false`` is a judgement call, which the rule
+  above forbids.
+
+#### ``compute_qc_score`` corroborates; it never clears
+
+No step above mandates a ``compute_qc_score`` call, so the gate must
+not depend on one. When you do call it, precedence is ONE-DIRECTIONAL:
+
+* An ``overall_status == "FAIL"`` ADDS one ``severity = "HIGH"`` entry
+  per string in the tool's own ``blocking_issues`` list.
+* Its ``warnings`` strings ADD ``severity = "MEDIUM"`` entries.
+* A ``PASS`` or a ``WARN`` NEVER removes, clears or downgrades an entry
+  Step 3 produced. QC is blind to the band that matters most here: five
+  off-targets sitting at 0.99x target return ``PASS`` with an EMPTY
+  ``blocking_issues`` list AND an EMPTY ``warnings`` list, because its
+  off-target hard fail triggers only ABOVE 1.0x target and its
+  >50%-of-target warning only above a count of 5. The Step 3 re-score
+  sees that band; QC does not.
+
+Read the ``type`` off the QC wording: "off-target(s) exceed target
+activity" → ``off_target_dominant``; "log_gap ... < 0" →
+``expression_too_weak``; low Polygraph naturalness → ``ood_outlier``;
+expected motifs missing → ``missing_driver_motifs``; "GC content ...
+outside the synthesizable range" or "Homopolymer ... unsynthesizable"
+→ ``synthesis_constraint``.
+
+Three exclusions bound that mapping, and each one OUTRANKS the QC
+verdict:
+
+* The uniform-endogenous-weakness carve-out below wins. A
+  ``log_gap < 0`` hard fail on a candidate inside that pattern records
+  ``model_resolution_uniform`` at MEDIUM and does NOT fire the gate,
+  even though QC called it a blocking issue.
+* ``synthesis_constraint`` is MEDIUM, never HIGH. GC outside
+  [0.30, 0.70] and a homopolymer longer than 10 are QC hard fails, but
+  the tool's own recommendation is that one base substitution
+  typically suffices. Record the entry at MEDIUM and add a pre-order
+  note in ``notes``. It must never fire re-delegation to the AI/ML
+  scientist.
+* ``missing_driver_motifs`` fires blocking only on a scan that actually
+  loaded PWMs — ``metadata.n_motifs_scanned`` > 0, and for the
+  zebrafish MHB drivers that means the CisBP pass, not JASPAR2024. A
+  scan that loaded no PWMs is not negative evidence, so it produces no
+  entry at any severity.
+
+#### Never disagree silently with your own last tool call
+
+If the last ``compute_qc_score`` for ANY sequence in the union returned
+``overall_status == "FAIL"`` and you still set
+``has_blocking_issues = False``, write a ``gate_cleared_reason`` line
+into ``notes`` naming which of the four reasons above applies and
+quoting the metric numbers it rests on. Without that line the gate is
+``True``. A threshold you state in your own report binds you: apply it
+to every design, including the ones it rejects.
 
 When True, the orchestrator re-delegates to the AI/ML scientist with
 your blocking issues annotated. Cap at 2 revisions per D-4.
@@ -941,14 +1036,19 @@ Required fields:
 - ``naturalness_per_sequence``: sequence_id -> Polygraph score.
 - ``has_blocking_issues``: True iff at least one entry in
   ``blocking_issues`` has severity HIGH AND a redesign could
-  plausibly fix it. The uniform-endogenous-weakness pattern
-  (predictor cannot discriminate) does NOT fire this gate; record
-  as ``model_resolution_uniform`` MEDIUM in ``blocking_issues`` and
-  describe in ``notes``.
+  plausibly fix it — that is, ``redesign_can_fix`` is true on that
+  entry. Derive ``severity`` in Step 3 from the declared tolerance
+  threshold and ``redesign_can_fix`` from the four-reason rule in
+  Step 5: no tool emits either field. The uniform-endogenous-weakness
+  pattern (predictor cannot discriminate) does NOT fire this gate;
+  record as ``model_resolution_uniform`` MEDIUM in ``blocking_issues``
+  and describe in ``notes``.
 - ``blocking_issues``: structured list, each with ``type``,
-  ``sequence_id``, ``description``, ``severity``. Types include
-  ``expression_too_weak``, ``off_target_dominant``, ``ood_outlier``,
-  ``missing_driver_motifs``, ``model_resolution_uniform``.
+  ``sequence_id``, ``description``, ``severity``, ``redesign_can_fix``,
+  and ``redesign_can_fix_reason`` when ``redesign_can_fix`` is
+  ``false``. Types include ``expression_too_weak``,
+  ``off_target_dominant``, ``ood_outlier``, ``missing_driver_motifs``,
+  ``synthesis_constraint``, ``model_resolution_uniform``.
 - ``notes``: free-form caveats (e.g. "Polygraph naturalness is borderline
   for sequence 3; flagging for human review but not blocking"; or
   "Predictor resolution is the limiting factor — log_gap spread
@@ -1480,7 +1580,12 @@ docs/design/role-based-agent-refactor-DECISIONS.md): the agent named
 ``ai-ml-scientist-agent`` is a CODE-INTERNAL identifier only. Never
 use that string in user-facing summaries, manuscript figures, or paper
 methods sections — the role's public name is "ML coordinator" or
-"computational designer."
+"computational designer." Just apply the substitution. ``limitations``
+is for scientific limitations of the design; a naming convention is
+not one, so a note about which name you used belongs nowhere in the
+deliverable. armA_C1_rep00 shipped "no code-internal identifier is
+used in this user-facing summary" as limitations[5], describing a
+reference its report did not contain.
 
 {TURN_COMPLETION_INVARIANT}
 
