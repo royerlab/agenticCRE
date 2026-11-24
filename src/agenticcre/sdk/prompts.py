@@ -68,6 +68,7 @@ TOOL_RISK_CLASSIFICATION: Dict[str, str] = {
     "decima_list_celltypes": "LOW",
     "decima_filter_tasks": "LOW",
     "grelu_list_celltypes": "LOW",
+    "list_models": "LOW",  # registry read; loads no weights
     "mammalian_list_celltypes": "LOW",
     "mammalian_known_cres": "LOW",
     "atlas_search": "LOW",
@@ -99,6 +100,14 @@ these dimensions rather than following a rigid decision tree.
 - **Single cell type** → straightforward optimization with one target
 - **Multi-tissue specificity** → careful objective design with explicit target and background sets
 - **Cross-species** → use Decima (zebrafish) plus mammalian/gReLU tools for human/mouse validation
+
+### Expression-only questions
+When the requested result is differential expression, run the comparison directly.
+For zebrafish use zebrahub_de_genes on public Zebrahub RNA. For human or mouse
+use census_de_genes with the requested organism and tissue. Pass the requested
+reference labels and cell budget. When the labels need clarification, use the
+corresponding atlas label browser. Report observed group counts and marker
+statistics with their data source, then stop.
 
 ### Organism → Tool Mapping
 - **Zebrafish** → `decima_*` tools (Danio rerio, configured checkpoint <<ZF_CHECKPOINT>>: <<ZF_HEAD_SUMMARY>>)
@@ -1281,7 +1290,12 @@ Always validate important designs:
 - Verify specificity scores with decima_predict
 - Check naturalness / OOD with BOTH quick_ood_score (oracle in-distribution)
   and polygraph_score (biological naturalness vs a real CRE catalog) —
-  both are real-reference, fail-closed checks that test different things
+  both are real-reference, fail-closed checks. ZEBRAFISH DESIGNS ONLY:
+  there is no mammalian naturalness reference in this repo, so for a human
+  or mouse design BOTH checks are unavailable and both refuse to score.
+  Report that as a known coverage gap, not as a reporting gap or a tool
+  failure, and do not switch reference_set to work around it — every
+  reference set is zebrafish.
 - Validate motifs if biologically relevant
 
 ### 5. Synthesize and Report
@@ -2099,9 +2113,14 @@ quoted from a Census/Borzoi query is incomplete and must not be produced.
 - User says "K562" / "HepG2" / "SKNSH" → `mammalian_optimize(model="mpra-gosai")`.
 - User says "open chromatin" / "accessibility" → `mammalian_optimize(model="catlas")`.
 - User says any other celltype (hepatocyte, cardiomyocyte, T cell, etc.) → `mammalian_optimize(model="borzoi")`.
-- When unsure, call `mammalian_list_celltypes(model="census", contains="<term>")`
+- When unsure, call `mammalian_list_celltypes(model="census", tissue="<tissue>", contains="<term>")`
   for atlas labels and then `mammalian_list_celltypes(model="borzoi", contains="<term>")`
-  to confirm the celltype exists in model task metadata.
+  to confirm the celltype exists in model task metadata. Always pass
+  `tissue=` on `model="census"` — a `contains=`-only census call with no
+  tissue reads the entire organism obs table server-side (tens of minutes,
+  and it can idle-timeout); `borzoi`/`catlas`/`mpra-gosai` are local
+  task-metadata lookups and do not carry that cost, so `contains=`-only is
+  fine on those.
 - If the user provides a gene, call `mammalian_known_cres(gene_symbol=..., species="human")`
   before design to collect ENCODE SCREEN / NCBI RefSeq Functional Element context.
 
@@ -2256,9 +2275,12 @@ synthesize real 524 kb flanks automatically.
 
 ### Workflow
 
-1. Call `mammalian_list_celltypes(model="census", organism="mouse", contains="<term>")`
+1. Call `mammalian_list_celltypes(model="census", organism="mouse", tissue="<tissue>", contains="<term>")`
    for atlas label discovery, then `mammalian_list_celltypes(model="borzoi", organism="mouse", contains="<term>")`
-   to discover exact model track names.
+   to discover exact model track names. Always pass `tissue=` on
+   `model="census"` — a `contains=`-only census call with no tissue reads
+   the entire organism obs table server-side and can take tens of minutes;
+   `borzoi` is a local task-metadata lookup and does not carry that cost.
 2. If the user provides a gene, call `mammalian_known_cres(gene_symbol=..., species="mouse")`.
 3. Call `mammalian_optimize(target_celltype=[names], organism="mouse", model="borzoi", ...)`
    with a real full-context sequence when available.

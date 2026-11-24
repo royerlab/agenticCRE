@@ -270,6 +270,7 @@ Ensure designed sequences are ready for wet-lab testing by verifying quality and
 - decima_predict: Re-predict activity to verify reported scores
 - quick_ood_score: Oracle in-distribution / extrapolation guard (real reference set, ref decima_fullwindow, fails closed)
 - polygraph_score: Biological naturalness vs a real CRE catalog (ref zebrafish_cre_catalog, fails closed). Run alongside quick_ood_score — both are legitimate OOD checks
+- Both checks are ZEBRAFISH-ONLY: there is no mammalian naturalness reference in this repo, so for a human or mouse design both refuse to score. Record it as a known coverage gap, not a reporting gap or a tool failure
 - motif_validate: Validate motifs against known cell type markers
 - atlas_compute_profiles: Compare to natural cell-type expression profiles
 

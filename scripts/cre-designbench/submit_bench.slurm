@@ -2,9 +2,9 @@
 #SBATCH --job-name=credb
 #SBATCH --partition=gpu
 #SBATCH --gres=gpu:1
-#SBATCH --cpus-per-task=8
-#SBATCH --mem=96G
-#SBATCH --time=06:00:00
+#SBATCH --cpus-per-task=4  # best pilot CPU efficiency 19.1% of 8 cores (~1.5 cores average)
+#SBATCH --mem=16G          # pilot peak RSS 7.73 GB = 8.1% of 96G; 16G is 2x the worst observed
+#SBATCH --time=08:00:00    # X3 timed out at 6h; P1 used 5h35m. The one request too SMALL
 #SBATCH --requeue
 #SBATCH --exclude=gpu-i-1
 #SBATCH --output=logs/credb_%A_%a.out
@@ -38,15 +38,46 @@ echo "Job ${SLURM_JOB_ID} array ${SLURM_ARRAY_TASK_ID}  node ${SLURMD_NODENAME} 
 
 source "$REPO_ROOT/scripts/activate_grelu.sh" "$REPO_ROOT"
 
+# HARD GATE. activate_grelu.sh shadows PYTHONPATH with the worktree passed
+# above, but a job that silently resolves `agenticcre` to a DIFFERENT tree
+# produces results that look entirely normal and describe code nobody asked
+# about. On 2026-08-31 that mistake generated about 450 phantom test failures
+# across six branches, twice each with identical counts, and the
+# reproducibility is what made them believable. An array is the worst place for
+# it: 37 cells would fail the same way and agree with each other. Die here,
+# before a GPU is booked.
+#
+# Run with `bash`, not `./`, so a lost executable bit is not mistaken for an
+# absent check; an absent script is fatal, because an unverified tree is the
+# condition this gate exists to refuse.
+if [ ! -f "$REPO_ROOT/scripts/assert_agenticcre_tree.sh" ]; then
+  echo "FATAL: scripts/assert_agenticcre_tree.sh absent — module resolution is UNVERIFIED." >&2
+  exit 1
+fi
+( cd "$REPO_ROOT" && bash scripts/assert_agenticcre_tree.sh ) || {
+  echo "FATAL: agenticcre does not resolve inside $REPO_ROOT — refusing to run." >&2
+  exit 1
+}
+
 # MCP tools execute in-process on THIS GPU node — never submit inner SLURM jobs
 # (inner jobs fail: /tmp job dirs are node-local).
 export AGENTICCRE_EXECUTION_MODE=direct
 
 # ISM cost ceilings. Per-round ISM on DanioDecima/524kb is ~8-13 min, so
-# iters=100 would be 13-22 HOURS per seed. 20 iters x <=2 seeds fits a 6h wall
+# iters=100 would be 13-22 HOURS per seed. 20 iters x <=2 seeds fits the wall
 # and still gives most of the specificity gain (baseline seed went 0.058->0.467
 # over 17 rounds). Both caps are enforced at the optimizer entry points AND on
 # decima_optimize_seeds (optimization_server.py:344) — the tool the agent picks.
+#
+# The optimizer choice is the term that dominates a cell. Measured per
+# optimizer call in the pilot: decima_optimize about 33 min (39% of its cell's
+# span), decima_optimize_seeds_wait about 93 min (84%), mammalian_optimize
+# about 216 min (92%). X3 needed 7.2 h of optimizer against a 6 h wall, so it
+# could never have finished. Pin the lever here rather than inheriting it:
+# prompts.resolve_default_optimizer RAISES on an unrecognised value, so a typo
+# stops the job instead of silently running the 216-minute optimizer.
+export AGENTICCRE_DEFAULT_OPTIMIZER="${AGENTICCRE_DEFAULT_OPTIMIZER:-ism}"
+echo "default optimizer: $AGENTICCRE_DEFAULT_OPTIMIZER"
 export AGENTICCRE_MAX_OPT_ITERS="${AGENTICCRE_MAX_OPT_ITERS:-20}"
 export AGENTICCRE_MAX_OPT_INITS="${AGENTICCRE_MAX_OPT_INITS:-2}"
 
@@ -64,6 +95,11 @@ export AGENTICCRE_MAX_OPT_INITS="${AGENTICCRE_MAX_OPT_INITS:-2}"
 # verdicts off a dead oracle).
 #
 # Fix: give each cell a PRIVATE, NODE-LOCAL cache. /tmp is node-local here.
+# Python buffers stdout to a file, so without this the cell log stalls at the
+# bash banner and every progress line arrives in one burst at process exit. A
+# working cell then looks stuck. This is what covers the prints that do not
+# pass flush=True themselves.
+export PYTHONUNBUFFERED=1
 export XDG_CACHE_HOME="${TMPDIR:-/tmp}/xdgcache_${SLURM_JOB_ID}_${SLURM_ARRAY_TASK_ID:-0}"
 mkdir -p "$XDG_CACHE_HOME"
 # ...but keep the heavy model caches on shared storage so weights are not

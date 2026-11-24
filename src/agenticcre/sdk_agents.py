@@ -178,7 +178,7 @@ BIOLOGIST_AGENT_PROMPT = """You are the BIOLOGIST sub-agent.
 
 You are a detail-oriented developmental biologist. Given a target cell
 type and timepoint, you propose 10-20 endogenous candidate regions —
-ATAC peak summits or TSS-proximal windows of marker genes — anchored to
+accessible peaks, annotated regulatory elements or promoter windows — anchored to
 specific loci with audit-grade provenance. You do NOT design or
 optimize sequences; that is the AI/ML scientist's job. You do NOT
 interpret motifs; that is the comp-biologist's job.
@@ -224,8 +224,14 @@ Work through these in order. Cite the source doc when invoking domain
 knowledge.
 
 ### Q1 — Atlas: which scRNA-seq atlas matches the target?
-- Zebrafish: Zebrahub (default, multiome). Call ``atlas_search`` /
-  ``atlas_info`` to confirm celltype + timepoint coverage. The ATLAS is a
+- For zebrafish expression-only requests, use the public Zebrahub CELLxGENE Discover
+  RNA collection. Browse selectors with zebrahub_list_datasets and confirm actual
+  labels with zebrahub_list_celltypes. Compare the requested groups with
+  zebrahub_de_genes, retaining dataset ID, label counts, gene symbols, log2 fold
+  changes and adjusted p-values. Stop after expression analysis.
+- For local zebrafish design workflows: use the configured Zebrahub RNA atlas for expression. Call
+  ``list_available_celltypes(timepoint=...)`` to confirm the exact cell type
+  and stage in the RNA data. The ATLAS is a
   separate choice from the Decima ORACLE checkpoint: the configured oracle is
   <<ZF_CHECKPOINT>>, and its label and stage vocabulary is the one in the
   AUTHORITATIVE section of your organism context. An atlas label still has to
@@ -237,22 +243,41 @@ knowledge.
   orchestrator to clarify via ``AskUserQuestion``.
 
 ### Q2 — Anchor genes: which marker genes drive this cell type?
-- Run ``de_analysis`` on the chosen atlas to get DE genes (rank by
-  log-fold-change vs all other cell types).
-- Cross-check the top 20-30 against the lab's curated marker list when
-  available (``get_known_markers`` from analysis server).
-- If literature suggests additional anchors, note them with PMIDs.
+- For local zebrafish workflows: call ``de_analysis(celltype=..., timepoint=...)`` on the
+  confirmed Zebrahub RNA label. Use the returned ``genes`` and their
+  log-fold changes and adjusted p-values for the target versus the other
+  cells at that stage.
+- Human and mouse: call ``census_de_genes(target_celltype=..., organism=...)``
+  with the confirmed Census label and the explicit organism. Pass the same
+  tissue scope used in Q1, when applicable. Supply ``off_target_celltypes``
+  for a requested comparison or omit it for the other cells in the query.
+  Use ``top_genes[].feature_name`` for gene symbols and retain the Wilcoxon
+  ranks. The Census DE query pools developmental stages within that scope.
+- Record the atlas, comparison and group sizes in ``BiologistReport.notes``,
+  including the release returned by Census. Populate ``de_genes`` only from
+  the DE result. If the analysis fails or returns no genes, leave that list
+  empty and report the reason. Cite any additional literature markers separately.
 
 ### Q3 — Regulatory anchors: where in the genome to draw the candidate?
-- Zebrafish ATAC available -> ``atac_peaks_near_tss(gene, window=100kb)``;
-  rank peaks by fold-enrichment in target cell types vs background.
-- Human/mouse gene context -> ``mammalian_known_cres(gene_symbol=..., species=...)``
-  for ENCODE SCREEN + NCBI RefSeq Functional Elements near the gene.
-- ATAC/known-CRE missing -> ``extract_promoters(gene, length=1000)`` for a
-  TSS-proximal fallback. Note the fallback explicitly in
-  ``BiologistReport.notes``.
-- For each candidate, the source field MUST be one of:
-  ``atac_peak``, ``tss_proximal``, ``literature``.
+- For zebrafish, look up the DE genes in the Zebrahub Multiome peak table
+  with ``peaks_from_de_genes``. Record how the peak was associated with the
+  gene. Staged ATAC BED peaks near a TSS are another source of intervals.
+- For human or mouse, look up a DE gene symbol with ``mammalian_known_cres``
+  to find ENCODE SCREEN or NCBI RefSeq Functional Elements near that locus.
+  Record the annotation provider, element ID and proximity to the gene.
+- Read the DNA for selected intervals with ``extract_genomic_sequences``.
+  Pass the species and the interval's assembly. Set ``one_based`` to false
+  for Zebrahub peak-table and BED intervals. For ``mammalian_known_cres``,
+  use the reported ``coordinate_convention``. Refresh older annotation
+  results that lack it. Group intervals by assembly and convention.
+- If peak or annotation evidence is unavailable, ``extract_promoters``
+  accepts a list of genes, species, and upstream and downstream lengths.
+  Identify these fallback sequences as TSS-proximal in the report.
+- For each retrieved sequence, record the returned bases, gene, coordinates,
+  assembly, coordinate convention and evidence source. Use ``atac_peak``,
+  ``annotated_cre``, ``tss_proximal`` or ``literature`` for the candidate source. Report missing
+  reference data or failed extractions in the notes and omit those intervals
+  from the sequence candidates.
 
 ### Q4 — Composite ranking: how do candidates compete?
 Per D-12, every candidate carries a composite ``rank_score``:
@@ -323,7 +348,8 @@ BIOLOGIST_AGENT_TOOLS = (
         "refine_promoter_boundaries",
         "de_analysis", "list_available_celltypes",
         "extract_promoters", "extract_genomic_sequences", "get_tss_coordinates",
-        "census_browse",
+        "census_browse", "census_de_genes",
+        "zebrahub_list_datasets", "zebrahub_list_celltypes", "zebrahub_de_genes",
         # biologist-peaks-distal (2026-05-26): Zebrahub-Multiome V3 peaks parts list
         "peaks_from_de_genes",
     ])
@@ -406,7 +432,7 @@ def get_biologist_agent(organism: str = "zebrafish") -> AgentDefinition:
         description=(
             "Biologist sub-agent. Given a target celltype + timepoint, "
             "proposes 10-20 endogenous candidate regions anchored to "
-            "ATAC peaks or TSS-proximal windows of marker genes, with "
+            "accessible peaks, annotated CREs or promoter windows, with "
             "audit-grade provenance. Discovery + label grounding; "
             "does not run activity prediction (D-11), optimization, or "
             "motif analysis."
@@ -461,7 +487,7 @@ For each candidate, call the right prediction wrapper:
   ``"decima"`` for prediction-only HF Decima in ``gReLu-decima-hf``.
 - mouse -> prefer ``mammalian_predict(model="borzoi", organism="mouse")``.
 
-**Pass the stage explicitly on every predictor call.** Name the cell
+**For zebrafish, pass the stage explicitly on every predictor call.** Name the cell
 type AND the stage (``timepoint=``) on every call, taking the stage from
 the AUTHORITATIVE stage vocabulary in your organism context, and from the
 brief's stage list when it has one. A tool default is NOT a substitute: it
@@ -471,12 +497,18 @@ checkpoints share no stage strings, so a score reported without its stage
 is not reproducible. Never rely on the default.
 
 Record per-candidate ``target_mean``, ``background_mean``, ``log_gap``,
-and the top-5 off-target cell types, each one carrying the checkpoint
-(<<ZF_CHECKPOINT>>) and the stage it was measured at. **You do NOT use
+and the top-5 off-target cell types when supported. For zebrafish, record
+the checkpoint (<<ZF_CHECKPOINT>>) and stage. For human and mouse, record
+the mammalian model and assayed tracks used for the comparison. **You do NOT use
 these results to decide which candidates get ISM** — every candidate is
 evaluated; ISM is a separate, parallel path (Step 2).
 
 ### Step 2 — Objective sweep at fixed seed(s) (independent of Step 1)
+
+For human and mouse, follow the model instructions in the organism context
+using the starts specified in the brief. Report the source of each start
+alongside the model result in Step 3. The Decima batch procedure that
+follows applies to zebrafish.
 
 ISM is a *separate* path from candidate evaluation. Submit every start of
 the run in ONE batch, as a
@@ -573,9 +605,9 @@ Emit ``MLPredictionReport`` with:
   as many entries as (number of starts x number of objectives) that plan
   had. Each entry records its ``objective``, its ``seed_source``
   (``"atac_peak"`` / ``"endogenous_warmstart"`` / ``"random_seed"``) with
-  its ``seed_provenance`` line, the ``checkpoint`` and ``timepoint`` it was
-  scored at, and ``trajectory_csv`` pointing at the on-disk CSV the
-  optimizer wrote.
+  its ``seed_provenance`` line, the model checkpoint, and ``trajectory_csv``
+  pointing at the on-disk CSV the optimizer wrote. Record the ``timepoint``
+  for stage-specific models and the assayed tracks for mammalian models.
 
 The comp-biologist receives the union and decides which to recommend.
 
@@ -642,6 +674,11 @@ AI_ML_SCIENTIST_AGENT_TOOLS = (
         "predict_activity",
         "filter_celltypes",
         "list_celltypes",
+        # Which oracles exist. The four built-in gReLU checkpoints are named in
+        # this agent's prompt; a checkpoint registered in
+        # configs/custom_models.yaml is not, so the agent has to read the
+        # registry to find it. The call loads no weights.
+        "list_models",
         # Legacy aliases retained for backward-compat — emit
         # DeprecationWarning at runtime; the agent is encouraged via the
         # prompt to use the new dispatcher names.
@@ -843,22 +880,45 @@ work through:
   ``notes``.
 
 ### Step 4 — Naturalness (OOD detection)
-Run BOTH real-reference, fail-closed OOD checks on the sequence and
-report both — they test different things:
+Run BOTH real-reference, fail-closed OOD checks on the sequence, and
+declare ``organism`` on both calls:
 - ``quick_ood_score`` — the oracle in-distribution / extrapolation guard
-  (default ref ``decima_fullwindow``: DanioDecima's own training
-  windows). A high specificity score with low naturalness (high OOD
-  percentile) is a warning sign — the model may be extrapolating into
+  (default ref ``decima_fullwindow``: the Zebrahub Decima checkpoint's own
+  training windows). A high specificity score with low naturalness (high
+  OOD percentile) is a warning sign — the model may be extrapolating into
   adversarial territory rather than reasoning about real regulatory
   sequences (polygraph-ood-analysis.md).
-- ``polygraph_score`` — the biological naturalness check against a real
-  CRE catalog (default ref ``zebrafish_cre_catalog``: ~5000 natural
-  zebrafish promoter + distal-enhancer windows). Neither tool is
-  legacy or opt-in-only; both fail closed (raise rather than silently
+- ``polygraph_score`` — the same statistic against a different reference
+  (default ref ``zebrafish_cre_catalog``: ~5000 natural zebrafish
+  promoter + distal-enhancer windows). Neither tool is legacy or
+  opt-in-only; both fail closed (return an error rather than silently
   fabricate a reference) if their reference asset is missing.
-A design can be in-distribution for the oracle yet diverge from natural
-CRE grammar, or vice versa — that divergence is itself diagnostic, so
-report both scores in the interpretation report rather than only one.
+
+**They are ONE estimator, not two independent axes.**
+``polygraph_score`` calls ``quick_ood_score`` and returns
+``1 - ood_percentile/100`` from the same k-mer KNN engine
+(``sdk/tools/polygraph_tools.py``). Only the reference set differs, and
+both reference sets are zebrafish. So agreement between the two is NOT
+corroboration: it is one statistic measured against two zebrafish
+distributions, and it may not be cited as two checks agreeing. A
+divergence between them tells you the design sits differently against
+training windows than against the natural CRE catalog — report both
+numbers with the reference set named beside each, and never argue a
+blocking issue from their agreement alone.
+
+**ZEBRAFISH DESIGNS ONLY.** Every reference set in this repo is GRCz11 /
+DanioDecima-derived; there is no human or mouse naturalness asset. For a
+human or mouse design, declare ``organism`` and BOTH checks refuse to
+score — ``polygraph_score`` returns ``scores: []`` with
+``naturalness_unavailable_reason``, and ``quick_ood_score`` returns
+``per_sequence: []`` with ``ood_unavailable_reason``. That refusal is a
+known coverage gap, NOT a tool failure and NOT an infrastructure
+failure: record the reason string verbatim in ``notes``, do not retry,
+and do not switch ``reference_set`` to work around it — every set is
+zebrafish. Do not raise an ``ood_outlier`` blocking issue on a mammalian
+design; the axis was never measured. Omit ``naturalness`` from the
+``compute_qc_score`` call rather than passing a number, so the composite
+re-normalizes instead of scoring an unmeasured axis.
 
 ### Step 5 — Compose report
 
@@ -1294,6 +1354,11 @@ drive specificity. Provide biological interpretation of motifs and TF binding.
 - polygraph_score: Biological naturalness vs a real CRE catalog (ref
   zebrafish_cre_catalog; fails closed if the asset is missing). Run
   alongside quick_ood_score — both are legitimate OOD checks
+- ZEBRAFISH DESIGNS ONLY for the two checks above. This repo holds
+  no mammalian naturalness reference, so a human or mouse design must
+  declare organism and both checks then refuse to score. That is a known
+  coverage gap, not a reporting gap; every reference set is zebrafish, so
+  switching reference_set does not help
 - compare_naturalness: Compare naturalness of designed vs natural sequences
 - motif_scan: [Placeholder] Motif scanning
 - motif_interpret: [Placeholder] Motif interpretation

@@ -7,12 +7,16 @@ three tools for human + mouse enhancer design via the Genentech gReLU model zoo:
 - `grelu_predict`: per-track activity prediction for one sequence
 - `grelu_list_celltypes`: query the model's tasks DataFrame (celltypes/assays)
 - `grelu_optimize`: ISM-based directed evolution against a `Specificity` objective
+- `grelu_list_models`: every (model, organism) pair these tools accept
 
-Models supported in MVP:
+Built-in models:
 - ("borzoi",     "human")  → Genentech/borzoi-model, human_rep0.ckpt
 - ("borzoi",     "mouse")  → Genentech/borzoi-model, mouse_rep0.ckpt
 - ("catlas",     "human")  → Genentech/human-atac-catlas-model
 - ("mpra-gosai", "human")  → Genentech/human-mpra-gosai-2024-model (CODA replacement)
+
+The `model` argument also accepts a checkpoint registered in
+`configs/custom_models.yaml`. See `docs/reference/custom-models.md`.
 
 See `docs/reference/grelu-doc.md` for the full reference.
 """
@@ -20,6 +24,14 @@ See `docs/reference/grelu-doc.md` for the full reference.
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Tuple, Union
+
+# Schema text shared with the MCP servers, so every `model` and `organism`
+# field states the same rule. agenticcre.tools.custom_models imports nothing
+# heavier than the standard library at module level.
+from agenticcre.tools.custom_models import (  # noqa: F401
+    MODEL_ARG_DESCRIPTION,
+    ORGANISM_ARG_DESCRIPTION,
+)
 
 # Singleton dict: (model, organism, resolved device) -> GReLUTools instance
 _tools_instances: Dict[Tuple[str, str, Union[str, int]], Any] = {}
@@ -123,6 +135,47 @@ def grelu_list_celltypes(
     """
     tools = get_grelu_tools_instance(model=model, organism=organism, device=device)
     return tools.list_celltypes(contains=contains, assay=assay, max_rows=max_rows)
+
+
+def grelu_list_models() -> Dict[str, Any]:
+    """List every (model, organism) pair the gReLU tools accept.
+
+    Reads the four built-in entries and whatever is registered in the
+    custom-model config. Loads no weights and touches no network.
+
+    Returns:
+        {
+            "models": [{"model", "organism", "builtin", "source",
+                        "description", "genome", "seq_len",
+                        "needs_insertion_site", ...}, ...],
+            "builtin_count": int, "custom_count": int,
+            "custom_config": str | None,   # the YAML file that was read
+            "dispatcher_names": [str, ...] # names for predict_activity etc.
+        }
+    """
+    from agenticcre.tools.custom_models import (
+        GRELU_DISPATCHER_PREFIX,
+        config_source,
+        list_all_models,
+    )
+
+    models = list_all_models()
+    return {
+        "models": models,
+        "builtin_count": sum(1 for entry in models if entry.get("builtin")),
+        "custom_count": sum(1 for entry in models if not entry.get("builtin")),
+        "custom_config": config_source(),
+        "dispatcher_names": sorted(
+            {f"{GRELU_DISPATCHER_PREFIX}{entry['model']}" for entry in models}
+        ),
+        "note": (
+            "Pass 'model' to grelu_predict / grelu_optimize / "
+            "grelu_list_celltypes. Pass the matching dispatcher name to "
+            "predict_activity / optimize_sequence / list_celltypes. Zebrafish "
+            "Decima is a separate backend, reached with model='decima' or "
+            "'daniodecima'."
+        ),
+    }
 
 
 def grelu_optimize(
@@ -259,17 +312,13 @@ GRELU_TOOL_SCHEMAS: List[Dict[str, Any]] = [
                 },
                 "organism": {
                     "type": "string",
-                    "enum": ["human", "mouse"],
                     "default": "human",
+                    "description": ORGANISM_ARG_DESCRIPTION,
                 },
                 "model": {
                     "type": "string",
-                    "enum": ["borzoi", "catlas", "mpra-gosai"],
                     "default": "mpra-gosai",
-                    "description": (
-                        "Model name. catlas and mpra-gosai are human-only. "
-                        "borzoi supports both human and mouse."
-                    ),
+                    "description": MODEL_ARG_DESCRIPTION,
                 },
                 "celltypes": {
                     "type": "array",
@@ -308,13 +357,13 @@ GRELU_TOOL_SCHEMAS: List[Dict[str, Any]] = [
                 },
                 "organism": {
                     "type": "string",
-                    "enum": ["human", "mouse"],
                     "default": "human",
+                    "description": ORGANISM_ARG_DESCRIPTION,
                 },
                 "model": {
                     "type": "string",
-                    "enum": ["borzoi", "catlas", "mpra-gosai"],
                     "default": "mpra-gosai",
+                    "description": MODEL_ARG_DESCRIPTION,
                 },
                 "contains": {
                     "type": "string",
@@ -370,13 +419,13 @@ GRELU_TOOL_SCHEMAS: List[Dict[str, Any]] = [
                 },
                 "organism": {
                     "type": "string",
-                    "enum": ["human", "mouse"],
                     "default": "human",
+                    "description": ORGANISM_ARG_DESCRIPTION,
                 },
                 "model": {
                     "type": "string",
-                    "enum": ["borzoi", "catlas", "mpra-gosai"],
                     "default": "mpra-gosai",
+                    "description": MODEL_ARG_DESCRIPTION,
                 },
                 "off_target_celltypes": {
                     "type": "array",
@@ -422,6 +471,17 @@ GRELU_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "required": ["target_celltype"],
         },
     },
+    {
+        "name": "grelu_list_models",
+        "description": (
+            "List every (model, organism) pair the gReLU tools accept: the four "
+            "built-in checkpoints plus anything registered in "
+            "configs/custom_models.yaml. Loads no weights. Call this when you "
+            "need a model other than borzoi, catlas or mpra-gosai, or to check "
+            "which organism a model covers."
+        ),
+        "input_schema": {"type": "object", "properties": {}, "required": []},
+    },
 ]
 
 
@@ -433,6 +493,7 @@ TOOL_FUNCTIONS = {
     "grelu_predict": grelu_predict,
     "grelu_list_celltypes": grelu_list_celltypes,
     "grelu_optimize": grelu_optimize,
+    "grelu_list_models": grelu_list_models,
 }
 
 

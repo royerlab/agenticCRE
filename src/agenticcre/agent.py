@@ -1918,8 +1918,11 @@ class AgenticCREAgent:
         if not coords and all(k in c for k in ("chrom", "start", "end")):
             coords = f"chr{str(c['chrom']).removeprefix('chr')}:{c['start']}-{c['end']}"
 
-        source = c.get("source") or c.get("anchor_type") or "literature"
-        if source not in {"atac_peak", "tss_proximal", "literature"}:
+        source = c.get("source") or c.get("anchor_type") or c.get("candidate_type") or "literature"
+        if source in {"encode_screen", "ncbi_rfe"}:
+            provenance.setdefault("annotation_provider", source)
+            source = "annotated_cre"
+        elif source not in {"atac_peak", "annotated_cre", "tss_proximal", "literature"}:
             source = "literature" if "literature" in str(source).lower() else "tss_proximal"
 
         # Keep the original identifiers and non-canonical fields available to
@@ -1928,6 +1931,7 @@ class AgenticCREAgent:
             "candidate_id", "id", "source_gene", "marker_gene", "anchor_gene",
             "source_detail", "anchor_type", "genomic_coords",
             "genomic_coordinates", "sequence_note", "baseline_prediction",
+            "assembly", "coordinate_convention", "cre_id", "annotation_provider",
         ):
             if key in c and key not in provenance:
                 provenance[key] = c[key]
@@ -1962,7 +1966,7 @@ class AgenticCREAgent:
         out["organism"] = out.get("organism") or out.get("species") or "unknown"
         out["celltype"] = out.get("celltype") or out.get("target_celltype") or out.get("target") or "unknown"
         out["timepoint"] = out.get("timepoint") or out.get("stage") or "unknown"
-        out["de_genes"] = list(out.get("de_genes") or out.get("marker_genes_consulted") or [])
+        out["de_genes"] = list(out.get("de_genes") or [])
         out["atac_available"] = bool(out.get("atac_available", False))
         out["candidates"] = [
             cls._coerce_candidate_for_schema(c)
@@ -1970,6 +1974,8 @@ class AgenticCREAgent:
             if isinstance(c, dict)
         ]
         note_parts = [out.get("notes"), out.get("caveats"), out.get("model_notes")]
+        if out.get("marker_genes_consulted"):
+            note_parts.append({"marker_genes_consulted": out["marker_genes_consulted"]})
         out["notes"] = "\n".join(cls._stringify_notes(p) for p in note_parts if p)
         return out
 

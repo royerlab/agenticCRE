@@ -16,7 +16,10 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 import pandas as pd
 
-from agenticcre.polygraph.reference import load_reference_sequences
+from agenticcre.polygraph.reference import (
+    check_reference_organism,
+    load_reference_sequences,
+)
 
 
 # Cache for reference k-mer embeddings (loaded once per session)
@@ -66,6 +69,7 @@ def quick_ood_score(
     k: int = 6,
     n_neighbors: int = 10,
     compute_edit_distance: bool = True,
+    organism: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Fast per-sequence OOD scoring using k-mer embeddings (CPU only).
@@ -85,17 +89,65 @@ def quick_ood_score(
         k: K-mer size (default 6)
         n_neighbors: Number of neighbors for KNN distance
         compute_edit_distance: Whether to compute edit distances (slower)
+        organism: Organism the SEQUENCES were designed for — the genome the
+            design is intended for, not the reference set's species
+            ("zebrafish", "human", "mouse"; aliases and assembly names are
+            accepted). Every reference set in this repo is zebrafish, so a
+            declared mammalian organism FAILS CLOSED instead of returning a
+            cross-species percentile. Optional in Python for the in-repo
+            positional callers; REQUIRED in the agent-facing tool schema
+            (mcp/analysis_server.py).
 
     Returns:
         Dict with:
             - per_sequence: List of score dicts for each sequence
             - summary: Aggregate statistics
             - reference_set: Which reference was used
+            - reference_organism: Organism the reference set was built from
+              ("zebrafish" for every bundled set; None for a custom TSV)
+            - requested_organism: Canonicalised ``organism``, or None
+            - organism_verified: True only when the caller declared an
+              organism that matches ``reference_organism``. False means the
+              percentile has NOT been species-checked.
+            - organism_caveat: Present only when organism_verified is False
+              and scoring proceeded anyway.
+
+        FAILS CLOSED ON SPECIES: when ``organism`` names an organism the
+        reference set was not built from, the return is
+        ``{"error": <str>, "per_sequence": [], "summary": {},
+        "ood_unavailable_reason": "species_mismatch" |
+        "unrecognised_organism", ...}`` and carries no ood_percentile. This is
+        a different guard from the missing-asset one: a present zebrafish TSV
+        loads fine, so without this guard a human design got an ood_percentile
+        back with no species field at all.
     """
     import polygraph.sequence as pgseq
 
     if not sequences:
         return {"error": "No sequences provided", "per_sequence": [], "summary": {}}
+
+    # Species guard, before any reference load. One enforcement point in
+    # polygraph/reference.py serves this function and polygraph_score.
+    guard = check_reference_organism(reference_set, organism)
+    if guard.get("error"):
+        refusal = {
+            "error": guard["error"],
+            "per_sequence": [],
+            "summary": {},
+            "reference_set": reference_set,
+            "ood_unavailable_reason": guard["unavailable_reason"],
+        }
+        refusal.update(
+            {
+                key: guard[key]
+                for key in (
+                    "reference_organism",
+                    "requested_organism",
+                    "organism_verified",
+                )
+            }
+        )
+        return refusal
 
     # Load reference k-mer embeddings
     ref_kmers = _get_cached_reference_kmers(reference_set, k)
@@ -182,10 +234,16 @@ def quick_ood_score(
         "reference_self_distance_95th": round(float(np.percentile(ref_self_dists, 95)), 6),
     }
 
-    return {
+    result = {
         "per_sequence": per_sequence,
         "summary": summary,
         "reference_set": reference_set,
         "k": k,
         "n_neighbors": n_neighbors,
+        "reference_organism": guard["reference_organism"],
+        "requested_organism": guard["requested_organism"],
+        "organism_verified": guard["organism_verified"],
     }
+    if guard.get("caveat"):
+        result["organism_caveat"] = guard["caveat"]
+    return result

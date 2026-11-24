@@ -367,8 +367,8 @@ async def refine_promoter_boundaries_mcp(args: Dict[str, Any]) -> Dict[str, Any]
 @tool(
     "de_analysis",
     enrich_description(
-        "Compute differentially expressed genes for a target cell type compared "
-        "to all other cell types. Returns top genes with log fold changes and p-values",
+        "Compute differential expression in the local Zebrahub RNA atlas for "
+        "a zebrafish cell type. Returns ranked genes with log fold changes and p-values",
         "de_analysis",
         when_to_use="Use to find marker genes whose promoters can seed optimization",
     ),
@@ -670,14 +670,49 @@ async def census_validate_expression_mcp(args: Dict[str, Any]) -> Dict[str, Any]
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 
+_ZEBRAHUB_SCOPE = {
+    "dataset": {"type": "string", "description": "Exact Discover dataset ID or title from zebrahub_list_datasets."},
+    "timepoint": {"type": ["string", "null"], "default": None,
+                  "description": "Source stage. Pass null for all stages of the selected dataset."},
+}
+
+
+async def _run_zebrahub(name, args):
+    from agenticcre.sdk.tools import zebrahub_tools
+    result = await asyncio.to_thread(getattr(zebrahub_tools, name), **args)
+    return {"content": [{"type": "text", "text": json.dumps(result)}],
+            "isError": "error" in result}
+
+
+@tool("zebrahub_list_datasets", "Browse stage, lineage and full Zebrahub public RNA datasets.",
+      {"type": "object", "properties": {}})
+async def zebrahub_list_datasets_mcp(args):
+    return await _run_zebrahub("zebrahub_list_datasets", args)
+
+
+@tool("zebrahub_list_celltypes", "List observed Zebrahub Discover anatomical labels and counts.",
+      {"type": "object", "properties": _ZEBRAHUB_SCOPE})
+async def zebrahub_list_celltypes_mcp(args):
+    return await _run_zebrahub("zebrahub_list_celltypes", args)
+
+
+@tool("zebrahub_de_genes", "Compute zebrafish expression-only Wilcoxon DE from a public Discover RNA dataset.",
+      {"type": "object", "required": ["target_celltype"], "properties": {
+          **_ZEBRAHUB_SCOPE, "target_celltype": {"type": "string"},
+          "off_target_celltypes": {"type": "array", "items": {"type": "string"}},
+          "max_cells": {"type": "integer", "minimum": 4, "maximum": 50000},
+          "top_n": {"type": "integer", "minimum": 1, "maximum": 1000}}})
+async def zebrahub_de_genes_mcp(args):
+    return await _run_zebrahub("zebrahub_de_genes", args)
+
+
 @tool(
     "census_de_genes",
     enrich_description(
         "Compute Wilcoxon top-N marker genes for a target celltype vs "
         "off-targets in CZ CELLxGENE Census via scanpy.rank_genes_groups. "
-        "Returns ranked Ensembl IDs with log-fold-change and adjusted p-value. "
-        "Use to pick endogenous regulatory regions for ISM seeds — top "
-        "markers' promoters are good cell-type-specific enhancer candidates. "
+        "Returns ranked Ensembl IDs and gene symbols with log-fold-change and "
+        "adjusted p-value. These markers identify loci for regulatory annotation. "
         "Subsamples to max_cells (default 50,000); ~30-90s for max_cells=50k, "
         "~10s for max_cells=5k.",
         "census_de_genes",
@@ -702,7 +737,7 @@ async def census_validate_expression_mcp(args: Dict[str, Any]) -> Dict[str, Any]
             "max_cells": {
                 "type": "integer",
                 "default": 50000,
-                "description": "5,000 = fast; 50,000+ = publication-quality.",
+                "description": "Maximum total cells sampled for the comparison.",
             },
             "use_tissue_general": {"type": "boolean", "default": True},
             "seed": {"type": "integer", "default": 0},
@@ -737,8 +772,13 @@ async def census_de_genes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
         "that the gene has no peaks. error='tss_ambiguous' means a symbol you "
         "passed names more than one GTF gene record, so no TSS was chosen for "
         "it: read `genes_ambiguous` for the competing gene_ids and loci, pick "
-        "one, and treat that symbol's side/strand/tss_position as missing. Use "
-        "this for celltype-restricted "
+        "one, and treat that symbol's side/strand/tss_position as missing. "
+        "Trust `side` and `strand` only when strand_resolved is true. The "
+        "return is PAGED: limit defaults to 25 rows out of n_matched, so an "
+        "absent gene may be off the page rather than absent from the data. "
+        "Read per_gene_counts and genes_trimmed_out before concluding that a "
+        "gene has no qualifying peak; raise limit, pass limit=null for every "
+        "row, or page with offset. Use this for celltype-restricted "
         "distal-enhancer candidate selection; do NOT "
         "interpret motif/TF mechanism here (that's the comp-biologist).",
         "peaks_from_de_genes",
@@ -806,6 +846,32 @@ async def census_de_genes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
                 "default": False,
                 "description": "Include all 31 z_<celltype> columns per row",
             },
+            "limit": {
+                # ["integer", "null"], not "integer": null is the documented way
+                # to remove the row cap, and a schema that cannot express it
+                # leaves the agent no way to ask for the whole result.
+                "type": ["integer", "null"],
+                "default": 25,
+                "description": (
+                    "Rows on this page; DEFAULT 25, so a call that omits it gets a "
+                    "first page and not every matching peak. Pass null for every "
+                    "row (the result-size budget still applies). Paging runs in a "
+                    "coverage-first order, so each query gene's best peak survives "
+                    "the cut before any gene's second peak does. n_matched counts "
+                    "the whole result and n_returned counts this page; read "
+                    "per_gene_counts and genes_trimmed_out before concluding a gene "
+                    "has no qualifying peak"
+                ),
+            },
+            "offset": {
+                "type": "integer",
+                "default": 0,
+                "description": (
+                    "Skip this many rows of the paging order before filling the "
+                    "page. Use it with limit to reach the rows n_matched counts "
+                    "and this page does not carry"
+                ),
+            },
             "cache_path": {
                 "type": "string",
                 "description": (
@@ -863,6 +929,9 @@ def create_discovery_server():
             census_browse_mcp,
             census_validate_expression_mcp,
             census_de_genes_mcp,
+            zebrahub_list_datasets_mcp,
+            zebrahub_list_celltypes_mcp,
+            zebrahub_de_genes_mcp,
             peaks_from_de_genes_mcp,
         ],
     )

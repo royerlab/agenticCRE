@@ -34,6 +34,8 @@ Discovery: `grelu.resources.list_models()`. Canonical loader: `grelu.resources.l
 
 **Key constraint**: **no mouse MPRA / ATAC-CATlas / Decima exists**. For mouse, **Borzoi-mouse is the only viable path** in this repo.
 
+The rows marked "Not wired" need no code change. Add a `repo_id` and a `filename` to `configs/custom_models.yaml` and the name reaches every tool. A local `.ckpt` and an adapted PyTorch module register the same way; see [custom models](custom-models.md).
+
 Load snippet:
 ```python
 import grelu.resources

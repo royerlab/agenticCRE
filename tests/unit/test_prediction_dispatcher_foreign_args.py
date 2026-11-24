@@ -47,11 +47,23 @@ DISPATCHERS = {
 # pins that behavior. A true value raises ValueError instead.
 QUIET_FLAGS = frozenset({"legacy_scaffold", "return_full"})
 
-CASES = [
-    (name, model)
-    for name, (_, tool, _, _) in DISPATCHERS.items()
-    for model in tool.input_schema["properties"]["model"]["enum"]
+# Every model name the dispatchers route. Written out here rather than read
+# from the tool schema: the schema's ``model`` field is a free string, because a
+# checkpoint registered in configs/custom_models.yaml can be named there and an
+# enumeration of the built-in names could never hold it. 'grelu-custom-example'
+# stands for such a registration, and must be filtered exactly like a built-in
+# gReLU name. The stand-in backends below never load a model, so the name does
+# not have to be registered for this test.
+DISPATCHER_MODELS = [
+    "decima",
+    "daniodecima",
+    "grelu-borzoi",
+    "grelu-catlas",
+    "grelu-mpra-gosai",
+    "grelu-custom-example",
 ]
+
+CASES = [(name, model) for name in DISPATCHERS for model in DISPATCHER_MODELS]
 CASE_IDS = [f"{name}-{model}" for name, model in CASES]
 PREDICT_MODELS = [model for name, model in CASES if name == "predict_activity"]
 

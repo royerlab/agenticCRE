@@ -154,9 +154,19 @@ def test_capped_budget_is_distinct_from_requested_and_executed(monkeypatch, tmp_
     assert result["num_iterations"] == 0
 
 
+#: gReLU SDK tools that run a model and therefore must advertise a device.
+#: grelu_list_models reads the registry alone, loads no weights, and takes no
+#: device. Named here so that adding a tool without a device fails this test
+#: until the new tool is classified.
+GRELU_TOOLS_WITHOUT_DEVICE = {"grelu_list_models"}
+
+
 def test_sdk_and_mcp_device_schemas_expose_cpu_and_gpu_indices():
     from agenticcre.mcp import prediction_server, mammalian_server
     for schema in sdk.GRELU_TOOL_SCHEMAS:
+        if schema["name"] in GRELU_TOOLS_WITHOUT_DEVICE:
+            assert "device" not in schema["input_schema"]["properties"]
+            continue
         assert schema["input_schema"]["properties"]["device"]["type"] == ["string", "integer"]
     for schema in mammalian.MAMMALIAN_TOOL_SCHEMAS:
         if schema["name"] != "mammalian_known_cres":

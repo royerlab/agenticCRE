@@ -14,7 +14,7 @@ import random
 
 import pandas as pd
 
-from agenticcre.annotations import fetch_known_cres
+from agenticcre.annotations import PARTIAL_COVERAGE_PREFIX, fetch_known_cres
 from agenticcre.data.mammalian_atlases import (
     normalise_mammalian_organism,
     tissue_to_celltypes,
@@ -392,7 +392,7 @@ def mammalian_known_cres(
     sources: Optional[Sequence[str]] = None,
     window_kb: int = 100,
 ) -> Dict[str, Any]:
-    """Return known CRE annotations near a mammalian gene."""
+    """Return known CRE annotations near a mammalian gene, with 1-based inclusive intervals."""
     org = normalise_mammalian_organism(species)
     df = fetch_known_cres(
         gene_symbol=gene_symbol,
@@ -490,7 +490,7 @@ def mammalian_known_cres(
             "build (GRCh38/hg38)."
         )
 
-    return {
+    payload: Dict[str, Any] = {
         "gene_symbol": gene_symbol,
         "organism": org,
         "species": org,
@@ -506,6 +506,7 @@ def mammalian_known_cres(
         # make a caller deduce the build, and never name one build for rows that
         # are on two.
         "assembly": assembly,
+        "coordinate_convention": "1-based inclusive",
         # Every build present, so a null `assembly` still says what to expect.
         # A null ENTRY in this list is a record that does not state its build:
         # unknown, not the build of the record beside it.
@@ -532,6 +533,15 @@ def mammalian_known_cres(
         "columns": list(df.columns),
         "records": _as_records(df),
     }
+    # A source that failed while another answered must say so at the TOP LEVEL,
+    # not only per row. `records` is empty whenever the frame is -- and a
+    # surviving source legitimately returns an empty frame -- so a per-row note
+    # disappears exactly when it is load-bearing, turning an infrastructure
+    # failure into the scientific claim "no known CREs near this gene".
+    source_errors = getattr(df, "attrs", {}).get("source_errors")
+    if source_errors:
+        payload["source_status_note"] = PARTIAL_COVERAGE_PREFIX + str(source_errors)
+    return payload
 
 
 def mammalian_list_celltypes(

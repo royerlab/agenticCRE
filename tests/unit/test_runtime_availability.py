@@ -150,8 +150,8 @@ def test_zebrafish_loader_checks_runtime_before_checkpoint(monkeypatch):
 
 def test_grelu_loader_checks_runtime_before_model_download(monkeypatch):
     from agenticcre.tools.grelu_tools import GReLUTools
-    tools = GReLUTools.__new__(GReLUTools)
-    tools._model = None
+    tools = GReLUTools(model='mpra-gosai', organism='human', device='cpu')
+    assert tools._model is None
     monkeypatch.setattr(model_runtime, 'require_grelu_resources', Mock(
         side_effect=model_runtime.ModelRuntimeUnavailable('runtime missing')
     ))

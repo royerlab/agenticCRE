@@ -207,13 +207,14 @@ class TestPredictionServer:
             assert parsed["organism"] == "mouse"
 
     def test_prediction_server_tool_count(self):
-        """Verify the server creates with 8 tools.
+        """Verify the server creates with 9 tools.
 
         Breakdown (D-1 dispatcher additions):
           3 Decima (decima_predict / decima_filter_tasks / decima_list_celltypes)
         + 2 gReLU  (grelu_predict / grelu_list_celltypes)
+        + 1 registry lookup (list_models)
         + 3 dispatchers (predict_activity / filter_celltypes / list_celltypes)
-        = 8 total.
+        = 9 total.
         """
         with patch("agenticcre.mcp.prediction_server.create_sdk_mcp_server") as mock_create:
             mock_create.return_value = MagicMock()
@@ -221,7 +222,19 @@ class TestPredictionServer:
             create_prediction_server()
             args = mock_create.call_args
             assert args[0][0] == "prediction"
-            assert len(args[1]["tools"]) == 8
+            tools = args[1]["tools"]
+            assert len(tools) == 9
+            assert {tool.name for tool in tools} == {
+                "decima_predict",
+                "decima_filter_tasks",
+                "decima_list_celltypes",
+                "grelu_predict",
+                "grelu_list_celltypes",
+                "list_models",
+                "predict_activity",
+                "filter_celltypes",
+                "list_celltypes",
+            }
 
     @pytest.mark.asyncio
     async def test_predict_activity_dispatcher_decima(self):
@@ -551,7 +564,11 @@ class TestAnalysisServer:
             mock_get.return_value = mock_mod
 
             from agenticcre.mcp.analysis_server import polygraph_score_mcp
-            result = await polygraph_score_mcp.handler({"sequences": ["ATCG" * 50]})
+            # organism is a required field of the schema, so the
+            # schema-conformant call shape now carries it.
+            result = await polygraph_score_mcp.handler(
+                {"sequences": ["ATCG" * 50], "organism": "zebrafish"}
+            )
 
             parsed = json.loads(result["content"][0]["text"])
             assert parsed["mean_naturalness"] == 0.7
@@ -568,6 +585,15 @@ class TestAnalysisServer:
         assert "zebrafish_cre_catalog" in ref["enum"]
         assert "zebrafish_promoters" not in ref["enum"]
         assert "zebrafish_enhancers" not in ref["enum"]
+
+        # Every set in that enum is zebrafish and there is no mammalian one,
+        # so the design's organism must be declared alongside it. A benchmark
+        # run called this tool with args {"sequences": [...]} only, and a
+        # human design came back with a zebrafish naturalness number labelled
+        # reference_available: true.
+        organism = polygraph_score_mcp.input_schema["properties"]["organism"]
+        assert set(organism["enum"]) == {"zebrafish", "human", "mouse"}
+        assert "organism" in polygraph_score_mcp.input_schema["required"]
 
     def test_polygraph_score_mcp_embedding_model_removed(self):
         """embedding_model is a no-op in the engine-backed adapter (the
@@ -740,16 +766,7 @@ class TestDiscoveryServer:
             parsed = json.loads(result["content"][0]["text"])
             assert len(parsed["promoters"]) == 1
 
-    def test_discovery_server_tool_count(self):
-        """Verify the server registers all 17 discovery tools.
-
-        A bare count is a weak assertion -- it catches an accidental drop but
-        says nothing about WHICH tool vanished, and it is exactly the kind of
-        check that gets bumped without thought. Assert the census trio by name
-        too: those were absent from main for months because PR #92 merged into a
-        branch that had already been merged away, and nothing failed when they
-        disappeared.
-        """
+    def test_discovery_server_registers_expression_tools(self):
         with patch("agenticcre.mcp.discovery_server.create_sdk_mcp_server") as mock_create:
             mock_create.return_value = MagicMock()
             from agenticcre.mcp.discovery_server import create_discovery_server
@@ -757,8 +774,7 @@ class TestDiscoveryServer:
             args = mock_create.call_args
             assert args[0][0] == "discovery"
             tools = args[1]["tools"]
-            # 14 atlas/ATAC/DE/promoter/sequence/peaks + 3 census
-            assert len(tools) == 17
+            assert len(tools) == 20
             # SdkMcpTool exposes the REGISTERED tool name, which is what the
             # agent actually calls -- not the wrapper function's __name__.
             names = {t.name for t in tools}
@@ -766,6 +782,9 @@ class TestDiscoveryServer:
                 "census_browse",
                 "census_de_genes",
                 "census_validate_expression",
+                "zebrahub_list_datasets",
+                "zebrahub_list_celltypes",
+                "zebrahub_de_genes",
             ):
                 assert required in names, (
                     f"{required} is not registered on discovery; registered: {sorted(names)}"

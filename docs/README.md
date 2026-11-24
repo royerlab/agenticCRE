@@ -67,6 +67,7 @@ Server and tool counts, with the command that reproduces them, are in the
 | [reference/daniodecima-zenodo-checkpoint-mismatch.md](reference/daniodecima-zenodo-checkpoint-mismatch.md) | **Open defect:** Zenodo publishes the wrong checkpoint file |
 | [reference/ZEBRAFISH_DECIMA_OPTION.md](reference/ZEBRAFISH_DECIMA_OPTION.md) | The full genomic-context approach |
 | [reference/grelu-doc.md](reference/grelu-doc.md) | gReLU: Borzoi, ATAC-CATlas, MPRA-Gosai |
+| [reference/custom-models.md](reference/custom-models.md) | Registering a checkpoint outside the built-in four |
 | [reference/mammalian-caveats.md](reference/mammalian-caveats.md) | Human and mouse support caveats |
 | [reference/census-doc.md](reference/census-doc.md) | CZ CELLxGENE Census discovery tools |
 | [reference/ORGANISM_NAMING_CLARIFICATION.md](reference/ORGANISM_NAMING_CLARIFICATION.md) | Zebrafish versus human model naming |
