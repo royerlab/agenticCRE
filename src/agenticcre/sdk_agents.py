@@ -924,9 +924,18 @@ Required fields:
   union, with ``source="endogenous"`` for ``candidate_predictions`` and
   ``source="ism"`` for ``ism_designs`` (so the master-report Pareto can
   treat both streams uniformly). Each record carries ``sequence_id``,
-  ``source``, ``motifs``, ``tfs``, ``tf_roles``, ``target_mean``,
-  ``background_mean``, ``log_gap``, ``off_target_flag``,
-  ``off_target_celltypes``.
+  ``source``, ``sequence``, ``motifs``, ``tfs``, ``tf_roles``,
+  ``target_mean``, ``background_mean``, ``log_gap``,
+  ``off_target_flag``, ``off_target_celltypes``.
+  ``sequence`` is REQUIRED and must be non-empty: it is the exact
+  window you interpreted, copied verbatim. ``sequence_id`` is not a
+  substitute — it indexes a different file, so a consumer handed only
+  this report cannot recover the bases, and
+  ``AgenticCREAgent._build_candidate_union`` reads ``per_sequence`` in
+  preference to the ML-report streams when it writes
+  ``final_sequences.fasta``. That writer fails closed: on the Run3
+  armA_C2 artifacts an empty ``sequence`` field costs all 23 designs
+  their FASTA record, not just the 17 that lack bases.
   **Motifs MUST be populated for every candidate** even when expression
   is uniformly low — see Step 1.
 - ``naturalness_per_sequence``: sequence_id -> Polygraph score.
