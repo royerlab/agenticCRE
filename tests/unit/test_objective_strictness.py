@@ -179,10 +179,18 @@ def _run_ism_with_declining_oracle(monkeypatch, target_scores, **kwargs):
 
     # One prediction vector per round, consumed in order; the last value is
     # reused if the loop runs more rounds than we supplied.
+    #
+    # `target_scores` is indexed by CANDIDATE call, not by raw call. Before the
+    # loop, optimize_sequence scores the unmutated seed once, so that the
+    # trajectory's row 0 is the seed rather than a one-base mutant. That call is
+    # not a candidate: counting it would shift every round's schedule by one
+    # position and silently move which round holds the peak. The seed reads the
+    # first value and does not advance the schedule.
     calls = {"n": 0}
 
     def fake_predict(element_sequence=None, cargo_seq=None, *a, **kw):
-        i = min(calls["n"], len(target_scores) - 1)
+        candidate_index = max(calls["n"] - 1, 0)
+        i = min(candidate_index, len(target_scores) - 1)
         # Every mutation inside a round sees the same value, so the round's
         # score is deterministic; advance only once per element-length sweep.
         val = target_scores[i]
