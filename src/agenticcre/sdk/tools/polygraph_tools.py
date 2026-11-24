@@ -21,7 +21,7 @@ Usage:
         print(f"Sequence {s['sequence_id']}: naturalness={s['naturalness']:.2f}")
 """
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import numpy as np
 
@@ -134,6 +134,7 @@ def polygraph_score(
     percentile_threshold: float = 90.0,
     allow_synthetic: bool = False,
     synthetic_seed: int = 42,
+    organism: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Score sequence "naturalness" against a real reference CRE catalog.
@@ -165,6 +166,14 @@ def polygraph_score(
                          reference, regardless of this flag.
         synthetic_seed: No-op, retained only for signature stability (paired
                         with allow_synthetic; no synthetic path remains).
+        organism: Organism the SEQUENCES were designed for — the genome the
+                  design is intended for, not the reference set's species
+                  ("zebrafish", "human", "mouse"; aliases and assembly names
+                  are accepted). Every reference set in this repo is
+                  zebrafish, so a declared mammalian organism FAILS CLOSED
+                  instead of returning a cross-species number. Optional in
+                  Python so the in-repo callers keep working; REQUIRED in the
+                  agent-facing tool schema (mcp/analysis_server.py).
 
     Returns:
         Dict with:
@@ -177,17 +186,43 @@ def polygraph_score(
             - mean_naturalness: Mean naturalness across all sequences
             - n_sequences: Number of input sequences
             - reference_set: Which reference set was used
-            - reference_available: True if the real reference set was loaded;
-              False on the fail-closed path (see below).
+            - reference_organism: Organism the reference set was built from
+              ("zebrafish" for every bundled set; None for a custom TSV).
+            - requested_organism: Canonicalised ``organism``, or None.
+            - organism_verified: True only when the caller declared an
+              organism that matches ``reference_organism``. False means the
+              naturalness value has NOT been species-checked.
+            - organism_caveat: Present only when organism_verified is False
+              and scoring proceeded anyway.
+            - reference_available: True if the real reference set was loaded
+              AND the species checks out; False on either fail-closed path
+              (see below).
             - simulated_reference: Always False — the synthetic-reference path
               has been removed entirely.
             - distribution: The engine's aggregate summary statistics.
 
-        FAIL-CLOSED: if the reference set is missing/unknown, returns instead
+        FAIL-CLOSED, TWO DISTINCT REASONS. Both return
         ``{"error": <str>, "scores": [], "reference_available": False,
-        "simulated_reference": False, "reference_set": <str>}`` — no
-        fabricated naturalness. Callers must check ``reference_available``
-        before trusting ``naturalness``.
+        "simulated_reference": False, "reference_set": <str>,
+        "naturalness_unavailable_reason": <code>}`` and no fabricated
+        naturalness:
+
+        1. ``reference_asset_missing`` — the reference set is unknown or its
+           file is absent.
+        2. ``species_mismatch`` / ``unrecognised_organism`` — ``organism``
+           names an organism the reference set was not built from, or a name
+           outside the accepted vocabulary. A present zebrafish TSV passes
+           check 1, so without this guard a human design was scored against
+           zebrafish and returned with ``reference_available: true``. Those
+           values reached the composite QC verdict, not only the tool payload.
+
+        ``reference_available`` therefore now has TWO meanings — the asset is
+        missing, OR the species does not match. Its contract is unchanged:
+        callers must check it before trusting ``naturalness``. Read
+        ``naturalness_unavailable_reason`` to tell the two apart. That reason
+        also distinguishes a run REFUSED on species from a run where
+        naturalness was never checked at all, which look identical from
+        ``scores == []`` alone.
 
     Example:
         >>> result = polygraph_score(["ATCGATCG" * 50])
@@ -197,7 +232,29 @@ def polygraph_score(
         return {"error": "No sequences provided", "scores": []}
 
     from agenticcre.polygraph.scoring import quick_ood_score
-    from agenticcre.polygraph.reference import load_reference_sequences
+    from agenticcre.polygraph.reference import (
+        check_reference_organism,
+        load_reference_sequences,
+    )
+
+    # Species guard first, so a mammalian design is refused without touching
+    # the filesystem. The comparison itself lives in polygraph/reference.py,
+    # the single enforcement point shared with quick_ood_score.
+    guard = check_reference_organism(reference_set, organism)
+    organism_fields = {
+        key: guard[key]
+        for key in ("reference_organism", "requested_organism", "organism_verified")
+    }
+    if guard.get("error"):
+        return {
+            "error": guard["error"],
+            "scores": [],
+            "reference_available": False,
+            "simulated_reference": False,
+            "reference_set": reference_set,
+            "naturalness_unavailable_reason": guard["unavailable_reason"],
+            **organism_fields,
+        }
 
     try:
         load_reference_sequences(reference_set, max_sequences=1)  # fail-closed probe
@@ -208,10 +265,16 @@ def polygraph_score(
             "reference_available": False,
             "simulated_reference": False,
             "reference_set": reference_set,
+            "naturalness_unavailable_reason": "reference_asset_missing",
+            **organism_fields,
         }
 
     engine_result = quick_ood_score(
-        sequences, reference_set=reference_set, k=k, compute_edit_distance=False
+        sequences,
+        reference_set=reference_set,
+        k=k,
+        compute_edit_distance=False,
+        organism=organism,
     )
 
     scores = []
@@ -227,7 +290,7 @@ def polygraph_score(
 
     mean_naturalness = sum(x["naturalness"] for x in scores) / len(scores)
 
-    return {
+    result = {
         "scores": scores,
         "mean_naturalness": round(mean_naturalness, 6),
         "n_sequences": len(sequences),
@@ -235,7 +298,11 @@ def polygraph_score(
         "reference_available": True,
         "simulated_reference": False,
         "distribution": engine_result["summary"],
+        **organism_fields,
     }
+    if guard.get("caveat"):
+        result["organism_caveat"] = guard["caveat"]
+    return result
 
 
 def compare_naturalness(
@@ -326,9 +393,13 @@ POLYGRAPH_TOOL_SCHEMAS = [
             "Score the 'naturalness' of designed DNA sequences against a real "
             "reference CRE catalog (thin adapter over quick_ood_score). Returns "
             "a 0-1 naturalness score where higher values indicate the sequence is "
-            "more in-distribution vs. natural regulatory elements. FAILS CLOSED: "
-            "if the reference_set is missing/unknown, it returns an error "
-            "(reference_available=False) rather than a score. Prefer "
+            "more in-distribution vs. natural regulatory elements. Every "
+            "reference set is ZEBRAFISH, so declare the DESIGN's organism: a "
+            "mammalian design fails closed instead of being scored against a "
+            "zebrafish distribution. FAILS CLOSED: "
+            "if the reference_set is missing/unknown, or if organism names an "
+            "organism the reference set was not built from, it returns an "
+            "error (reference_available=False) rather than a score. Prefer "
             "quick_ood_score for the primary naturalness/OOD check (same engine, "
             "richer output); use this tool only when the legacy naturalness "
             "contract is needed."
@@ -356,9 +427,21 @@ POLYGRAPH_TOOL_SCHEMAS = [
                         "decima_fullwindow",
                         "decima_systematic"
                     ]
+                },
+                "organism": {
+                    "type": "string",
+                    "description": (
+                        "Organism this DESIGN is intended for (the genome the "
+                        "sequence will be tested in), NOT the species of the "
+                        "reference set. Every reference set here is "
+                        "ZEBRAFISH, so 'human' or 'mouse' fails closed — no "
+                        "mammalian naturalness reference exists, and there is "
+                        "no other set to switch to."
+                    ),
+                    "enum": ["zebrafish", "human", "mouse"]
                 }
             },
-            "required": ["sequences"]
+            "required": ["sequences", "organism"]
         }
     },
     {
