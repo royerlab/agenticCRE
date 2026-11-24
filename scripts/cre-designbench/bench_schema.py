@@ -671,10 +671,12 @@ def build_trace(*, run_id: str, item: dict, rep: int, arm: str, meta: dict,
             "error": tc.get("error"),
             # The MCP layer's own verdict on this call, carried into the
             # trace so the health fields can read a FLAG instead of guessing
-            # from text. `ok` above reads `success`/`error`, which these
-            # records do not carry (issue #503), so it is always True and
-            # cannot serve. Normalised here because a record may name its
-            # payload `tool_output` or `result`.
+            # from text. `ok` above reads `success`/`error`, which
+            # AgenticCREAgent._record_call_outcome now writes (issue #503);
+            # a trace built from a run that predates that fix still carries
+            # no `success`, so `ok` is True there and cannot serve.
+            # Normalised here because a record may name its payload
+            # `tool_output` or `result`.
             "structured_error": tool_call_error({
                 "tool_output": ret,
                 "is_error": tc.get("is_error"),

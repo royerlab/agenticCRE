@@ -1261,6 +1261,7 @@ class MLPredictionReport:
 
                 {
                     "candidate_index": int,        # index into BiologistReport.candidates
+                    "sequence": str,               # the scored window itself
                     "target_mean": float,
                     "background_mean": float,
                     "log_gap": float,
@@ -1283,9 +1284,15 @@ class MLPredictionReport:
 
         notes: Free-form caveats about the predictions or optimization runs.
 
-    Schemas of the inner dicts are intentionally documented (not
-    enforced) so this report stays forward-compatible with new ISM
-    metrics without bumping the schema version.
+    Schemas of the inner dicts are otherwise documented (not enforced)
+    so this report stays forward-compatible with new ISM metrics
+    without bumping the schema version.
+
+    Validation (in ``__post_init__``):
+        - Every ``candidate_predictions`` entry missing a non-empty
+          ``sequence`` emits ``RuntimeWarning``. Downstream motif QC
+          reads the window from this report, so an omitted sequence
+          silently produces an empty motif list.
     """
 
     model_used: str
@@ -1293,6 +1300,31 @@ class MLPredictionReport:
     candidate_predictions: List[Dict[str, Any]] = field(default_factory=list)
     ism_designs: List[Dict[str, Any]] = field(default_factory=list)
     notes: str = ""
+
+    def __post_init__(self) -> None:
+        # Motif QC downstream needs the bases, not an index into another
+        # file. Warn (do not raise) so an otherwise-good report still
+        # lands — raising would abort every load of a report written
+        # before this field existed.
+        missing = [
+            i
+            for i, p in enumerate(self.candidate_predictions)
+            if not (isinstance(p, dict) and str(p.get("sequence") or "").strip())
+        ]
+        if missing:
+            warnings.warn(
+                f"MLPredictionReport.candidate_predictions entries {missing} "
+                "carry no non-empty `sequence` "
+                "(agenticcre.sdk.result.MLPredictionReport.__post_init__ — "
+                "no stacklevel is passed here because this fires from a "
+                "dataclass-generated __init__, where stacklevel=2 would "
+                "resolve to '<string>' and name no real file). Downstream "
+                "motif QC reads the scored window from this report, so "
+                "those candidates will be reported with empty motif "
+                "lists. Copy the scored window into each entry's "
+                "`sequence` field.",
+                RuntimeWarning,
+            )
 
     def to_dict(self) -> Dict[str, Any]:
         """Return a JSON-serializable dict representation."""
@@ -1362,14 +1394,24 @@ def make_per_sequence_entry(
     tf_roles: Optional[List[Dict[str, Any]]] = None,
     off_target_celltypes: Optional[List[str]] = None,
     ratio_epsilon: float = 0.1,
+    sequence: str = "",
 ) -> Dict[str, Any]:
     """Build one ``InterpretationReport.per_sequence`` entry with first-class
     profile fields so Step 3 produces a uniform, schematized profile for BOTH
-    endogenous candidates and ISM designs (not ad-hoc keys on one sequence)."""
+    endogenous candidates and ISM designs (not ad-hoc keys on one sequence).
+
+    ``sequence`` is the second copy of the same missing-bases defect that
+    ``MLPredictionReport.candidate_predictions`` had: this is the builder
+    ``AgenticCREAgent._build_candidate_union`` actually reads (it prefers
+    ``InterpretationReport.per_sequence`` over the ML-report streams), and
+    the one that feeds ``final_sequences.fasta``. Callers should pass the
+    scored window; it defaults to "" for backward compatibility with
+    existing call sites."""
     offs = off_target_celltypes or []
     return {
         "sequence_id": sequence_id,
         "source": source,
+        "sequence": sequence,
         "motifs": motifs or [],
         "tfs": tfs or [],
         "tf_roles": tf_roles or [],
@@ -1403,6 +1445,7 @@ class InterpretationReport:
                 {
                     "sequence_id": str,
                     "source": str,                   # "endogenous" | "ism"
+                    "sequence": str,                 # the interpreted window
                     "motifs": List[Dict],            # FIMO matches
                     "tfs": List[str],                # detected TF names
                     "tf_roles": List[Dict],          # classify_tfs output
@@ -1417,16 +1460,35 @@ class InterpretationReport:
             sequence (sequence_id → float).
         has_blocking_issues: Single bool the orchestrator reads to
             decide whether to revise. True iff at least one entry in
-            ``blocking_issues`` is severity HIGH.
+            ``blocking_issues`` is severity HIGH AND ``redesign_can_fix``
+            is true on that entry. Both conjuncts are required: this
+            docstring previously stated the severity half alone, which
+            contradicted the deterministic-gate rule in
+            ``COMP_BIOLOGIST_AGENT_PROMPT`` that the same sub-agent is
+            told to follow. Neither field comes from a tool return —
+            ``severity`` is derived from the Step 3 per-celltype
+            re-score against the run's declared specificity tolerance,
+            ``redesign_can_fix`` from the four-reason rule in Step 5.
         blocking_issues: Structured list when ``has_blocking_issues``
             is True. Each entry has shape::
 
                 {
-                    "type": str,         # e.g. "off_target", "missing_tf", "naturalness"
+                    "type": str,         # the vocabulary below
                     "sequence_id": str,
                     "description": str,
                     "severity": str,     # "HIGH" | "MEDIUM" | "LOW"
+                    "redesign_can_fix": bool,          # default True
+                    "redesign_can_fix_reason": str,    # only when False
                 }
+
+            ``type`` is one of ``expression_too_weak``,
+            ``off_target_dominant``, ``ood_outlier``,
+            ``missing_driver_motifs``, ``synthesis_constraint``,
+            ``model_resolution_uniform`` — the vocabulary the
+            comp-biologist prompt enumerates. ``redesign_can_fix_reason``
+            is one of ``model_resolution_uniform``,
+            ``adjacent_lineage_ceiling``, ``revise_cap_reached``,
+            ``objective_does_not_require_it``.
 
         notes: Free-form caveats.
 

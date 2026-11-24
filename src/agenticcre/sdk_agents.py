@@ -804,8 +804,8 @@ len(candidate_predictions) + len(ism_designs); state that count
 explicitly before you start.
 For each sequence you:
 
-1. Scan for motifs (FIMO with HOCOMOCO v12 preferred over JASPAR2024 —
-   see the negative-evidence caveat below).
+1. Scan for motifs (``fimo_scan`` with CisBP for zebrafish — see the
+   negative-evidence caveat below).
 2. Cross-check detected TFs against known regulators of the target
    cell type (literature, lab marker lists).
 3. Re-predict activity to confirm the ISM-claimed scores hold up.
@@ -821,11 +821,18 @@ For each sequence in the union (candidate_predictions ∪ ism_designs),
 work through:
 
 ### Step 1 — Motif scan (ALWAYS, including for low-expression endogenous candidates)
-- Call ``jaspar_scan`` (or ``fimo_scan`` once PR-E.2 lands) on the
-  sequence. Note: HOCOMOCO v12 has higher-resolution PWMs for the
-  MHB-driver TFs (OTX, EN, GBX, LMX, DMBX, PAX) than JASPAR2024
-  (which absorbs them into a generic homeodomain consensus). When
-  HOCOMOCO support lands, prefer it for fine-grained TF identification.
+- Call ``fimo_scan`` on the sequence. For a zebrafish design request
+  ``motif_db="cisbp"``, or omit ``motif_db`` and let the loader apply
+  its organism-aware default, which is CisBP for zebrafish. CisBP
+  carries native zebrafish PWMs for the MHB-driver families (OTX, EN,
+  GBX, LMX, DMBX, PAX); JASPAR2024 absorbs them into a generic
+  homeodomain consensus. Do NOT request ``hocomoco_v12``: it needs an
+  env var that is unset by default, and every explicit hocomoco_v12
+  call in Run3 returned ``n_motifs_scanned=0``.
+- Read ``metadata.n_motifs_scanned`` AND ``metadata.error`` before you
+  interpret an empty match list. A scan that loaded no PWMs returns 0
+  matches with no error key, which is indistinguishable from a real
+  negative result until you read the count.
 - Record TF name, position, p-value, score for every hit.
 - **Run this step on EVERY sequence, regardless of its expression
   scores.** Even if a candidate's expression is uniformly low (e.g. an
@@ -854,9 +861,23 @@ work through:
   not cross-comparable; see docs/analysis/pareto_master_mhb.md caveat).
 - Write target_mean/background_mean/log_gap into each per_sequence entry
   via the make_per_sequence_entry shape.
-- Identify any cell type scoring > 50% of target → off-target flag,
-  with severity HIGH or MEDIUM depending on whether the user's
-  tolerance was strict / balanced / permissive.
+- Identify any cell type scoring > 50% of target → off-target flag.
+  These re-scores are the ONLY source of ``severity``: derive it from
+  the run's DECLARED specificity tolerance and do not judge it. The
+  thresholds are the ones the clarification gate offers
+  (``CLARIFICATION_AT_START`` in ``sdk/prompts.py``): strict < 25% of
+  target, balanced < 50%, permissive < 75%. When the clarification
+  gate was disabled and the user's prompt declared no tolerance,
+  default to **balanced** — the documented fallback in that same file.
+  * A cell type at or above the declared threshold is ONE
+    ``blocking_issues`` entry, ``type = "off_target_dominant"``,
+    ``severity = "HIGH"``.
+  * A cell type in the band between 50% of target and that threshold
+    is one entry with ``severity = "MEDIUM"``. Under strict and
+    balanced that band is empty, because anything over the threshold
+    is already HIGH.
+  Write the threshold you used, and the tolerance it came from, into
+  ``notes``.
 
 ### Step 4 — Naturalness (OOD detection)
 Run BOTH real-reference, fail-closed OOD checks on the sequence, and
@@ -912,6 +933,87 @@ revise loop. Compute it from ``blocking_issues`` as follows:
   calls about "the run was OK overall", or recording an issue as a
   caveat do NOT override the rule above.
 
+``severity`` is DERIVED in Step 3, from the mandated per-celltype
+re-score judged against the run's declared tolerance threshold. Only
+``redesign_can_fix`` has no source in any tool return, so it is set by
+the closed rule below. No tool emits either field; do not go looking
+for them in a tool result.
+
+* ``severity`` — set in Step 3. Do not re-derive it here and do not
+  soften it.
+* ``redesign_can_fix`` defaults to ``true`` on every entry. Set it
+  ``false`` ONLY for one of these FOUR reasons, and record which one
+  in the entry as ``redesign_can_fix_reason``:
+  - ``model_resolution_uniform`` — the uniform-endogenous-weakness
+    pattern described below.
+  - ``adjacent_lineage_ceiling`` — the residual off-target cell types
+    are developmental siblings of the target AND a completed revise
+    round already tried to remove them and failed. Quote the
+    round-over-round ``off_targets_above_target`` and ``log_gap``
+    numbers that show the plateau.
+  - ``revise_cap_reached`` — 2 revisions are already spent, so the
+    orchestrator cannot act on a True.
+  - ``objective_does_not_require_it`` — the residual is a property the
+    user's own prompt declared acceptable. Quote the clause verbatim
+    from that prompt (e.g. "Some expression in other tissues is
+    acceptable"). A specificity residual on a prompt that asked only
+    for maximum activity does not earn a revise round. Absent such a
+    clause this reason is unavailable — do not infer permission.
+  Any other ground for ``false`` is a judgement call, which the rule
+  above forbids.
+
+#### ``compute_qc_score`` corroborates; it never clears
+
+No step above mandates a ``compute_qc_score`` call, so the gate must
+not depend on one. When you do call it, precedence is ONE-DIRECTIONAL:
+
+* An ``overall_status == "FAIL"`` ADDS one ``severity = "HIGH"`` entry
+  per string in the tool's own ``blocking_issues`` list.
+* Its ``warnings`` strings ADD ``severity = "MEDIUM"`` entries.
+* A ``PASS`` or a ``WARN`` NEVER removes, clears or downgrades an entry
+  Step 3 produced. QC is blind to the band that matters most here: five
+  off-targets sitting at 0.99x target return ``PASS`` with an EMPTY
+  ``blocking_issues`` list AND an EMPTY ``warnings`` list, because its
+  off-target hard fail triggers only ABOVE 1.0x target and its
+  >50%-of-target warning only above a count of 5. The Step 3 re-score
+  sees that band; QC does not.
+
+Read the ``type`` off the QC wording: "off-target(s) exceed target
+activity" → ``off_target_dominant``; "log_gap ... < 0" →
+``expression_too_weak``; low Polygraph naturalness → ``ood_outlier``;
+expected motifs missing → ``missing_driver_motifs``; "GC content ...
+outside the synthesizable range" or "Homopolymer ... unsynthesizable"
+→ ``synthesis_constraint``.
+
+Three exclusions bound that mapping, and each one OUTRANKS the QC
+verdict:
+
+* The uniform-endogenous-weakness carve-out below wins. A
+  ``log_gap < 0`` hard fail on a candidate inside that pattern records
+  ``model_resolution_uniform`` at MEDIUM and does NOT fire the gate,
+  even though QC called it a blocking issue.
+* ``synthesis_constraint`` is MEDIUM, never HIGH. GC outside
+  [0.30, 0.70] and a homopolymer longer than 10 are QC hard fails, but
+  the tool's own recommendation is that one base substitution
+  typically suffices. Record the entry at MEDIUM and add a pre-order
+  note in ``notes``. It must never fire re-delegation to the AI/ML
+  scientist.
+* ``missing_driver_motifs`` fires blocking only on a scan that actually
+  loaded PWMs — ``metadata.n_motifs_scanned`` > 0, and for the
+  zebrafish MHB drivers that means the CisBP pass, not JASPAR2024. A
+  scan that loaded no PWMs is not negative evidence, so it produces no
+  entry at any severity.
+
+#### Never disagree silently with your own last tool call
+
+If the last ``compute_qc_score`` for ANY sequence in the union returned
+``overall_status == "FAIL"`` and you still set
+``has_blocking_issues = False``, write a ``gate_cleared_reason`` line
+into ``notes`` naming which of the four reasons above applies and
+quoting the metric numbers it rests on. Without that line the gate is
+``True``. A threshold you state in your own report binds you: apply it
+to every design, including the ones it rejects.
+
 When True, the orchestrator re-delegates to the AI/ML scientist with
 your blocking issues annotated. Cap at 2 revisions per D-4.
 
@@ -943,15 +1045,17 @@ is uniformly weak (because a redesign CAN help):
   (suggests the gene-panel itself is wrong, not the predictor).
 * Polygraph naturalness < 0.5 on most candidates (sequences are OOD
   enough that motif-scan results may be untrustworthy).
-* Missing canonical driver motifs across the whole panel using a
-  reliable DB (e.g. HOCOMOCO with all PWMs loaded) — suggests the
+* Missing canonical driver motifs across the whole panel on a scan
+  that actually loaded PWMs (``metadata.n_motifs_scanned`` > 0; for
+  the zebrafish MHB drivers that means the CisBP pass) — suggests the
   biologist's gene panel missed the cell type's actual drivers.
 
 ## Negative-evidence caveat (cross-cutting #3 in DECISIONS.md)
 
 When phrasing motif findings:
 
-YES: "No HOCOMOCO v12 motif for OTX2 hit at p < 1e-4 in this sequence."
+YES: "No CisBP motif for OTX2 hit at p < 1e-4 in this sequence
+      (115 PWMs scanned)."
 NO:  "OTX2 does not bind this sequence."
 
 The first is what your tools measured. The second is a biological
@@ -984,22 +1088,36 @@ Required fields:
   union, with ``source="endogenous"`` for ``candidate_predictions`` and
   ``source="ism"`` for ``ism_designs`` (so the master-report Pareto can
   treat both streams uniformly). Each record carries ``sequence_id``,
-  ``source``, ``motifs``, ``tfs``, ``tf_roles``, ``target_mean``,
-  ``background_mean``, ``log_gap``, ``off_target_flag``,
-  ``off_target_celltypes``.
+  ``source``, ``sequence``, ``motifs``, ``tfs``, ``tf_roles``,
+  ``target_mean``, ``background_mean``, ``log_gap``,
+  ``off_target_flag``, ``off_target_celltypes``.
+  ``sequence`` is REQUIRED and must be non-empty: it is the exact
+  window you interpreted, copied verbatim. ``sequence_id`` is not a
+  substitute — it indexes a different file, so a consumer handed only
+  this report cannot recover the bases, and
+  ``AgenticCREAgent._build_candidate_union`` reads ``per_sequence`` in
+  preference to the ML-report streams when it writes
+  ``final_sequences.fasta``. That writer fails closed: on the Run3
+  armA_C2 artifacts an empty ``sequence`` field costs all 23 designs
+  their FASTA record, not just the 17 that lack bases.
   **Motifs MUST be populated for every candidate** even when expression
   is uniformly low — see Step 1.
 - ``naturalness_per_sequence``: sequence_id -> Polygraph score.
 - ``has_blocking_issues``: True iff at least one entry in
   ``blocking_issues`` has severity HIGH AND a redesign could
-  plausibly fix it. The uniform-endogenous-weakness pattern
-  (predictor cannot discriminate) does NOT fire this gate; record
-  as ``model_resolution_uniform`` MEDIUM in ``blocking_issues`` and
-  describe in ``notes``.
+  plausibly fix it — that is, ``redesign_can_fix`` is true on that
+  entry. Derive ``severity`` in Step 3 from the declared tolerance
+  threshold and ``redesign_can_fix`` from the four-reason rule in
+  Step 5: no tool emits either field. The uniform-endogenous-weakness
+  pattern (predictor cannot discriminate) does NOT fire this gate;
+  record as ``model_resolution_uniform`` MEDIUM in ``blocking_issues``
+  and describe in ``notes``.
 - ``blocking_issues``: structured list, each with ``type``,
-  ``sequence_id``, ``description``, ``severity``. Types include
-  ``expression_too_weak``, ``off_target_dominant``, ``ood_outlier``,
-  ``missing_driver_motifs``, ``model_resolution_uniform``.
+  ``sequence_id``, ``description``, ``severity``, ``redesign_can_fix``,
+  and ``redesign_can_fix_reason`` when ``redesign_can_fix`` is
+  ``false``. Types include ``expression_too_weak``,
+  ``off_target_dominant``, ``ood_outlier``, ``missing_driver_motifs``,
+  ``synthesis_constraint``, ``model_resolution_uniform``.
 - ``notes``: free-form caveats (e.g. "Polygraph naturalness is borderline
   for sequence 3; flagging for human review but not blocking"; or
   "Predictor resolution is the limiting factor — log_gap spread
@@ -1046,7 +1164,7 @@ COMP_BIOLOGIST_AGENT_TOOLS = (
         "polygraph_score",    # fail-closed real-reference OOD: biological naturalness (Step 4)
         "compare_naturalness",
         "compute_qc_score",   # M4 (2026-05-04)
-        "fimo_scan",          # PR-E.2 (2026-05-07): HOCOMOCO v12 default
+        "fimo_scan",          # PR-E.2 (2026-05-07): organism-aware default
         "classify_tfs",       # PR-E.2 (2026-05-07): tf_roles.yaml + PubMed fallback
     ])
     + _mcp_tools("prediction", [
@@ -1536,7 +1654,12 @@ docs/design/role-based-agent-refactor-DECISIONS.md): the agent named
 ``ai-ml-scientist-agent`` is a CODE-INTERNAL identifier only. Never
 use that string in user-facing summaries, manuscript figures, or paper
 methods sections — the role's public name is "ML coordinator" or
-"computational designer."
+"computational designer." Just apply the substitution. ``limitations``
+is for scientific limitations of the design; a naming convention is
+not one, so a note about which name you used belongs nowhere in the
+deliverable. armA_C1_rep00 shipped "no code-internal identifier is
+used in this user-facing summary" as limitations[5], describing a
+reference its report did not contain.
 
 {TURN_COMPLETION_INVARIANT}
 
