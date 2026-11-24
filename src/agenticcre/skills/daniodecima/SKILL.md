@@ -8,12 +8,22 @@ spec_anchors:
 
 # daniodecima — SKILL
 
-DanioDecima is the **zebrafish-specific checkpoint of the Decima
-architecture** trained on the Zebrahub multiome. It is the active
-checkpoint that ``model="decima"`` resolves to throughout this
-project. Read together with ``decima/SKILL.md`` — that file documents
-the architecture and Inputs / Outputs contract; this file documents
-the checkpoint specifics and lab artifact path.
+"DanioDecima" names a **zebrafish-tuned checkpoint of the Decima
+architecture**, and the bare name is ambiguous: two such checkpoints
+exist and they are not interchangeable. This file documents the
+**Zebrahub** checkpoint. Which checkpoint ``model="decima"`` resolves
+to at runtime is decided by ``paths.require("decima_checkpoint")``
+(``sdk/tools/decima_tools.py``), reading ``DECIMA_CHECKPOINT_DIR`` or
+``configs/paths.yaml``. That key bridges to the
+``daniodecima_checkpoint`` artifact in
+``src/agenticcre/data/data_manifest.yaml``, whose committed
+``legacy_default`` is the Zebrahub path in the table below. The other
+checkpoint is trained on
+**DanioCell** and has a different head space and task schema — see
+"Do not conflate the two zebrafish checkpoints" below. Read together
+with ``decima/SKILL.md`` — that file documents the architecture and
+Inputs / Outputs contract; this file documents the checkpoint
+specifics and lab artifact path.
 
 ## Inputs
 
@@ -36,12 +46,31 @@ checkpoint changes the *weights*, not the *interface*.
 
 | Attribute | Value |
 |---|---|
-| **Lab artifact path** | ``/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0`` |
+| **Lab artifact path (Zebrahub checkpoint)** | ``/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0`` |
 | **Training data** | Zebrahub multiome (annotated_data/objects_v2) |
+| **Task schema** | V2 — ``obs`` columns ``zebrafish_anatomy_ontology_class_fine`` + ``timepoint``. Reading that column pair is how you confirm you loaded this checkpoint and not the DanioCell one. |
 | **Head count** | 304 heads, where one head = (anatomical label, timepoint). 154 labels x 10 timepoints, SPARSE (~20% occupancy) — not a cross product, and not 304 per timepoint. |
 | **Reference genome** | GRCz11 |
 | **Pretraining** | Initialized from the human Decima checkpoint, then zebrafish-tuned (lr=3e-5, seed=42) |
-| **Owner** | Royer lab; see CLAUDE.md "Reference Data Paths". Contributor credit is in `AUTHORS` and `CITATION.cff`. |
+| **Owner** | Royer lab. Contributor credit is in `AUTHORS` and `CITATION.cff`. |
+
+## Do not conflate the two zebrafish checkpoints
+
+Two zebrafish Decima checkpoints exist and both get called
+"DanioDecima" in conversation. They are measurably different head
+spaces, so a number measured on one does not transfer to the other.
+
+| | Zebrahub (this file) | DanioCell |
+|---|---|---|
+| Task schema | V2: ``zebrafish_anatomy_ontology_class_fine`` + ``timepoint`` | V3: ``identity.super`` + ``stage.group`` |
+| Stage strings | ten ``<N>hpf`` / ``<N>dpf`` points; there is no 18hpf | padded hpf RANGES such as ``" 14-21"`` |
+| Artifact in this repo | the path in the table above | none committed — ``data/atlases/atlas_registry.json``'s ``daniocell`` entry carries ``local_paths: {}`` |
+| Code that recognizes it | works out of the box | ``sdk/tools/decima_tools.py`` (column branch), ``sdk/tools/atlas_tools.py`` (``DANIOCELL_STAGE_GROUPS``) and ``tools/zebrafish_decima_tools.py`` all branch on the V3 column pair in-tree — no extra setup is needed |
+
+Reporting rule: name the checkpoint in every reported score, figure
+caption and ``oracle`` field. Never write one checkpoint name against
+both atlases (for example ``"atlas": "Zebrahub/DanioCell"``) — that
+claims a head space that does not exist.
 
 ## Default parameters
 
@@ -50,23 +79,25 @@ zebrafish-specific use:
 
 | Parameter | Default | Notes |
 |---|---|---|
-| ``insertion_site`` | ``MHB_default`` (chr4:29480218) | Use ``pIGLET14a`` for the wet-lab constructs (see CLAUDE.md construct registry). |
+| ``insertion_site`` | ``MHB_default`` (chr4:29480218) | Use ``pIGLET14a`` for the wet-lab constructs (see the construct registry in ``agenticcre.construct``). |
 | ``cargo`` | EBFP (717 bp; FP registry) | Other FPs available: GFP, eGFP, sfGFP, mStayGold, mNeonGreen, mCherry, mKate2, mScarlet3, tdTomato, iRFP670. |
 | ``conda env`` | ``gReLu`` | Do NOT ``pip install decima`` — pins gReLU ≤ 1.0.10 and breaks HuggingFace zoo. |
 
 ## Tool integration
 
-DanioDecima is dispatched through the same model-agnostic MCP tools
-as Decima — pass ``model="decima"`` (the project's only Decima
-checkpoint is DanioDecima):
+This checkpoint is dispatched through the same model-agnostic MCP
+tools as Decima — pass ``model="decima"``; which checkpoint that
+resolves to is decided by ``paths.require("decima_checkpoint")``, not
+by this call site:
 
 - ``mcp__prediction__predict_activity(model="decima", ...)``
 - ``mcp__optimization__optimize_sequence(model="decima", ...)``
 
-When the project gains a second Decima checkpoint (e.g. a mouse-tuned
-variant), the dispatcher will accept ``model="daniodecima"`` /
-``model="decima-mouse"`` explicitly. Until then, ``model="decima"``
-unambiguously means DanioDecima for zebrafish.
+``model="daniodecima"`` is accepted as an alias and currently
+dispatches the same way, so it does NOT select between the two
+zebrafish checkpoints. "DanioDecima" as a spoken or written name still
+refers to whichever of the two the speaker means — confirm with the
+task-column test in the table above before you report a number.
 
 ## Trade-offs
 
