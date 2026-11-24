@@ -737,8 +737,12 @@ async def census_de_genes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
         "that the gene has no peaks. error='tss_ambiguous' means a symbol you "
         "passed names more than one GTF gene record, so no TSS was chosen for "
         "it: read `genes_ambiguous` for the competing gene_ids and loci, pick "
-        "one, and treat that symbol's side/strand/tss_position as missing. Use "
-        "this for celltype-restricted "
+        "one, and treat that symbol's side/strand/tss_position as missing. "
+        "Trust `side` and `strand` only when strand_resolved is true. The "
+        "return is PAGED: limit defaults to 25 rows out of n_matched, so read "
+        "per_gene_counts and genes_trimmed_out before concluding that a gene "
+        "has no qualifying peak, and raise limit or page with offset for the "
+        "rest. Use this for celltype-restricted "
         "distal-enhancer candidate selection; do NOT "
         "interpret motif/TF mechanism here (that's the comp-biologist).",
         "peaks_from_de_genes",
@@ -805,6 +809,25 @@ async def census_de_genes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
                 "type": "boolean",
                 "default": False,
                 "description": "Include all 31 z_<celltype> columns per row",
+            },
+            "limit": {
+                "type": "integer",
+                "default": 25,
+                "description": (
+                    "Rows on this page. Paging runs in a coverage-first order, so "
+                    "each query gene's best peak survives the cut before any gene's "
+                    "second peak does. Read per_gene_counts and genes_trimmed_out "
+                    "before concluding a gene has no qualifying peak"
+                ),
+            },
+            "offset": {
+                "type": "integer",
+                "default": 0,
+                "description": (
+                    "Skip this many rows of the paging order before filling the "
+                    "page. Use it with limit to reach the rows n_matched counts "
+                    "and this page does not carry"
+                ),
             },
             "cache_path": {
                 "type": "string",
