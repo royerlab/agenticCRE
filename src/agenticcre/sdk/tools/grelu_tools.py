@@ -94,9 +94,28 @@ def grelu_predict(
     Returns:
         {
             "model": ..., "organism": ..., "total_tracks": int,
+            "aggregate_length": str,
+            "provenance": {"repo_id": ..., "filename": ...,
+                           "model_task_count": int, "module_file": ...},
             "summary": {"mean": ..., "max": ..., "min": ..., "std": ...},
-            "filtered": {track_label: value, ...}  # only if celltypes given
+            "filtered": {track_label: value, ...},  # only if celltypes given
+            "filtered_indices": [int, ...],
+            # Present ONLY when some celltype query matched no track:
+            "unresolved_celltypes": [str, ...],
+            "celltype_coverage_note": str,
         }
+
+        READ ``unresolved_celltypes`` WHENEVER YOU PASS ``celltypes``. A query
+        that matches no track no longer aborts the call: the labels that did
+        resolve are scored and the rest are listed here, with
+        ``celltype_coverage_note`` saying what that means. ``filtered`` is then
+        NOT the panel you asked for, so do not report specificity, off-target
+        activity or a count of cell types checked over it without first
+        resolving or excluding the missing labels. A call where NOTHING
+        resolves still raises. ``total_tracks`` always equals the model's task
+        count: the task axis is resolved against it, and a prediction block
+        that matches no axis raises instead of returning a pooled score for the
+        wrong quantity.
     """
     tools = get_grelu_tools_instance(model=model, organism=organism, device=device)
     return tools.predict_activity(
@@ -130,8 +149,16 @@ def grelu_list_celltypes(
         {
             "model": ..., "organism": ..., "description": ...,
             "total_tracks": int, "filtered_count": int,
-            "columns": [...], "tracks": [{...}, ...]
+            "returned_count": int, "max_rows": int, "truncated": bool,
+            "columns": [...], "tracks": [{...}, ...],
+            "truncation_note": str,  # present only when truncated is True
         }
+
+        ``filtered_count`` counts the matches; ``returned_count`` counts the
+        rows actually in ``tracks``. When ``truncated`` is True the two differ
+        and ``tracks`` is a partial list. Never conclude that a track type is
+        absent from the model from a truncated payload: raise ``max_rows`` or
+        narrow ``contains`` / ``assay`` first.
     """
     tools = get_grelu_tools_instance(model=model, organism=organism, device=device)
     return tools.list_celltypes(contains=contains, assay=assay, max_rows=max_rows)
@@ -229,6 +256,11 @@ def grelu_optimize(
             Legacy "log_gap" is a deprecated alias for "difference", with
             unchanged scores and explicit requested/resolved provenance. No
             extra logarithm is applied, including for signed/zero MPRA outputs.
+            T and B are aggregates, not necessarily means: `on_aggfunc` /
+            `off_aggfunc` on `GReLUTools.optimize_sequence` set them, default
+            "mean" / "max". This wrapper does not forward those arguments yet,
+            so a call through it always runs the default pair. The result dict
+            and the trajectory CSV name the pair either way.
         seed: torch seed for reproducibility.
         output_csv: trajectory CSV path. Auto-named if None.
         batch_size, num_workers: passed to `grelu.design.evolve`.
@@ -238,6 +270,14 @@ def grelu_optimize(
         {
             "best_sequence": str, "best_score": float, "best_iteration": int,
             "target_mean_final": float, "background_mean_final": float,
+            # The two values above are aggregates; these name the functions
+            # that produced them.
+            "on_aggfunc": str, "off_aggfunc": str,
+            # "explicit" when off_target_celltypes was given, otherwise
+            # "all_other_tracks" - an implicit background that can be
+            # degenerate on a many-track model.
+            "off_target_source": str,
+            "batch_size_requested": int, "batch_size_effective": int,
             "num_iterations": int,  # executed mutation rounds (seed is round 0)
             "max_iterations": int, "requested_max_iterations": int,
             "objective": str, "output_csv": str,

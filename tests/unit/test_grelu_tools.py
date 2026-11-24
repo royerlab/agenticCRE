@@ -229,6 +229,9 @@ class TestOptimizeSequence:
             "target_mean", "background_mean", "sequence",
             "time_elapsed", "converged",
             "objective", "objective_requested", "objective_formula", "prediction_scale",
+            # target_mean / background_mean are whatever on_aggfunc /
+            # off_aggfunc produced, so the CSV names the pair that made them.
+            "on_aggfunc", "off_aggfunc",
         ]
         assert header == expected
 
