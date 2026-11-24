@@ -565,19 +565,50 @@ class CensusTools:
             # lands on the unbounded Mode D read below. Only compute the
             # vocabulary lookup when it is actually needed: a recognised
             # tissue with zero matches is a genuine `contains` miss.
+            #
+            # An empty vocabulary is NOT evidence that the tissue is wrong.
+            # `_tissue_vocabulary` returns [] when the column is absent or not
+            # dictionary-encoded, and the fallback it uses then reads
+            # `.unique()` on a frame that has zero rows by construction, so it
+            # returns [] as well. Reading "no vocabulary" as "not in the
+            # vocabulary" would tell the caller that a valid tissue does not
+            # exist and point it at an empty `valid_tissue_values`. The three
+            # states are reported apart: True, False, and None for undecided.
+            tissue_recognised: Optional[bool]
             if n_cells > 0:
                 tissue_recognised = True
                 tissue_vocab: List[str] = []
                 near_tissues: List[str] = []
             else:
                 tissue_vocab = _tissue_vocabulary(obs, tissue_col)
-                tissue_recognised = bool(tissue_vocab) and str(tissue) in tissue_vocab
-                near_tissues = (
-                    [] if tissue_recognised
-                    else _closest_tissue_values(str(tissue), tissue_vocab)
-                )
+                if not tissue_vocab:
+                    tissue_recognised = None
+                    near_tissues = []
+                else:
+                    tissue_recognised = str(tissue) in tissue_vocab
+                    near_tissues = (
+                        [] if tissue_recognised
+                        else _closest_tissue_values(str(tissue), tissue_vocab)
+                    )
 
-            if not tissue_recognised:
+            if tissue_recognised is None:
+                # Zero cells matched the tissue clause and the vocabulary could
+                # not be read, so neither the tissue name nor `contains` is
+                # established as the cause. Say that, and name no list to pick
+                # from, because there is none.
+                guidance = (
+                    f"The {tissue_col} filter {str(tissue)!r} matched zero "
+                    f"cells before any celltype filter ran, so the `contains` "
+                    f"filter is not the cause. Census did not return a "
+                    f"{tissue_col} vocabulary for this read, so this tool "
+                    f"CANNOT say whether {str(tissue)!r} is a real "
+                    f"{tissue_col} value: `tissue_recognised` is null and "
+                    f"`valid_tissue_values` is empty for that reason, not "
+                    f"because the vocabulary is empty. Check the spelling "
+                    f"against the CZ CELLxGENE schema before concluding that "
+                    f"this tissue holds no cells."
+                )
+            elif not tissue_recognised:
                 contains_note = (
                     "it was not set" if contains is None else f"it was {contains!r}"
                 )
@@ -641,13 +672,17 @@ class CensusTools:
                 "n_distinct_celltypes": int(counts.shape[0]),
                 "tissue_recognised": tissue_recognised,
                 "valid_tissue_values": (
-                    [] if tissue_recognised else tissue_vocab[:_MAX_TISSUE_VOCAB]
+                    [] if tissue_recognised is True
+                    else tissue_vocab[:_MAX_TISSUE_VOCAB]
                 ),
                 # Emit 0 alongside the suppressed [] in the recognised case
                 # rather than the full vocabulary count next to an empty
                 # list — the vocabulary is only computed at all when the
-                # tissue was NOT recognised (see above).
-                "n_valid_tissue_values": 0 if tissue_recognised else len(tissue_vocab),
+                # tissue was NOT recognised (see above). It is also 0 when
+                # `tissue_recognised` is null, because no vocabulary was read.
+                "n_valid_tissue_values": (
+                    0 if tissue_recognised is True else len(tissue_vocab)
+                ),
                 "closest_tissue_values": near_tissues,
                 "top_celltypes": top_celltypes_out,
                 "coverage_summary": coverage,

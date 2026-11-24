@@ -430,3 +430,84 @@ class TestPromptsDoNotMandateATissueFreeCensusCall:
             f"tissue (the shape the tool guidance now warns against): "
             f"{violations}"
         )
+
+
+class TestAnUnreadableVocabularyIsNotAVerdict:
+    """A guard must not read "no vocabulary" as "not in the vocabulary".
+
+    `_tissue_vocabulary` returns [] on three different conditions: the column
+    is absent, the column is not dictionary-encoded, or `.unique()` raised.
+    The fallback branch it uses for a non-categorical column reads `.unique()`
+    on a frame that has zero rows by construction, so it returns [] there too.
+
+    The ported code did `bool(tissue_vocab) and tissue in tissue_vocab`, so
+    every one of those conditions produced `tissue_recognised: False` plus the
+    sentence "Census has no tissue_general value 'liver'" — a verdict on a
+    valid tissue, delivered from a measurement that was never taken, pointing
+    the caller at an empty `valid_tissue_values`.
+
+    The guard must fire on a real unrecognised tissue (TestUnrecognisedTissue-
+    IsReportedAsSuch) and must not fire on a real recognised one
+    (test_recognised_tissue_keeps_the_contains_guidance), so this class pins
+    the third state only.
+    """
+
+    @staticmethod
+    def _obs_without_a_vocabulary():
+        """A zero-row obs frame whose tissue column carries no categories.
+
+        Plain object dtype, which is what a Census release that stops
+        dictionary-encoding this column would hand back. `.unique()` on zero
+        rows is empty, so no vocabulary can be recovered from it.
+        """
+        return pd.DataFrame(
+            {
+                "cell_type": pd.Series([], dtype="object"),
+                "cell_type_ontology_term_id": pd.Series([], dtype="object"),
+                "tissue_general": pd.Series([], dtype="object"),
+                "development_stage": pd.Series([], dtype="object"),
+                "development_stage_ontology_term_id": pd.Series([], dtype="object"),
+            }
+        )
+
+    def test_vocabulary_read_returns_nothing_for_this_frame(self):
+        """The precondition, asserted rather than assumed."""
+        from agenticcre.tools.census_tools import _tissue_vocabulary
+
+        assert _tissue_vocabulary(self._obs_without_a_vocabulary(), "tissue_general") == []
+
+    def test_no_vocabulary_does_not_claim_the_tissue_is_unrecognised(self):
+        from agenticcre.tools.census_tools import CensusTools
+
+        open_soma_p, get_obs_p = _patch_census(self._obs_without_a_vocabulary())
+        with open_soma_p, get_obs_p:
+            result = CensusTools().browse_celltypes(
+                organism="human", tissue="liver", contains=None, top_n=200
+            )
+
+        assert result["n_cells_in_tissue"] == 0
+        assert result.get("tissue_recognised") is None, (
+            "a vocabulary that could not be read was reported as a verdict: "
+            f"tissue_recognised={result.get('tissue_recognised')!r}"
+        )
+        guidance = result.get("guidance", "")
+        assert "Census has no" not in guidance, guidance
+        assert "CANNOT say" in guidance, guidance
+        # It must still clear `contains`, which is the whole point of the
+        # n_cells == 0 branch.
+        assert "Broaden or revise the `contains` term" not in guidance
+
+    def test_no_vocabulary_offers_no_list_to_pick_from(self):
+        """An empty list must not be presented as a menu."""
+        from agenticcre.tools.census_tools import CensusTools
+
+        open_soma_p, get_obs_p = _patch_census(self._obs_without_a_vocabulary())
+        with open_soma_p, get_obs_p:
+            result = CensusTools().browse_celltypes(
+                organism="human", tissue="liver", contains=None, top_n=200
+            )
+
+        assert result.get("valid_tissue_values") == []
+        assert result.get("n_valid_tissue_values") == 0
+        assert result.get("closest_tissue_values") == []
+        assert "Re-issue this call with a tissue from" not in result.get("guidance", "")
