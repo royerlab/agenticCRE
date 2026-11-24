@@ -1266,11 +1266,20 @@ class MLPredictionReport:
 
                 {
                     "candidate_index": int,        # index into BiologistReport.candidates
+                    "sequence": str,               # the scored window itself
                     "target_mean": float,
                     "background_mean": float,
                     "log_gap": float,
                     "top_off_targets": List[Tuple[str, float]],
                 }
+
+            ``sequence`` carries the exact window that was scored.
+            ``candidate_index`` alone is not enough: it indexes a
+            *different* file (``biologist_report.json``), so a consumer
+            handed only this report cannot recover the bases. The
+            comp-biologist scans motifs on those bases, so an entry
+            without a non-empty ``sequence`` emits a ``RuntimeWarning``
+            (see Validation below).
 
         ism_designs: Per-ISM-run results (1–3 entries). Each entry has
             shape::
@@ -1295,9 +1304,15 @@ class MLPredictionReport:
             optimization was performed on it — comp-biologist should
             consider both."``).
 
-    Schemas of the inner dicts are intentionally documented (not
-    enforced) so this report stays forward-compatible with new ISM
-    metrics without bumping the schema version.
+    Schemas of the inner dicts are otherwise documented (not enforced)
+    so this report stays forward-compatible with new ISM metrics
+    without bumping the schema version.
+
+    Validation (in ``__post_init__``):
+        - Every ``candidate_predictions`` entry missing a non-empty
+          ``sequence`` emits ``RuntimeWarning``. Downstream motif QC
+          reads the window from this report, so an omitted sequence
+          silently produces an empty motif list.
     """
 
     model_used: str
@@ -1305,6 +1320,31 @@ class MLPredictionReport:
     candidate_predictions: List[Dict[str, Any]] = field(default_factory=list)
     ism_designs: List[Dict[str, Any]] = field(default_factory=list)
     notes: str = ""
+
+    def __post_init__(self) -> None:
+        # Motif QC downstream needs the bases, not an index into another
+        # file. Warn (do not raise) so an otherwise-good report still
+        # lands — raising would abort every load of a report written
+        # before this field existed.
+        missing = [
+            i
+            for i, p in enumerate(self.candidate_predictions)
+            if not (isinstance(p, dict) and str(p.get("sequence") or "").strip())
+        ]
+        if missing:
+            warnings.warn(
+                f"MLPredictionReport.candidate_predictions entries {missing} "
+                "carry no non-empty `sequence` "
+                "(agenticcre.sdk.result.MLPredictionReport.__post_init__ — "
+                "no stacklevel is passed here because this fires from a "
+                "dataclass-generated __init__, where stacklevel=2 would "
+                "resolve to '<string>' and name no real file). Downstream "
+                "motif QC reads the scored window from this report, so "
+                "those candidates will be reported with empty motif "
+                "lists. Copy the scored window into each entry's "
+                "`sequence` field.",
+                RuntimeWarning,
+            )
 
     def to_dict(self) -> Dict[str, Any]:
         """Return a JSON-serializable dict representation."""
@@ -1374,14 +1414,24 @@ def make_per_sequence_entry(
     tf_roles: Optional[List[Dict[str, Any]]] = None,
     off_target_celltypes: Optional[List[str]] = None,
     ratio_epsilon: float = 0.1,
+    sequence: str = "",
 ) -> Dict[str, Any]:
     """Build one ``InterpretationReport.per_sequence`` entry with first-class
     profile fields so Step 3 produces a uniform, schematized profile for BOTH
-    endogenous candidates and ISM designs (not ad-hoc keys on one sequence)."""
+    endogenous candidates and ISM designs (not ad-hoc keys on one sequence).
+
+    ``sequence`` is the second copy of the same missing-bases defect that
+    ``MLPredictionReport.candidate_predictions`` had: this is the builder
+    ``AgenticCREAgent._build_candidate_union`` actually reads (it prefers
+    ``InterpretationReport.per_sequence`` over the ML-report streams), and
+    the one that feeds ``final_sequences.fasta``. Callers should pass the
+    scored window; it defaults to "" for backward compatibility with
+    existing call sites."""
     offs = off_target_celltypes or []
     return {
         "sequence_id": sequence_id,
         "source": source,
+        "sequence": sequence,
         "motifs": motifs or [],
         "tfs": tfs or [],
         "tf_roles": tf_roles or [],
@@ -1415,6 +1465,7 @@ class InterpretationReport:
                 {
                     "sequence_id": str,
                     "source": str,                   # "endogenous" | "ism"
+                    "sequence": str,                 # the interpreted window
                     "motifs": List[Dict],            # FIMO matches
                     "tfs": List[str],                # detected TF names
                     "tf_roles": List[Dict],          # classify_tfs output
