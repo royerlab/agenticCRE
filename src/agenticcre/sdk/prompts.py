@@ -1244,7 +1244,12 @@ Always validate important designs:
 - Verify specificity scores with decima_predict
 - Check naturalness / OOD with BOTH quick_ood_score (oracle in-distribution)
   and polygraph_score (biological naturalness vs a real CRE catalog) —
-  both are real-reference, fail-closed checks that test different things
+  both are real-reference, fail-closed checks. ZEBRAFISH DESIGNS ONLY:
+  there is no mammalian naturalness reference in this repo, so for a human
+  or mouse design BOTH checks are unavailable and both refuse to score.
+  Report that as a known coverage gap, not as a reporting gap or a tool
+  failure, and do not switch reference_set to work around it — every
+  reference set is zebrafish.
 - Validate motifs if biologically relevant
 
 ### 5. Synthesize and Report
