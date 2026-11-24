@@ -166,3 +166,28 @@ echo "  HF_HOME: ${HF_HOME}"
 echo "  AGENTICCRE_DATA_DIR: ${AGENTICCRE_DATA_DIR}"
 echo "  agenticcre build: ${AGENTICCRE_BUILD_PATH}"
 echo "  agenticcre sha:   ${AGENTICCRE_BUILD_SHA}"
+
+# --- you-are-in-another-tree warning ------------------------------------------
+#
+# The guard above proves the shadow TOOK EFFECT. It does not prove the shadow is
+# the tree you are standing in. Sourcing ANOTHER worktree's copy by absolute
+# path shadows that worktree, by design, so `source /other/wt/scripts/
+# activate_grelu.sh` makes your tests exercise its source while you sit in your
+# own tree. On 2026-08-31 that produced about 450 phantom test failures across
+# six branches, and it entered through instructions handed to 37 agents at once.
+#
+# This is a WARNING, not a refusal: shadowing another tree on purpose is a valid
+# thing to do. It also only helps once every worktree carries it, because the
+# copy being sourced is the one that runs. That is why
+# scripts/assert_agenticcre_tree.sh exists as a separate command: this script
+# runs in whatever shell sources it, and if that source line is piped or wrapped
+# in $( ), its exports die in a subshell while this banner still prints from
+# inside it.
+_AG_HERE="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+if [ -n "${_AG_HERE}" ] && [ "${PYTHONPATH%%:*}" != "${_AG_HERE}/src" ]; then
+    echo "  !! WARNING: shadow is ${PYTHONPATH%%:*}" >&2
+    echo "  !!          but you are in  ${_AG_HERE}" >&2
+    echo "  !! Tests here will run against the OTHER tree's source." >&2
+    echo "  !! Source this repo's own copy instead:  source ./scripts/activate_grelu.sh" >&2
+fi
+unset _AG_HERE
