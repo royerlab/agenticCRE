@@ -177,7 +177,8 @@ endpoint behind the prediction tool (Tier 2b).
 | DanioCell | Browse the separate [Farrell Lab atlas](https://daniocell.nichd.nih.gov/) for cell identities and developmental stages. |
 
 The linked Zebrahub collection contained 17 datasets when checked on 2026-11-23.
-All 17 expression assets responded to HTTP range requests with a valid HDF5 signature.
+A live Wilcoxon comparison in each of the 17 expression assets used 20 target
+and 20 background cells. [Per-dataset groups and versions](../validation/zebrahub-discover-2026-11-23.json)
 The full atlas contains 120,444 cells. The stage and lineage datasets overlap the full
 atlas, so select one dataset per comparison. Census release `2025-11-08` covers
 human, mouse and three additional primates. [Census release contents](https://chanzuckerberg.github.io/cellxgene-census/cellxgene_census_docsite_data_release_info.html)
