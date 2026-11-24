@@ -215,6 +215,7 @@ def test_mammalian_known_cres_returns_serialisable_records(
     )
 
     assert result["count"] == 1
+    assert result["coordinate_convention"] == "1-based inclusive"
     assert result["records"] == [
         {
             "source": "encode_screen",

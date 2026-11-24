@@ -70,6 +70,8 @@ def test_fetch_encode_screen_cres_posts_window_and_normalises(monkeypatch: pytes
     assert "h3k27ac=strong" in df.loc[1, "evidence"]
     assert calls[0]["url"] == encode_screen.SCREEN_PRIMARY_URL
     assert calls[0]["json"]["region"] == "chr3:181611924-181811924"
+    assert calls[0]["json"]["start"] == 181611923
+    assert calls[0]["json"]["end"] == 181811924
     assert calls[0]["json"]["genome"] == "hg38"
     assert calls[0]["timeout"] == 7
 

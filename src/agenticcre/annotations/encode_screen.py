@@ -73,7 +73,7 @@ def _build_payload(window: GeneWindow) -> dict[str, Any]:
         "assembly": window.assembly,
         "genome": genome,
         "chrom": window.chrom,
-        "start": int(window.start),
+        "start": int(window.start) - 1,
         "end": int(window.end),
         "region": window.region,
         "gene_symbol": window.gene_symbol,
@@ -160,9 +160,12 @@ def _normalise_row(row: Mapping[str, Any], window: GeneWindow) -> dict[str, Any]
                 evidence_bits.append(f"{key}={value}")
         evidence = "; ".join(evidence_bits) if evidence_bits else None
 
-    if start is None or end is None:
+    if start is None or end is None or start < 0 or end <= start:
         return None
-    if int(end) < int(window.start) or int(start) > int(window.end):
+    # SCREEN returns BED coordinates. Normalize to the 1-based inclusive
+    # convention used by GeneWindow, the TSS, and extract_genomic_sequences.
+    start += 1
+    if end < window.start or start > window.end:
         return None
 
     return {

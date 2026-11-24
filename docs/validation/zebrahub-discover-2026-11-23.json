@@ -1,0 +1,244 @@
+{
+  "collection_id": "051dcb93-8464-4f9a-86e5-6db84a90e425",
+  "validation": "Direct Discover tools. Each comparison used the two largest observed labels, a 40-cell budget and three ranked genes.",
+  "datasets": [
+    {
+      "dataset_id": "ffcbb546-dee0-4073-bd21-22abdd88aa49",
+      "title": "zf_atlas_2dpf_v4_release",
+      "cell_count": 15483,
+      "dataset_version_id": "a89610a3-019b-42bc-8dcb-cded8a1a5ee0",
+      "label_column": "zebrafish_anatomy_ontology_class",
+      "target": "diencephalon",
+      "background": "mesenchymal cell",
+      "cells_used": {
+        "diencephalon": 20,
+        "mesenchymal cell": 20
+      },
+      "ranked_genes_checked": 3
+    },
+    {
+      "dataset_id": "ef7660a1-6f5c-4959-aa99-a7039dec3001",
+      "title": "zf_atlas_endoderm_v4_release",
+      "cell_count": 2215,
+      "dataset_version_id": "d19df3ed-dc58-42c2-b3a8-ce14d7812301",
+      "label_column": "annotation",
+      "target": "liver",
+      "background": "gut_intestinal_epithelium",
+      "cells_used": {
+        "liver": 20,
+        "gut_intestinal_epithelium": 20
+      },
+      "ranked_genes_checked": 3
+    },
+    {
+      "dataset_id": "e6930ca8-0ae9-4282-939e-538d27343d30",
+      "title": "zf_atlas_16hpf_v4_release",
+      "cell_count": 6297,
+      "dataset_version_id": "d8051baa-e2cf-492d-9b1f-e8c0f507e4cd",
+      "label_column": "zebrafish_anatomy_ontology_class",
+      "target": "periderm",
+      "background": "midbrain hindbrain boundary",
+      "cells_used": {
+        "midbrain hindbrain boundary": 20,
+        "periderm": 20
+      },
+      "ranked_genes_checked": 3
+    },
+    {
+      "dataset_id": "dc48e814-6e58-4052-aa48-ea3fba1ac232",
+      "title": "zf_atlas_3dpf_v4_release",
+      "cell_count": 22473,
+      "dataset_version_id": "023d044b-5b29-4b16-8411-b3c4bc75402c",
+      "label_column": "zebrafish_anatomy_ontology_class",
+      "target": "forebrain",
+      "background": "neuron",
+      "cells_used": {
+        "neuron": 20,
+        "forebrain": 20
+      },
+      "ranked_genes_checked": 3
+    },
+    {
+      "dataset_id": "c2f3768b-14f7-432b-9881-bbff4ff8a3f3",
+      "title": "zf_atlas_CNS_v4_release",
+      "cell_count": 43690,
+      "dataset_version_id": "555acbdb-969b-4be5-bbe9-9bd29431efe6",
+      "label_column": "annotation",
+      "target": "hindbrain",
+      "background": "neurons",
+      "cells_used": {
+        "hindbrain": 20,
+        "neurons": 20
+      },
+      "ranked_genes_checked": 3
+    },
+    {
+      "dataset_id": "bda11068-8857-407d-b20f-36f0ef055ab6",
+      "title": "zf_atlas_hematopoetic_endothelial_v4_release",
+      "cell_count": 5441,
+      "dataset_version_id": "327f697d-61d9-43ee-b453-129f48476a2b",
+      "label_column": "annotation",
+      "target": "erythroblast",
+      "background": "macrophage",
+      "cells_used": {
+        "erythroblast": 20,
+        "macrophage": 20
+      },
+      "ranked_genes_checked": 3
+    },
+    {
+      "dataset_id": "b4a101bc-f02f-49d3-9c41-74de64b70441",
+      "title": "zf_atlas_10dpf_v4_release",
+      "cell_count": 20579,
+      "dataset_version_id": "dc74007c-ecdc-458a-bd54-6148a81d464a",
+      "label_column": "zebrafish_anatomy_ontology_class",
+      "target": "dermis",
+      "background": "epidermal cell",
+      "cells_used": {
+        "dermis": 20,
+        "epidermal cell": 20
+      },
+      "ranked_genes_checked": 3
+    },
+    {
+      "dataset_id": "a1bfd76a-0e7f-4c5c-a054-cd0357d0df5e",
+      "title": "zf_atlas_14hpf_v4_release",
+      "cell_count": 3862,
+      "dataset_version_id": "01a2f9c8-1b5a-432e-91b8-623973c03fcd",
+      "label_column": "zebrafish_anatomy_ontology_class",
+      "target": "midbrain hindbrain boundary neural keel",
+      "background": "epidermal cell",
+      "cells_used": {
+        "epidermal cell": 20,
+        "midbrain hindbrain boundary neural keel": 20
+      },
+      "ranked_genes_checked": 3
+    },
+    {
+      "dataset_id": "8270f31f-d247-409a-a99e-ad16ac6da02a",
+      "title": "zf_atlas_neuralcrest_v4_release",
+      "cell_count": 2177,
+      "dataset_version_id": "51c39e04-4275-4bd2-83d0-decd3cb1265f",
+      "label_column": "annotation",
+      "target": "oligodendrocyte",
+      "background": "xanthoblast",
+      "cells_used": {
+        "oligodendrocyte": 20,
+        "xanthoblast": 20
+      },
+      "ranked_genes_checked": 3
+    },
+    {
+      "dataset_id": "6219124e-8a8c-415d-beb4-118510b12d90",
+      "title": "zf_atlas_24hpf_v4_release",
+      "cell_count": 12914,
+      "dataset_version_id": "a277d513-d874-4870-85a3-702353936852",
+      "label_column": "zebrafish_anatomy_ontology_class",
+      "target": "diencephalon",
+      "background": "hematopoietic system",
+      "cells_used": {
+        "diencephalon": 20,
+        "hematopoietic system": 20
+      },
+      "ranked_genes_checked": 3
+    },
+    {
+      "dataset_id": "3b3da2d8-b7a5-4c33-ba60-d189fa208e2b",
+      "title": "zf_atlas_periderm_v4_release",
+      "cell_count": 16628,
+      "dataset_version_id": "a3e25ce1-2b98-41f0-adc5-09c1e0890093",
+      "label_column": "annotation",
+      "target": "epidermis",
+      "background": "periderm",
+      "cells_used": {
+        "epidermis": 20,
+        "periderm": 20
+      },
+      "ranked_genes_checked": 3
+    },
+    {
+      "dataset_id": "2e9e7165-484a-429e-8e1f-dbd0459c8aec",
+      "title": "zf_atlas_full_v4_release",
+      "cell_count": 120444,
+      "dataset_version_id": "866b50f9-ba4d-4f8f-bfa8-11de7a0f1223",
+      "label_column": "zebrafish_anatomy_ontology_class",
+      "target": "epidermal cell",
+      "background": "diencephalon",
+      "cells_used": {
+        "epidermal cell": 20,
+        "diencephalon": 20
+      },
+      "ranked_genes_checked": 3
+    },
+    {
+      "dataset_id": "21fc706e-89da-487f-84d8-11520be15618",
+      "title": "zf_atlas_19hpf_v4_release",
+      "cell_count": 5899,
+      "dataset_version_id": "81454438-e212-4019-8eff-88e5e2352ade",
+      "label_column": "zebrafish_anatomy_ontology_class",
+      "target": "hindbrain neural tube",
+      "background": "diencephalon",
+      "cells_used": {
+        "diencephalon": 20,
+        "hindbrain neural tube": 20
+      },
+      "ranked_genes_checked": 3
+    },
+    {
+      "dataset_id": "178b614c-776f-41ed-9807-a929044f15a3",
+      "title": "zf_atlas_mesoderm_v4_release",
+      "cell_count": 50271,
+      "dataset_version_id": "834c088b-2db5-4602-b93c-9075a3c05a88",
+      "label_column": "annotation",
+      "target": "cranial_mesenchyme",
+      "background": "axial_mesoderm",
+      "cells_used": {
+        "axial_mesoderm": 20,
+        "cranial_mesenchyme": 20
+      },
+      "ranked_genes_checked": 3
+    },
+    {
+      "dataset_id": "0c27ac2a-694c-4c45-952c-753abc90f910",
+      "title": "zf_atlas_12hpf_v4_release",
+      "cell_count": 6699,
+      "dataset_version_id": "4de3cc8d-d4c5-4ef8-b285-d1f2f0b06c39",
+      "label_column": "zebrafish_anatomy_ontology_class",
+      "target": "hindbrain neural plate",
+      "background": "tail bud",
+      "cells_used": {
+        "hindbrain neural plate": 20,
+        "tail bud": 20
+      },
+      "ranked_genes_checked": 3
+    },
+    {
+      "dataset_id": "06635970-b870-42bb-b5b7-ad6c06dde014",
+      "title": "zf_atlas_10hpf_v4_release",
+      "cell_count": 1251,
+      "dataset_version_id": "55bcb42a-32b1-4cfd-a944-5a58382626a4",
+      "label_column": "zebrafish_anatomy_ontology_class",
+      "target": "ectodermal cell",
+      "background": "anterior neural plate",
+      "cells_used": {
+        "anterior neural plate": 20,
+        "ectodermal cell": 20
+      },
+      "ranked_genes_checked": 3
+    },
+    {
+      "dataset_id": "03a2d90e-f2cb-409d-8e4b-863eddd00296",
+      "title": "zf_atlas_5dpf_v4_release",
+      "cell_count": 24987,
+      "dataset_version_id": "1117ea08-ca7e-4b08-9e73-8bae9fd196ad",
+      "label_column": "zebrafish_anatomy_ontology_class",
+      "target": "epidermal cell",
+      "background": "enteric musculature",
+      "cells_used": {
+        "enteric musculature": 20,
+        "epidermal cell": 20
+      },
+      "ranked_genes_checked": 3
+    }
+  ]
+}

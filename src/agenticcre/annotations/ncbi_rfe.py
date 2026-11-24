@@ -54,8 +54,10 @@ def _feature_to_row(feature: Any, window: GeneWindow) -> dict[str, Any] | None:
     loc = feature.location
     rel_start = int(loc.start)
     rel_end = int(loc.end)
+    # Biopython locations are zero-based and exclude the end. window.start
+    # is the 1-based position of the first base of the efetch record.
     genomic_start = int(window.start) + rel_start
-    genomic_end = int(window.start) + rel_end
+    genomic_end = int(window.start) + rel_end - 1
 
     biotype = _qualifier_first(feature, ("regulatory_class", "function", "note")) or "regulatory"
     evidence = _qualifier_join(

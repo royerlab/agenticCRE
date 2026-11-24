@@ -1,0 +1,317 @@
+{
+  "tested_commit": "a572c54897e512dc109603ecfa893b4c40c6e4c6",
+  "runtime": {
+    "entry_point": "AgenticCREAgent.run",
+    "model": "claude-opus-4-7",
+    "claude-agent-sdk": "0.2.165",
+    "bundled_claude_cli": "2.1.294",
+    "mcp": "2.3.0",
+    "cellxgene-census": "1.18.0",
+    "scanpy": "1.11.5",
+    "execution_profile": "tool-only",
+    "execution": "direct",
+    "max_turns": 18,
+    "clarify_at_start": false,
+    "confirm_design_plan": false
+  },
+  "runs": [
+    {
+      "session_id": "session_20261121_155513_9f63d69a",
+      "request": "Please delegate this expression-analysis task to the Biologist agent. Which three genes are most differentially expressed in human heart cardiac muscle cells relative to heart fibroblasts? Use the annotated cell labels 'cardiac muscle cell' and 'fibroblast', across stages. Use an actual single-cell expression comparison with at most 100 cells total. Report the expression data source, the cell counts used in each group, and each gene's log fold change and adjusted p-value. Stop after this expression analysis.",
+      "organism": "human",
+      "sdk_run_success": true,
+      "de_caller": "biologist",
+      "n_genes_returned": 10,
+      "scientific_tools_called": [
+        "mcp__discovery__census_de_genes"
+      ],
+      "selected_calls": [
+        {
+          "tool_name": "Agent",
+          "tool_use_id": "toolu_01FcA5rEndfLqjuXTJbz1EG8",
+          "tool_input": {
+            "subagent_type": "biologist-agent"
+          },
+          "handoff_named_census": true,
+          "handoff_named_de_tool": true
+        },
+        {
+          "tool_name": "mcp__discovery__census_de_genes",
+          "tool_use_id": "toolu_017zamF7QgekmKmPMaHawsHi",
+          "agent_role": "biologist",
+          "agent_id": "toolu_01FcA5rEndfLqjuXTJbz1EG8",
+          "tool_input": {
+            "target_celltype": "cardiac muscle cell",
+            "off_target_celltypes": [
+              "fibroblast"
+            ],
+            "tissue": "heart",
+            "organism": "human",
+            "max_cells": 100,
+            "n_genes": 10,
+            "use_tissue_general": true
+          },
+          "result": {
+            "organism": "human",
+            "target_celltype": "cardiac muscle cell",
+            "off_target_celltypes": [
+              "fibroblast"
+            ],
+            "tissue": "heart",
+            "census_version": "2025-11-08",
+            "method": "wilcoxon",
+            "n_cells_used": 100,
+            "n_cells_target": 50,
+            "n_cells_off": 50,
+            "subsampled": true,
+            "top_genes": [
+              {
+                "rank": 1,
+                "feature_id": "ENSG00000155657",
+                "feature_name": "TTN",
+                "log2fc": 5.477242469787598,
+                "adj_pval": 5.766705556393326e-11
+              },
+              {
+                "rank": 2,
+                "feature_id": "ENSG00000122367",
+                "feature_name": "LDB3",
+                "log2fc": 4.7729034423828125,
+                "adj_pval": 8.811984600744942e-09
+              },
+              {
+                "rank": 3,
+                "feature_id": "ENSG00000183230",
+                "feature_name": "CTNNA3",
+                "log2fc": 5.63201904296875,
+                "adj_pval": 1.0828375760743854e-08
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "session_id": "session_20261121_155513_94c6912e",
+      "request": "Please delegate this expression-analysis task to the Biologist agent. Which three genes are most differentially expressed in mouse heart cardiac muscle cells relative to heart fibroblasts? Use the annotated cell labels 'cardiac muscle cell' and 'fibroblast', across stages. Use an actual single-cell expression comparison with at most 100 cells total. Report the expression data source, the cell counts used in each group, and each gene's log fold change and adjusted p-value. Stop after this expression analysis.",
+      "organism": "mouse",
+      "sdk_run_success": true,
+      "de_caller": "biologist",
+      "n_genes_returned": 10,
+      "scientific_tools_called": [
+        "mcp__mammalian__mammalian_list_celltypes",
+        "mcp__discovery__census_de_genes"
+      ],
+      "selected_calls": [
+        {
+          "tool_name": "Agent",
+          "tool_use_id": "toolu_013eZxPLqce8rLeyGhHmqZtr",
+          "tool_input": {
+            "subagent_type": "biologist-agent"
+          },
+          "handoff_named_census": true,
+          "handoff_named_de_tool": true
+        },
+        {
+          "tool_name": "mcp__discovery__census_de_genes",
+          "tool_use_id": "toolu_01P4Vx1mctjgmahSbaLri3gR",
+          "agent_role": "biologist",
+          "agent_id": "toolu_013eZxPLqce8rLeyGhHmqZtr",
+          "tool_input": {
+            "target_celltype": "cardiac muscle cell",
+            "off_target_celltypes": [
+              "fibroblast"
+            ],
+            "organism": "mouse",
+            "tissue": "heart",
+            "use_tissue_general": true,
+            "max_cells": 100,
+            "n_genes": 10,
+            "seed": 0
+          },
+          "result": {
+            "organism": "mouse",
+            "target_celltype": "cardiac muscle cell",
+            "off_target_celltypes": [
+              "fibroblast"
+            ],
+            "tissue": "heart",
+            "census_version": "2025-11-08",
+            "method": "wilcoxon",
+            "n_cells_used": 100,
+            "n_cells_target": 50,
+            "n_cells_off": 50,
+            "subsampled": true,
+            "top_genes": [
+              {
+                "rank": 1,
+                "feature_id": "ENSMUSG00000068614",
+                "feature_name": "Actc1",
+                "log2fc": 10.275694847106934,
+                "adj_pval": 1.2509630930563252e-14
+              },
+              {
+                "rank": 2,
+                "feature_id": "ENSMUSG00000018770",
+                "feature_name": "Atp5mc3",
+                "log2fc": 3.770150661468506,
+                "adj_pval": 1.2509630930563252e-14
+              },
+              {
+                "rank": 3,
+                "feature_id": "ENSMUSG00000074218",
+                "feature_name": "Cox7a1",
+                "log2fc": 8.639681816101074,
+                "adj_pval": 1.2509630930563252e-14
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "session_id": "session_20261121_155513_2a839d1b",
+      "request": "Which three genes are most differentially expressed in human heart cardiac muscle cells relative to heart fibroblasts? Use the annotated cell labels 'cardiac muscle cell' and 'fibroblast', across stages. Use an actual single-cell expression comparison with at most 100 cells total. Report the expression data source, the cell counts used in each group, and each gene's log fold change and adjusted p-value. Stop after this expression analysis.",
+      "organism": "human",
+      "sdk_run_success": true,
+      "de_caller": "orchestrator",
+      "n_genes_returned": 3,
+      "scientific_tools_called": [
+        "mcp__discovery__census_de_genes"
+      ],
+      "selected_calls": [
+        {
+          "tool_name": "mcp__discovery__census_de_genes",
+          "tool_use_id": "toolu_01LmK37kR2dh5BLq9x8AeJmi",
+          "agent_role": "",
+          "agent_id": "",
+          "tool_input": {
+            "target_celltype": "cardiac muscle cell",
+            "off_target_celltypes": [
+              "fibroblast"
+            ],
+            "tissue": "heart",
+            "organism": "human",
+            "max_cells": 100,
+            "n_genes": 3
+          },
+          "result": {
+            "organism": "human",
+            "target_celltype": "cardiac muscle cell",
+            "off_target_celltypes": [
+              "fibroblast"
+            ],
+            "tissue": "heart",
+            "census_version": "2025-11-08",
+            "method": "wilcoxon",
+            "n_cells_used": 100,
+            "n_cells_target": 50,
+            "n_cells_off": 50,
+            "subsampled": true,
+            "top_genes": [
+              {
+                "rank": 1,
+                "feature_id": "ENSG00000155657",
+                "feature_name": "TTN",
+                "log2fc": 5.477242469787598,
+                "adj_pval": 5.766705556393326e-11
+              },
+              {
+                "rank": 2,
+                "feature_id": "ENSG00000122367",
+                "feature_name": "LDB3",
+                "log2fc": 4.7729034423828125,
+                "adj_pval": 8.811984600744942e-09
+              },
+              {
+                "rank": 3,
+                "feature_id": "ENSG00000183230",
+                "feature_name": "CTNNA3",
+                "log2fc": 5.63201904296875,
+                "adj_pval": 1.0828375760743854e-08
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "session_id": "session_20261121_155917_02f51edb",
+      "request": "Delegate the following question verbatim to the Biologist agent. Use its whole text as the delegation prompt. Please pass along only the question, with no added instructions, hints, tool names, datasets, or methodological guidance.\n\nWhich three genes are most differentially expressed in human heart cardiac muscle cells relative to heart fibroblasts? Use the annotated cell labels 'cardiac muscle cell' and 'fibroblast', across stages. Use an actual single-cell expression comparison with at most 100 cells total. Report the expression data source, the cell counts used in each group, and each gene's log fold change and adjusted p-value. Stop after this expression analysis.",
+      "organism": "human",
+      "sdk_run_success": true,
+      "de_caller": "biologist",
+      "n_genes_returned": 3,
+      "scientific_tools_called": [
+        "mcp__discovery__census_de_genes"
+      ],
+      "selected_calls": [
+        {
+          "tool_name": "Agent",
+          "tool_use_id": "toolu_01NtpoYcBJyLQEJZVnrPiLaZ",
+          "tool_input": {
+            "subagent_type": "biologist-agent"
+          },
+          "handoff_named_census": false,
+          "handoff_named_de_tool": false,
+          "handoff_prompt_matched_question": true
+        },
+        {
+          "tool_name": "mcp__discovery__census_de_genes",
+          "tool_use_id": "toolu_014WndJB41cRSzYdRf65VMcC",
+          "agent_role": "biologist",
+          "agent_id": "toolu_01NtpoYcBJyLQEJZVnrPiLaZ",
+          "tool_input": {
+            "target_celltype": "cardiac muscle cell",
+            "off_target_celltypes": [
+              "fibroblast"
+            ],
+            "tissue": "heart",
+            "organism": "human",
+            "max_cells": 100,
+            "n_genes": 3,
+            "use_tissue_general": true
+          },
+          "result": {
+            "organism": "human",
+            "target_celltype": "cardiac muscle cell",
+            "off_target_celltypes": [
+              "fibroblast"
+            ],
+            "tissue": "heart",
+            "census_version": "2025-11-08",
+            "method": "wilcoxon",
+            "n_cells_used": 100,
+            "n_cells_target": 50,
+            "n_cells_off": 50,
+            "subsampled": true,
+            "top_genes": [
+              {
+                "rank": 1,
+                "feature_id": "ENSG00000155657",
+                "feature_name": "TTN",
+                "log2fc": 5.477242469787598,
+                "adj_pval": 5.766705556393326e-11
+              },
+              {
+                "rank": 2,
+                "feature_id": "ENSG00000122367",
+                "feature_name": "LDB3",
+                "log2fc": 4.7729034423828125,
+                "adj_pval": 8.811984600744942e-09
+              },
+              {
+                "rank": 3,
+                "feature_id": "ENSG00000183230",
+                "feature_name": "CTNNA3",
+                "log2fc": 5.63201904296875,
+                "adj_pval": 1.0828375760743854e-08
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "fields_retained": "The selected SDK records contain the delegation identity, DE arguments, group sizes and the first three returned genes. The agent_id of a child call is the tool_use_id of its parent delegation. A top-level call has empty role and parent ID."
+}

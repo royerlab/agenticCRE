@@ -392,7 +392,7 @@ def mammalian_known_cres(
     sources: Optional[Sequence[str]] = None,
     window_kb: int = 100,
 ) -> Dict[str, Any]:
-    """Return known CRE annotations near a mammalian gene."""
+    """Return known CRE annotations near a mammalian gene, with 1-based inclusive intervals."""
     org = normalise_mammalian_organism(species)
     df = fetch_known_cres(
         gene_symbol=gene_symbol,
@@ -506,6 +506,7 @@ def mammalian_known_cres(
         # make a caller deduce the build, and never name one build for rows that
         # are on two.
         "assembly": assembly,
+        "coordinate_convention": "1-based inclusive",
         # Every build present, so a null `assembly` still says what to expect.
         # A null ENTRY in this list is a record that does not state its build:
         # unknown, not the build of the record beside it.

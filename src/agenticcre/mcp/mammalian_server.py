@@ -273,7 +273,8 @@ async def mammalian_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     "mammalian_known_cres",
     enrich_description(
         "Fetch known mammalian CRE annotations near a gene from ENCODE SCREEN "
-        "and/or NCBI RefSeq Functional Elements",
+        "and/or NCBI RefSeq Functional Elements. Intervals are 1-based inclusive. "
+        "Use each record's assembly when extracting sequence.",
         "mammalian_known_cres",
         risk_tier="LOW",
         when_to_use="Use before design when the user supplies a gene or wants endogenous CRE context",

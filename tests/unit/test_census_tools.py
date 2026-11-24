@@ -754,7 +754,11 @@ class TestDEGenesEdgeCases:
 
         assert "error" not in r
         assert r["top_genes"], "explicit-mode DE returned no genes"
-        assert r["n_cells_target"] > 0 and r["n_cells_off"] > 0
+        assert r["data_source"] == "CELLxGENE Census"
+        assert r["cell_type_counts"] == {
+            "hepatocyte": 60, "Kupffer cell": 40, "hepatic stellate cell": 30,
+        }
+        assert (r["n_cells_target"], r["n_cells_off"]) == (60, 70)
 
     def test_groups_too_small_for_wilcoxon_are_dropped_not_fatal(self):
         """A celltype with too few cells is reported, not allowed to poison the call."""

@@ -55,7 +55,7 @@ SMOKE = textwrap.dedent('''
 
     servers = create_all_servers()
     expected = {'prediction': 8, 'optimization': 13, 'analysis': 17,
-                'discovery': 17, 'synthesis': 5, 'mammalian': 4}
+                'discovery': 20, 'synthesis': 5, 'mammalian': 4}
     assert set(servers) == set(expected), set(servers)
     for name, config in servers.items():
         assert config['name'] == name

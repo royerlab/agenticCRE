@@ -1066,6 +1066,12 @@ class CensusTools:
             "n_cells_used": int(adata.n_obs),
             "n_cells_target": n_target,
             "n_cells_off": n_off,
+            "data_source": "CELLxGENE Census",
+            "cell_type_counts": {
+                str(label): int(count)
+                for label, count in adata.obs["cell_type"].value_counts().items()
+                if count > 0
+            },
             "subsampled": subsampled,
             "max_cells": max_cells,
             "dropped_celltypes": dropped_celltypes,

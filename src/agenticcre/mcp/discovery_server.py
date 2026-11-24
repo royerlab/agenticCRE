@@ -367,8 +367,8 @@ async def refine_promoter_boundaries_mcp(args: Dict[str, Any]) -> Dict[str, Any]
 @tool(
     "de_analysis",
     enrich_description(
-        "Compute differentially expressed genes for a target cell type compared "
-        "to all other cell types. Returns top genes with log fold changes and p-values",
+        "Compute differential expression in the local Zebrahub RNA atlas for "
+        "a zebrafish cell type. Returns ranked genes with log fold changes and p-values",
         "de_analysis",
         when_to_use="Use to find marker genes whose promoters can seed optimization",
     ),
@@ -670,14 +670,49 @@ async def census_validate_expression_mcp(args: Dict[str, Any]) -> Dict[str, Any]
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 
+_ZEBRAHUB_SCOPE = {
+    "dataset": {"type": "string", "description": "Exact Discover dataset ID or title from zebrahub_list_datasets."},
+    "timepoint": {"type": ["string", "null"], "default": None,
+                  "description": "Source stage. Pass null for all stages of the selected dataset."},
+}
+
+
+async def _run_zebrahub(name, args):
+    from agenticcre.sdk.tools import zebrahub_tools
+    result = await asyncio.to_thread(getattr(zebrahub_tools, name), **args)
+    return {"content": [{"type": "text", "text": json.dumps(result)}],
+            "isError": "error" in result}
+
+
+@tool("zebrahub_list_datasets", "Browse stage, lineage and full Zebrahub public RNA datasets.",
+      {"type": "object", "properties": {}})
+async def zebrahub_list_datasets_mcp(args):
+    return await _run_zebrahub("zebrahub_list_datasets", args)
+
+
+@tool("zebrahub_list_celltypes", "List observed Zebrahub Discover anatomical labels and counts.",
+      {"type": "object", "properties": _ZEBRAHUB_SCOPE})
+async def zebrahub_list_celltypes_mcp(args):
+    return await _run_zebrahub("zebrahub_list_celltypes", args)
+
+
+@tool("zebrahub_de_genes", "Compute zebrafish expression-only Wilcoxon DE from a public Discover RNA dataset.",
+      {"type": "object", "required": ["target_celltype"], "properties": {
+          **_ZEBRAHUB_SCOPE, "target_celltype": {"type": "string"},
+          "off_target_celltypes": {"type": "array", "items": {"type": "string"}},
+          "max_cells": {"type": "integer", "minimum": 4, "maximum": 50000},
+          "top_n": {"type": "integer", "minimum": 1, "maximum": 1000}}})
+async def zebrahub_de_genes_mcp(args):
+    return await _run_zebrahub("zebrahub_de_genes", args)
+
+
 @tool(
     "census_de_genes",
     enrich_description(
         "Compute Wilcoxon top-N marker genes for a target celltype vs "
         "off-targets in CZ CELLxGENE Census via scanpy.rank_genes_groups. "
-        "Returns ranked Ensembl IDs with log-fold-change and adjusted p-value. "
-        "Use to pick endogenous regulatory regions for ISM seeds — top "
-        "markers' promoters are good cell-type-specific enhancer candidates. "
+        "Returns ranked Ensembl IDs and gene symbols with log-fold-change and "
+        "adjusted p-value. These markers identify loci for regulatory annotation. "
         "Subsamples to max_cells (default 50,000); ~30-90s for max_cells=50k, "
         "~10s for max_cells=5k.",
         "census_de_genes",
@@ -702,7 +737,7 @@ async def census_validate_expression_mcp(args: Dict[str, Any]) -> Dict[str, Any]
             "max_cells": {
                 "type": "integer",
                 "default": 50000,
-                "description": "5,000 = fast; 50,000+ = publication-quality.",
+                "description": "Maximum total cells sampled for the comparison.",
             },
             "use_tissue_general": {"type": "boolean", "default": True},
             "seed": {"type": "integer", "default": 0},
@@ -863,6 +898,9 @@ def create_discovery_server():
             census_browse_mcp,
             census_validate_expression_mcp,
             census_de_genes_mcp,
+            zebrahub_list_datasets_mcp,
+            zebrahub_list_celltypes_mcp,
+            zebrahub_de_genes_mcp,
             peaks_from_de_genes_mcp,
         ],
     )
