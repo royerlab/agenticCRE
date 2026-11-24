@@ -82,9 +82,28 @@ def grelu_predict(
     Returns:
         {
             "model": ..., "organism": ..., "total_tracks": int,
+            "aggregate_length": str,
+            "provenance": {"repo_id": ..., "filename": ...,
+                           "model_task_count": int, "module_file": ...},
             "summary": {"mean": ..., "max": ..., "min": ..., "std": ...},
-            "filtered": {track_label: value, ...}  # only if celltypes given
+            "filtered": {track_label: value, ...},  # only if celltypes given
+            "filtered_indices": [int, ...],
+            # Present ONLY when some celltype query matched no track:
+            "unresolved_celltypes": [str, ...],
+            "celltype_coverage_note": str,
         }
+
+        READ ``unresolved_celltypes`` WHENEVER YOU PASS ``celltypes``. A query
+        that matches no track no longer aborts the call: the labels that did
+        resolve are scored and the rest are listed here, with
+        ``celltype_coverage_note`` saying what that means. ``filtered`` is then
+        NOT the panel you asked for, so do not report specificity, off-target
+        activity or a count of cell types checked over it without first
+        resolving or excluding the missing labels. A call where NOTHING
+        resolves still raises. ``total_tracks`` always equals the model's task
+        count: the task axis is resolved against it, and a prediction block
+        that matches no axis raises instead of returning a pooled score for the
+        wrong quantity.
     """
     tools = get_grelu_tools_instance(model=model, organism=organism, device=device)
     return tools.predict_activity(

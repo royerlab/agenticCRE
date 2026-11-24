@@ -327,3 +327,140 @@ def test_list_celltypes_wrapper_docstring_names_the_truncation_keys():
     doc = grelu_list_celltypes.__doc__ or ""
     for key in ("returned_count", "max_rows", "truncated", "truncation_note"):
         assert key in doc, key
+
+
+# ===========================================================================
+# A partial celltype resolution keeps what resolved
+# ===========================================================================
+
+_SIX_LABELS = ["muscle", "myo", "hepato", "neuron", "cardiac", "T cell"]
+
+
+def _six_label_tasks() -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "name": [
+                "Skeletal Muscle Cell",   # muscle
+                "Myotube",                # myo
+                "Hepatocyte",             # hepato
+                "Neuron",                 # neuron
+                "Cardiac Fibroblast",     # cardiac
+                "Naive B lymphocyte",     # nothing matches 'T cell'
+            ]
+        }
+    )
+
+
+def _six_label_tools() -> GReLUTools:
+    tasks = _six_label_tasks()
+    per_track = (np.arange(len(tasks), dtype=np.float32) + 1.0) / 10.0
+    return _tools_with(tasks, per_track.reshape(1, len(tasks), 1))
+
+
+def test_five_of_six_labels_resolve_and_the_miss_is_named():
+    """A run asked for six labels, ran an 8.06 s forward pass, then discarded
+    all five resolved index sets over the sixth."""
+    tools = _six_label_tools()
+
+    result = tools.predict_activity("A" * 200, celltypes=list(_SIX_LABELS))
+
+    assert result["unresolved_celltypes"] == ["T cell"]
+    assert result["filtered_indices"] == [0, 1, 2, 3, 4]
+    # Each of the five labels resolves on its own: five index sets, not one
+    # lucky match that happens to cover the union.
+    for label in _SIX_LABELS[:-1]:
+        idx, unresolved = tools._resolve_celltypes_partial([label])
+        assert idx and not unresolved, label
+
+
+def test_all_labels_unresolved_still_raises():
+    tools = _six_label_tools()
+
+    with pytest.raises(ValueError, match="No track matches any celltype query"):
+        tools.predict_activity("A" * 200, celltypes=["T cell", "podocyte"])
+
+
+def test_partial_panel_note_travels_with_the_partial_result():
+    """A bare list of strings does not say what the caller must not conclude.
+
+    A caller that ignores `unresolved_celltypes` reports specificity over a
+    panel missing cell types it believes it checked. The note carries that
+    instruction in the payload, where it is read.
+    """
+    tools = _six_label_tools()
+
+    result = tools.predict_activity("A" * 200, celltypes=list(_SIX_LABELS))
+
+    note = result["celltype_coverage_note"]
+    assert "unresolved_celltypes" in note
+    assert "specificity" in note.lower()
+    assert "list_celltypes" in note
+
+
+def test_no_partial_panel_note_when_every_label_resolves():
+    """Negative case, so the note cannot be attached unconditionally."""
+    tools = _six_label_tools()
+
+    result = tools.predict_activity("A" * 200, celltypes=list(_SIX_LABELS[:-1]))
+
+    assert "unresolved_celltypes" not in result
+    assert "celltype_coverage_note" not in result
+
+
+def test_caller_errors_still_raise_rather_than_becoming_unresolved():
+    """An out-of-range index and an empty query are caller errors, not misses.
+
+    Routing either into `unresolved` would turn a typo into a silently smaller
+    panel.
+    """
+    tools = _six_label_tools()
+
+    with pytest.raises(ValueError, match="out of range"):
+        tools._resolve_celltypes_partial([99])
+    with pytest.raises(ValueError, match="empty or whitespace"):
+        tools._resolve_celltypes_partial(["   "])
+
+
+def test_strict_resolver_keeps_its_message_and_is_what_optimize_uses():
+    """The partial path must not leak into the objective.
+
+    An unresolved target or off-target label still raises, so ISM never
+    silently optimises a panel that is missing a cell type the caller asked
+    for.
+    """
+    from unittest.mock import patch
+
+    tools = _six_label_tools()
+
+    with pytest.raises(ValueError, match=r"No track matches celltype query 'T cell'"):
+        tools._resolve_celltypes(["hepato", "T cell"])
+
+    def fake_evolve(**kwargs):
+        raise AssertionError("evolve must not run when a label is unresolved")
+
+    with patch("grelu.design.evolve", side_effect=fake_evolve):
+        with pytest.raises(ValueError, match=r"No track matches celltype query 'T cell'"):
+            tools.optimize_sequence(
+                target_celltypes=["hepato", "T cell"],
+                off_target_celltypes=["neuron"],
+                start_sequence="A" * 200,
+                max_iterations=1,
+                verbose=False,
+            )
+        with pytest.raises(ValueError, match=r"No track matches celltype query 'T cell'"):
+            tools.optimize_sequence(
+                target_celltypes=["hepato"],
+                off_target_celltypes=["neuron", "T cell"],
+                start_sequence="A" * 200,
+                max_iterations=1,
+                verbose=False,
+            )
+
+
+def test_predict_wrapper_docstring_names_the_partial_panel_keys():
+    """`grelu_predict`'s docstring is the MCP tool description the agent sees."""
+    from agenticcre.sdk.tools.grelu_tools import grelu_predict
+
+    doc = grelu_predict.__doc__ or ""
+    for key in ("unresolved_celltypes", "celltype_coverage_note", "provenance"):
+        assert key in doc, key

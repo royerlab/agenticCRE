@@ -159,6 +159,19 @@ TRUNCATION_NOTE = (
     "about what the model does or does not cover."
 )
 
+# `unresolved_celltypes` carries a list of strings and nothing that says what
+# the caller must not conclude from a panel that lost a label. The whole point
+# of returning partial scores is that they do not describe the panel that was
+# asked for, so the result says that where it is read.
+PARTIAL_PANEL_NOTE = (
+    "PARTIAL PANEL. `filtered` covers ONLY the celltype queries that matched a "
+    "track. The queries in unresolved_celltypes matched nothing and were never "
+    "scored, so this result does not describe the panel you asked for: do not "
+    "report specificity, off-target activity or 'checked N cell types' over it. "
+    "Find each missing label's real name with list_celltypes(contains=...) and "
+    "re-run, or state in the report which cell types went unscored."
+)
+
 
 # Model registry: (model_short_name, organism) -> config
 # seq_len is filled in at load time from model.data_params when None.
@@ -328,15 +341,26 @@ class GReLUTools:
             ).to_numpy()
         return mask
 
-    def _resolve_celltypes(
+    def _resolve_celltypes_partial(
         self, names_or_idx: List[Union[str, int]]
-    ) -> List[int]:
-        """Resolve indices or literal labels (exact first, substring fallback)."""
+    ) -> Tuple[List[int], List[str]]:
+        """Resolve as many queries as possible; report the rest.
+
+        Returns ``(indices, unresolved)``. Labels match exact first, then as a
+        literal substring. An out-of-range integer index and an empty query
+        still raise, because both are caller errors rather than a vocabulary
+        miss.
+
+        A run asked for six labels, ran an 8.06 s forward pass, and returned
+        only ``"No track matches celltype query 'T cell'"``. The five index
+        sets that had resolved were discarded with it.
+        """
         if not names_or_idx:
-            return []
+            return [], []
         self._load_model()
         df = self._tasks_df
         indices: List[int] = []
+        unresolved: List[str] = []
 
         for item in names_or_idx:
             if isinstance(item, (int, np.integer)):
@@ -354,13 +378,30 @@ class GReLUTools:
             mask = self._match_task_text(df, query, exact_first=True)
             found = df.index[mask].tolist()
             if not found:
-                raise ValueError(
-                    f"No track matches celltype query {item!r} "
-                    f"(checked columns: {list(df.columns)})"
-                )
+                unresolved.append(str(item))
+                continue
             indices.extend(found)
 
-        return sorted(set(int(i) for i in indices))
+        return sorted(set(int(i) for i in indices)), unresolved
+
+    def _resolve_celltypes(
+        self, names_or_idx: List[Union[str, int]]
+    ) -> List[int]:
+        """Resolve indices or literal labels (exact first, substring fallback).
+
+        Raises on the first unresolvable query. ``optimize_sequence`` uses this
+        strict form on both its target and its off-target list, so an objective
+        is never built over a panel that is missing a label the caller asked
+        for. Callers that would rather keep the queries that did resolve use
+        ``_resolve_celltypes_partial`` and read ``unresolved``.
+        """
+        indices, unresolved = self._resolve_celltypes_partial(names_or_idx)
+        if unresolved:
+            raise ValueError(
+                f"No track matches celltype query {unresolved[0]!r} "
+                f"(checked columns: {list(self._tasks_df.columns)})"
+            )
+        return indices
 
     def _pool_length_axis(
         self, preds: Any, aggregate_length: str = "sum"
@@ -441,6 +482,14 @@ class GReLUTools:
         ``_pool_length_axis``). ``provenance`` names the checkpoint and the
         module file that produced the numbers, because a shape check alone
         cannot tell a correct block from an incorrect one of the same shape.
+
+        Celltype queries that match no track are listed in
+        ``unresolved_celltypes`` and the queries that did resolve are still
+        scored; a call where nothing resolves raises. This changes what the
+        caller sees: one unmatched label used to discard the whole forward
+        pass, and a caller that ignores ``unresolved_celltypes`` can now report
+        over a panel missing cell types it believes it checked.
+        ``optimize_sequence`` stays strict and raises on any unresolved label.
         """
         self._load_model()
         seq = self._validate_sequence(sequence)
@@ -468,7 +517,12 @@ class GReLUTools:
         }
 
         if celltypes:
-            indices = self._resolve_celltypes(celltypes)
+            indices, unresolved = self._resolve_celltypes_partial(celltypes)
+            if not indices:
+                raise ValueError(
+                    f"No track matches any celltype query in {list(celltypes)!r} "
+                    f"(checked columns: {list(self._tasks_df.columns)})"
+                )
             filtered = {}
             for idx in indices:
                 row = self._tasks_df.iloc[idx]
@@ -481,6 +535,11 @@ class GReLUTools:
                 filtered[key] = float(pooled[idx])
             result["filtered"] = filtered
             result["filtered_indices"] = indices
+            if unresolved:
+                result["unresolved_celltypes"] = unresolved
+                # The scores that came back are real; the panel is not the one
+                # the caller asked for. Say so next to the data.
+                result["celltype_coverage_note"] = PARTIAL_PANEL_NOTE
 
         return result
 
