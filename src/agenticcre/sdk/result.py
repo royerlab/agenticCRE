@@ -68,34 +68,28 @@ class SequenceProvenance(str, Enum):
             field directly.
         TOOL: A design or optimization tool returned the sequence in its
             output. An oracle scored it.
-        PROSE_SCRAPE: A regular expression took the sequence out of the
-            orchestrator's own final text. No tool produced it and no
-            oracle scored it. Treat it as a model-invented string.
+        DISCOVERY: A successful genomic extraction returned the exact DNA
+            quoted in the final answer. The source call is recorded in
+            metadata["final_sequence_evidence"].
+        PROSE_SCRAPE: The final text supplied the sequence. Successful
+            scoring calls for those bases are recorded separately.
     """
     UNKNOWN = "unknown"
     TOOL = "tool"
+    DISCOVERY = "discovery"
     PROSE_SCRAPE = "prose_scrape"
 
 
-# Status for a run whose only sequence came from prose scraping. The run
-# produced no tool-derived design, so it is not a success, but the
-# scraped string is kept for a human to inspect.
+# The result keeps a candidate available for inspection without claiming a design.
 STATUS_UNVERIFIED_SEQUENCE = "unverified_sequence"
 
-# Error message written on an unverified-sequence run.
 UNVERIFIED_SEQUENCE_MESSAGE = (
-    "No design tool returned a sequence. The sequence in this result was "
-    "scraped from the agent's own text (provenance=prose_scrape) and no "
-    "oracle scored it. Do not treat it as a completed design."
+    "The final answer supplied this sequence (provenance=prose_scrape). "
+    "No design tool returned it."
 )
 
-# Appended to UNVERIFIED_SEQUENCE_MESSAGE when the run had already recorded
-# tool scores. Those scores describe some other sequence, so they are moved
-# out of DesignResult.scores rather than left beside a sequence no oracle
-# scored.
 ORPHANED_SCORES_MESSAGE = (
-    "Tool scores recorded earlier in this run were computed for a different "
-    "sequence; they are kept under "
+    "Scores without a recorded match to these bases are kept under "
     "metadata['scores_not_for_designed_sequence']."
 )
 
@@ -571,7 +565,7 @@ class DesignResult:
         designed_sequence: The final optimized DNA sequence
         sequence_provenance: Where ``designed_sequence`` came from. One of
             the ``SequenceProvenance`` values ("unknown", "tool",
-            "prose_scrape"). Defaults to "unknown", so a caller must
+            "discovery", "prose_scrape"). Defaults to "unknown", so a caller must
             never read a missing record as "a tool produced it".
             Construction raises ValueError when the result holds a
             sequence, claims a design and records "unknown"; use
@@ -590,14 +584,9 @@ class DesignResult:
     Status values:
         - "designed": A sequence was designed/optimized (decima_optimize was called)
         - "completed": Analysis task completed successfully (no design expected)
-        - "unverified_sequence": The sequence present was not returned by
-          a tool. Either it was scraped from the agent's own text
-          (provenance "prose_scrape") or no assignment site recorded
-          where it came from (provenance "unknown"). ``success`` is
-          False. The sequence is kept for a human to inspect. ``scores``
-          is empty, because no oracle scored that sequence; any scores the
-          run had recorded for another sequence are moved to
-          ``metadata["scores_not_for_designed_sequence"]``.
+        - "unverified_sequence": The run returned a candidate for inspection
+          without a verified design. A quoted sequence can be traced to a
+          discovery tool. Scores linked to these bases stay in ``scores``.
         - "incomplete": A requested design ended without a tool-derived sequence
         - "declined": The user refused the proposed design plan
         - "cancelled": The user stopped the run
@@ -693,7 +682,7 @@ class DesignResult:
 
     @property
     def sequence_is_tool_derived(self) -> bool:
-        """True only when a tool returned ``designed_sequence``."""
+        """True when a design tool returned ``designed_sequence``."""
         return (
             normalize_sequence_provenance(self.sequence_provenance)
             == SequenceProvenance.TOOL.value
@@ -753,7 +742,8 @@ class DesignResult:
             return ""
 
         if header is None:
-            header = f">{self.target_celltype}_{self.timepoint}_designed"
+            label = "endogenous" if self.sequence_provenance == SequenceProvenance.DISCOVERY else "designed"
+            header = f">{self.target_celltype}_{self.timepoint}_{label}"
             if self.specificity_score:
                 header += f"_score{self.specificity_score:.3f}"
 
@@ -772,10 +762,7 @@ class DesignResult:
         status_display = {
             "designed": "DESIGNED (sequence optimized)",
             "completed": "COMPLETED (analysis task)",
-            STATUS_UNVERIFIED_SEQUENCE: (
-                "UNVERIFIED SEQUENCE (scraped from agent text, no tool "
-                "produced it)"
-            ),
+            STATUS_UNVERIFIED_SEQUENCE: "UNVERIFIED SEQUENCE",
             "failed": "FAILED",
             "incomplete": "INCOMPLETE DESIGN",
             "declined": "DECLINED BY USER",
@@ -801,9 +788,8 @@ class DesignResult:
             lines.append(f"Sequence provenance: {provenance}")
             if self.sequence_is_prose_scraped:
                 lines.append(
-                    "  WARNING: no tool returned this sequence. It was "
-                    "scraped from the agent's own text and no oracle "
-                    "scored it."
+                    "  WARNING: no tool returned this sequence as a verified design. "
+                    "The final text supplied it."
                 )
             elif provenance == SequenceProvenance.UNKNOWN.value:
                 lines.append(
@@ -811,6 +797,14 @@ class DesignResult:
                     "for this sequence."
                 )
             lines.append(f"Sequence: {self.designed_sequence[:50]}...")
+
+        candidate = self.metadata.get("endogenous_candidate")
+        if isinstance(candidate, dict) and candidate.get("source"):
+            source = candidate["source"]["tool"]
+            lines.append(f"Endogenous candidate: {len(candidate['sequence'])} bp from {source}")
+            for record in candidate["scoring_calls"]:
+                values = ", ".join(f"{key}={value:.4g}" for key, value in record["metrics"].items())
+                lines.append(f"  {record['tool']}: {values}")
 
         if self.scores:
             lines.append("\nScores:")

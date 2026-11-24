@@ -1,0 +1,112 @@
+"""Tie a sequence quoted in the final answer to structured tool records."""
+
+from dataclasses import dataclass, field
+from math import isfinite
+
+from agenticcre.hooks import _strip_mcp_prefix
+from agenticcre.tool_results import parse_tool_output, tool_call_error
+
+
+_DISCOVERY_ROWS = {"extract_genomic_sequences": "sequences", "extract_promoters": "promoters"}
+PREDICTION_TOOLS = frozenset({"decima_predict", "grelu_predict", "predict_activity", "mammalian_predict"})
+_OOD_ROWS = {
+    "polygraph_score": ("scores", "sequence_id", "naturalness"),
+    "quick_ood_score": ("per_sequence", "sequence_idx", "ood_percentile"),
+}
+
+
+def _matches(value, sequence):
+    return isinstance(value, str) and value.upper() == sequence
+
+
+def _finite(value):
+    return type(value) in (int, float) and isfinite(value)
+
+
+def _prediction_metrics(output):
+    """Read scalar summaries in the Decima, gReLU and human Decima formats."""
+    prediction = output.get("predictions")
+    if isinstance(prediction, dict):
+        if prediction.get("ok") is False or tool_call_error({"tool_output": prediction}):
+            return {}
+        output = prediction
+    summary = output.get("summary") or {}
+    if not isinstance(summary, dict):
+        return {}
+    if isinstance(summary.get("all_tracks"), dict):
+        summary = summary["all_tracks"]
+    metrics = {key: value for key, value in summary.items()
+               if key in ("mean", "max", "min", "std") and _finite(value)}
+    metrics.update({key: output[key] for key in ("mean", "max", "min", "std",
+                                                "target_mean", "background_mean", "log_gap")
+                    if _finite(output.get(key))})
+    return metrics
+
+
+@dataclass
+class SequenceEvidence:
+    source: dict = field(default_factory=dict)
+    scoring_calls: list = field(default_factory=list)
+    naturalness: float | None = None
+    first_polygraph_row_matches: bool = False
+
+
+def sequence_evidence(sequence, calls):
+    """Read exact sequence matches from successful discovery and scoring calls."""
+    evidence = SequenceEvidence()
+    for call in calls:
+        tool = _strip_mcp_prefix(call.get("tool_name", ""))
+        if tool not in _DISCOVERY_ROWS and tool not in PREDICTION_TOOLS and tool not in _OOD_ROWS:
+            continue
+        if tool_call_error(call) is not None:
+            continue
+        output = parse_tool_output(call.get("tool_output"))
+        if not output or output.get("ok") is False:
+            continue
+        reference = {"tool": tool}
+        if call.get("tool_use_id"):
+            reference["tool_use_id"] = call["tool_use_id"]
+        if tool in _DISCOVERY_ROWS:
+            rows = output.get(_DISCOVERY_ROWS[tool])
+            if isinstance(rows, list) and not evidence.source:
+                for index, row in enumerate(rows):
+                    if (isinstance(row, dict) and not tool_call_error({"tool_output": row})
+                            and _matches(row.get("sequence"), sequence)):
+                        evidence.source = {**reference, "row_index": index}
+                        break
+            continue
+        args = call.get("tool_input")
+        args = args if isinstance(args, dict) else {}
+        if tool in PREDICTION_TOOLS:
+            if _matches(args.get("sequence"), sequence):
+                metrics = _prediction_metrics(output)
+                if metrics:
+                    evidence.scoring_calls.append({**reference, "metrics": metrics})
+            continue
+
+        rows_key, index_key, metric = _OOD_ROWS[tool]
+        rows, sequences = output.get(rows_key), args.get("sequences")
+        if not isinstance(rows, list) or not rows:
+            continue
+        if tool == "polygraph_score" and isinstance(rows[0], dict) and _finite(rows[0].get(metric)):
+            # The scalar copied by the legacy collector comes from this row.
+            evidence.first_polygraph_row_matches = False
+        if not isinstance(sequences, list):
+            continue
+        for position, row in enumerate(rows):
+            if (not isinstance(row, dict) or not _finite(row.get(metric))
+                    or tool_call_error({"tool_output": row})):
+                continue
+            # Older single-input results omitted sequence_id. Multiple inputs
+            # require an explicit index even if output and input lengths agree.
+            index = row.get(index_key, 0 if len(rows) == len(sequences) == 1 else None)
+            if type(index) is not int or not (0 <= index < len(sequences)):
+                continue
+            if not _matches(sequences[index], sequence):
+                continue
+            evidence.scoring_calls.append({**reference, "input_index": index, "metrics": {metric: row[metric]}})
+            if tool == "polygraph_score":
+                evidence.naturalness = row[metric]
+                if position == 0:
+                    evidence.first_polygraph_row_matches = True
+    return evidence
