@@ -202,6 +202,84 @@ def _coverage_summary(
     }
 
 
+# Cap on the enumerated tissue vocabulary returned to the caller. Human
+# `tissue_general` holds 70 values (Census 2025-11-08); the fine `tissue`
+# column (`use_tissue_general=False`) holds far more, so bound the emitted
+# list and let `n_valid_tissue_values` report the untruncated count.
+_MAX_TISSUE_VOCAB = 120
+
+# Row cap on a Census `get_obs` read that has neither a `tissue` nor a
+# `cell_type` clause (Mode D / the shared fetch above it). Without either
+# clause the read pulls the whole organism primary-data obs table before
+# `top_n` narrows anything — this bounds that read to a fixed row range
+# instead of leaving it unbounded. It is a mitigation, not a guarantee of a
+# representative sample: `coords` slices by `soma_joinid`, not by tissue or
+# celltype diversity.
+_MAX_UNSCOPED_CENSUS_ROWS = 2_000_000
+
+
+def _tissue_vocabulary(obs: "Any", tissue_col: str) -> List[str]:
+    """Every value ``tissue_col`` can take, read off the categorical dtype.
+
+    Census obs columns are dictionary-encoded and the dictionary survives a
+    filtered read that matches zero rows (verified against Census 2025-11-08
+    on 2026-08-31: a `tissue_general == 'muscle'` read returns 0 rows and
+    still carries all 70 categories), so this costs no extra query. Returns
+    [] when the column is missing or not categorical.
+    """
+    if obs is None or tissue_col not in getattr(obs, "columns", []):
+        return []
+    col = obs[tissue_col]
+    cats = getattr(getattr(col, "cat", None), "categories", None)
+    if cats is not None:
+        return sorted(str(c) for c in cats)
+    try:
+        return sorted({str(v) for v in col.unique()})
+    except Exception:  # pragma: no cover - defensive
+        return []
+
+
+def _closest_tissue_values(query: str, vocabulary: Iterable[str]) -> List[str]:
+    """Unverified string-similarity candidates for an unrecognised tissue.
+
+    This is deliberately NOT a single best-match answer. Against the real
+    70-value human vocabulary, `difflib.get_close_matches("skeletal muscle",
+    vocab, cutoff=0.6)` returns only `['skeletal system']` (ratio 0.667) —
+    "musculature" scores 0.462 and is dropped by the cutoff, so a
+    single-ranked-answer suggester would confidently point at bone for a
+    muscle query. To recover it, union difflib's candidates with any
+    vocabulary value that shares a >=4-character word-prefix with any
+    whitespace-split token of the query ("muscle" and "musculature" both
+    start "musc"). The caller must still check the result against
+    `valid_tissue_values` rather than trust a single name.
+    """
+    import difflib
+
+    vocab = [str(v) for v in vocabulary]
+    q = (query or "").lower().strip()
+    if not q:
+        return []
+
+    # Substring both ways catches "lungs" -> "lung".
+    hits = [v for v in vocab if q in v.lower() or v.lower() in q]
+
+    lowered = {v.lower(): v for v in vocab}
+    for low in difflib.get_close_matches(q, list(lowered), n=5, cutoff=0.6):
+        match = lowered[low]
+        if match not in hits:
+            hits.append(match)
+
+    q_tokens = [t for t in q.split() if len(t) >= 4]
+    for v in vocab:
+        if v in hits:
+            continue
+        v_words = [w for w in v.lower().split() if len(w) >= 4]
+        if any(t[:4] == w[:4] for t in q_tokens for w in v_words):
+            hits.append(v)
+
+    return hits[:8]
+
+
 def _normalize_organism(organism: str) -> Tuple[str, str]:
     """Resolve a user-facing organism string to (TileDB value, API kwarg)."""
     key = organism.lower().strip()
@@ -413,6 +491,13 @@ class CensusTools:
             clauses.append(f"cell_type == {cell_type!r}")
         value_filter = " and ".join(clauses)
 
+        # Neither filter narrows the query (Mode D below): the read pulls
+        # the whole organism primary-data obs table before `top_n` is ever
+        # applied. Bound it with a row cap rather than leaving it unbounded
+        # — this is the read that took the whole-organism route to 1800s+
+        # when reached tissue-free (see census_tools.py Mode D docstring).
+        unscoped_read = tissue is None and cell_type is None
+
         # Pull the disambiguation-relevant columns once. Adding
         # cell_type_ontology_term_id + development_stage[_ontology_term_id]
         # is free at the SOMA layer (same network round-trip) but lets us
@@ -425,13 +510,15 @@ class CensusTools:
             "development_stage",
             "development_stage_ontology_term_id",
         ]
+        get_obs_kwargs: Dict[str, Any] = {
+            "column_names": _wanted_cols,
+            "value_filter": value_filter,
+        }
+        if unscoped_read:
+            get_obs_kwargs["coords"] = slice(0, _MAX_UNSCOPED_CENSUS_ROWS)
+
         with cellxgene_census.open_soma(census_version=self.census_version) as census:
-            obs = cellxgene_census.get_obs(
-                census,
-                org_api,
-                column_names=_wanted_cols,
-                value_filter=value_filter,
-            )
+            obs = cellxgene_census.get_obs(census, org_api, **get_obs_kwargs)
 
         # Pre-classify stages once for later groupby operations.
         if "development_stage" in obs.columns and len(obs) > 0:
@@ -469,7 +556,56 @@ class CensusTools:
                 matched_ct_names=top_ct_names,
                 matched_cells=matched_cells,
             )
-            if counts.shape[0] == 0:
+
+            # `n_cells == 0` means the TISSUE filter matched nothing before
+            # any celltype filter ran, so an empty `counts` says nothing
+            # about `contains`. Blaming `contains` here (the old behaviour)
+            # named the one parameter the caller may not have set, and
+            # pointed toward re-issuing the call without a tissue — which
+            # lands on the unbounded Mode D read below. Only compute the
+            # vocabulary lookup when it is actually needed: a recognised
+            # tissue with zero matches is a genuine `contains` miss.
+            if n_cells > 0:
+                tissue_recognised = True
+                tissue_vocab: List[str] = []
+                near_tissues: List[str] = []
+            else:
+                tissue_vocab = _tissue_vocabulary(obs, tissue_col)
+                tissue_recognised = bool(tissue_vocab) and str(tissue) in tissue_vocab
+                near_tissues = (
+                    [] if tissue_recognised
+                    else _closest_tissue_values(str(tissue), tissue_vocab)
+                )
+
+            if not tissue_recognised:
+                contains_note = (
+                    "it was not set" if contains is None else f"it was {contains!r}"
+                )
+                near_note = (
+                    f" Possible matches by string similarity (unverified — "
+                    f"check against `valid_tissue_values` before using): "
+                    f"{', '.join(near_tissues)}."
+                    if near_tissues else ""
+                )
+                fine_note = (
+                    " If this is a fine-grained tissue name (e.g. 'caudate "
+                    "lobe of liver') rather than a broad category, retry "
+                    "with use_tissue_general=False instead."
+                    if tissue_col == "tissue_general" else ""
+                )
+                guidance = (
+                    f"Census has no {tissue_col} value {str(tissue)!r}: this "
+                    f"query matched zero cells before any celltype filter "
+                    f"ran, so the `contains` filter is not the cause "
+                    f"({contains_note}). Re-issue this call with a tissue "
+                    f"from `valid_tissue_values`.{near_note}{fine_note} Do "
+                    f"not simply drop the tissue and retry this same lookup "
+                    f"with `contains` alone — on model=\"census\" that "
+                    f"switches to the unscoped read, which this tool caps "
+                    f"at {_MAX_UNSCOPED_CENSUS_ROWS:,} rows but which can "
+                    f"still take minutes."
+                )
+            elif counts.shape[0] == 0:
                 guidance = (
                     "No celltypes matched the tissue/contains filters. Broaden "
                     "or revise the `contains` term before optimization. For "
@@ -503,6 +639,16 @@ class CensusTools:
                 "contains": contains,
                 "n_cells_in_tissue": n_cells,
                 "n_distinct_celltypes": int(counts.shape[0]),
+                "tissue_recognised": tissue_recognised,
+                "valid_tissue_values": (
+                    [] if tissue_recognised else tissue_vocab[:_MAX_TISSUE_VOCAB]
+                ),
+                # Emit 0 alongside the suppressed [] in the recognised case
+                # rather than the full vocabulary count next to an empty
+                # list — the vocabulary is only computed at all when the
+                # tissue was NOT recognised (see above).
+                "n_valid_tissue_values": 0 if tissue_recognised else len(tissue_vocab),
+                "closest_tissue_values": near_tissues,
                 "top_celltypes": top_celltypes_out,
                 "coverage_summary": coverage,
                 "guidance": guidance,
@@ -595,6 +741,12 @@ class CensusTools:
             if counts.shape[0] == 0 else
             "No tissue or celltype filter given. If the user has a "
             "tissue or celltype in mind, ask them to specify."
+        )
+        guidance += (
+            f" This read has no `tissue` or `cell_type` filter, so it is "
+            f"capped at the first {_MAX_UNSCOPED_CENSUS_ROWS:,} cells "
+            f"server-side before ranking — pass `tissue=` for a complete, "
+            f"per-tissue count instead of this atlas-wide cap."
         )
         top_celltypes_out = [
             {
