@@ -306,3 +306,122 @@ class TestEveryReturnCarriesTheSameKeys:
         assert res["error"] == "cache_not_found"
         for key in self._PAGING_KEYS:
             assert key in res, key
+
+
+class TestTheSchemaDisclosesTheCap:
+    """A cap the agent cannot see is a silent truncation.
+
+    `limit` defaults to 25 where the return used to be unbounded, and 5 of the
+    23 accepted Run3 calls returned more than 25 rows. An agent reads the tool
+    schema before it reads a payload field it has never seen, so the schema has
+    to say that the list is a page and how to ask for the whole thing. The
+    payload fields `n_matched`, `per_gene_counts` and `genes_trimmed_out` only
+    work as mitigations if the agent knows to look at them.
+    """
+
+    @staticmethod
+    def _schema_and_description():
+        from agenticcre.mcp import discovery_server as ds
+
+        tool = ds.peaks_from_de_genes_mcp
+        for attr in ("input_schema", "inputSchema", "schema"):
+            schema = getattr(tool, attr, None)
+            if isinstance(schema, dict) and "properties" in schema:
+                break
+        else:  # pragma: no cover - the decorator shape changed
+            raise AssertionError(
+                f"no input schema on peaks_from_de_genes_mcp; attrs: {dir(tool)}"
+            )
+        description = ""
+        for attr in ("description", "__doc__"):
+            value = getattr(tool, attr, None)
+            if isinstance(value, str) and value:
+                description = value
+                break
+        return schema, description
+
+    def test_limit_is_published_with_its_default(self):
+        schema, _ = self._schema_and_description()
+        assert "limit" in schema["properties"], sorted(schema["properties"])
+        assert schema["properties"]["limit"]["default"] == 25
+
+    def test_the_declared_type_can_express_the_escape_hatch(self):
+        """`"type": "integer"` alone cannot carry null, so limit=None is unaskable."""
+        schema, _ = self._schema_and_description()
+        declared = schema["properties"]["limit"]["type"]
+        types = [declared] if isinstance(declared, str) else list(declared)
+        assert "null" in types, (
+            f"limit declares type {declared!r}; the documented way to remove the "
+            "cap is limit=None, and this schema cannot express it"
+        )
+
+    def test_the_text_says_the_list_is_a_page_and_how_to_widen_it(self):
+        schema, description = self._schema_and_description()
+        text = (description + " " + schema["properties"]["limit"]["description"]).lower()
+        assert "25" in text, text
+        assert "null" in text, "the schema never tells the agent how to lift the cap"
+        assert "per_gene_counts" in text
+        assert "genes_trimmed_out" in text
+
+    def test_offset_is_published(self):
+        schema, _ = self._schema_and_description()
+        assert "offset" in schema["properties"]
+        assert schema["properties"]["offset"]["default"] == 0
+
+
+class TestTheEscapeHatchActuallyWorks:
+    """The schema's promise has to hold through the MCP call path.
+
+    A JSON `null` arrives as Python `None`, which must mean "no row cap" and
+    not "use the default" -- the two are distinguished by a sentinel in the
+    signature, so this is worth pinning rather than assuming.
+    """
+
+    def test_limit_null_through_the_mcp_wrapper_returns_every_row(self, monkeypatch):
+        import asyncio
+        import json as _json
+
+        from agenticcre.mcp import discovery_server as ds
+
+        _patch_utility(monkeypatch, _make_df())
+        _patch_tss(monkeypatch, ("1", 5_000, "+"))
+        monkeypatch.setattr(ds, "_get_peaks_parts_list", lambda: ppl)
+
+        out = asyncio.run(
+            ds.peaks_from_de_genes_mcp.handler(
+                {
+                    "genes": list(_GENE_PEAKS),
+                    "side": "both",
+                    "min_z": 0.0,
+                    "max_distance_bp": 1_000_000,
+                    "limit": None,
+                }
+            )
+        )
+        payload = _json.loads(out["content"][0]["text"])
+        assert payload["limit"] is None
+        assert payload["n_returned"] == _N_PEAKS
+        assert payload["n_trimmed_by_limit"] == 0
+
+    def test_omitting_limit_through_the_wrapper_applies_the_default(self, monkeypatch):
+        import asyncio
+        import json as _json
+
+        from agenticcre.mcp import discovery_server as ds
+
+        _patch_utility(monkeypatch, _make_df())
+        _patch_tss(monkeypatch, ("1", 5_000, "+"))
+        monkeypatch.setattr(ds, "_get_peaks_parts_list", lambda: ppl)
+
+        out = asyncio.run(
+            ds.peaks_from_de_genes_mcp.handler(
+                {
+                    "genes": list(_GENE_PEAKS),
+                    "side": "both",
+                    "min_z": 0.0,
+                    "max_distance_bp": 1_000_000,
+                }
+            )
+        )
+        payload = _json.loads(out["content"][0]["text"])
+        assert payload["limit"] == ppl._DEFAULT_LIMIT == 25

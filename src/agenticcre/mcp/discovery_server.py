@@ -739,10 +739,11 @@ async def census_de_genes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
         "it: read `genes_ambiguous` for the competing gene_ids and loci, pick "
         "one, and treat that symbol's side/strand/tss_position as missing. "
         "Trust `side` and `strand` only when strand_resolved is true. The "
-        "return is PAGED: limit defaults to 25 rows out of n_matched, so read "
-        "per_gene_counts and genes_trimmed_out before concluding that a gene "
-        "has no qualifying peak, and raise limit or page with offset for the "
-        "rest. Use this for celltype-restricted "
+        "return is PAGED: limit defaults to 25 rows out of n_matched, so an "
+        "absent gene may be off the page rather than absent from the data. "
+        "Read per_gene_counts and genes_trimmed_out before concluding that a "
+        "gene has no qualifying peak; raise limit, pass limit=null for every "
+        "row, or page with offset. Use this for celltype-restricted "
         "distal-enhancer candidate selection; do NOT "
         "interpret motif/TF mechanism here (that's the comp-biologist).",
         "peaks_from_de_genes",
@@ -811,13 +812,20 @@ async def census_de_genes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
                 "description": "Include all 31 z_<celltype> columns per row",
             },
             "limit": {
-                "type": "integer",
+                # ["integer", "null"], not "integer": null is the documented way
+                # to remove the row cap, and a schema that cannot express it
+                # leaves the agent no way to ask for the whole result.
+                "type": ["integer", "null"],
                 "default": 25,
                 "description": (
-                    "Rows on this page. Paging runs in a coverage-first order, so "
-                    "each query gene's best peak survives the cut before any gene's "
-                    "second peak does. Read per_gene_counts and genes_trimmed_out "
-                    "before concluding a gene has no qualifying peak"
+                    "Rows on this page; DEFAULT 25, so a call that omits it gets a "
+                    "first page and not every matching peak. Pass null for every "
+                    "row (the result-size budget still applies). Paging runs in a "
+                    "coverage-first order, so each query gene's best peak survives "
+                    "the cut before any gene's second peak does. n_matched counts "
+                    "the whole result and n_returned counts this page; read "
+                    "per_gene_counts and genes_trimmed_out before concluding a gene "
+                    "has no qualifying peak"
                 ),
             },
             "offset": {
