@@ -347,3 +347,108 @@ def test_prompts_say_mammalian_naturalness_is_unavailable():
         assert "no mammalian naturalness reference" in low, (
             "the prompt does not state the coverage gap")
         assert "coverage gap" in low
+
+
+# ---------------------------------------------------------------------------
+# The LIVE prompt. The three prose sites above are:
+#   sdk/prompts.py            ORCHESTRATOR_SYSTEM_PROMPT   — live
+#   sdk_agents.py             ANALYSIS_SPECIALIST_PROMPT   — RETIRED
+#   sdk/agent_definitions.py  VALIDATION_AGENT             — legacy config
+#
+# sdk_agents.py marks the specialists retired: only three role agents are
+# active. The agent that actually calls both tools is the comp-biologist,
+# whose live prompt is COMP_BIOLOGIST_AGENT_PROMPT. Its Step 4 was left telling
+# the agent the two checks "test different things" and said nothing about the
+# refusal, so the guard reached the agent as an unexplained tool failure.
+# These tests pin the live surface.
+# ---------------------------------------------------------------------------
+
+def _live_comp_biologist_prompt() -> str:
+    """Whitespace-collapsed text of the prompt the running agent is given."""
+    from agenticcre import sdk_agents
+
+    return " ".join(sdk_agents.COMP_BIOLOGIST_AGENT_PROMPT.split())
+
+
+def test_live_comp_biologist_prompt_states_the_mammalian_gap():
+    """The refusal must not read to the running agent as a tool failure.
+
+    Asserted on COMP_BIOLOGIST_AGENT_PROMPT specifically, not on
+    ANALYSIS_SPECIALIST_PROMPT: an edit to the retired specialist is invisible
+    to every live run, so a test that accepts either site cannot tell a shipped
+    fix from an inert one.
+    """
+    flat = _live_comp_biologist_prompt()
+
+    assert "no human or mouse naturalness asset" in flat
+    assert "NOT a tool failure" in flat
+    assert "do not retry" in flat
+    # The two machine-readable reason keys the agent must recognise, so it can
+    # record them instead of inventing a number.
+    assert "naturalness_unavailable_reason" in flat
+    assert "ood_unavailable_reason" in flat
+
+
+def test_live_comp_biologist_prompt_no_longer_calls_the_two_checks_independent():
+    """One estimator, two zebrafish references — not two axes.
+
+    ``polygraph_score`` returns ``1 - ood_percentile/100`` from
+    ``quick_ood_score``'s engine. The old Step 4 told the agent they "test
+    different things" and that a divergence "is itself diagnostic", and one arm
+    justified a revise decision on their agreement.
+    """
+    flat = _live_comp_biologist_prompt()
+
+    assert "they test different things" not in flat
+    assert "ONE estimator, not two independent axes" in flat
+    assert "1 - ood_percentile/100" in flat
+    assert "both reference sets are zebrafish" in flat
+
+
+def test_the_one_estimator_claim_matches_the_implementation():
+    """Non-vacuity for the two tests above: the prompt's formula is real.
+
+    A prose assertion pins the token, not the claim. This reads the formula off
+    the source instead, so the prompt cannot drift away from the code without a
+    second test going red. It passes on both sides of the prompt edit on
+    purpose; it is the anchor, not the evidence.
+    """
+    import inspect
+
+    from agenticcre.sdk.tools import polygraph_tools
+
+    body = inspect.getsource(polygraph_tools.polygraph_score)
+    assert "quick_ood_score(" in body, "polygraph_score no longer wraps the engine"
+    assert '1.0 - s["ood_percentile"] / 100.0' in body, (
+        "the naturalness formula changed; the prompt's "
+        "'1 - ood_percentile/100' claim must be re-derived")
+
+
+def test_the_prompt_never_names_a_compute_qc_score_field_that_does_not_exist():
+    """The upstream version of this prompt told the agent to forward the
+    refusal reason to ``compute_qc_score`` as ``naturalness_unavailable_reason``.
+    That parameter does not exist on this surface, so the instruction would
+    send the agent at an argument the tool rejects.
+
+    Derived from the live schema rather than asserted as a constant: any
+    ``compute_qc_score`` field the prompt names must be one the tool accepts.
+    """
+    import re
+
+    from agenticcre.mcp import analysis_server
+    from agenticcre import sdk_agents
+
+    accepted = set(
+        analysis_server.compute_qc_score_mcp.input_schema["properties"])
+    assert accepted, "compute_qc_score advertises no properties"
+
+    flat = " ".join(sdk_agents.COMP_BIOLOGIST_AGENT_PROMPT.split())
+    # The sentence that mentions compute_qc_score, and the ``double-backquoted``
+    # identifiers inside it.
+    for sentence in re.findall(r"[^.]*compute_qc_score[^.]*\.", flat):
+        for ident in re.findall(r"``([a-z_]+)``", sentence):
+            if ident in ("compute_qc_score",):
+                continue
+            assert ident in accepted, (
+                f"the prompt names ``{ident}`` in a compute_qc_score "
+                f"instruction, but the tool accepts only {sorted(accepted)}")

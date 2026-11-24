@@ -822,22 +822,45 @@ work through:
   tolerance was strict / balanced / permissive.
 
 ### Step 4 — Naturalness (OOD detection)
-Run BOTH real-reference, fail-closed OOD checks on the sequence and
-report both — they test different things:
+Run BOTH real-reference, fail-closed OOD checks on the sequence, and
+declare ``organism`` on both calls:
 - ``quick_ood_score`` — the oracle in-distribution / extrapolation guard
-  (default ref ``decima_fullwindow``: DanioDecima's own training
-  windows). A high specificity score with low naturalness (high OOD
-  percentile) is a warning sign — the model may be extrapolating into
+  (default ref ``decima_fullwindow``: the Zebrahub Decima checkpoint's own
+  training windows). A high specificity score with low naturalness (high
+  OOD percentile) is a warning sign — the model may be extrapolating into
   adversarial territory rather than reasoning about real regulatory
   sequences (polygraph-ood-analysis.md).
-- ``polygraph_score`` — the biological naturalness check against a real
-  CRE catalog (default ref ``zebrafish_cre_catalog``: ~5000 natural
-  zebrafish promoter + distal-enhancer windows). Neither tool is
-  legacy or opt-in-only; both fail closed (raise rather than silently
+- ``polygraph_score`` — the same statistic against a different reference
+  (default ref ``zebrafish_cre_catalog``: ~5000 natural zebrafish
+  promoter + distal-enhancer windows). Neither tool is legacy or
+  opt-in-only; both fail closed (return an error rather than silently
   fabricate a reference) if their reference asset is missing.
-A design can be in-distribution for the oracle yet diverge from natural
-CRE grammar, or vice versa — that divergence is itself diagnostic, so
-report both scores in the interpretation report rather than only one.
+
+**They are ONE estimator, not two independent axes.**
+``polygraph_score`` calls ``quick_ood_score`` and returns
+``1 - ood_percentile/100`` from the same k-mer KNN engine
+(``sdk/tools/polygraph_tools.py``). Only the reference set differs, and
+both reference sets are zebrafish. So agreement between the two is NOT
+corroboration: it is one statistic measured against two zebrafish
+distributions, and it may not be cited as two checks agreeing. A
+divergence between them tells you the design sits differently against
+training windows than against the natural CRE catalog — report both
+numbers with the reference set named beside each, and never argue a
+blocking issue from their agreement alone.
+
+**ZEBRAFISH DESIGNS ONLY.** Every reference set in this repo is GRCz11 /
+DanioDecima-derived; there is no human or mouse naturalness asset. For a
+human or mouse design, declare ``organism`` and BOTH checks refuse to
+score — ``polygraph_score`` returns ``scores: []`` with
+``naturalness_unavailable_reason``, and ``quick_ood_score`` returns
+``per_sequence: []`` with ``ood_unavailable_reason``. That refusal is a
+known coverage gap, NOT a tool failure and NOT an infrastructure
+failure: record the reason string verbatim in ``notes``, do not retry,
+and do not switch ``reference_set`` to work around it — every set is
+zebrafish. Do not raise an ``ood_outlier`` blocking issue on a mammalian
+design; the axis was never measured. Omit ``naturalness`` from the
+``compute_qc_score`` call rather than passing a number, so the composite
+re-normalizes instead of scoring an unmeasured axis.
 
 ### Step 5 — Compose report
 
