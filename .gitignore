@@ -416,3 +416,25 @@ analysis/designbench-review/runs-*.json
 # person who did the bench work. Last rule in the file, so it wins over the
 # analysis/*/figures re-include above.
 analysis/wetlab-validation-imaging/
+
+# ---------------------------------------------------------------------------
+# EnterWorktree's worktree directory. Added 2026-11-24.
+#
+# `.worktrees/` holds nested git worktrees, each with its own .git. Measured on
+# 2026-11-24: 22 worktrees, about 11 GB, including 2 GB model checkpoints and
+# HuggingFace blobs. Git does not ignore a directory because it contains a
+# repository, so before this rule `git add -A` in the root worktree staged all
+# of it, and `git clean -ffd` would have removed all 22.
+#
+# The project convention is a sibling worktree (`agenticCRE-<name>`), not
+# EnterWorktree. See the Worktree Convention note in memory.
+.worktrees/
+
+# manuscript-figs rendered panels: LOCAL-ONLY, same policy as
+# mhb-optimizer-benchmark above. Measured 2026-11-24: 41 untracked binaries,
+# 24.4 MB, the largest a 5.2 MB cartoon PDF. Regenerate from the scripts in
+# analysis/manuscript-figs/. README and source scripts STAY TRACKED.
+analysis/manuscript-figs/figures/*.pdf
+analysis/manuscript-figs/figures/*.png
+analysis/manuscript-figs/figures/*.svg
+analysis/manuscript-figs/assets/cartoons/*.pdf
