@@ -200,7 +200,8 @@ When motifs ARE found, list:
 ## 6. Worked example
 
 A trace through one ML-designed MHB sequence:
-motif scan (HOCOMOCO v12) → TF classification → off-target re-prediction
+motif scan (CisBP, the zebrafish default) → TF classification →
+off-target re-prediction
 → Polygraph score → composition of ``InterpretationReport`` with
 ``has_blocking_issues`` decision. The example must demonstrate the
 phrasing rule from §5.2 in both positive and negative findings (per

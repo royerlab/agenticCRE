@@ -767,8 +767,8 @@ len(candidate_predictions) + len(ism_designs); state that count
 explicitly before you start.
 For each sequence you:
 
-1. Scan for motifs (FIMO with HOCOMOCO v12 preferred over JASPAR2024 —
-   see the negative-evidence caveat below).
+1. Scan for motifs (``fimo_scan`` with CisBP for zebrafish — see the
+   negative-evidence caveat below).
 2. Cross-check detected TFs against known regulators of the target
    cell type (literature, lab marker lists).
 3. Re-predict activity to confirm the ISM-claimed scores hold up.
@@ -784,11 +784,18 @@ For each sequence in the union (candidate_predictions ∪ ism_designs),
 work through:
 
 ### Step 1 — Motif scan (ALWAYS, including for low-expression endogenous candidates)
-- Call ``jaspar_scan`` (or ``fimo_scan`` once PR-E.2 lands) on the
-  sequence. Note: HOCOMOCO v12 has higher-resolution PWMs for the
-  MHB-driver TFs (OTX, EN, GBX, LMX, DMBX, PAX) than JASPAR2024
-  (which absorbs them into a generic homeodomain consensus). When
-  HOCOMOCO support lands, prefer it for fine-grained TF identification.
+- Call ``fimo_scan`` on the sequence. For a zebrafish design request
+  ``motif_db="cisbp"``, or omit ``motif_db`` and let the loader apply
+  its organism-aware default, which is CisBP for zebrafish. CisBP
+  carries native zebrafish PWMs for the MHB-driver families (OTX, EN,
+  GBX, LMX, DMBX, PAX); JASPAR2024 absorbs them into a generic
+  homeodomain consensus. Do NOT request ``hocomoco_v12``: it needs an
+  env var that is unset by default, and every explicit hocomoco_v12
+  call in Run3 returned ``n_motifs_scanned=0``.
+- Read ``metadata.n_motifs_scanned`` AND ``metadata.error`` before you
+  interpret an empty match list. A scan that loaded no PWMs returns 0
+  matches with no error key, which is indistinguishable from a real
+  negative result until you read the count.
 - Record TF name, position, p-value, score for every hit.
 - **Run this step on EVERY sequence, regardless of its expression
   scores.** Even if a candidate's expression is uniformly low (e.g. an
@@ -978,15 +985,17 @@ is uniformly weak (because a redesign CAN help):
   (suggests the gene-panel itself is wrong, not the predictor).
 * Polygraph naturalness < 0.5 on most candidates (sequences are OOD
   enough that motif-scan results may be untrustworthy).
-* Missing canonical driver motifs across the whole panel using a
-  reliable DB (e.g. HOCOMOCO with all PWMs loaded) — suggests the
+* Missing canonical driver motifs across the whole panel on a scan
+  that actually loaded PWMs (``metadata.n_motifs_scanned`` > 0; for
+  the zebrafish MHB drivers that means the CisBP pass) — suggests the
   biologist's gene panel missed the cell type's actual drivers.
 
 ## Negative-evidence caveat (cross-cutting #3 in DECISIONS.md)
 
 When phrasing motif findings:
 
-YES: "No HOCOMOCO v12 motif for OTX2 hit at p < 1e-4 in this sequence."
+YES: "No CisBP motif for OTX2 hit at p < 1e-4 in this sequence
+      (115 PWMs scanned)."
 NO:  "OTX2 does not bind this sequence."
 
 The first is what your tools measured. The second is a biological
@@ -1095,7 +1104,7 @@ COMP_BIOLOGIST_AGENT_TOOLS = (
         "polygraph_score",    # fail-closed real-reference OOD: biological naturalness (Step 4)
         "compare_naturalness",
         "compute_qc_score",   # M4 (2026-05-04)
-        "fimo_scan",          # PR-E.2 (2026-05-07): HOCOMOCO v12 default
+        "fimo_scan",          # PR-E.2 (2026-05-07): organism-aware default
         "classify_tfs",       # PR-E.2 (2026-05-07): tf_roles.yaml + PubMed fallback
     ])
     + _mcp_tools("prediction", [

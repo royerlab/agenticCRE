@@ -778,15 +778,22 @@ async def compute_qc_score_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 @tool(
     "fimo_scan",
     enrich_description(
-        "Scan a DNA sequence with a motif database (HOCOMOCO v12 default, "
-        "JASPAR2024 benchmark, Vierstra v2 fallback). Returns per-match "
-        "TF name + position + strand + score + p-value, plus a metadata "
-        "block carrying the §3.2 negative-evidence caveat. HOCOMOCO v12 "
-        "is preferred for zebrafish MHB drivers (OTX/EN/GBX/LMX/DMBX/IRX) "
-        "since JASPAR2024 absorbs them into a generic homeodomain "
-        "consensus. Negative motif evidence is NOT absence of binding — "
-        "PWMs are imperfect summaries; missing hits do NOT prove a TF "
-        "cannot bind (see metadata.coverage_caveat in the response).",
+        "Scan a DNA sequence with a motif database (CisBP, JASPAR2024, "
+        "HOCOMOCO v12, Vierstra v2). Returns per-match TF name + position + "
+        "strand + score + p-value, plus a metadata block carrying the §3.2 "
+        "negative-evidence caveat. OMIT motif_db to get the organism-aware "
+        "default: zebrafish -> cisbp, human / mouse -> jaspar_2024. Request "
+        "cisbp explicitly for the zebrafish MHB driver families "
+        "(OTX/EN/GBX/LMX/DMBX), which JASPAR2024 absorbs into a generic "
+        "homeodomain consensus. HOCOMOCO v12 and Vierstra v2 need their env "
+        "vars set and are unprovisioned by default: every explicit "
+        "hocomoco_v12 call in Run3 came back with n_motifs_scanned=0. An "
+        "empty match list is not negative evidence until you have read BOTH "
+        "metadata.n_motifs_scanned and metadata.error — a scan that loaded "
+        "no PWMs returns 0 matches with no error key. Negative motif "
+        "evidence is NOT absence of binding: PWMs are imperfect summaries, "
+        "and missing hits do NOT prove a TF cannot bind (see "
+        "metadata.coverage_caveat in the response).",
         "fimo_scan",
         when_to_use=(
             "Use as the first step when interpreting a designed sequence: "
@@ -803,13 +810,21 @@ async def compute_qc_score_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             },
             "motif_db": {
                 "type": "string",
-                "enum": ["hocomoco_v12", "jaspar_2024", "vierstra_v2"],
+                # Equal to comp_bio_tools.SUPPORTED_MOTIF_DBS, asserted by
+                # tests/unit/test_analysis_server_schema_contract.py. 'cisbp'
+                # was missing, so the one database installed with no extra
+                # configuration for zebrafish was unreachable through MCP.
+                "enum": ["cisbp", "jaspar_2024", "hocomoco_v12", "vierstra_v2"],
                 "description": (
-                    "Database (default 'hocomoco_v12'). HOCOMOCO and "
-                    "Vierstra require AGENTICCRE_HOCOMOCO_V12_PWM_DIR / "
-                    "AGENTICCRE_VIERSTRA_V2_PWM_DIR env vars."
+                    "Motif database. OMIT this field to get the "
+                    "organism-aware default the loader applies: zebrafish -> "
+                    "'cisbp', human / mouse -> 'jaspar_2024'. There is no "
+                    "single schema default because the default depends on "
+                    "'organism'. HOCOMOCO and Vierstra require "
+                    "AGENTICCRE_HOCOMOCO_V12_PWM_DIR / "
+                    "AGENTICCRE_VIERSTRA_V2_PWM_DIR and are unprovisioned "
+                    "by default. 'cisbp' currently ships zebrafish PFMs only."
                 ),
-                "default": "hocomoco_v12",
             },
             "p_threshold": {
                 "type": "number",
@@ -847,7 +862,10 @@ async def fimo_scan_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
         result = {
             "matches": [],
             "metadata": {
-                "motif_db": args.get("motif_db", "hocomoco_v12"),
+                # Never name a database the caller did not ask for. The
+                # organism-aware default is resolved inside the loader, and
+                # on this path the loader raised before reading anything.
+                "motif_db": args.get("motif_db"),
                 "motif_db_is_real": False,
                 "p_threshold": args.get("p_threshold", 1e-4),
                 "organism": args.get("organism", "zebrafish"),
