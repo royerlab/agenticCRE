@@ -38,6 +38,27 @@ echo "Job ${SLURM_JOB_ID} array ${SLURM_ARRAY_TASK_ID}  node ${SLURMD_NODENAME} 
 
 source "$REPO_ROOT/scripts/activate_grelu.sh" "$REPO_ROOT"
 
+# HARD GATE. activate_grelu.sh shadows PYTHONPATH with the worktree passed
+# above, but a job that silently resolves `agenticcre` to a DIFFERENT tree
+# produces results that look entirely normal and describe code nobody asked
+# about. On 2026-08-31 that mistake generated about 450 phantom test failures
+# across six branches, twice each with identical counts, and the
+# reproducibility is what made them believable. An array is the worst place for
+# it: 37 cells would fail the same way and agree with each other. Die here,
+# before a GPU is booked.
+#
+# Run with `bash`, not `./`, so a lost executable bit is not mistaken for an
+# absent check; an absent script is fatal, because an unverified tree is the
+# condition this gate exists to refuse.
+if [ ! -f "$REPO_ROOT/scripts/assert_agenticcre_tree.sh" ]; then
+  echo "FATAL: scripts/assert_agenticcre_tree.sh absent — module resolution is UNVERIFIED." >&2
+  exit 1
+fi
+( cd "$REPO_ROOT" && bash scripts/assert_agenticcre_tree.sh ) || {
+  echo "FATAL: agenticcre does not resolve inside $REPO_ROOT — refusing to run." >&2
+  exit 1
+}
+
 # MCP tools execute in-process on THIS GPU node — never submit inner SLURM jobs
 # (inner jobs fail: /tmp job dirs are node-local).
 export AGENTICCRE_EXECUTION_MODE=direct
