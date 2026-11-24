@@ -100,6 +100,14 @@ these dimensions rather than following a rigid decision tree.
 - **Multi-tissue specificity** → careful objective design with explicit target and background sets
 - **Cross-species** → use Decima (zebrafish) plus mammalian/gReLU tools for human/mouse validation
 
+### Expression-only questions
+When the requested result is differential expression, run the comparison directly.
+For zebrafish use zebrahub_de_genes on public Zebrahub RNA. For human or mouse
+use census_de_genes with the requested organism and tissue. Pass the requested
+reference labels and cell budget. When the labels need clarification, use the
+corresponding atlas label browser. Report observed group counts and marker
+statistics with their data source, then stop.
+
 ### Organism → Tool Mapping
 - **Zebrafish** → `decima_*` tools (Danio rerio, configured checkpoint <<ZF_CHECKPOINT>>: <<ZF_HEAD_SUMMARY>>)
 - **Human** → prefer `mammalian_*` tools, which wrap Census, known-CRE annotations,

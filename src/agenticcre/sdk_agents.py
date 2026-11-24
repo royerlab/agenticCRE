@@ -224,7 +224,12 @@ Work through these in order. Cite the source doc when invoking domain
 knowledge.
 
 ### Q1 — Atlas: which scRNA-seq atlas matches the target?
-- Zebrafish: use the configured Zebrahub RNA atlas for expression. Call
+- For zebrafish expression-only requests, use the public Zebrahub CELLxGENE Discover
+  RNA collection. Browse selectors with zebrahub_list_datasets and confirm actual
+  labels with zebrahub_list_celltypes. Compare the requested groups with
+  zebrahub_de_genes, retaining dataset ID, label counts, gene symbols, log2 fold
+  changes and adjusted p-values. Stop after expression analysis.
+- For local zebrafish design workflows: use the configured Zebrahub RNA atlas for expression. Call
   ``list_available_celltypes(timepoint=...)`` to confirm the exact cell type
   and stage in the RNA data. The ATLAS is a
   separate choice from the Decima ORACLE checkpoint: the configured oracle is
@@ -238,7 +243,7 @@ knowledge.
   orchestrator to clarify via ``AskUserQuestion``.
 
 ### Q2 — Anchor genes: which marker genes drive this cell type?
-- Zebrafish: call ``de_analysis(celltype=..., timepoint=...)`` on the
+- For local zebrafish workflows: call ``de_analysis(celltype=..., timepoint=...)`` on the
   confirmed Zebrahub RNA label. Use the returned ``genes`` and their
   log-fold changes and adjusted p-values for the target versus the other
   cells at that stage.
@@ -344,6 +349,7 @@ BIOLOGIST_AGENT_TOOLS = (
         "de_analysis", "list_available_celltypes",
         "extract_promoters", "extract_genomic_sequences", "get_tss_coordinates",
         "census_browse", "census_de_genes",
+        "zebrahub_list_datasets", "zebrahub_list_celltypes", "zebrahub_de_genes",
         # biologist-peaks-distal (2026-05-26): Zebrahub-Multiome V3 peaks parts list
         "peaks_from_de_genes",
     ])

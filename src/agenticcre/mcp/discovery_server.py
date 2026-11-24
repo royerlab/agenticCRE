@@ -670,6 +670,42 @@ async def census_validate_expression_mcp(args: Dict[str, Any]) -> Dict[str, Any]
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 
+_ZEBRAHUB_SCOPE = {
+    "dataset": {"type": "string", "description": "Exact Discover dataset ID or title from zebrahub_list_datasets."},
+    "timepoint": {"type": ["string", "null"], "default": None,
+                  "description": "Source stage. Pass null for all stages of the selected dataset."},
+}
+
+
+async def _run_zebrahub(name, args):
+    from agenticcre.sdk.tools import zebrahub_tools
+    result = await asyncio.to_thread(getattr(zebrahub_tools, name), **args)
+    return {"content": [{"type": "text", "text": json.dumps(result)}],
+            "isError": "error" in result}
+
+
+@tool("zebrahub_list_datasets", "Browse stage, lineage and full Zebrahub public RNA datasets.",
+      {"type": "object", "properties": {}})
+async def zebrahub_list_datasets_mcp(args):
+    return await _run_zebrahub("zebrahub_list_datasets", args)
+
+
+@tool("zebrahub_list_celltypes", "List observed Zebrahub Discover anatomical labels and counts.",
+      {"type": "object", "properties": _ZEBRAHUB_SCOPE})
+async def zebrahub_list_celltypes_mcp(args):
+    return await _run_zebrahub("zebrahub_list_celltypes", args)
+
+
+@tool("zebrahub_de_genes", "Compute zebrafish expression-only Wilcoxon DE from a public Discover RNA dataset.",
+      {"type": "object", "required": ["target_celltype"], "properties": {
+          **_ZEBRAHUB_SCOPE, "target_celltype": {"type": "string"},
+          "off_target_celltypes": {"type": "array", "items": {"type": "string"}},
+          "max_cells": {"type": "integer", "minimum": 4, "maximum": 50000},
+          "top_n": {"type": "integer", "minimum": 1, "maximum": 1000}}})
+async def zebrahub_de_genes_mcp(args):
+    return await _run_zebrahub("zebrahub_de_genes", args)
+
+
 @tool(
     "census_de_genes",
     enrich_description(
@@ -862,6 +898,9 @@ def create_discovery_server():
             census_browse_mcp,
             census_validate_expression_mcp,
             census_de_genes_mcp,
+            zebrahub_list_datasets_mcp,
+            zebrahub_list_celltypes_mcp,
+            zebrahub_de_genes_mcp,
             peaks_from_de_genes_mcp,
         ],
     )

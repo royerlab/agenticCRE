@@ -54,6 +54,11 @@ reference DNA from gene-linked or nearby regulatory regions, including accessibl
 annotated regulatory elements, and promoter windows. Literature-supported markers can
 supplement the DE results. [Zebrahub atlas](https://doi.org/10.1016/j.cell.2024.09.047) · [CELLxGENE Census](https://cellxgene-census.readthedocs.io/)
 
+For expression-only questions, the orchestrator can query human and mouse cells
+through Census and Zebrahub through CELLxGENE Discover. Zebrahub supports the full
+atlas, stage-specific datasets, and lineage-specific datasets. DanioCell is available
+as a separate reference. [RNA expression sources and access](docs/reference/external-data-setup.md#rna-expression-sources)
+
 In live human and mouse heart comparisons, the delegated Biologist fetched Census
 expression data and ran differential expression. For the same standalone human question,
 the orchestrator called the Census DE tool directly. [Recorded calls and results](docs/validation/biologist-census-de-2026-11-21.json)

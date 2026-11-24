@@ -18,7 +18,7 @@ than hosting a server:
   on a non-backed-up `/hpc/scratch` path).
 - **Reference genomes** come straight from **Ensembl / GENCODE / UCSC**.
 - **Lab-generated data** (atlases, ATAC, the V3 peak cache, embeddings) goes to
-  **Zenodo** (citable DOI + checksums) — unless already on **CZ CELLxGENE Census**.
+  **Zenodo** (citable DOI + checksums) when the originating atlas lacks a public release.
 - **Small config/sequence files** ship **inside the package**.
 
 A hosted MCP/GPU inference server is intentionally *not* the default (open-ended
@@ -162,18 +162,38 @@ fix paths that are really **repo-relative files referenced by absolute `/hpc`
 paths** (atlas registry, multiome h5ad, embeddings) to use `importlib.resources`.
 
 **Phase 3 — publish artifacts + fill the manifest.** Upload DanioDecima to HF;
-deposit atlases/peak-cache/embeddings on Zenodo (or confirm Census); set real
+deposit unpublished atlases, peak caches and embeddings on Zenodo; set real
 URLs, `sha256`, `size`, `license`, and HF `repo_id`/Zenodo `doi`.
 
 **Phase 4 (optional) — remote inference** for GPU-less users via a serverless
 endpoint behind the prediction tool (Tier 2b).
 
+## RNA expression sources
+
+| Atlas | Access for expression analysis |
+| --- | --- |
+| Human and mouse | Query cell metadata and expression through the [CELLxGENE Census API](https://chanzuckerberg.github.io/cellxgene-census/notebooks/api_demo/census_query_extract.html). |
+| Zebrahub | The [Discover collection API](https://api.cellxgene.cziscience.com/curation/v1/collections/051dcb93-8464-4f9a-86e5-6db84a90e425) lists H5AD assets for the full atlas and stage- and lineage-specific datasets. |
+| DanioCell | Browse the separate [Farrell Lab atlas](https://daniocell.nichd.nih.gov/) for cell identities and developmental stages. |
+
+The linked Zebrahub collection contained 17 datasets when checked on 2026-11-23.
+All 17 expression assets responded to HTTP range requests with a valid HDF5 signature.
+The full atlas contains 120,444 cells. The stage and lineage datasets overlap the full
+atlas, so select one dataset per comparison. Census release `2025-11-08` covers
+human, mouse and three additional primates. [Census release contents](https://chanzuckerberg.github.io/cellxgene-census/cellxgene_census_docsite_data_release_info.html)
+
+For Zebrahub, `zebrahub_list_datasets` returns dataset IDs and titles. Pass either
+to `zebrahub_list_celltypes` to see the labels available in that dataset, then
+use the same selector for `zebrahub_de_genes`. Supplying just a timepoint such
+as `16hpf` selects the stage dataset. Omitting both selectors selects the full
+atlas. The first query downloads the selected H5AD (1.65 GB for the full
+atlas) into the `zebrahub` subdirectory of the AgenticCRE data cache.
+`max_cells` bounds the cells used for DE after download.
+
 ## Open decisions (block Phase 3)
 
 - **DanioDecima HF org + license** (`czbiohub-sf/` vs `royerlab/`). Highest
   priority — the scratch checkpoint is not backed up.
-- **Is Zebrahub RNA already on CZ CELLxGENE Census?** If yes, use the Census API
-  and skip hosting multi-GB h5ad.
 - **Atlas sizes** → Zenodo (≤50 GB/record) vs HF dataset vs bucket.
 - **Per-artifact licenses** (Genentech redistribution terms, Zebrahub release,
   derived embeddings/parquet).
