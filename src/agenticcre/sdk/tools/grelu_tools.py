@@ -220,6 +220,11 @@ def grelu_optimize(
             # The two values above are aggregates; these name the functions
             # that produced them.
             "on_aggfunc": str, "off_aggfunc": str,
+            # "explicit" when off_target_celltypes was given, otherwise
+            # "all_other_tracks" - an implicit background that can be
+            # degenerate on a many-track model.
+            "off_target_source": str,
+            "batch_size_requested": int, "batch_size_effective": int,
             "num_iterations": int,  # executed mutation rounds (seed is round 0)
             "max_iterations": int, "requested_max_iterations": int,
             "objective": str, "output_csv": str,

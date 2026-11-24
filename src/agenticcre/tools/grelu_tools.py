@@ -640,9 +640,17 @@ class GReLUTools:
             raise ValueError("At least one target celltype must resolve to a track index.")
 
         if off_target_celltypes:
+            off_target_source = "explicit"
             off_idx = self._resolve_celltypes(off_target_celltypes)
             off_idx = [i for i in off_idx if i not in set(target_idx)]
         else:
+            # Implicit "every other track" background. Recorded because it can
+            # be degenerate: a CATlas run against all 202 non-target tracks on
+            # three seeds finished with T=0.9999895, B=0.9999983 and
+            # best_score -8.8e-06, which reads as a completed optimization. An
+            # explicit 8-track panel on the same target reached T=0.994 and a
+            # panel maximum of 0.023.
+            off_target_source = "all_other_tracks"
             off_idx = [i for i in range(len(self._tasks_df)) if i not in set(target_idx)]
 
         if not off_idx:
@@ -698,6 +706,17 @@ class GReLUTools:
             if self.config.get("needs_insertion_site")
             else int(batch_size)
         )
+        # Announce the clamp whatever `verbose` says, and echo it in the
+        # result. A driver requested batch_size=8 with verbose=False; the run
+        # log's 150-batch DataLoaders over 600 candidates put the effective
+        # batch at 4, so the clamp fired and the only line that named it was
+        # suppressed. The run's report then claimed an OOM that no log shows.
+        if evolve_batch_size != int(batch_size):
+            print(
+                f"  batch_size clamped {int(batch_size)} -> {evolve_batch_size} "
+                f"for insertion-site model {self.model_name}/{self.organism} "
+                f"(cap AGENTICCRE_BORZOI_EVOLVE_BATCH={BORZOI_EVOLVE_BATCH_SIZE})"
+            )
 
         if verbose:
             print(
@@ -807,6 +826,9 @@ class GReLUTools:
             # name the functions that produced them.
             "on_aggfunc": on_aggfunc,
             "off_aggfunc": off_aggfunc,
+            "off_target_source": off_target_source,
+            "batch_size_requested": int(batch_size),
+            "batch_size_effective": int(evolve_batch_size),
             "num_iterations": num_iterations,
             "max_iterations": int(max_iterations),
             "requested_max_iterations": int(requested_max_iterations),

@@ -640,3 +640,80 @@ def test_ism_viewer_still_parses_the_trajectory_csv(tmp_path):
     assert len(rounds) == 2
     assert rounds[0].target_mean == pytest.approx(2.5, rel=1e-5)
     assert rounds[0].background_mean == pytest.approx(5.0, rel=1e-5)
+
+
+# ===========================================================================
+# The implicit background and the batch_size clamp announce themselves
+# ===========================================================================
+
+def test_implicit_off_target_set_is_recorded(tmp_path):
+    """A CATlas run against all 202 non-target tracks finished with
+    T=0.9999895, B=0.9999983 and best_score -8.8e-06, and no error."""
+    result, _ = _run_optimize(
+        _spec_tools(), tmp_path, off_target_celltypes=None
+    )
+    assert result["off_target_source"] == "all_other_tracks"
+    assert len(result["off_target_indices"]) == 3
+
+    result2, _ = _run_optimize(_spec_tools(), tmp_path)
+    assert result2["off_target_source"] == "explicit"
+
+
+def _borzoi_tools() -> GReLUTools:
+    tasks = pd.DataFrame(
+        {"name": [f"t{i}" for i in range(5)],
+         "description": [f"t{i}" for i in range(5)]}
+    )
+    vals = np.arange(1, 6, dtype=np.float32)
+    block = np.repeat((vals / 2.0).reshape(1, 5, 1), 2, axis=2)
+    tools = GReLUTools(model="borzoi", organism="human", device="cpu")
+    tools._model = _FakeModel(block)
+    tools._tasks_df = tasks
+    return tools
+
+
+def _run_borzoi(tools, tmp_path, batch_size):
+    from unittest.mock import patch
+
+    seq = "A" * tools.config["seq_len"]
+    captured = {}
+
+    def fake_evolve(**kw):
+        captured.update(kw)
+        return _evolve_df(seq)
+
+    with patch("grelu.design.evolve", side_effect=fake_evolve):
+        result = tools.optimize_sequence(
+            target_celltypes=[0],
+            off_target_celltypes=[1, 2],
+            start_sequence=seq,
+            max_iterations=1,
+            output_csv=str(tmp_path / "traj.csv"),
+            batch_size=batch_size,
+            verbose=False,
+        )
+    return result, captured
+
+
+def test_batch_size_clamp_is_printed_and_recorded(tmp_path, capsys):
+    """A driver requested batch_size=8 with verbose=False.
+
+    The run log's 150-batch DataLoaders over 600 candidates show it ran at 4,
+    and the only line that named the clamp was suppressed.
+    """
+    result, captured = _run_borzoi(_borzoi_tools(), tmp_path, batch_size=8)
+
+    assert result["batch_size_requested"] == 8
+    assert result["batch_size_effective"] == 4
+    assert captured["batch_size"] == 4  # the value handed to grelu.design.evolve
+    assert "batch_size clamped 8 -> 4" in capsys.readouterr().out
+
+
+def test_no_clamp_no_print(tmp_path, capsys):
+    """Negative case, so the test cannot pass by always printing."""
+    result, captured = _run_borzoi(_borzoi_tools(), tmp_path, batch_size=4)
+
+    assert result["batch_size_requested"] == 4
+    assert result["batch_size_effective"] == 4
+    assert captured["batch_size"] == 4
+    assert "clamped" not in capsys.readouterr().out
