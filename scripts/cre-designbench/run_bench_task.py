@@ -29,6 +29,19 @@ from typing import Optional
 
 STDERR_TAIL_LINES = 40
 
+# The CLI prints an API-level refusal or error as the reply TEXT and exits 0.
+API_ERROR_PREFIX = "API Error:"
+REFUSAL_NEEDLES = ("can't help with this", "/legal/aup")
+
+# A prior attempt's CONTENT is moved under <out>/_superseded/, never deleted.
+SUPERSEDED_ROOT = "_superseded"
+ATTEMPT_ARTIFACTS = ("final_text.txt", "design_result.json", "trace.json",
+                     "error.txt", "trace_error.txt")
+# The cell's state files. monitor_bench.scan_cells derives a cell's state from
+# these four at the cell TOP LEVEL, so quarantine must never move one and
+# ATTEMPT_ARTIFACTS must never grow to include one.
+CELL_STATE_FILES = ("DONE", "FAILED", "run_meta.json", "attempts")
+
 # Failure classes drive the monitor's requeue decision. Transient -> requeue;
 # permanent -> leave for a human. Order matters: first match wins.
 FAILURE_PATTERNS = [
@@ -45,8 +58,20 @@ FAILURE_PATTERNS = [
     ("node_fail", ("NODE_FAIL", "Socket timed out", "srun: error")),
 ]
 # Classes worth an automatic retry. Everything else needs eyes on it.
+#
+# THIS SET HAS NO READERS. The requeue decision is made by the monitor's own
+# copy, monitor_bench.TRANSIENT, and the two are already out of sync:
+# "empty_output" is in the monitor's set and not in this one. Treat this set as
+# a statement of intent, not as a gate, and change the monitor's copy to change
+# behaviour.
 TRANSIENT = {"oom", "timeout", "api_overload", "node_fail", "dead_backend",
              "async_stall", "schema_invalid"}
+# "api_refusal" and "api_error" are absent from monitor_bench.TRANSIENT, which
+# is what stops the requeue: an API-level refusal is deterministic, so a
+# requeue only re-buys it. That no-requeue property holds ONLY while FAILED and
+# run_meta.json stay at the cell top level: a cell with no sentinel reads
+# "stalled", and the monitor requeues a stalled cell through an arm that never
+# consults failure_class.
 
 
 def classify_failure(text: str) -> str:
@@ -55,6 +80,90 @@ def classify_failure(text: str) -> str:
         if any(n.lower() in text.lower() for n in needles):
             return label
     return "unknown"
+
+
+def classify_final_text(text: str) -> Optional[str]:
+    """Classify an API-level failure that arrived as the reply TEXT.
+
+    The CLI prints these and exits 0, so no exception is raised. The text is
+    non-empty, so the empty-output guard misses it, and it carries no §2
+    object, so the schema guard files it as "schema_invalid" — a class the
+    monitor requeues. Returns None for a real answer.
+
+    Matched on the leading prefix, not anywhere in the text: a real answer may
+    quote an API error it recovered from, and that is not a failed run.
+    """
+    head = (text or "").lstrip()
+    if not head.startswith(API_ERROR_PREFIX):
+        return None
+    low = head.lower()
+    if any(n in low for n in REFUSAL_NEEDLES):
+        return "api_refusal"
+    # Reached only for a text already known to be an API error, because a
+    # request id can contain "429" and would otherwise read as an overload.
+    cls = classify_failure(head)
+    return cls if cls != "unknown" else "api_error"
+
+
+def superseded_dir_for(out_root: Path, task_id: str, rep: int) -> Path:
+    """Where a prior attempt's content is moved to — OUTSIDE the cell subtree.
+
+    Deliberately outside. cost_report.py uses ``cell_dir.rglob(
+    "observation_log.jsonl")``, so a quarantine kept under the cell keeps
+    summing a discarded attempt's per-tool and per-role wall time. cost_report
+    builds cell paths from the trace list and never enumerates directories, so
+    a sibling root is invisible to it. Same parent filesystem as the cell, so
+    the move is always a rename.
+    """
+    return Path(out_root) / SUPERSEDED_ROOT / str(task_id) / f"rep{rep}"
+
+
+def quarantine_prior_attempt(cell_dir: Path, out_root: Path, task_id: str,
+                             rep: int) -> Optional[Path]:
+    """Move a previous attempt's CONTENT out of the cell. Never a state file.
+
+    Without this a re-run accumulates attempts in one directory, and a human
+    opening the cell reconciles two attempts that make opposite claims.
+
+    Only ``ATTEMPT_ARTIFACTS`` and ``session_*`` directories move. The four
+    ``CELL_STATE_FILES`` stay where they are, for three measured reasons.
+    (1) monitor_bench.scan_cells derives a cell's state from them at the cell
+    top level; an emptied cell reads "stalled", and the monitor's
+    ``or c["state"] == "stalled"`` arm requeues a stalled cell WITHOUT
+    consulting failure_class — which would cancel the point of classifying a
+    refusal as permanent. submit_bench.slurm is ``--requeue``, so the hard-kill
+    path that skips the ``finally`` block below is routine, and ``attempts`` is
+    incremented only by a monitor requeue, so a SLURM requeue loop over a
+    sentinel-less cell never reaches MAX_ATTEMPTS. (2) ``--force``: a forced
+    re-run that fails leaves an already-graded cell "done", as it does today.
+    (3) A new attempt overwrites the single sentinel in place, so one cell
+    contributes one DONE and one FAILED however often it is re-run —
+    watchdog.slurm counts them with a recursive ``find``, and an inflated
+    TERM_N can satisfy ``TERM_N -ge TOTAL`` and end monitoring, requeue and
+    email for every remaining cell in the batch.
+
+    MOVES, never deletes: a stack of discarded attempts is how this defect was
+    diagnosed. Returns the destination, or None if there was nothing to move.
+    Called before the agent is constructed, so it can never move a file the
+    agent has open.
+    """
+    if not cell_dir.exists():
+        return None
+    stale = [p for p in sorted(cell_dir.iterdir())
+             if p.name in ATTEMPT_ARTIFACTS
+             or (p.is_dir() and p.name.startswith("session_"))]
+    if not stale:
+        return None
+    base = superseded_dir_for(out_root, task_id, rep)
+    stamp = time.strftime("%Y%m%d_%H%M%S")
+    dest, n = base / stamp, 1
+    while dest.exists():
+        n += 1
+        dest = base / f"{stamp}_{n}"
+    dest.mkdir(parents=True)
+    for p in stale:
+        p.rename(dest / p.name)
+    return dest
 
 
 def load_tasks(path: Path) -> list[dict]:
@@ -104,6 +213,8 @@ async def run_cell(task: dict, rep: int, cell_dir: Path, model: str,
     import bench_schema as bs
 
     cell_dir.mkdir(parents=True, exist_ok=True)
+    root = out_root or cell_dir.parent.parent
+    superseded = quarantine_prior_attempt(cell_dir, root, task["id"], rep)
     run_id = bs.make_run_id(arm, task["id"], rep)
     meta = {
         "task_id": task["id"], "rep": rep, "status": "ok",
@@ -116,6 +227,7 @@ async def run_cell(task: dict, rep: int, cell_dir: Path, model: str,
         "max_opt_iters": os.environ.get("AGENTICCRE_MAX_OPT_ITERS"),
         "max_opt_inits": os.environ.get("AGENTICCRE_MAX_OPT_INITS"),
         "effort": effort,
+        "superseded_prior_attempt": str(superseded) if superseded else None,
     }
     agent = None
     result = None
@@ -159,6 +271,22 @@ async def run_cell(task: dict, rep: int, cell_dir: Path, model: str,
             meta["status"] = "error"
             meta["error"] = "empty final_text (agent produced no answer)"
             meta["failure_class"] = "empty_output"
+        else:
+            # An API-level refusal or error is the same silent failure with a
+            # non-empty body: the reply IS the error string and the agent never
+            # acted. It must not be graded as an instruction-following failure.
+            # Settled here, in the else of the empty-output guard, so
+            # meta["status"] is decided before the schema guard below can claim
+            # the run. Gated on the §2 object as well, so a reply that opens by
+            # quoting a recovered API error and still answers is not discarded
+            # unread.
+            api_class = classify_final_text(agent.final_text)
+            if api_class is not None and bs.extract_schema_json(
+                    agent.final_text)[0] is None:
+                meta["status"] = "error"
+                meta["error"] = ("API-level failure, agent never acted: "
+                                 + agent.final_text.strip().splitlines()[0])
+                meta["failure_class"] = api_class
     except Exception as exc:
         meta["status"] = "error"
         meta["error"] = f"{type(exc).__name__}: {exc}"
@@ -177,7 +305,6 @@ async def run_cell(task: dict, rep: int, cell_dir: Path, model: str,
         # §3 trace + runs.jsonl row. Written even for failures — a dead job
         # must still leave a record with status "failed" and the error.
         try:
-            root = out_root or cell_dir.parent.parent
             trace = bs.build_trace(
                 run_id=run_id, item=task, rep=rep, arm=arm, meta=meta,
                 result=result, final_text=(getattr(agent, "final_text", "") or ""),
