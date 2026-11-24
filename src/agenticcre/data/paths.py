@@ -23,7 +23,7 @@ from __future__ import annotations
 import os
 from functools import lru_cache
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Dict, Optional, Tuple
 
 try:  # pyyaml is a core dependency, but stay import-safe
     import yaml
@@ -69,6 +69,22 @@ KEYS: Dict[str, str] = {
 # path, and consulting it here would change what an unconfigured HPC checkout
 # resolves to. HPC keeps resolving exactly as before, through the env var or
 # configs/paths.yaml.
+# Extra environment variables accepted for a key, consulted LAST. These names
+# predate KEYS and are what ``data_manifest.yaml`` declares for the same file,
+# so an operator who sets the documented name is no longer ignored. An alias
+# must never outrank a config file, or a stale host-exported value beats a
+# correct worktree ``configs/paths.yaml``.
+#
+# One environment name serves exactly ONE key here. ``zebrahub_master`` is the
+# manifest artifact ``zebrahub_rna_master`` and ``zebrahub_rna`` is
+# ``zebrahub_rna_for_decima`` -- two different files -- so a name shared between
+# them would collapse both keys onto one path.
+ALIASES: Dict[str, Tuple[str, ...]] = {
+    "zebrahub_master": ("ZEBRAHUB_ATLAS_PATH",),
+    "zebrahub_rna": ("ZEBRAHUB_RNA_ATLAS_PATH",),
+}
+
+
 MANIFEST_BRIDGE: Dict[str, str] = {
     "decima_checkpoint": "daniodecima_checkpoint",
     "hg38_fasta": "human_grch38_fasta",
@@ -238,10 +254,10 @@ def resolve(key: str, default: Optional[str] = None) -> Optional[str]:
 
     Order: env var -> per-worktree ``configs/paths.yaml`` -> user-level shared
     config (``$AGENTICCRE_PATHS_FILE`` / ``~/.config/agenticcre/paths.yaml``) ->
-    the ``agenticcre fetch-data`` cache -> ``default``. Returns ``None`` (or
-    ``default``) if unresolved, so callers keep their own graceful fallback. Use
-    ``require()`` for paths a tool cannot run without. Raises ``KeyError`` for an
-    unknown key.
+    the ``agenticcre fetch-data`` cache -> an ``ALIASES`` environment variable
+    for this key -> ``default``. Returns ``None`` (or ``default``) if unresolved,
+    so callers keep their own graceful fallback. Use ``require()`` for paths a
+    tool cannot run without. Raises ``KeyError`` for an unknown key.
     """
     env_var = KEYS[key]
     val = os.environ.get(env_var)
@@ -256,6 +272,12 @@ def resolve(key: str, default: Optional[str] = None) -> Optional[str]:
     val = _resolve_from_cache(key)
     if val:
         return val
+    # Aliases come last: they exist to turn an unresolved key into a path, never
+    # to override a config file or a staged artifact that already answered.
+    for alias in ALIASES.get(key, ()):
+        val = os.environ.get(alias)
+        if val:
+            return val
     return default
 
 
