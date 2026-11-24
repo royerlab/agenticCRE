@@ -309,13 +309,24 @@ def test_build_candidate_union_propagates_sequence_from_interp_branch():
 # costs all 23 designs their FASTA, not 17 of them.
 # ---------------------------------------------------------------------------
 
+# Set AGENTICCRE_RUN3_C2_SESSION to point at it. The fallback is DERIVED from
+# this worktree's own location — the sibling worktree beside it — so no account
+# name is written into this repository, which is going public (#461). The two
+# checks below skip when the artifacts are absent, which is every host but this
+# lab's filesystem.
+_REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+_SIBLING_C2 = (
+    _REPO_ROOT.parent
+    / "agenticCRE-cre-designbench"
+    / "results"
+    / "cre-designbench"
+    / "run3"
+    / "C2"
+    / "rep0"
+    / "session_20260802_013150_b7b34f1e"
+)
 _C2_SESSION_DIR = pathlib.Path(
-    os.environ.get(
-        "AGENTICCRE_RUN3_C2_SESSION",
-        "/hpc/projects/data.science/yangjoon.kim/github_repos"
-        "/agenticCRE-cre-designbench/results/cre-designbench/run3/C2/rep0"
-        "/session_20260802_013150_b7b34f1e",
-    )
+    os.environ.get("AGENTICCRE_RUN3_C2_SESSION", _SIBLING_C2)
 )
 
 requires_c2 = pytest.mark.skipif(

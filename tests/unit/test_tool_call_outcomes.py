@@ -35,15 +35,22 @@ from claude_agent_sdk import (
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BENCH_SCHEMA = REPO_ROOT / "scripts" / "cre-designbench" / "bench_schema.py"
 
-# Read-only run3 corpus. Never written to by these tests. Override the root
-# with AGENTICCRE_RUN3_CORPUS when it lives elsewhere.
-CORPUS = Path(
-    os.environ.get(
-        "AGENTICCRE_RUN3_CORPUS",
-        "/hpc/projects/data.science/yangjoon.kim/github_repos"
-        "/agenticCRE-cre-designbench/results/cre-designbench/run3",
-    )
+# Read-only run3 corpus. Never written to by these tests.
+#
+# Set AGENTICCRE_RUN3_CORPUS to point at it. The fallback is DERIVED from this
+# worktree's own location — the sibling worktree beside it — so no account
+# name is written into this repository, which is going public (#461).
+# Everything that depends on the corpus skips when it is not there, and CI
+# has no such path, so the corpus-backed checks never run off this lab's
+# filesystem. See the synthetic checks below for the portable coverage.
+_SIBLING_CORPUS = (
+    REPO_ROOT.parent
+    / "agenticCRE-cre-designbench"
+    / "results"
+    / "cre-designbench"
+    / "run3"
 )
+CORPUS = Path(os.environ.get("AGENTICCRE_RUN3_CORPUS", _SIBLING_CORPUS))
 # C1's tool_calls.jsonl holds the single is_error=true event of that session:
 # a 1800 s MCP idle-timeout abort of mcp__optimization__decima_optimize.
 C1_TOOL_CALLS = (
