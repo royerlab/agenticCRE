@@ -64,6 +64,11 @@ export AGENTICCRE_MAX_OPT_INITS="${AGENTICCRE_MAX_OPT_INITS:-2}"
 # verdicts off a dead oracle).
 #
 # Fix: give each cell a PRIVATE, NODE-LOCAL cache. /tmp is node-local here.
+# Python buffers stdout to a file, so without this the cell log stalls at the
+# bash banner and every progress line arrives in one burst at process exit. A
+# working cell then looks stuck. This is what covers the prints that do not
+# pass flush=True themselves.
+export PYTHONUNBUFFERED=1
 export XDG_CACHE_HOME="${TMPDIR:-/tmp}/xdgcache_${SLURM_JOB_ID}_${SLURM_ARRAY_TASK_ID:-0}"
 mkdir -p "$XDG_CACHE_HOME"
 # ...but keep the heavy model caches on shared storage so weights are not
