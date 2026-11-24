@@ -164,7 +164,14 @@ def resolve_celltype(
         "dominant_fraction": dominant_fraction,
         "top_tissues": result.get("top_tissues", []),
         "guidance": result.get("guidance", ""),
-        "raw": result,
+        # `raw` used to duplicate the whole census_browse payload a second
+        # time here. Grep found zero readers of it in src/, tests/, scripts/
+        # — this call always reaches census_browse Mode B/C, whose payload
+        # never approached the token cap, but the pattern is the same
+        # lossless duplicate as tissue_to_celltypes below, so it is removed
+        # here too. `n_distinct_tissues` was the one key that lived only in
+        # `raw`; lift it instead of dropping it.
+        "n_distinct_tissues": int(result.get("n_distinct_tissues", 0) or 0),
     }
 
 
@@ -206,12 +213,22 @@ def tissue_to_celltypes(
         "n_cells_in_tissue": int(result.get("n_cells_in_tissue", 0) or 0),
         "n_distinct_celltypes": int(result.get("n_distinct_celltypes", len(celltypes)) or 0),
         "guidance": result.get("guidance", ""),
-        "raw": result,
+        "mode": result.get("mode"),
     }
-    # Surface the disambiguation-relevant coverage summary at the top level so
-    # the agent reasons about it without digging into `raw`.
-    if "coverage_summary" in result:
-        out["coverage_summary"] = result["coverage_summary"]
+    # Surface the disambiguation-relevant keys at the top level. `raw` used
+    # to carry the whole census_browse payload a second time, which pushed
+    # a 171-celltype liver query to 98,903 characters and over the
+    # tool-result cap (D22); every key it held is unpacked above or lifted
+    # here instead.
+    for key in (
+        "coverage_summary",
+        "tissue_recognised",
+        "valid_tissue_values",
+        "n_valid_tissue_values",
+        "closest_tissue_values",
+    ):
+        if key in result:
+            out[key] = result[key]
     return out
 
 

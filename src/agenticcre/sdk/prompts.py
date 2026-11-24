@@ -2048,9 +2048,14 @@ quoted from a Census/Borzoi query is incomplete and must not be produced.
 - User says "K562" / "HepG2" / "SKNSH" → `mammalian_optimize(model="mpra-gosai")`.
 - User says "open chromatin" / "accessibility" → `mammalian_optimize(model="catlas")`.
 - User says any other celltype (hepatocyte, cardiomyocyte, T cell, etc.) → `mammalian_optimize(model="borzoi")`.
-- When unsure, call `mammalian_list_celltypes(model="census", contains="<term>")`
+- When unsure, call `mammalian_list_celltypes(model="census", tissue="<tissue>", contains="<term>")`
   for atlas labels and then `mammalian_list_celltypes(model="borzoi", contains="<term>")`
-  to confirm the celltype exists in model task metadata.
+  to confirm the celltype exists in model task metadata. Always pass
+  `tissue=` on `model="census"` — a `contains=`-only census call with no
+  tissue reads the entire organism obs table server-side (tens of minutes,
+  and it can idle-timeout); `borzoi`/`catlas`/`mpra-gosai` are local
+  task-metadata lookups and do not carry that cost, so `contains=`-only is
+  fine on those.
 - If the user provides a gene, call `mammalian_known_cres(gene_symbol=..., species="human")`
   before design to collect ENCODE SCREEN / NCBI RefSeq Functional Element context.
 
@@ -2205,9 +2210,12 @@ synthesize real 524 kb flanks automatically.
 
 ### Workflow
 
-1. Call `mammalian_list_celltypes(model="census", organism="mouse", contains="<term>")`
+1. Call `mammalian_list_celltypes(model="census", organism="mouse", tissue="<tissue>", contains="<term>")`
    for atlas label discovery, then `mammalian_list_celltypes(model="borzoi", organism="mouse", contains="<term>")`
-   to discover exact model track names.
+   to discover exact model track names. Always pass `tissue=` on
+   `model="census"` — a `contains=`-only census call with no tissue reads
+   the entire organism obs table server-side and can take tens of minutes;
+   `borzoi` is a local task-metadata lookup and does not carry that cost.
 2. If the user provides a gene, call `mammalian_known_cres(gene_symbol=..., species="mouse")`.
 3. Call `mammalian_optimize(target_celltype=[names], organism="mouse", model="borzoi", ...)`
    with a real full-context sequence when available.

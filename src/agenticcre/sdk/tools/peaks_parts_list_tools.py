@@ -65,9 +65,11 @@ from __future__ import annotations
 
 import gzip
 import importlib
+import json
 import os
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -108,6 +110,23 @@ LEGACY_PEAK_TYPE_KEEP: List[str] = ["intergenic", "promoter"]
 LEGACY_SIDE = "upstream"
 
 _VALID_SIDES = ("upstream", "downstream", "both")
+
+# Row budget for the serialised ``peaks`` list. An oversized MCP result is
+# rejected outright, so the rows are trimmed before that happens. Measured on
+# the armA_L3 16-gene call: side="both" with return_wide=True serialises to
+# 201,274 bytes uncapped, and 25 wide rows measure 44,087.
+_MAX_ROWS_BYTES = 40_000
+
+# Default row cap. The return was previously unbounded, so this CHANGES what
+# existing callers get: 5 of the 23 accepted Run3 calls returned more than 25
+# rows. ``per_gene_counts``, ``genes_trimmed_out``, ``n_trimmed_by_limit`` and
+# ``offset`` are what make that cut auditable and reversible. Pass
+# ``limit=None`` for the old unbounded behaviour; the byte budget still applies.
+_DEFAULT_LIMIT = 25
+
+# ``limit=None`` must mean "no row cap", which a plain ``None`` default cannot
+# express, so the signature carries a sentinel instead.
+_UNSET: Any = object()
 
 # filter_summary key -> zero_reason code
 _DROP_REASON: Dict[str, str] = {
@@ -416,6 +435,31 @@ def _zero_reason(
     return "no_peaks_after_filters"
 
 
+def _coverage_first_priority(
+    indexed_rows: List[Tuple[int, Dict[str, Any]]]
+) -> List[Tuple[int, Dict[str, Any]]]:
+    """Reorder ``(rank, row)`` pairs so each gene's best peak comes first.
+
+    ``indexed_rows`` must already be in rank order. A flat row cap over a
+    globally ranked list decides per-gene coverage inside the tool: on the
+    armA_L3 16-gene call at the tool's own defaults, 69 rows pass every filter
+    covering 14 query genes, and the top 25 cover 10 -- aldh1a2, cdx1a, cdx4 and
+    tcf15 disappear. Paging in this order makes ``limit`` and the byte budget
+    drop a gene's extra peaks before they drop the gene.
+    """
+    first: List[Tuple[int, Dict[str, Any]]] = []
+    rest: List[Tuple[int, Dict[str, Any]]] = []
+    seen = set()
+    for pair in indexed_rows:
+        gene = pair[1].get("gene")
+        if gene not in seen:
+            seen.add(gene)
+            first.append(pair)
+        else:
+            rest.append(pair)
+    return first + rest
+
+
 def peaks_from_de_genes(
     genes: List[str],
     organism: str = "zebrafish",
@@ -427,6 +471,8 @@ def peaks_from_de_genes(
     include_linked: bool = True,
     include_nearest: bool = False,
     return_wide: bool = False,
+    limit: Any = _UNSET,
+    offset: int = 0,
     cache_path: Optional[str] = None,
     gtf_path: Optional[str] = None,
 ) -> Dict[str, Any]:
@@ -455,15 +501,37 @@ def peaks_from_de_genes(
         include_nearest: match on ``nearest_gene`` (off by default — nearest
             can mis-anchor for genes with overlapping neighbours).
         return_wide: include the full 31-celltype z-score matrix per row.
+        limit: rows on this page. Defaults to ``_DEFAULT_LIMIT`` (25); pass
+            ``None`` to disable the row cap. The byte budget still applies.
+        offset: skip this many rows of the paging order before filling the
+            page. ``limit`` and ``offset`` page through a COVERAGE-FIRST order
+            (each query gene's highest-ranked peak first, then the remainder by
+            rank), so a cap drops a gene's extra peaks before it drops the gene.
+            Rows are returned in rank order whatever the paging order was.
 
     Returns:
         ``{"peaks": [...], "status": "ok"|"empty", "error": None|code,
         "reference_ok": bool, "zero_reason": None|code, "gtf_status": code,
-        "notes": str, "n_total": int, "n_returned": int,
+        "strand_resolved": bool, "notes": str, "n_total": int,
+        "n_matched": int, "n_returned": int, "n_trimmed_by_limit": int,
+        "n_trimmed_by_bytes": int, "n_skipped_by_offset": int, "limit": int|None,
+        "offset": int, "per_gene_counts": {...}, "genes_trimmed_out": [...],
+        "genes_with_no_qualifying_peak": [...],
         "filter_summary": {...}, "side_summary": {...},
         "peak_type_summary": {...}, "genes_without_tss": [...],
         "genes_without_strand": [...], "genes_ambiguous": [...],
         "cache_path": str, "gtf_path": str}``.
+
+        ``strand_resolved`` is ``True`` when at least one query gene's TSS
+        resolved. When it is ``False`` every row carries ``side="unknown"`` and
+        ``strand=None``, so no peak may be described as upstream or downstream.
+
+        ``per_gene_counts`` maps each query gene to ``[n_matched, n_returned]``
+        and ``genes_trimmed_out`` names the genes whose matched peaks are off
+        this page. A gene absent from ``peaks`` and from that list has no
+        qualifying peak, which ``genes_with_no_qualifying_peak`` states
+        directly. Read those before concluding that a gene has no peak:
+        absence from ``peaks`` alone is also what paging looks like.
 
         ``genes_ambiguous`` holds one entry per symbol that names more than one
         GTF gene record: ``{"gene": str, "gene_ids": [...], "loci": [{...}]}``,
@@ -508,6 +576,23 @@ def peaks_from_de_genes(
         peak_type_keep = list(DEFAULT_PEAK_TYPE_KEEP)
     if side not in _VALID_SIDES:
         raise ValueError(f"side must be upstream/downstream/both, got {side!r}")
+    if limit is _UNSET:
+        limit = _DEFAULT_LIMIT
+    offset = max(0, int(offset or 0))
+
+    # Keys the paging block fills, repeated on every early-exit return so a
+    # caller reads the same fields on all of them.
+    empty_paging: Dict[str, Any] = {
+        "n_matched": 0,
+        "n_trimmed_by_limit": 0,
+        "n_trimmed_by_bytes": 0,
+        "n_skipped_by_offset": 0,
+        "limit": limit,
+        "offset": offset,
+        "per_gene_counts": {},
+        "genes_trimmed_out": [],
+        "genes_with_no_qualifying_peak": [],
+    }
 
     empty_drops = {
         "n_dropped_side": 0,
@@ -538,9 +623,14 @@ def peaks_from_de_genes(
             "reference_ok": False,
             "zero_reason": "cache_not_found",
             "gtf_status": _gtf_status(gtf_path, 0, 0),
+            "strand_resolved": False,
             "notes": f"Cache not found: {cache_path}",
             "n_total": 0,
             "n_returned": 0,
+            **dict(
+                empty_paging,
+                per_gene_counts={str(g): [0, 0] for g in genes},
+            ),
             "filter_summary": dict(empty_summary),
             "side_summary": {},
             "peak_type_summary": {},
@@ -570,12 +660,18 @@ def peaks_from_de_genes(
             "reference_ok": True,
             "zero_reason": "no_rows_for_genes",
             "gtf_status": _gtf_status(gtf_path, 0, 0),
+            "strand_resolved": False,
             "notes": (
                 "No peaks matched the input gene list (check gene symbol case; "
                 "zebrafish symbols are lowercase in the cache)"
             ),
             "n_total": 0,
             "n_returned": 0,
+            **dict(
+                empty_paging,
+                per_gene_counts={str(g): [0, 0] for g in genes},
+                genes_with_no_qualifying_peak=sorted({str(g) for g in genes}),
+            ),
             "filter_summary": dict(empty_summary),
             "side_summary": {},
             "peak_type_summary": {},
@@ -723,12 +819,102 @@ def peaks_from_de_genes(
     else:
         rows.sort(key=lambda r: -r["max_z"])
 
+    # ------------------------------------------------------------------
+    # Page the payload. Two mechanisms can cut rows and they are counted
+    # separately, because attributing a row-limit trim to the size cap is
+    # false in the common case: the armA_L3 return is 37,306 bytes at the
+    # defaults, far under any cap, and limit=25 alone cut 69 rows to 25.
+    # ------------------------------------------------------------------
+    n_matched = len(rows)
+    indexed = list(enumerate(rows))
+    priority = _coverage_first_priority(indexed)
+    n_skipped_by_offset = min(offset, n_matched)
+    page = priority[offset:]
+    n_after_offset = len(page)
+    if limit is not None and int(limit) >= 0:
+        page = page[: int(limit)]
+    n_trimmed_by_limit = n_after_offset - len(page)
+    n_before_bytes = len(page)
+    while len(page) > 1 and len(
+        json.dumps([r for _, r in page], default=str)
+    ) > _MAX_ROWS_BYTES:
+        page = page[: max(1, int(len(page) * 0.8))]
+    n_trimmed_by_bytes = n_before_bytes - len(page)
+    # Present the page in rank order, not in paging order.
+    page.sort(key=lambda pair: pair[0])
+    out_rows = [r for _, r in page]
+
+    # Per-gene accounting. Without it a gene missing from `peaks` because the
+    # cap deleted it is indistinguishable from a gene with no qualifying peak.
+    matched_per_gene = Counter(r["gene"] for r in rows)
+    returned_per_gene = Counter(r["gene"] for r in out_rows)
+    all_query_genes = sorted({str(g) for g in genes} | {str(g) for g in query_genes})
+    per_gene_counts: Dict[str, List[int]] = {
+        g: [int(matched_per_gene.get(g, 0)), int(returned_per_gene.get(g, 0))]
+        for g in all_query_genes
+    }
+    genes_trimmed_out = sorted(
+        g for g, (m, r) in per_gene_counts.items() if m > 0 and r == 0
+    )
+    # A gene with no matched row is a result about the data -- unless its TSS
+    # never resolved AND the side filter was on, in which case the filter was
+    # unsatisfiable for it and the absence says nothing biological.
+    unresolved = set(missing_tss)
+    genes_with_no_qualifying_peak = sorted(
+        g
+        for g, (m, _r) in per_gene_counts.items()
+        if m == 0 and (side == "both" or g not in unresolved)
+    )
+
+    # Whether ANY query gene's TSS resolved. With none, every row carries
+    # side="unknown" and strand=None, so the unconditional "side computed
+    # strand-aware" note below described a field that holds no information.
+    strand_resolved = any(
+        v is not None and v[2] in _ORIENTED_STRANDS for v in tss_table.values()
+    )
+    side_note = (
+        "side computed strand-aware"
+        if strand_resolved
+        else "side could NOT be computed: no TSS resolved, so every row carries "
+        "side='unknown' and strand=null -- do not describe these peaks as "
+        "upstream or downstream"
+    )
     notes_parts = [
         "V3 peaks-parts-list cache (Zebrahub-Multiome); 31-celltype z-scores.",
-        "distance_to_tss is absolute (peak_center to TSS); side computed strand-aware.",
+        f"distance_to_tss is absolute (peak_center to TSS); {side_note}.",
         f"peak_type_keep={peak_type_keep}; side={side}; min_z={min_z}; "
         f"max_distance_bp={max_distance_bp}.",
     ]
+    if n_trimmed_by_limit or n_trimmed_by_bytes or n_skipped_by_offset:
+        causes: List[str] = []
+        if n_skipped_by_offset:
+            causes.append(f"{n_skipped_by_offset} skipped by offset={offset}")
+        if n_trimmed_by_limit:
+            causes.append(f"{n_trimmed_by_limit} trimmed by limit={limit}")
+        if n_trimmed_by_bytes:
+            causes.append(
+                f"{n_trimmed_by_bytes} trimmed by the {_MAX_ROWS_BYTES}-byte row "
+                "budget (an oversized MCP result is rejected outright)"
+            )
+        notes_parts.append(
+            f"{n_matched} peak(s) passed every filter and {len(out_rows)} are on "
+            f"this page: {', '.join(causes)}. To see the rest, raise `limit` or "
+            "page with `offset`; raising min_z or shortening the gene list also "
+            "shortens the list but changes the scientific filter."
+        )
+    if genes_trimmed_out:
+        notes_parts.append(
+            f"{len(genes_trimmed_out)} query gene(s) have qualifying peaks that "
+            f"are NOT on this page: {genes_trimmed_out}. Absence from `peaks` "
+            "here is a paging artefact, NOT evidence that the gene has no "
+            "qualifying peak -- see per_gene_counts."
+        )
+    if genes_with_no_qualifying_peak:
+        notes_parts.append(
+            f"{len(genes_with_no_qualifying_peak)} query gene(s) have zero peaks "
+            f"passing these filters: {genes_with_no_qualifying_peak}. That is a "
+            "result about the data, not a paging artefact."
+        )
     if missing_tss:
         notes_parts.append(
             f"GTF lookup failed for {len(missing_tss)} gene(s): "
@@ -771,6 +957,12 @@ def peaks_from_de_genes(
         # them without also having to read `zero_reason`.
         error = _ZERO_REASON_ERROR.get(zero_reason, "no_peaks_returned")
         notes_parts.append(f"Returned 0 peaks; zero_reason={zero_reason}.")
+    elif not out_rows:
+        # Peaks passed every filter, but paging left none on this page. The
+        # zero-result contract says an empty `peaks` always carries a
+        # `zero_reason`; `error` stays None because nothing failed, and
+        # `n_matched` plus the notes say where the rows went.
+        zero_reason = "trimmed_off_this_page"
     if gtf_status in _GTF_BROKEN_STATUSES:
         # Loud even when rows came back: every `side` is "unknown", so the
         # strand-aware field the caller is reading carries no information.
@@ -789,15 +981,27 @@ def peaks_from_de_genes(
         error = "tss_ambiguous"
 
     return {
-        "peaks": rows,
-        "status": "ok" if rows else "empty",
+        "peaks": out_rows,
+        "status": "ok" if out_rows else "empty",
         "error": error,
         "reference_ok": error not in _REFERENCE_ERRORS,
         "zero_reason": zero_reason,
         "gtf_status": gtf_status,
+        "strand_resolved": strand_resolved,
         "notes": " ".join(notes_parts),
         "n_total": n_total,
-        "n_returned": len(rows),
+        # n_matched counts every row that passed the scientific filters.
+        # n_returned counts the rows on this page. They differ by paging only.
+        "n_matched": n_matched,
+        "n_returned": len(out_rows),
+        "n_trimmed_by_limit": n_trimmed_by_limit,
+        "n_trimmed_by_bytes": n_trimmed_by_bytes,
+        "n_skipped_by_offset": n_skipped_by_offset,
+        "limit": limit,
+        "offset": offset,
+        "per_gene_counts": per_gene_counts,
+        "genes_trimmed_out": genes_trimmed_out,
+        "genes_with_no_qualifying_peak": genes_with_no_qualifying_peak,
         "filter_summary": {
             "n_dropped_side": drops["n_dropped_side"],
             "n_dropped_distance": drops["n_dropped_distance"],

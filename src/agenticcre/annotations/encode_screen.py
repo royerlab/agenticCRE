@@ -29,6 +29,18 @@ SCREEN_PRIMARY_URL = "https://screen-v13.api.wenglab.org/dataws/cre_table"
 SCREEN_FALLBACK_URL = "https://screen.encodeproject.org/api/dataws/cre_table"
 CACHE_TTL_SECONDS = 7 * 24 * 60 * 60
 
+# Comma-separated endpoint override, so a working URL does not need a release.
+# Both shipped defaults are dead as of 2026-08-31: the primary refuses the
+# connection, and the fallback answers our POST with HTTP 405 -- the method is
+# wrong, so it would fail with the service up. run3 reported the two as one
+# "failed for all endpoints" blob, which reads as a single outage.
+SCREEN_URLS_ENV = "AGENTICCRE_SCREEN_URLS"
+
+# The one status observed: the fallback URL does not accept POST. Kept for the
+# message wording only. Nothing here disables an endpoint -- see
+# ``_classify_failure``.
+_METHOD_REJECTED_STATUSES = frozenset({405})
+
 
 def _cache_dir() -> Path:
     root = Path(os.environ.get("TMPDIR") or tempfile.gettempdir())
@@ -90,14 +102,76 @@ def _post_json(url: str, payload: Mapping[str, Any], timeout: int) -> Any:
     return response.json()
 
 
+def _screen_urls() -> tuple[str, ...]:
+    raw = os.environ.get(SCREEN_URLS_ENV)
+    if raw:
+        urls = tuple(url.strip() for url in raw.split(",") if url.strip())
+        if urls:
+            return urls
+    return (SCREEN_PRIMARY_URL, SCREEN_FALLBACK_URL)
+
+
+def _classify_failure(exc: Exception) -> str:
+    """Return one bounded line saying why this endpoint did not answer.
+
+    No transient/permanent judgement is made and none is acted on: every
+    endpoint is dialled again on the next call. ``ConnectionError`` covers a
+    refused connect and a DNS failure alike, so it is no evidence that the host
+    will still be down a minute later, and striking an endpoint off for the
+    life of the process would turn one blip into an ENCODE outage for every
+    later gene -- all five MCP servers here are ``create_sdk_mcp_server``, so
+    the process outlives the whole design session. The measured saving from
+    skipping a known-refused connect is under half a second per run, and it
+    does not skip the two throttled Entrez calls ``resolve_gene_window`` makes
+    before the POST.
+
+    The only job here is to keep the raw urllib3 object repr out of the
+    message. That repr is what made five identical failures in run3's armA_X3
+    trace read as a broken pipeline rather than one unreachable host.
+    """
+    generic = f"{type(exc).__name__}: {' '.join(str(exc).split())[:120]}"
+    try:
+        # requests is an undeclared, lazily imported dependency; if it is the
+        # thing that is missing, do not fail again inside the except handler.
+        import requests
+    except Exception:  # pragma: no cover - only when requests is absent
+        return generic
+
+    if isinstance(exc, requests.exceptions.ConnectionError):
+        return "unreachable (connection refused, or DNS failure)"
+    if isinstance(exc, requests.exceptions.Timeout):
+        return "timed out"
+    status = getattr(getattr(exc, "response", None), "status_code", None)
+    if status in _METHOD_REJECTED_STATUSES:
+        return (
+            f"rejected this POST (HTTP {status}) -- wrong URL or method for this "
+            "endpoint, so it would fail with the service up"
+        )
+    if status is not None:
+        return f"HTTP {status}"
+    return generic
+
+
 def _post_with_fallback(payload: Mapping[str, Any], timeout: int) -> Any:
-    errors: list[str] = []
-    for url in (SCREEN_PRIMARY_URL, SCREEN_FALLBACK_URL):
+    # Endpoints that share a reason share a clause. Two dead endpoints and one
+    # cause is one sentence, not two near-identical ones.
+    by_reason: dict[str, list[str]] = {}
+    urls = _screen_urls()
+    for url in urls:
         try:
             return _post_json(url, payload, timeout=timeout)
         except Exception as exc:  # pragma: no cover - covered through fallback tests
-            errors.append(f"{url}: {exc}")
-    raise RuntimeError("ENCODE SCREEN lookup failed for all endpoints: " + "; ".join(errors))
+            by_reason.setdefault(_classify_failure(exc), []).append(url)
+    detail = "; ".join(
+        f"{reason} at {', '.join(failed)}" for reason, failed in by_reason.items()
+    )
+    raise RuntimeError(
+        f"ENCODE SCREEN cCRE lookup unavailable, {len(urls)} endpoints tried: "
+        + detail
+        + ". NCBI RefSeq Functional Elements is a separate service and may still "
+        'work: retry with sources=["ncbi_rfe"]. Set '
+        f"{SCREEN_URLS_ENV} to a working endpoint to restore this source."
+    )
 
 
 def _extract_rows(data: Any) -> list[Mapping[str, Any]]:
@@ -231,5 +305,6 @@ __all__ = [
     "CACHE_TTL_SECONDS",
     "SCREEN_FALLBACK_URL",
     "SCREEN_PRIMARY_URL",
+    "SCREEN_URLS_ENV",
     "fetch_encode_screen_cres",
 ]
