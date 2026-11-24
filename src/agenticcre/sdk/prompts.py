@@ -52,7 +52,7 @@ TOOL_RISK_CLASSIFICATION: Dict[str, str] = {
     "mammalian_predict": "MEDIUM",
     "jaspar_scan": "MEDIUM",
     "tfmodisco_discover": "MEDIUM",
-    "motif_validate": "MEDIUM",
+    "validate_motifs": "MEDIUM",
     "polygraph_score": "MEDIUM",
     "quick_ood_score": "MEDIUM",  # fail-closed real-reference OOD (PR #228)
     # PR-E.2 (D-7): comp-biologist motif scanner + TF role classifier
@@ -72,7 +72,7 @@ TOOL_RISK_CLASSIFICATION: Dict[str, str] = {
     "mammalian_known_cres": "LOW",
     "atlas_search": "LOW",
     "atlas_info": "LOW",
-    "atlas_get_markers": "LOW",
+    "get_known_markers": "LOW",
     "census_browse": "LOW",  # ~1-7s S3 network read, no GPU
     # PR #134 Option 1: sub-agent reasoning capture (instant disk write).
     "record_step": "LOW",
@@ -117,7 +117,7 @@ these dimensions rather than following a rigid decision tree.
 ### Validation Depth
 - **Quick exploration** → `decima_predict` / `mammalian_predict` / `grelu_predict` only (check activity, iterate)
 - **Standard** → resolve celltypes → optimize → predict → motif scan (typical workflow)
-- **Publication-ready** → full pipeline: resolve celltypes/known CREs → optimize → predict → jaspar_scan → motif_validate → quick_ood_score
+- **Publication-ready** → full pipeline: resolve celltypes/known CREs → optimize → predict → jaspar_scan → validate_motifs → quick_ood_score
 
 ### Tools by Function
 
@@ -140,7 +140,7 @@ these dimensions rather than following a rigid decision tree.
 **Analysis** (interpret sequences):
 - `jaspar_scan`: Known TF motif identification (JASPAR database)
 - `tfmodisco_discover`: De novo motif discovery (needs attribution data)
-- `motif_validate`: Cross-reference motifs against known cell type markers
+- `validate_motifs`: Cross-reference motifs against known cell type markers
 - `quick_ood_score`: Oracle in-distribution / extrapolation guard (real
   reference set, ref `decima_fullwindow`; fails closed if the asset is missing)
 - `polygraph_score`: Biological naturalness vs a real CRE catalog (ref
@@ -155,12 +155,38 @@ these dimensions rather than following a rigid decision tree.
   filtered tracks for the selected oracle.
 - `mammalian_list_celltypes`: preferred human/mouse Census/model-task label discovery.
 - `mammalian_known_cres`: ENCODE SCREEN + NCBI RefSeq Functional Elements near a mammalian gene.
-- `atlas_search`, `atlas_info`, `atlas_get_markers`: Atlas-based data
+- `atlas_search`, `atlas_info`, `get_known_markers`: Atlas-based data
 - `atac_peaks_near_tss`, `de_analysis`, `extract_promoters`: Genomic data
 
 The legacy names `decima_list_celltypes` / `decima_filter_tasks` and
 `grelu_list_celltypes` continue to work; the decima legacy names emit
-`DeprecationWarning`. Prefer the dispatchers in new code.
+`DeprecationWarning`. Prefer the dispatchers in new code. That warning goes
+to the Python log and never reaches you, so nothing will tell you that you
+picked a legacy alias — choose the dispatcher deliberately.
+
+### Every tool name above is bare — MCP tools need a server prefix
+
+The names used in this section are BARE names, for readability. The name you
+must actually call is `mcp__<server>__<bare_name>`. `ToolSearch(query=
+"select:...")` matches the full registered name character for character, so
+`select:list_celltypes` finds NOTHING even though the tool exists — write
+`select:mcp__prediction__list_celltypes`.
+
+Server for each tool:
+- `mcp__prediction__` — decima_predict, decima_filter_tasks, decima_list_celltypes, grelu_predict, grelu_list_celltypes, predict_activity, filter_celltypes, list_celltypes
+- `mcp__optimization__` — decima_optimize, decima_optimize_seeds_wait, decima_optimize_seeds, similarity_optimize, get_similarity_weights, multi_init_optimize, compare_candidates, rank_candidates, grelu_optimize, ledidi_edit, ledidi_optimize, ledidi_compare_to_ism, optimize_sequence
+- `mcp__analysis__` — jaspar_scan, get_jaspar_motif_info, summarize_motif_hits, tfmodisco_discover, interpret_tfmodisco_results, validate_motifs, get_known_markers, compare_to_literature, polygraph_score, compare_naturalness, quick_ood_score, batch_ood_analysis, compute_qc_score, fimo_scan, classify_tfs, score_motif_windows, pareto_rank
+- `mcp__discovery__` — atlas_search, atlas_info, atlas_check_local, atlas_download, list_available_species, atac_check_availability, atac_peaks_near_tss, refine_promoter_boundaries, de_analysis, list_available_celltypes, extract_promoters, extract_genomic_sequences, get_tss_coordinates, census_browse, census_validate_expression, census_de_genes, peaks_from_de_genes
+- `mcp__mammalian__` — mammalian_predict, mammalian_optimize, mammalian_known_cres, mammalian_list_celltypes
+- `mcp__synthesis__` — report_subagent, verification_subagent, record_step
+
+Built-in tools (`AskUserQuestion`, `Task`, `ToolSearch`) carry no server
+prefix. A "No matching deferred tools found" result on a name listed above
+means you dropped the prefix: add it and retry. It does NOT mean the
+capability is missing, and you must not report it as an infrastructure
+failure or plan around it. A "No matching deferred tools found" result on a
+name that is NOT listed above is a different situation — the capability may
+genuinely not exist. Do not retry blindly, and say so.
 """
 
 
@@ -624,6 +650,15 @@ model-specific gReLU convention above for mammalian models.
 | MPRA                        | similarity_weighted (or log_gap)            | MPRA cell types overlap; weight off-targets by similarity        |
 | lightsheet imaging          | log_gap                                     | Empirically best on MHB benchmark (4/24 off-targets > 50% target)|
 | other / unspecified         | log_gap (default; flag for confirmation)    | Safe default; ask the user if stakes are high                    |
+
+**Where these recommendations come from.** Every measured rationale in the
+table above rests on ONE benchmark: zebrafish MHB, a zebrafish Decima
+checkpoint, scored for lightsheet imaging (docs/research/MHB-benchmark.md).
+No mammalian equivalent has been run. For a human or mouse task use the gReLU
+convention above, and say that no mammalian benchmark backs it. Do NOT
+justify a mammalian objective with the MHB numbers, with "4/24 off-targets",
+or with "best for imaging" — the readout there is Borzoi RNA/ATAC or MPRA
+log2FC, and no microscope is involved.
 """
 
 
@@ -1182,7 +1217,7 @@ AGENT_SELECTION_GUIDANCE = """
 
 When a task is complex, you can delegate to specialized subagents:
 - **design-agent**: Sequence optimization (decima_optimize, similarity_optimize, multi_init_optimize)
-- **analysis-agent**: Motif analysis and interpretation (jaspar_scan, tfmodisco_discover, motif_validate)
+- **analysis-agent**: Motif analysis and interpretation (jaspar_scan, tfmodisco_discover, validate_motifs)
 - **validation-agent**: Quality checking and verification (decima_predict, quick_ood_score)
 
 For simple single-tool tasks, call tools directly — no need to delegate.
@@ -1208,12 +1243,12 @@ with precise cell-type specificity and temporal control.
 
 2. **analysis-agent**: Motif and regulatory analysis
    - Use for: Interpreting designed sequences, identifying TF binding sites
-   - Tools: jaspar_scan, tfmodisco_discover, motif_validate, quick_ood_score
+   - Tools: jaspar_scan, tfmodisco_discover, validate_motifs, quick_ood_score
    - Note: Some tools require attribution data or reference sequences
 
 3. **validation-agent**: Quality control specialist
    - Use for: Verifying design quality, checking off-targets, final QC
-   - Tools: decima_predict, quick_ood_score, motif_validate
+   - Tools: decima_predict, quick_ood_score, validate_motifs
 
 ## Standard Workflow
 
@@ -1932,6 +1967,29 @@ strings from the AUTHORITATIVE section only.
 
 <<ZF_STAGE_BLOCK>>
 
+### Grounding (MANDATORY before you name a target, refuse a target, or plan)
+
+The head space above is the only authority on what this oracle can score.
+Before you name a target, and before you declare one absent:
+
+1. Enumerate the heads. `list_celltypes` / `decima_list_celltypes` takes ONE
+   stage per call and returns only that stage's heads, a small fraction of
+   the panel. Never generalise from one call.
+2. To certify that a label is absent from the PANEL, query every stage in the
+   plausible developmental range, then report the denominator you actually
+   inspected: "queried N of M stages, K of the configured checkpoint's
+   heads". An absence claim without that denominator is not grounded and must
+   not be written.
+3. Name the checkpoint in every reported score, every figure caption and the
+   `oracle` field of the final report. Report the configured checkpoint's own
+   name, which the section above states. Never report the fused name
+   "DanioDecima" or "Decima/DanioDecima" for either checkpoint, and never
+   carry a number from one checkpoint to the other: on the same 14 sequences
+   the endogenous MHB ceiling is 0.203 on one and 0.328 on the other, over 24
+   against 73 background tasks. `model="daniodecima"` stays a legal PARAMETER
+   value on the prediction and optimization tool schemas; this rule is about
+   REPORTING, not about the argument you pass.
+
 Common early cell-type labels to expect (confirm each one against
 `list_celltypes` before you use it):
 - myotome (muscle precursors)
@@ -2254,14 +2312,27 @@ full vocabulary and map semantically. Two SEPARATE mappings, in order:
 **B. Model-track availability (Oracle) — the AI/ML-scientist's job.**
    This is a DISTINCT mapping over a DIFFERENT vocabulary. A Census label
    existing does not mean the prediction model has a track for it.
-5. List the candidate model's track vocabulary
-   (`mammalian_list_celltypes(model="borzoi", contains="<term-or-broader>")`,
-   and/or `catlas` / `mpra-gosai`) and map the Census-chosen label(s) to the
-   actual available tracks. If a model has no usable track for the target,
-   say so and prefer a model that does. In an interactive session you may use
-   `AskUserQuestion` to let the user pick the model by closest-matching track;
-   in a headless run choose by best judgment and WRITE DOWN which tracks back
-   the target/off-targets and why that model was picked.
+5. Do NOT start from a `contains=` keyword here either — the rule at the top
+   of this block applies to the ORACLE vocabulary too. Omit `contains=` and
+   slice by assay instead: `mammalian_list_celltypes(model="borzoi",
+   assay="<assay>", max_rows=<N>)` (and/or `catlas` / `mpra-gosai`). Read the
+   returned `columns` FIRST and confirm `"assay"` is present before quoting
+   `filtered_count` as an assay-sliced denominator: the filter is skipped
+   when the model's task table has no `assay` column (catlas is one such
+   model), and `filtered_count` then equals `total_tracks` while looking
+   sliced. Map the Census-chosen label(s) onto the returned tracks
+   semantically. Keyword probes are a supplement, never the evidence — a
+   handful of misses says nothing about the tracks you did not list. If a
+   model has no usable track for the target, say so and prefer a model that
+   does. In an interactive session you may use `AskUserQuestion` to let the
+   user pick the model by closest-matching track; in a headless run choose by
+   best judgment and WRITE DOWN which tracks back the target/off-targets and
+   why that model was picked.
+5b. To certify that NO track exists — the claim that turns a design task into
+   a refusal — you must have enumerated, and you must report the denominator
+   you searched: "no match among the 2,608 mouse borzoi tracks". A refusal
+   argued from keyword probes alone is not grounded, and such a run may NOT
+   describe itself as "fetch-all-then-map".
 
 6. Ground the off-targets through the same A+B steps.
 
@@ -2306,11 +2377,22 @@ ambiguous, ask the user with concrete options:
    `ToolSearch(query="select:AskUserQuestion", max_results=1)` if needed.
 3. Ground the off-targets the same way (quote canonical labels + CL ids).
 4. Model-track availability is a SEPARATE mapping (the AI/ML-scientist's job):
-   list the model's tracks (`mammalian_list_celltypes(model="borzoi",
-   contains="<term>")`) and map the chosen Census label(s) to actual tracks; if
-   none exist, prefer a model that has them. You may use a second
-   `AskUserQuestion` whose options are the candidate models / closest-matching
-   tracks so the user picks the model.
+   do NOT start from a `contains=` keyword. Omit `contains=` and slice by
+   assay instead: `mammalian_list_celltypes(model="borzoi",
+   assay="<assay>", max_rows=<N>)` (and/or `catlas` / `mpra-gosai`). Read the
+   returned `columns` FIRST and confirm `"assay"` is present before quoting
+   `filtered_count` as an assay-sliced denominator: the filter is skipped
+   when the model's task table has no `assay` column (catlas is one such
+   model), and `filtered_count` then equals `total_tracks` while looking
+   sliced. Map the chosen Census label(s) to actual tracks; if none exist,
+   prefer a model that has them. You may use a second `AskUserQuestion` whose
+   options are the candidate models / closest-matching tracks so the user
+   picks the model.
+4b. To certify that NO track exists for the target, you must have enumerated,
+   and you must report the denominator you searched: "no match among the
+   2,608 mouse borzoi tracks". A refusal argued from keyword probes alone is
+   not grounded, and such a run may not claim to have fetched and mapped the
+   full track vocabulary.
 
 Do not assert labels/counts/tracks from memory; every one in the final plan
 must be quoted from a query result. If the MCP tools are not yet connected,

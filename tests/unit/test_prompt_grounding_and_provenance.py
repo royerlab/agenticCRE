@@ -1,0 +1,287 @@
+"""D17 regression: MCP server prefixes, real tool names, honest grounding.
+
+Four defects, all in ``sdk/prompts.py``:
+
+1. MCP tools register as ``mcp__<server>__<name>``; the prompt never said so.
+   24 of 37 Run3 traces opened on "No matching deferred tools found" for a
+   tool that existed under its prefixed name (0 of 15 prefixed ``select:``
+   calls failed).
+2. The prompt itself named two tools registered NOWHERE: ``motif_validate``
+   (real name ``validate_motifs``) and ``atlas_get_markers`` (real
+   ``get_known_markers``). Landing (1)'s "a failed lookup means you dropped
+   the prefix, not that the capability is missing" rule without fixing this
+   would forbid the one case where "this capability does not exist" is the
+   correct answer for those two names.
+3. The fetch-all grounding block forbade a ``contains=`` substring query for
+   the Census vocabulary, then prescribed exactly that for the ORACLE
+   (model-track) vocabulary. The substring block had no fix at all.
+4. The objective table's measured rationale rests on one zebrafish lightsheet
+   benchmark. armA_X5 (mouse hepatocyte, Borzoi RNA, no microscope) justified
+   its objective by quoting that benchmark's "4/24 off-targets" numbers.
+
+The server map below is checked against the REAL ``@tool()`` registry parsed
+from ``src/agenticcre/mcp/*_server.py``, not against a hand-written copy. The
+registry is an independent source: the prompt text is the thing under test.
+"""
+
+import re
+from pathlib import Path
+
+import pytest
+
+from agenticcre.sdk import prompts
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+MCP_DIR = REPO_ROOT / "src" / "agenticcre" / "mcp"
+
+#: Phantom names. Neither is registered by any MCP server.
+PHANTOM_TOOL_NAMES = ("motif_validate", "atlas_get_markers")
+
+
+def _collapse(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _real_registry() -> dict:
+    """server name -> set of tool names, parsed from the real @tool() calls."""
+    registry = {}
+    for path in sorted(MCP_DIR.glob("*_server.py")):
+        source = path.read_text(encoding="utf-8")
+        names = set(re.findall(r'^@tool\(\s*\n?\s*"([a-z0-9_]+)"', source, re.M))
+        if not names:
+            continue
+        server = re.search(r'create_sdk_mcp_server\(\s*\n?\s*"([a-z0-9_]+)"', source)
+        assert server, f"{path.name} registers tools but names no server"
+        registry[server.group(1)] = names
+    assert registry, "parsed no MCP servers; the parser is broken, not the prompt"
+    return registry
+
+
+def _server_map_from_prompt() -> dict:
+    """server prefix -> set of tool names, parsed out of REASONING_PATTERNS."""
+    out = {}
+    for line in prompts.REASONING_PATTERNS.splitlines():
+        m = re.match(r"^- `mcp__([a-z0-9_]+)__` — (.+)$", line.strip())
+        if m:
+            out[m.group(1)] = {t.strip() for t in m.group(2).split(",") if t.strip()}
+    return out
+
+
+# =====================================================================
+# 1 — the prefix rule and the server map
+# =====================================================================
+def test_the_prefix_rule_is_stated():
+    flat = _collapse(prompts.REASONING_PATTERNS)
+    assert "The name you must actually call is `mcp__<server>__<bare_name>`" in flat
+    # Protects the concrete failure: ToolSearch matches the full registered
+    # name, so a bare select: finds nothing.
+    assert "`select:list_celltypes` finds NOTHING" in flat
+
+
+def test_the_rule_does_not_forbid_reporting_a_genuinely_absent_tool():
+    """Without this carve-out the prefix rule reproduces D17's own failure
+    mode under a different label: the agent would be told to retry forever on
+    a name that really is unregistered."""
+    flat = _collapse(prompts.REASONING_PATTERNS)
+    assert "on a name that is NOT listed above is a different situation" in flat
+    assert "the capability may genuinely not exist" in flat
+
+
+def test_builtin_tools_are_exempted_from_the_prefix_rule():
+    flat = _collapse(prompts.REASONING_PATTERNS)
+    assert "Built-in tools (`AskUserQuestion`, `Task`, `ToolSearch`) carry no server" in flat
+
+
+def test_server_map_covers_every_server_and_every_registered_tool_once():
+    """Read from the real registry, not from a copy of the prompt."""
+    real = _real_registry()
+    stated = _server_map_from_prompt()
+    assert set(stated) == set(real), (
+        f"server set differs: prompt {sorted(stated)} vs registry {sorted(real)}"
+    )
+    for server, names in real.items():
+        assert stated[server] == names, (
+            f"mcp__{server}__ differs.\n"
+            f"  only in prompt:   {sorted(stated[server] - names)}\n"
+            f"  only in registry: {sorted(names - stated[server])}"
+        )
+
+
+def test_no_tool_is_listed_under_two_servers():
+    stated = _server_map_from_prompt()
+    seen = {}
+    for server, names in stated.items():
+        for name in names:
+            assert name not in seen, f"{name} listed under {seen[name]} and {server}"
+            seen[name] = server
+
+
+# =====================================================================
+# 2 — the two phantom names
+# =====================================================================
+@pytest.mark.parametrize("phantom", PHANTOM_TOOL_NAMES)
+def test_the_phantom_tool_names_are_gone(phantom):
+    source = (REPO_ROOT / "src" / "agenticcre" / "sdk" / "prompts.py").read_text(
+        encoding="utf-8"
+    )
+    assert phantom not in source, f"{phantom} is registered by no MCP server"
+
+
+@pytest.mark.parametrize("phantom", PHANTOM_TOOL_NAMES)
+def test_the_phantom_names_really_are_unregistered(phantom):
+    """Keeps the test above honest. If one of these ever becomes a real tool,
+    this fails and the rename above must be reconsidered."""
+    registered = set().union(*_real_registry().values())
+    assert phantom not in registered
+
+
+@pytest.mark.parametrize("real_name", ("validate_motifs", "get_known_markers"))
+def test_the_replacement_names_resolve_in_the_real_registry(real_name):
+    registered = set().union(*_real_registry().values())
+    assert real_name in registered
+
+
+def test_the_risk_table_is_keyed_on_registered_names():
+    """The risk tier is looked up by bare tool name in hooks.py and agent.py.
+    A phantom key means the real tool silently falls back to MEDIUM."""
+    registered = set().union(*_real_registry().values())
+    table = prompts.TOOL_RISK_CLASSIFICATION
+    assert table["validate_motifs"] == "MEDIUM"
+    assert table["get_known_markers"] == "LOW"
+    for phantom in PHANTOM_TOOL_NAMES:
+        assert phantom not in table
+    # Entries for tools no longer registered anywhere are the same defect.
+    # Allowed exceptions are names the dispatchers keep as aliases.
+    strays = {
+        name for name in table
+        if name not in registered and not name.startswith(("grelu_", "atlas_"))
+    }
+    assert strays <= {"grelu_ism"}, f"risk table keys nothing registers: {sorted(strays)}"
+
+
+# =====================================================================
+# 3 — the oracle vocabulary is not queried by keyword either
+# =====================================================================
+@pytest.mark.parametrize(
+    "block_name", ("_GROUNDING_FETCH_ALL", "_GROUNDING_SUBSTRING")
+)
+def test_neither_grounding_block_prescribes_a_contains_probe_for_the_oracle(block_name):
+    """The fetch-all block forbade `contains=` for Census in its first
+    paragraph and then prescribed it for the oracle. Both blocks now slice by
+    assay instead."""
+    flat = _collapse(getattr(prompts, block_name))
+    assert 'mammalian_list_celltypes(model="borzoi", assay=' in flat
+    assert 'mammalian_list_celltypes(model="borzoi", contains=' not in flat
+
+
+@pytest.mark.parametrize(
+    "block_name", ("_GROUNDING_FETCH_ALL", "_GROUNDING_SUBSTRING")
+)
+def test_both_blocks_require_the_columns_check_before_quoting_filtered_count(block_name):
+    """`assay=` is a no-op when the model's task table has no `assay` column,
+    and `filtered_count` then equals `total_tracks` while looking sliced."""
+    flat = _collapse(getattr(prompts, block_name))
+    assert "Read the returned `columns` FIRST" in flat
+    assert "`filtered_count` then equals `total_tracks`" in flat
+
+
+@pytest.mark.parametrize(
+    "block_name", ("_GROUNDING_FETCH_ALL", "_GROUNDING_SUBSTRING")
+)
+def test_both_blocks_require_a_denominator_before_a_refusal(block_name):
+    flat = _collapse(getattr(prompts, block_name))
+    assert "report the denominator you searched" in flat
+    assert "A refusal argued from keyword probes alone is not grounded" in flat
+
+
+def test_the_columns_rule_matches_what_the_tool_actually_returns():
+    """The prose names three keys. They must be the ones the loader emits, or
+    the instruction sends the agent to a field that does not exist."""
+    source = (
+        REPO_ROOT / "src" / "agenticcre" / "tools" / "grelu_tools.py"
+    ).read_text(encoding="utf-8")
+    for key in ("total_tracks", "columns", "filtered_count"):
+        assert f'"{key}"' in source, f"{key} is not a key grelu list_celltypes returns"
+    # And the assay filter really is skipped when the column is absent.
+    assert 'if assay is not None and "assay" in df.columns:' in source
+
+
+def test_no_unbounded_enumeration_directive():
+    """A "re-call with max_rows at least filtered_count" directive would ask
+    for a multi-megabyte return; the harness already refused a 98,903-char
+    Census return at roughly an eighth that size."""
+    for block_name in ("_GROUNDING_FETCH_ALL", "_GROUNDING_SUBSTRING"):
+        flat = _collapse(getattr(prompts, block_name))
+        assert "max_rows at least" not in flat
+        assert "max_rows=filtered_count" not in flat
+
+
+# =====================================================================
+# 4 — the objective table's provenance
+# =====================================================================
+def test_the_objective_table_names_its_single_benchmark():
+    flat = _collapse(prompts.EXPERIMENT_OBJECTIVE_TABLE)
+    assert "rests on ONE benchmark" in flat
+    assert "No mammalian equivalent has been run" in flat
+
+
+def test_the_mhb_imaging_numbers_may_not_justify_a_mammalian_objective():
+    """armA_X5 was a mouse hepatocyte Borzoi RNA task with no microscope."""
+    flat = _collapse(prompts.EXPERIMENT_OBJECTIVE_TABLE)
+    assert 'Do NOT justify a mammalian objective with the MHB numbers' in flat
+    assert '"4/24 off-targets"' in flat
+
+
+def test_the_provenance_note_does_not_contradict_the_grelu_convention():
+    """The source commit added a `human / mouse -> log_gap` row. main's
+    GRELU_OBJECTIVE_GUIDANCE says mammalian gReLU uses objective="difference",
+    so that row would have shipped a contradiction. It is not ported."""
+    table = prompts.EXPERIMENT_OBJECTIVE_TABLE
+    assert "| human / mouse (any readout) | log_gap" not in table
+    assert 'use objective="difference" by default' in _collapse(table)
+
+
+# =====================================================================
+# Zebrafish grounding: a denominator, and the checkpoint by name
+# =====================================================================
+def _zebrafish_context() -> str:
+    return _collapse(prompts.ORGANISM_CONTEXT["zebrafish"]["context"])
+
+
+def test_zebrafish_has_a_grounding_block():
+    """apply_celltype_resolution_mode's end_anchor covers only human and
+    mouse, so zebrafish had no grounding block at all."""
+    assert "### Grounding (MANDATORY before you name a target, refuse a target" in (
+        prompts.ORGANISM_CONTEXT["zebrafish"]["context"]
+    )
+
+
+def test_zebrafish_absence_claims_need_a_denominator():
+    flat = _zebrafish_context()
+    assert "report the denominator you actually inspected" in flat
+    assert "takes ONE stage per call" in flat
+
+
+def test_zebrafish_grounding_demands_the_checkpoint_name_in_every_report():
+    flat = _zebrafish_context()
+    assert "Name the checkpoint in every reported score" in flat
+    assert 'Never report the fused name "DanioDecima" or "Decima/DanioDecima"' in flat
+
+
+def test_the_reporting_rule_does_not_outlaw_the_parameter_value():
+    """`model="daniodecima"` is a legal argument on the tool schemas. A
+    blanket ban would contradict them."""
+    flat = _zebrafish_context()
+    assert '`model="daniodecima"` stays a legal PARAMETER value' in flat
+    assert "this rule is about REPORTING, not about the argument you pass" in flat
+
+
+def test_the_zebrafish_grounding_does_not_hardcode_one_checkpoints_head_count():
+    """main renders this context per configured checkpoint. Writing Zebrahub's
+    304 heads and 10 timepoints into it would state the wrong numbers under a
+    DanioCell configuration."""
+    raw = prompts._ZEBRAFISH_CONTEXT_TEMPLATE
+    grounding = raw.split("### Grounding", 1)[1].split("Common early", 1)[0]
+    assert "304" not in grounding
+    assert "10 timepoints" not in grounding
+    assert "18hpf" not in grounding
