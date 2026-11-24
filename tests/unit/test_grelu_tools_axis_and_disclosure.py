@@ -56,12 +56,20 @@ class _FakeModel:
 
     def __init__(self, block: np.ndarray):
         self._block = np.asarray(block, dtype=np.float32)
+        self.transform = None
 
     def predict_on_seqs(self, seqs, device=0):
         n = len(seqs) if isinstance(seqs, (list, tuple)) else 1
         if self._block.shape[0] == 1 and n != 1:
             return np.repeat(self._block, n, axis=0)
         return self._block
+
+    # `optimize_sequence` restores the model's prior transform on every exit.
+    def reset_transform(self):
+        self.transform = None
+
+    def add_transform(self, transform):
+        self.transform = transform
 
 
 def _tools_with(tasks_df, block, model: str = "catlas") -> GReLUTools:
@@ -464,3 +472,171 @@ def test_predict_wrapper_docstring_names_the_partial_panel_keys():
     doc = grelu_predict.__doc__ or ""
     for key in ("unresolved_celltypes", "celltype_coverage_note", "provenance"):
         assert key in doc, key
+
+
+# ===========================================================================
+# The objective aggregation is disclosed, and its default does not move
+# ===========================================================================
+
+def _spec_tasks() -> pd.DataFrame:
+    labels = ["V Cardiomyocyte", "A Cardiomyocyte", "Hepatocyte",
+              "Neuron", "Fibroblast"]
+    return pd.DataFrame({"name": labels, "cell type": labels})
+
+
+def _spec_tools() -> GReLUTools:
+    vals = np.array([4.0, 1.0, 2.0, 3.0, 5.0], dtype=np.float32)
+    # (N=1, Tasks=5, Length=2), halved so the length-sum reproduces `vals`.
+    block = np.repeat((vals / 2.0).reshape(1, 5, 1), 2, axis=2)
+    return _tools_with(_spec_tasks(), block, model="mpra-gosai")
+
+
+def _evolve_df(seq: str = "A" * 200):
+    return pd.DataFrame(
+        [
+            {"iter": 0, "seq": seq, "prediction_score": -0.60,
+             "position": -1, "allele": None},
+            {"iter": 1, "seq": ("C" + seq[1:]), "prediction_score": -0.55,
+             "position": 10, "allele": "C"},
+        ]
+    )
+
+
+def _run_optimize(tools, tmp_path, **kwargs):
+    from unittest.mock import patch
+
+    captured = {}
+
+    def fake_evolve(**kw):
+        captured.update(kw)
+        return _evolve_df(kw["seqs"][0])
+
+    with patch("grelu.design.evolve", side_effect=fake_evolve):
+        result = tools.optimize_sequence(
+            target_celltypes=kwargs.pop("target_celltypes", [0, 1]),
+            off_target_celltypes=kwargs.pop("off_target_celltypes", [2, 3, 4]),
+            start_sequence=kwargs.pop("start_sequence", "A" * 200),
+            max_iterations=1,
+            output_csv=str(tmp_path / "traj.csv"),
+            verbose=False,
+            **kwargs,
+        )
+    return result, captured
+
+
+def test_aggfunc_default_does_not_move(tmp_path):
+    """With no arguments the objective stays mean-on / max-off.
+
+    A real CATlas target set was ["V Cardiomyocyte", "A Cardiomyocyte"], two
+    distinct cell types on an unstranded 204-cell-type model, so a default
+    flip to max would silently turn "both chambers must rise" into "either
+    chamber suffices". The default is pinned here on purpose.
+    """
+    result, captured = _run_optimize(_spec_tools(), tmp_path)
+    transform = captured["prediction_transform"]
+
+    assert (transform.on_aggfunc, transform.off_aggfunc) == ("mean", "max")
+    assert (result["on_aggfunc"], result["off_aggfunc"]) == ("mean", "max")
+    # The reported aggregate follows the same pair: mean(4,1)=2.5, max(2,3,5)=5.
+    assert result["target_mean_final"] == pytest.approx(2.5, rel=1e-5)
+    assert result["background_mean_final"] == pytest.approx(5.0, rel=1e-5)
+
+
+def test_the_names_match_the_callables_grelu_resolved(tmp_path):
+    """Needs the real package: the stand-in does not build Aggregate transforms.
+
+    gReLU keeps no record of the aggfunc names, so the result could name one
+    pair while the transform scored another. Read the callables back out.
+    """
+    grelu_utils = pytest.importorskip("grelu.utils")
+
+    _, captured = _run_optimize(_spec_tools(), tmp_path)
+    transform = captured["prediction_transform"]
+    if not hasattr(transform, "on_transform"):
+        pytest.skip("gReLU stand-in in use; Aggregate transforms not built")
+    assert transform.on_transform.task_aggfunc is grelu_utils.get_aggfunc(
+        "mean", tensor=True
+    )
+    assert transform.off_transform.task_aggfunc is grelu_utils.get_aggfunc(
+        "max", tensor=True
+    )
+
+    _, captured = _run_optimize(_spec_tools(), tmp_path, on_aggfunc="max")
+    transform = captured["prediction_transform"]
+    assert transform.on_transform.task_aggfunc is grelu_utils.get_aggfunc(
+        "max", tensor=True
+    )
+
+
+def test_aggfuncs_are_caller_settable(tmp_path):
+    """Passing max/max must reach the transform and the result."""
+    result, captured = _run_optimize(
+        _spec_tools(), tmp_path, on_aggfunc="max", off_aggfunc="max"
+    )
+    transform = captured["prediction_transform"]
+
+    assert (transform.on_aggfunc, transform.off_aggfunc) == ("max", "max")
+    assert (result["on_aggfunc"], result["off_aggfunc"]) == ("max", "max")
+    assert result["target_mean_final"] == pytest.approx(4.0, rel=1e-5)
+
+
+def test_unknown_aggfunc_fails_loudly(tmp_path):
+    tools = _spec_tools()
+    with pytest.raises(ValueError, match="on_aggfunc must be one of"):
+        _run_optimize(tools, tmp_path, on_aggfunc="median")
+    with pytest.raises(ValueError, match="off_aggfunc must be one of"):
+        _run_optimize(tools, tmp_path, off_aggfunc="median")
+
+
+def test_task_aggfunc_table_matches_what_grelu_accepts():
+    """Neither wider nor narrower than `grelu.utils.get_aggfunc`.
+
+    A table narrower than the library refuses a valid configuration; a wider
+    one passes a name gReLU raises on.
+    """
+    grelu_utils = pytest.importorskip("grelu.utils")
+    from agenticcre.tools.grelu_tools import _TASK_AGGFUNCS
+
+    for name in _TASK_AGGFUNCS:
+        assert callable(grelu_utils.get_aggfunc(name, tensor=True)), name
+    for name in ("median", "std", ""):
+        assert name not in _TASK_AGGFUNCS
+        with pytest.raises(NotImplementedError):
+            grelu_utils.get_aggfunc(name, tensor=True)
+
+
+def test_trajectory_csv_names_its_aggfuncs(tmp_path):
+    """Without this, a max reads as target_mean with nothing separating an old
+    CSV from a new one."""
+    import csv
+
+    csv_path = tmp_path / "traj.csv"
+
+    _run_optimize(_spec_tools(), tmp_path)
+    with open(csv_path, newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert rows and all(
+        (r["on_aggfunc"], r["off_aggfunc"]) == ("mean", "max") for r in rows
+    )
+
+    _run_optimize(_spec_tools(), tmp_path, on_aggfunc="max")
+    with open(csv_path, newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert all(
+        (r["on_aggfunc"], r["off_aggfunc"]) == ("max", "max") for r in rows
+    )
+
+
+def test_ism_viewer_still_parses_the_trajectory_csv(tmp_path):
+    """The added columns must not break cli/ism_viewer.py's _COLUMN_MAP."""
+    from agenticcre.cli.ism_viewer import ISMViewer
+
+    csv_path = tmp_path / "traj.csv"
+    _run_optimize(_spec_tools(), tmp_path)
+
+    viewer = ISMViewer(str(csv_path), metric="log_gap")
+    rounds = viewer.poll_once()
+
+    assert len(rounds) == 2
+    assert rounds[0].target_mean == pytest.approx(2.5, rel=1e-5)
+    assert rounds[0].background_mean == pytest.approx(5.0, rel=1e-5)

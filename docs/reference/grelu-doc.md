@@ -206,6 +206,29 @@ denominator is undefined. Prefer `difference` for these outputs. Neither mode
 adds a pseudocount or takes another logarithm. Zebrafish Decima's separate
 `log_gap = log(T+epsilon) - log(B+epsilon)` is unchanged.
 
+### Choosing the aggregation
+
+`GReLUTools.optimize_sequence` accepts `on_aggfunc` and `off_aggfunc`
+(`sum`, `mean`, `max`, `min`), default `mean` / `max`. Both are echoed in the
+result dict and in every row of the trajectory CSV. They decide what ISM
+optimises, so pick them per call:
+
+- `on_aggfunc="mean"` is a soft AND over the target set. For a target set of
+  distinct cell types, for example `["V Cardiomyocyte", "A Cardiomyocyte"]` on
+  the 204-cell-type CATlas model, it asks that **both** rise.
+- `on_aggfunc="max"` is an OR: one target track rising is enough. That suits a
+  `+`/`-` strand pair of one Borzoi experiment and not two distinct cell types.
+- `off_aggfunc="max"` scores against the single worst off-target. `"mean"`
+  scores against the panel average and tolerates one bad off-target.
+
+The trajectory CSV keeps the column names `target_mean` / `background_mean`
+for `cli/ism_viewer.py`, but their values are whatever the two aggfuncs
+produced. Read the `on_aggfunc` / `off_aggfunc` columns before comparing two
+CSVs. A gReLU trajectory CSV without those columns was written with the old
+hardcoded `mean` / `max`.
+
+`grelu_optimize` does not forward these arguments yet.
+
 ### Simple aggregation (no specificity)
 
 ```python

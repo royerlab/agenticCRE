@@ -144,6 +144,17 @@ _LENGTH_AGGFUNCS: Dict[str, Any] = {
     "max": np.max,
 }
 
+# How `on_aggfunc` / `off_aggfunc` collapse the target and off-target track
+# sets. The four names are exactly what gReLU's `grelu.utils.get_aggfunc`
+# accepts, so this table is neither wider nor narrower than the library it
+# feeds. The values pool the reported trajectory on numpy.
+_TASK_AGGFUNCS: Dict[str, Any] = {
+    "sum": np.sum,
+    "mean": np.mean,
+    "max": np.max,
+    "min": np.min,
+}
+
 # `truncated` carries a boolean and nothing that says what to do about it. It
 # marks a payload that looks complete, so it ships a note that explains itself
 # where it is read, the same shape as `mammalian_known_cres`'s `tss_note`.
@@ -557,13 +568,39 @@ class GReLUTools:
         batch_size: int = 64,
         num_workers: int = 2,
         verbose: bool = True,
+        on_aggfunc: str = "mean",
+        off_aggfunc: str = "max",
     ) -> Dict[str, Any]:
         """Run ISM-based directed evolution on the element window.
 
         Uses `grelu.design.evolve(method="ism")` under the hood with a
         `Specificity` prediction transform. Post-processes the returned
         DataFrame into a CSV matching `agenticcre/cli/ism_viewer.py` schema.
+
+        ``on_aggfunc`` / ``off_aggfunc`` collapse the target and off-target
+        track sets and decide what ISM optimises. They were hardcoded "mean" /
+        "max" and named nowhere in the result, so a reported
+        ``best_score -1831.4776 = 2550.80 - 4382.28`` could not be reproduced
+        from its own payload. They are caller-settable now and echoed in the
+        result and in every trajectory CSV row, so two runs of this tool that
+        optimise different objectives can be told apart.
+
+        The defaults do not move. ``mean`` on the target is a soft AND over
+        the target set: a target set such as ["V Cardiomyocyte",
+        "A Cardiomyocyte"] on the unstranded 204-cell-type CATlas model means
+        "both chambers must rise". ``on_aggfunc="max"`` turns that into
+        "either chamber suffices", which fits a +/- strand pair of one
+        experiment and not two distinct cell types. Choose per call.
+
+        Both target and off-target labels resolve strictly: a label that
+        matches no track raises, so an objective is never built over a panel
+        that silently lost a cell type.
         """
+        for _name, _value in (("on_aggfunc", on_aggfunc), ("off_aggfunc", off_aggfunc)):
+            if _value not in _TASK_AGGFUNCS:
+                raise ValueError(
+                    f"{_name} must be one of {sorted(_TASK_AGGFUNCS)}; got {_value!r}"
+                )
         # All SDK/MCP routes, including mammalian and generic dispatchers,
         # converge here. Enforce cost ceilings before loading a model.
         from agenticcre.sdk.tools._opt_cap import clamp_opt_iterations
@@ -640,12 +677,18 @@ class GReLUTools:
         spec_transform = Specificity(
             on_tasks=target_idx,
             off_tasks=off_idx,
-            on_aggfunc="mean",
-            off_aggfunc="max",
+            on_aggfunc=on_aggfunc,
+            off_aggfunc=off_aggfunc,
             compare_func=compare_func,
             length_aggfunc="sum",
             model=self._model,
         )
+        # gReLU resolves the aggfunc names to callables inside two Aggregate
+        # transforms and keeps no record of the names. Carry them on the
+        # transform so the objective a run optimised is readable from the
+        # object itself.
+        spec_transform.on_aggfunc = on_aggfunc
+        spec_transform.off_aggfunc = off_aggfunc
 
         # Insertion-site (Borzoi 524 kb) models must run a small evolve batch:
         # the per-iteration batched forward pass on the full-length context
@@ -713,8 +756,8 @@ class GReLUTools:
         # Same resolved task axis as predict_activity: this path assumed the
         # axis order too, and unguarded it fails the same way.
         pooled = self._pool_length_axis(pred_batch, "sum")  # (N_iters, Tasks)
-        tm_vals = pooled[:, target_idx].mean(axis=1)
-        bm_vals = pooled[:, off_idx].max(axis=1)
+        tm_vals = _TASK_AGGFUNCS[on_aggfunc](pooled[:, target_idx], axis=1)
+        bm_vals = _TASK_AGGFUNCS[off_aggfunc](pooled[:, off_idx], axis=1)
 
         if output_csv is None:
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -732,6 +775,8 @@ class GReLUTools:
             start_time,
             objective=objective,
             objective_requested=objective_requested,
+            on_aggfunc=on_aggfunc,
+            off_aggfunc=off_aggfunc,
         )
         if verbose:
             print(f"  Wrote trajectory: {output_csv}")
@@ -758,6 +803,10 @@ class GReLUTools:
             "off_target_indices": off_idx,
             "target_mean_final": float(tm_vals[-1]),
             "background_mean_final": float(bm_vals[-1]),
+            # The two keys above are aggregates, not necessarily means; these
+            # name the functions that produced them.
+            "on_aggfunc": on_aggfunc,
+            "off_aggfunc": off_aggfunc,
             "num_iterations": num_iterations,
             "max_iterations": int(max_iterations),
             "requested_max_iterations": int(requested_max_iterations),
@@ -832,8 +881,18 @@ class GReLUTools:
         start_time: float,
         objective: str = "difference",
         objective_requested: Optional[str] = None,
+        on_aggfunc: str = "mean",
+        off_aggfunc: str = "max",
     ) -> None:
-        """Write a CSV compatible with agenticcre/cli/ism_viewer.py _COLUMN_MAP."""
+        """Write a CSV compatible with agenticcre/cli/ism_viewer.py _COLUMN_MAP.
+
+        ``target_mean`` / ``background_mean`` keep their names because
+        ``ism_viewer._COLUMN_MAP`` reads them, but their values are whatever
+        ``on_aggfunc`` / ``off_aggfunc`` produced. Both names are written as
+        extra columns on every row, so a CSV states the objective that made it
+        instead of leaving two files with identical headers meaning different
+        things. The viewer ignores unknown columns.
+        """
         import pandas as pd
 
         per_iter: Dict[int, Dict[str, Any]] = {}
@@ -871,6 +930,8 @@ class GReLUTools:
                     "objective_requested",
                     "objective_formula",
                     "prediction_scale",
+                    "on_aggfunc",
+                    "off_aggfunc",
                 ]
             )
             n_iters = len(best_seqs_per_iter)
@@ -901,5 +962,7 @@ class GReLUTools:
                         objective_requested or objective,
                         "T - B" if compare_func == "subtract" else "T / B",
                         "native_model_output",
+                        on_aggfunc,
+                        off_aggfunc,
                     ]
                 )

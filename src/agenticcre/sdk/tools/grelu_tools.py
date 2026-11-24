@@ -203,6 +203,11 @@ def grelu_optimize(
             Legacy "log_gap" is a deprecated alias for "difference", with
             unchanged scores and explicit requested/resolved provenance. No
             extra logarithm is applied, including for signed/zero MPRA outputs.
+            T and B are aggregates, not necessarily means: `on_aggfunc` /
+            `off_aggfunc` on `GReLUTools.optimize_sequence` set them, default
+            "mean" / "max". This wrapper does not forward those arguments yet,
+            so a call through it always runs the default pair. The result dict
+            and the trajectory CSV name the pair either way.
         seed: torch seed for reproducibility.
         output_csv: trajectory CSV path. Auto-named if None.
         batch_size, num_workers: passed to `grelu.design.evolve`.
@@ -212,6 +217,9 @@ def grelu_optimize(
         {
             "best_sequence": str, "best_score": float, "best_iteration": int,
             "target_mean_final": float, "background_mean_final": float,
+            # The two values above are aggregates; these name the functions
+            # that produced them.
+            "on_aggfunc": str, "off_aggfunc": str,
             "num_iterations": int,  # executed mutation rounds (seed is round 0)
             "max_iterations": int, "requested_max_iterations": int,
             "objective": str, "output_csv": str,
