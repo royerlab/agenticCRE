@@ -1,0 +1,83 @@
+# Custom sequence-to-function checkpoints for the gReLU path.
+#
+# agenticcre.tools.grelu_tools.MODEL_REGISTRY holds four built-in entries:
+# (borzoi, human), (borzoi, mouse), (catlas, human) and (mpra-gosai, human).
+# Add any other checkpoint here. An entry in this file may not reuse one of
+# those four (model, organism) pairs.
+#
+# This file is read once per process, on the first model lookup that the
+# built-in registry does not answer. Set AGENTICCRE_CUSTOM_MODELS to read a
+# different file instead; the file it names must exist.
+#
+# After adding an entry, the name reaches every layer:
+#
+#   grelu_predict(sequence=..., model="<name>", organism="<organism>")
+#   grelu_optimize(target_celltype=..., model="<name>", organism="<organism>")
+#   predict_activity(sequence=..., model="grelu-<name>")
+#   optimize_sequence(target_celltype=..., model="grelu-<name>")
+#
+# Call the list_models tool to see every registered name.
+#
+# Fields shared by all three sources:
+#   name                  required. The model name callers pass.
+#   organism              required. The organism name callers pass.
+#   source                required. huggingface | checkpoint | factory.
+#   description           free text, shown by list_models.
+#   genome                assembly label, e.g. hg38. Metadata only.
+#   seq_len               input length in bp. Omit to read it from the
+#                         checkpoint's data_params['train']['seq_len'].
+#   needs_insertion_site  true for a whole-locus model such as Borzoi, which
+#                         rejects any input that is not exactly seq_len long.
+
+models: []
+
+# --- source: huggingface -----------------------------------------------------
+# Another gReLU model-zoo repository. grelu.resources.load_model downloads
+# `filename` from `repo_id`. gReLU 1.1.0 pins no revision, so the download
+# follows the repository's default branch.
+#
+# - name: enformer
+#   organism: human
+#   source: huggingface
+#   repo_id: Genentech/enformer-model
+#   filename: human.ckpt          # that repo ships human.ckpt and mouse.ckpt
+#   genome: hg38
+#   seq_len: 196608
+#   needs_insertion_site: true
+#   description: Enformer human, 5,313 tracks, 196 kb context
+
+# --- source: checkpoint ------------------------------------------------------
+# A local .ckpt that LightningModel.load_from_checkpoint can open. gReLU writes
+# the task table into the checkpoint, so the cell-type names come with the file.
+# A relative path resolves against this file's directory.
+#
+# - name: lab-mpra
+#   organism: human
+#   source: checkpoint
+#   path: /hpc/projects/.../lab_mpra_rep0.ckpt
+#   genome: hg38
+#   seq_len: 200
+#   description: In-house MPRA model, 3 cell lines
+
+# --- source: factory ---------------------------------------------------------
+# A callable `module.path:callable` that takes no arguments and returns either a
+# LightningModel or a plain torch.nn.Module. A plain module is adapted: the last
+# nn.Linear child becomes the head, the children before it the embedding, and a
+# single trailing child the activation. A model that returns (N, n_tasks) gets a
+# trailing axis so the output is (N, n_tasks, 1), which is gReLU's convention.
+#
+# `seq_len` is required here: the loader runs one forward pass of that length to
+# read the output shape. `tasks` names the outputs, one row per task, each with
+# a `name` key. Use `tasks_csv` instead for a table on disk with a `name` column.
+#
+# - name: lab-cnn
+#   organism: human
+#   source: factory
+#   factory: mylab.models:build_enhancer_cnn
+#   seq_len: 200
+#   genome: hg38
+#   tasks:
+#     - name: K562
+#       assay: MPRA
+#     - name: HepG2
+#       assay: MPRA

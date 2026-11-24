@@ -42,6 +42,10 @@ BEHAVIOR_TESTS = {
         'list_celltypes': (
             'test_mcp_model_dispatch_stdio.py::test_model_backend_dispatch_success_and_operational_failure_stdio'
         ),
+        # list_models takes no arguments and loads no model, so the fixture
+        # runner in test_mcp_model_dispatch_stdio.py has nothing to echo and no
+        # argument to turn into an error sentinel. It runs for real instead.
+        'list_models': 'test_mcp_inventory_stdio.py::test_list_models_real_registry_stdio',
     },
     'optimization': {
         'decima_optimize': (
@@ -183,6 +187,39 @@ async def test_qc_real_cpu_implementation_stdio():
             assert report['target_celltype'] == 'myotome'
             assert report['sequence_length'] == 200
             assert 0 <= report['composite_score'] <= 1
+    await asyncio.wait_for(check(), timeout=45)
+
+
+@pytest.mark.asyncio
+async def test_list_models_real_registry_stdio():
+    """list_models reads the two registries over the wire. No weights, no network.
+
+    The four built-in entries are asserted by name. The custom count is not:
+    a developer may have registered a checkpoint in configs/custom_models.yaml
+    or in AGENTICCRE_CUSTOM_MODELS, which the child process inherits.
+    """
+    async def check():
+        async with session_for('prediction') as session:
+            result = (await session.call_tool('list_models', {})).model_dump(by_alias=True)
+            assert result.get('isError', False) is False, result
+            report = json.loads(result['content'][0]['text'])
+
+            assert report['builtin_count'] == 4
+            builtin = {
+                (row['model'], row['organism'])
+                for row in report['models'] if row['builtin']
+            }
+            assert builtin == {
+                ('borzoi', 'human'), ('borzoi', 'mouse'),
+                ('catlas', 'human'), ('mpra-gosai', 'human'),
+            }
+            for row in report['models']:
+                if row['builtin']:
+                    assert row['source'] == 'huggingface'
+                    assert row['repo_id'].startswith('Genentech/')
+            assert {'grelu-borzoi', 'grelu-catlas', 'grelu-mpra-gosai'} <= set(
+                report['dispatcher_names']
+            )
     await asyncio.wait_for(check(), timeout=45)
 
 

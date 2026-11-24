@@ -49,6 +49,14 @@ from agenticcre.mcp.schema_utils import enrich_description
 from agenticcre.mcp.slurm_wrapper import execute_with_slurm, execute_direct
 from agenticcre.sdk.tools._opt_cap import clamp_opt_inits
 from agenticcre.tool_results import tool_call_error
+# Schema text and the dispatcher name rule for gReLU models, built-in and
+# custom. This module imports nothing heavier than the standard library.
+from agenticcre.tools.custom_models import (
+    DISPATCHER_MODEL_DESCRIPTION,
+    MODEL_ARG_DESCRIPTION,
+    ORGANISM_ARG_DESCRIPTION,
+    grelu_name_from_dispatcher,
+)
 # Stage defaults and stage validation live in ONE place, `sdk.tools.decima_tools`,
 # because a stage default that is not the configured checkpoint's comes back as a
 # green zero-target/zero-background result rather than as an error. See the
@@ -1022,13 +1030,13 @@ async def rank_candidates_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             },
             "organism": {
                 "type": "string",
-                "enum": ["human", "mouse"],
                 "default": "human",
+                "description": ORGANISM_ARG_DESCRIPTION,
             },
             "model": {
                 "type": "string",
-                "enum": ["borzoi", "catlas", "mpra-gosai"],
                 "default": "mpra-gosai",
+                "description": MODEL_ARG_DESCRIPTION,
             },
             "off_target_celltypes": {
                 "type": "array",
@@ -1248,11 +1256,12 @@ async def ledidi_compare_to_ism_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 # implementation functions through the SLURM execution layer.
 
 
-_GRELU_OPTIMIZE_MODELS = {
-    "grelu-borzoi": "borzoi",
-    "grelu-catlas": "catlas",
-    "grelu-mpra-gosai": "mpra-gosai",
-}
+# A dispatcher name routes to gReLU when it carries the ``grelu-`` prefix;
+# `grelu_name_from_dispatcher` strips it. The built-in names 'grelu-borzoi',
+# 'grelu-catlas' and 'grelu-mpra-gosai' follow that rule, and so does a
+# checkpoint registered in configs/custom_models.yaml. There is deliberately no
+# second table of model names here: GReLUTools rejects a name that neither
+# registry holds, so the registries stay the one place that decides.
 
 
 # The keys that only one backend takes live in agenticcre.mcp.dispatch_args,
@@ -1298,11 +1307,12 @@ _GRELU_OPTIMIZE_MODELS = {
             },
             "model": {
                 "type": "string",
-                "enum": [
-                    "decima", "daniodecima",
-                    "grelu-borzoi", "grelu-catlas", "grelu-mpra-gosai",
-                ],
                 "default": "decima",
+                "description": (
+                    "Which oracle to call. ``decima``/``daniodecima`` -> "
+                    "Decima (zebrafish). "
+                    + DISPATCHER_MODEL_DESCRIPTION
+                ),
             },
             "objective": {
                 "type": "string",
@@ -1346,9 +1356,8 @@ _GRELU_OPTIMIZE_MODELS = {
             },
             "organism": {
                 "type": "string",
-                "enum": ["human", "mouse"],
                 "default": "human",
-                "description": "gReLU only: organism.",
+                "description": "gReLU only. " + ORGANISM_ARG_DESCRIPTION,
             },
             "off_target_celltypes": {
                 "type": "array",
@@ -1391,13 +1400,14 @@ async def optimize_sequence_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             payload["objective_mode"] = payload.pop("objective")
         # No stage injection here either: see decima_optimize_mcp above.
         result = await execute_with_slurm("decima_optimize", payload)
-    elif model in _GRELU_OPTIMIZE_MODELS:
-        payload["model"] = _GRELU_OPTIMIZE_MODELS[model]
+    elif grelu_name_from_dispatcher(model):
+        payload["model"] = grelu_name_from_dispatcher(model)
         result = await execute_with_slurm("grelu_optimize", payload)
     else:
         raise ValueError(
-            f"Unknown model={model!r}. Choices: 'decima', 'daniodecima', "
-            f"'grelu-borzoi', 'grelu-catlas', 'grelu-mpra-gosai'."
+            f"Unknown model={model!r}. Choices: 'decima', 'daniodecima', or "
+            f"'grelu-<name>' for a gReLU model. Call list_models for every "
+            f"registered gReLU name."
         )
 
     result = report_ignored_args(result, dropped, model)

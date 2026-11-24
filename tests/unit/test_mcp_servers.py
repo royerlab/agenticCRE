@@ -207,13 +207,14 @@ class TestPredictionServer:
             assert parsed["organism"] == "mouse"
 
     def test_prediction_server_tool_count(self):
-        """Verify the server creates with 8 tools.
+        """Verify the server creates with 9 tools.
 
         Breakdown (D-1 dispatcher additions):
           3 Decima (decima_predict / decima_filter_tasks / decima_list_celltypes)
         + 2 gReLU  (grelu_predict / grelu_list_celltypes)
+        + 1 registry lookup (list_models)
         + 3 dispatchers (predict_activity / filter_celltypes / list_celltypes)
-        = 8 total.
+        = 9 total.
         """
         with patch("agenticcre.mcp.prediction_server.create_sdk_mcp_server") as mock_create:
             mock_create.return_value = MagicMock()
@@ -221,7 +222,19 @@ class TestPredictionServer:
             create_prediction_server()
             args = mock_create.call_args
             assert args[0][0] == "prediction"
-            assert len(args[1]["tools"]) == 8
+            tools = args[1]["tools"]
+            assert len(tools) == 9
+            assert {tool.name for tool in tools} == {
+                "decima_predict",
+                "decima_filter_tasks",
+                "decima_list_celltypes",
+                "grelu_predict",
+                "grelu_list_celltypes",
+                "list_models",
+                "predict_activity",
+                "filter_celltypes",
+                "list_celltypes",
+            }
 
     @pytest.mark.asyncio
     async def test_predict_activity_dispatcher_decima(self):

@@ -180,8 +180,10 @@ table follows the loader, because that is what runs.
 | Zebrafish | DanioDecima | Public | [Zenodo version 23699899](https://zenodo.org/records/23699899), pinned checksum | predict + greedy ISM; installed design pilot pending |
 
 The optional mammalian loaders acquire their own checkpoints. gReLU downloads four on demand: the two Borzoi
-replicates, ATAC-CATlas and MPRA-Gosai are the four entries of `MODEL_REGISTRY`
-(`src/agenticcre/tools/grelu_tools.py:61`). Decima is the fifth and does not go through gReLU.
+replicates, ATAC-CATlas and MPRA-Gosai are the four entries of `MODEL_REGISTRY` in
+`src/agenticcre/tools/grelu_tools.py`. Register another gReLU checkpoint, a local `.ckpt` or an
+adapted PyTorch module in `configs/custom_models.yaml`; see
+[custom models](docs/reference/custom-models.md). Decima is the fifth built-in and does not go through gReLU.
 `MammalianDecimaLoader._download_checkpoint` calls `huggingface_hub.hf_hub_download` itself
 (`src/agenticcre/oracles/mammalian_decima.py:312`), from the separate `gReLu-decima-hf` env. Its
 default filename is `rep0.safetensors`, not the `rep0.ckpt` that `data_manifest.yaml` names,

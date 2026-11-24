@@ -67,6 +67,7 @@ from agenticcre.sdk.tools.ledidi_tools import (
 from agenticcre.sdk.tools.grelu_tools import (
     grelu_predict,
     grelu_list_celltypes,
+    grelu_list_models,
     grelu_optimize,
     GRELU_TOOL_SCHEMAS,
     get_grelu_tools_instance,
@@ -109,6 +110,7 @@ __all__ = [
     # gReLU tools (human + mouse)
     "grelu_predict",
     "grelu_list_celltypes",
+    "grelu_list_models",
     "grelu_optimize",
     "GRELU_TOOL_SCHEMAS",
     "get_grelu_tools_instance",

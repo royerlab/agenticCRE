@@ -11,7 +11,13 @@ agenticCRE. Supports three HuggingFace-hosted models in this MVP:
 - Human ATAC-CATlas (`Genentech/human-atac-catlas-model`) — 204 human cell types,
   binary chromatin accessibility.
 
-See `docs/reference/grelu-doc.md` for the full reference.
+A checkpoint that is not one of those three is registered through
+`agenticcre.tools.custom_models`, either in `configs/custom_models.yaml` or by
+calling `register_custom_model`. `GReLUTools` resolves the built-in registry
+below first, then the custom one, so the built-in entries never change.
+
+See `docs/reference/grelu-doc.md` for the full reference and
+`docs/reference/custom-models.md` for registration.
 
 Env prep (HPC):
     module load anaconda
@@ -173,8 +179,17 @@ MODEL_REGISTRY: Dict[Tuple[str, str], Dict[str, Any]] = {
 }
 
 
-def list_registered_models() -> List[Dict[str, Any]]:
-    """Return the full model registry as a list of dicts for introspection."""
+def list_registered_models(include_custom: bool = True) -> List[Dict[str, Any]]:
+    """Return the model registry as a list of dicts for introspection.
+
+    Custom checkpoints registered through
+    `agenticcre.tools.custom_models` are included by default. Pass
+    ``include_custom=False`` for the four built-in entries alone.
+    """
+    if include_custom:
+        from agenticcre.tools.custom_models import list_all_models
+
+        return list_all_models()
     return [
         {"model": m, "organism": o, **cfg}
         for (m, o), cfg in MODEL_REGISTRY.items()
@@ -190,20 +205,28 @@ class GReLUTools:
         organism: str = "human",
         device: Optional[Union[str, int]] = None,
     ):
-        key = (model, organism)
-        if key not in MODEL_REGISTRY:
-            raise ValueError(
-                f"Unsupported (model={model!r}, organism={organism!r}). "
-                f"Supported combinations: {list(MODEL_REGISTRY.keys())}"
-            )
+        # The built-in registry above is consulted first and is never
+        # overridden, so the four built-in pairs resolve as they always have.
+        # A pair it does not hold is looked up among the custom registrations.
+        from agenticcre.tools.custom_models import resolve_model_config
+
         self.model_name = model
         self.organism = organism
-        self.config = dict(MODEL_REGISTRY[key])
+        self.config = resolve_model_config(model, organism)
         self.device = resolve_grelu_device(device)
 
         self._model = None
         self._tasks_df = None
         self._torch = None
+
+    def _source_phrase(self) -> str:
+        """Name where this model's weights come from, for the load message."""
+        source = self.config.get("source", "huggingface")
+        if source == "huggingface":
+            return f"repo_id={self.config['repo_id']}, filename={self.config['filename']}"
+        if source == "checkpoint":
+            return f"checkpoint={self.config['path']}"
+        return f"factory={self.config.get('factory')}"
 
     def _load_model(self):
         if self._model is not None:
@@ -211,29 +234,31 @@ class GReLUTools:
 
         import torch
         import pandas as pd
-        from agenticcre.model_runtime import require_grelu_resources
-        resources = require_grelu_resources()
+        from agenticcre.tools.custom_models import load_model_from_config
 
         self._torch = torch
 
-        print(
-            f"Loading gReLU model {self.config['repo_id']} "
-            f"(filename={self.config['filename']}, device={self.device})..."
-        )
+        label = f"{self.model_name}/{self.organism}"
+        print(f"Loading gReLU model {label} ({self._source_phrase()}, device={self.device})...")
         with _grelu_checkpoint_safe_globals(self._torch):
-            self._model = resources.load_model(
-                repo_id=self.config["repo_id"],
-                filename=self.config["filename"],
-                device=self.device,
+            self._model = load_model_from_config(
+                self.config, device=self.device, label=label,
             )
         self._model.eval()
 
-        self._tasks_df = pd.DataFrame(self._model.data_params["tasks"])
-
-        if self.config["seq_len"] is None:
-            self.config["seq_len"] = int(
-                self._model.data_params["train"]["seq_len"]
+        tasks = self._model.data_params.get("tasks")
+        if tasks is None:
+            raise ValueError(
+                f"{label}: the loaded checkpoint carries no data_params['tasks'], "
+                f"so its tracks have no names. Attach a task table to the "
+                f"checkpoint, or declare 'tasks' in the custom-model config."
             )
+        self._tasks_df = pd.DataFrame(tasks)
+
+        if self.config.get("seq_len") is None:
+            train_params = self._model.data_params.get("train") or {}
+            if "seq_len" in train_params:
+                self.config["seq_len"] = int(train_params["seq_len"])
 
         print(
             f"  Loaded. seq_len={self.config['seq_len']}, "
