@@ -961,9 +961,10 @@ class ChoppedWindow:
 
     Emitted by ``score_motif_windows`` and attached to
     ``CandidateSequence.chopped_500bp_windows`` so synthesis-ready
-    fragments travel alongside the full peak. ``per_tf_counts`` is the
-    raw signal (no mechanistic interpretation); comp-biologist makes the
-    "this TF drives X" claim downstream.
+    fragments travel alongside the full peak. Current reports record each
+    matrix's count and associated factors in ``per_motif``. Their
+    ``per_tf_counts`` includes hits with a single TF annotation. Older reports
+    omit ``per_motif`` and can attribute shared cisBP matrices to one factor.
     """
 
     start: int
@@ -973,6 +974,7 @@ class ChoppedWindow:
     per_tf_counts: Dict[str, int] = field(default_factory=dict)
     hit_positions: List[Dict[str, Any]] = field(default_factory=list)
     celltype_weighted_count: Optional[int] = None
+    per_motif: Optional[Dict[str, Dict[str, Any]]] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -983,6 +985,7 @@ class ChoppedWindow:
             "per_tf_counts": dict(self.per_tf_counts),
             "hit_positions": list(self.hit_positions),
             "celltype_weighted_count": self.celltype_weighted_count,
+            **({"per_motif": dict(self.per_motif)} if self.per_motif is not None else {}),
         }
 
     @classmethod
@@ -995,6 +998,7 @@ class ChoppedWindow:
             per_tf_counts=dict(data.get("per_tf_counts", {})),
             hit_positions=list(data.get("hit_positions", [])),
             celltype_weighted_count=data.get("celltype_weighted_count"),
+            per_motif=data.get("per_motif"),
         )
 
 
