@@ -400,3 +400,238 @@ def test_zero_iterations_is_also_safe_with_verbose_off(monkeypatch):
     assert res["best_sequence"] == SEED
 
 
+# ---------------------------------------------------------------------------
+# 4. Every consumer of the trajectory, not half of them.
+#
+# A producer contract is one contract. These five scripts read the same
+# trajectory.csv and take an idxmax or a row count over it.
+# ---------------------------------------------------------------------------
+
+def test_harmonizer_counts_mutation_rounds_and_never_reports_the_seed(
+    monkeypatch, tmp_path
+):
+    """On a REAL CSV written by the patched producer.
+
+    The seed GGGG makes every mutation worse, so round 0 holds the maximum and
+    an unguarded idxmax over log_gap reports the seed as the method's final
+    score. n_steps would also gain a step for the ISM arm alone while SA,
+    stochastic HC and AdaLead keep starting at round 1.
+    """
+    hz = _load_analysis_script("harmonize.py", name="harmonize_d12")
+    csv_path = tmp_path / "trajectory.csv"
+    _, res = _run(
+        monkeypatch, seed=DECLINING_SEED, max_iterations=1,
+        output_csv=str(csv_path),
+    )
+
+    raw = pd.read_csv(csv_path)
+    # The producer contract this consumer has to survive.
+    assert int(raw["round"].min()) == 0
+    seed_score = float(raw.loc[raw["round"] == 0, "specificity"].iloc[0])
+    round1_score = float(raw.loc[raw["round"] == 1, "specificity"].iloc[0])
+    assert round1_score < seed_score, "fixture must decline"
+
+    tidy = hz.tidy_trajectory(raw, "ISM", "ism")
+    assert len(tidy) == res["num_iterations"] == 1
+    assert 0 not in set(tidy["step"].tolist())
+
+    final = hz.final_row(tidy)
+    assert final["n_steps"] == res["num_iterations"]
+    assert final["final_log_gap"] == pytest.approx(round1_score)
+    assert final["final_log_gap"] != pytest.approx(seed_score)
+
+
+def test_harmonizer_leaves_a_round_one_producer_untouched():
+    """SA, stochastic HC and AdaLead still start at round 1: the seed filter
+    must be a no-op for them, not an off-by-one in the other direction."""
+    hz = _load_analysis_script("harmonize.py", name="harmonize_d12_b")
+    raw = pd.DataFrame({
+        "round": [1, 2], "specificity": [0.1, 0.3],
+        "target_mean": [0.2, 0.25], "background_mean": [0.1, 0.05],
+        "time_elapsed": [10.0, 20.0], "sequence": ["A", "C"],
+    })
+    tidy = hz.tidy_trajectory(raw, "SA", "sa")
+    assert tidy["step"].tolist() == [1, 2]
+    assert hz.final_row(tidy)["n_steps"] == 2
+
+
+def test_harmonizer_keeps_step_zero_for_a_producer_that_owns_it():
+    """FastSeqProp's own step column legitimately starts at 0 and that row is
+    not a seed row, so the filter is keyed on the column name, not the value."""
+    hz = _load_analysis_script("harmonize.py", name="harmonize_d12_c")
+    raw = pd.DataFrame({
+        "step": [0, 10], "hard_score": [0.0, 0.5],
+        "target_mean": [0.1, 0.4], "background_mean": [0.1, 0.05],
+        "time_elapsed": [5.0, 60.0],
+    })
+    tidy = hz.tidy_trajectory(raw, "FastSeqProp-STE", "fsp")
+    assert tidy["step"].tolist() == [0, 10]
+
+
+def test_collect_scores_counts_mutation_rounds_and_never_picks_the_seed(
+    monkeypatch, tmp_path
+):
+    cs = _load_analysis_script("collect_scores.py", name="collect_scores_d12")
+    run_dir = tmp_path / "run_a"
+    run_dir.mkdir()
+    _, res = _run(
+        monkeypatch, seed=DECLINING_SEED, max_iterations=1,
+        output_csv=str(run_dir / "trajectory.csv"),
+    )
+
+    raw = pd.read_csv(run_dir / "trajectory.csv")
+    seed_score = float(raw.loc[raw["round"] == 0, "specificity"].iloc[0])
+    round1_score = float(raw.loc[raw["round"] == 1, "specificity"].iloc[0])
+    assert int(raw["round"].min()) == 0
+    assert round1_score < seed_score
+
+    best = cs.best_from_dir(run_dir, "specificity")
+    assert best["n_rows"] == res["num_iterations"] == 1
+    assert best["score"] == pytest.approx(round1_score)
+
+
+def test_collect_budget_never_picks_the_seed_row(monkeypatch, tmp_path):
+    """DECLINING_SEED puts the maximum on round 0, so an unguarded best_row
+    returns the seed's score as the budget rung's log_gap."""
+    cb = _load_analysis_script("budget_sweep", "collect_budget.py",
+                               name="collect_budget_d12")
+    csv_path = tmp_path / "trajectory.csv"
+    _run(monkeypatch, seed=DECLINING_SEED, max_iterations=1,
+         output_csv=str(csv_path))
+
+    raw = pd.read_csv(csv_path)
+    seed_score = float(raw.loc[raw["round"] == 0, "specificity"].iloc[0])
+    round1_score = float(raw.loc[raw["round"] == 1, "specificity"].iloc[0])
+    assert int(raw["round"].min()) == 0
+    assert round1_score < seed_score, "fixture must decline"
+
+    lg, _t, _b = cb.best_row(csv_path)
+    assert lg == pytest.approx(round1_score)
+    assert lg != pytest.approx(seed_score)
+
+
+def test_collect_budget_leaves_a_round_one_producer_untouched(tmp_path):
+    """SA / stochastic HC / AdaLead start at round 1: the guard is a no-op."""
+    cb = _load_analysis_script("budget_sweep", "collect_budget.py",
+                               name="collect_budget_d12_b")
+    csv_path = tmp_path / "trajectory.csv"
+    pd.DataFrame({
+        "round": [1, 2], "specificity": [0.1, 0.3],
+        "target_mean": [0.2, 0.25], "background_mean": [0.1, 0.05],
+    }).to_csv(csv_path, index=False)
+    assert cb.best_row(csv_path)[0] == pytest.approx(0.3)
+
+
+def test_rescue_source_data_never_picks_the_seed_row(monkeypatch, tmp_path):
+    """n_rows must count mutation rounds, and best_at_row must stay the
+    1-indexed step number rather than gain one from the prepended seed row.
+    wall_total_s still spans the whole file."""
+    rs = _load_analysis_script("rescue_source_data.py", name="rescue_d12")
+    csv_path = tmp_path / "trajectory.csv"
+    _, res = _run(monkeypatch, seed=DECLINING_SEED, max_iterations=1,
+                  output_csv=str(csv_path))
+
+    raw = pd.read_csv(csv_path)
+    seed_score = float(raw.loc[raw["round"] == 0, "specificity"].iloc[0])
+    round1_score = float(raw.loc[raw["round"] == 1, "specificity"].iloc[0])
+    assert round1_score < seed_score, "fixture must decline"
+
+    out = rs._best_row(csv_path, "specificity")
+    assert out["log_gap"] == pytest.approx(round1_score)
+    assert out["n_rows"] == res["num_iterations"] == 1
+    assert out["best_at_row"] == 1
+    assert out["wall_total_s"] == pytest.approx(float(raw["time_elapsed"].max()))
+
+
+def test_rescue_source_data_keeps_a_step_column_producer_intact(tmp_path):
+    """FastSeqProp writes `step`, not `round`, and its step 0 is a real step."""
+    rs = _load_analysis_script("rescue_source_data.py", name="rescue_d12_b")
+    csv_path = tmp_path / "trajectory.csv"
+    pd.DataFrame({
+        "step": [0, 10], "hard_score": [0.9, 0.5],
+        "target_mean": [0.4, 0.2], "background_mean": [0.1, 0.1],
+        "time_elapsed": [5.0, 60.0],
+    }).to_csv(csv_path, index=False)
+    out = rs._best_row(csv_path, "hard_score")
+    assert out["log_gap"] == pytest.approx(0.9)
+    assert out["n_rows"] == 2
+    assert out["best_at_row"] == 1
+
+
+def test_time_to_best_is_not_the_seed_row_timestamp(monkeypatch, tmp_path):
+    """The fifth consumer, which `7c8965cd` did not reach.
+
+    derive_si3_specificity._time_to_best takes the max over the score column
+    and reports the first row that reaches it. The seed row carries
+    time_elapsed 0.0, so on a declining trajectory the SI-3 table would report
+    a time-to-best of zero seconds for the ISM arm.
+    """
+    ds = _load_analysis_script("derive_si3_specificity.py", name="derive_si3_d12")
+    csv_path = tmp_path / "trajectory.csv"
+    _run(monkeypatch, seed=DECLINING_SEED, max_iterations=1,
+         output_csv=str(csv_path))
+
+    raw = pd.read_csv(csv_path)
+    assert float(raw.loc[raw["round"] == 0, "time_elapsed"].iloc[0]) == 0.0
+    assert (
+        float(raw.loc[raw["round"] == 1, "specificity"].iloc[0])
+        < float(raw.loc[raw["round"] == 0, "specificity"].iloc[0])
+    ), "fixture must decline"
+
+    assert ds._time_to_best(csv_path, "specificity") == pytest.approx(
+        float(raw.loc[raw["round"] == 1, "time_elapsed"].iloc[0])
+    )
+
+
+def test_time_to_best_leaves_a_round_one_producer_untouched(tmp_path):
+    ds = _load_analysis_script("derive_si3_specificity.py",
+                               name="derive_si3_d12_b")
+    csv_path = tmp_path / "trajectory.csv"
+    pd.DataFrame({
+        "round": [1, 2], "specificity": [0.1, 0.3],
+        "time_elapsed": [10.0, 20.0],
+    }).to_csv(csv_path, index=False)
+    assert ds._time_to_best(csv_path, "specificity") == pytest.approx(20.0)
+
+
+def _load_run_ism_script(filename, name):
+    path = _REPO / "scripts" / "run-ISM" / filename
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_fastseqprop_comparison_does_not_rank_the_seed_as_ism_best(
+    monkeypatch, tmp_path
+):
+    """The sixth consumer. plot_summary_bars takes an idxmax over the
+    normalized `score` column, so the seed row would be reported as the ISM
+    arm's best on a declining trajectory."""
+    pytest.importorskip("matplotlib")
+    pf = _load_run_ism_script("plot_fastseqprop_vs_ism.py", "plot_fsp_vs_ism_d12")
+    csv_path = tmp_path / "trajectory.csv"
+    _run(monkeypatch, seed=DECLINING_SEED, max_iterations=1,
+         output_csv=str(csv_path))
+
+    raw = pd.read_csv(csv_path)
+    seed_score = float(raw.loc[raw["round"] == 0, "specificity"].iloc[0])
+    round1_score = float(raw.loc[raw["round"] == 1, "specificity"].iloc[0])
+    assert round1_score < seed_score, "fixture must decline"
+
+    norm = pf.normalize_ism(raw)
+    assert norm["iteration"].tolist() == [1]
+    best = norm.loc[norm["score"].idxmax()]
+    assert float(best["score"]) == pytest.approx(round1_score)
+
+
+def test_fastseqprop_comparison_keeps_its_own_step_zero(tmp_path):
+    """normalize_fsp reads `step`, and FastSeqProp's step 0 is a real step."""
+    pytest.importorskip("matplotlib")
+    pf = _load_run_ism_script("plot_fastseqprop_vs_ism.py", "plot_fsp_vs_ism_d12_b")
+    raw = pd.DataFrame({
+        "step": [0, 10], "hard_score": [0.9, 0.5],
+        "target_mean": [0.4, 0.2], "background_mean": [0.1, 0.1],
+        "time_elapsed": [5.0, 60.0],
+    })
+    assert pf.normalize_fsp(raw)["iteration"].tolist() == [0, 10]

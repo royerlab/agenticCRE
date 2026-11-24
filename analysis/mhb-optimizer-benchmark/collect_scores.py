@@ -29,12 +29,28 @@ def _f(x):
     return float(x) if x is not None else None
 
 
+def _drop_seed_row(df: pd.DataFrame) -> pd.DataFrame:
+    """Drop an ISM producer's round-0 row (the UNMUTATED seed).
+
+    zebrafish_decima_tools.optimize_sequence writes the seed as round 0 so a
+    consumer can see the true starting point. It is not a step of the search:
+    counting it inflates n_rows for the ISM arm alone, and an argmax over the
+    score column can return the seed as the run's best on a declining
+    trajectory. Producers whose trajectories start at round 1 are unaffected,
+    and a `step`-column producer such as FastSeqProp is never touched.
+    """
+    if "round" not in df.columns:
+        return df
+    rounds = pd.to_numeric(df["round"], errors="coerce")
+    return df[rounds != 0]
+
+
 def best_from_dir(d: Path, score_col: str) -> dict | None:
     """Best score for one run dir, or None if no readable result is present."""
     traj = d / "trajectory.csv"
     summ = d / "summary.json"
     if traj.exists():
-        df = pd.read_csv(traj)
+        df = _drop_seed_row(pd.read_csv(traj))
         col = score_col if score_col in df.columns else next(
             (c for c in _SCORE_FALLBACKS if c in df.columns), None)
         if col is None:
