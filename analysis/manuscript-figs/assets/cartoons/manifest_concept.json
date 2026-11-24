@@ -1,0 +1,238 @@
+{
+ "what": "The zebrafish embryo stage series from the author's own concept cartoon, cut as standalone vector-wrapped PDFs. Panel c uses it for the step between the reporter construct and the micrographs: the construct goes into an embryo.",
+ "source_pdf": "/hpc/projects/data.science/yangjoon.kim/github_repos/manuscript-agentic-reg-seq-design/figures/Fig_agent_ concept/cartoons/synthetic_promoter_zebrafish_ct_tp.pdf",
+ "source_pdf_mtime_utc": "2026-10-23T07:01:49Z",
+ "extraction_command": "assets/cropglyph.sh <source_pdf> <out.pdf> X Y_FROM_TOP W H",
+ "note_on_colour": "The reporter domain in these embryos is BLUE. The micrographs beside them are GREEN mNeonGreen, and blue elsewhere in Figure 1 means the AI/ML Scientist, the target track and the specificity scale. Reused art keeps the author's colours, so this is NOT recoloured here. It is a known misreading risk and is on the author's check list.",
+ "note_on_raster": "BioRender art: each glyph is an embedded RGB raster with a soft mask, not line art. max_width_in_at_300ppi is the print ceiling per glyph.",
+ "glyphs": {
+  "embryo_stage_1": {
+   "pdf": "embryo_stage_1.pdf",
+   "sha256": "e54a6cafbe046d0065b3221cdf01f0ed986e31f1a2ad05a8fd0daf9882c915d3",
+   "bytes": 753757,
+   "page_pt": {
+    "w": 74.75,
+    "h": 73.48
+   },
+   "crop_from_top_left_pt": {
+    "x": 23,
+    "y": 34,
+    "w": 81,
+    "h": 79
+   },
+   "raster": [
+    {
+     "px_w": 839,
+     "px_h": 822,
+     "x_ppi": 806,
+     "y_ppi": 806
+    }
+   ],
+   "max_width_in_at_300ppi": 2.797
+  },
+  "embryo_stage_2": {
+   "pdf": "embryo_stage_2.pdf",
+   "sha256": "05f96f1822a569d546d0d28b04fa8a680590ba225f90a0ae27b51e12371d6e22",
+   "bytes": 912577,
+   "page_pt": {
+    "w": 68.69,
+    "h": 73.01
+   },
+   "crop_from_top_left_pt": {
+    "x": 126,
+    "y": 33,
+    "w": 75,
+    "h": 80
+   },
+   "raster": [
+    {
+     "px_w": 859,
+     "px_h": 915,
+     "x_ppi": 901,
+     "y_ppi": 901
+    }
+   ],
+   "max_width_in_at_300ppi": 2.863
+  },
+  "embryo_stage_3": {
+   "pdf": "embryo_stage_3.pdf",
+   "sha256": "c7e1987d0f510d199c0060dfc33c3a75f857174980a58b0037b1a04658886087",
+   "bytes": 949939,
+   "page_pt": {
+    "w": 75.58,
+    "h": 79.58
+   },
+   "crop_from_top_left_pt": {
+    "x": 209,
+    "y": 34,
+    "w": 81,
+    "h": 85
+   },
+   "raster": [
+    {
+     "px_w": 880,
+     "px_h": 932,
+     "x_ppi": 839,
+     "y_ppi": 839
+    }
+   ],
+   "max_width_in_at_300ppi": 2.933
+  },
+  "embryo_stage_4": {
+   "pdf": "embryo_stage_4.pdf",
+   "sha256": "74ae3b4bc8cae669dbc56cc241223993f2a6d821e9bff7dbfd17140db87fd769",
+   "bytes": 1041720,
+   "page_pt": {
+    "w": 74.95,
+    "h": 101.52
+   },
+   "crop_from_top_left_pt": {
+    "x": 312,
+    "y": 34,
+    "w": 80,
+    "h": 107
+   },
+   "raster": [
+    {
+     "px_w": 837,
+     "px_h": 1131,
+     "x_ppi": 803,
+     "y_ppi": 803
+    }
+   ],
+   "max_width_in_at_300ppi": 2.79
+  },
+  "embryo_stage_5": {
+   "pdf": "embryo_stage_5.pdf",
+   "sha256": "004f4ea6907d22f30543aa2f7ba8eb01516afd69d9303405900820ba1bc8408e",
+   "bytes": 908152,
+   "page_pt": {
+    "w": 85.82,
+    "h": 136.64
+   },
+   "crop_from_top_left_pt": {
+    "x": 421,
+    "y": 39,
+    "w": 91,
+    "h": 141
+   },
+   "raster": [
+    {
+     "px_w": 822,
+     "px_h": 1305,
+     "x_ppi": 688,
+     "y_ppi": 688
+    }
+   ],
+   "max_width_in_at_300ppi": 2.74
+  },
+  "embryo_stage_6": {
+   "pdf": "embryo_stage_6.pdf",
+   "sha256": "7c2ee3a51b862aa68c90de9a6b8fa4fdd896fe873a80512215e94b2f5492b12a",
+   "bytes": 786874,
+   "page_pt": {
+    "w": 70.74,
+    "h": 191.57
+   },
+   "crop_from_top_left_pt": {
+    "x": 542,
+    "y": 39,
+    "w": 76,
+    "h": 196
+   },
+   "raster": [
+    {
+     "px_w": 552,
+     "px_h": 1495,
+     "x_ppi": 562,
+     "y_ppi": 562
+    }
+   ],
+   "max_width_in_at_300ppi": 1.84
+  },
+  "embryo_signal_key": {
+   "pdf": "embryo_signal_key.pdf",
+   "sha256": "d7d5efb971994afade23b108c763602943f77701de68ce0b304217fe21814b73",
+   "bytes": 99179,
+   "page_pt": {
+    "w": 9.79,
+    "h": 63.58
+   },
+   "crop_from_top_left_pt": {
+    "x": 639,
+    "y": 38,
+    "w": 16,
+    "h": 70
+   },
+   "raster": [
+    {
+     "px_w": 138,
+     "px_h": 857,
+     "x_ppi": 1016,
+     "y_ppi": 967
+    }
+   ],
+   "max_width_in_at_300ppi": 0.46
+  },
+  "embryo_series_full": {
+   "pdf": "embryo_series_full.pdf",
+   "sha256": "6349d4f5056d8ed68040f43ff8052832f0557bb2f2327049a4a79194d48bf0a4",
+   "bytes": 5435813,
+   "page_pt": {
+    "w": 625.73,
+    "h": 196.11
+   },
+   "crop_from_top_left_pt": {
+    "x": 23,
+    "y": 33,
+    "w": 632,
+    "h": 203
+   },
+   "raster": [
+    {
+     "px_w": 839,
+     "px_h": 822,
+     "x_ppi": 806,
+     "y_ppi": 806
+    },
+    {
+     "px_w": 859,
+     "px_h": 915,
+     "x_ppi": 901,
+     "y_ppi": 901
+    },
+    {
+     "px_w": 880,
+     "px_h": 932,
+     "x_ppi": 839,
+     "y_ppi": 839
+    },
+    {
+     "px_w": 837,
+     "px_h": 1131,
+     "x_ppi": 803,
+     "y_ppi": 803
+    },
+    {
+     "px_w": 552,
+     "px_h": 1495,
+     "x_ppi": 562,
+     "y_ppi": 562
+    },
+    {
+     "px_w": 822,
+     "px_h": 1305,
+     "x_ppi": 688,
+     "y_ppi": 688
+    },
+    {
+     "px_w": 138,
+     "px_h": 857,
+     "x_ppi": 1016,
+     "y_ppi": 967
+    }
+   ],
+   "max_width_in_at_300ppi": 0.46
+  }
+ }
+}

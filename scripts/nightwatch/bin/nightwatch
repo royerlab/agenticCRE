@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# night watch launcher. Pins an interpreter: the login node's system python is
+# 3.6.8 and this package needs 3.10+ for `X | None` annotations.
+set -euo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PY="${NIGHTWATCH_PYTHON:-}"
+if [[ -z "$PY" ]]; then
+  for c in python3.12 python3.11 python3.10; do
+    if command -v "$c" >/dev/null 2>&1; then PY="$c"; break; fi
+  done
+fi
+if [[ -z "$PY" ]]; then
+  echo "night watch needs python 3.10+; set NIGHTWATCH_PYTHON" >&2; exit 1
+fi
+exec "$PY" -c "import sys; sys.path.insert(0, '$HERE'); from nightwatch.cli import main; sys.exit(main())" "$@"

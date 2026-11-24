@@ -1,0 +1,328 @@
+[
+  {
+    "server": "prediction",
+    "protocolVersion": "2025-11-25",
+    "tool_count": 8,
+    "tools": [
+      "decima_predict",
+      "decima_filter_tasks",
+      "decima_list_celltypes",
+      "grelu_predict",
+      "grelu_list_celltypes",
+      "predict_activity",
+      "filter_celltypes",
+      "list_celltypes"
+    ],
+    "schemas_valid": true,
+    "calls": [
+      {
+        "name": "predict_activity",
+        "arguments": {
+          "sequence": "ACGT",
+          "model": "invalid"
+        },
+        "schema_valid_input": false,
+        "result": {
+          "meta": null,
+          "content": [
+            {
+              "type": "text",
+              "text": "Input validation error: 'invalid' is not one of ['decima', 'daniodecima', 'grelu-borzoi', 'grelu-catlas', 'grelu-mpra-gosai']",
+              "annotations": null,
+              "meta": null
+            }
+          ],
+          "structuredContent": null,
+          "isError": true
+        }
+      },
+      {
+        "name": "filter_celltypes",
+        "arguments": {},
+        "schema_valid_input": true,
+        "result": {
+          "meta": null,
+          "content": [
+            {
+              "type": "text",
+              "text": "decima_filter_tasks() missing 1 required positional argument: 'target_celltype'",
+              "annotations": null,
+              "meta": null
+            }
+          ],
+          "structuredContent": null,
+          "isError": true
+        }
+      }
+    ]
+  },
+  {
+    "server": "optimization",
+    "protocolVersion": "2025-11-25",
+    "tool_count": 13,
+    "tools": [
+      "decima_optimize",
+      "decima_optimize_seeds",
+      "decima_optimize_seeds_wait",
+      "similarity_optimize",
+      "get_similarity_weights",
+      "multi_init_optimize",
+      "compare_candidates",
+      "rank_candidates",
+      "grelu_optimize",
+      "ledidi_edit",
+      "ledidi_optimize",
+      "ledidi_compare_to_ism",
+      "optimize_sequence"
+    ],
+    "schemas_valid": true,
+    "calls": [
+      {
+        "name": "decima_optimize_seeds_wait",
+        "arguments": {
+          "run_id": "missing-run"
+        },
+        "schema_valid_input": true,
+        "result": {
+          "meta": null,
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\": \"Unknown run_id 'missing-run'. Was decima_optimize_seeds called first?\"}",
+              "annotations": null,
+              "meta": null
+            }
+          ],
+          "structuredContent": null,
+          "isError": false
+        }
+      }
+    ]
+  },
+  {
+    "server": "analysis",
+    "protocolVersion": "2025-11-25",
+    "tool_count": 17,
+    "tools": [
+      "jaspar_scan",
+      "get_jaspar_motif_info",
+      "summarize_motif_hits",
+      "tfmodisco_discover",
+      "interpret_tfmodisco_results",
+      "validate_motifs",
+      "get_known_markers",
+      "compare_to_literature",
+      "polygraph_score",
+      "compare_naturalness",
+      "quick_ood_score",
+      "batch_ood_analysis",
+      "compute_qc_score",
+      "fimo_scan",
+      "classify_tfs",
+      "score_motif_windows",
+      "pareto_rank"
+    ],
+    "schemas_valid": true,
+    "calls": [
+      {
+        "name": "summarize_motif_hits",
+        "arguments": {
+          "motifs": []
+        },
+        "schema_valid_input": true,
+        "result": {
+          "meta": null,
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"error\": \"No motifs to summarize\",\n  \"n_motifs\": 0\n}",
+              "annotations": null,
+              "meta": null
+            }
+          ],
+          "structuredContent": null,
+          "isError": false
+        }
+      },
+      {
+        "name": "compare_to_literature",
+        "arguments": {
+          "tf_list": [
+            "MYOD1"
+          ],
+          "target_celltype": "myotome"
+        },
+        "schema_valid_input": true,
+        "result": {
+          "meta": null,
+          "content": [
+            {
+              "type": "text",
+              "text": "compare_to_literature() got an unexpected keyword argument 'tf_list'",
+              "annotations": null,
+              "meta": null
+            }
+          ],
+          "structuredContent": null,
+          "isError": true
+        }
+      }
+    ]
+  },
+  {
+    "server": "discovery",
+    "protocolVersion": "2025-11-25",
+    "tool_count": 17,
+    "tools": [
+      "atlas_search",
+      "atlas_info",
+      "atlas_check_local",
+      "atlas_download",
+      "list_available_species",
+      "atac_check_availability",
+      "atac_peaks_near_tss",
+      "refine_promoter_boundaries",
+      "de_analysis",
+      "list_available_celltypes",
+      "extract_promoters",
+      "extract_genomic_sequences",
+      "get_tss_coordinates",
+      "census_browse",
+      "census_validate_expression",
+      "census_de_genes",
+      "peaks_from_de_genes"
+    ],
+    "schemas_valid": true,
+    "calls": [
+      {
+        "name": "list_available_species",
+        "arguments": {},
+        "schema_valid_input": true,
+        "result": {
+          "meta": null,
+          "content": [
+            {
+              "type": "text",
+              "text": "'str' object has no attribute 'get'",
+              "annotations": null,
+              "meta": null
+            }
+          ],
+          "structuredContent": null,
+          "isError": true
+        }
+      },
+      {
+        "name": "atlas_download",
+        "arguments": {
+          "atlas_name": "zebrahub",
+          "target_dir": "/tmp/agenticcre-audit-20260930/sdk-mcp-evidence/stdio-session"
+        },
+        "schema_valid_input": true,
+        "result": {
+          "meta": null,
+          "content": [
+            {
+              "type": "text",
+              "text": "atlas_download() got an unexpected keyword argument 'atlas_name'",
+              "annotations": null,
+              "meta": null
+            }
+          ],
+          "structuredContent": null,
+          "isError": true
+        }
+      }
+    ]
+  },
+  {
+    "server": "synthesis",
+    "protocolVersion": "2025-11-25",
+    "tool_count": 3,
+    "tools": [
+      "report_subagent",
+      "verification_subagent",
+      "record_step"
+    ],
+    "schemas_valid": true,
+    "calls": [
+      {
+        "name": "record_step",
+        "arguments": {
+          "role": "biologist",
+          "reasoning": "Inspect metadata.",
+          "intended_tool": "list_available_species"
+        },
+        "schema_valid_input": true,
+        "result": {
+          "meta": null,
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"status\": \"recorded\", \"role\": \"biologist\", \"intended_tool\": \"list_available_species\", \"written_to\": \"/tmp/agenticcre-audit-20260930/sdk-mcp-evidence/stdio-session/biologist_reasoning.jsonl\"}",
+              "annotations": null,
+              "meta": null
+            }
+          ],
+          "structuredContent": null,
+          "isError": false
+        }
+      },
+      {
+        "name": "verification_subagent",
+        "arguments": {
+          "session_dir": "/tmp/agenticcre-audit-20260930/sdk-mcp-evidence/stdio-session/missing"
+        },
+        "schema_valid_input": true,
+        "result": {
+          "meta": null,
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\": \"session_dir does not exist or is not a directory: /tmp/agenticcre-audit-20260930/sdk-mcp-evidence/stdio-session/missing\"}",
+              "annotations": null,
+              "meta": null
+            }
+          ],
+          "structuredContent": null,
+          "isError": false
+        }
+      }
+    ]
+  },
+  {
+    "server": "mammalian",
+    "protocolVersion": "2025-11-25",
+    "tool_count": 4,
+    "tools": [
+      "mammalian_predict",
+      "mammalian_optimize",
+      "mammalian_known_cres",
+      "mammalian_list_celltypes"
+    ],
+    "schemas_valid": true,
+    "calls": [
+      {
+        "name": "mammalian_list_celltypes",
+        "arguments": {
+          "organism": "human",
+          "model": "invalid"
+        },
+        "schema_valid_input": true,
+        "result": {
+          "meta": null,
+          "content": [
+            {
+              "type": "text",
+              "text": "Unsupported mammalian model 'invalid'. Supported: ['atlas', 'borzoi', 'catlas', 'cellxgene', 'cellxgene-census', 'census', 'decima', 'mpra-gosai']",
+              "annotations": null,
+              "meta": null
+            }
+          ],
+          "structuredContent": null,
+          "isError": true
+        }
+      }
+    ]
+  }
+]

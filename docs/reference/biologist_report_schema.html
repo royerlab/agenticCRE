@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AgenticCRE — role-based pipeline schemas</title>
+<style>
+  :root { --fg:#1a1a1a; --muted:#666; --bg:#fafafa; --card:#fff; --line:#e2e2e2; --accent:#2b6cb0; --bad:#c0392b; --good:#1e7f3a; --warn:#b8860b; }
+  html,body { background:var(--bg); color:var(--fg); font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",sans-serif; line-height:1.45; margin:0; padding:0; }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:24px 32px; }
+  header h1 { margin:0 0 4px; font-size:22px; }
+  header .sub { color:var(--muted); font-size:13px; }
+  header code { background:#eef; padding:1px 5px; border-radius:3px; }
+  nav { background:#fff; padding:10px 32px; border-bottom:1px solid var(--line); font-size:13px; }
+  nav a { color:var(--accent); text-decoration:none; margin-right:14px; }
+  nav a:hover { text-decoration:underline; }
+  main { max-width: 1080px; margin: 0 auto; padding: 24px 32px 60px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:18px 22px; margin-bottom:22px; }
+  section h2 { margin:0 0 6px; font-size:18px; color:var(--accent); }
+  section h3 { font-size:15px; margin-top:18px; margin-bottom:6px; }
+  .blurb { color:var(--muted); margin:4px 0 14px; font-size:13.5px; }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; margin-top:6px; }
+  th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { background:#f3f4f6; font-weight:600; }
+  .fn, .ft, .fd, code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size:12.6px; }
+  .fn { color:#003366; }
+  .ft { color:#444; }
+  .fd { color:#666; }
+  .req { background:#fff3cd; color:#7a5d00; padding:1px 6px; border-radius:3px; font-size:11.5px; font-weight:600; }
+  .post { background:#fff8e1; border-left:3px solid var(--warn); padding:8px 12px; margin:8px 0 12px; font-size:13px; border-radius:0 4px 4px 0; }
+  .mismatch table td.bad { color:var(--bad); }
+  .mismatch table td.good { color:var(--good); }
+  .mismatch h2 { color:var(--bad); }
+  .alert { background:#fdecea; border-left:3px solid var(--bad); padding:10px 14px; margin:10px 0; font-size:13.5px; border-radius:0 4px 4px 0; }
+  .info  { background:#e6f4ff; border-left:3px solid var(--accent); padding:10px 14px; margin:10px 0; font-size:13.5px; border-radius:0 4px 4px 0; }
+  footer { text-align:center; color:var(--muted); font-size:12px; padding:18px; }
+  code { background:#f1f5f9; padding:1px 5px; border-radius:3px; }
+  ul.cols { columns: 2; -webkit-columns: 2; }
+  ul.cols li { break-inside: avoid; }
+</style>
+</head>
+<body>
+<header>
+  <h1>AgenticCRE — role-based pipeline schemas</h1>
+  <div class="sub">Live introspection of <code>src/agenticcre/sdk/result.py</code> dataclasses · generated 2026-05-29T11:08:56 from worktree <code>docs/mammalian-caveats</code></div>
+</header>
+<nav>
+  <a href="#mismatch">★ Schema-vs-biologist mismatch</a>
+  <a href="#CandidateSequence">CandidateSequence</a>
+  <a href="#ChoppedWindow">ChoppedWindow</a>
+  <a href="#BiologistReport">BiologistReport</a>
+  <a href="#MLPredictionReport">MLPredictionReport</a>
+  <a href="#InterpretationReport">InterpretationReport</a>
+  <a href="#MasterReport">MasterReport</a>
+  <a href="#provenance">Provenance keys / D-12 formula</a>
+</nav>
+
+<main>
+
+<section id="mismatch" class="mismatch">
+  <h2>Schema-vs-biologist mismatch (from the 2026-05-28 multi-celltype run)</h2>
+  <p>The biologist agent wrote a richer per-candidate dict than <code>CandidateSequence</code> defines. Three field-name renames break round-trip via <code>BiologistReport.from_dict</code> → <code>CandidateSequence.from_dict</code>, which raises <code>KeyError: 'source'</code> and aborts master-report assembly.</p>
+  <div class="alert"><strong>Symptom:</strong> <code>[master-report] biologist_report.json failed schema validation: 'source'</code> → <code>biologist=None</code> → no <code>master_report.{json,md}</code> → ML scientist would also fail on Read+from_dict.</div>
+  <table>
+    <thead><tr><th>biologist wrote</th><th></th><th>schema expects</th><th>why it matters</th></tr></thead>
+    <tbody><tr><td class='fn bad'>source_type</td><td>→</td><td class='fn good'>source</td><td>Required by from_dict — KeyError &#x27;source&#x27; fires here. ★ blocker</td></tr>
+<tr><td class='fn bad'>anchor_gene</td><td>→</td><td class='fn good'>gene</td><td>Required when source != &#x27;literature&#x27; (D-14).</td></tr>
+<tr><td class='fn bad'>genomic_coords</td><td>→</td><td class='fn good'>coords</td><td>Schema wants a STRING (e.g. &#x27;chr22:5025793-5025993&#x27;); biologist wrote a dict (chrom/start/end/strand/assembly).</td></tr></tbody>
+  </table>
+  <h3>Extra fields the agent added (NOT in current schema, but scientifically useful)</h3>
+  <ul class="cols"><li><code>candidate_id</code></li>
+<li><code>expected_target_celltypes</code></li>
+<li><code>expected_offtarget_celltypes</code></li>
+<li><code>rank_score (top-level)</code></li>
+<li><code>rationale</code></li></ul>
+  <div class="info"><strong>Recommended fix:</strong> add a backward-compat shim in <code>CandidateSequence.from_dict</code> that maps the three renames, OR extend the schema to be multi-celltype aware (<code>expected_target_celltypes: List[str]</code>, <code>rationale: str</code>) — which is what this task actually needs.</div>
+</section>
+
+
+    <section id="CandidateSequence">
+      <h2>CandidateSequence</h2>
+      <p class="blurb">A single endogenous candidate region proposed by the biologist agent.</p>
+      
+      <table>
+        <thead><tr><th>field</th><th>type</th><th>required</th><th>default</th><th>description</th></tr></thead>
+        <tbody><tr><td class='fn'>sequence</td><td class='ft'>&lt;class &#x27;str&#x27;&gt;</td><td><span class='req'>required</span></td><td class='fd'>—</td><td>The DNA sequence (variable length, typically 200–1500 bp). Must be non-empty.</td></tr>
+<tr><td class='fn'>source</td><td class='ft'>Literal[&#x27;atac_peak&#x27;, &#x27;tss_proximal&#x27;, &#x27;literature&#x27;]</td><td><span class='req'>required</span></td><td class='fd'>—</td><td>One of &#x27;atac_peak&#x27;, &#x27;tss_proximal&#x27;, &#x27;literature&#x27;. Required. Drives provenance-required-fields check.</td></tr>
+<tr><td class='fn'>gene</td><td class='ft'>Optional[str]</td><td>optional</td><td class='fd'>None</td><td>Anchor gene name (e.g. &#x27;pax2a&#x27;). Required when source != &#x27;literature&#x27; — enforced in BiologistReport.__post_init__.</td></tr>
+<tr><td class='fn'>coords</td><td class='ft'>Optional[str]</td><td>optional</td><td class='fd'>None</td><td>Genomic coords as a string (e.g. &#x27;chr16:25,134,500-25,135,500&#x27;). Optional.</td></tr>
+<tr><td class='fn'>provenance</td><td class='ft'>Dict[str, Any]</td><td>optional</td><td class='fd'>dict()</td><td>Free-form dict (D-12). See Recommended provenance keys below.</td></tr>
+<tr><td class='fn'>full_length_sequence</td><td class='ft'>Optional[str]</td><td>optional</td><td class='fd'>None</td><td>Full peak sequence at the source coords (500–1500 bp). &#x27;sequence&#x27; may be a chopped view of this.</td></tr>
+<tr><td class='fn'>chopped_500bp_windows</td><td class='ft'>Optional[List[ChoppedWindow]]</td><td>optional</td><td class='fd'>None</td><td>List of ChoppedWindow entries from score_motif_windows.</td></tr>
+<tr><td class='fn'>peak_metadata</td><td class='ft'>Optional[Dict[str, Any]]</td><td>optional</td><td class='fd'>None</td><td>Peak-level dict (peak_type, side, top1_celltype, top1_z, max_z, distance_to_tss, source_dataset).</td></tr></tbody>
+      </table>
+    </section>
+    
+
+    <section id="ChoppedWindow">
+      <h2>ChoppedWindow</h2>
+      <p class="blurb">A 500-bp (typically) sub-window of a CandidateSequence&#x27;s full peak.</p>
+      
+      <table>
+        <thead><tr><th>field</th><th>type</th><th>required</th><th>default</th><th>description</th></tr></thead>
+        <tbody><tr><td class='fn'>start</td><td class='ft'>&lt;class &#x27;int&#x27;&gt;</td><td><span class='req'>required</span></td><td class='fd'>—</td><td>Start offset within the parent CandidateSequence.</td></tr>
+<tr><td class='fn'>end</td><td class='ft'>&lt;class &#x27;int&#x27;&gt;</td><td><span class='req'>required</span></td><td class='fd'>—</td><td>End offset within the parent CandidateSequence.</td></tr>
+<tr><td class='fn'>sequence</td><td class='ft'>&lt;class &#x27;str&#x27;&gt;</td><td><span class='req'>required</span></td><td class='fd'>—</td><td>Sub-window sequence (typically 500 bp).</td></tr>
+<tr><td class='fn'>motif_hit_count</td><td class='ft'>&lt;class &#x27;int&#x27;&gt;</td><td><span class='req'>required</span></td><td class='fd'>—</td><td>Total motif hits in this window (signal only, no mechanistic claim).</td></tr>
+<tr><td class='fn'>per_tf_counts</td><td class='ft'>Dict[str, int]</td><td>optional</td><td class='fd'>dict()</td><td>Per-TF hit counts. Raw signal; comp-biologist interprets.</td></tr>
+<tr><td class='fn'>hit_positions</td><td class='ft'>List[Dict[str, Any]]</td><td>optional</td><td class='fd'>list()</td><td>Position-level hit records.</td></tr>
+<tr><td class='fn'>celltype_weighted_count</td><td class='ft'>Optional[int]</td><td>optional</td><td class='fd'>None</td><td>Optional weighted count by celltype relevance.</td></tr></tbody>
+      </table>
+    </section>
+    
+
+    <section id="BiologistReport">
+      <h2>BiologistReport</h2>
+      <p class="blurb">Output of the biologist sub-agent (D-8 to D-14).</p>
+      <div class='post'><strong>Validation in <code>__post_init__</code>:</strong> every candidate with <code>source != 'literature'</code> MUST have a non-empty <code>gene</code> (<code>ValueError</code> on violation). Candidate count outside [10, 20] emits a <code>RuntimeWarning</code>.</div>
+      <table>
+        <thead><tr><th>field</th><th>type</th><th>required</th><th>default</th><th>description</th></tr></thead>
+        <tbody><tr><td class='fn'>organism</td><td class='ft'>&lt;class &#x27;str&#x27;&gt;</td><td><span class='req'>required</span></td><td class='fd'>—</td><td>One of &#x27;zebrafish&#x27;, &#x27;human&#x27;, &#x27;mouse&#x27;.</td></tr>
+<tr><td class='fn'>celltype</td><td class='ft'>&lt;class &#x27;str&#x27;&gt;</td><td><span class='req'>required</span></td><td class='fd'>—</td><td>Target cell type — SINGLE string (free text). Multi-celltype tasks have no native field here.</td></tr>
+<tr><td class='fn'>timepoint</td><td class='ft'>&lt;class &#x27;str&#x27;&gt;</td><td><span class='req'>required</span></td><td class='fd'>—</td><td>Developmental timepoint (e.g. &#x27;16hpf&#x27;, &#x27;24hpf&#x27;, &#x27;E10.5&#x27;).</td></tr>
+<tr><td class='fn'>de_genes</td><td class='ft'>List[str]</td><td><span class='req'>required</span></td><td class='fd'>—</td><td>Anchor gene names from DE analysis (top 20–30 markers).</td></tr>
+<tr><td class='fn'>atac_available</td><td class='ft'>&lt;class &#x27;bool&#x27;&gt;</td><td><span class='req'>required</span></td><td class='fd'>—</td><td>Whether ATAC data was available for this celltype/timepoint.</td></tr>
+<tr><td class='fn'>candidates</td><td class='ft'>List[CandidateSequence]</td><td><span class='req'>required</span></td><td class='fd'>—</td><td>10–20 CandidateSequence entries. RuntimeWarning if count is outside [10,20].</td></tr>
+<tr><td class='fn'>notes</td><td class='ft'>&lt;class &#x27;str&#x27;&gt;</td><td>optional</td><td class='fd'>&#x27;&#x27;</td><td>Free-form caveats.</td></tr>
+<tr><td class='fn'>motif_db_used</td><td class='ft'>Optional[str]</td><td>optional</td><td class='fd'>None</td><td>Optional motif DB identifier (e.g. &#x27;cisBP_v2_danio_rerio&#x27;).</td></tr></tbody>
+      </table>
+    </section>
+    
+
+    <section id="MLPredictionReport">
+      <h2>MLPredictionReport</h2>
+      <p class="blurb">Output of the AI/ML scientist sub-agent (revised D-13, 2026-05-07).</p>
+      
+      <table>
+        <thead><tr><th>field</th><th>type</th><th>required</th><th>default</th><th>description</th></tr></thead>
+        <tbody><tr><td class='fn'>model_used</td><td class='ft'>&lt;class &#x27;str&#x27;&gt;</td><td><span class='req'>required</span></td><td class='fd'>—</td><td>Model identifier (free text — &#x27;decima&#x27;, &#x27;grelu-borzoi&#x27;, etc.).</td></tr>
+<tr><td class='fn'>objective_function</td><td class='ft'>&lt;class &#x27;str&#x27;&gt;</td><td><span class='req'>required</span></td><td class='fd'>—</td><td>Optimization objective name (e.g. &#x27;log_gap&#x27;).</td></tr>
+<tr><td class='fn'>candidate_predictions</td><td class='ft'>List[Dict[str, Any]]</td><td>optional</td><td class='fd'>list()</td><td>Per-candidate forward-inference results from BiologistReport.candidates.</td></tr>
+<tr><td class='fn'>ism_designs</td><td class='ft'>List[Dict[str, Any]]</td><td>optional</td><td class='fd'>list()</td><td>1–3 random-seed ISM run results (revised D-13, no warm-start coupling).</td></tr>
+<tr><td class='fn'>notes</td><td class='ft'>&lt;class &#x27;str&#x27;&gt;</td><td>optional</td><td class='fd'>&#x27;&#x27;</td><td>Free-form caveats.</td></tr></tbody>
+      </table>
+    </section>
+    
+
+    <section id="InterpretationReport">
+      <h2>InterpretationReport</h2>
+      <p class="blurb">Output of the comp-biologist sub-agent (D-4).</p>
+      
+      <table>
+        <thead><tr><th>field</th><th>type</th><th>required</th><th>default</th><th>description</th></tr></thead>
+        <tbody><tr><td class='fn'>per_sequence</td><td class='ft'>List[Dict[str, Any]]</td><td>optional</td><td class='fd'>list()</td><td>Per-design interpretation (motifs, TFs, tf_roles, off-target flags).</td></tr>
+<tr><td class='fn'>naturalness_per_sequence</td><td class='ft'>Dict[str, float]</td><td>optional</td><td class='fd'>dict()</td><td>sequence_id → Polygraph naturalness score.</td></tr>
+<tr><td class='fn'>has_blocking_issues</td><td class='ft'>&lt;class &#x27;bool&#x27;&gt;</td><td>optional</td><td class='fd'>False</td><td>Deterministic gate: True iff ≥1 blocking_issue has severity HIGH AND a redesign could plausibly fix it.</td></tr>
+<tr><td class='fn'>blocking_issues</td><td class='ft'>List[Dict[str, Any]]</td><td>optional</td><td class='fd'>list()</td><td>Structured list (type, sequence_id, description, severity).</td></tr>
+<tr><td class='fn'>notes</td><td class='ft'>&lt;class &#x27;str&#x27;&gt;</td><td>optional</td><td class='fd'>&#x27;&#x27;</td><td>Free-form caveats.</td></tr></tbody>
+      </table>
+    </section>
+    
+
+    <section id="MasterReport">
+      <h2>MasterReport</h2>
+      <p class="blurb">Top-level orchestrator output for a role-based design session
+(D-4, D-5).</p>
+      
+      <table>
+        <thead><tr><th>field</th><th>type</th><th>required</th><th>default</th><th>description</th></tr></thead>
+        <tbody><tr><td class='fn'>user_goal</td><td class='ft'>&lt;class &#x27;str&#x27;&gt;</td><td><span class='req'>required</span></td><td class='fd'>—</td><td>The user&#x27;s original prompt / goal.</td></tr>
+<tr><td class='fn'>clarifications</td><td class='ft'>Dict[str, str]</td><td>optional</td><td class='fd'>dict()</td><td>Answers to the 4-question clarification block.</td></tr>
+<tr><td class='fn'>biologist</td><td class='ft'>Optional[BiologistReport]</td><td>optional</td><td class='fd'>None</td><td>BiologistReport (None when biologist agent was skipped).</td></tr>
+<tr><td class='fn'>ml</td><td class='ft'>Optional[MLPredictionReport]</td><td>optional</td><td class='fd'>None</td><td>MLPredictionReport (None when no ML run).</td></tr>
+<tr><td class='fn'>interpretation</td><td class='ft'>Optional[InterpretationReport]</td><td>optional</td><td class='fd'>None</td><td>InterpretationReport (None when comp-biologist skipped).</td></tr>
+<tr><td class='fn'>revise_history</td><td class='ft'>List[Dict[str, Any]]</td><td>optional</td><td class='fd'>list()</td><td>Per D-4, capped at 2 entries (round, trigger_issues, delta_summary).</td></tr>
+<tr><td class='fn'>summary_markdown</td><td class='ft'>&lt;class &#x27;str&#x27;&gt;</td><td>optional</td><td class='fd'>&#x27;&#x27;</td><td>User-facing summary persisted as master_report.md.</td></tr>
+<tr><td class='fn'>audit_json</td><td class='ft'>Dict[str, Any]</td><td>optional</td><td class='fd'>dict()</td><td>Full machine-readable trace for downstream tools.</td></tr>
+<tr><td class='fn'>master_report_schema_version</td><td class='ft'>&lt;class &#x27;str&#x27;&gt;</td><td>optional</td><td class='fd'>&#x27;1.0&#x27;</td><td>Version hook for future schema evolution.</td></tr></tbody>
+      </table>
+    </section>
+    
+
+<section id="provenance">
+  <h2>Recommended provenance keys (D-12) &amp; composite ranking formula</h2>
+  <p class="blurb">From <code>RECOMMENDED_PROVENANCE_KEYS</code> in <code>result.py</code>. <code>validate_provenance()</code> returns warnings (not errors) for missing keys.</p>
+  <ul class="cols"><li><code>atlas</code></li>
+<li><code>de_rank</code></li>
+<li><code>de_rank_norm</code></li>
+<li><code>literature_hits</code></li>
+<li><code>literature_support_norm</code></li>
+<li><code>atac_peak_summit</code></li>
+<li><code>atac_fold_enrichment</code></li>
+<li><code>atac_strength_norm</code></li>
+<li><code>specificity_z_norm</code></li>
+<li><code>rank_score</code></li>
+<li><code>literature_citations</code></li></ul>
+  <h3>D-12 composite (peaks-parts-list-aware, updated 2026-05-26)</h3>
+  <pre><code>rank_score = 0.40 * de_rank_norm
+           + 0.25 * literature_support_norm
+           + 0.15 * atac_strength_norm     # 0 if no ATAC
+           + 0.20 * specificity_z_norm     # V3 z-score, 0 if no V3</code></pre>
+</section>
+
+</main>
+<footer>generated by scripts/e2e-tests (live dataclass introspection)</footer>
+</body>
+</html>

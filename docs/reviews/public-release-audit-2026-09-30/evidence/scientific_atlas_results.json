@@ -1,0 +1,152 @@
+{
+  "default_registry": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/data/atlases/atlas_registry.json",
+  "loaded_stages": [
+    "10hpf",
+    "14hpf",
+    "16hpf",
+    "18hpf",
+    "24hpf",
+    "36hpf",
+    "48hpf",
+    "5dpf"
+  ],
+  "builtin_stages": [
+    "10hpf",
+    "12hpf",
+    "14hpf",
+    "16hpf",
+    "19hpf",
+    "24hpf",
+    "2dpf",
+    "3dpf",
+    "5dpf",
+    "10dpf"
+  ],
+  "checkpoint_stage_constant": [
+    "10hpf",
+    "12hpf",
+    "14hpf",
+    "16hpf",
+    "19hpf",
+    "24hpf",
+    "2dpf",
+    "3dpf",
+    "5dpf",
+    "10dpf"
+  ],
+  "19hpf": {
+    "atlases": [],
+    "n_atlases": 0,
+    "species": "zebrafish",
+    "filters_applied": {
+      "timepoint": "19hpf",
+      "modality": null
+    }
+  },
+  "18hpf": {
+    "atlases": [
+      {
+        "id": "zebrahub",
+        "name": "Zebrahub",
+        "description": "Comprehensive zebrafish developmental atlas from CZ Biohub with RNA-seq and ATAC-seq data",
+        "url": "https://zebrahub.ds.czbiohub.org/",
+        "timepoints": [
+          "10hpf",
+          "14hpf",
+          "16hpf",
+          "18hpf",
+          "24hpf",
+          "36hpf",
+          "48hpf",
+          "5dpf"
+        ],
+        "modalities": [
+          "RNA",
+          "ATAC",
+          "multiome"
+        ],
+        "n_cells": 500000,
+        "reference": "Lange et al., bioRxiv 2023",
+        "has_local_data": true
+      },
+      {
+        "id": "daniocell",
+        "name": "DanioCell",
+        "description": "Zebrafish single-cell atlas from Sanger Institute covering early development",
+        "url": "https://www.sanger.ac.uk/tool/daniocell/",
+        "timepoints": [
+          "10hpf",
+          "14hpf",
+          "18hpf",
+          "24hpf"
+        ],
+        "modalities": [
+          "RNA"
+        ],
+        "n_cells": 100000,
+        "reference": "Farnsworth et al., eLife 2020",
+        "has_local_data": false
+      },
+      {
+        "id": "farrell_tailbud",
+        "name": "Farrell Tailbud Atlas",
+        "description": "Zebrafish tailbud single-cell atlas covering somitogenesis",
+        "url": "https://science.sciencemag.org/content/360/6392/eaar3131",
+        "timepoints": [
+          "4hpf",
+          "6hpf",
+          "8hpf",
+          "10hpf",
+          "14hpf",
+          "18hpf",
+          "24hpf"
+        ],
+        "modalities": [
+          "RNA"
+        ],
+        "n_cells": 38000,
+        "reference": "Farrell et al., Science 2018",
+        "has_local_data": false
+      }
+    ],
+    "n_atlases": 3,
+    "species": "zebrafish",
+    "filters_applied": {
+      "timepoint": "18hpf",
+      "modality": null
+    }
+  },
+  "daniocell_24_34": {
+    "atlases": [],
+    "n_atlases": 0,
+    "species": "zebrafish",
+    "filters_applied": {
+      "timepoint": " 24-34",
+      "modality": null
+    }
+  },
+  "live_checkpoint_stages": [
+    "10dpf",
+    "10hpf",
+    "12hpf",
+    "14hpf",
+    "16hpf",
+    "19hpf",
+    "24hpf",
+    "2dpf",
+    "3dpf",
+    "5dpf"
+  ],
+  "live_checkpoint_head_counts": {
+    "10dpf": 45,
+    "2dpf": 41,
+    "5dpf": 38,
+    "3dpf": 36,
+    "24hpf": 32,
+    "19hpf": 27,
+    "14hpf": 25,
+    "16hpf": 25,
+    "12hpf": 23,
+    "10hpf": 12
+  }
+}

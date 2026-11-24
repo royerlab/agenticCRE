@@ -1,0 +1,233 @@
+{
+  "schema": 1,
+  "figure": "panel_fig1c_v1",
+  "title": "One agent run, from the design request to live embryos",
+  "claim": "Four of five distinct designs clear the 50 per cent off-target rule and none of twenty natural notochord windows does; three designs were built and two reached an embryo",
+  "built": "2026-10-30",
+  "assets": [
+    {
+      "kind": "script",
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-fig1b-round23/analysis/manuscript-figs/harness/panel_fig1c.py",
+      "sha256": "1f9bf423c17ae0d6021ee387a2038e3a2aee0fc74bb8713ea45038cbc55270d8",
+      "bytes": 411443,
+      "commit": "abe9c16",
+      "uncommitted_changes": true,
+      "branch": "figures/fig1b-compress"
+    },
+    {
+      "kind": "data",
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/scaffold-campaigns/sequences/notochord_ranked.csv",
+      "sha256": "855852ae22d1177925906358007a739134d7dc3717a48d0fa150040414d92b6a",
+      "bytes": 624,
+      "note": "the five molecules, re-scored at the canonical epsilon by this build"
+    },
+    {
+      "kind": "data",
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/data/endogenous_rescored_piglet14a.csv",
+      "sha256": "da0c8aa97e9b38c707d08d6a39dfb81d8122f6212a00d592c5731307e61db4b0",
+      "bytes": 9458,
+      "note": "the twenty natural windows, same scaffold, oracle and SLURM job as the designs"
+    },
+    {
+      "kind": "data",
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/data/designs_rescored_piglet14a.csv",
+      "sha256": "b9b62fdd7949f2f0e7c51fd99823eac67727309962f36ccd0acf1d64e12c869f",
+      "bytes": 3459,
+      "note": "the designs re-scored in that same job, which is what reconciles the two tables"
+    },
+    {
+      "kind": "data",
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/assets/micrographs/manifest.json",
+      "sha256": "39b573711853de29e6d552e7eb2b9778501be8e17513729290820bed5441569c",
+      "bytes": 13590,
+      "note": "every drawn frame's SHA-256, re-computed before a pixel is drawn"
+    },
+    {
+      "kind": "data",
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/assets/cartoons/manifest.json",
+      "sha256": "feb2d261d983d593003c97efac4beb9bf71e0d7a5e28ff4a64c5c7bcfade5799",
+      "bytes": 75171,
+      "note": "every drawn glyph's crop box and SHA-256"
+    },
+    {
+      "kind": "reused-art",
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/assets/cartoons/celltype_blob_row.pdf",
+      "sha256": "bda567fb1151a1890b8a1ea5a288606085e14e34f1b6f453f70bdb7d22978ca4",
+      "bytes": 93482,
+      "source": "figures/Fig_agent_architecture.pdf",
+      "note": "the author's own vector art, clipped and never redrawn; drawn 38.1 x 10.5 mm at 2325 ppi"
+    },
+    {
+      "kind": "reused-art",
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/assets/cartoons/upstream_window_bar.pdf",
+      "sha256": "658aaaed3d04ccfea2c91557fad082178328ef4e660ae74dd0fc7c6d4f0f8ea7",
+      "bytes": 2480,
+      "source": "figures/Fig_agent_architecture.pdf",
+      "note": "the author's own vector art, clipped and never redrawn; drawn 14.1 x 2.7 mm at 1492 ppi"
+    },
+    {
+      "kind": "reused-art",
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/assets/cartoons/gene_model_tss.pdf",
+      "sha256": "34c792a56d147ec667178dd2ec77a3efd40f106bfbe427a0e514d45dd5157784",
+      "bytes": 2658,
+      "source": "figures/Fig_agent_architecture.pdf",
+      "note": "the author's own vector art, clipped and never redrawn; drawn 23.4 x 3.2 mm at 1492 ppi"
+    },
+    {
+      "kind": "reused-art",
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/assets/cartoons/ism_heatmap_with_key.pdf",
+      "sha256": "bf0730ebd68dd076022283a0e748d2b77e86de367d5ca30579dab26250591edd",
+      "bytes": 11030,
+      "source": "figures/Fig_agent_architecture.pdf",
+      "note": "the author's own vector art, clipped and never redrawn; drawn 38.1 x 11.7 mm at 2472 ppi"
+    },
+    {
+      "kind": "reused-art",
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/assets/cartoons/motif_scan_track.pdf",
+      "sha256": "a6ec426228de0c3eb149eeae81f605c82a33ed5ce0799f449651434dcfc5b807",
+      "bytes": 3571,
+      "source": "figures/Fig_agent_architecture.pdf",
+      "note": "the author's own vector art, clipped and never redrawn; drawn 38.1 x 4.7 mm at 2878 ppi"
+    },
+    {
+      "kind": "reused-art",
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/assets/cartoons/wetlab_reporter_construct.pdf",
+      "sha256": "3c616df0eae28781f8b50defbc1f2aedf955db8d03cb69070043f82e06289d4b",
+      "bytes": 2547,
+      "source": "figures/Fig_agent_architecture.pdf",
+      "note": "the reporter construct, drawn whole and fitted to a box  RECOLOURED WITH THE AUTHOR'S AUTHORISATION: hue only, 20.18% of its pixels; saturation, value, the soft edges, the yolk's yellow and the body's tan are untouched and counted",
+      "modified": true,
+      "modification": "recoloured, hue only",
+      "colour_before": "red",
+      "colour_after": "#30c030",
+      "pixels_changed": "20.18%",
+      "authorised": "the author, 2026-10-27: green everywhere the reporter is drawn.  This is a departure from the rule that reused art keeps the author's colours"
+    },
+    {
+      "kind": "reused-art",
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/assets/cartoons/embryo_stage_1.pdf",
+      "sha256": "e54a6cafbe046d0065b3221cdf01f0ed986e31f1a2ad05a8fd0daf9882c915d3",
+      "bytes": 753757,
+      "source": "figures/Fig_agent_ concept/cartoons/synthetic_promoter_zebrafish_ct_tp.pdf",
+      "note": "drawn 11.6 x 11.4 mm at 5452 ppi, fitted to a box and never stretched  RECOLOURED WITH THE AUTHOR'S AUTHORISATION: hue only, 1.84% of its pixels; saturation, value, the soft edges, the yolk's yellow and the body's tan are untouched and counted",
+      "modified": true,
+      "modification": "recoloured, hue only",
+      "colour_before": "blue",
+      "colour_after": "#30c030",
+      "pixels_changed": "1.84%",
+      "authorised": "the author, 2026-10-27: green everywhere the reporter is drawn.  This is a departure from the rule that reused art keeps the author's colours"
+    },
+    {
+      "kind": "reused-art",
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/assets/cartoons/embryo_stage_6.pdf",
+      "sha256": "7c2ee3a51b862aa68c90de9a6b8fa4fdd896fe873a80512215e94b2f5492b12a",
+      "bytes": 786874,
+      "source": "figures/Fig_agent_ concept/cartoons/synthetic_promoter_zebrafish_ct_tp.pdf",
+      "note": "drawn 4.2 x 11.4 mm at 14212 ppi, fitted to a box and never stretched  RECOLOURED WITH THE AUTHOR'S AUTHORISATION: hue only, 14.83% of its pixels; saturation, value, the soft edges, the yolk's yellow and the body's tan are untouched and counted",
+      "modified": true,
+      "modification": "recoloured, hue only",
+      "colour_before": "blue",
+      "colour_after": "#30c030",
+      "pixels_changed": "14.83%",
+      "authorised": "the author, 2026-10-27: green everywhere the reporter is drawn.  This is a departure from the rule that reused art keeps the author's colours"
+    },
+    {
+      "kind": "data",
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/assets/cartoons/manifest_concept.json",
+      "sha256": "f8452316f48a9f2ffd9b32680549d54c7a4cb0d77e7b30ec6347c02fe6d521b7",
+      "bytes": 5168,
+      "note": "SHA-256, byte count, page box and 300 ppi print ceiling per stage"
+    },
+    {
+      "kind": "manual",
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/assets/micrographs/r1c1_control_tbxta_brightfield.png",
+      "sha256": "d7c65da3bf2aa2c14cc47697ad5b3b26c8d3a68d9d2f21137664082b0baffa9e",
+      "bytes": 448458,
+      "author": "Yang-Joon Kim",
+      "tool": "confocal micrograph, extracted with pdfimages",
+      "note": "real experimental data, drawn as acquired: no inversion, no per-tile scaling, no gamma, no crop"
+    },
+    {
+      "kind": "manual",
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/assets/micrographs/r1c2_control_tbxta_mNeonGreen.png",
+      "sha256": "530ea8e7d93ac3aa4777bc34ef55ee14e08b935c63c8340ad99252979c8078cf",
+      "bytes": 262473,
+      "author": "Yang-Joon Kim",
+      "tool": "confocal micrograph, extracted with pdfimages",
+      "note": "real experimental data, drawn as acquired: no inversion, no per-tile scaling, no gamma, no crop"
+    },
+    {
+      "kind": "manual",
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/assets/micrographs/r2c1_design1_C02_brightfield.png",
+      "sha256": "8c72adeb800191dc50a789aefaf13797a062e031626aadd12bba5c4166b19dd3",
+      "bytes": 376173,
+      "author": "Yang-Joon Kim",
+      "tool": "confocal micrograph, extracted with pdfimages",
+      "note": "real experimental data, drawn as acquired: no inversion, no per-tile scaling, no gamma, no crop"
+    },
+    {
+      "kind": "manual",
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/assets/micrographs/r2c2_design1_C02_mNeonGreen.png",
+      "sha256": "e66a599210da48a30ca1332a050a82aca42a6f2ef2d0b3ecca165b1847c3b57b",
+      "bytes": 171057,
+      "author": "Yang-Joon Kim",
+      "tool": "confocal micrograph, extracted with pdfimages",
+      "note": "real experimental data, drawn as acquired: no inversion, no per-tile scaling, no gamma, no crop"
+    },
+    {
+      "kind": "manual",
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/assets/micrographs/r3c1_design2_randomseed42_brightfield.png",
+      "sha256": "5dd3acd0250eb32f0ad1da09b74cb8609d81eb88b738f65dc874d1f92f923459",
+      "bytes": 347557,
+      "author": "Yang-Joon Kim",
+      "tool": "confocal micrograph, extracted with pdfimages",
+      "note": "real experimental data, drawn as acquired: no inversion, no per-tile scaling, no gamma, no crop"
+    },
+    {
+      "kind": "manual",
+      "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/assets/micrographs/r3c2_design2_randomseed42_mNeonGreen.png",
+      "sha256": "abe20d46ddf7ba2a0ba2c56a5df767a54fa058a51c71c60f8056335479d06110",
+      "bytes": 125899,
+      "author": "Yang-Joon Kim",
+      "tool": "confocal micrograph, extracted with pdfimages",
+      "note": "real experimental data, drawn as acquired: no inversion, no per-tile scaling, no gamma, no crop"
+    }
+  ],
+  "assertions": [
+    {
+      "description": "the microscopy is drawn as acquired",
+      "passed": true,
+      "value": "6 frames checked by _assert_as_acquired"
+    },
+    {
+      "description": "the scatter is square, which the author set on 2026-10-27",
+      "passed": true,
+      "value": "57.0 x 57.0 mm"
+    },
+    {
+      "description": "the tbxta control carries no mark anywhere in the plot",
+      "passed": true,
+      "value": "(unscored, not C01: different element, promoter)"
+    },
+    {
+      "description": "the three built molecules are marked on the scatter and all three clear the off-target rule",
+      "passed": true,
+      "value": "C02 v2, random start 42, C03"
+    }
+  ],
+  "caveats": [
+    "the imaging is not exposure-matched across rigs; no specificity number is claimed and none exists (08_specificity.py returned REFUSED on all 23 imaged series)",
+    "the yolk's interior carries more green than the frame's mean and holds no reporter puncta; both are measured on every build, and WHY it glows is not measured anywhere in this work.  The panel now prints NOTHING about it, on the author's ruling of 2026-10-27, and the caption carries the explanation.  The mark on each fluorescence tile is an anchor circle, not a traced boundary, and nothing may call it a segmentation",
+    "C03 was imaged and is not shown here: four Leica series, 12 of 35 healthy animals GFP-positive by eye, yolk-coincident with no resolvable axial signal (analysis/wetlab-validation-imaging/c03-negative-result.md)",
+    "the filled discs are each run's best-scoring iterate out of 100 rounds and not its hundredth; the key says so",
+    "the shipped set and the SHOWN set are not the same set: all three shipped constructs were imaged and this plate carries two of them, and the tbxta control was imaged and never shipped.  The panel says 'imaged, not shown' on C03 for that reason",
+    "the log gap is reported at eps = 0.1, which the y axis writes out in full",
+    "the reporter is drawn #30c030 everywhere it appears, on the author's ruling of 2026-10-27.  Two pieces of the author's own art were recoloured to get there, hue only: the construct's block from red and the embryo stages' reporter domain from blue.  Both are marked modified above.  The green is the hue the microscope itself records, 120.1 degrees against [120.2, 120.1, 120.1] measured on the three mNeonGreen tiles",
+    "no turn count is printed on the panel, on the author's ruling of 2026-10-27.  turns recounted from the tool log: Orchestrator 44 in cost_breakdown, 24 recounted  <- UNVERIFIABLE; Biologist 61 in cost_breakdown, 61 recounted; AI/ML Scientist 162 in cost_breakdown, 162 recounted; Comp Biologist 62 in cost_breakdown, 62 recounted.  The orchestrator's count exists only in cost_breakdown.json and the build's old check compared it with that same file, so it could not fail"
+  ],
+  "needs_human_check": [],
+  "environment": {
+    "python": "3.9.21",
+    "matplotlib": "3.9.4"
+  }
+}

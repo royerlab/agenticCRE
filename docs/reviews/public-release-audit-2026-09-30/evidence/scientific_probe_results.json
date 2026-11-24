@@ -1,0 +1,314 @@
+{
+  "agenticcre_file": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/src/agenticcre/__init__.py",
+  "iupac_complement": {
+    "consensus": "ARTC",
+    "actual_reverse_consensus": "GART",
+    "expected_reverse_consensus": "GAYT",
+    "genuine_reverse_hit_GACT": [],
+    "spurious_reverse_hit_GAGT": [
+      {
+        "motif": "TEST",
+        "tf": "test_tf",
+        "tfs": [
+          "test_tf"
+        ],
+        "pos": 0,
+        "end": 4,
+        "strand": "-",
+        "match": "GAGT"
+      }
+    ]
+  },
+  "cross_boundary_window": {
+    "full_length": 20,
+    "motif_db": "cisBP_v2_danio_rerio",
+    "n_motifs_in_db": 1,
+    "window": 10,
+    "stride": 10,
+    "windows": [
+      {
+        "start": 0,
+        "end": 10,
+        "sequence": "NNNNNNNNAC",
+        "hit_count": 1,
+        "per_tf_counts": {
+          "test_tf": 1
+        },
+        "celltype_weighted_count": null,
+        "hit_positions": [
+          {
+            "tf": "test_tf",
+            "pos": 8,
+            "end": 14,
+            "strand": "+",
+            "match": "ACGTAC"
+          }
+        ],
+        "rank": 1
+      }
+    ]
+  },
+  "overlapping_motif_hits": {
+    "sequence": "AAAAA",
+    "expected_plus_positions": [
+      0,
+      1
+    ],
+    "actual": [
+      {
+        "motif": "TEST",
+        "tf": "test_tf",
+        "tfs": [
+          "test_tf"
+        ],
+        "pos": 0,
+        "end": 4,
+        "strand": "+",
+        "match": "AAAA"
+      }
+    ]
+  },
+  "fallback_provenance": {
+    "direct_jaspar": {
+      "motifs": [
+        {
+          "tf_name": "MyoD",
+          "tf_family": "bHLH",
+          "motif_id": "consensus:MyoD_CANNTG",
+          "score": 6.0,
+          "score_basis": "match_length",
+          "pvalue": null,
+          "pvalue_basis": "not_computed",
+          "strand": "+",
+          "start": 3,
+          "end": 9,
+          "matched_seq": "CAGCTG"
+        },
+        {
+          "tf_name": "MyoD",
+          "tf_family": "bHLH",
+          "motif_id": "consensus:MyoD_CANNTG",
+          "score": 6.0,
+          "score_basis": "match_length",
+          "pvalue": null,
+          "pvalue_basis": "not_computed",
+          "strand": "-",
+          "start": 3,
+          "end": 9,
+          "matched_seq": "CAGCTG"
+        }
+      ],
+      "n_motifs": 2,
+      "n_motifs_in_db": 3,
+      "unique_tfs": 1,
+      "tf_summary": {
+        "MyoD": 2
+      },
+      "sequence_length": 12,
+      "pval_threshold_ignored": 0.0001,
+      "database": "fallback_consensus_regex",
+      "database_is_real": false,
+      "p_values_available": false,
+      "multiple_testing_correction": "none",
+      "warning": "NOT A MOTIF DATABASE SCAN. gReLU / pyjaspar is not importable (deterministic missing pyjaspar), so no real JASPAR database could be loaded. This response comes from a consensus-string regex over 3 hardcoded IUPAC patterns (MyoD, Mef2, SRF), not from JASPAR or any other motif database. No p-value was computed: every hit reports pvalue=None. `score` is the matched string's length, not a log-odds score. Do not report these hits as a JASPAR result, and do not compare them to a real scan. Install gReLU (grelu.io.motifs.get_jaspar + grelu.interpret.motifs.scan_sequences) for a real scan."
+    },
+    "window_result": {
+      "full_length": 12,
+      "motif_db": "JASPAR2024_CORE_vertebrates",
+      "n_motifs_in_db": -1,
+      "window": 20,
+      "stride": 50,
+      "windows": [
+        {
+          "rank": 1,
+          "start": 0,
+          "end": 12,
+          "sequence": "TTTCAGCTGTTT",
+          "hit_count": 2,
+          "per_tf_counts": {
+            "MyoD": 2
+          },
+          "celltype_weighted_count": null,
+          "hit_positions": [
+            {
+              "tf": "MyoD",
+              "pos": 3,
+              "end": 9,
+              "strand": "+",
+              "match": "CAGCTG"
+            },
+            {
+              "tf": "MyoD",
+              "pos": 3,
+              "end": 9,
+              "strand": "-",
+              "match": "CAGCTG"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "invalid_sequence_masked": {
+    "full_length": 5,
+    "motif_db": "JASPAR2024_CORE_vertebrates",
+    "n_motifs_in_db": -1,
+    "window": 20,
+    "stride": 50,
+    "windows": [
+      {
+        "rank": 1,
+        "start": 0,
+        "end": 5,
+        "sequence": "ACGTZ",
+        "hit_count": 0,
+        "per_tf_counts": {},
+        "celltype_weighted_count": null,
+        "hit_positions": []
+      }
+    ]
+  },
+  "temporal_pulse": {
+    "exception": "ValueError",
+    "message": "PULSE pattern requires peak_timepoint to be specified. Use PatternConfig(pattern_type=TemporalPattern.PULSE, peak_timepoint='19hpf')",
+    "supplied_peak_timepoint": "19hpf"
+  },
+  "literal_celltype_regex": {
+    "labels": [
+      "CD4+ T cell",
+      "CD4 T cell",
+      "CD44 T cell",
+      "B cell"
+    ],
+    "literal_query": "CD4+ T cell",
+    "resolved_indices": [
+      1,
+      2
+    ]
+  },
+  "qc_invalid_inputs": {
+    "nan_target": {
+      "overall_status": "PASS",
+      "composite_score": 1.0,
+      "metrics": {
+        "target_mean": NaN,
+        "background_mean": 0.2,
+        "log_gap": NaN,
+        "log_gap_epsilon": 0.01,
+        "log_gap_formula": "ln(target_mean + 0.01) - ln(background_mean + 0.01)",
+        "log_gap_definition_id": "ln_additive_eps",
+        "log_gap_is_canonical": false,
+        "n_off_targets": 0,
+        "off_targets_above_50pct_target": 0,
+        "off_targets_above_target": 0,
+        "naturalness": null,
+        "sequence_length": 200,
+        "gc_content": 0.51,
+        "longest_homopolymer": 6,
+        "repeat_fraction": 0.06,
+        "expected_motifs": [],
+        "motifs_found": [],
+        "motifs_missing": []
+      },
+      "blocking_issues": [],
+      "warnings": [],
+      "recommendations": [],
+      "target_celltype": null,
+      "timepoint": null,
+      "component_scores": {
+        "expression": 1.0,
+        "specificity": 1.0,
+        "ot_safety": null,
+        "naturalness": null,
+        "motif": null,
+        "complexity": 1.0
+      },
+      "sequence_length": 200
+    },
+    "empty_sequence": {
+      "overall_status": "PASS",
+      "composite_score": 0.0,
+      "metrics": {
+        "target_mean": null,
+        "background_mean": null,
+        "log_gap": null,
+        "log_gap_epsilon": null,
+        "log_gap_formula": null,
+        "log_gap_definition_id": null,
+        "log_gap_is_canonical": null,
+        "n_off_targets": 0,
+        "off_targets_above_50pct_target": 0,
+        "off_targets_above_target": 0,
+        "naturalness": null,
+        "sequence_length": 0,
+        "gc_content": null,
+        "longest_homopolymer": 0,
+        "repeat_fraction": null,
+        "expected_motifs": [],
+        "motifs_found": [],
+        "motifs_missing": []
+      },
+      "blocking_issues": [],
+      "warnings": [],
+      "recommendations": [],
+      "target_celltype": null,
+      "timepoint": null,
+      "component_scores": {
+        "expression": null,
+        "specificity": null,
+        "ot_safety": null,
+        "naturalness": null,
+        "motif": null,
+        "complexity": null
+      },
+      "sequence_length": 0
+    },
+    "infinite_target": {
+      "overall_status": "PASS",
+      "composite_score": 1.0,
+      "metrics": {
+        "target_mean": Infinity,
+        "background_mean": 0.2,
+        "log_gap": Infinity,
+        "log_gap_epsilon": 0.01,
+        "log_gap_formula": "ln(target_mean + 0.01) - ln(background_mean + 0.01)",
+        "log_gap_definition_id": "ln_additive_eps",
+        "log_gap_is_canonical": false,
+        "n_off_targets": 0,
+        "off_targets_above_50pct_target": 0,
+        "off_targets_above_target": 0,
+        "naturalness": null,
+        "sequence_length": 200,
+        "gc_content": 0.51,
+        "longest_homopolymer": 6,
+        "repeat_fraction": 0.06,
+        "expected_motifs": [],
+        "motifs_found": [],
+        "motifs_missing": []
+      },
+      "blocking_issues": [],
+      "warnings": [],
+      "recommendations": [],
+      "target_celltype": null,
+      "timepoint": null,
+      "component_scores": {
+        "expression": 1.0,
+        "specificity": 1.0,
+        "ot_safety": null,
+        "naturalness": null,
+        "motif": null,
+        "complexity": 1.0
+      },
+      "sequence_length": 200
+    }
+  },
+  "grelu_misnamed_log_gap": {
+    "predictions": [
+      10.0,
+      2.0,
+      4.0
+    ],
+    "actual_log_gap_transform": 6.0,
+    "canonical_decima_log_gap": 1.1811333123561132
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "destination": "royerlab/agenticCRE",
+  "origin": "git@github.com:royerlab/agenticCRE.git",
+  "verified_visibility": "private",
+  "authenticated_account_permissions": "admin, maintain, push, triage",
+  "payload_count": 39,
+  "internal_absolute_paths": 0,
+  "credential_assignments": 0,
+  "payload_scope": "source-code defects, synthetic test snippets, public Zenodo checksum, links to same-repository source and CI; no environment logs or private biological data"
+}

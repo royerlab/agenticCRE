@@ -1,0 +1,9 @@
+{
+  "wheel": "/tmp/agenticcre-audit-20260930/wheel/agenticcre-0.0.0-py3-none-any.whl",
+  "files": 140,
+  "skills": [],
+  "configs": [
+    "agenticcre/data/data_manifest.yaml",
+    "agenticcre/data/tf_roles.yaml"
+  ]
+}

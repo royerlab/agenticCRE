@@ -1,0 +1,173 @@
+{
+  "extraction_decima_optimize": {
+    "status": "designed",
+    "success": true,
+    "designed_sequence": "ACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT",
+    "sequence_provenance": "tool",
+    "scores": {
+      "specificity": 2.7,
+      "start_score": 0,
+      "improvement": 0,
+      "target_mean": 3.0,
+      "background_mean": 0.1
+    },
+    "error_message": null,
+    "outcomes": [
+      "success"
+    ],
+    "metadata": {
+      "timestamp": "2026-09-30T13:11:33.687310"
+    }
+  },
+  "extraction_optimize_sequence": {
+    "status": "completed",
+    "success": true,
+    "designed_sequence": null,
+    "sequence_provenance": "unknown",
+    "scores": {},
+    "error_message": null,
+    "outcomes": [
+      "success"
+    ],
+    "metadata": {
+      "timestamp": "2026-09-30T13:11:33.687504"
+    }
+  },
+  "extraction_grelu_optimize": {
+    "status": "completed",
+    "success": true,
+    "designed_sequence": null,
+    "sequence_provenance": "unknown",
+    "scores": {},
+    "error_message": null,
+    "outcomes": [
+      "success"
+    ],
+    "metadata": {
+      "timestamp": "2026-09-30T13:11:33.687675"
+    }
+  },
+  "extraction_mammalian_optimize": {
+    "status": "completed",
+    "success": true,
+    "designed_sequence": null,
+    "sequence_provenance": "unknown",
+    "scores": {},
+    "error_message": null,
+    "outcomes": [
+      "success"
+    ],
+    "metadata": {
+      "timestamp": "2026-09-30T13:11:33.687764"
+    }
+  },
+  "extraction_decima_optimize_seeds_wait": {
+    "status": "completed",
+    "success": true,
+    "designed_sequence": null,
+    "sequence_provenance": "unknown",
+    "scores": {},
+    "error_message": null,
+    "outcomes": [
+      "success"
+    ],
+    "metadata": {
+      "timestamp": "2026-09-30T13:11:33.687844"
+    }
+  },
+  "tool_failure": {
+    "status": "completed",
+    "success": true,
+    "designed_sequence": null,
+    "sequence_provenance": "unknown",
+    "scores": {},
+    "error_message": null,
+    "outcomes": [
+      "success"
+    ],
+    "metadata": {
+      "timestamp": "2026-09-30T13:11:33.687938"
+    }
+  },
+  "sdk_failure": {
+    "status": "completed",
+    "success": true,
+    "designed_sequence": null,
+    "sequence_provenance": "unknown",
+    "scores": {},
+    "error_message": null,
+    "outcomes": [
+      "success"
+    ],
+    "metadata": {
+      "timestamp": "2026-09-30T13:11:33.688013",
+      "total_cost_usd": null,
+      "num_turns": 2,
+      "duration_ms": 100,
+      "session_id": "stub"
+    }
+  },
+  "trace_before_followup": 1,
+  "trace_after_followup": {
+    "calls": 2,
+    "trace_steps": 1
+  },
+  "default_session": {
+    "session_dir": "None",
+    "orchestrator_unresolved": true,
+    "role_unresolved": {
+      "biologist-agent": true,
+      "ai-ml-scientist-agent": true,
+      "comp-biologist-agent": true
+    },
+    "env_session_dir": null,
+    "record_step": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"status\": \"recorded\", \"role\": \"biologist\", \"intended_tool\": \"list_celltypes\", \"written_to\": null}"
+        }
+      ]
+    }
+  },
+  "wait_None": [],
+  "wait_{'error': 'Unknown run_id'}": [],
+  "wait_MCP error -32001: Request timed out": [],
+  "run_once_failed_stub": {
+    "status": "completed",
+    "success": true,
+    "error_message": null
+  },
+  "seed_collision": {
+    "run_ids": [
+      "myotome_20260930_120000_23fe4a42",
+      "myotome_20260930_120000_21e80b4d"
+    ],
+    "csv_paths": [
+      [
+        "./seed_0_log_gap_myotome_20260930_120000_optimization.csv"
+      ],
+      [
+        "./seed_0_log_gap_myotome_20260930_120000_optimization.csv"
+      ]
+    ]
+  },
+  "cancelled_seed": {
+    "run_id": "cancelled",
+    "n_seeds": 1,
+    "target_celltype": null,
+    "csv_paths": [
+      "never_written.csv"
+    ],
+    "seeds": [
+      {
+        "seed": 0,
+        "output_csv": "never_written.csv"
+      }
+    ],
+    "best_seed": {
+      "seed": 0,
+      "output_csv": "never_written.csv"
+    }
+  }
+}

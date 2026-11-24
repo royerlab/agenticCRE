@@ -1,0 +1,197 @@
+{
+  "REL-01": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/344",
+    "number": 344,
+    "title": "[P1] Built wheel omits model skills and construct configuration/FASTA assets"
+  },
+  "REL-02": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/345",
+    "number": 345,
+    "title": "[P1] Fresh installation lacks both gReLU and the DanioDecima model implementation"
+  },
+  "REL-03": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/346",
+    "number": 346,
+    "title": "[P1] design --dry-run can submit real SLURM jobs while reporting no computations"
+  },
+  "REL-04": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/347",
+    "number": 347,
+    "title": "[P1] Public DanioDecima download selects the known wrong training checkpoint"
+  },
+  "REL-05": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/348",
+    "number": 348,
+    "title": "[P2] Human Decima ignores the hg38 FASTA staged by fetch-data"
+  },
+  "REL-06": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/349",
+    "number": 349,
+    "title": "[P1] Required zebrafish discovery data still have placeholder public download sources"
+  },
+  "REL-07": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/350",
+    "number": 350,
+    "title": "[P1] Current main CI cannot install dependencies: runner disk fills before tests"
+  },
+  "REL-08": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/351",
+    "number": 351,
+    "title": "[P1] Public CLI hardcodes bypassPermissions and grants every specialist unrestricted Bash"
+  },
+  "SCI-01": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/352",
+    "number": 352,
+    "title": "[P1] Motif-window scoring relabels fallback consensus hits as JASPAR and hides failed scans"
+  },
+  "SCI-02": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/353",
+    "number": 353,
+    "title": "[P2] cisBP motif scanning reverse-complements ambiguity codes incorrectly"
+  },
+  "SCI-03": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/354",
+    "number": 354,
+    "title": "[P2] Top motif windows count binding sites that are cut out of the returned candidate sequence"
+  },
+  "SCI-04": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/355",
+    "number": 355,
+    "title": "[P2] cisBP consensus scanning silently omits overlapping motif occurrences"
+  },
+  "SCI-05": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/356",
+    "number": 356,
+    "title": "[P1] QC grades NaN or infinite model activity as a perfect PASS"
+  },
+  "SCI-06": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/357",
+    "number": 357,
+    "title": "[P2] Every temporal pulse optimization rejects the supplied peak_timepoint"
+  },
+  "SCI-07": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/358",
+    "number": 358,
+    "title": "[P2] Temporal optimization incorrectly requires a target head at the unused default 16hpf stage"
+  },
+  "SCI-08": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/359",
+    "number": 359,
+    "title": "[P2] Default atlas registry overrides corrected stage vocabularies with stale developmental stages"
+  },
+  "SDK-01": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/360",
+    "number": 360,
+    "title": "[P1] Preserve successful outputs from the recommended optimization tools in DesignResult"
+  },
+  "SDK-02": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/361",
+    "number": 361,
+    "title": "[P1] Honor terminal SDK error results instead of returning a successful completed run"
+  },
+  "SDK-03": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/362",
+    "number": 362,
+    "title": "[P1] Retain tool failure flags in DesignResult and rebuilt reasoning traces"
+  },
+  "SDK-04": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/363",
+    "number": 363,
+    "title": "[P1] Create a role-workflow session directory even when optional logging is disabled"
+  },
+  "SDK-05": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/364",
+    "number": 364,
+    "title": "[P2] Update reconstructed reasoning traces after interactive follow-up turns"
+  },
+  "SDK-06": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/365",
+    "number": 365,
+    "title": "[P2] Align compare_to_literature MCP arguments with its implementation"
+  },
+  "SDK-07": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/366",
+    "number": 366,
+    "title": "[P2] Align atlas_download MCP schema with atlas_id and output_dir"
+  },
+  "SDK-08": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/367",
+    "number": 367,
+    "title": "[P2] Exclude registry metadata when listing available atlas species"
+  },
+  "SDK-09": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/368",
+    "number": 368,
+    "title": "[P2] Return MCP failure status for tool-level error payloads"
+  },
+  "SDK-10": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/369",
+    "number": 369,
+    "title": "[P1] Keep failed or unfinished ISM waits in the uncollected-run guard"
+  },
+  "SDK-11": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/370",
+    "number": 370,
+    "title": "[P2] Make multi-seed output filenames unique per run"
+  },
+  "SDK-12": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/371",
+    "number": 371,
+    "title": "[P2] Do not rank cancelled seed tasks as successful optimization results"
+  },
+  "ML-01": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/372",
+    "number": 372,
+    "title": "[P1] gReLU log_gap objective computes raw subtraction and can reverse candidate ranking"
+  },
+  "ML-02": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/373",
+    "number": 373,
+    "title": "[P1] Literal gReLU celltype labels are interpreted as regex and resolve to the wrong heads"
+  },
+  "ML-03": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/374",
+    "number": 374,
+    "title": "[P1] Failed gReLU optimization leaves a specificity transform attached to the cached oracle"
+  },
+  "ML-04": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/375",
+    "number": 375,
+    "title": "[P2] Mammalian gReLU prediction ignores an explicit CPU device request"
+  },
+  "ML-05": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/376",
+    "number": 376,
+    "title": "[P2] gReLU optimizer reports the requested budget as the executed iteration count"
+  },
+  "ML-06": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/377",
+    "number": 377,
+    "title": "[P1] Six-hour SLURM optimizers time out after four hours while their jobs continue running"
+  },
+  "ML-07": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/378",
+    "number": 378,
+    "title": "[P2] SLURM cancellation states with a reason suffix are polled as unknown"
+  },
+  "ML-08": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/379",
+    "number": 379,
+    "title": "[P1] SLURM executor discards actionable tool errors already written to output.json"
+  },
+  "ML-09": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/380",
+    "number": 380,
+    "title": "[P1] Prediction MCP tools bypass the execution router and ignore SLURM policy"
+  },
+  "ML-10": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/381",
+    "number": 381,
+    "title": "[P2] Decima prediction crashes when a valid requested target set covers every head"
+  },
+  "ML-11": {
+    "url": "https://github.com/royerlab/agenticCRE/issues/382",
+    "number": 382,
+    "title": "[P1] Mammalian MCP optimization bypasses the configured iteration ceiling"
+  }
+}

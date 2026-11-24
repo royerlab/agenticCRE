@@ -1,0 +1,53 @@
+{
+  "fasta_bridge": {
+    "staged": "/tmp/agenticcre-data-probe-f64gpggb/genomes/GRCh38/genome.fa",
+    "fetch_status": "cached",
+    "manifest_resolve": "/tmp/agenticcre-data-probe-f64gpggb/genomes/GRCh38/genome.fa",
+    "data_resolve": null,
+    "loader_resolve": "hg38"
+  },
+  "unpublished_zenodo_artifacts": [
+    "zebrahub_rna_master",
+    "zebrahub_rna_for_decima",
+    "zebrahub_multiome",
+    "zebrahub_atac_h5ad",
+    "zebrahub_atac_peaks_bed",
+    "peak_metadata_cache_v3",
+    "promoter_embeddings",
+    "enhancer_embeddings"
+  ],
+  "checkpoint_pin": null,
+  "package_dependencies": [
+    "numpy>=1.20",
+    "pandas>=1.3",
+    "torch>=2.0",
+    "pytorch-lightning>=2.0",
+    "anndata>=0.9",
+    "scanpy>=1.9",
+    "scipy>=1.9",
+    "anthropic<1,>=0.39.0",
+    "openai>=1.0",
+    "claude-agent-sdk>=0.1.45",
+    "jupytext>=1.14",
+    "h5py>=3.7",
+    "tqdm>=4.65",
+    "pyyaml>=6.0",
+    "platformdirs>=3.0",
+    "huggingface-hub>=0.20",
+    "pyfaidx>=0.7",
+    "rich>=13.0.0",
+    "typer>=0.9.0",
+    "cellxgene-census>=1.17",
+    "black~=22.3; extra == \"dev\"",
+    "flake8~=5.0; extra == \"dev\"",
+    "isort~=5.10; extra == \"dev\"",
+    "pre-commit~=2.19; extra == \"dev\"",
+    "pylint~=2.14; extra == \"dev\"",
+    "pytest~=7.1; extra == \"dev\"",
+    "pytest-asyncio>=0.21; extra == \"dev\"",
+    "jupyterlab; extra == \"notebook\"",
+    "matplotlib; extra == \"notebook\"",
+    "twine; extra == \"build\"",
+    "build; extra == \"build\""
+  ]
+}

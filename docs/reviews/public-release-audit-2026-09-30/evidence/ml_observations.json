@@ -1,0 +1,134 @@
+{
+  "log_gap": {
+    "candidate_predictions": [
+      [
+        10.0,
+        8.0
+      ],
+      [
+        2.0,
+        0.5
+      ]
+    ],
+    "implemented_scores": [
+      2.0,
+      1.5
+    ],
+    "documented_scores": [
+      0.2231435775756836,
+      1.386292815208435
+    ]
+  },
+  "regex_celltype": {
+    "query": "T cell (CD4)",
+    "matches": [
+      1
+    ],
+    "listing": [
+      {
+        "track_idx": 1,
+        "name": "T cell CD4"
+      }
+    ]
+  },
+  "best_stats": {
+    "result": {
+      "best_sequence": "AAAA",
+      "best_score": 4.0,
+      "best_iteration": 0,
+      "target_celltypes": [
+        0
+      ],
+      "off_target_celltypes": null,
+      "target_indices": [
+        0
+      ],
+      "off_target_indices": [
+        1
+      ],
+      "target_mean_final": 4.0,
+      "background_mean_final": 1.0,
+      "num_iterations": 2,
+      "objective": "log_gap",
+      "output_csv": "/tmp/agenticcre-audit-20260930/best-stats.csv",
+      "time_elapsed": 0.18950676918029785,
+      "model": "mpra-gosai",
+      "organism": "human"
+    },
+    "actual_best_prediction": {
+      "model": "mpra-gosai",
+      "organism": "human",
+      "total_tracks": 2,
+      "summary": {
+        "mean": 3.0,
+        "max": 5.0,
+        "min": 1.0,
+        "std": 2.0
+      },
+      "filtered": {
+        "[0] target": 5.0,
+        "[1] background": 1.0
+      },
+      "filtered_indices": [
+        0,
+        1
+      ]
+    }
+  },
+  "transform_after_failure": {
+    "optimization_error": "simulated out of memory during evolve",
+    "transform_retained": true,
+    "prediction_after_failure": {
+      "model": "mpra-gosai",
+      "organism": "human",
+      "total_tracks": 1,
+      "summary": {
+        "mean": 4.0,
+        "max": 4.0,
+        "min": 4.0,
+        "std": 0.0
+      }
+    }
+  },
+  "cpu_device": {
+    "default_instance_device": 0,
+    "actual_tensor_move_error": "RuntimeError: Cannot access accelerator device when none is available."
+  },
+  "slurm_deadline": {
+    "requested_walltime": "6:00:00",
+    "wait_limit_seconds": 14400.0,
+    "returned_status": "timeout",
+    "status_checked": false,
+    "job_cancelled": false,
+    "error": "Exceeded max wait time of 14400.0s"
+  },
+  "slurm_cancelled_status": {
+    "sacct": "CANCELLED by 12345",
+    "parsed": "unknown"
+  },
+  "slurm_discarded_error": {
+    "error": "SLURM job failed: Unknown error",
+    "job_id": "MOCK",
+    "job_status": "failed",
+    "elapsed_seconds": 0.000369
+  },
+  "mcp_prediction_route": {
+    "response": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\n  \"sentinel\": \"LOCAL\"\n}"
+        }
+      ]
+    },
+    "direct_called": true,
+    "router_called": false
+  },
+  "decima_all_targets": {
+    "error": "ValueError: zero-size array to reduction operation minimum which has no identity"
+  },
+  "mammalian_cap": {
+    "environment_cap": 1,
+    "routed_iterations": 100
+  }
+}
