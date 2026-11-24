@@ -150,8 +150,18 @@ def _atlas_not_found_message(
             f"${env_key} is set to '{value}', which is not a file. Refusing to load a "
             "different atlas in its place: correct or unset that variable."
         )
-    if requested:
-        parts.append(f"Requested path is not an existing file: {requested}.")
+    # `is not None`, not truthiness: ``_load_atlas("")`` is an explicit empty
+    # path, and it is refused. Under a truthy test that refusal printed a
+    # message naming only the defaults, so it read as "nothing is configured"
+    # rather than "the path you passed is not a file".
+    if requested is not None:
+        # Wording pinned by tests/unit/test_data_capabilities.py, which asserts
+        # that an explicit path is refused by name and no default is put in its
+        # place. The detail below is additional, not a replacement.
+        parts.append(
+            f"Explicit atlas_path is not an existing file: {requested!r}. "
+            "No default atlas was substituted."
+        )
     for name, (manifest_name, path_key, env_keys) in _ATLAS_SOURCES.items():
         tried = _atlas_candidates(name) or ["<nothing configured>"]
         parts.append(
