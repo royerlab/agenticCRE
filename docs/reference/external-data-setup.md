@@ -4,8 +4,8 @@ How AgenticCRE makes its datasets (Zebrahub / DanioCell) and model checkpoints
 (DanioDecima, plus the already-public Borzoi / Decima / ATAC-CATlas / MPRA-Gosai)
 available to users outside the lab — without hosting a GPU service.
 
-> **Status:** scaffolding landed (this branch). Artifact *uploads*, the per-tool
-> *rewiring*, and checksum population are follow-ups — see [Roadmap](#roadmap).
+The manifest includes versioned DanioDecima and genome sources. The exact
+linked-peak cache and ATAC BED still require a verified public release.
 
 ## Strategy: registry-first, tiered, local cache
 
@@ -13,9 +13,8 @@ Bring the data to the user via **public registries + a local cache**, rather
 than hosting a server:
 
 - **Models** mostly already live on **HuggingFace** (`Genentech/*`) and are pulled
-  on demand by the gReLU / `hf_hub_download` loaders — nothing to host. The one
-  exception is **DanioDecima**, which must be uploaded to HF (it currently lives
-  on a non-backed-up `/hpc/scratch` path).
+  on demand by the gReLU / `hf_hub_download` loaders. The DanioDecima
+  checkpoint is pinned to a [versioned Zenodo record](https://zenodo.org/records/23699899).
 - **Reference genomes** come straight from **Ensembl / GENCODE / UCSC**.
 - **Lab-generated data** (atlases, ATAC, the V3 peak cache, embeddings) goes to
   **Zenodo** (citable DOI + checksums) when the originating atlas lacks a public release.
@@ -73,23 +72,49 @@ embeddings do not disable analyses that accept explicit reference sequences.
 Public publication, hashes, and a clean-cache end-to-end discovery run remain
 separate release requirements tracked in issue #349.
 
+### Inputs for a zebrafish linked-peak lookup
+
+1. For public expression comparisons select a versioned Zebrahub RNA dataset
+   through CELLxGENE Discover. Record the dataset version and label column.
+   [RNA expression sources](#rna-expression-sources)
+2. The linked-peak lookup consumes the GRCz11 V3 Parquet table and a GRCz11
+   GTF. Fetch the Ensembl release-110 GTF with
+   `agenticcre fetch-data -a zebrafish_grcz11_gtf`. The reference V3 table
+   contains 640,830 rows and 52 columns, including 31 cell-type z-score
+   columns. The manifest records its byte length and SHA-256. If you obtained
+   this table from the data owner, put it at
+   `$AGENTICCRE_DATA_DIR/peaks/peak_metadata_cache_v3.parquet` and run
+   `agenticcre fetch-data --check -a peak_metadata_cache_v3`.
+3. The Python lookup helper is public. Check out the upstream repository at
+   `7fdb4d250fe02de99461cab449094f8202bfcabc` as
+   `$AGENTICCRE_ZEBRAHUB_MULTIOME_DIR/zebrahub-multiome-analysis`; the tool
+   resolves its `scripts/utils/marker_gene_peaks.py` from that checkout.
+   The matching helper has SHA-256
+   `232883f26682aa894af87f76e1b0bcccea6f5ed91a87525ece863e405e845260`.
+   [Pinned upstream helper](https://github.com/czbiohub-sf/zebrahub-multiome-analysis/blob/7fdb4d250fe02de99461cab449094f8202bfcabc/scripts/utils/marker_gene_peaks.py)
+
+The separate proximity-based lookup expects the processed Zebrahub ATAC BED.
+The atlas publishers provide raw reads and processed single-cell objects.
+An immutable download and redistribution terms for the exact BED and linked-peak
+Parquet still need confirmation. [Upstream data access](https://github.com/czbiohub-sf/zebrahub-multiome-analysis#data-availability) · [Release issue](https://github.com/royerlab/agenticCRE/issues/349)
+
 ## Tiers of accessibility
 
 | Tier | Setup | Unlocks |
 |------|-------|---------|
-| **0** | `pip install` only | construct design, **CZ CELLxGENE Census** discovery, JASPAR scans, in-package configs |
-| **1** | `agenticcre fetch-data --tier 1` (CPU) | genomes + motif DBs + atlases + peak cache → promoter/TSS, peaks-from-DE, motif scoring, polygraph, DE |
-| **2** | `fetch-data --tier 2` + **CUDA GPU** | DanioDecima / Borzoi predict + ISM/optimization |
+| **0** | Installed package and relevant optional dependencies | Packaged configuration and public API clients. Census and Discover queries use network access. |
+| **1** | Fetch individual genome and annotation records. Stage optional external inputs for the requested analysis. | Reference sequence and gene coordinates. Linked-peak discovery also requires the V3 table and Python helper above. The BED lookup and motif scans have their own input files. |
+| **2** | Fetch the named checkpoint or use its model-specific loader and runtime. | Model inference with a compatible checkpoint, dependencies, task metadata and hardware. |
 
 ## `agenticcre fetch-data`
 
 ```bash
 agenticcre fetch-data --list                 # show every artifact + resolution status
 agenticcre fetch-data --tier 1 --dry-run     # what tier-1 would download (no network)
-agenticcre fetch-data --tier 1               # stage CPU data into the cache
+agenticcre fetch-data -a zebrafish_grcz11_gtf # download the versioned reference annotation
 agenticcre fetch-data --artifact daniodecima_checkpoint
-agenticcre fetch-data --check                # compare cached files with their manifest checksums
-agenticcre fetch-data --data-dir /scratch/agenticcre --tier 1   # custom cache root
+agenticcre fetch-data --check -a zebrafish_grcz11_gtf
+agenticcre fetch-data --data-dir ./agenticcre-data -a zebrafish_grcz11_gtf
 ```
 
 Anything already satisfied by an env var or the legacy path is **skipped**.
@@ -141,10 +166,9 @@ The command exits 1 in each of these cases, and exits 0 otherwise:
 An artifact with no digest and no file in the cache is listed as skipped. It does not
 change the exit code.
 
-As of 2026-10-22 the packaged manifest records no digest for any of its 28 artifacts.
-On a stock install `--check` therefore exits 1, with or without `--artifact`. The
-output for the DanioDecima checkpoint is in
-[Running AgenticCRE on a laptop or desktop](desktop-install.md#get-the-checkpoint).
+The manifest pins digests for the published DanioDecima checkpoint and Ensembl
+release-110 zebrafish GTF. It also records the locally inspected V3 peak cache
+and consensus CSV fingerprints for verifying manually staged copies.
 
 ## Roadmap
 
@@ -161,9 +185,9 @@ precedence). Files: `sdk/tools/promoter_tools.py`, `construct/borzoi_context.py`
 fix paths that are really **repo-relative files referenced by absolute `/hpc`
 paths** (atlas registry, multiome h5ad, embeddings) to use `importlib.resources`.
 
-**Phase 3 — publish artifacts + fill the manifest.** Upload DanioDecima to HF;
-deposit unpublished atlases, peak caches and embeddings on Zenodo; set real
-URLs, `sha256`, `size`, `license`, and HF `repo_id`/Zenodo `doi`.
+**Phase 3 — publish remaining artifacts.** Confirm redistribution terms for
+the exact derived files and record immutable deposits, byte counts, schemas,
+and digests for the supported workflows.
 
 **Phase 4 (optional) — remote inference** for GPU-less users via a serverless
 endpoint behind the prediction tool (Tier 2b).
@@ -193,19 +217,17 @@ atlas) into the `zebrahub` subdirectory of the AgenticCRE data cache.
 
 ## Open decisions (block Phase 3)
 
-- **DanioDecima HF org + license** (`czbiohub-sf/` vs `royerlab/`). Highest
-  priority — the scratch checkpoint is not backed up.
 - **Atlas sizes** → Zenodo (≤50 GB/record) vs HF dataset vs bucket.
-- **Per-artifact licenses** (Genentech redistribution terms, Zebrahub release,
-  derived embeddings/parquet).
+- **Per-artifact licenses** for the derived Zebrahub atlas objects, embeddings
+  and peak annotations.
 - **Genome pinning** — lab Cellranger FASTAs vs vanilla Ensembl/GENCODE; verify
   whether Borzoi/Decima expect **mm10 vs GRCm39** (both appear in the code).
-- **Vendor** the cisBP-Danio 115-motif consensus CSV in-package? (<1 MB, yes.)
+- **Consensus motif table** — confirm redistribution terms for the derived
+  115-matrix CSV before bundling it. Users with the file can set
+  `AGENTICCRE_CISBP_DANIO_CONSENSUS`.
 - **CODA/Malinois** (deprecated) — Zenodo for benchmark reproducibility, or leave
   HPC-only?
-- **Checksums** — record a digest (`md5:<hex>` or `sha256:<hex>`) in the manifest for
-  every published artifact. Until then `--check` exits 1, because it has nothing to
-  compare a cached file with.
+- **Checksums** — extend digest coverage to the remaining published artifacts.
 
 ## GPU note
 

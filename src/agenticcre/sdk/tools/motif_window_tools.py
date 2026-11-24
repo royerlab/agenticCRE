@@ -25,7 +25,10 @@ from agenticcre.data import paths
 
 
 def _cisbp_danio_path() -> Optional[str]:
-    """cisBP_v2_danio_rerio consensus CSV under the zebrahub multiome dir."""
+    """Resolve the staged consensus CSV or the copy in the Zebrahub tree."""
+    configured = paths.resolve("cisbp_danio_consensus")
+    if configured:
+        return configured
     base = paths.resolve("zebrahub_multiome_dir")
     if not base:
         return None
@@ -86,7 +89,14 @@ def _load_cisbp_zebrafish() -> List[Dict[str, Any]]:
 
     Motifs whose consensus contains unknown characters are skipped.
     """
-    df = pd.read_csv(_cisbp_danio_path())
+    path = _cisbp_danio_path()
+    if not path:
+        raise FileNotFoundError(
+            "The zebrafish cisBP consensus CSV must be supplied locally. Set "
+            "AGENTICCRE_CISBP_DANIO_CONSENSUS to the CSV or configure "
+            "AGENTICCRE_ZEBRAHUB_MULTIOME_DIR."
+        )
+    df = pd.read_csv(path)
     out: List[Dict[str, Any]] = []
     for _, row in df.iterrows():
         cons = str(row["consensus"])

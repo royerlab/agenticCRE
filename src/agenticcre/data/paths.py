@@ -40,6 +40,7 @@ KEYS: Dict[str, str] = {
     "ledidi_repo": "LEDIDI_REPO_DIR",
     # motif PWM databases
     "cisbp_pwm_dir": "AGENTICCRE_CISBP_PWM_DIR",
+    "cisbp_danio_consensus": "AGENTICCRE_CISBP_DANIO_CONSENSUS",
     # single-cell atlases (zebrahub)
     "zebrahub_rna": "AGENTICCRE_ZEBRAHUB_RNA",
     "zebrahub_atac": "AGENTICCRE_ZEBRAHUB_ATAC",
@@ -82,10 +83,16 @@ KEYS: Dict[str, str] = {
 ALIASES: Dict[str, Tuple[str, ...]] = {
     "zebrahub_master": ("ZEBRAHUB_ATLAS_PATH",),
     "zebrahub_rna": ("ZEBRAHUB_RNA_ATLAS_PATH",),
+    "atac_peaks_bed": ("AGENTICCRE_ZEBRAHUB_ATAC_PEAKS",),
+    "zebrafish_fasta": ("AGENTICCRE_GRCZ11_FASTA",),
+    "zebrafish_gtf": ("AGENTICCRE_GRCZ11_GTF",),
 }
 
 
 MANIFEST_BRIDGE: Dict[str, str] = {
+    "zebrafish_fasta": "zebrafish_grcz11_fasta",
+    "zebrafish_gtf": "zebrafish_grcz11_gtf",
+    "cisbp_danio_consensus": "cisbp_danio_consensus_csv",
     "decima_checkpoint": "daniodecima_checkpoint",
     "hg38_fasta": "human_grch38_fasta",
     "zebrahub_master": "zebrahub_rna_master",

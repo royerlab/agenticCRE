@@ -251,6 +251,7 @@ def test_ambiguous_consensus_retains_true_reverse_hits_only(monkeypatch, consens
     import pandas as pd
 
     table = pd.DataFrame([{"motif": "TEST", "consensus": consensus, "direct": "test_tf"}])
+    monkeypatch.setattr(mw, "_cisbp_danio_path", lambda: "fixture.csv")
     monkeypatch.setattr(mw.pd, "read_csv", lambda *args, **kwargs: table)
     mw._load_cisbp_zebrafish.cache_clear()
     try:

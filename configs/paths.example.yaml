@@ -18,6 +18,7 @@ ledidi_repo:           ""   # LEDIDI_REPO_DIR         (local clone of the ledidi
 
 # --- motif PWM databases ---
 cisbp_pwm_dir:         ""   # AGENTICCRE_CISBP_PWM_DIR (CellOracle CisBP_ver2_<species> motif data dir)
+cisbp_danio_consensus: ""   # AGENTICCRE_CISBP_DANIO_CONSENSUS (115-matrix consensus CSV)
 
 # --- single-cell atlases (zebrahub) ---
 zebrahub_rna:          ""   # AGENTICCRE_ZEBRAHUB_RNA          (zebrahub RNA .h5ad for Decima)

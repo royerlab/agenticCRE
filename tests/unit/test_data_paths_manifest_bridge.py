@@ -125,6 +125,20 @@ def _stage_hg38():
     return dest
 
 
+@pytest.mark.parametrize("key, artifact", [
+    ("zebrafish_gtf", "zebrafish_grcz11_gtf"),
+    ("zebrafish_fasta", "zebrafish_grcz11_fasta"),
+    ("cisbp_danio_consensus", "cisbp_danio_consensus_csv"),
+])
+def test_zebrafish_discovery_resolves_staged_data(monkeypatch, key, artifact):
+    for var in (dpaths.KEYS[key], *dpaths.ALIASES.get(key, ())):
+        monkeypatch.delenv(var, raising=False)
+    dest = manifest_paths.cache_path(artifact)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text("fixture")
+    assert dpaths.resolve(key) == str(dest)
+
+
 def test_hg38_fetch_cache_is_shared_by_both_resolvers_and_loader(monkeypatch):
     from agenticcre.oracles.mammalian_decima import resolve_hg38_fasta
     monkeypatch.delenv("AGENTICCRE_HG38_FASTA", raising=False)
