@@ -59,6 +59,42 @@ def _normalise_species(species: str) -> str:
     return aliases.get(value, value)
 
 
+def _short_text(value: object, limit: int) -> str:
+    """One bounded line. These strings land in an agent's context window."""
+    text = " ".join(str(value).split()) or type(value).__name__
+    return text if len(text) <= limit else text[: limit - 1] + "\u2026"
+
+
+def _failure_reason(exc: BaseException, limit: int) -> str:
+    """One bounded line that always names the exception type.
+
+    ``str(exc)`` alone is unactionable for the exceptions this broad
+    ``except`` can now catch: ``KeyError("chrom")`` stringifies to
+    ``"'chrom'"``, so the note read ``ncbi_rfe: 'chrom'`` and told the caller
+    neither what failed nor whether it was a network fault or a bug in the
+    parser. ``encode_screen._classify_failure`` already names the type on its
+    generic path; this keeps the two consistent. Skipped when the message
+    already opens with the type name, so a wrapped error is not double-labelled.
+    """
+    name = type(exc).__name__
+    text = _short_text(exc, limit)
+    if text == name or text.startswith(f"{name}:"):
+        return text
+    return _short_text(f"{name}: {text}", limit)
+
+
+# What the tool layer prints above the records when a source failed. It has to
+# explain itself where it is read, the way ``tss_note`` does, because no skill,
+# prompt or tool description mentions this field.
+PARTIAL_COVERAGE_PREFIX = (
+    "PARTIAL COVERAGE. These records come from the requested sources that "
+    "answered; the source(s) named below returned nothing because the request "
+    "failed. This is an infrastructure failure, NOT evidence about the region: "
+    "do not report an empty or short list as 'no known CREs near this gene'. "
+    "Failed sources: "
+)
+
+
 def fetch_known_cres(
     gene_symbol: str,
     species: str,
@@ -85,35 +121,53 @@ def fetch_known_cres(
 
     requested = tuple(sources or DEFAULT_SOURCES)
     frames = []
+    failures: list[tuple[str, str]] = []
     for source in requested:
         source_key = source.strip().lower()
         if source_key == "encode_screen":
             from agenticcre.annotations.encode_screen import fetch_encode_screen_cres
 
-            frames.append(
-                fetch_encode_screen_cres(
-                    gene_symbol=gene_symbol,
-                    species=norm_species,
-                    window_kb=window_kb,
-                )
-            )
+            fetch = fetch_encode_screen_cres
         elif source_key == "ncbi_rfe":
             from agenticcre.annotations.ncbi_rfe import fetch_ncbi_rfe_cres
 
-            frames.append(
-                fetch_ncbi_rfe_cres(
-                    gene_symbol=gene_symbol,
-                    species=norm_species,
-                    window_kb=window_kb,
-                )
-            )
+            fetch = fetch_ncbi_rfe_cres
         else:
+            # A bad source name is a caller error, so it is raised before any
+            # request and never lands in ``failures``. armA_X3 guessed
+            # sources=["refseq"] at idx 20 and needs to be told it guessed.
             raise ValueError(
                 "Unsupported known-CRE source "
                 f"{source!r}; expected one of {DEFAULT_SOURCES}."
             )
 
+        # One source's outage must not take the others down with it. In run3 the
+        # ENCODE SCREEN RuntimeError propagated out of this loop before
+        # fetch_ncbi_rfe_cres was ever called, and armA_X2 then reported "ENCODE
+        # SCREEN / RefSeq Functional Elements endpoint was unreachable" for a
+        # service no request had been sent to. RefSeq was up the whole time:
+        # armA_X3 got 25/29/47/38 elements per gene from it at idx 26-29 after
+        # passing sources=["ncbi_rfe"] by hand.
+        try:
+            frames.append(
+                fetch(
+                    gene_symbol=gene_symbol,
+                    species=norm_species,
+                    window_kb=window_kb,
+                )
+            )
+        except Exception as exc:  # noqa: BLE001 - re-reported per source below
+            failures.append((source_key, _failure_reason(exc, 700)))
+
     if not frames:
+        if failures:
+            # Every requested source failed. Still loud, but each source is named
+            # with its own reason, so one source's outage cannot be attributed to
+            # another that was never contacted.
+            raise RuntimeError(
+                "known-CRE lookup failed for every requested source -- "
+                + "; ".join(f"{name}: {message}" for name, message in failures)
+            )
         return pd.DataFrame(columns=KNOWN_CRE_COLUMNS)
 
     out = pd.concat(frames, ignore_index=True) if len(frames) > 1 else frames[0]
@@ -121,7 +175,21 @@ def fetch_known_cres(
         if col not in out.columns:
             out[col] = None
     annotated = _annotate_tss_relation(out[KNOWN_CRE_COLUMNS], gene_symbol, norm_species)
-    return annotated[KNOWN_CRE_ANNOTATED_COLUMNS]
+    annotated = annotated[KNOWN_CRE_ANNOTATED_COLUMNS]
+    if failures:
+        # Partial coverage has to say so on the record itself, and it has to say
+        # so where a 0-row result can still carry it. A surviving source that
+        # returns an empty frame is normal -- ncbi_rfe.py:92 does exactly that
+        # for any window with no `regulatory` features -- so a per-row column
+        # would vanish precisely when the note matters most, and the caller
+        # would read the gap as "that source returned nothing", which is a
+        # different, false claim. ``attrs`` survives a 0-row frame;
+        # mammalian_known_cres lifts it to a top-level payload key.
+        annotated = annotated.copy()
+        annotated.attrs["source_errors"] = "; ".join(
+            f"{name}: {message}" for name, message in failures
+        )
+    return annotated
 
 
 def _row_builds(df) -> dict[str | None, list[int]]:
@@ -221,6 +289,7 @@ __all__ = [
     "DEFAULT_SOURCES",
     "KNOWN_CRE_ANNOTATED_COLUMNS",
     "KNOWN_CRE_COLUMNS",
+    "PARTIAL_COVERAGE_PREFIX",
     "TSS_RELATION_COLUMNS",
     "SUPPORTED_SPECIES",
     "fetch_known_cres",
