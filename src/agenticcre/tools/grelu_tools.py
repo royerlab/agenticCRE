@@ -144,6 +144,21 @@ _LENGTH_AGGFUNCS: Dict[str, Any] = {
     "max": np.max,
 }
 
+# `truncated` carries a boolean and nothing that says what to do about it. It
+# marks a payload that looks complete, so it ships a note that explains itself
+# where it is read, the same shape as `mammalian_known_cres`'s `tss_note`.
+# Neither the MCP tool description nor any skill tells an agent to read
+# `truncated`, and a run has already missed it: a 200-row payload of 330
+# matches was read as the complete set of skeletal-muscle tracks, and the run
+# concluded "no RNA tracks" from it.
+TRUNCATION_NOTE = (
+    "TRUNCATED LIST. `tracks` holds returned_count of filtered_count matching "
+    "tracks; the rest were cut by max_rows and are NOT in this payload. Do "
+    "not conclude that a track type is absent from this model from these rows: "
+    "raise max_rows, or narrow `contains` / `assay`, before making any claim "
+    "about what the model does or does not cover."
+)
+
 
 # Model registry: (model_short_name, organism) -> config
 # seq_len is filled in at load time from model.data_params when None.
@@ -256,7 +271,14 @@ class GReLUTools:
         assay: Optional[str] = None,
         max_rows: int = 200,
     ) -> Dict[str, Any]:
-        """Query the tasks DataFrame. `contains` substring-matches any string column."""
+        """Query the tasks DataFrame. `contains` substring-matches any string column.
+
+        ``filtered_count`` counts the matches and ``returned_count`` counts the
+        rows in ``tracks``; ``truncated`` says whether they differ. A run read a
+        200-row payload of 330 matches as the complete set and concluded "no RNA
+        skeletal-muscle tracks" from it, so a truncated payload also carries
+        ``truncation_note``.
+        """
         self._load_model()
         df = self._tasks_df
 
@@ -268,17 +290,27 @@ class GReLUTools:
                 df["assay"].astype(str).str.contains(assay, case=False, na=False, regex=False)
             ]
 
-        return {
+        tracks = df.head(max_rows)
+        truncated = bool(len(df) > len(tracks))
+        out: Dict[str, Any] = {
             "model": self.model_name,
             "organism": self.organism,
             "description": self.config["description"],
             "total_tracks": int(len(self._tasks_df)),
             "columns": list(self._tasks_df.columns),
             "filtered_count": int(len(df)),
-            "tracks": df.head(max_rows).reset_index().rename(
+            "returned_count": int(len(tracks)),
+            "max_rows": int(max_rows),
+            "truncated": truncated,
+            "tracks": tracks.reset_index().rename(
                 columns={"index": "track_idx"}
             ).to_dict(orient="records"),
         }
+        # A bare `truncated: true` was missed once already. Say what it means
+        # for a conclusion, in the payload, and only when it is true.
+        if truncated:
+            out["truncation_note"] = TRUNCATION_NOTE
+        return out
 
     @staticmethod
     def _match_task_text(df, query: str, *, exact_first: bool = False) -> np.ndarray:

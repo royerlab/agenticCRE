@@ -118,8 +118,16 @@ def grelu_list_celltypes(
         {
             "model": ..., "organism": ..., "description": ...,
             "total_tracks": int, "filtered_count": int,
-            "columns": [...], "tracks": [{...}, ...]
+            "returned_count": int, "max_rows": int, "truncated": bool,
+            "columns": [...], "tracks": [{...}, ...],
+            "truncation_note": str,  # present only when truncated is True
         }
+
+        ``filtered_count`` counts the matches; ``returned_count`` counts the
+        rows actually in ``tracks``. When ``truncated`` is True the two differ
+        and ``tracks`` is a partial list. Never conclude that a track type is
+        absent from the model from a truncated payload: raise ``max_rows`` or
+        narrow ``contains`` / ``assay`` first.
     """
     tools = get_grelu_tools_instance(model=model, organism=organism, device=device)
     return tools.list_celltypes(contains=contains, assay=assay, max_rows=max_rows)

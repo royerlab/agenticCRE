@@ -253,3 +253,77 @@ def test_length_aggfunc_table_matches_the_published_mcp_enum():
     assert enums, "no aggregate_length enum found in the prediction server"
     for enum in enums:
         assert sorted(enum) == sorted(_LENGTH_AGGFUNCS), enum
+
+
+# ===========================================================================
+# Truncation is disclosed, and the disclosure explains itself
+# ===========================================================================
+
+def test_list_celltypes_reports_truncation():
+    """The observed condition: filtered_count 330 with 200 rows returned."""
+    tasks = pd.DataFrame({"name": [f"skeletal muscle track {i}" for i in range(330)]})
+    tools = _tools_with(tasks, np.ones((1, 330, 1), dtype=np.float32))
+
+    out = tools.list_celltypes(contains="muscle", max_rows=200)
+
+    assert out["filtered_count"] == 330
+    assert out["returned_count"] == 200
+    assert out["max_rows"] == 200
+    assert out["truncated"] is True
+    assert len(out["tracks"]) == 200
+
+
+def test_list_celltypes_not_truncated_when_everything_fits():
+    """Negative case, so `truncated` cannot be hardcoded True."""
+    tasks = _catlas_tasks(204)
+    tools = _tools_with(tasks, np.ones((1, 204, 1), dtype=np.float32))
+
+    out = tools.list_celltypes(max_rows=220)
+
+    assert out["filtered_count"] == 204
+    assert out["returned_count"] == 204
+    assert out["max_rows"] == 220
+    assert out["truncated"] is False
+
+
+def test_truncation_note_travels_with_the_truncated_payload():
+    """`truncated: true` alone was already missed once.
+
+    A run received filtered_count 330 with 200 rows and concluded "no RNA
+    skeletal-muscle tracks". A boolean nobody is told to read does not prevent
+    that; a sentence sitting next to the rows does.
+    """
+    tasks = pd.DataFrame({"name": [f"skeletal muscle track {i}" for i in range(330)]})
+    tools = _tools_with(tasks, np.ones((1, 330, 1), dtype=np.float32))
+
+    out = tools.list_celltypes(contains="muscle", max_rows=200)
+
+    note = out["truncation_note"]
+    assert "returned_count" in note and "filtered_count" in note
+    assert "max_rows" in note
+    # It must say what NOT to conclude, which is the actual error.
+    assert "absent" in note.lower()
+
+
+def test_no_truncation_note_when_nothing_was_cut():
+    """Negative case: the note may not be unconditional, or it means nothing."""
+    tools = _tools_with(_catlas_tasks(204), np.ones((1, 204, 1), dtype=np.float32))
+
+    out = tools.list_celltypes(max_rows=220)
+
+    assert out["truncated"] is False
+    assert "truncation_note" not in out
+
+
+def test_list_celltypes_wrapper_docstring_names_the_truncation_keys():
+    """The docstring IS the tool description the MCP server publishes.
+
+    `grelu_list_celltypes` is what the prediction server exposes, and its
+    `Returns:` block listed none of the truncation keys. A disclosure the tool
+    contract never mentions is one the agent has no documented reason to read.
+    """
+    from agenticcre.sdk.tools.grelu_tools import grelu_list_celltypes
+
+    doc = grelu_list_celltypes.__doc__ or ""
+    for key in ("returned_count", "max_rows", "truncated", "truncation_note"):
+        assert key in doc, key
