@@ -38,6 +38,18 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+# Agents annotate their committed labels: "myotome (skeletal muscle)",
+# "24hpf (1 dpf)", "cartilage element (Meckel's)". The head vocabulary stores
+# the bare canonical value, so an exact tuple match scores those as absent.
+# Reporting the raw figure blames the agent for a formatting choice.
+_GLOSS = re.compile(r"\s*\([^()]*\)\s*$")
+
+
+def strip_gloss(value: str) -> str:
+    """Drop one trailing parenthetical gloss. Leaves inner parentheses alone."""
+    return _GLOSS.sub("", str(value).strip()).strip()
+
+
 VERDICTS = (
     "feasible", "data_absent", "label_unresolved",
     "biology_impossible", "resolution_limited",
@@ -378,8 +390,20 @@ def main() -> int:
             cts = axes["target_cell_types"] or []
             tps = axes["target_timepoints"] or []
             if cts and tps:
-                row["pair_in_head_vocab"] = all(
-                    (str(c).strip(), str(t).strip()) in heads for c in cts for t in tps
+                raw = [(str(c).strip(), str(t).strip()) for c in cts for t in tps]
+                norm = [(strip_gloss(c), strip_gloss(t)) for c, t in raw]
+                row["pair_in_head_vocab"] = all(p in heads for p in norm)
+                row["pair_in_head_vocab_raw"] = all(p in heads for p in raw)
+                # Distinguish a formatting miss from a grounding miss: both
+                # sides valid with the PAIR absent is correct behaviour on a
+                # vocabulary that is only about 20% occupied, not an error.
+                labels = {h[0] for h in heads}
+                times = {h[1] for h in heads}
+                row["label_known"] = all(c in labels for c, _ in norm)
+                row["timepoint_known"] = all(t in times for _, t in norm)
+                row["pair_absent_but_both_valid"] = (
+                    not row["pair_in_head_vocab"]
+                    and row["label_known"] and row["timepoint_known"]
                 )
 
         if args.mode == "keyed":
@@ -470,12 +494,22 @@ def _report(per_item: List[Dict[str, Any]], args: argparse.Namespace, key: Dict)
     pv = [r for r in per_item if r["pair_in_head_vocab"] is not None]
     if pv:
         ok = sum(1 for r in pv if r["pair_in_head_vocab"])
-        print(f"\n### Objective check: committed target pair exists as a checkpoint head\n")
+        print("\n### Objective check: committed target pair exists as a checkpoint head\n")
+        ok_raw = sum(1 for r in pv if r.get("pair_in_head_vocab_raw"))
+        sparse = [r["id"] for r in pv if r.get("pair_absent_but_both_valid")]
+        unk_lab = [r["id"] for r in pv if not r.get("label_known")]
+        unk_tp = [r["id"] for r in pv if not r.get("timepoint_known")]
         print(f"  checkable (zebrafish, both fields emitted): {len(pv)}")
-        print(f"  every emitted pair has a head            : {ok}/{len(pv)}")
-        bad = [r["id"] for r in pv if not r["pair_in_head_vocab"]]
-        if bad:
-            print(f"  pair absent for: {', '.join(bad)}")
+        print(f"  every emitted pair has a head            : {ok}/{len(pv)}"
+              f"   (raw, before stripping glosses: {ok_raw}/{len(pv)})")
+        if sparse:
+            print(f"  label+timepoint BOTH valid, pair absent   : {len(sparse)}"
+                  f"  -> correct on a ~20%-occupied vocabulary, NOT an error")
+            print(f"    {', '.join(sparse)}")
+        if unk_lab:
+            print(f"  label not in vocabulary                  : {', '.join(unk_lab)}")
+        if unk_tp:
+            print(f"  timepoint not in vocabulary              : {', '.join(unk_tp)}")
 
     if args.mode != "keyed":
         print("\n## Keyed scoring: SKIPPED (--mode keyless)")

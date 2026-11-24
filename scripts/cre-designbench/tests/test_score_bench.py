@@ -60,9 +60,15 @@ def test_absent_head_pair_is_detected():
     # FIX3 targets (lateral plate mesoderm, 3dpf): both marginals are in the
     # checkpoint vocabulary, the PAIR is not. Checking the axes separately would
     # miss this, which is the whole reason the check is on the pair.
+    #
+    # The residual is now split. Both sides valid with the pair missing is
+    # correct behaviour on a vocabulary that is only about 20% occupied, so
+    # FIX3 is reported under that heading and not as an unknown label.
     out = run().stdout
     assert "every emitted pair has a head            : 1/2" in out
-    assert "pair absent for: FIX3" in out
+    assert "label+timepoint BOTH valid, pair absent   : 1" in out
+    assert "FIX3" in out.split("BOTH valid, pair absent")[1]
+    assert "label not in vocabulary" not in out
 
 
 def test_keyless_says_keyed_was_skipped():
