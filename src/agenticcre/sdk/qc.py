@@ -103,19 +103,37 @@ class CREQualityMetrics:
     log_gap_definition_id: Optional[str] = None
     log_gap_is_canonical: Optional[bool] = None
 
-    # Off-target structure (MHB-benchmark style)
-    n_off_targets: int = 0
-    off_targets_above_50pct_target: int = 0
-    off_targets_above_target: int = 0  # strictly above; this is a hard fail
+    # Off-target structure (MHB-benchmark style).
+    #
+    # ``None`` means the per-celltype profile was never measured. ``0`` means
+    # it was measured and nothing was found. Both used to be ``0``, so the
+    # off-target hard fail could not fire on an unmeasured profile and nothing
+    # in the verdict said the check had been skipped.
+    n_off_targets: Optional[int] = None
+    off_targets_above_50pct_target: Optional[int] = None
+    off_targets_above_target: Optional[int] = None  # strictly above; hard fail
 
     # Naturalness (Polygraph)
     naturalness: Optional[float] = None  # [0, 1]
+    #: Machine-readable reason naturalness is absent, forwarded from
+    #: ``polygraph_score`` (e.g. ``species_mismatch`` /
+    #: ``reference_asset_missing``). Without it a run REFUSED on species reads
+    #: the same as a run where naturalness was never checked, because both
+    #: drop the 0.15 weight.
+    naturalness_unavailable_reason: Optional[str] = None
 
     # Sequence properties
     sequence_length: int = 0
     gc_content: Optional[float] = None
     longest_homopolymer: int = 0
     repeat_fraction: Optional[float] = None
+
+    # Context the verdict was computed under. The caller declares these; a
+    # verdict computed without them judges the design against the default
+    # Decima expression anchor and a gap objective it may never have had.
+    objective_mode: Optional[str] = None
+    expression_reference: Optional[float] = None
+    organism: Optional[str] = None
 
     # Motifs
     expected_motifs: List[str] = field(default_factory=list)
@@ -137,6 +155,10 @@ class CREQualityReport:
     timepoint: Optional[str] = None
     component_scores: Dict[str, Optional[float]] = field(default_factory=dict)
     sequence: Optional[str] = None  # the designed sequence (optional, for reports)
+    #: Component axes with no measurement. Their weight was dropped from the
+    #: composite. A convenience only: ``component_scores`` already carries
+    #: ``None`` per skipped axis, so this list adds no new information.
+    unmeasured_components: List[str] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -149,6 +171,7 @@ class CREQualityReport:
             "target_celltype": self.target_celltype,
             "timepoint": self.timepoint,
             "component_scores": dict(self.component_scores),
+            "unmeasured_components": list(self.unmeasured_components),
             "sequence_length": self.metrics.sequence_length,
         }
 
@@ -177,8 +200,15 @@ class CREQualityReport:
         for comp, score in self.component_scores.items():
             w = COMPONENT_WEIGHTS.get(comp, 0.0)
             score_str = f"{score:.3f}" if score is not None else "n/a"
-            lines.append(f"| {comp} | {score_str} | {w:.2f} |")
+            lines.append(f"| {COMPONENT_LABELS.get(comp, comp)} | "
+                         f"{score_str} | {w:.2f} |")
         lines.append("")
+        if self.unmeasured_components:
+            lines.append(
+                "Not measured (weight dropped from the composite, **not** "
+                "scored as a pass): " + ", ".join(self.unmeasured_components)
+            )
+            lines.append("")
 
         # Metrics table
         m = self.metrics
@@ -202,8 +232,15 @@ class CREQualityReport:
                          f"{m.off_targets_above_50pct_target} / {m.n_off_targets} |")
             lines.append(f"| off-targets above target | "
                          f"{m.off_targets_above_target} / {m.n_off_targets} |")
+        elif m.n_off_targets is None:
+            # The whole block used to hide behind ``if m.n_off_targets``, so a
+            # skipped off-target check left no trace in the rendered report.
+            lines.append("| off-target profile | not measured |")
         if m.naturalness is not None:
             lines.append(f"| naturalness | {m.naturalness:.3f} |")
+        elif m.naturalness_unavailable_reason:
+            lines.append(f"| naturalness | not measured "
+                         f"({m.naturalness_unavailable_reason}) |")
         if m.gc_content is not None:
             lines.append(f"| GC content | {m.gc_content:.2f} |")
         if m.longest_homopolymer:
@@ -286,18 +323,42 @@ def repeat_fraction(seq: str, min_length: int = 6) -> float:
 # =============================================================================
 
 
-def _score_expression(target_mean: Optional[float]) -> Optional[float]:
-    """0..1 score for absolute target expression. Decima units.
+#: ``target_mean`` that earns full expression credit on a Decima expression
+#: head. Anchor: ~1.0 is decent, ~2.0+ is strong. This is the default, so a
+#: caller that declares nothing keeps the documented behaviour.
+DECIMA_EXPRESSION_REFERENCE = 2.0
 
-    Anchor: target_mean ~ 1.0 is decent, ~2.0+ is strong.
+
+def _score_expression(
+    target_mean: Optional[float],
+    reference: Optional[float] = None,
+) -> Optional[float]:
+    """0..1 score for absolute target expression.
+
+    ``reference`` is the ``target_mean`` that earns full credit on the oracle
+    that produced it. It defaults to the Decima expression anchor. A caller on
+    any other oracle has to supply it: a bounded [0, 1] accessibility oracle
+    (CATlas, MPRA) scored against the Decima anchor is pinned at half credit
+    and cannot tell a moderate element from a maximal one.
     """
     if target_mean is None:
         return None
-    return max(0.0, min(1.0, target_mean / 2.0))
+    ref = DECIMA_EXPRESSION_REFERENCE if reference is None else reference
+    if ref <= 0:
+        return None
+    return max(0.0, min(1.0, target_mean / ref))
 
 
 def _score_specificity(log_gap: Optional[float]) -> Optional[float]:
-    """0..1 score for log-gap specificity.
+    """0..1 score for log-gap specificity, from the MEAN background.
+
+    This is an aggregate. It can read 1.0 next to a per-celltype profile in
+    which several off-targets exceed the target, because the mean absorbs
+    them. The score is deliberately left alone: off-targets above target are
+    already charged twice, once by the blocking hard fail and once at 2x
+    weight inside ``ot_safety``. ``compute_qc`` instead labels the component
+    and states the disagreement, so the reader is not left to reconcile a
+    perfect number with a blocking issue.
 
     Anchor: MHB log_gap baseline = 1.324, from auto_design/program_mhb.md:213,
     whose table column records epsilon = 0.01. The divisor below and this
@@ -316,7 +377,10 @@ def _score_ot_safety(metrics: CREQualityMetrics) -> Optional[float]:
     Anchor: MHB log_gap winner = 4/24 above 50% target = 0.83 score.
     Off-targets above target are weighted 2x (any is a hard fail).
     """
-    if metrics.n_off_targets == 0:
+    if not metrics.n_off_targets:
+        # None (never measured) and 0 (measured, nothing found) both leave
+        # this axis unscored, but they are different facts. compute_qc
+        # distinguishes them in the warnings and in to_markdown.
         return None
     fraction_problem = (
         metrics.off_targets_above_target * 2 + metrics.off_targets_above_50pct_target
@@ -334,7 +398,8 @@ def _score_motif_preservation(metrics: CREQualityMetrics) -> Optional[float]:
     """Fraction of expected motifs found."""
     if not metrics.expected_motifs:
         return None
-    found = sum(1 for m in metrics.expected_motifs if m in metrics.motifs_found)
+    found_lower = {m.lower() for m in metrics.motifs_found}
+    found = sum(1 for m in metrics.expected_motifs if m.lower() in found_lower)
     return found / len(metrics.expected_motifs)
 
 
@@ -375,6 +440,54 @@ def _score_sequence_complexity(metrics: CREQualityMetrics) -> Optional[float]:
 # =============================================================================
 
 
+#: ``objective_mode`` values that maximise target activity alone and never
+#: enter the background into the score (``score = target_mean``, see
+#: ``tools/zebrafish_decima_tools.py``). A negative log_gap on such a run is
+#: not evidence that the optimizer failed.
+TARGET_ONLY_OBJECTIVE_MODES = frozenset({"target_only"})
+
+#: Organism names this module recognises, lowercased, with their aliases.
+#: Only a name in here can switch the zebrafish calibration anchors off. The
+#: vocabulary is local on purpose: qc.py computes a verdict from numbers and
+#: must stay importable without numpy or pandas.
+_KNOWN_ORGANISMS: Dict[str, str] = {
+    "zebrafish": "zebrafish",
+    "danio rerio": "zebrafish",
+    "danio_rerio": "zebrafish",
+    "drerio": "zebrafish",
+    "human": "human",
+    "homo sapiens": "human",
+    "homo_sapiens": "human",
+    "hsapiens": "human",
+    "mouse": "mouse",
+    "mus musculus": "mouse",
+    "mus_musculus": "mouse",
+    "mmusculus": "mouse",
+}
+
+
+def _zebrafish_anchors_apply(organism: Optional[str]) -> bool:
+    """Whether the zebrafish calibration anchors describe this design.
+
+    The default is to KEEP them. They are suppressed only when the caller
+    names a known organism that is not zebrafish. Gating on
+    ``organism == "zebrafish"`` instead would strip them from every call that
+    declares no organism, which in Run3 was every call: the anchors were
+    emitted 9 times, 8 of them on zebrafish designs.
+
+    An unrecognised name is not evidence the design is non-zebrafish, so it
+    keeps the anchors too. The cost is that an organism typo reads as
+    zebrafish; the alternative regressed 8 verdicts to fix 1.
+    """
+    if organism is None or not str(organism).strip():
+        return True
+    key = str(organism).strip().lower().replace("-", "_")
+    canonical = _KNOWN_ORGANISMS.get(key) or _KNOWN_ORGANISMS.get(key.replace("_", " "))
+    if canonical is None:
+        return True
+    return canonical == "zebrafish"
+
+
 # Sum to 1.0. When components are missing, weights re-normalize over what
 # is available (so a sequence-only QC still produces a meaningful score).
 COMPONENT_WEIGHTS: Dict[str, float] = {
@@ -384,6 +497,14 @@ COMPONENT_WEIGHTS: Dict[str, float] = {
     "naturalness": 0.15,
     "motif": 0.10,
     "complexity": 0.05,
+}
+
+#: Rendered names for the component axes. ``specificity`` says which
+#: background it used, because the aggregate can disagree with the
+#: per-celltype profile. The dict keys stay unchanged: COMPONENT_WEIGHTS,
+#: cli/review.py and synthesis_server.py all index by them.
+COMPONENT_LABELS: Dict[str, str] = {
+    "specificity": "specificity (aggregate log_gap)",
 }
 
 
@@ -407,11 +528,32 @@ def compute_qc(
     motifs_found: Optional[List[str]] = None,
     target_celltype: Optional[str] = None,
     timepoint: Optional[str] = None,
+    objective_mode: Optional[str] = None,
+    expression_reference: Optional[float] = None,
+    organism: Optional[str] = None,
+    naturalness_unavailable_reason: Optional[str] = None,
 ) -> CREQualityReport:
     """Compute a composite QC report from raw measurements.
 
     Any metric not provided is excluded from the composite score; the
-    remaining component weights re-normalize automatically.
+    remaining component weights re-normalize automatically, and the excluded
+    axes are also listed in ``report.unmeasured_components``.
+
+    Args:
+        objective_mode: The objective the design was optimized under. Without
+            it the verdict judges the design against an objective it may never
+            have had: a ``target_only`` run scores ``target_mean`` alone, so a
+            negative log_gap is the expected outcome of the requested
+            objective rather than an optimizer failure.
+        expression_reference: ``target_mean`` that earns full expression
+            credit on the oracle that produced it. Defaults to the Decima
+            anchor (2.0). A bounded [0, 1] accessibility oracle must pass 1.0
+            or it is pinned at half credit.
+        organism: Organism the design targets. Suppresses the zebrafish
+            calibration anchors when it names a known non-zebrafish organism.
+        naturalness_unavailable_reason: Why naturalness is absent, forwarded
+            from ``polygraph_score``. A run refused on species otherwise reads
+            the same as one where naturalness was never checked.
 
     Returns:
         ``CREQualityReport`` with overall status, composite score, blocking
@@ -445,7 +587,14 @@ def compute_qc(
         longest_homopolymer=longest_homopolymer(sequence),
         repeat_fraction=repeat_fraction(sequence) if sequence else None,
         naturalness=naturalness,
+        naturalness_unavailable_reason=naturalness_unavailable_reason,
+        objective_mode=objective_mode,
+        expression_reference=expression_reference,
+        organism=organism,
     )
+    target_only = (objective_mode or "").strip().lower() in \
+        TARGET_ONLY_OBJECTIVE_MODES
+    zebrafish_anchors = _zebrafish_anchors_apply(organism)
     if target_mean is not None and background_mean is not None:
         eps = QC_LOG_GAP_EPSILON
         metrics.log_gap = math.log(max(target_mean, 0) + eps) - \
@@ -467,13 +616,18 @@ def compute_qc(
     if expected_motifs:
         metrics.expected_motifs = list(expected_motifs)
         metrics.motifs_found = list(motifs_found) if motifs_found else []
+        _found_lower = {m.lower() for m in metrics.motifs_found}
+        # Case folding only. It does NOT bridge a PWM label to a gene symbol:
+        # JASPAR "MyoD" still will not match "myod1". In Run3 it changed 3 of
+        # 41 calls, all armA_F3 (MEF2 against Mef2), by one motif each.
         metrics.motifs_missing = [
-            m for m in expected_motifs if m not in metrics.motifs_found
+            m for m in expected_motifs if m.lower() not in _found_lower
         ]
 
     # Component scores
+    off_targets_measured = metrics.n_off_targets is not None
     component_scores: Dict[str, Optional[float]] = {
-        "expression": _score_expression(target_mean),
+        "expression": _score_expression(target_mean, expression_reference),
         "specificity": _score_specificity(metrics.log_gap),
         "ot_safety": _score_ot_safety(metrics),
         "naturalness": _score_naturalness(naturalness),
@@ -485,6 +639,7 @@ def compute_qc(
     available_total = sum(
         COMPONENT_WEIGHTS[k] for k, v in component_scores.items() if v is not None
     )
+    unmeasured = [k for k, v in component_scores.items() if v is None]
     if available_total > 0:
         composite = sum(
             COMPONENT_WEIGHTS[k] * v
@@ -501,7 +656,7 @@ def compute_qc(
     recommendations: List[str] = []
 
     # --- hard fails ---
-    if metrics.off_targets_above_target > 0:
+    if metrics.off_targets_above_target:
         blocking.append(
             f"{metrics.off_targets_above_target} off-target(s) exceed target "
             f"activity. Designed sequence is non-specific."
@@ -510,15 +665,43 @@ def compute_qc(
             "Re-optimize with stricter objective (e.g. log_gap with ε=0.01) "
             "or different seed basin."
         )
+        # The specificity component is an aggregate over the MEAN background
+        # and can read 1.0 in the same report as this blocking issue. Say so
+        # rather than re-scoring: see _score_specificity.
+        warnings.append(
+            f"The specificity component is the aggregate log_gap against the "
+            f"mean background and disagrees with the per-celltype profile: "
+            f"{metrics.off_targets_above_target} of {metrics.n_off_targets} "
+            f"measured off-target(s) exceed the target. Rank on the "
+            f"per-celltype profile, not on the aggregate."
+        )
     if metrics.log_gap is not None and metrics.log_gap < 0:
-        blocking.append(
-            f"log_gap = {metrics.log_gap:.3f} < 0; target is dimmer than "
-            "background. Optimization failed."
-        )
-        recommendations.append(
-            "Verify the seed celltype is mapped correctly and the optimizer "
-            "is targeting the right tasks."
-        )
+        if target_only:
+            # The background never entered the score under this objective, so
+            # "Optimization failed." is false. The gate still fires: a
+            # reporter dimmer in the target than in the mean background is
+            # unusable whatever it was optimized for.
+            blocking.append(
+                f"log_gap = {metrics.log_gap:.3f} < 0; target is dimmer than "
+                f"background. objective_mode={objective_mode!r} scores target "
+                "activity alone, so the background never entered the "
+                "optimization and this is not an optimizer failure. The "
+                "design is still unusable as a reporter."
+            )
+            recommendations.append(
+                "Re-optimize with an objective that charges the background "
+                "(log_gap or simple gap), or accept that this element is not "
+                "target-specific."
+            )
+        else:
+            blocking.append(
+                f"log_gap = {metrics.log_gap:.3f} < 0; target is dimmer than "
+                "background. Optimization failed."
+            )
+            recommendations.append(
+                "Verify the seed celltype is mapped correctly and the optimizer "
+                "is targeting the right tasks."
+            )
     if metrics.gc_content is not None and not (0.30 <= metrics.gc_content <= 0.70):
         blocking.append(
             f"GC content {metrics.gc_content:.2f} is outside the synthesizable "
@@ -535,17 +718,39 @@ def compute_qc(
         )
 
     # --- warnings ---
+    if not off_targets_measured and target_mean is not None:
+        warnings.append(
+            "Off-target profile was not measured: no per-celltype background "
+            "was supplied, so the off-target counts are absent, not zero, and "
+            "the off-target hard-fail check did not run."
+        )
+        recommendations.append(
+            "Re-run QC with background_per_celltype to score off-target safety."
+        )
     if metrics.log_gap is not None and 0 <= metrics.log_gap < 0.3:
-        warnings.append(
-            f"log_gap = {metrics.log_gap:.3f} is low (<0.3). Specificity may be "
-            "insufficient for clear lightsheet imaging."
+        msg = (
+            f"log_gap = {metrics.log_gap:.3f} is low (<0.3). Target and "
+            "background are close, so specificity may be insufficient to "
+            "separate them."
         )
-    if metrics.off_targets_above_50pct_target > 5:
-        warnings.append(
-            f"{metrics.off_targets_above_50pct_target} off-target(s) "
-            f">50% of target activity. The MHB log_gap benchmark winner had "
-            "≤4/24."
+        if zebrafish_anchors:
+            msg += (
+                " For zebrafish lightsheet imaging this is below the range "
+                "that gives a clear signal."
+            )
+        warnings.append(msg)
+    if (metrics.off_targets_above_50pct_target or 0) > 5:
+        msg = (
+            f"{metrics.off_targets_above_50pct_target} of "
+            f"{metrics.n_off_targets} off-target(s) are >50% of target "
+            f"activity."
         )
+        if zebrafish_anchors:
+            msg += (
+                " The zebrafish MHB log_gap benchmark winner had 4 of 24 "
+                "(docs/research/MHB-benchmark.md)."
+            )
+        warnings.append(msg)
     if naturalness is not None and naturalness < 0.5:
         warnings.append(
             f"Polygraph naturalness {naturalness:.2f} is low (<0.5). The "
@@ -612,4 +817,5 @@ def compute_qc(
         timepoint=timepoint,
         component_scores=component_scores_rounded,
         sequence=sequence,
+        unmeasured_components=unmeasured,
     )
