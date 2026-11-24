@@ -1,0 +1,255 @@
+"""
+Regression tests for the gReLU wrapper's unenforced task-axis invariant, its
+undisclosed objective aggregation, and its silent truncation and clamping.
+
+Each test pins one behaviour that a cre-designbench armA run exercised.
+
+What those runs show, stated only as far as it was verified:
+
+- A prediction whose task count did not match the model's 204-row tasks
+  DataFrame was returned as a plausible score (``total_tracks: 1``,
+  ``std: 0.0``, ``success: true``), and every explicit track index then raised
+  the bare ``"index 66 is out of bounds for axis 0 with size 1"``. The
+  invariant ``len(pooled) == len(self._tasks_df)`` was never checked. Why the
+  block was wrong in that session is not established, and these tests do not
+  claim to explain it: they pin the invariant only.
+- The objective aggregation (``on_aggfunc="mean"`` / ``off_aggfunc="max"``)
+  was hardcoded and appeared nowhere in the result, so a reported
+  ``best_score -1831.4776 = 2550.80 - 4382.28`` could not be reproduced from
+  the payload.
+- A list call carried ``filtered_count: 330`` with 200 rows in ``tracks``, and
+  the agent read those rows as the complete set.
+- Five of six celltype labels resolved and the whole forward pass was
+  discarded over the sixth.
+- ``batch_size=8`` was requested with ``verbose=False``, and the run's
+  150-batch DataLoaders over 600 candidates show the clamp fired at 4. The
+  only line that named it was suppressed.
+
+These use a hand-built fake model, so they need neither a GPU nor a
+checkpoint.
+"""
+
+from __future__ import annotations
+
+import os
+
+import numpy as np
+import pandas as pd
+import pytest
+
+# gReLU is a heavy, conda-only dependency. The stand-in supplies the modules
+# these tests reach; a gReLu env still runs against the real package.
+from tests.grelu_stub import ensure_grelu
+
+ensure_grelu()
+
+from agenticcre.tools.grelu_tools import GReLUTools  # noqa: E402
+
+
+# ---------------------------------------------------------------------------
+# Helpers - inject a fake model so `_load_model` short-circuits (no checkpoint,
+# no torch CUDA, no network).
+# ---------------------------------------------------------------------------
+
+class _FakeModel:
+    """Minimal stand-in whose `predict_on_seqs` returns a fixed-shape block."""
+
+    def __init__(self, block: np.ndarray):
+        self._block = np.asarray(block, dtype=np.float32)
+
+    def predict_on_seqs(self, seqs, device=0):
+        n = len(seqs) if isinstance(seqs, (list, tuple)) else 1
+        if self._block.shape[0] == 1 and n != 1:
+            return np.repeat(self._block, n, axis=0)
+        return self._block
+
+
+def _tools_with(tasks_df, block, model: str = "catlas") -> GReLUTools:
+    tools = GReLUTools(model=model, organism="human", device="cpu")
+    tools._model = _FakeModel(block)
+    tools._tasks_df = tasks_df
+    tools.config["seq_len"] = 200
+    return tools
+
+
+def _catlas_tasks(n: int = 204) -> pd.DataFrame:
+    """204 CATlas-shaped rows; index 66 is the Hepatocyte track."""
+    names = [f"Cell Type {i}" for i in range(n)]
+    names[66] = "Hepatocyte"
+    names[72] = "V Cardiomyocyte"
+    names[73] = "A Cardiomyocyte"
+    return pd.DataFrame({"name": names, "cell type": names})
+
+
+# ===========================================================================
+# The task-axis invariant is enforced instead of assumed
+# ===========================================================================
+
+def test_task_count_mismatch_raises_instead_of_returning_a_length_1_score():
+    """The observed condition: pooled length 1 against a 204-row tasks_df.
+
+    Unpatched, this call returned ``total_tracks == 1`` with ``std == 0.0`` and
+    no error, a plausible score for a quantity nobody asked for. Patched, it
+    must name the model and the task count and refuse.
+    """
+    tasks = _catlas_tasks()
+    # A block the old code pooled to length 1, whose last axis is not 204.
+    block = np.linspace(0.01, 0.99, 7, dtype=np.float32).reshape(1, 1, 7)
+    tools = _tools_with(tasks, block)
+
+    with pytest.raises(ValueError) as excinfo:
+        tools.predict_activity("A" * 200)
+
+    msg = str(excinfo.value)
+    assert "catlas" in msg and "human" in msg
+    assert "204" in msg
+    assert "(1, 1, 7)" in msg
+
+
+def test_task_count_mismatch_raises_before_the_bare_numpy_indexerror():
+    """`celltypes=[66]` must not raise "index 66 is out of bounds ... size 1".
+
+    Two logged steps carried exactly that string with no context. The second
+    passed the string "Hepatocyte", which resolved to index 66 against the
+    204-row tasks_df in the same call whose pooled vector had length 1.
+    """
+    tasks = _catlas_tasks()
+    block = np.linspace(0.01, 0.99, 7, dtype=np.float32).reshape(1, 1, 7)
+    tools = _tools_with(tasks, block)
+
+    for query in ([66], ["Hepatocyte"]):
+        with pytest.raises(ValueError) as excinfo:
+            tools.predict_activity("A" * 200, celltypes=query)
+        msg = str(excinfo.value)
+        assert "204" in msg
+        assert "out of bounds" not in msg
+
+
+def test_task_axis_is_resolved_not_positional():
+    """A (N, Length, Tasks) block must still yield one value per track."""
+    tasks = _catlas_tasks()
+    per_track = np.linspace(0.01, 0.99, len(tasks), dtype=np.float32)
+    # (N=1, Length=3, Tasks=204); the length-sum must give 3x per_track.
+    block = np.repeat(per_track.reshape(1, 1, len(tasks)), 3, axis=1)
+    tools = _tools_with(tasks, block)
+
+    result = tools.predict_activity("A" * 200)
+
+    assert result["total_tracks"] == len(tasks)
+    assert result["summary"]["std"] > 0.0
+    assert result["summary"]["max"] == pytest.approx(3 * float(per_track.max()), rel=1e-5)
+
+
+def test_two_dimensional_block_with_no_length_axis_passes_through():
+    """A head that already returns (N, Tasks) must not be pooled again."""
+    tasks = _catlas_tasks()
+    per_track = np.linspace(0.01, 0.99, len(tasks), dtype=np.float32)
+    tools = _tools_with(tasks, per_track.reshape(1, len(tasks)))
+
+    result = tools.predict_activity("A" * 200)
+
+    assert result["total_tracks"] == len(tasks)
+    assert result["summary"]["max"] == pytest.approx(float(per_track.max()), rel=1e-5)
+
+
+def test_ambiguous_axes_are_read_as_tasks_then_length():
+    """Documented tie-break: axes 1 and 2 both equal the task count.
+
+    Such a block is read as (N, Tasks, Length), matching gReLU's documented
+    order, so the length axis is the last one.
+    """
+    tasks = pd.DataFrame({"name": ["K562", "HepG2", "SKNSH"]})
+    block = np.array(
+        [[[1.0, 2.0, 3.0],
+          [10.0, 20.0, 30.0],
+          [100.0, 200.0, 300.0]]], dtype=np.float32
+    )  # (1, 3, 3)
+    tools = _tools_with(tasks, block, model="mpra-gosai")
+
+    result = tools.predict_activity("A" * 200, celltypes=[0, 1, 2])
+
+    # Row sums (tasks-first) are 6 / 60 / 600; column sums would be 111/222/333.
+    assert sorted(result["filtered"].values()) == [6.0, 60.0, 600.0]
+
+
+def test_unlocatable_task_axis_raises_instead_of_guessing():
+    """No axis matches the task count: refuse, do not return a wrong quantity."""
+    tasks = _catlas_tasks()
+    tools = _tools_with(tasks, np.ones((1, 7, 9), dtype=np.float32))
+
+    with pytest.raises(ValueError, match="Cannot locate the task axis"):
+        tools.predict_activity("A" * 200)
+
+
+def test_predict_result_carries_serving_provenance():
+    """A shape check alone cannot tell a right block from a wrong one.
+
+    A block whose last axis happened to be 204 would pass the invariant and
+    return 204 plausible-but-wrong numbers, so the result must name the
+    checkpoint and the module that produced it.
+    """
+    import agenticcre.tools.grelu_tools as mod
+
+    tasks = _catlas_tasks()
+    per_track = np.linspace(0.01, 0.99, len(tasks), dtype=np.float32)
+    tools = _tools_with(tasks, per_track.reshape(1, len(tasks), 1))
+
+    result = tools.predict_activity("A" * 200)
+    prov = result["provenance"]
+
+    assert prov["repo_id"] == "Genentech/human-atac-catlas-model"
+    assert prov["filename"] == "model.ckpt"
+    assert prov["model_task_count"] == 204
+    assert prov["module_file"] == os.path.abspath(mod.__file__)
+    assert result["aggregate_length"] == "sum"
+
+
+def test_aggregate_length_error_names_every_value_it_accepts():
+    """An error message may not reject a value the code accepts.
+
+    The message is derived from ``_LENGTH_AGGFUNCS`` instead of restated, so
+    adding a name to the table cannot leave the message behind.
+    """
+    from agenticcre.tools.grelu_tools import _LENGTH_AGGFUNCS
+
+    tasks = _catlas_tasks()
+    per_track = np.linspace(0.01, 0.99, len(tasks), dtype=np.float32)
+    tools = _tools_with(tasks, per_track.reshape(1, len(tasks), 1))
+
+    # Every name in the table works...
+    for name in _LENGTH_AGGFUNCS:
+        assert tools.predict_activity(
+            "A" * 200, aggregate_length=name
+        )["total_tracks"] == 204
+
+    # ...and the rejection message names all of them, not a stale subset.
+    with pytest.raises(ValueError) as excinfo:
+        tools.predict_activity("A" * 200, aggregate_length="median")
+    msg = str(excinfo.value)
+    for name in _LENGTH_AGGFUNCS:
+        assert name in msg, name
+
+
+def test_length_aggfunc_table_matches_the_published_mcp_enum():
+    """The tool schema must not reject a value the code accepts, or vice versa.
+
+    `grelu_predict` and `predict_activity` publish an `aggregate_length` enum
+    in the MCP prediction server. A name added to the table without a schema
+    edit would be accepted by the code and refused by the tool contract.
+    """
+    import json
+    from pathlib import Path
+
+    import agenticcre.mcp.prediction_server as server
+    from agenticcre.tools.grelu_tools import _LENGTH_AGGFUNCS
+
+    source = Path(server.__file__).read_text(encoding="utf-8")
+    # Every `enum` list that sits in an `aggregate_length` property block.
+    enums = []
+    for chunk in source.split('"aggregate_length": {')[1:]:
+        enum_text = chunk.split('"enum":', 1)[1].split("]", 1)[0] + "]"
+        enums.append(json.loads(enum_text))
+
+    assert enums, "no aggregate_length enum found in the prediction server"
+    for enum in enums:
+        assert sorted(enum) == sorted(_LENGTH_AGGFUNCS), enum

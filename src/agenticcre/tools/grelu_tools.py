@@ -134,6 +134,16 @@ _ensure_cuda_alloc_conf()
 # all but a 141 GB h200.  Override via AGENTICCRE_BORZOI_EVOLVE_BATCH.
 BORZOI_EVOLVE_BATCH_SIZE = max(1, int(os.environ.get("AGENTICCRE_BORZOI_EVOLVE_BATCH", "4")))
 
+# How `aggregate_length` may collapse the length axis. Kept as a table so an
+# unknown name fails loudly and so the rejection message is derived from the
+# accepted set instead of restated. The three names match the `aggregate_length`
+# enum the MCP prediction and mammalian servers publish.
+_LENGTH_AGGFUNCS: Dict[str, Any] = {
+    "sum": np.sum,
+    "mean": np.mean,
+    "max": np.max,
+}
+
 
 # Model registry: (model_short_name, organism) -> config
 # seq_len is filled in at load time from model.data_params when None.
@@ -320,6 +330,54 @@ class GReLUTools:
 
         return sorted(set(int(i) for i in indices))
 
+    def _pool_length_axis(
+        self, preds: Any, aggregate_length: str = "sum"
+    ) -> np.ndarray:
+        """Collapse the length axis of a prediction block to ``(N, Tasks)``.
+
+        The task axis is resolved against ``len(self._tasks_df)`` instead of
+        assumed, and a block that matches no axis raises here. The invariant
+        ``len(pooled) == len(self._tasks_df)`` was previously unenforced, so a
+        block whose task count did not match the model's was pooled and
+        returned as a plausible score: a 204-track CATlas call logged
+        ``total_tracks: 1``, ``std: 0.0`` and no error, after which every
+        explicit track index raised the bare
+        ``"index 66 is out of bounds for axis 0 with size 1"``.
+
+        A shape check alone cannot separate a correct block from an incorrect
+        one of the same shape, so ``predict_activity`` also reports the
+        checkpoint and the module file that served the numbers.
+
+        Axis tie-break: a 3-D block whose axes 1 and 2 both equal the task
+        count is read as ``(N, Tasks, Length)``, gReLU's documented order.
+        """
+        if aggregate_length not in _LENGTH_AGGFUNCS:
+            raise ValueError(
+                f"aggregate_length must be one of {sorted(_LENGTH_AGGFUNCS)}; "
+                f"got {aggregate_length!r}"
+            )
+        aggfunc = _LENGTH_AGGFUNCS[aggregate_length]
+        arr = np.asarray(preds)
+        n_tasks = int(len(self._tasks_df))
+
+        if arr.ndim == 2 and arr.shape[1] == n_tasks:
+            return arr  # head with no length axis: already (N, Tasks)
+        if arr.ndim == 3:
+            if arr.shape[1] == n_tasks:
+                return aggfunc(arr, axis=2)  # (N, Tasks, Length)
+            if arr.shape[2] == n_tasks:
+                return aggfunc(arr, axis=1)  # (N, Length, Tasks)
+        raise ValueError(
+            f"Cannot locate the task axis of a {self.model_name}/{self.organism} "
+            f"prediction with shape {arr.shape}: no axis has length {n_tasks}, "
+            f"the model's task count. Refusing to guess the axis order, because "
+            f"a wrong guess returns a plausible score for the wrong quantity. "
+            f"Check that the loaded checkpoint is the one you meant "
+            f"(repo_id={self.config['repo_id']}, "
+            f"filename={self.config['filename']}) and that the serving module is "
+            f"{os.path.abspath(__file__)}."
+        )
+
     def _validate_sequence(self, sequence: str) -> str:
         """Validate sequence. Strict length check for context-dependent models."""
         seq = sequence.upper().strip()
@@ -344,27 +402,31 @@ class GReLUTools:
         celltypes: Optional[List[Union[str, int]]] = None,
         aggregate_length: str = "sum",
     ) -> Dict[str, Any]:
-        """Predict per-track activity for one sequence."""
+        """Predict per-track activity for one sequence.
+
+        ``total_tracks`` always equals the model's task count: the task axis is
+        resolved, not assumed, and a block that matches no axis raises (see
+        ``_pool_length_axis``). ``provenance`` names the checkpoint and the
+        module file that produced the numbers, because a shape check alone
+        cannot tell a correct block from an incorrect one of the same shape.
+        """
         self._load_model()
         seq = self._validate_sequence(sequence)
 
         preds = self._model.predict_on_seqs([seq], device=self.device)
-        arr = np.asarray(preds).squeeze(0)  # (Tasks, Length)
-        if aggregate_length == "sum":
-            pooled = arr.sum(axis=-1)
-        elif aggregate_length == "mean":
-            pooled = arr.mean(axis=-1)
-        elif aggregate_length == "max":
-            pooled = arr.max(axis=-1)
-        else:
-            raise ValueError(
-                f"aggregate_length must be one of 'sum', 'mean', 'max'; got {aggregate_length!r}"
-            )
+        pooled = self._pool_length_axis(preds, aggregate_length)[0]
 
         result: Dict[str, Any] = {
             "model": self.model_name,
             "organism": self.organism,
             "total_tracks": int(len(pooled)),
+            "aggregate_length": aggregate_length,
+            "provenance": {
+                "repo_id": self.config["repo_id"],
+                "filename": self.config["filename"],
+                "model_task_count": int(len(self._tasks_df)),
+                "module_file": os.path.abspath(__file__),
+            },
             "summary": {
                 "mean": float(np.mean(pooled)),
                 "max": float(np.max(pooled)),
@@ -557,8 +619,9 @@ class GReLUTools:
         # insertion-site models; the best-per-iter list is small.
         eval_batch_size = 1 if self.config.get("needs_insertion_site") else int(batch_size)
         pred_batch = self._predict_on_seqs_chunked(best_seqs_per_iter, batch_size=eval_batch_size)
-        arr = np.asarray(pred_batch)  # (N_iters, Tasks, Length)
-        pooled = arr.sum(axis=-1)  # (N_iters, Tasks)
+        # Same resolved task axis as predict_activity: this path assumed the
+        # axis order too, and unguarded it fails the same way.
+        pooled = self._pool_length_axis(pred_batch, "sum")  # (N_iters, Tasks)
         tm_vals = pooled[:, target_idx].mean(axis=1)
         bm_vals = pooled[:, off_idx].max(axis=1)
 
