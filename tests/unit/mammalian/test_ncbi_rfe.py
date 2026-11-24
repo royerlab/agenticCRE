@@ -52,7 +52,7 @@ def test_fetch_ncbi_rfe_cres_parses_regulatory_features(
     assert list(df["biotype"]) == ["enhancer", "promoter"]
     assert df.loc[0, "chrom"] == "chr3"
     assert df.loc[0, "start"] == 1100
-    assert df.loc[0, "end"] == 1180
+    assert df.loc[0, "end"] == 1179
     assert "VISTA enhancer" in df.loc[0, "evidence"]
     assert calls == [
         {

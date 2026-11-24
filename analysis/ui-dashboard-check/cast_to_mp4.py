@@ -19,6 +19,13 @@ import cast_to_gif as C  # noqa: E402  (render + font already set up there)
 
 def main():
     cast, out = sys.argv[1], sys.argv[2]
+    # A third argument sets the cell font size, and so the output resolution:
+    # the default 16 gives 1400x882 for a 140x42 cast, and 32 gives 2800x1764.
+    # Film work wants the larger one — a shot that frames one panel of the
+    # dashboard is cropping to a fifth of the frame, and at 1400 wide that
+    # arrives at the delivery master as an upscale of 10-pixel glyphs.
+    if len(sys.argv) > 3:
+        C.set_size(int(sys.argv[3]))
     lines = [l for l in open(cast).read().splitlines() if l.strip()]
     hdr = json.loads(lines[0])
     cols, rows = hdr["width"], hdr["height"]

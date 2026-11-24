@@ -243,3 +243,41 @@ def test_one_build_spelled_two_ways_resolves_once(monkeypatch: pytest.MonkeyPatc
     assert len(calls) == 1, f"one build asked for {len(calls)} times: {calls}"
     # Both rows still get measured, against that one build's TSS.
     assert list(out["tss"]) == [TNNT2_TSS["mm10"], TNNT2_TSS["mm10"]]
+
+
+def test_annotation_boundaries_round_trip_to_reference_bases(tmp_path, monkeypatch):
+    """The same feature from either source extracts exactly its three bases."""
+    pytest.importorskip("pyfaidx")
+    pytest.importorskip("Bio")
+    from Bio.SeqFeature import FeatureLocation, SeqFeature
+
+    from agenticcre import annotations
+    from agenticcre.annotations import encode_screen, gene_coords, ncbi_rfe
+    from agenticcre.sdk.tools.promoter_tools import extract_genomic_sequences
+
+    window = gene_coords.GeneWindow(
+        gene_symbol="TEST", species="human", gene_id="1", chrom="chr1",
+        tss=3, start=3, end=8, strand="-", accession="NC_TEST", assembly="GRCh38",
+    )
+    monkeypatch.setattr(gene_coords, "resolve_gene_window", lambda *a, **kw: window)
+    # GenBank feature 1..3 in a window starting at genomic base 3. In
+    # SCREEN's BED coordinates, the same three bases are interval [2, 5).
+    feature = SeqFeature(FeatureLocation(0, 3), type="regulatory")
+    refseq = ncbi_rfe._feature_to_row(feature, window)
+    screen = encode_screen._normalise_row({"chromStart": 2, "chromEnd": 5}, window)
+    frame = annotations._annotate_tss_relation(pd.DataFrame([refseq, screen]), "TEST", "human")
+    assert list(frame["start"]) == [3, 3]
+    assert list(frame["end"]) == [5, 5]
+    assert list(frame["side"]) == ["overlapping_tss", "overlapping_tss"]
+    assert list(frame["distance_to_tss"]) == [-1, -1]
+
+    fasta = tmp_path / "reference.fa"
+    fasta.write_text(">chr1\nATCCGTGA\n")
+    result = extract_genomic_sequences(
+        frame.to_dict("records"), species="human", assembly="GRCh38", fasta_path=str(fasta),
+    )
+    assert [row["sequence"] for row in result["sequences"]] == ["CCG", "CCG"]
+    # A BED peak ending just before the first base in the search window
+    # or starting immediately after the last base does not overlap it.
+    assert encode_screen._normalise_row({"start": 0, "end": 2}, window) is None
+    assert encode_screen._normalise_row({"start": 8, "end": 9}, window) is None

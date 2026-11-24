@@ -43,6 +43,18 @@ fits your work.
 
 ## Architecture
 
+The Biologist identifies differentially expressed genes in the target cell type using
+Zebrahub RNA for zebrafish and CZ CELLxGENE Census for human and mouse. It retrieves
+reference DNA from gene-linked or nearby regulatory regions, including accessible peaks,
+annotated regulatory elements, and promoter windows. Literature-supported markers can
+supplement the DE results. [Zebrahub atlas](https://doi.org/10.1016/j.cell.2024.09.047) · [CELLxGENE Census](https://cellxgene-census.readthedocs.io/)
+
+The ML coordinator scores these endogenous sequences as enhancer candidates, and the
+Computational Biologist analyzes them alongside optimized designs. A design plan can
+also select a retrieved sequence as an optimization seed. The zebrafish midbrain–hindbrain
+boundary example records predictions for 12 endogenous candidates and uses one of them,
+an `en2b` promoter, as a starting sequence. [Example run](examples/mhb_16hpf_demo_run/README.md)
+
 ```
 User: "Design a muscle-specific enhancer at 16hpf"
     |
@@ -53,7 +65,7 @@ AgenticCREAgent (Claude Agent SDK)
     |       Uses AskUserQuestion to clarify goals
     |       Delegates to role agents via the Task tool, then assembles a MasterReport
     |
-    +-- biologist-agent        --> discovery + (read-only) prediction   (BiologistReport)
+    +-- biologist-agent        --> discovery + cell-type label lookup    (BiologistReport)
     +-- ai-ml-scientist-agent  --> prediction + optimization             (MLPredictionReport)
     +-- comp-biologist-agent   --> analysis + (read-only) prediction     (InterpretationReport)
     |

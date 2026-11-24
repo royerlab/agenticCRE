@@ -6,7 +6,7 @@
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
     <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
-    <dc:date>2026-10-09T00:15:54.366627</dc:date>
+    <dc:date>2026-10-23T00:34:03.336974</dc:date>
     <dc:format>image/svg+xml</dc:format>
     <dc:creator>
      <cc:Agent>
@@ -87,7 +87,7 @@ C -1.55874 2.683901 -0.795609 3 0 3
 z
 " style="stroke: #333333; stroke-width: 0.4"/>
       </defs>
-      <g clip-path="url(#pda92253dd2)">
+      <g clip-path="url(#p1676c0ed47)">
        <use xlink:href="#m18dde36e75" x="17.568279" y="39.22515" style="fill: #cccccc; stroke: #333333; stroke-width: 0.4"/>
       </g>
      </g>
@@ -98,7 +98,7 @@ z
       <text style="fill: #404040; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: start" x="34.564325" y="48.197945" transform="rotate(-0 34.564325 48.197945)">pre-MBT at 1.5 hpf: zygotic transcription has not begun, so no enhancer can drive a reporter yet</text>
      </g>
      <g id="line2d_2">
-      <g clip-path="url(#pda92253dd2)">
+      <g clip-path="url(#p1676c0ed47)">
        <use xlink:href="#m18dde36e75" x="17.568279" y="75.6" style="fill: #cccccc; stroke: #333333; stroke-width: 0.4"/>
       </g>
      </g>
@@ -106,7 +106,7 @@ z
       <text style="fill: #262626; font: 6px 'Avenir', 'Nunito Sans', 'Arial', 'DejaVu Sans'; text-anchor: start" x="34.564325" y="66.88503" transform="rotate(-0 34.564325 66.88503)">S1  biology impossible · no design emitted</text>
      </g>
      <g id="text_5">
-      <text style="fill: #404040; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: start" x="34.564325" y="84.572794" transform="rotate(-0 34.564325 84.572794)">left and right eyes are transcriptionally equivalent; no cis element can tell them apart</text>
+      <text style="fill: #404040; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: start" x="34.564325" y="84.572795" transform="rotate(-0 34.564325 84.572795)">left and right eyes are transcriptionally equivalent; no cis element can tell them apart</text>
      </g>
      <g id="line2d_3">
       <defs>
@@ -122,7 +122,7 @@ C -1.55874 2.683901 -0.795609 3 0 3
 z
 " style="stroke: #333333; stroke-width: 0.4"/>
       </defs>
-      <g clip-path="url(#pda92253dd2)">
+      <g clip-path="url(#p1676c0ed47)">
        <use xlink:href="#me896729b91" x="17.568279" y="111.97485" style="fill: #595959; stroke: #333333; stroke-width: 0.4"/>
       </g>
      </g>
@@ -151,7 +151,7 @@ z
   </g>
  </g>
  <defs>
-  <clipPath id="pda92253dd2">
+  <clipPath id="p1676c0ed47">
    <rect x="3.00024" y="17.40024" width="475.889284" height="116.39952"/>
   </clipPath>
  </defs>

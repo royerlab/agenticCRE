@@ -71,8 +71,9 @@ def fetch_known_cres(
     end, biotype, evidence, assembly``. Source clients are imported lazily so
     importing ``agenticcre.annotations`` does not perform network/model setup.
 
-    ``assembly`` is the build of that row's own interval, which differs between
-    sources for mouse. The TSS relation is computed per build, so a row's
+    ``start`` and ``end`` are 1-based inclusive, on the same coordinate
+    system as ``tss``. Each row's ``assembly`` identifies its build, which
+    differs between sources for mouse. The TSS relation is computed per build, so a row's
     ``distance_to_tss`` is measured against the TSS on the row's own build.
     """
     import pandas as pd

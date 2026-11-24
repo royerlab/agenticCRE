@@ -14,11 +14,33 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 import matplotlib.font_manager as fm
 
-SIZE = 16
 FONTPATH = fm.findfont("DejaVu Sans Mono")
-FONT = ImageFont.truetype(FONTPATH, SIZE)
-CW = int(round(FONT.getlength("M"))) or 10
-CH = int(SIZE * 1.35)
+# DejaVu Sans Mono lacks U+232C (dashboard icon) and U+283F (spinner); DejaVu Sans has both.
+FALLBACK_PATH = fm.findfont("DejaVu Sans")
+_FALLBACK_CACHE = {}
+
+
+def set_size(size):
+    """(Re)build the fonts and the cell size. Call with a larger size for poster-resolution stills."""
+    global SIZE, FONT, FALLBACK, CW, CH, _TOFU
+    SIZE = size
+    FONT = ImageFont.truetype(FONTPATH, SIZE)
+    FALLBACK = ImageFont.truetype(FALLBACK_PATH, SIZE)
+    CW = int(round(FONT.getlength("M"))) or 10
+    CH = int(SIZE * 1.35)
+    _TOFU = bytes(FONT.getmask("￿"))  # the glyph the font draws for a missing character
+    _FALLBACK_CACHE.clear()
+
+
+def _font_for(ch):
+    if ord(ch) < 128:
+        return FONT
+    if ch not in _FALLBACK_CACHE:
+        _FALLBACK_CACHE[ch] = FALLBACK if bytes(FONT.getmask(ch)) == _TOFU else FONT
+    return _FALLBACK_CACHE[ch]
+
+
+set_size(16)
 BG = (20, 17, 31)      # theme bg1 #14111f
 FG = (232, 227, 245)   # theme txt #e8e3f5
 
@@ -61,7 +83,7 @@ def _draw(data, draw):
         if bg is not None:
             draw.rectangle([px, py, px + CW, py + CH], fill=bg)
         if ch0 != " ":
-            draw.text((px, py), ch0, font=FONT, fill=fg)
+            draw.text((px, py), ch0, font=_font_for(ch0), fill=fg)
         x += 1
 
 

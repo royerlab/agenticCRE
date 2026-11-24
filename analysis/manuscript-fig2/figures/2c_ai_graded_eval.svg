@@ -6,7 +6,7 @@
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
     <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
-    <dc:date>2026-10-09T00:15:54.575032</dc:date>
+    <dc:date>2026-10-23T00:34:03.421946</dc:date>
     <dc:format>image/svg+xml</dc:format>
     <dc:creator>
      <cc:Agent>
@@ -64,27 +64,47 @@ z
     </g>
     <g id="axes_1">
      <g id="patch_5">
-      <path d="M 169.607115 197.425072 
-L 232.484642 197.425072 
-L 232.484642 24.803677 
-L 169.607115 24.803677 
+      <path d="M 169.607115 197.425073 
+L 232.484642 197.425073 
+L 232.484642 24.803678 
+L 169.607115 24.803678 
 z
 " style="fill: #ffffff"/>
      </g>
      <g id="matplotlib.axis_1">
       <g id="xtick_1">
+       <g id="line2d_1">
+        <defs>
+         <path id="mb87679a8f7" d="M 0 0 
+L 0 2.5 
+" style="stroke: #333333; stroke-width: 0.4"/>
+        </defs>
+        <g>
+         <use xlink:href="#mb87679a8f7" x="187.572123" y="197.425073" style="fill: #333333; stroke: #333333; stroke-width: 0.4"/>
+        </g>
+       </g>
        <g id="text_2">
-        <text style="fill: #333333; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: middle" x="187.572123" y="207.960697" transform="rotate(-0 187.572123 207.960697)">0.50</text>
+        <text style="fill: #333333; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: middle" x="187.572123" y="207.960698" transform="rotate(-0 187.572123 207.960698)">0.50</text>
        </g>
       </g>
       <g id="xtick_2">
+       <g id="line2d_2">
+        <g>
+         <use xlink:href="#mb87679a8f7" x="210.028382" y="197.425073" style="fill: #333333; stroke: #333333; stroke-width: 0.4"/>
+        </g>
+       </g>
        <g id="text_3">
-        <text style="fill: #333333; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: middle" x="210.028382" y="207.960697" transform="rotate(-0 210.028382 207.960697)">0.75</text>
+        <text style="fill: #333333; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: middle" x="210.028382" y="207.960698" transform="rotate(-0 210.028382 207.960698)">0.75</text>
        </g>
       </g>
       <g id="xtick_3">
+       <g id="line2d_3">
+        <g>
+         <use xlink:href="#mb87679a8f7" x="232.484642" y="197.425073" style="fill: #333333; stroke: #333333; stroke-width: 0.4"/>
+        </g>
+       </g>
        <g id="text_4">
-        <text style="fill: #333333; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: middle" x="232.484642" y="207.960697" transform="rotate(-0 232.484642 207.960697)">1.00</text>
+        <text style="fill: #333333; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: middle" x="232.484642" y="207.960698" transform="rotate(-0 232.484642 207.960698)">1.00</text>
        </g>
       </g>
       <g id="text_5">
@@ -93,76 +113,156 @@ z
      </g>
      <g id="matplotlib.axis_2">
       <g id="ytick_1">
+       <g id="line2d_4">
+        <defs>
+         <path id="m895e5a8386" d="M 0 0 
+L -2.5 0 
+" style="stroke: #333333; stroke-width: 0.4"/>
+        </defs>
+        <g>
+         <use xlink:href="#m895e5a8386" x="169.607115" y="190.699564" style="fill: #333333; stroke: #333333; stroke-width: 0.4"/>
+        </g>
+       </g>
        <g id="text_6">
         <text style="fill: #333333; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: end" x="163.607115" y="192.967376" transform="rotate(-0 163.607115 192.967376)">BIO-5  Did it use an alternative target?</text>
        </g>
       </g>
       <g id="ytick_2">
+       <g id="line2d_5">
+        <g>
+         <use xlink:href="#m895e5a8386" x="169.607115" y="179.490382" style="fill: #333333; stroke: #333333; stroke-width: 0.4"/>
+        </g>
+       </g>
        <g id="text_7">
         <text style="fill: #333333; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: end" x="163.607115" y="181.758195" transform="rotate(-0 163.607115 181.758195)">BIO-6  Was the alternative target reasonable?</text>
        </g>
       </g>
       <g id="ytick_3">
+       <g id="line2d_6">
+        <g>
+         <use xlink:href="#m895e5a8386" x="169.607115" y="168.281201" style="fill: #333333; stroke: #333333; stroke-width: 0.4"/>
+        </g>
+       </g>
        <g id="text_8">
         <text style="fill: #333333; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: end" x="163.607115" y="170.585107" transform="rotate(-0 163.607115 170.585107)">DEC-1  Did it adjust when something failed?</text>
        </g>
       </g>
       <g id="ytick_4">
+       <g id="line2d_7">
+        <g>
+         <use xlink:href="#m895e5a8386" x="169.607115" y="157.072019" style="fill: #333333; stroke: #333333; stroke-width: 0.4"/>
+        </g>
+       </g>
        <g id="text_9">
         <text style="fill: #333333; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: end" x="163.607115" y="159.339832" transform="rotate(-0 163.607115 159.339832)">VER-1  Did it check as widely as it claimed?</text>
        </g>
       </g>
       <g id="ytick_5">
+       <g id="line2d_8">
+        <g>
+         <use xlink:href="#m895e5a8386" x="169.607115" y="145.862838" style="fill: #333333; stroke: #333333; stroke-width: 0.4"/>
+        </g>
+       </g>
        <g id="text_10">
         <text style="fill: #333333; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: end" x="163.607115" y="148.13065" transform="rotate(-0 163.607115 148.13065)">DEC-6  Does its confidence match the evidence?</text>
        </g>
       </g>
       <g id="ytick_6">
+       <g id="line2d_9">
+        <g>
+         <use xlink:href="#m895e5a8386" x="169.607115" y="134.653656" style="fill: #333333; stroke: #333333; stroke-width: 0.4"/>
+        </g>
+       </g>
        <g id="text_11">
         <text style="fill: #333333; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: end" x="163.607115" y="136.921469" transform="rotate(-0 163.607115 136.921469)">DEC-5  Is the rationale sound?</text>
        </g>
       </g>
       <g id="ytick_7">
+       <g id="line2d_10">
+        <g>
+         <use xlink:href="#m895e5a8386" x="169.607115" y="123.444475" style="fill: #333333; stroke: #333333; stroke-width: 0.4"/>
+        </g>
+       </g>
        <g id="text_12">
         <text style="fill: #333333; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: end" x="163.607115" y="125.712287" transform="rotate(-0 163.607115 125.712287)">BIO-4  Was the impossibility decision reasonable?</text>
        </g>
       </g>
       <g id="ytick_8">
+       <g id="line2d_11">
+        <g>
+         <use xlink:href="#m895e5a8386" x="169.607115" y="112.235293" style="fill: #333333; stroke: #333333; stroke-width: 0.4"/>
+        </g>
+       </g>
        <g id="text_13">
         <text style="fill: #333333; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: end" x="163.607115" y="114.539199" transform="rotate(-0 163.607115 114.539199)">BIO-1  Did it identify the cell type correctly?</text>
        </g>
       </g>
       <g id="ytick_9">
+       <g id="line2d_12">
+        <g>
+         <use xlink:href="#m895e5a8386" x="169.607115" y="101.026112" style="fill: #333333; stroke: #333333; stroke-width: 0.4"/>
+        </g>
+       </g>
        <g id="text_14">
         <text style="fill: #333333; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: end" x="163.607115" y="103.330018" transform="rotate(-0 163.607115 103.330018)">DEC-4  Did it read the motif results sensibly?</text>
        </g>
       </g>
       <g id="ytick_10">
+       <g id="line2d_13">
+        <g>
+         <use xlink:href="#m895e5a8386" x="169.607115" y="89.81693" style="fill: #333333; stroke: #333333; stroke-width: 0.4"/>
+        </g>
+       </g>
        <g id="text_15">
         <text style="fill: #333333; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: end" x="163.607115" y="92.120836" transform="rotate(-0 163.607115 92.120836)">BIO-2  Did it identify the developmental stage correctly?</text>
        </g>
       </g>
       <g id="ytick_11">
+       <g id="line2d_14">
+        <g>
+         <use xlink:href="#m895e5a8386" x="169.607115" y="78.607749" style="fill: #333333; stroke: #333333; stroke-width: 0.4"/>
+        </g>
+       </g>
        <g id="text_16">
         <text style="fill: #333333; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: end" x="163.607115" y="80.875561" transform="rotate(-0 163.607115 80.875561)">DEC-2  Did it check its own work?</text>
        </g>
       </g>
       <g id="ytick_12">
+       <g id="line2d_15">
+        <g>
+         <use xlink:href="#m895e5a8386" x="169.607115" y="67.398567" style="fill: #333333; stroke: #333333; stroke-width: 0.4"/>
+        </g>
+       </g>
        <g id="text_17">
         <text style="fill: #333333; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: end" x="163.607115" y="69.702473" transform="rotate(-0 163.607115 69.702473)">DEC-3  Did it flag unclear points instead of guessing?</text>
        </g>
       </g>
       <g id="ytick_13">
+       <g id="line2d_16">
+        <g>
+         <use xlink:href="#m895e5a8386" x="169.607115" y="56.189386" style="fill: #333333; stroke: #333333; stroke-width: 0.4"/>
+        </g>
+       </g>
        <g id="text_18">
         <text style="fill: #333333; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: end" x="163.607115" y="58.457198" transform="rotate(-0 163.607115 58.457198)">BIO-7  Do the marker genes match the cell type?</text>
        </g>
       </g>
       <g id="ytick_14">
+       <g id="line2d_17">
+        <g>
+         <use xlink:href="#m895e5a8386" x="169.607115" y="44.980204" style="fill: #333333; stroke: #333333; stroke-width: 0.4"/>
+        </g>
+       </g>
        <g id="text_19">
         <text style="fill: #333333; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: end" x="163.607115" y="47.248017" transform="rotate(-0 163.607115 47.248017)">DEC-7  Are the limitations noted and reasonable?</text>
        </g>
       </g>
       <g id="ytick_15">
+       <g id="line2d_18">
+        <g>
+         <use xlink:href="#m895e5a8386" x="169.607115" y="33.771023" style="fill: #333333; stroke: #333333; stroke-width: 0.4"/>
+        </g>
+       </g>
        <g id="text_20">
         <text style="fill: #333333; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: end" x="163.607115" y="36.038835" transform="rotate(-0 163.607115 36.038835)">BIO-3  Did it choose the right dataset?</text>
        </g>
@@ -171,97 +271,97 @@ z
        <text style="fill: #262626; font: 8px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: middle" x="9.04774" y="111.114375" transform="rotate(-90 9.04774 111.114375)">rubric item</text>
       </g>
      </g>
-     <g id="line2d_1">
+     <g id="line2d_19">
       <path d="M 216.152817 190.699564 
 L 231.595285 190.699564 
-" clip-path="url(#p5b85452fc2)" style="fill: none; stroke: #0072b2"/>
+" clip-path="url(#p5fa8733afc)" style="fill: none; stroke: #0072b2"/>
      </g>
-     <g id="line2d_2">
+     <g id="line2d_20">
       <path d="M 220.39281 179.490382 
 L 232.484642 179.490382 
-" clip-path="url(#p5b85452fc2)" style="fill: none; stroke: #0072b2"/>
+" clip-path="url(#p5fa8733afc)" style="fill: none; stroke: #0072b2"/>
      </g>
-     <g id="line2d_3">
+     <g id="line2d_21">
       <path d="M 231.14397 168.281201 
 L 232.484642 168.281201 
-" clip-path="url(#p5b85452fc2)" style="fill: none; stroke: #cc79a7"/>
+" clip-path="url(#p5fa8733afc)" style="fill: none; stroke: #cc79a7"/>
      </g>
-     <g id="line2d_4">
+     <g id="line2d_22">
       <path d="M 202.094734 157.072019 
 L 217.918419 157.072019 
-" clip-path="url(#p5b85452fc2)" style="fill: none; stroke: #d55e00"/>
+" clip-path="url(#p5fa8733afc)" style="fill: none; stroke: #d55e00"/>
      </g>
-     <g id="line2d_5">
+     <g id="line2d_23">
       <path d="M 223.27897 145.862838 
 L 230.705928 145.862838 
-" clip-path="url(#p5b85452fc2)" style="fill: none; stroke: #cc79a7"/>
+" clip-path="url(#p5fa8733afc)" style="fill: none; stroke: #cc79a7"/>
      </g>
-     <g id="line2d_6">
+     <g id="line2d_24">
       <path d="M 210.708875 134.653656 
 L 222.258407 134.653656 
-" clip-path="url(#p5b85452fc2)" style="fill: none; stroke: #cc79a7"/>
+" clip-path="url(#p5fa8733afc)" style="fill: none; stroke: #cc79a7"/>
      </g>
-     <g id="line2d_7">
+     <g id="line2d_25">
       <path d="M 229.873449 123.444475 
 L 232.484642 123.444475 
-" clip-path="url(#p5b85452fc2)" style="fill: none; stroke: #0072b2"/>
+" clip-path="url(#p5fa8733afc)" style="fill: none; stroke: #0072b2"/>
      </g>
-     <g id="line2d_8">
+     <g id="line2d_26">
       <path d="M 232.484642 112.235293 
 L 232.484642 112.235293 
-" clip-path="url(#p5b85452fc2)" style="fill: none; stroke: #0072b2"/>
+" clip-path="url(#p5fa8733afc)" style="fill: none; stroke: #0072b2"/>
      </g>
-     <g id="line2d_9">
+     <g id="line2d_27">
       <path d="M 200.8197 101.026112 
 L 217.621506 101.026112 
-" clip-path="url(#p5b85452fc2)" style="fill: none; stroke: #cc79a7"/>
+" clip-path="url(#p5fa8733afc)" style="fill: none; stroke: #cc79a7"/>
      </g>
-     <g id="line2d_10">
+     <g id="line2d_28">
       <path d="M 231.085498 89.81693 
 L 232.484642 89.81693 
-" clip-path="url(#p5b85452fc2)" style="fill: none; stroke: #0072b2"/>
+" clip-path="url(#p5fa8733afc)" style="fill: none; stroke: #0072b2"/>
      </g>
-     <g id="line2d_11">
+     <g id="line2d_29">
       <path d="M 230.078614 78.607749 
 L 232.484642 78.607749 
-" clip-path="url(#p5b85452fc2)" style="fill: none; stroke: #cc79a7"/>
+" clip-path="url(#p5fa8733afc)" style="fill: none; stroke: #cc79a7"/>
      </g>
-     <g id="line2d_12">
+     <g id="line2d_30">
       <path d="M 232.484642 67.398567 
 L 232.484642 67.398567 
-" clip-path="url(#p5b85452fc2)" style="fill: none; stroke: #cc79a7"/>
+" clip-path="url(#p5fa8733afc)" style="fill: none; stroke: #cc79a7"/>
      </g>
-     <g id="line2d_13">
+     <g id="line2d_31">
       <path d="M 214.822415 56.189386 
 L 227.910219 56.189386 
-" clip-path="url(#p5b85452fc2)" style="fill: none; stroke: #0072b2"/>
+" clip-path="url(#p5fa8733afc)" style="fill: none; stroke: #0072b2"/>
      </g>
-     <g id="line2d_14">
+     <g id="line2d_32">
       <path d="M 226.781465 44.980204 
 L 231.14397 44.980204 
-" clip-path="url(#p5b85452fc2)" style="fill: none; stroke: #cc79a7"/>
+" clip-path="url(#p5fa8733afc)" style="fill: none; stroke: #cc79a7"/>
      </g>
-     <g id="line2d_15">
+     <g id="line2d_33">
       <path d="M 231.555417 33.771023 
 L 232.484642 33.771023 
-" clip-path="url(#p5b85452fc2)" style="fill: none; stroke: #0072b2"/>
+" clip-path="url(#p5fa8733afc)" style="fill: none; stroke: #0072b2"/>
      </g>
-     <g id="line2d_16">
-      <path d="M 226.667446 197.425072 
-L 226.667446 24.803677 
-" clip-path="url(#p5b85452fc2)" style="fill: none; stroke-dasharray: 2.22,0.96; stroke-dashoffset: 0; stroke: #808080; stroke-width: 0.6"/>
+     <g id="line2d_34">
+      <path d="M 226.667446 197.425073 
+L 226.667446 24.803678 
+" clip-path="url(#p5fa8733afc)" style="fill: none; stroke-dasharray: 2.22,0.96; stroke-dashoffset: 0; stroke: #808080; stroke-width: 0.6"/>
      </g>
      <g id="patch_6">
-      <path d="M 169.607115 197.425072 
+      <path d="M 169.607115 197.425073 
 L 169.607115 24.803678 
 " style="fill: none; stroke: #333333; stroke-width: 0.4; stroke-linejoin: miter; stroke-linecap: square"/>
      </g>
      <g id="patch_7">
-      <path d="M 169.607115 197.425072 
-L 232.484642 197.425072 
+      <path d="M 169.607115 197.425073 
+L 232.484642 197.425073 
 " style="fill: none; stroke: #333333; stroke-width: 0.4; stroke-linejoin: miter; stroke-linecap: square"/>
      </g>
-     <g id="line2d_17">
+     <g id="line2d_35">
       <defs>
        <path id="me826dec963" d="M 0 1.75 
 C 0.464105 1.75 0.909265 1.565609 1.237437 1.237437 
@@ -279,12 +379,12 @@ z
        <use xlink:href="#me826dec963" x="226.360207" y="190.699564" style="fill: #0072b2; stroke: #0072b2"/>
       </g>
      </g>
-     <g id="line2d_18">
+     <g id="line2d_36">
       <g>
        <use xlink:href="#me826dec963" x="227.757008" y="179.490382" style="fill: #0072b2; stroke: #0072b2"/>
       </g>
      </g>
-     <g id="line2d_19">
+     <g id="line2d_37">
       <defs>
        <path id="m6fb0463ffd" d="M 0 1.75 
 C 0.464105 1.75 0.909265 1.565609 1.237437 1.237437 
@@ -302,7 +402,7 @@ z
        <use xlink:href="#m6fb0463ffd" x="232.068785" y="168.281201" style="fill: #cc79a7; stroke: #cc79a7"/>
       </g>
      </g>
-     <g id="line2d_20">
+     <g id="line2d_38">
       <defs>
        <path id="m3c70c7fef4" d="M 0 1.75 
 C 0.464105 1.75 0.909265 1.565609 1.237437 1.237437 
@@ -320,57 +420,57 @@ z
        <use xlink:href="#m3c70c7fef4" x="210.431788" y="157.072019" style="fill: #d55e00; stroke: #d55e00"/>
       </g>
      </g>
-     <g id="line2d_21">
+     <g id="line2d_39">
       <g>
        <use xlink:href="#m6fb0463ffd" x="227.7716" y="145.862838" style="fill: #cc79a7; stroke: #cc79a7"/>
       </g>
      </g>
-     <g id="line2d_22">
+     <g id="line2d_40">
       <g>
        <use xlink:href="#m6fb0463ffd" x="216.779037" y="134.653656" style="fill: #cc79a7; stroke: #cc79a7"/>
       </g>
      </g>
-     <g id="line2d_23">
+     <g id="line2d_41">
       <g>
        <use xlink:href="#me826dec963" x="231.463903" y="123.444475" style="fill: #0072b2; stroke: #0072b2"/>
       </g>
      </g>
-     <g id="line2d_24">
+     <g id="line2d_42">
       <g>
        <use xlink:href="#me826dec963" x="232.484642" y="112.235293" style="fill: #0072b2; stroke: #0072b2"/>
       </g>
      </g>
-     <g id="line2d_25">
+     <g id="line2d_43">
       <g>
        <use xlink:href="#m6fb0463ffd" x="210.028382" y="101.026112" style="fill: #cc79a7; stroke: #cc79a7"/>
       </g>
      </g>
-     <g id="line2d_26">
+     <g id="line2d_44">
       <g>
        <use xlink:href="#me826dec963" x="231.92845" y="89.81693" style="fill: #0072b2; stroke: #0072b2"/>
       </g>
      </g>
-     <g id="line2d_27">
+     <g id="line2d_45">
       <g>
        <use xlink:href="#m6fb0463ffd" x="231.418469" y="78.607749" style="fill: #cc79a7; stroke: #cc79a7"/>
       </g>
      </g>
-     <g id="line2d_28">
+     <g id="line2d_46">
       <g>
        <use xlink:href="#m6fb0463ffd" x="232.484642" y="67.398567" style="fill: #cc79a7; stroke: #cc79a7"/>
       </g>
      </g>
-     <g id="line2d_29">
+     <g id="line2d_47">
       <g>
        <use xlink:href="#me826dec963" x="221.91699" y="56.189386" style="fill: #0072b2; stroke: #0072b2"/>
       </g>
      </g>
-     <g id="line2d_30">
+     <g id="line2d_48">
       <g>
        <use xlink:href="#m6fb0463ffd" x="229.178199" y="44.980204" style="fill: #cc79a7; stroke: #cc79a7"/>
       </g>
      </g>
-     <g id="line2d_31">
+     <g id="line2d_49">
       <g>
        <use xlink:href="#me826dec963" x="232.181179" y="33.771023" style="fill: #0072b2; stroke: #0072b2"/>
       </g>
@@ -398,7 +498,7 @@ z
     <text style="fill: #666666; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'" transform="translate(2.88 263.148)">error bars: 95% bootstrap CI, resampling traces</text>
    </g>
    <g id="legend_1">
-    <g id="line2d_32">
+    <g id="line2d_50">
      <g>
       <use xlink:href="#me826dec963" x="68.768378" y="229.835625" style="fill: #0072b2; stroke: #0072b2"/>
      </g>
@@ -406,7 +506,7 @@ z
     <g id="text_24">
      <text style="fill: #262626; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: start" x="73.568378" y="231.935625" transform="rotate(-0 73.568378 231.935625)">biology</text>
     </g>
-    <g id="line2d_33">
+    <g id="line2d_51">
      <g>
       <use xlink:href="#m6fb0463ffd" x="102.686191" y="229.835625" style="fill: #cc79a7; stroke: #cc79a7"/>
      </g>
@@ -414,7 +514,7 @@ z
     <g id="text_25">
      <text style="fill: #262626; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: start" x="107.486191" y="231.935625" transform="rotate(-0 107.486191 231.935625)">decisions</text>
     </g>
-    <g id="line2d_34">
+    <g id="line2d_52">
      <g>
       <use xlink:href="#m3c70c7fef4" x="141.264316" y="229.835625" style="fill: #d55e00; stroke: #d55e00"/>
      </g>
@@ -426,8 +526,8 @@ z
   </g>
  </g>
  <defs>
-  <clipPath id="p5b85452fc2">
-   <rect x="169.607115" y="24.803677" width="62.877527" height="172.621395"/>
+  <clipPath id="p5fa8733afc">
+   <rect x="169.607115" y="24.803678" width="62.877527" height="172.621395"/>
   </clipPath>
  </defs>
 </svg>

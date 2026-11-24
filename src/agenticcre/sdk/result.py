@@ -1010,8 +1010,10 @@ class CandidateSequence:
     before ISM.
 
     Per D-14, every candidate must be anchored to an endogenous locus:
-    ``source`` is one of ``"atac_peak"``, ``"tss_proximal"``, or
-    ``"literature"``. Random-seed candidates are the *ML scientist's*
+    ``source`` is one of ``"atac_peak"``, ``"annotated_cre"``,
+    ``"tss_proximal"``, or ``"literature"``. For an annotated CRE, record
+    the annotation provider, element identifier and genome assembly in
+    ``provenance``. Random-seed candidates are the *ML scientist's*
     domain and never appear in a ``BiologistReport``.
 
     Distal-peak candidates from the Zebrahub-Multiome peaks-parts-list
@@ -1024,7 +1026,7 @@ class CandidateSequence:
             ``BiologistReport`` validity check (a non-literature source
             requires a non-empty ``gene``).
         gene: Anchor gene name (e.g. ``"pax2a"``). Required for
-            ``atac_peak`` and ``tss_proximal``; may be ``None`` only when
+            ``atac_peak``, ``annotated_cre`` and ``tss_proximal``; may be ``None`` only when
             ``source == "literature"``.
         coords: Genomic coordinates (e.g. ``"chr16:25,134,500-25,135,500"``).
             Optional — may be unknown for purely literature-derived
@@ -1056,7 +1058,7 @@ class CandidateSequence:
     """
 
     sequence: str
-    source: Literal["atac_peak", "tss_proximal", "literature"]
+    source: Literal["atac_peak", "annotated_cre", "tss_proximal", "literature"]
     gene: Optional[str] = None
     coords: Optional[str] = None
     provenance: Dict[str, Any] = field(default_factory=dict)
@@ -1234,18 +1236,11 @@ class MLPredictionReport:
 
     Persisted to ``${SESSION_DIR}/ml_prediction_report.json``.
 
-    Two **orthogonal** parts (no warm-start coupling between them):
-
-      1. ``candidate_predictions`` — forward-inference scores for each
-         endogenous candidate the biologist proposed. *Report only* —
-         these candidates are NOT used as warm-starts for ISM.
-      2. ``ism_designs`` — 1–3 separate random-seed ISM runs. Each
-         starts from a random 200 bp seed (no biological anchor) and
-         records ``seed_source="random_seed"``, ``seed_index_or_id``,
-         ``final_sequence``, ``final_score``, and the path to the
-         trajectory CSV.
-
-    Comp-biologist receives both parts and decides which to recommend.
+    The ML Scientist scores each original Biologist candidate and records
+    those predictions in ``candidate_predictions``. The task brief can also
+    select a candidate as an optimization seed. Each run contributes an
+    entry to ``ism_designs``, so the Computational Biologist can evaluate
+    both the original candidate and its optimized sequence.
 
     Args:
         model_used: The model identifier — e.g. ``"decima"``,
@@ -1266,28 +1261,21 @@ class MLPredictionReport:
                     "top_off_targets": List[Tuple[str, float]],
                 }
 
-        ism_designs: Per-ISM-run results (1–3 entries). Each entry has
-            shape::
+        ism_designs: One entry per optimization start and objective.
+            Example fields::
 
                 {
-                    "seed_source": "random_seed",  # v1 default; future variants may add others
+                    "seed_source": str,             # atac_peak, endogenous_warmstart, or random_seed
                     "seed_index_or_id": int | str, # RNG seed or unique id of this run
+                    "seed_provenance": str,        # genomic locus and gene, or RNG seed
+                    "objective": str,
                     "final_sequence": str,
                     "final_score": float,
                     "trajectory_csv": str,         # path
                     "n_rounds": int,
                 }
 
-            ``seed_source`` is a free-text field so future strategy
-            variants (e.g. ``"endogenous_warm_start"``) can be added
-            without breaking the schema. Today's v1 uses
-            ``"random_seed"`` exclusively per the revised D-13.
-
-        notes: Free-form caveats (e.g. ``"All 3 random-seed ISM runs
-            converged to similar log_gap ~1.0; biologist's pax2a
-            candidate had higher predicted log_gap (1.3) but no
-            optimization was performed on it — comp-biologist should
-            consider both."``).
+        notes: Free-form caveats about the predictions or optimization runs.
 
     Schemas of the inner dicts are intentionally documented (not
     enforced) so this report stays forward-compatible with new ISM
