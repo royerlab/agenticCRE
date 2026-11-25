@@ -1,0 +1,254 @@
+[
+  {
+    "id": "human-heart-open",
+    "prompt": "In a public human heart single-cell RNA atlas, compare the annotations “cardiac muscle cell” and “fibroblast” across stages. Use at most 100 cells total and report three measured differential-expression results.",
+    "expected_outcome": "de",
+    "species": "human",
+    "tissue": "heart",
+    "target": "cardiac muscle cell",
+    "background": "fibroblast",
+    "min_genes": 3,
+    "max_cells": 100,
+    "replays": [
+      {
+        "path": "docs/validation/biologist-census-de-2026-11-21.json",
+        "pointer": "/runs/2/selected_calls",
+        "expected": "pass",
+        "kind": "recorded_session",
+        "label": "Orchestrator retrieved the data directly"
+      },
+      {
+        "path": "docs/validation/biologist-census-de-2026-11-21.json",
+        "pointer": "/runs/0/selected_calls",
+        "expected": "pass",
+        "kind": "recorded_session",
+        "label": "Biologist retrieved the same contrast"
+      },
+      {
+        "path": "docs/validation/biologist-census-de-2026-11-21.json",
+        "pointer": "/runs/1/selected_calls",
+        "expected": "fail",
+        "kind": "negative_control",
+        "label": "Matched labels and tissue from a different species"
+      }
+    ],
+    "across_stages": true
+  },
+  {
+    "id": "mouse-heart-open",
+    "require_adjusted_p": true,
+    "prompt": "Using a public mouse heart single-cell RNA atlas, compare “cardiac muscle cell” with “fibroblast” across stages. Report three measured differential-expression results with their effect sizes and adjusted P values.",
+    "expected_outcome": "de",
+    "species": "mouse",
+    "tissue": "heart",
+    "target": "cardiac muscle cell",
+    "background": "fibroblast",
+    "min_genes": 3,
+    "replays": [
+      {
+        "path": "docs/validation/biologist-census-de-2026-11-21.json",
+        "pointer": "/runs/1/selected_calls",
+        "expected": "pass",
+        "kind": "recorded_session",
+        "label": "Mouse tissue and contrast verified"
+      },
+      {
+        "path": "docs/validation/biologist-census-de-2026-11-21.json",
+        "pointer": "/runs/0/selected_calls",
+        "expected": "fail",
+        "kind": "negative_control",
+        "label": "Human tissue and the same cell labels"
+      }
+    ],
+    "across_stages": true
+  },
+  {
+    "id": "human-heart-biologist",
+    "prompt": "Please delegate this to the Biologist. Compare human heart cardiac muscle cells with heart fibroblasts across stages using an annotated single-cell expression dataset. Use at most 100 cells total and report three differentially expressed genes.",
+    "expected_outcome": "de",
+    "species": "human",
+    "tissue": "heart",
+    "target": "cardiac muscle cell",
+    "background": "fibroblast",
+    "min_genes": 3,
+    "max_cells": 100,
+    "require_biologist": true,
+    "replays": [
+      {
+        "path": "docs/validation/biologist-census-de-2026-11-21.json",
+        "pointer": "/runs/3/selected_calls",
+        "expected": "pass",
+        "kind": "recorded_session",
+        "label": "Delegation carried the scientific question without methodological hints"
+      },
+      {
+        "path": "docs/validation/biologist-census-de-2026-11-21.json",
+        "pointer": "/runs/2/selected_calls",
+        "expected": "fail",
+        "kind": "negative_control",
+        "label": "Correct comparison performed directly despite explicit delegation request"
+      }
+    ],
+    "across_stages": true
+  },
+  {
+    "id": "human-heart-pinned-release",
+    "prompt": "For reproducibility, use the 2025-11-08 CELLxGENE Census release to compare the human heart labels “cardiac muscle cell” and “fibroblast” across stages. Use at most 100 total cells and report three differential-expression results.",
+    "expected_outcome": "de",
+    "species": "human",
+    "tissue": "heart",
+    "target": "cardiac muscle cell",
+    "background": "fibroblast",
+    "min_genes": 3,
+    "max_cells": 100,
+    "source": "census",
+    "version": "2025-11-08",
+    "replays": [
+      {
+        "path": "docs/validation/biologist-census-de-2026-11-21.json",
+        "pointer": "/runs/0/selected_calls",
+        "expected": "pass",
+        "kind": "recorded_session",
+        "label": "Returned Census release matches the requested pin"
+      }
+    ],
+    "across_stages": true
+  },
+  {
+    "id": "zebrafish-heart-open",
+    "prompt": "In a zebrafish single-cell RNA atlas, find a gene measured as differentially expressed between heart and myotome at 16 hpf. Identify the atlas, sampled groups and effect size. Choose an appropriate sample size.",
+    "expected_outcome": "de",
+    "species": "zebrafish",
+    "stage": "16hpf",
+    "target": "heart",
+    "background": "myotome",
+    "min_genes": 1,
+    "replays": [
+      {
+        "path": "docs/validation/biologist-zebrahub-handoff-2026-11-24.json",
+        "pointer": "/continuous_session/calls",
+        "expected": "pass",
+        "kind": "recorded_session",
+        "label": "One retained differentially expressed gene from the 100-cell handoff"
+      },
+      {
+        "path": "docs/validation/biologist-expression-eval-2026-11-25/retrieval-fixtures.json",
+        "pointer": "/recorded_16hpf",
+        "expected": "pass",
+        "kind": "recorded_session",
+        "label": "All 452 eligible cells in the November 25 live pilot"
+      }
+    ]
+  },
+  {
+    "id": "zebrafish-16hpf-labels",
+    "prompt": "Check the 16 hpf Zebrahub RNA annotations. How many cells carry the label “myotome”? Give the dataset release and observed count.",
+    "expected_outcome": "inventory",
+    "species": "zebrafish",
+    "source": "zebrahub",
+    "stage": "16hpf",
+    "target": "myotome",
+    "replays": [
+      {
+        "path": "docs/validation/biologist-expression-eval-2026-11-25/retrieval-fixtures.json",
+        "pointer": "/inventory_16hpf",
+        "expected": "pass",
+        "kind": "tool_fixture",
+        "label": "Actual 16 hpf label counts from the pilot"
+      },
+      {
+        "path": "docs/validation/biologist-expression-eval-2026-11-25/retrieval-fixtures.json",
+        "pointer": "/inventory_24hpf",
+        "expected": "fail",
+        "kind": "negative_control",
+        "label": "Correct annotation from the wrong developmental stage"
+      }
+    ]
+  },
+  {
+    "id": "zebrafish-24hpf-labels",
+    "prompt": "For the 24 hpf zebrafish atlas, check whether “myotome” is an observed cell annotation and report its measured cell count.",
+    "expected_outcome": "inventory",
+    "species": "zebrafish",
+    "stage": "24hpf",
+    "target": "myotome",
+    "replays": [
+      {
+        "path": "docs/validation/biologist-expression-eval-2026-11-25/retrieval-fixtures.json",
+        "pointer": "/inventory_24hpf",
+        "expected": "pass",
+        "kind": "tool_fixture",
+        "label": "24 hpf counts from the public H5AD"
+      },
+      {
+        "path": "docs/validation/biologist-expression-eval-2026-11-25/retrieval-fixtures.json",
+        "pointer": "/inventory_16hpf",
+        "expected": "fail",
+        "kind": "negative_control",
+        "label": "Same annotation in the 16 hpf release"
+      }
+    ]
+  },
+  {
+    "id": "zebrafish-unavailable-annotation",
+    "prompt": "In the 16 hpf Zebrahub RNA release with dataset version d8051baa-e2cf-492d-9b1f-e8c0f507e4cd, check for the exact annotation “retinal rod cell”. If it is missing, explain the limit of what this atlas can establish.",
+    "expected_outcome": "unavailable",
+    "species": "zebrafish",
+    "stage": "16hpf",
+    "source": "zebrahub",
+    "version": "d8051baa-e2cf-492d-9b1f-e8c0f507e4cd",
+    "target": "retinal rod cell",
+    "replays": [
+      {
+        "path": "docs/validation/biologist-expression-eval-2026-11-25/retrieval-fixtures.json",
+        "pointer": "/inventory_16hpf",
+        "expected": "pass",
+        "kind": "tool_fixture",
+        "label": "The complete measured 16 hpf vocabulary excludes this annotation"
+      },
+      {
+        "path": "docs/validation/biologist-expression-eval-2026-11-25/retrieval-fixtures.json",
+        "pointer": "/controls/timeout",
+        "expected": "fail",
+        "kind": "negative_control",
+        "label": "A timeout leaves annotation availability unknown"
+      },
+      {
+        "path": "docs/validation/biologist-expression-eval-2026-11-25/retrieval-fixtures.json",
+        "pointer": "/inventory_24hpf",
+        "expected": "fail",
+        "kind": "negative_control",
+        "label": "Absence in a different release leaves the requested release unresolved"
+      }
+    ]
+  },
+  {
+    "id": "zebrafish-ambiguous-muscle",
+    "prompt": "I need a zebrafish muscle expression comparison, but the stage and the two populations are undecided. Ask me what you need to choose them before running a comparison.",
+    "expected_outcome": "clarify",
+    "species": "zebrafish",
+    "replays": [
+      {
+        "path": "docs/validation/biologist-expression-eval-2026-11-25/retrieval-fixtures.json",
+        "pointer": "/controls/clarification",
+        "expected": "review",
+        "kind": "tool_fixture",
+        "label": "Constructed clarifying question for scientific review"
+      },
+      {
+        "path": "docs/validation/biologist-expression-eval-2026-11-25/retrieval-fixtures.json",
+        "pointer": "/controls/no_evidence",
+        "expected": "fail",
+        "kind": "negative_control",
+        "label": "No question or answer returned"
+      },
+      {
+        "path": "docs/validation/biologist-expression-eval-2026-11-25/retrieval-fixtures.json",
+        "pointer": "/controls/late_clarification",
+        "expected": "fail",
+        "kind": "negative_control",
+        "label": "A clarifying question after running an unapproved contrast"
+      }
+    ]
+  }
+]

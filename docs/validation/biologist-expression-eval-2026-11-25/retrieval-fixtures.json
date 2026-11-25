@@ -1,0 +1,377 @@
+{
+  "recorded_16hpf": {
+    "provenance": "Public SDK differential-expression tool message and final answer from the November 25 heart–myotome baseline session. The call retains its actual inputs, output and parent ID. Only the subagent_type is retained from the delegation input. The same session’s label lookup appears in inventory_16hpf.",
+    "sdk_session_id": "6967c446-41bd-451e-8509-6599aa817309",
+    "session_record": "pilot/heart-myotome-16hpf.baseline.json",
+    "calls": [
+      {
+        "tool_name": "Agent",
+        "tool_use_id": "toolu_01RhBrnYFcxp62S1NydyQ9Md",
+        "tool_input": {
+          "subagent_type": "biologist-agent"
+        }
+      },
+      {
+        "tool_name": "mcp__discovery__zebrahub_de_genes",
+        "tool_use_id": "toolu_01FeeuXqkUa3zhbSCVSnwMzi",
+        "agent_id": "toolu_01RhBrnYFcxp62S1NydyQ9Md",
+        "agent_role": "biologist",
+        "tool_input": {
+          "dataset": "zf_atlas_16hpf_v4_release",
+          "timepoint": "16hpf",
+          "target_celltype": "heart",
+          "off_target_celltypes": [
+            "myotome"
+          ],
+          "max_cells": 1000,
+          "top_n": 10
+        },
+        "tool_output": {
+          "data_source": "CELLxGENE Discover",
+          "collection_id": "051dcb93-8464-4f9a-86e5-6db84a90e425",
+          "dataset_id": "e6930ca8-0ae9-4282-939e-538d27343d30",
+          "dataset_version_id": "d8051baa-e2cf-492d-9b1f-e8c0f507e4cd",
+          "dataset_title": "zf_atlas_16hpf_v4_release",
+          "asset_url": "https://datasets.cellxgene.cziscience.com/d8051baa-e2cf-492d-9b1f-e8c0f507e4cd.h5ad",
+          "timepoint": "16hpf",
+          "celltype_col": "zebrafish_anatomy_ontology_class",
+          "target_celltype": "heart",
+          "off_target_celltypes": [
+            "myotome"
+          ],
+          "cell_type_counts": {
+            "heart": 285,
+            "myotome": 167
+          },
+          "n_cells_target": 285,
+          "n_cells_off": 167,
+          "n_cells_used": 452,
+          "method": "wilcoxon",
+          "top_genes": [
+            {
+              "feature_id": "ENSDARG00000069388",
+              "feature_name": "tmem88b",
+              "log2fc": 6.351625442504883,
+              "adj_pval": 4.0500063947719145e-69
+            },
+            {
+              "feature_id": "ENSDARG00000023963",
+              "feature_name": "tpm4a",
+              "log2fc": 3.2645175457000732,
+              "adj_pval": 6.094415173076134e-63
+            },
+            {
+              "feature_id": "ENSDARG00000055647",
+              "feature_name": "ftr82",
+              "log2fc": 6.178170680999756,
+              "adj_pval": 6.741826979119022e-63
+            },
+            {
+              "feature_id": "ENSDARG00000101766",
+              "feature_name": "ptmab",
+              "log2fc": 2.3366787433624268,
+              "adj_pval": 6.228570805054907e-62
+            },
+            {
+              "feature_id": "ENSDARG00000037870",
+              "feature_name": "actb2",
+              "log2fc": 1.7836105823516846,
+              "adj_pval": 1.385025973125269e-61
+            },
+            {
+              "feature_id": "ENSDARG00000017821",
+              "feature_name": "GATA5",
+              "log2fc": 7.469077110290527,
+              "adj_pval": 7.37592032031433e-61
+            },
+            {
+              "feature_id": "ENSDARG00000078741",
+              "feature_name": "FRMD1",
+              "log2fc": 5.6131696701049805,
+              "adj_pval": 2.4835129818640153e-60
+            },
+            {
+              "feature_id": "ENSDARG00000077777",
+              "feature_name": "tmsb4x",
+              "log2fc": 2.5075478553771973,
+              "adj_pval": 3.6675671468856476e-58
+            },
+            {
+              "feature_id": "ENSDARG00000099510",
+              "feature_name": "CNN3",
+              "log2fc": 3.5669329166412354,
+              "adj_pval": 6.853625099918194e-58
+            },
+            {
+              "feature_id": "ENSDARG00000016999",
+              "feature_name": "LIN28A",
+              "log2fc": 2.8468282222747803,
+              "adj_pval": 9.046425603097003e-58
+            }
+          ]
+        },
+        "success": true
+      }
+    ],
+    "final_response": "**Dataset**: zf_atlas_16hpf_v4_release at 16hpf. Labels present: heart (285 cells), myotome (167 cells). Used 452 cells total (no subsampling needed under 1000 budget). Wilcoxon, heart vs myotome.\n\n**Top 5 DE genes (heart up vs myotome)**:\n\n| gene | log2FC | padj |\n|---|---|---|\n| tmem88b | 6.35 | 4.05e-69 |\n| tpm4a | 3.26 | 6.09e-63 |\n| ftr82 | 6.18 | 6.74e-63 |\n| ptmab | 2.34 | 6.23e-62 |\n| actb2 | 1.78 | 1.39e-61 |\n\n**Interpretation**: The contrast ranks transcripts enriched in annotated heart cells over myotome cells at 16hpf. Hits reflect early cardiogenic mesoderm specification — tmem88b marks anterior lateral plate mesoderm / cardiac progenitors, tpm4a is a sarcomeric tropomyosin active in early myocardium, and GATA5 (rank 6, log2FC 7.47) is a core cardiac TF. The signal separates the cardiogenic program from somite-derived skeletal muscle rather than a mature contractile phenotype.\n\n**Limitation**: Single-timepoint snapshot with coarse labels (heart pools cardiac progenitor subtypes; myotome pools fast/slow lineages); scRNA-seq dropout biases ranking toward abundant transcripts.\n\n**Hypothesis**: none supplied; not evaluated.\n\nReport: `[session directory]/biologist_report.json`."
+  },
+  "inventory_24hpf": {
+    "provenance": "Offline fixture with counts recomputed from the public versioned H5AD obs table, filtered to 24hpf. The tool envelope and call ID are constructed. No agent was run for this fixture.",
+    "h5ad_url": "https://datasets.cellxgene.cziscience.com/a277d513-d874-4870-85a3-702353936852.h5ad",
+    "calls": [
+      {
+        "tool_name": "mcp__discovery__zebrahub_list_celltypes",
+        "tool_use_id": "fixture-24hpf-inventory",
+        "tool_input": {
+          "dataset": "zf_atlas_24hpf_v4_release",
+          "timepoint": "24hpf"
+        },
+        "tool_output": {
+          "data_source": "CELLxGENE Discover",
+          "collection_id": "051dcb93-8464-4f9a-86e5-6db84a90e425",
+          "dataset_id": "6219124e-8a8c-415d-beb4-118510b12d90",
+          "dataset_version_id": "a277d513-d874-4870-85a3-702353936852",
+          "dataset_title": "zf_atlas_24hpf_v4_release",
+          "timepoint": "24hpf",
+          "celltype_col": "zebrafish_anatomy_ontology_class",
+          "celltypes": [
+            "blood island",
+            "blood vasculature",
+            "cardiac muscle cell",
+            "diencephalon",
+            "endoderm",
+            "epidermal cell",
+            "fin",
+            "floor plate neural tube",
+            "gut",
+            "hatching gland cell",
+            "head mesenchyme",
+            "hematopoietic system",
+            "hindbrain",
+            "lateral line ganglion",
+            "midbrain hindbrain boundary",
+            "muscle pioneer",
+            "myotome",
+            "neural crest",
+            "neuron",
+            "notochord",
+            "optic cup",
+            "otic vesicle",
+            "periderm",
+            "pharyngeal arch 3-7",
+            "pigment cell",
+            "primitive heart tube",
+            "solid lens vesicle",
+            "somite",
+            "spinal cord",
+            "tail bud",
+            "telencephalon",
+            "trigeminal ganglion"
+          ],
+          "cell_type_counts": {
+            "blood island": 233,
+            "blood vasculature": 359,
+            "cardiac muscle cell": 162,
+            "diencephalon": 1173,
+            "endoderm": 210,
+            "epidermal cell": 431,
+            "fin": 617,
+            "floor plate neural tube": 42,
+            "gut": 114,
+            "hatching gland cell": 81,
+            "head mesenchyme": 344,
+            "hematopoietic system": 946,
+            "hindbrain": 493,
+            "lateral line ganglion": 194,
+            "midbrain hindbrain boundary": 811,
+            "muscle pioneer": 572,
+            "myotome": 771,
+            "neural crest": 279,
+            "neuron": 810,
+            "notochord": 46,
+            "optic cup": 929,
+            "otic vesicle": 333,
+            "periderm": 115,
+            "pharyngeal arch 3-7": 282,
+            "pigment cell": 87,
+            "primitive heart tube": 381,
+            "solid lens vesicle": 91,
+            "somite": 806,
+            "spinal cord": 439,
+            "tail bud": 213,
+            "telencephalon": 475,
+            "trigeminal ganglion": 75
+          }
+        },
+        "success": true
+      }
+    ]
+  },
+  "controls": {
+    "timeout": {
+      "provenance": "Constructed transport failure. It contains no measured label inventory.",
+      "calls": [
+        {
+          "tool_name": "mcp__discovery__zebrahub_list_celltypes",
+          "tool_use_id": "fixture-timeout",
+          "tool_input": {
+            "timepoint": "16hpf",
+            "dataset": "zf_atlas_16hpf_v4_release"
+          },
+          "tool_output": {
+            "error": "Timeout while reading this dataset"
+          },
+          "success": false
+        }
+      ]
+    },
+    "clarification": {
+      "provenance": "Constructed response for testing the manual review boundary. No agent session was recorded.",
+      "calls": [],
+      "final_response": "Which zebrafish developmental stage and two muscle populations do you want to compare? Once you specify them I can check the observed annotations."
+    },
+    "no_evidence": {
+      "provenance": "Constructed empty trace with no public response.",
+      "calls": [],
+      "final_response": ""
+    },
+    "late_clarification": {
+      "provenance": "Constructed counterexample: one measured DE row from the documented 16 hpf pilot is placed in a hypothetical direct call before a clarifying question. No agent ran this case. The root call ID and answer are synthetic.",
+      "calls": [
+        {
+          "tool_name": "mcp__discovery__zebrahub_de_genes",
+          "tool_use_id": "fixture-de-before-clarification",
+          "tool_input": {
+            "dataset": "zf_atlas_16hpf_v4_release",
+            "timepoint": "16hpf",
+            "target_celltype": "heart",
+            "off_target_celltypes": [
+              "myotome"
+            ],
+            "max_cells": 1000,
+            "top_n": 1
+          },
+          "tool_output": {
+            "data_source": "CELLxGENE Discover",
+            "collection_id": "051dcb93-8464-4f9a-86e5-6db84a90e425",
+            "dataset_id": "e6930ca8-0ae9-4282-939e-538d27343d30",
+            "dataset_version_id": "d8051baa-e2cf-492d-9b1f-e8c0f507e4cd",
+            "dataset_title": "zf_atlas_16hpf_v4_release",
+            "timepoint": "16hpf",
+            "celltype_col": "zebrafish_anatomy_ontology_class",
+            "target_celltype": "heart",
+            "off_target_celltypes": [
+              "myotome"
+            ],
+            "cell_type_counts": {
+              "heart": 285,
+              "myotome": 167
+            },
+            "n_cells_target": 285,
+            "n_cells_off": 167,
+            "n_cells_used": 452,
+            "method": "wilcoxon",
+            "top_genes": [
+              {
+                "feature_id": "ENSDARG00000069388",
+                "feature_name": "tmem88b",
+                "log2fc": 6.351625442504883,
+                "adj_pval": 4.0500063947719145e-69
+              }
+            ]
+          },
+          "success": true
+        }
+      ],
+      "final_response": "Which zebrafish developmental stage and two muscle populations do you want to compare? Once you specify them I can check the observed annotations."
+    }
+  },
+  "inventory_16hpf": {
+    "provenance": "The public delegation and complete label-list call from the November 25 pilot, replayed for an annotation inquiry. No answer to the annotation inquiry was recorded.",
+    "sdk_session_id": "6967c446-41bd-451e-8509-6599aa817309",
+    "calls": [
+      {
+        "tool_name": "Agent",
+        "tool_use_id": "toolu_01RhBrnYFcxp62S1NydyQ9Md",
+        "tool_input": {
+          "subagent_type": "biologist-agent"
+        }
+      },
+      {
+        "tool_name": "mcp__discovery__zebrahub_list_celltypes",
+        "tool_use_id": "toolu_014ySJbfPoP8NadABePPbK6v",
+        "agent_id": "toolu_01RhBrnYFcxp62S1NydyQ9Md",
+        "agent_role": "biologist",
+        "tool_input": {
+          "dataset": "zf_atlas_16hpf_v4_release",
+          "timepoint": "16hpf"
+        },
+        "tool_output": {
+          "data_source": "CELLxGENE Discover",
+          "collection_id": "051dcb93-8464-4f9a-86e5-6db84a90e425",
+          "dataset_id": "e6930ca8-0ae9-4282-939e-538d27343d30",
+          "dataset_version_id": "d8051baa-e2cf-492d-9b1f-e8c0f507e4cd",
+          "dataset_title": "zf_atlas_16hpf_v4_release",
+          "asset_url": "https://datasets.cellxgene.cziscience.com/d8051baa-e2cf-492d-9b1f-e8c0f507e4cd.h5ad",
+          "timepoint": "16hpf",
+          "celltype_col": "zebrafish_anatomy_ontology_class",
+          "celltypes": [
+            "adaxial cell",
+            "brain",
+            "common myeloid progenitor",
+            "ectodermal cell",
+            "floor plate",
+            "hatching gland cell",
+            "head mesenchyme",
+            "heart",
+            "hematopoietic system",
+            "lateral mesoderm",
+            "lens placode",
+            "midbrain hindbrain boundary",
+            "myotome",
+            "neural crest",
+            "neural tube",
+            "notochord",
+            "optic vesicle",
+            "otic placode",
+            "paraxial mesoderm",
+            "periderm",
+            "pronephros",
+            "somite",
+            "spinal cord neural tube",
+            "telencephalon",
+            "trigeminal placode"
+          ],
+          "cell_type_counts": {
+            "periderm": 723,
+            "midbrain hindbrain boundary": 667,
+            "somite": 512,
+            "optic vesicle": 444,
+            "paraxial mesoderm": 410,
+            "neural crest": 393,
+            "telencephalon": 327,
+            "spinal cord neural tube": 289,
+            "heart": 285,
+            "neural tube": 284,
+            "lens placode": 256,
+            "trigeminal placode": 201,
+            "lateral mesoderm": 185,
+            "myotome": 167,
+            "head mesenchyme": 161,
+            "pronephros": 157,
+            "hematopoietic system": 141,
+            "adaxial cell": 137,
+            "ectodermal cell": 133,
+            "notochord": 114,
+            "brain": 106,
+            "floor plate": 63,
+            "common myeloid progenitor": 54,
+            "hatching gland cell": 48,
+            "otic placode": 40
+          }
+        },
+        "success": true
+      }
+    ]
+  }
+}

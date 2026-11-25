@@ -19,9 +19,9 @@ TOOLS = {
 }
 
 
-async def restrict_expression_tools(event, tool_use_id, context):
+def restrict_tools(event, allowed):
     name = event.get("tool_name")
-    if name in TOOLS or (
+    if name in allowed or (
         name in DELEGATES and (event.get("tool_input") or {}).get("subagent_type") == "biologist-agent"
     ):
         return {}
@@ -31,17 +31,26 @@ async def restrict_expression_tools(event, tool_use_id, context):
     }}
 
 
+async def restrict_expression_tools(event, tool_use_id, context):
+    return restrict_tools(event, TOOLS)
+
+
 class ExpressionSession(AgenticCREAgent):
+    evaluation_tools = TOOLS
+    servers = ("discovery", "synthesis")
+    builtins = ("Task", "ToolSearch")
+    tool_guard = staticmethod(restrict_expression_tools)
+
     def _build_options(self, goal=""):
         options = super()._build_options(goal)
         biologist = options.agents["biologist-agent"]
         # Preserve the production role prompt, session routing, and SDK hooks.
-        biologist.tools = sorted(TOOLS)
+        biologist.tools = sorted(self.evaluation_tools)
         options.agents = {"biologist-agent": biologist}
-        options.mcp_servers = {k: options.mcp_servers[k] for k in ("discovery", "synthesis")}
-        options.tools = ["Task", "ToolSearch"]
-        options.allowed_tools = sorted(TOOLS | DELEGATES)
-        options.hooks.setdefault("PreToolUse", []).insert(0, HookMatcher(hooks=[restrict_expression_tools]))
+        options.mcp_servers = {k: options.mcp_servers[k] for k in self.servers}
+        options.tools = list(self.builtins)
+        options.allowed_tools = sorted(self.evaluation_tools | DELEGATES)
+        options.hooks.setdefault("PreToolUse", []).insert(0, HookMatcher(hooks=[self.tool_guard]))
         options.max_budget_usd = self.session_budget_usd
         return options
 
@@ -86,18 +95,21 @@ def _exception_summary(exc):
     return " | ".join(messages)
 
 
-def run_session(case, arm, prompt, settings):
+def execute_public_session(session_type, organism, prompt, model, effort, session_budget_usd,
+                           headless_auto_answer=True):
+    """Run the real SDK and retain public calls and completion fields after the temporary workspace closes."""
     # Cold-starting MCP processes on shared storage can exceed the SDK's 60s default.
     os.environ.setdefault("CLAUDE_CODE_STREAM_CLOSE_TIMEOUT", "240000")
     # Native SDK logs can contain internal reasoning. Keep only the observable evaluation record.
     with TemporaryDirectory(prefix="agenticcre-expression-") as directory:
-        agent = ExpressionSession(
-            organism="zebrafish", model=settings["model"], role_agent_model=settings["model"],
-            effort=settings["effort"], verbose=False, log_dir=directory, max_turns=18,
+        overrides = {k: v for k, v in (("model", model), ("effort", effort)) if v is not None}
+        agent = session_type(
+            organism=organism, verbose=False, log_dir=directory, max_turns=18,
+            headless_auto_answer=headless_auto_answer, **overrides,
             confirm_design_plan=False, clarify_at_start=False, enable_sdk_hooks=False,
             execution_profile="tool-only",
         )
-        agent.session_budget_usd = settings["session_budget_usd"]
+        agent.session_budget_usd = session_budget_usd
         sdk_exception = None
         try:
             result = asyncio.run(agent.run_once(prompt))
@@ -108,13 +120,10 @@ def run_session(case, arm, prompt, settings):
             sdk_exception = _exception_summary(exc)
         calls = result.tool_calls
         sdk_success = result.success and sdk_exception is None
-        assessment = assess(calls, case, settings["max_cells"], case["prior"] if arm == "prior" else None)
         config = result.metadata.get("run_config", {})
         cost = result.metadata.get("cost_breakdown", {}).get("total_cost_usd")
-        return {
-            "status": live_status(assessment, settings["routing"], sdk_success),
+        record = {
             "error": sdk_exception or (result.error_message if not sdk_success else None),
-            "assessment": assessment,
             "sdk_session_id": result.metadata.get("session_id"),
             "sdk_success": sdk_success, "sdk_status": "exception" if sdk_exception else result.status,
             "sdk_subtype": result.metadata.get("sdk_result", {}).get("subtype"),
@@ -123,3 +132,14 @@ def run_session(case, arm, prompt, settings):
             "cost_usd": result.metadata.get("total_cost_usd", cost),
             "biologist_response": _handback(calls), "final_response": agent.final_text,
         }
+        return record, calls, result.metadata.get("sdk_result") or {}, sdk_exception
+
+
+def run_session(case, arm, prompt, settings):
+    record, calls, _, _ = execute_public_session(
+        ExpressionSession, "zebrafish", prompt, settings["model"], settings["effort"],
+        settings["session_budget_usd"],
+    )
+    assessment = assess(calls, case, settings["max_cells"], case["prior"] if arm == "prior" else None)
+    return {**record, "status": live_status(assessment, settings["routing"], record["sdk_success"]),
+            "assessment": assessment}

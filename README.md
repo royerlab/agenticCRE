@@ -68,6 +68,10 @@ orchestrator, with paired prompts to test how biological priors affect the Biolo
 interpretation. Each session records who ran DE, how many cells were used, and the
 ranked genes alongside the public answers. [Run and review the evaluation](scripts/biologist_eval/README.md)
 
+The Biologist retrieval tests cover human, mouse and zebrafish data. They check the
+requested population, measured counts, data provenance and scientific answer while
+allowing different routes through the tools. [Retrieval tests and release criteria](scripts/biologist_eval/retrieval.md)
+
 The ML coordinator scores these endogenous sequences as enhancer candidates, and the
 Computational Biologist analyzes them alongside optimized designs. A design plan can
 also select a retrieved sequence as an optimization seed. The zebrafish midbrain–hindbrain

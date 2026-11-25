@@ -1,5 +1,7 @@
 # Evaluate the Biologist on Zebrahub RNA
 
+For release decisions on data retrieval, use the nine-case behavioral panel. It checks the requested cohort, observed data and public answer across three species while allowing different tools and model configurations. [Retrieval cases and readiness criteria](retrieval.md)
+
 The panel contains 12 same-stage expression contrasts across ten Zebrahub datasets, from 10 hours to 10 days post-fertilization. Each case specifies two observed cell labels, the published dataset version and a literature-supported biological hypothesis. The baseline arm asks for the comparison. The prior arm adds that hypothesis to the same question in a fresh session. Both use the production orchestrator and Biologist with tools restricted to RNA expression and reporting. [Case definitions and sources](cases.json)
 
 ## Run the panel
