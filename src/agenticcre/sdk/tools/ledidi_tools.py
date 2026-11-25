@@ -506,6 +506,41 @@ class LedidiZeroEditError(LedidiError):
 # TOOL FUNCTIONS
 # =============================================================================
 
+def _resolve_scaffold(cargo_seq, minimal_promoter_seq, verbose=False):
+    """Fill in the default reporter scaffold when the caller named neither part.
+
+    Returns ``(cargo_seq, minimal_promoter_seq, source)``. ``source`` is
+    ``'default_scaffold'`` when the registry default was applied and
+    ``'caller'`` when it was not.
+
+    ``decima_optimize`` applies this same rule at ``decima_tools.py``: the
+    realistic scaffold is used unless the caller names a cargo, in which case
+    the minimal promoter is dropped too, because half a scaffold is a third
+    construct that nothing was measured on.
+
+    ``ledidi_edit`` defaulted both arguments to a bare element, which is the
+    regime where the edit penalty exceeds the whole objective. That is issue
+    #517's zero-edit result, measured on GPU jobs 38509573 and 38361302.
+    """
+    if cargo_seq is not None or minimal_promoter_seq is not None:
+        return cargo_seq, minimal_promoter_seq, "caller"
+
+    from agenticcre.construct import build_scaffold
+    scaffold = build_scaffold()
+    if verbose:
+        print(
+            f"Using realistic scaffold: {scaffold.minimal_promoter.full_name} "
+            f"+ {scaffold.fp.name} + SV40 polyA "
+            f"(minP {len(scaffold.minimal_promoter_seq)}bp, "
+            f"cargo {len(scaffold.transcript_body)}bp)"
+        )
+    return (
+        scaffold.transcript_body,
+        scaffold.minimal_promoter_seq,
+        "default_scaffold",
+    )
+
+
 def ledidi_edit(
     sequence: str,
     target_celltype: str,
@@ -522,7 +557,11 @@ def ledidi_edit(
     objective_mode: str = "simple",  # "simple" (T-B) or "log_gap" (log(T+e)-log(B+e))
     ratio_epsilon: float = 0.1,  # epsilon used by the log_gap objective
     target_specificity: float = 5.0,  # setpoint Ledidi drives toward; see y_bar below
-    cargo_seq: str = "",  # appended after the element (e.g. EBFP) for matched context
+    # None for BOTH cargo_seq and minimal_promoter_seq selects the registry
+    # default scaffold: beta-globin minimal promoter + mNeonGreen + SV40 polyA,
+    # the same one decima_optimize builds. Naming either one turns the default
+    # off, so cargo_seq='' with minimal_promoter_seq='' gives a bare element.
+    cargo_seq: Optional[str] = None,
     insertion_site: Optional[str] = None,  # registry site name; None = registry default
     minimal_promoter_seq: Optional[str] = None,  # None = whatever the instance carries
     allow_zero_edits: bool = False,  # opt out of the zero-edit guard; see below
@@ -635,6 +674,26 @@ def ledidi_edit(
     # tools, which means a caller running on the real reporter has to pass it in.
     # Setting it here makes the two predict_activity calls below score the same
     # construct the optimization edits.
+    # The scaffold. A bare element is not a weaker reporter construct, it is a
+    # different one, and it is the reason this function returned the input
+    # unchanged at its own default. On a bare element the whole objective spans
+    # about 4e-04, so the per-edit penalty costs more than any edit can buy and
+    # zero edits is the optimum Ledidi correctly returns. On the reporter the
+    # objective reaches T ~ 4.0 and the same penalty is three orders of
+    # magnitude smaller than the gain.
+    #
+    # The default is build_scaffold(), the same realistic scaffold
+    # decima_optimize uses: beta-globin minimal promoter + mNeonGreen + SV40
+    # polyA at pIGLET14a, from configs/constructs.yaml. It is NOT the EBFP
+    # cargo, which build_scaffold(legacy=True) reproduces and which carries no
+    # minimal promoter. T and B are not comparable across those two scaffolds.
+    #
+    # An explicit cargo_seq or minimal_promoter_seq turns the default off, so
+    # cargo_seq='' with minimal_promoter_seq='' still selects the bare element.
+    cargo_seq, minimal_promoter_seq, scaffold_source = _resolve_scaffold(
+        cargo_seq, minimal_promoter_seq, verbose=verbose,
+    )
+
     if minimal_promoter_seq is not None:
         tools.minimal_promoter_seq = minimal_promoter_seq
     mp_seq = tools.minimal_promoter_seq or ""
@@ -1047,6 +1106,10 @@ def ledidi_edit(
         "element_bp": len(sequence),
         "minimal_promoter_bp": len(mp_seq),
         "cargo_bp": len(cargo_seq),
+        # Which scaffold ran. A reader comparing two results must not have to
+        # infer this from cargo_bp, and T/B are not comparable across scaffolds.
+        "scaffold_source": scaffold_source,
+        "bare_element": not cargo_seq and not mp_seq,
         "tss_offset": int(tools.tss_offset),
         "window_size": int(tools.window_size),
         "locus": f"chr{tools.chrom}:{tools.tss_start}",
@@ -1119,6 +1182,14 @@ def ledidi_optimize(
     # historical base of 42, but each restart now gets base + restart, so the
     # starts differ. Restart 0 always uses the caller's start_sequence.
     seed: Optional[int] = None,
+    # The scaffold. This wrapper used to take no scaffold arguments at all, so
+    # every call ran the bare-element path whatever the caller wanted, and the
+    # bare path cannot pay the edit penalty. These three forward to ledidi_edit
+    # and carry its defaults, so ledidi_optimize and ledidi_edit now score the
+    # same construct when called the same way.
+    cargo_seq: Optional[str] = None,
+    insertion_site: Optional[str] = None,
+    minimal_promoter_seq: Optional[str] = None,
     allow_zero_edits: bool = False,
     verbose: bool = True,
     output_csv: Optional[str] = None,
@@ -1243,6 +1314,9 @@ def ledidi_optimize(
                 tau=tau,
                 l=l,
                 batch_size=batch_size,
+                cargo_seq=cargo_seq,
+                insertion_site=insertion_site,
+                minimal_promoter_seq=minimal_promoter_seq,
                 allow_zero_edits=allow_zero_edits,
                 verbose=verbose,
                 output_csv=restart_csv,

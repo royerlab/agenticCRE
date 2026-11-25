@@ -1167,8 +1167,12 @@ def _ledidi_response(result: Dict[str, Any]) -> Dict[str, Any]:
             "batch_size": {
                 "type": "integer",
                 "description": (
-                    "Batch size for gradient estimation (default: 2). Larger "
-                    "values raise 'integer out of range' on the 524 kb context."
+                    "Batch size for gradient estimation (default: 2). On the "
+                    "524 kb context each sequence in the batch costs about 1 GB "
+                    "of GPU memory: measured on an A100-40GB, batch_size=16 "
+                    "raises torch.OutOfMemoryError trying to allocate 16 GiB "
+                    "while batch_size=2 completes. A larger card raises the "
+                    "threshold rather than removing it."
                 ),
                 "default": 2,
             },

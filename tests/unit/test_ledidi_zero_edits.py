@@ -157,6 +157,16 @@ def wire(monkeypatch):
             timepoint="16hpf",
             max_iter=60,
             batch_size=2,
+            # Pin the scaffold. These tests measure the EDIT PENALTY against
+            # one edit's worth, and the stub oracle's window is sized for a
+            # bare element. Taking ledidi_edit's default instead would drop a
+            # 129 bp minimal promoter and an 852 bp cargo into that window and
+            # measure the geometry rather than the arithmetic. Issue #517's
+            # scaffold fix moved that default, and these tests went red while
+            # the thing they test was unchanged, which is the tell that they
+            # were reading a global instead of stating their own setup.
+            cargo_seq="",
+            minimal_promoter_seq="",
             verbose=False,
         )
         call.update(kwargs)
