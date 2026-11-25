@@ -7,11 +7,13 @@ apart because the answers disagree on the case that matters most. An HPC login
 node has no local CUDA device and still runs every optimizer call on an A40,
 because the execution router submits the call to a GPU partition.
 
-The choice matters because the two optimizers differ by about two orders of
-magnitude in cost per call. On a GPU, ``decima_optimize`` (greedy ISM) takes
-about 16 minutes and ``ledidi_optimize`` about 0.8 minutes. ISM spends
+The choice matters because the two optimizers differ sharply in cost per call.
+On a GPU, ``decima_optimize`` (greedy ISM) takes about 16 minutes. ISM spends
 ``element_length x 3`` unbatched forward passes of a 524 kb model per iteration
 -- 60,000 of them at the default 100 iterations -- which is why it needs a GPU.
+The old companion figure of 0.8 minutes for ``ledidi_optimize`` timed runs that
+made no edits; see ``_LEDIDI_GPU_MINUTES`` below for what has and has not been
+measured since.
 
 Ledidi's CPU wall-clock has never been measured. This module reports ``None``
 for that estimate rather than inventing one.
@@ -34,11 +36,22 @@ from agenticcre.sdk.environment import (
 # per-call timings. Real runs that produced real designs.
 _ISM_GPU_MINUTES = 16.0
 
-# Ledidi on a GPU is NOT KNOWN. The 0.8 min figure that circulates (and that an
-# earlier version of this file quoted) comes from probes taken BEFORE the
-# edit-penalty fix, when every Ledidi call returned the input sequence
+# Ledidi on a GPU is still NOT QUOTED. The 0.8 min figure that circulates (and
+# that an earlier version of this file quoted) comes from probes taken BEFORE
+# the edit-penalty fix, when every Ledidi call returned the input sequence
 # unchanged. It times a no-op, so it is not a speed anchor for a run that
-# actually edits. Quote nothing until a post-fix GPU run exists.
+# actually edits.
+#
+# Post-fix GPU runs now exist (issue #517, job 38361302, NVIDIA L40S, 160 bp
+# element, max_iter=200, batch_size=2): a run that EDITS takes 238.7 s (n=3,
+# spread 0.1 s), and a run that refuses takes 119.5 s because it early-stops at
+# 100 iterations. Those are two different events and a single mean over them
+# would describe neither.
+#
+# The constant stays None anyway. _ISM_GPU_MINUTES above was taken on an A40 at
+# a different element length, so the pair is not a like-for-like comparison, and
+# this module's docstring no longer claims one. Quote a Ledidi figure only
+# beside an ISM run on the same hardware.
 _LEDIDI_GPU_MINUTES: Optional[float] = None
 
 # Ledidi on a CPU, measured 2026-09-11 on the real DanioDecima checkpoint:
