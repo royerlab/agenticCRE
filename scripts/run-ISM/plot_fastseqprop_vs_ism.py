@@ -59,7 +59,15 @@ def normalize_ism(df):
 
     ISM columns: round, specificity, target_mean, background_mean, time_elapsed
     Returns: iteration, score, target_mean, background_mean, time_elapsed
+
+    Round 0 is the UNMUTATED seed, which the producer writes so a consumer can
+    see the true starting point. It is not a step of the search, and
+    plot_summary_bars takes an idxmax over `score`, so on a declining
+    trajectory the seed would be reported as the ISM arm's best. FastSeqProp
+    goes through normalize_fsp and has no `round` column.
     """
+    if "round" in df.columns:
+        df = df[pd.to_numeric(df["round"], errors="coerce") != 0]
     return pd.DataFrame({
         'iteration': df['round'],
         'score': df['specificity'],
