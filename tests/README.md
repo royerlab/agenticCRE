@@ -153,3 +153,20 @@ Check job status and output:
 squeue -u $USER
 tail -f logs/e2e_test_<jobid>_output.log
 ```
+
+## What CI covers
+
+A hosted runner and the HPC login node run different parts of this suite, and eight tests run
+in neither. Measured 2026-11-25 at `b24f6bbe`:
+
+| | hosted runner (CI) | HPC login node |
+|---|---|---|
+| collected | 5270 | 5270 |
+| skipped | 176 | 11 |
+
+One of those 176 is a whole module of fourteen tests, skipped at collection and counted once.
+
+Before you read a green CI as a clean suite, read
+[`docs/reference/ci-test-coverage.md`](../docs/reference/ci-test-coverage.md). It lists every
+skipped test, why it skips, which eight run nowhere, and what `CORE_MINIMUMS` in
+`.github/scripts/check_test_coverage.py` can and cannot guard.
