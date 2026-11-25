@@ -3,35 +3,50 @@
 Answers #558. Two environments run this suite and neither runs all of it. This file records
 which tests run where, so the next session does not measure it again.
 
-Measured 2026-11-25. Commit `16020815` plus the one workflow line of PR #562.
+Measured 2026-11-25 at `b24f6bbe`.
 
 ## Summary
 
 | | hosted runner (CI) | HPC login node |
 |---|---|---|
 | environment | ubuntu-latest, plain pip, CPU-only | gReLu conda env |
-| collected | 5233 of 5247 | 5233 of 5247 |
-| passed | 5034 | 5208 |
-| failed | 24 | 14 |
-| **skipped** | **175** | **11** |
-| wall time | about 3 min | 44 min |
+| collected | 5270, 14 deselected | 5270, 14 deselected |
+| passed | 5072 | 5245 |
+| failed | 9 | 14 |
+| **skipped** | **176** | **11** |
+| wall time | about 3 min | 30 min |
 
-164 more tests skip on a runner than on HPC. Eight tests run in neither place.
+165 more tests skip on a runner than on HPC. Eight tests run in neither place, and one whole
+module of fourteen tests is counted as a single skip.
 
 ### How each number was produced
 
-CI: run `45676694880`, all three Python versions, identical to the last digit. The skip list
-is the 175 `SKIPPED` lines of the 3.10 job log, and the count reconciles exactly.
+CI: run `45689697005`, all three Python versions. They agree to the last digit, which
+`fail-fast: false` made visible for the first time. The skip list is the 175 `SKIPPED` lines of
+the 3.10 job log plus one collection-time skip, and the count reconciles exactly:
 
-HPC: worktree `agenticCRE-ci-failfast`, `source ./scripts/activate_grelu.sh` then
+```
+collecting ... collected 5270 items / 14 deselected / 1 skipped / 5256 selected
+= 9 failed, 5072 passed, 176 skipped, 14 deselected in 185.72s (0:03:05)
+```
+
+9 + 5072 + 175 = 5256 selected. The 176th skip never enters the selection; see §2.5.
+
+HPC: worktree `agenticCRE-skip-inventory`, `source ./scripts/activate_grelu.sh` then
 `./scripts/assert_agenticcre_tree.sh` as its own command, printing
-`OK: agenticcre -> .../agenticCRE-ci-failfast/src/agenticcre/__init__.py`. Then:
+`OK: agenticcre -> .../agenticCRE-skip-inventory/src/agenticcre/__init__.py`. Then:
 
 ```
 PYTHONPATH=$PWD/vendor/figure-style:$PWD/src MPLBACKEND=Agg TEST_MODE=fast \
   pytest tests/ -m 'not e2e and not slow' -q -rs
-14 failed, 5208 passed, 11 skipped, 14 deselected in 2642.67s (0:44:02)
+14 failed, 5245 passed, 11 skipped, 14 deselected in 1810.82s (0:30:10)
 ```
+
+### Stability of this inventory
+
+The 175 runtime skips are byte-for-byte the same list as at `16020815`, two merges earlier,
+even though the failure count fell from 24 to 9 over those merges. The skip population moves
+more slowly than the failure population, so this file keeps its value between refreshes.
 
 ## 1. Eight tests run in neither environment
 
@@ -128,6 +143,45 @@ silent there.
 `tests/test_llm_backends.py`, 2 of 33: `TestClaudeBackendIntegration::test_real_chat` and
 `TestOpenAIBackendIntegration::test_real_chat`. These should not run in CI.
 
+### 2.5 One module skips at collection, and costs one line
+
+The counts above have 175 runtime skips against a reported 176. The missing one is
+`tests/unit/test_ledidi_zero_edits.py`, which calls `importorskip` at module scope:
+
+```python
+torch = pytest.importorskip("torch")      # line 46
+pytest.importorskip("grelu")
+pytest.importorskip("ledidi")
+```
+
+`ledidi` is not installed on a runner, so the module is skipped during collection. pytest
+counts that as **one** skip no matter how many tests the module holds. This one holds
+**fourteen**.
+
+Two consequences.
+
+**It is invisible to `check_collection`.** That check reads `pytest --collect-only` output and
+counts node ids per module. A module skipped at collection emits no node ids, so it cannot be
+distinguished from a module that was deleted. The only trace in the whole CI log is a
+`black --check` line naming the file.
+
+**The tests it holds guard the fix for #517.** That fix merged as PR #563 on 2026-11-25, after
+the issue stayed open for 73 days. Its fourteen regression tests do not run on CI. They do run
+on HPC, where `ledidi` is importable — verified directly:
+
+```
+$ python -c "import torch, grelu, ledidi"   # in the gReLu env
+torch: present   grelu: present   ledidi: present
+```
+
+The three sibling files from the same merge use function-scoped guards and do run on CI:
+`test_ledidi_batch_size_parity.py` (3 cases), `test_ledidi_restart_starts_differ.py` (4) and
+`test_ledidi_scaffold_default.py` (14).
+
+A module-scoped `importorskip` is not wrong, but it hides fourteen tests behind one line in a
+tally and behind nothing at all in the collection guard. A function-scoped guard, or a
+`pytestmark` with a reason, would keep the count honest.
+
 ## 3. The 11 HPC skips
 
 | test | reason |
@@ -147,7 +201,8 @@ each other for those. They are complementary, not holes.
 ### Cross-check
 
 A second HPC run, over only the 25 modules of §2 rather than the whole suite, gives
-`7 failed, 567 passed, 9 skipped in 2046.89s`. Nine of the eleven skips above fall inside those
+`7 failed, 567 passed, 9 skipped in 2046.89s` (taken at `16020815`; the skip set is unchanged
+since). Nine of the eleven skips above fall inside those
 25 modules. The two that do not are `test_package_version.py:318` and
 `test_zebrafish_prompt_checkpoint_awareness.py:399`, whose modules skip nothing on a runner.
 9 + 2 = 11, so the two runs agree.
@@ -182,15 +237,15 @@ the three options; none is free.
 ### Two listed modules are failing right now
 
 `tests/integration/test_mcp_inventory_stdio.py` and `tests/integration/test_mcp_data_dispatch_stdio.py`
-are in `CORE_MINIMUMS` and are among CI's 24 failures. The guard counts cases, not outcomes, so
+are in `CORE_MINIMUMS` and are among CI's 9 failures. The guard counts cases, not outcomes, so
 a failing test still satisfies its minimum. That is the intended design — the guard detects
 disappearance, not breakage — but it is worth stating, because a green coverage step next to a
 red test step reads as a contradiction otherwise.
 
 ### `TOTAL_MINIMUM` no longer bounds anything
 
-`TOTAL_MINIMUM = 2700`, and its comment cites a 2755 baseline from 2026-10-01. CI now collects
-**5233**. The suite could lose 2533 tests, nearly half, without that check firing. Raising it
+`TOTAL_MINIMUM = 2700`, and its comment cites a 2755 baseline from 2026-10-01. CI now selects
+**5256**. The suite could lose 2556 tests, nearly half, without that check firing. Raising it
 is a judgement call about headroom and belongs to whoever owns the gate.
 
 ## 5. Candidates for `CORE_MINIMUMS`
@@ -200,15 +255,19 @@ are not listed. Recorded as candidates; this file changes nothing.
 
 | module | collected on CI | the invariant |
 |---|---|---|
-| `tests/unit/test_de_target_selection.py` | 15, and 17 after PR #560 | DE target selection is explicit and independent of atlas row order. All 15 went red wholesale on 2026-11-25 (#559) |
+| `tests/unit/test_de_target_selection.py` | 17, none skipped | DE target selection is explicit and independent of atlas row order. All 15 went red wholesale on 2026-11-25, repaired in PR #560 (#559) |
 | `tests/unit/test_prompt_grounding_and_provenance.py` | 28, none skipped | every registered MCP tool appears once in the prompt's server map. Failing now (#553) |
 | `tests/unit/test_polygraph_organism_guard.py` | 36, one skipped | the prompt never names a `compute_qc_score` field the tool does not accept. Failing now (#553) |
 
 `test_polygraph_organism_guard.py` skips one test on a runner (polygraph), so it would need one
 `OPTIONAL_CORE_SKIPS` entry. The other two skip nothing.
 
-Do not add any of these while they are failing. A minimum added to a red module locks the red
-in; add it after the module is green, so the entry records a state that was true.
+Do not add a minimum to a module that is failing. The entry would record a state that was never
+true, and it locks the red in.
+
+By that rule, `test_de_target_selection.py` is the only one ready. It is green on CI since
+PR #560, it skips nothing on a runner, and it has already demonstrated the failure mode a
+minimum catches. The other two wait on #553.
 
 ## 6. What this file does not settle
 
@@ -217,6 +276,9 @@ in; add it after the module is green, so the entry records a state that was true
 - Whether the gitignored similarity matrix should be fetchable, which would move five tests out
   of §1.
 - Whether `TOTAL_MINIMUM` should be raised, and to what.
+- Whether `tests/unit/test_ledidi_zero_edits.py` should guard its imports per function rather
+  than per module, so its fourteen tests count as fourteen skips instead of one and become
+  visible to `check_collection`.
 - Whether CI should install gReLU, which is the only way the six `repo_id` tests become
   guardable by the gate the project already has.
 
