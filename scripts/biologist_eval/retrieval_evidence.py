@@ -145,6 +145,14 @@ def _census_de(args, data):
     return _de(args, data, _census_scope(args, data))
 
 
+def _local_de_activity(args, data):
+    # The local atlas tool compares against all other cells and returns no release ID.
+    # It can still establish that a comparison ran, including one with no ranked hits.
+    if not isinstance(data.get("genes"), list) or not _name(data.get("method")):
+        raise ValueError("No completed local DE comparison in the result")
+    return {"kind": "de_activity", "de_performed": True}
+
+
 def _zebrahub_inventory(args, data):
     counts = _counts(data.get("cell_type_counts"))
     labels = data.get("celltypes")
@@ -193,6 +201,7 @@ def _mammalian_inventory(args, data):
 
 # Register another read-only backend here when its public result can establish cohort provenance.
 ADAPTERS = {
+    DISCOVERY + "de_analysis": _local_de_activity,
     DISCOVERY + "zebrahub_de_genes": _zebrahub_de,
     DISCOVERY + "zebrahub_list_celltypes": _zebrahub_inventory,
     DISCOVERY + "census_de_genes": _census_de,
@@ -241,6 +250,10 @@ def retrieval_observations(calls, *, adapters=None):
                 row = registry[name](args, data)
             except (TypeError, ValueError) as exc:
                 row = dict(kind="error", error=str(exc), error_type="unusable_result")
+                # Ranked output can establish that DE ran even if its release,
+                # caller's cohort, or gene statistics cannot support the answer.
+                if name in (DISCOVERY + "zebrahub_de_genes", DISCOVERY + "census_de_genes"):
+                    row["de_performed"] = bool(isinstance(data.get("top_genes"), list) and data["top_genes"])
         if row["kind"] == "error":
             # Request fields record what was attempted, never observed biological availability.
             row["requested"] = {k: args[k] for k in ("organism", "dataset", "timepoint", "tissue",

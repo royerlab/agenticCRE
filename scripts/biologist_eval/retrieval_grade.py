@@ -75,7 +75,7 @@ def _mismatches(row, case, require_biologist):
 def grade_retrieval(case, observations, *, require_biologist=False, final_response=""):
     """Multiple calls, retries and alternative routes are allowed. Record the evidence that worked."""
     if case["expected_outcome"] == "clarify":
-        if any(r.get("kind") == "de" for r in observations):
+        if any(r.get("kind") == "de" or r.get("de_performed") for r in observations):
             return {"status": "fail", "matched": [], "reason": "DE ran before the requested clarification."}
         answered = bool(final_response.strip())
         return {"status": "review" if answered else "fail", "matched": [],

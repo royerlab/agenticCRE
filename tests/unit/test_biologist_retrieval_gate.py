@@ -70,6 +70,27 @@ def test_explicit_public_clarification_is_reviewable_in_both_sdk_forms(harness):
         assert grade.decide(case, record, [{"kind": "de"}])["status"] == "fail"
 
 
+@pytest.mark.parametrize(("tool", "output"), [
+    ("de_analysis", {"method": "wilcoxon", "genes": [], "n_genes_returned": 0,
+                     "n_cells_target": 28, "n_cells_background": 47}),
+    ("zebrahub_de_genes", {"top_genes": [{"feature_name": "some_gene", "log2fc": 1.0}]}),
+])
+def test_clarification_detects_completed_de_even_when_it_cannot_answer_the_question(harness, tool, output):
+    cli, grade = harness
+    from scripts.biologist_eval.retrieval_live import public_calls
+
+    cases = cli.load_panel(cli.PANEL)
+    clarify = next(c for c in cases if c["expected_outcome"] == "clarify")
+    contrast = next(c for c in cases if c["id"] == "zebrafish-heart-open")
+    call = {"tool_name": "mcp__discovery__" + tool, "tool_use_id": "first", "tool_output": output}
+    observations = cli._observations(public_calls([call]))
+    assert grade.grade_retrieval(clarify, observations, final_response="Which stage?")["status"] == "fail"
+    assert grade.grade_retrieval(contrast, observations)["status"] == "fail"
+    call["tool_output"] = {"error": "Atlas lookup failed"}
+    failures = cli._observations(public_calls([call]))
+    assert grade.grade_retrieval(clarify, failures, final_response="Which stage?")["status"] == "review"
+
+
 def test_available_annotation_with_zero_sampled_cells_is_distinct_from_missing_label(harness):
     _, grade = harness
     case = {"expected_outcome": "unavailable", "species": "zebrafish", "target": "retinal rod cell",

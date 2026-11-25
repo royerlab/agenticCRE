@@ -11,7 +11,7 @@ from .sdk_session import DELEGATES, ExpressionSession, execute_public_session, r
 NAVIGATION = {
     "mcp__discovery__" + name for name in (
         "atlas_search", "atlas_info", "atlas_check_local", "list_available_species",
-        "zebrahub_list_datasets", "list_available_celltypes", "de_analysis", "census_validate_expression",
+        "zebrahub_list_datasets", "list_available_celltypes", "census_validate_expression",
     )
 }
 DATA_TOOLS = RETRIEVAL_TOOLS | NAVIGATION
