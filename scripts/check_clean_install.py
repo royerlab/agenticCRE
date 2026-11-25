@@ -54,7 +54,7 @@ SMOKE = textwrap.dedent('''
     assert torch.version.cuda is None, torch.version.cuda
 
     servers = create_all_servers()
-    expected = {'prediction': 8, 'optimization': 13, 'analysis': 17,
+    expected = {'prediction': 9, 'optimization': 13, 'analysis': 17,
                 'discovery': 20, 'synthesis': 5, 'mammalian': 4}
     assert set(servers) == set(expected), set(servers)
     for name, config in servers.items():
@@ -75,6 +75,8 @@ SMOKE = textwrap.dedent('''
                     assert len(names) == expected[name], (name, names)
                     assert len(names) == len(set(names)), (name, names)
                     inventories[name] = names
+                    if name == 'prediction':
+                        assert 'list_models' in names, names
                     if name == 'analysis':
                         assert 'pareto_rank' in names, names
                         result = await asyncio.wait_for(session.call_tool(
