@@ -37,7 +37,7 @@ jobs:
       uses: actions/checkout@v4
       with:
         repository: yangjun9095/claude-plugins
-        ref: 33374b68a83f040b3b489da6287cc305a5ecdb74
+        ref: dd6533f52f41ad23046ea0df4d6640dab7bd829b
         path: .ci-plugins
 
     # These tests use CPU execution and mocked model inference. Constrain the
