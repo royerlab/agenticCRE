@@ -1104,6 +1104,34 @@ def _record(name, args, payload, call_id):
     }
 
 
+@pytest.mark.parametrize("width", [60, 100, 200])
+def test_public_report_preserves_source_for_a_wrapped_fasta_record(width):
+    agent = AgenticCREAgent()
+    agent._result.tool_calls.append(_record(
+        "mcp__discovery__extract_genomic_sequences", {}, {"sequences": [{"sequence": TOOL_SEQUENCE}]}, "source"
+    ))
+    lines = [TOOL_SEQUENCE[i:i + width].lower() for i in range(0, len(TOOL_SEQUENCE), width)]
+    agent._final_text = "\r\n".join(["Selected candidate", "```fasta", ">candidate description", *lines, "```"])
+    result = agent.get_design_result(user_goal=ANALYSIS_GOAL)
+    candidate = result.metadata["endogenous_candidate"]
+    assert candidate["sequence"] == TOOL_SEQUENCE
+    assert candidate["source"]["tool_use_id"] == "source"
+
+
+def test_final_answer_candidates_remain_separate_and_ties_follow_text_order():
+    from agenticcre.sdk.sequence_evidence import final_answer_sequence
+
+    short = "A" * 60
+    for text in (f"{short}\n{short}", f">a\n{short}\n>b\n{short}",
+                 f">a\n{short}\n\n{short}", f">a\n{short}\nReport follows\n{short}"):
+        assert final_answer_sequence(text) is None
+    inline = "C" * 120
+    fasta = f">record\n{short}\n{short}"
+    assert final_answer_sequence(f"{fasta}\nFinal quote: {inline}") == short * 2
+    assert final_answer_sequence(f"Quoted {inline}\n{fasta}") == inline
+    assert final_answer_sequence(f"Quoted {inline}\n{fasta}\nA") == short * 2 + "A"
+
+
 def test_scored_genomic_candidate_is_attributed_through_final_result():
     agent = AgenticCREAgent()
     agent._result.tool_calls.extend([
