@@ -25,7 +25,6 @@ Usage (interactive mode):
 
 import json
 import math
-import re
 import tempfile
 import time
 import uuid
