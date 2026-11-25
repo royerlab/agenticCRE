@@ -125,20 +125,44 @@ for l in sys.stdin:
 print(c)"
 ```
 
-## Known state of each optimizer, as of 2026-09-02
+## Known state of each optimizer, as of 2026-11-23
 
 | optimizer | works? | cost per call |
 |---|---|---|
 | `decima_optimize` (ISM, zebrafish) | yes | ~16 min |
 | `decima_optimize_seeds` + `_wait` | yes | up to 93 min |
-| `ledidi_edit` / `ledidi_optimize` | **runs but produces ZERO edits** | 0.8 min |
+| `ledidi_edit` / `ledidi_optimize` | yes, **but only with a reporter** — see below | ~4 min at `max_iter=200` |
 | `mammalian_optimize` | **hangs until the MCP idle timeout** | 288 min, then fails |
 
-So pinning `ledidi` today gives you a fast run that designs nothing, and mammalian
-tasks cannot complete at all. See
-[ledidi-zero-edits-diagnosis.md](ledidi-zero-edits-diagnosis.md) and
-[mammalian-optimize-hangs.md](mammalian-optimize-hangs.md). Fix those before
-choosing anything other than ISM.
+**Ledidi needs a cargo.** Issue #517 fixed the edit penalty that made it return
+its input sequence, and it now edits — but only when the construct carries a
+reporter. Measured on one GPU, Zebrahub 304-head checkpoint, MHB at 16hpf,
+160 bp element, `max_iter=200`, all other settings at their defaults
+(job 38361302):
+
+| construct | runs | zero-edit | edits |
+|---|---|---|---|
+| `cargo_seq=""` (the DEFAULT) | 8 | **8 of 8** | all zero |
+| `cargo_seq=EBFP` (717 bp) | 3 | 0 of 3 | 66, 85, 69 |
+
+On a bare construct the whole objective spans ~4e-04, so at the new default
+`l=0.001` one edit still costs more than any edit can buy and `ledidi_edit`
+raises `LedidiZeroEditError`. With the cargo the objective reaches T≈4.0 and the
+same default has three orders of magnitude of headroom. **Pass a cargo, or pass
+`l` below the per-edit effect size on your own scaffold.** A zero-edit run is
+now a loud refusal rather than a silent no-op, which is the part that shipped.
+
+Do not raise `learning_rate` to force edits. At `lr=100` the run makes edits and
+drives Ledidi's own loss from 25.0 to 0.005 while the element re-scores worse
+than the start: AdamW's decoupled weight decay multiplies every weight by
+`(1 - lr*0.01)` per step, so the −1000 out-of-element position lock is erased
+and the optimizer rewrites the genomic context instead. Measured at 60 steps the
+lock stands at −942 (lr=0.1), −547 (lr=1.0) and −1.8 (lr=10). `lr=1.0`, the
+signature default, scored best of {0.1, 1.0, 10.0} in both objective modes, and
+no NaN appeared at any of them.
+
+Mammalian tasks still cannot complete; see
+[mammalian-optimize-hangs.md](mammalian-optimize-hangs.md).
 
 ## Adding a third optimizer
 

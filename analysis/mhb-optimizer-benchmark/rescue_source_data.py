@@ -50,14 +50,32 @@ def _best_row(traj: Path, score_col: str, time_col: str = "time_elapsed") -> dic
     (score, wall_s) pairs are different operating points. Keeping them separate is the whole
     point of panel (c).
     """
-    df = pd.read_csv(traj)
+    raw = pd.read_csv(traj)
+    # Drop an ISM producer's round-0 row (the UNMUTATED seed). It is a
+    # starting point, not a step: an argmax over the score column would return
+    # it as the run's best on a declining trajectory, and n_rows would count it
+    # as a step for the ISM arm alone. SA, stochastic hill-climbing and AdaLead
+    # start at round 1, so this is a no-op for them. wall_total_s is still
+    # taken over the whole frame, because the seed row carries time_elapsed 0.0
+    # and the run total is the max. Same guard as harmonize.py and
+    # collect_scores.py.
+    if "round" in raw.columns:
+        df = raw[pd.to_numeric(raw["round"], errors="coerce") != 0]
+    else:
+        df = raw
     idx = df[score_col].idxmax()
     return {
         "log_gap": float(df.loc[idx, score_col]),
         "time_to_best_s": float(df.loc[idx, time_col]),
-        "wall_total_s": float(df[time_col].max()),
+        "wall_total_s": float(raw[time_col].max()),
         "n_rows": int(len(df)),
-        "best_at_row": int(idx) + 1,
+        # 1-indexed step number of the best row. Before the seed row existed
+        # the ISM trajectory started at round 1 in row 0, so int(idx)+1 was the
+        # round number; with the seed row present the round column is the
+        # direct answer and int(idx)+1 would be one too high.
+        "best_at_row": (
+            int(df.loc[idx, "round"]) if "round" in df.columns else int(idx) + 1
+        ),
     }
 
 

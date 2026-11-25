@@ -18,39 +18,50 @@
     "delta_Lstar": 36.1
   },
   "arrow_clearances_checked": 4,
+  "panel_c_row_separation": {
+    "within_row_span": 0.34,
+    "between_row_gap": 0.66,
+    "ratio": 1.94
+  },
   "median_labels_moved": [],
   "equation_clearances_checked": 4,
+  "column_gap_b_to_c_mm": 4.57,
+  "panel_c_letter_to_names_mm": 1.57,
   "figure": "SI-01",
   "width_mm": 170.0,
-  "height_mm": 217.93,
+  "height_mm": 142.24,
   "font": {
     "font": "Avenir Light",
     "avenir": true,
     "base": "/home/yang-joon.kim/.claude/plugins/cache/yangjun9095-plugins/figure-style/1.0.0/scripts"
   },
   "min_font_pt": 6.0,
-  "n_text_artists": 140,
-  "on_page_tokens": 469,
-  "prose_words": 174,
-  "token_budget": 470,
-  "prose_budget": 200,
-  "panel_b_page_fraction": 0.1621,
+  "n_text_artists": 101,
+  "on_page_tokens": 167,
+  "prose_words": 0,
+  "token_budget": 200,
+  "prose_budget": 0,
+  "panel_b_page_fraction": 0.2361,
   "panel_a_axes_in": [
-    0.8342,
-    0.78
+    1.2775,
+    1.1945
   ],
   "panel_b_axes_in": [
-    2.9,
-    3.21
+    2.95,
+    3.0
   ],
-  "step_labels_checked": 9,
+  "step_labels_checked": {
+    "n": 9,
+    "inner_pt": 6.24,
+    "min_between_pt": 10.25
+  },
   "median_labels_checked": 12,
   "highlighted_path_tones": {
     "108": 13.5,
     "999": 49.6,
     "delta_Lstar": 36.1
   },
-  "footer_bottom_in": 8.45,
+  "footer_bottom_in": 5.445,
   "panel_c_settings_drawn": [
     "target_only",
     "simple",
@@ -166,8 +177,8 @@
     "log_gap_eps001": 1
   },
   "outputs": {
-    "png": "/hpc/projects/data.science/yangjoon.kim/github_repos/manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/FigS_objective/SI-01.png",
-    "pdf": "/hpc/projects/data.science/yangjoon.kim/github_repos/manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/FigS_objective/SI-01.pdf",
-    "svg": "/hpc/projects/data.science/yangjoon.kim/github_repos/manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/FigS_objective/SI-01.svg"
+    "png": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si-final/analysis/si-brainstorm-2026-09-17/_render/supp_figures/Fig1_agent-architecture/FigS_objective/SI-01.png",
+    "pdf": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si-final/analysis/si-brainstorm-2026-09-17/_render/supp_figures/Fig1_agent-architecture/FigS_objective/SI-01.pdf",
+    "svg": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si-final/analysis/si-brainstorm-2026-09-17/_render/supp_figures/Fig1_agent-architecture/FigS_objective/SI-01.svg"
   }
 }

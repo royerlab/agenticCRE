@@ -12,6 +12,14 @@ jobs:
     env:
       PIP_NO_CACHE_DIR: "1"
     strategy:
+      # Report every version. GitHub cancels the whole matrix on the first failure
+      # by default, so one job's failure deletes the evidence from the other two,
+      # and which version survives is decided by runner scheduling. Measured on
+      # 2026-11-25: run 45670190126 failed on 3.10 and cancelled 3.11 and 3.12;
+      # run 45671908293, on a different commit, failed on 3.11 and cancelled 3.10
+      # and 3.12. A failure that belongs to one version cannot be told apart from
+      # one that belongs to all three while this is on.
+      fail-fast: false
       matrix:
         python-version: ["3.10", "3.11", "3.12"]
     steps:
@@ -22,23 +30,6 @@ jobs:
       uses: actions/setup-python@v5
       with:
         python-version: ${{ matrix.python-version }}
-
-    # Fifteen files in this repo import `figure_helpers`, which ships in the
-    # figure-style Claude plugin rather than on PyPI. Locally it resolves from
-    # ~/.claude/plugins; a CI runner has no plugin cache, so five tests in
-    # test_si3_specificity.py failed on ModuleNotFoundError. The repo is public,
-    # so no token is needed.
-    #
-    # Pinned to a SHA on purpose: an unpinned checkout would let an upstream
-    # commit in another repository turn this build red with no change here. To
-    # take a newer figure_helpers, bump this SHA in its own commit so the bump
-    # is what CI tests.
-    - name: Check out the figure-style plugin
-      uses: actions/checkout@v4
-      with:
-        repository: yangjun9095/claude-plugins
-        ref: 33374b68a83f040b3b489da6287cc305a5ecdb74
-        path: .ci-plugins
 
     # These tests use CPU execution and mocked model inference. Constrain the
     # wheel so a dependency update cannot pull a multi-GB CUDA stack into CI.
@@ -90,10 +81,14 @@ jobs:
         python .github/scripts/check_test_coverage.py runtime test-results.xml
       env:
         TEST_MODE: fast
+        # Twenty files import `figure_helpers`, which ships in a Claude plugin rather
+        # than on PyPI. The copy in vendor/figure-style serves it. See that directory's
+        # README for the upstream commit, the license and how to take a newer version.
+        #
         # The loader in each figure script globs ~/.claude/plugins first and falls
         # through to sys.path when nothing matches, so PYTHONPATH is enough and no
-        # source file needs to change. Verified by running the suite with HOME
-        # pointed at an empty directory: 5 failed without this, 45 passed with it.
-        PYTHONPATH: ${{ github.workspace }}/.ci-plugins/plugins/figure-style/scripts
+        # source file needs to change. Measured with HOME pointed at an empty
+        # directory: 19 of 45 tests skip without this, none skip with it.
+        PYTHONPATH: ${{ github.workspace }}/vendor/figure-style
         # Headless runner: no display, and one test renders and saves a figure.
         MPLBACKEND: Agg

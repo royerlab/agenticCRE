@@ -182,10 +182,10 @@ must actually call is `mcp__<server>__<bare_name>`. `ToolSearch(query=
 `select:mcp__prediction__list_celltypes`.
 
 Server for each tool:
-- `mcp__prediction__` — decima_predict, decima_filter_tasks, decima_list_celltypes, grelu_predict, grelu_list_celltypes, predict_activity, filter_celltypes, list_celltypes
+- `mcp__prediction__` — decima_predict, decima_filter_tasks, decima_list_celltypes, grelu_predict, grelu_list_celltypes, predict_activity, filter_celltypes, list_celltypes, list_models
 - `mcp__optimization__` — decima_optimize, decima_optimize_seeds_wait, decima_optimize_seeds, similarity_optimize, get_similarity_weights, multi_init_optimize, compare_candidates, rank_candidates, grelu_optimize, ledidi_edit, ledidi_optimize, ledidi_compare_to_ism, optimize_sequence
 - `mcp__analysis__` — jaspar_scan, get_jaspar_motif_info, summarize_motif_hits, tfmodisco_discover, interpret_tfmodisco_results, validate_motifs, get_known_markers, compare_to_literature, polygraph_score, compare_naturalness, quick_ood_score, batch_ood_analysis, compute_qc_score, fimo_scan, classify_tfs, score_motif_windows, pareto_rank
-- `mcp__discovery__` — atlas_search, atlas_info, atlas_check_local, atlas_download, list_available_species, atac_check_availability, atac_peaks_near_tss, refine_promoter_boundaries, de_analysis, list_available_celltypes, extract_promoters, extract_genomic_sequences, get_tss_coordinates, census_browse, census_validate_expression, census_de_genes, peaks_from_de_genes
+- `mcp__discovery__` — atlas_search, atlas_info, atlas_check_local, atlas_download, list_available_species, atac_check_availability, atac_peaks_near_tss, refine_promoter_boundaries, de_analysis, list_available_celltypes, extract_promoters, extract_genomic_sequences, get_tss_coordinates, census_browse, census_validate_expression, census_de_genes, zebrahub_list_datasets, zebrahub_list_celltypes, zebrahub_de_genes, peaks_from_de_genes
 - `mcp__mammalian__` — mammalian_predict, mammalian_optimize, mammalian_known_cres, mammalian_list_celltypes
 - `mcp__synthesis__` — report_subagent, verification_subagent, record_step
 

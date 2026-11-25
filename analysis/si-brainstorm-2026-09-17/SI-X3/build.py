@@ -8,34 +8,28 @@ drift from its inputs.
 
 What this build changes, and why
 --------------------------------
-1.  THE HEADLINE IS OPERATIONAL.  It used to say the designs "hold their
-    specificity" and then "lose it".  Neither panel defines those two states and
-    the data does not support them: ln(T/B) is positive in all thirty rows and
-    its minimum is 0.465.  The headline now quotes the quantity at its two named
-    bins and says it stays above zero, and ``findings`` derives and asserts both
-    ranges and the sign.
+THE 2026-11-08 RESTYLE.  The author tightened Figure 1 by hand and ruled that
+every SI figure match it.  Four rulings rebuilt this page.
 
-2.  THE EPSILON AND THE SCAFFOLD ARE STATED, AND SO IS WHAT IS NOT MEASURED.
-    Every log-gap here is ln(T/B) at epsilon = 0 and the footer says so, with the
-    0.92 ln-unit shift to the pipeline default and the prohibition that follows.
-    The ten-fold difference against the legacy chr4+EBFP scaffold is marked
-    "(not measured here)", because it comes from other SI items and not from
-    this table.  One limitation stays unresolved and stays on the page in
-    vermillion under the heading MEMBERSHIP: the table records cell-type counts,
-    never membership, so every background mean and burden averages an unknown
-    set and the decomposition is exact for aggregates only.
+1.  NO TITLES AND NO SENTENCES.  The three-line headline, the five panel titles,
+    the two sub-titles and the three-note footer are gone from the artwork.  Each
+    removed string is carried verbatim into ``legend.md``, which is where the
+    reader now meets it.  The page keeps panel letters, axis labels, tick labels,
+    direct series labels, keys and the numbers printed inside a mark.
 
-3.  THE PAGE COUNTS ITS OWN WORDS, AND THE CEILING ONLY FALLS.  Every visible
-    string is counted at build time and the eight largest are printed before the
-    assert fires.  The ceiling went 400 -> 372 -> 364 -> 361 across review rounds
-    and a later round may spend only words it frees.  What the page gave back
-    went into the plots: b 1.26 -> 1.34 in, c 0.68 -> 0.76, d 0.98 -> 1.06,
-    e 0.30 -> 0.44, and c's bars from 0.300 to 0.395 of their box.
+2.  TYPE IS 8 PT FOR A PANEL LETTER AND 6 PT FOR EVERYTHING ELSE.  Nothing is set
+    at 7 or 9 pt.  The headline's 9 pt and every 8 pt annotation inside a panel
+    came down to 6 pt, so the only 8 pt glyphs on the page are the five letters.
 
-4.  TEXT A READER MUST READ IS 8 PT IN THE BODY COLOUR.  Two review rounds named
-    pale type carrying interpretation.  GREY is now reserved for marks that
-    belong to a grey thing: the background series' own label, the unrun-bin
-    labels and the strip's "not to scale" note.
+3.  THE EPSILON TRAVELS WITH THE NUMBER.  The footer used to carry it.  Panel c
+    is the one panel that prints a log-gap, so its ruler is named
+    "lost ln(T/B), ε = 0"; panel b's dashed rule is named "ε = 0.1 reference",
+    which is what that line is.  The prohibition on mixing the two conventions
+    is a sentence and is in the legend.
+
+4.  THE PAGE IS 128 MM TALL, NOT 223.  Nothing was padded to replace the words
+    that went: every row moved up and the plots keep the heights they had, so a
+    reader meets the plots first and the aspect is 1.33 instead of 0.76.
 
 Regenerate:  <litemind_env>/bin/python build.py
 """
@@ -44,7 +38,6 @@ from __future__ import annotations
 import importlib.util
 import re
 import sys
-import textwrap
 from pathlib import Path
 
 import matplotlib
@@ -53,17 +46,22 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-HARNESS = "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/harness"
+HARNESS = str(Path(__file__).resolve().parents[2] / "manuscript-figs" / "harness")
 sys.path.insert(0, HARNESS)
 from agstyle import (  # noqa: E402
     apply, ax_at, tint, width_in, save_all, panel_letter,
-    WONG, GREY, STRUCT, BODY, SMALL, TINY, tidy, EMPH_CHAIN,
+    WONG, GREY, STRUCT, BODY, SMALL, TINY, tidy,
 )
 
 HERE = Path(__file__).resolve().parent
 CSV = HERE / "data" / "noto_temporal_daniocell.csv"
-OUT = Path("/hpc/projects/data.science/yangjoon.kim/github_repos/"
-           "manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/FigS_real_scaffold_temporal/SI-X3")
+#: Where the renders land. Unset, they stay in this tree under ``_render/``, mirroring the
+#: manuscript layout; the installer sets AGCRE_MS_ROOT to a manuscript checkout. Nothing
+#: writes into the manuscript repo by default.
+import os  # noqa: E402
+_MS_ROOT = Path(os.environ.get("AGCRE_MS_ROOT",
+                               Path(__file__).resolve().parents[1] / "_render"))
+OUT = _MS_ROOT / "supp_figures/Fig1_agent-architecture/FigS_real_scaffold_temporal/SI-X3"
 
 AGCRE = Path("/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE")
 VOCAB = AGCRE / "src/agenticcre/data/stage_vocabularies.py"
@@ -409,6 +407,13 @@ def findings(df, vocab, present, absent):
     assert f["lg_at"][A][0] > f["lg_at"][B][1], (
         "the two transition bins' ln(T/B) ranges now overlap, so the headline's "
         "'falls from X to Y' would be false", f["lg_at"])
+    # The order b's direct labels come out in, top to bottom: each design's last
+    # target value, which is what the label fan in panel b sorts on. Panel c reads it
+    # so the two panels list the three designs the same way round.
+    last = df[df.stage == present[-1]].set_index("design").target_mean
+    f["row_order"] = list(last.sort_values(ascending=False).index)
+    assert set(f["row_order"]) == set(LABEL.values()), f["row_order"]
+
     f["lg_min_all"] = df.lg0.min()
     assert f["lg_min_all"] > 0, (
         "ln(T/B) is no longer positive in every row, so the headline may not say the "
@@ -603,15 +608,22 @@ def transition_rule(ax, names, stage, y0=None, y1=None):
 # Panels
 # ---------------------------------------------------------------------------
 
-def panel_a(fig, x, y, w, h, vocab, con, prov, present):
-    """The construct and the two checkpoints.
+def panel_a(fig, x, y, w, h, con, prov):
+    """The construct, as one strip.
 
     Boxed chips with fills and rules were the first two tries, and the reviewer
     priced them: four large filled boxes and two horizontal rules spending a
     sixth of the page on grouping the reader already sees, with box widths that
     looked like a length encoding while drawing 129 bp almost as wide as 711 bp.
-    What is left is one strip of equal symbolic segments that says so, the TSS
-    the model window is anchored on, and two lines of workflow text.
+    What is left is one strip of equal symbolic segments, and the TSS the model
+    window is anchored on.
+
+    THE TWO CHECKPOINT ROWS ARE GONE.  They were two sentences of workflow prose
+    -- which checkpoint designed, which scored, how many bins each has -- and
+    the 2026-11-08 ruling sends a sentence to the legend.  ``main`` still derives
+    both strings from the vocabulary module and prints them to the build log, so
+    the legend is written from a derived string and the asserts behind it still
+    fire on every build.
     """
     ax = ax_at(fig, x, y, w, h)
     ax.set_xlim(0, 1)
@@ -643,52 +655,22 @@ def panel_a(fig, x, y, w, h, vocab, con, prov, present):
         ax.text(left + (seg - gap) / 2, (top + bot) / 2, text, ha="center", va="center",
                 fontsize=SMALL, color=ACC if is_cre else STRUCT["text"])
     # the TSS: the enhancer and the promoter end on it, the transcript starts on it
-    #
-    # Set at BODY in the body colour, not 6 pt grey. Round 3 found it among the
-    # smallest and palest text on the page while carrying the one fact that makes
-    # the strip readable as a transcription unit: where the transcript starts.
     ax.plot([0.5, 0.5], [fy(0.130), fy(0.004)], color=STRUCT["arrow"], lw=0.7, zorder=3)
-    ax.text(0.5, fy(0.142), f"TSS  (+{con['leader']} bp leader)", ha="center", va="top",
-            fontsize=BODY, color=STRUCT["text"])
-    # The construct is named on its own strip, at the strip's own 6 pt. The genomic
-    # coordinate moved to the caption at round 7: it identifies the integration site
-    # for somebody repeating the run and is read nowhere on the page.
+    # "TSS", not "TSS (+6 bp leader)". The mark's job is to say where the transcript
+    # starts; the leader's length is construct detail, it is read nowhere on the page,
+    # and the caption carries it. ``load_construct`` still measures it from the
+    # registry's own FASTA and the build log prints it.
+    ax.text(0.5, fy(0.140), "TSS", ha="center", va="top",
+            fontsize=SMALL, color=STRUCT["text"])
+    # The construct is named on its own strip. The genomic coordinate is in the
+    # caption: it identifies the integration site for somebody repeating the run and
+    # is read nowhere on the page.
     # "reporter", not the bare name: the label sits under the leftmost segment and
     # the one word is what stops it reading as that segment's own name.
-    ax.text(0.0, fy(0.155), f"{con['site']} reporter", ha="left", va="top",
+    ax.text(0.0, fy(0.140), f"{con['site']} reporter", ha="left", va="top",
             fontsize=SMALL, color=STRUCT["text"])
-    ax.text(1.0, fy(0.155), "equal segments, not to scale", ha="right", va="top",
-            fontsize=SMALL, color=GREY["text"])
-
-    # --- the two checkpoints, as ALIGNED FIELDS ----------------------------
-    #
-    # Round 3 read panel a as a paragraph of prose competing with the plots. The
-    # same facts are set as a label column and a value column, so the eye can take
-    # the rows as a table and skip the one it does not need. A down-arrow between
-    # DESIGNED and SCORED was an earlier try and it encoded nothing the two words
-    # do not: at this row pitch it was a 0.1 in stub.
-    #
-    # BOTH RANGES ARE READ, NOT TYPED. "10 timepoints" was derived and the span it
-    # covers was a literal beside it, which is the half that goes wrong: the two
-    # checkpoints both have ten of something and they end at 10 dpf and at 5 dpf.
-    # The endpoints now come from the vocabulary module with the counts, so a
-    # changed axis cannot leave a stale range next to a fresh count.
-    zh, dc = vocab["zebrahub"], vocab["daniocell"]
-    span_zh = f"{unit(vocab['zh_first'])}–{unit(vocab['zh_last'])}"
-    dc_hpf = int(vocab["dc_last"])
-    assert dc_hpf % 24 == 0, f"DanioCell's last bin {dc_hpf} hpf is not whole days"
-    span_dc = f"{pretty(vocab['dc_first'])} to {dc_hpf} hpf = {dc_hpf // 24} dpf"
-    rows = [
-        ("DESIGNED", f"Zebrahub-Decima, {len(zh)} timepoints "
-                     f"({span_zh}), design stage {prov['design_stage']}"),
-        ("SCORED", f"DanioCell-Decima, {len(dc)} bins ({span_dc}), {len(present)} run; "
-                   f"{prov['design_stage']} falls in {pretty(prov['design_bin'])}"),
-    ]
-    for (head, body), inches in zip(rows, (0.300, 0.452)):
-        ax.text(0.0, fy(inches), head, fontsize=BODY, color=STRUCT["text"],
-                va="top", ha="left")
-        ax.text(0.118, fy(inches), body, fontsize=BODY, va="top", ha="left",
-                color=STRUCT["text"])
+    # "equal segments, not to scale" was a method note set in the artwork. It is one
+    # sentence about how to read the strip, so it is in the legend.
     return ax
 
 
@@ -711,10 +693,12 @@ def panel_b(fig, x, y, w, h, df, vocab, present, absent, f, prov):
     # epsilon = 0 and epsilon = 0.1 diverge most.  A long dash at 0.5 parts it from
     # a pale gap span, which is the nearest thing to it in tone.
     ax.axhline(EPS_CANON, color=GREY["rule"], lw=0.5, ls=(0, (9, 3)), zorder=1)
-    # Wrapped to stay inside the empty left margin. One line reading "both below it
-    # at 7-9, 10-12" reached the 14-21 column and ran at the grey curves there.
-    ax.text(-0.55, 0.128, f"ε = {EPS_CANON} reference;\nboth below at\n7–9, 10–12",
-            fontsize=BODY, color=STRUCT["text"], va="bottom", ha="left", linespacing=1.3)
+    # The rule carries its own name and nothing else. It used to carry a three-line
+    # sentence that also said which two bins lie under it in both series; that
+    # sentence is in the legend. "reference" stays in the label, because the one
+    # misreading the line invites is "floor", and one word prevents it.
+    ax.text(0.012, 0.400, f"ε = {EPS_CANON} reference", transform=ax.transAxes,
+            fontsize=SMALL, color=STRUCT["text"], va="bottom", ha="left")
 
     xs = {n: i for i, n in enumerate(names)}
     ends = {}
@@ -739,20 +723,26 @@ def panel_b(fig, x, y, w, h, df, vocab, present, absent, f, prov):
         # side-by-side pair reading as a single two-tone line, which is what it looks
         # like: grey dashed butted against blue dashed is a dash-dot stroke. One above
         # the other says "these two curves, one design" and nothing else.
-        ax.plot([xe + 0.18, xe + 0.44], [ye, 10 ** yl], color=GREY["rule"], lw=0.4,
+        #
+        # The offsets closed up with the type: the names are 6 pt now, not 8, and the
+        # gutter they sit in came in from 0.86 in to 0.62 so every plot is wider.
+        ax.plot([xe + 0.15, xe + 0.36], [ye, 10 ** yl], color=GREY["rule"], lw=0.4,
                 clip_on=False, zorder=2)
-        ax.plot([xe + 0.62, xe + 0.94], [10 ** (yl + 0.062)] * 2, STYLE[d], color=ACC,
+        ax.plot([xe + 0.50, xe + 0.78], [10 ** (yl + 0.058)] * 2, STYLE[d], color=ACC,
                 lw=1.0, clip_on=False, zorder=3)
-        ax.plot([xe + 0.62, xe + 0.94], [10 ** (yl - 0.062)] * 2, STYLE[d],
+        ax.plot([xe + 0.50, xe + 0.78], [10 ** (yl - 0.058)] * 2, STYLE[d],
                 color=GREY["text"], lw=0.95, clip_on=False, zorder=3)
-        ax.text(xe + 1.04, 10 ** yl, SHORT_NAME[d], fontsize=BODY, color=ACC, va="center",
+        ax.text(xe + 0.88, 10 ** yl, SHORT_NAME[d], fontsize=SMALL, color=ACC, va="center",
                 ha="left", clip_on=False)
-    # The background curves are direct-labelled under their own right-hand end,
-    # in the band between the epsilon floor and the lowest late background value.
-    # Round 2 found the label inside the curve field with a leader; round 3 found
-    # it resting on the pale gap span, which is the same defect one decade down.
-    ax.text(xs["60-70"] + 0.15, 0.142, "background = mean of other cell types",
-            fontsize=BODY, color=GREY["text"], va="bottom", ha="left", bbox=MAT)
+    # The two series are direct-labelled, each in its own colour, each beside its own
+    # curves. The grey label used to carry the background's definition -- "mean of
+    # other cell types" -- which is a definition, so it is in the legend and the
+    # label is the series name. The blue label is new: with the sentence gone,
+    # nothing on the panel said which of the two colours is the target.
+    ax.text(xs["36-46"] - 0.70, 2.9, "target",
+            fontsize=SMALL, color=ACC, va="bottom", ha="left")
+    ax.text(xs["60-70"] + 0.15, 0.142, "background",
+            fontsize=SMALL, color=GREY["text"], va="bottom", ha="left", bbox=MAT)
 
     # The stages the run was asked about, marked on the axis itself. The filled
     # mark is the one stage the designs were OPTIMISED at; the open marks are the
@@ -764,6 +754,17 @@ def panel_b(fig, x, y, w, h, df, vocab, present, absent, f, prov):
     for s in ["24-34", "48-58"]:
         ax.plot([xs[s]], [-0.055], marker="^", ms=4.0, mfc="white", mec=STRUCT["muted"],
                 mew=0.6, transform=tr, clip_on=False, zorder=5)
+    # The key for those three marks. It was a run of coloured words on the sub-title
+    # row; with the sub-title gone it sits in the panel's own empty corner, left of
+    # the first scored bin and under the lowest curve, where it needs no leader.
+    for i, (mfc, mec, label) in enumerate(
+            [(ACC, "none", f"{prov['design_stage']} design stage"),
+             ("white", STRUCT["muted"], "also reported")]):
+        yk = 0.082 - 0.055 * i
+        ax.plot([0.013], [yk], marker="^", ms=3.4, mfc=mfc, mec=mec, mew=0.6,
+                transform=ax.transAxes, clip_on=False, zorder=5)
+        ax.text(0.032, yk, label, transform=ax.transAxes, fontsize=SMALL,
+                color=STRUCT["text"], va="center", ha="left")
     # The unrun-bin convention is NOT keyed inside this panel. A drawn sample sat at
     # the foot of it for one round, at an activity of 0.013 on a live log axis, and a
     # grey stroke carrying dots there is a seventh low background series as far as
@@ -823,14 +824,24 @@ def panel_c(fig, x, y, w, h, vocab, f):
     # It stops above the ruler row: run to the panel floor it printed through the
     # ruler's own "0.0", and a rule crossing a number it does not label is a number
     # a reader has to re-read.
-    ax.plot([x0, x0], [0.155, 0.97], color=GREY["mid"], lw=0.6, zorder=1)
-    # The bar is tall enough to hold 8 pt type with its ascenders inside it. A
+    ax.plot([x0, x0], [0.230, 1.00], color=GREY["mid"], lw=0.6, zorder=1)
+    # The bar is tall enough to hold the share with its ascenders inside it. A
     # thinner bar with the share sitting half outside was the first try, and a
     # share that overhangs the thing it is the share of is a share a reader has
     # to assign.
-    order = ["random_seed_42", "noto_v2", "foxa2"]
-    ys = [0.74, 0.50, 0.26]
-    hh = 0.098
+    #
+    # THE BAND IS 0.63 IN, NOT 0.76, AND THE BARS ARE 0.105 IN, NOT 0.149. Round 1
+    # of the 2026-11-08 review called this band larger than its content needs, and
+    # it was: the bars were sized to hold 8 pt type and the shares are 6 pt now. A
+    # 0.105 in bar clears a 6 pt figure by 0.045 in, the rows keep a 0.025 in gap,
+    # and the 0.13 in that frees comes out of the page rather than going into air.
+    # THE ROW ORDER IS b'S ROW ORDER, DERIVED FROM THE SAME NUMBER. It was typed here
+    # and b's right-hand labels are fanned by each design's last target value, so the
+    # two panels listed the three designs in two orders and a reader re-mapped them.
+    # Both now come from that one quantity, so they cannot drift apart.
+    order = f["row_order"]
+    ys = [0.765, 0.559, 0.353]
+    hh = 0.0833
     for design, yc in zip(order, ys):
         r = f["decomp"][design]
         wt, wb = r["target"] * sc, r["background"] * sc
@@ -841,39 +852,30 @@ def panel_c(fig, x, y, w, h, vocab, f):
         # Name and line style, right against the bar they belong to.
         ax.plot([x0 - 0.050, x0 - 0.012], [yc, yc], STYLE[design], color=ACC, lw=1.0,
                 zorder=3)
-        ax.text(x0 - 0.060, yc, SHORT_NAME[design], fontsize=BODY, color=ACC,
+        ax.text(x0 - 0.060, yc, SHORT_NAME[design], fontsize=SMALL, color=ACC,
                 ha="right", va="center")
         # The share goes INSIDE the segment it is the share OF. In its own column
         # to the right of the bar it read as a property of the whole bar, which is
         # the one thing it is not.
-        ax.text(x0 + wt - 0.008, yc, f"{r['share']:.0f}%", fontsize=BODY,
+        ax.text(x0 + wt - 0.008, yc, f"{r['share']:.0f}%", fontsize=SMALL,
                 color="white", ha="right", va="center", zorder=4)
 
-    # Why a STACK is exact here and not an approximation. Round 3 asked for the
-    # explanatory half of this block to go and the identity to stay, and the identity
-    # is the half that does the work: it is why two differently-sourced quantities may
-    # be laid end to end at all.
-    ax.text(x0 - 0.175, ys[1], "ln(T/B) = ln T − ln B", fontsize=BODY,
-            color=STRUCT["text"], ha="right", va="center")
+    # "ln(T/B) = ln T − ln B" stood here, as the reason two differently-sourced
+    # quantities may be laid end to end at all. It is a definition, so the 2026-11-08
+    # ruling sends it to the legend, where the caption already carries it.
 
-    # Direct labels on the top bar only, each against the segment it names. The
-    # grey segment is a fifth the width of its own label, so that label sits above
-    # it on a short leader rather than beside the end of the whole bar, where it
-    # read as a label for the bar.
-    #
-    # BOTH SAY "MEAN". Round 3 pointed out that the grey segment is the rise of an
-    # average over whatever cell types a bin happens to hold, which is not evidence
-    # that any one background cell type got louder; the same is true of the target,
-    # a mean over that bin's notochord tracks. Naming the mean in the label is what
-    # keeps the bar a statement about the recorded aggregates.
+    # Direct labels on the top bar, each against the segment it names. The grey
+    # segment is a fifth the width of its own label, so that label sits above it
+    # rather than beside the end of the whole bar, where it read as a label for
+    # the bar. The leader under it is gone: at this spacing the label touches the
+    # segment it names, and a hairline that joins two adjacent marks is a mark the
+    # page does not need.
     top = f["decomp"][order[0]]
-    ax.text(x0 + 0.010, ys[0], "target mean falls", fontsize=BODY, color="white",
+    ax.text(x0 + 0.010, ys[0], "target falls", fontsize=SMALL, color="white",
             ha="left", va="center", zorder=4)
     gx = x0 + (top["target"] + top["background"] / 2) * sc
-    ax.plot([gx, gx], [ys[0] + hh + 0.015, ys[0] + hh + 0.090], color=GREY["rule"],
-            lw=0.4, zorder=2)
-    ax.text(gx, ys[0] + hh + 0.110, "background mean rises", fontsize=BODY,
-            color=GREY["text"], ha="center", va="bottom", clip_on=False)
+    ax.text(gx, ys[0] + hh + 0.022, "background rises", fontsize=SMALL,
+            color=GREY["text"], ha="center", va="bottom")
 
     # A ruler, so the bars carry a magnitude and not only a proportion. Round 3 found
     # it and its epsilon label among the palest text on the page while carrying the
@@ -887,13 +889,27 @@ def panel_c(fig, x, y, w, h, vocab, f):
     rmax = f["lost_hi"]
     ticks = np.arange(0.0, rmax + 1e-9, 0.4)
     assert ticks[-1] <= rmax and rmax - ticks[-1] < 0.4, (ticks, rmax)
-    ax.plot([x0, x0 + rmax * sc], [0.105, 0.105], color=GREY["rule"], lw=0.4, zorder=2)
+    ax.plot([x0, x0 + rmax * sc], [0.185, 0.185], color=GREY["rule"], lw=0.4, zorder=2)
     for v in ticks:
-        ax.plot([x0 + v * sc] * 2, [0.105, 0.080], color=GREY["rule"], lw=0.4, zorder=2)
-        ax.text(x0 + v * sc, 0.060, f"{v:.1f}", fontsize=SMALL, color=STRUCT["text"],
+        ax.plot([x0 + v * sc] * 2, [0.185, 0.155], color=GREY["rule"], lw=0.4, zorder=2)
+        ax.text(x0 + v * sc, 0.142, f"{v:.1f}", fontsize=SMALL, color=STRUCT["text"],
                 ha="center", va="top")
-    ax.text(x0 + rmax / 2 * sc, -0.115, "lost ln(T/B)", fontsize=BODY,
-            color=STRUCT["text"], ha="center", va="top", clip_on=False)
+    # THE RULER IS NAMED BESIDE ITS ZERO, NOT UNDER ITS MIDDLE AND NOT AT THE TRIM.
+    #
+    # The bars have to start on the transition rule, which is 0.57 of the way across
+    # the page, so the left half of this panel holds nothing. The name went under the
+    # ruler and hung 4.5 mm below the panel box, which bought height the figure did
+    # not need. Setting it at the panel's left edge instead was tried on 2026-11-08,
+    # to answer a referee that read c as an inset of b: it put 47 mm of white between
+    # the name and the scale it names, and the name stopped reading as the scale's.
+    # The void is what this panel is: a quantity that only exists after the
+    # transition. NOTES.md records it for the author with its measurement.
+    #
+    # THE EPSILON IS IN THE NAME. These bars are the one place the page prints a
+    # log-gap, and the standing rule on this project is that a log-gap carries the
+    # epsilon it was computed at. It used to be carried by a footer note a page away.
+    ax.text(x0 - 0.020, 0.185, f"lost ln(T/B), ε = {EPS_CSV:.0f}", fontsize=SMALL,
+            color=STRUCT["text"], ha="right", va="center")
     return ax, x0
 
 
@@ -922,30 +938,17 @@ def panel_d(fig, x, y, w, h, df, vocab, present, absent, f):
             ax.plot([xs[s]], [v], marker="o", ms=2.6, zorder=4,
                     mfc="white" if open_ else ACC, mec=ACC, mew=0.6)
 
-    # The one thing on this panel that neither the title nor the plot carries:
-    # WHICH cell types, as a count out of the frozen table's own column. It sits
-    # above every plotted value, because the version this replaces wrapped it to
-    # four narrow lines that ran straight through the 60-70 and 84-94 points.
+    # "every worst off-target from 60 hpf is a pigment lineage" stood across the top
+    # of this panel. It is a finding stated as a sentence, and the 2026-11-08 ruling
+    # sends it to the legend, which carries it with the counts that support it:
+    # retinal pigmented epithelium in 8 of the 12 late rows, xanthoblasts in 2,
+    # melanocytes in 1, melanoblasts/melanocytes in 1. `findings` still derives and
+    # asserts all of that on every build, so the legend cannot outlive the table.
     #
-    # It is set in the body colour, not the accent. The accent names a designed
-    # sequence on every panel of this figure, and an off-target lineage is the one
-    # thing it is not; in blue this sentence claimed a kinship with the curves it
-    # sits above. The blue is also what made it the loudest thing in the panel.
-    # Its mat is opaque, so its TOP decides what it can hide. A two-line block
-    # wide enough to carry this sentence reaches the 108-118 column, and anywhere
-    # below 62% it buries the 84-94 points at 32.4 to 38.7. Set against the top of
-    # the panel it clears every plotted value, and the only point above it, foxa2
-    # at 7-9, sits four columns to its left.
-    ax.text(xs["14-21"] + 0.25, 70,
-            "every worst off-target from 60 hpf is a pigment lineage",
-            fontsize=BODY, color=STRUCT["text"], ha="left", va="top", linespacing=1.3,
-            bbox=MAT)
     # The open-marker key sits BESIDE the open markers, between the 7-9 pair above
-    # it and the 10-12 pair below it, so no leader is needed. It had a leader from
-    # the top of the panel, which cost a hairline and put the key into the only
-    # band the sentence above could occupy.
-    ax.text(xs["10-12"] + 0.30, 30, "open: under 15 cell types",
-            fontsize=BODY, color=STRUCT["text"], va="center", ha="left", bbox=MAT)
+    # it and the 10-12 pair below it, so no leader is needed.
+    ax.text(xs["10-12"] + 0.30, 30, "open: < 15 cell types",
+            fontsize=SMALL, color=STRUCT["text"], va="center", ha="left", bbox=MAT)
     return ax
 
 
@@ -991,31 +994,6 @@ def panel_e(fig, x, y, w, h, df, vocab, present, absent, f):
 # Figure
 # ---------------------------------------------------------------------------
 
-def run_of(fig, x, y, parts, fontsize):
-    """Lay out ``parts`` of (text, colour) left to right from figure x, y.
-
-    Matplotlib cannot colour part of a string, and a key whose glyphs do not take the
-    colour of the markers they stand for is a key the reader has to translate. Each
-    segment is placed, measured in the real font, and the next one starts after it.
-    """
-    r = fig.canvas.get_renderer()
-    W = fig.get_size_inches()[0]
-    for text, colour in parts:
-        t = fig.text(x, y, text, fontsize=fontsize, color=colour, va="top", ha="left")
-        x += t.get_window_extent(renderer=r).width / fig.dpi / W
-    return x
-
-
-def wrap_to(fig, text, inches, fontsize):
-    """Wrap *text* so no line exceeds *inches*, measured in the real font."""
-    r = fig.canvas.get_renderer()
-    probe = fig.text(0, 0, text, fontsize=fontsize)
-    full = probe.get_window_extent(renderer=r).width / fig.dpi
-    probe.remove()
-    cpi = max(len(text) / full, 1e-6)
-    return textwrap.fill(text, width=max(int(inches * cpi), 20))
-
-
 def main():
     resolved = apply()
     vocab = load_vocabulary()
@@ -1025,135 +1003,50 @@ def main():
     f = findings(df, vocab, present, absent)
 
     W = width_in("full")                      # 170 mm
-    L, R = 0.62, 0.86                         # left gutter, right gutter (direct labels)
+    # The gutters came in with the type. The left one holds b's and d's two-line
+    # axis labels and their tick labels, which are 6 pt now; the right one holds b's
+    # direct labels, which are 6 pt names rather than 8 pt ones. Both plots are
+    # 0.28 in wider for it, and panel a is set to the same two edges, so all five
+    # panels share a left and a right edge.
+    L, R = 0.58, 0.62                         # left gutter, right gutter (direct labels)
     PW = W - L - R
-    # (letter/title top, subtitle top or None, axes top, axes height)
+    # (letter, axes top, axes height)
     #
-    # Round 3 asked for the words the page gave back to go into the plots, and for
-    # b-e to grow, the decomposition bars and their ruler most of all. Every plot is
-    # taller than it was: b 1.26 -> 1.42, c 0.68 -> 0.76, d 0.98 -> 1.12, e 0.30 ->
-    # 0.36, and c's bars span 0.395 of their box instead of 0.300. Panel a lost a
-    # text row's worth of height because its four prose lines became aligned fields.
+    # THE ROWS AFTER THE 2026-11-08 RULING. Every panel used to carry a title, two
+    # carried a sub-title, a three-line headline stood above a, and a three-note
+    # footer stood below e. All of that is in the legend now, and the rows simply
+    # closed up: the plots keep the heights they had, so nothing about the data
+    # reads differently and the page is 128 mm tall instead of 223.
     #
-    # ROUND 7 TOOK 0.14 IN OUT OF a AND 0.14 OUT OF THE FOOTER, and the page keeps
-    # neither: every row below a moved up and the figure is 7 mm shorter, so the
-    # plots are a larger share of what a reader looks at. That was the finding --
-    # text dominating the reading sequence -- and buying a taller plot with it would
-    # have left the ratio where it was.
+    # The letter sits level with the top of its own panel's ink, which is what makes
+    # the white above a letter the gap between two panels rather than a gutter inside
+    # one. Every row top below is the value that puts 3.0 mm of white above its
+    # letter, read off the rendered page with the figure checker rather than assumed:
+    # each panel's ink ends somewhere different, so four equal offsets give four
+    # unequal gaps, which is how the page arrived at 4.3, 3.3, 2.7 and 2.5 mm.
     rows = [
-        ("a", 0.74, None, 0.90, 0.52),
-        ("b", 1.58, 1.725, 1.96, 1.34),
-        # c's axes sit 0.22 in below its title, not 0.18: the grey segment's label
-        # stands above the top bar and overflows the axes by about 0.04 in, which
-        # is the space this gap holds open. At 0.18 it printed into the title.
-        ("c", 3.52, None, 3.74, 0.76),
-        # d's title sits 0.30 in below c's axes, not 0.20: c's ruler label is now at
-        # BODY and hangs about 0.14 in under its box, and round 3 asked for clear
-        # space beneath that ruler rather than a label that runs at the next title.
-        ("d", 4.80, 4.945, 5.18, 1.06),
-        ("e", 6.44, None, 6.62, 0.44),
+        ("a", 0.100, 0.26),
+        ("b", 0.462, 1.34),
+        ("c", 2.032, 0.63),
+        ("d", 2.777, 1.06),
+        ("e", 3.993, 0.44),
     ]
-    X_CAPTION, FOOTER = 7.40, 7.70
-    H = 8.78
+    X_CAPTION = 4.700
+    H = 4.885
     fig = plt.figure(figsize=(W, H))
 
-    # THE HEADLINE.  Round 2 read the page as a miniature report whose central
-    # result had to be hunted for: five finding-sentences of equal weight, each
-    # introducing a plot, with the one claim they jointly make stated nowhere.
-    # It is stated here, in the one heavier cut the house style carries, and the
-    # panels below it are the evidence for it in order.
-    #
-    # IT NO LONGER SAYS "HOLD" AND "LOSE". Round 3 found that the page claimed a
-    # categorical loss of specificity while neither b nor d defined the two states,
-    # and the data does not support one: ln(T/B) is positive in all thirty rows and
-    # the smallest is 0.47. What falls is the size of a preference that survives, so
-    # the headline quotes that quantity on both sides of the transition and says it
-    # stays above zero. Both ranges and the sign are derived in findings().
-    a_lo, a_hi = f["lg_at"][f["trans"][0]]
-    b_lo, b_hi = f["lg_at"][f["trans"][1]]
-    #
-    # TWO LINES, broken at the colon: the claim, then the quantity it is measured on.
-    # One line of this length runs 0.8 in past the trim, and the overflow check says
-    # so on every build rather than letting it print off the page.
-    fig.text(0.14 / W, 1 - 0.19 / H,
-             "Notochord preference weakens from 60 hpf on a second checkpoint, "
-             "mainly as target activity falls.\n"
-             # THE EPSILON IS IN THE HEADLINE. The standing rule on this project is
-             # that every log-gap carries the epsilon it was computed at, and this is
-             # the line a reader takes the number from. It costs three of the
-             # twenty-five words this round freed. c's title keeps its own copy: a
-             # log-gap and its parameter may not be a page apart.
-             f"ln(T/B) at ε = {EPS_CSV:.0f} is {a_lo:.1f}–{a_hi:.1f} "
-             f"at {pretty(f['trans'][0])} hpf, "
-             f"{b_lo:.1f}–{b_hi:.1f} at {pretty(f['trans'][1])}, "
-             f"above zero in all {len(df)} rows.",
-             fontsize=BODY + 1, va="top", ha="left", color=STRUCT["text"],
-             linespacing=1.40, fontfamily=EMPH_CHAIN)
-    # The caveat a reviewer said was the smallest and palest text on the page. It
-    # stays directly under the headline, so nothing separates the claim from the
-    # thing the claim is not.
-    fig.text(0.14 / W, 1 - 0.505 / H,
-             "Model predictions only.  No wet-lab validation, no QC score, no recommended lead.",
-             fontsize=BODY, va="top", ha="left", color=STRUCT["text"])
+    # The headline, the five titles, the two sub-titles and the footer stood here.
+    # Each string is carried verbatim into legend.md. The quantities they printed are
+    # still derived and asserted in findings(), and the build log below prints them,
+    # so the legend is written from this build and not from memory.
 
-    titles = {
-        "a": "Designed on Zebrahub-Decima, scored on DanioCell-Decima without retraining",
-        # b's title names the peak and the decline and stops. Its earlier second
-        # clause -- the background's monotone rise to 108-118 -- is what the grey
-        # curves are for, and carrying it in the title made the target's fall and
-        # the background's rise look like two findings of equal size when c shows
-        # they are not. The derivation and its asserts stay in findings(), where
-        # they now guard the caption rather than the title.
-        "b": f"Target peaks at {pretty(f['peak_bins'][0])} hpf and falls to "
-             f"{f['t_ratio'][0]:.2f}–{f['t_ratio'][1]:.2f}× by {pretty(f['trans'][1])} hpf",
-        # The per-design shares are printed inside the bars, so the title carries
-        # the floor of the three rather than repeating their range. FLOOR, not
-        # round: at a true minimum of 74.6 a rounded "75" would make "at least"
-        # false, and the bars beside it would print the counter-example.
-        "c": f"The target's fall supplies three quarters of the lost ln(T/B), "
-             f"{pretty(f['trans'][0])} → {pretty(f['trans'][1])} hpf, ε = 0",
-        "d": f"Off-target burden is {f['win_lo']:.1f}–{f['win_hi']:.1f}% from 14–21 to "
-             f"48–58 hpf, then {f['late_lo']:.1f}–{f['late_hi']:.1f}% from 60 hpf",
-        # Round 2 was right about the old wording. A denominator that jumps 6.1x
-        # makes two fractions hard to compare; it says nothing about whether the
-        # underlying specificity improved, and "is not better specificity" claimed
-        # exactly that. What the count supports is that the comparison is not
-        # available. The 105 -> 104 qualification moves to the footer note that is
-        # about membership, which is the thing it is really about.
-        # The two COUNTS, not their ratio. "jumps 6.1x" is a derived number for a
-        # pair the panel prints under its own bars, and the claim does not rest on
-        # the size of the jump but on the two populations being different sets.
-        "e": f"{f['nbg_pair'][0]} → {f['nbg_pair'][1]} cell types at 14–21 hpf: d's "
-             f"burdens either side describe different populations",
-    }
-    subtitles = {
-        "b": "target = mean of the bin's notochord tracks",
-        "d": "burden = cell types above half the bin's own target; the threshold falls with b's target",
-    }
-    for key, top, sub, atop, h in rows:
-        panel_letter(fig, key, x=0.14 / W, y=1 - top / H)
-        fig.text(0.38 / W, 1 - top / H, titles[key], fontsize=BODY,
-                 va="top", ha="left", color=STRUCT["text"])
-        if sub is not None:
-            t = fig.text(0.38 / W, 1 - sub / H, subtitles[key], fontsize=BODY,
-                         va="top", ha="left", color=STRUCT["text"])
-            if key == "b":
-                # The triangle key, on the same row as b's subtitle and outside the
-                # plot. Each glyph takes its marker's own colour.
-                fig.canvas.draw()
-                x = (t.get_window_extent(renderer=fig.canvas.get_renderer()).x1
-                     / fig.dpi / W) + 0.26 / W
-                run_of(fig, x, 1 - sub / H, [
-                    ("▲ ", ACC),
-                    (f"{prov['design_stage']} design stage, mapped to its bin     ",
-                     STRUCT["text"]),
-                    ("△ ", STRUCT["muted"]),
-                    ("also reported", STRUCT["text"]),
-                ], BODY)
+    for key, atop, h in rows:
+        # 0.018 in of lead, so the letter's cap height lands on the panel's top ink
+        # rather than its text box doing so.
+        panel_letter(fig, key, x=0.10 / W, y=1 - (atop - 0.018) / H)
 
-    geom = {k: (L, atop, PW, h) for k, _, _, atop, h in rows}
-    panel_a(fig, 0.38, rows[0][3], W - 0.38 - 0.22, rows[0][4], vocab, con, prov,
-            present)
+    geom = {k: (L, atop, PW, h) for k, atop, h in rows}
+    panel_a(fig, L, rows[0][1], PW, rows[0][2], con, prov)
     ax_b = panel_b(fig, *geom["b"], df, vocab, present, absent, f, prov)
     ax_c, c_x0 = panel_c(fig, *geom["c"], vocab, f)
     ax_d = panel_d(fig, *geom["d"], df, vocab, present, absent, f)
@@ -1182,14 +1075,15 @@ def main():
     # and it would hide it SILENTLY: white on white leaves nothing to notice. Each
     # mat is therefore checked against every point the two line panels plot.
     #
-    # THREE, not four. The fourth was b's unrun-bin key, which left the plotting
-    # rectangle for the stage axis's caption row and needs nothing behind it there.
+    # TWO, not three. The third was d's pigment sentence, which is in the legend
+    # now; what is left is b's "background" label over the transition rule and d's
+    # open-marker key over an unrun-bin hairline.
     fig.canvas.draw()
     rend = fig.canvas.get_renderer()
     mats = [t.get_bbox_patch().get_window_extent(rend)
             for t in fig.findobj(matplotlib.text.Text)
             if t.get_bbox_patch() is not None and t.get_visible()]
-    assert len(mats) == 3, f"expected 3 matted labels, found {len(mats)}"
+    assert len(mats) == 2, f"expected 2 matted labels, found {len(mats)}"
     idx = {n: i for i, n in enumerate(vocab["daniocell"])}
     plotted = []
     for _, r in df.iterrows():
@@ -1202,17 +1096,17 @@ def main():
     assert not hidden, f"a white mat covers {len(hidden)} plotted point(s): {hidden[:3]}"
 
     # one shared stage axis, under the denominator track
-    axx = ax_at(fig, L, rows[4][3] + rows[4][4], PW, 0.001, frame=True)
+    axx = ax_at(fig, L, rows[4][1] + rows[4][2], PW, 0.001, frame=True)
     axx.set_yticks([])
     for s in axx.spines.values():
         s.set_visible(False)
     stage_axis(axx, vocab, present, absent, labels=True, rules=False)
     axx.tick_params(axis="x", length=2.0, width=0.4)
-    # "Grey bins were not run" is gone: e prints "not run" in each of those four
-    # slots, so the caption was naming a thing the panel above it already says.
+    # The axis carries its name and nothing else. "unequal; spacing carries no time"
+    # is a sentence about how to read the spacing, so it is in the legend.
     cap = fig.text(L / W, 1 - X_CAPTION / H,
-                   "DanioCell stage bin (hpf), unequal; spacing carries no time.",
-                   fontsize=BODY, ha="left", va="top", color=STRUCT["text"])
+                   "DanioCell stage bin (hpf)",
+                   fontsize=SMALL, ha="left", va="top", color=STRUCT["text"])
 
     # --- the unrun-bin convention, SHOWN, on the axis row it belongs to --------
     #
@@ -1224,123 +1118,82 @@ def main():
     # a dot at each measured point running into a pale one.
     assert absent, "nothing is drawn pale: the unrun-bin key has nothing to explain"
     fig.canvas.draw()
-    kx = cap.get_window_extent(renderer=fig.canvas.get_renderer()).x1 / fig.dpi + 0.34
-    ky = 1 - (X_CAPTION + 0.043) / H
-    seg = [(kx, kx + 0.19, GREY["text"], 0.95),
-           (kx + 0.19, kx + 0.40, tint(GREY["text"], 0.36), 0.95 * 0.9)]
-    for xa, xb, colour, lw in seg:
-        fig.add_artist(plt.Line2D(
-            [xa / W, xb / W], [ky, ky], color=colour, lw=lw, solid_capstyle="round"))
+    kx = cap.get_window_extent(renderer=fig.canvas.get_renderer()).x1 / fig.dpi + 0.46
+    ky = 1 - (X_CAPTION + 0.036) / H
+    #
+    # TWO MARKERS AND ONE PALE STROKE, AND NOTHING ELSE. Both 2026-11-08 review rounds
+    # read the earlier sample -- a measured-weight segment running into a pale one,
+    # with a marker at the join -- as a plotted series, and the marker at the join was
+    # the reason: it sat where an unscored bin sits and so claimed a measurement there.
+    # The sample is now the thing it names: two measured points with a pale bridge
+    # between them and no mark in the middle.
     fig.add_artist(plt.Line2D(
-        [(kx + d) / W for d in (0.0, 0.19, 0.40)], [ky] * 3, linestyle="none",
+        [kx / W, (kx + 0.30) / W], [ky, ky], color=tint(GREY["text"], 0.36),
+        lw=0.95 * 0.9, solid_capstyle="round"))
+    fig.add_artist(plt.Line2D(
+        [(kx + d) / W for d in (0.0, 0.30)], [ky] * 2, linestyle="none",
         marker="o", ms=1.6, mfc=GREY["text"], mec="none"))
-    fig.text((kx + 0.50) / W, ky, "unrun bin", fontsize=BODY,
+    # "not run", the same two words e prints in each empty slot. The key said
+    # "unrun bin" and e said "not run", which is one convention under two names.
+    fig.text((kx + 0.40) / W, ky, "not run", fontsize=SMALL,
              ha="left", va="center", color=STRUCT["text"])
 
-    # --- the footer.  Every number here is derived above. ------------------
-    HEAD_X, BODY_X = 0.14, 1.14
-    BODY_W = W - BODY_X - 0.16
-    notes = [
-        # "the real wet-lab reporter" sat four lines under "Model predictions
-        # only", and round 2 had to reconcile the two. The construct is the real
-        # one and every activity on the page is still a prediction; both halves
-        # are stated here in one line so neither has to be inferred.
-        ("SCAFFOLD", STRUCT["text"], STRUCT["text"],
-         f"{con['site']}, the wet-lab construct, but every activity here is a prediction. "
-         "Do not compare these activities with legacy chr4+EBFP SI items, about ten "
-         "times higher (not measured here)."),
-        ("EPSILON", STRUCT["text"], STRUCT["text"],
-         f"Log-gaps are ln(T/B) at ε = 0. Do not compare them with an ε = {EPS_CANON} "
-         f"log-gap: the pipeline default ln((T+{EPS_CANON})/(B+{EPS_CANON})) moves all 30 "
-         f"rows, by up to {f['eps_max']:.2f} ln units."),
-        # Headed NOT VERIFIED, not TO CHECK. The content is a finished limitation
-        # on what the frozen table can support, and round 2 read the old heading
-        # as a production instruction left in the artwork.
-        #
-        # THE HEADING KEEPS THE VERMILLION AND THE BODY DOES NOT. Round 3 measured
-        # the two-line orange block as louder than the headline, which made the
-        # unresolved caveat the first thing the eye landed on. One orange word is
-        # enough to find it.
-        #
-        # IT NAMES b, c AND d, not d alone. Round 3 was right that the membership
-        # question is not confined to the burden: b's grey curves and c's grey
-        # segment are the same average over whatever cell types a bin holds, and a
-        # changed membership moves them without any shared cell type changing.
-        # ROUND 7 SHORTENED THE BODY, NOT THE CAVEAT. What it must still say is that
-        # the table records counts and never membership, and that the quantities b, c
-        # and d average are therefore averages over an unknown set. "exact for those
-        # aggregates, not for matched cell types" is the same statement read the
-        # other way round, and it is in the caption.
-        ("MEMBERSHIP", WONG["vermillion"], STRUCT["text"],
-         "The table records counts only "
-         f"({f['nbg_flat'][0]} then {f['nbg_flat'][1]} across 60 hpf), never membership: "
-         "the background means, the decomposition and the burdens average an "
-         "unknown set."),
-    ]
-    y = 1 - FOOTER / H
-    line = 0.136 / H
-    rend0 = fig.canvas.get_renderer()
-    for head, head_colour, body_colour, body in notes:
-        body = wrap_to(fig, body, BODY_W, BODY)
-        h = fig.text(HEAD_X / W, y, head, fontsize=BODY, va="top", ha="left",
-                     color=head_colour, fontweight="bold")
-        # The heading column is fixed, and a heading wider than it prints straight
-        # through the first word of its own body -- in white-on-white terms, silently.
-        # "MEMBERSHIP UNKNOWN" did exactly that before it became "MEMBERSHIP".
-        hw = h.get_window_extent(renderer=rend0).width / fig.dpi
-        assert hw <= BODY_X - HEAD_X - 0.08, (
-            f"the footer heading {head!r} is {hw:.2f} in wide and runs into its body "
-            f"column at {BODY_X - HEAD_X:.2f} in")
-        fig.text(BODY_X / W, y, body, fontsize=BODY, va="top", ha="left",
-                 color=body_colour, linespacing=1.35)
-        y -= line * (body.count("\n") + 1) + 0.060 / H
+    # The three footer notes -- SCAFFOLD, EPSILON and MEMBERSHIP -- stood here, and
+    # they were the tallest block on the page. Each is a sentence, so each is in
+    # legend.md verbatim. Their numbers are still derived and still asserted, and
+    # the build log prints them under "for the legend" below.
 
-    # --- type floor --------------------------------------------------------
-    floor = min([t.get_fontsize() for t in fig.findobj(matplotlib.text.Text)
-                 if t.get_text().strip()])
-    assert floor >= SMALL, f"type below the {SMALL} pt floor: {floor} pt"
+    # --- type is 8 pt for a letter and 6 pt for everything else --------------
+    #
+    # THE FLOOR BECAME A PAIR. It used to be a floor only, and 8 pt annotations sat
+    # on the page beside the letters. The 2026-11-08 ruling allows 8 pt for a panel
+    # letter or a header and 6 pt elsewhere, and bans 7 and 9 pt, so the check is now
+    # on the SET of sizes rather than on its smallest member: it fires on a 7 pt
+    # label a floor would have passed.
+    sizes = sorted({t.get_fontsize() for t in fig.findobj(matplotlib.text.Text)
+                    if t.get_text().strip() and t.get_visible()})
+    assert set(sizes) <= {SMALL, BODY}, f"type outside {{{SMALL}, {BODY}}} pt: {sizes}"
     assert TINY < SMALL  # the floor constant is the small one, not the unit one
+    big = sorted({t.get_text().strip() for t in fig.findobj(matplotlib.text.Text)
+                  if t.get_text().strip() and t.get_visible()
+                  and t.get_fontsize() >= BODY})
+    assert big == [k for k, _, _ in rows], (
+        "8 pt is for a panel letter and nothing else on an SI figure", big)
 
     # --- somebody counts the words -----------------------------------------
     #
     # Round 2 counted about 500 visible words and numeric labels and said the
-    # central result was hard to find among them. Text stripped from a panel
-    # reappears in the next panel's annotation, or in the footer, unmeasured, so
-    # the count is taken here and budgeted. PROSE is what a reader has to read as
-    # sentences: every 8 pt string. The 6 pt strings are tick labels, per-bin
-    # counts and part lengths, which are read as marks, and they are counted
-    # separately rather than hidden inside one total.
+    # central result was hard to find among them. The count is taken here and
+    # budgeted, because text stripped from a panel reappears in the next panel's
+    # annotation unmeasured.
     #
-    # THE CEILING IS A RATCHET, NOT A TARGET. It was first set at 290 by guess and
-    # fired at 429, and the words came out of the page rather than the ceiling out
-    # of the check: the headline took the finding out of five equal titles, b's
-    # title gave up the background clause the grey curves already carry, the x
-    # caption gave up "grey bins were not run" that e prints in each empty slot,
-    # b's triangle key gave up the stages the axis under it names, and all three
-    # footer notes were rewritten shorter. That reached 394, which is what the
-    # ceiling is now. What remains is the three honesty notes, the two checkpoint
-    # axes and the panel titles, and none of those may be bought back with a
-    # higher number: a later round may spend only words it frees.
-    prose, small, blocks = [], [], []
+    # THE CEILING IS A RATCHET, NOT A TARGET, and it is now the TOTAL. It used to
+    # count 8 pt strings only, which is a budget on prose; with the prose gone that
+    # ceiling would have passed at five words and stopped guarding anything. Every
+    # visible token counts against 122 instead, and a later round may spend only
+    # tokens it frees.
+    #
+    # WHY IT IS NOT THE HOUSE 102. Twenty-four of these tokens are the fourteen
+    # stage-bin names on the shared axis and the ten per-bin cell-type counts in e.
+    # Both are data this figure plots, not explanation, and the ruling of 2026-11-08
+    # that moves text off the page does not reach them.
+    tokens, blocks = [], []
     for t in fig.findobj(matplotlib.text.Text):
         s = t.get_text().strip()
         if not s or not t.get_visible():
             continue
-        if t.get_fontsize() >= BODY:
-            prose.extend(s.split())
-            blocks.append((len(s.split()), " ".join(s.split())))
-        else:
-            small.extend(s.split())
-    n_prose, n_small = len(prose), len(small)
+        tokens.extend(s.split())
+        blocks.append((len(s.split()), " ".join(s.split())))
+    n_tokens = len(tokens)
     blocks.sort(reverse=True)
     # Printed BEFORE the assert: a budget that fires without saying where the words
     # are is a budget that gets raised instead of met.
-    print(f"on-page words   : {n_prose} prose (8 pt) + {n_small} labels (6 pt) "
-          f"= {n_prose + n_small} visible tokens")
+    print(f"on-page words   : {n_tokens} visible tokens, all at {SMALL} pt "
+          f"except {len(rows)} panel letters")
     print("longest blocks  :")
-    for n, s in blocks[:8]:
+    for n, s in blocks[:6]:
         print(f"  {n:>3}  {s[:88]}")
-    assert n_prose <= 339, f"on-page prose is {n_prose} words, over the 339-word ceiling"
+    assert n_tokens <= 122, f"the page holds {n_tokens} tokens, over the 122 ceiling"
 
     # --- nothing runs off the page ----------------------------------------
     overflow = text_overflow(fig, margin=0.08)
@@ -1375,6 +1228,26 @@ def main():
         r = f["decomp"][d]
         print(f"  decomp {d:<15}: target {r['target']:.3f} + background {r['background']:.3f} "
               f"= {r['lost']:.3f} lost ln-gap, target share {r['share']:.1f}%")
+
+    # --- the strings the legend carries, derived here ------------------------
+    #
+    # Panel a used to print these two rows and d used to print the pigment finding.
+    # They are in the legend now, and a legend written from memory goes stale; these
+    # are the same derivations, printed, so the legend is copied from the build that
+    # made the figure. The asserts behind them still fire whatever the page prints.
+    zh, dc = vocab["zebrahub"], vocab["daniocell"]
+    dc_hpf = int(vocab["dc_last"])
+    assert dc_hpf % 24 == 0, f"DanioCell's last bin {dc_hpf} hpf is not whole days"
+    print(f"for the legend  : DESIGNED Zebrahub-Decima, {len(zh)} timepoints "
+          f"({unit(vocab['zh_first'])}–{unit(vocab['zh_last'])}), "
+          f"design stage {prov['design_stage']}")
+    print(f"                : SCORED DanioCell-Decima, {len(dc)} bins "
+          f"({pretty(vocab['dc_first'])} to {dc_hpf} hpf = {dc_hpf // 24} dpf), "
+          f"{len(present)} run; {prov['design_stage']} falls in {pretty(prov['design_bin'])}")
+    print(f"                : {vocab['zh_heads']} Zebrahub heads, "
+          f"{vocab['dc_heads']} DanioCell heads")
+    print(f"                : every late worst off-target is a pigment lineage "
+          f"({f['late_pigment_n']} of 12); {f['late_worst']} in {f['late_worst_n']}")
     print(f"wrote           : {', '.join(str(p) for p in out.values())}")
 
 

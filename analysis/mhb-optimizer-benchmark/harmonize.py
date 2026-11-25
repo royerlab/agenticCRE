@@ -29,9 +29,35 @@ COLMAP = {
 }
 
 
-def tidy_trajectory(df: pd.DataFrame, method: str, kind: str) -> pd.DataFrame:
-    """Map a raw trajectory frame to the tidy schema."""
+# The ISM producer writes a round-0 row holding the UNMUTATED seed
+# (zebrafish_decima_tools.optimize_sequence). SA, stochastic hill-climbing and
+# AdaLead still start at round 1, so counting rows would give the ISM arm one
+# extra step, and an argmax over log_gap could report the seed as the method's
+# result on a declining trajectory. The filter is keyed on the step column
+# being `round`: FastSeqProp owns its `step` column and its step 0 is a real
+# optimization step, not a seed row.
+SEED_STEP_COLUMN = "round"
+
+
+def _drop_seed_rows(df: pd.DataFrame, step_col: str) -> pd.DataFrame:
+    """Drop the producer's seed row (round == 0), if it wrote one."""
+    if step_col != SEED_STEP_COLUMN or step_col not in df.columns:
+        return df
+    steps = pd.to_numeric(df[step_col], errors="coerce")
+    return df[steps != 0]
+
+
+def tidy_trajectory(df: pd.DataFrame, method: str, kind: str,
+                    keep_seed_row: bool = False) -> pd.DataFrame:
+    """Map a raw trajectory frame to the tidy schema.
+
+    keep_seed_row=True retains the ISM seed row for plotting a trajectory from
+    its true starting point; the default drops it so n_steps counts mutation
+    rounds and final_row cannot return the seed.
+    """
     c = COLMAP[kind]
+    if not keep_seed_row:
+        df = _drop_seed_rows(df, c["step"])
     return pd.DataFrame({
         "method": method,
         "step": df[c["step"]].to_numpy(),
@@ -43,7 +69,22 @@ def tidy_trajectory(df: pd.DataFrame, method: str, kind: str) -> pd.DataFrame:
 
 
 def final_row(tidy: pd.DataFrame) -> dict:
-    """Best (max log_gap) point of a tidy trajectory = the method's final score."""
+    """Best (max log_gap) point of a tidy trajectory = the method's final score.
+
+    NO step-0 filter here. `tidy_trajectory` has already dropped the ISM seed
+    row, so this frame cannot contain it. FastSeqProp's own step 0 is a real
+    step of that method and must keep counting towards n_steps, so a blanket
+    `step != 0` rule here would silently shorten the FastSeqProp arm.
+
+    An ISM run of zero mutation rounds tidies to an empty frame: it holds a
+    starting point and no result, and saying so is the only honest answer.
+    """
+    if tidy.empty:
+        raise ValueError(
+            "trajectory holds no step after the starting point, so it has no "
+            "final score. Re-run the method for at least one step, or drop it "
+            "from the comparison."
+        )
     i = tidy["log_gap"].astype(float).idxmax()
     return {
         "method": tidy["method"].iloc[0],
@@ -127,7 +168,10 @@ def main(argv=None) -> int:
             continue
         tidy = tidy_trajectory(pd.read_csv(path), name, kind)
         tidy_frames.append(tidy)
-        finals.append(final_row(tidy))
+        try:
+            finals.append(final_row(tidy))
+        except ValueError as exc:
+            print(f"  WARN: {name}: {exc}")
 
     # Ledidi: endpoint from summary.json
     ledidi_summary = new / "ledidi" / "summary.json"

@@ -1,5 +1,6 @@
 """Tie a sequence quoted in the final answer to structured tool records."""
 
+import re
 from dataclasses import dataclass, field
 from math import isfinite
 
@@ -13,6 +14,30 @@ _OOD_ROWS = {
     "polygraph_score": ("scores", "sequence_id", "naturalness"),
     "quick_ood_score": ("per_sequence", "sequence_idx", "ood_percentile"),
 }
+
+
+def final_answer_sequence(text):
+    """Return the longest quoted DNA sequence (first in the answer breaks a tie)."""
+    candidates = []
+    lines = text.splitlines()
+    index = 0
+    while index < len(lines):
+        line = lines[index].strip()
+        index += 1
+        # A FASTA identifier starts immediately after '>'. Only its contiguous
+        # DNA lines may be joined. A blank, another header, or prose ends it.
+        if re.match(r"^>\S", line):
+            record_lines = []
+            while index < len(lines) and re.fullmatch(r"[acgtn]+", lines[index].strip(), re.I):
+                record_lines.append(lines[index].strip())
+                index += 1
+            if record_lines:
+                record = "".join(record_lines)
+                if len(record) >= 100:
+                    candidates.append(record)
+                continue
+        candidates.extend(re.findall(r"(?<![a-z])[acgtn]{100,}(?![a-z])", line, re.I))
+    return max(candidates, key=len).upper() if candidates else None
 
 
 def _matches(value, sequence):

@@ -41,6 +41,19 @@ Standing choices, kept because each earlier review asked for them:
   * Each target's pooled median in panel c is DRAWN, as a dotted rule across that target's
     six routes, rather than recited in a title with no mark carrying it.
 
+Round 6 restyles the page to the author's hand-tightened Figure 1 (ruling of 2026-11-08).
+The data, the scales and the marks are untouched. What changed is the page:
+
+  * No panel titles and no subtitles. The three sentence titles, the two key lines and
+    the two in-panel paragraphs are in caption.md, verbatim.
+  * No provenance strip and no unverified block on the page. Both are in caption.md, and
+    the unverified block is also a flag for the author to answer.
+  * Each panel keeps its letter, its axis labels, its tick labels, one short key drawn
+    with the real mark, and the numbers a reader has to be able to state: the three
+    per-locus means, the floor identity, the two named route medians and the two pooled
+    medians.
+  * The page is 170 x 108 mm, from 170 x 149.6 mm, because the text left it.
+
 Round 5 changes, from the independent review of round 4, which read the lower margin as
 crowded and could not count eight points in some columns:
 
@@ -84,13 +97,18 @@ import matplotlib.pyplot as plt
 import matplotlib.text as mtext
 
 import sys
-sys.path.insert(0, "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/harness")
-from agstyle import (apply, ax_at, tint, width_in, save_all, panel_letter,
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "manuscript-figs" / "harness"))
+from agstyle import (apply, ax_at, width_in, save_all, panel_letter,
                      WONG, GREY, STRUCT, BODY, SMALL, TINY, tidy)
 
 P = Path(__file__).resolve().parent
-OUT = Path("/hpc/projects/data.science/yangjoon.kim/github_repos/"
-           "manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/FigS_cross_locus_ism/SI-X1")
+#: Where the renders land. Unset, they stay in this tree under ``_render/``, mirroring the
+#: manuscript layout; the installer sets AGCRE_MS_ROOT to a manuscript checkout. Nothing
+#: writes into the manuscript repo by default.
+import os  # noqa: E402
+_MS_ROOT = Path(os.environ.get("AGCRE_MS_ROOT",
+                               Path(__file__).resolve().parents[1] / "_render"))
+OUT = _MS_ROOT / "supp_figures/Fig1_agent-architecture/FigS_cross_locus_ism/SI-X1"
 
 EPS = 0.1                       # the ONE epsilon on this page; asserted against the records
 LOCI = ["MHB_default", "pIGLET14a", "pIGLET24b"]
@@ -293,11 +311,16 @@ FLAG = WONG["vermillion"]     # status only, never data: marks what is unverifie
 INK = STRUCT["text"]          # anything a reader must read, target names included
 
 W = width_in("full")                       # 170 mm exactly
-H = 5.89
+H = 4.285
 fig = plt.figure(figsize=(W, H))
 assert abs(fig.get_size_inches()[0] - 170 / 25.4) < 1e-9
 
+#: Axes of panel a (two stacked sub-plots) and of panel b, in inches from the left.
 X0, COL1, X1, COL2 = 0.60, 2.25, 3.42, 3.11
+#: Panel letters. a and b share one baseline; c opens the second row. Each letter stands
+#: left of every mark of its own panel, and B_X sets the column gap between a and b.
+A_X, B_X, C_X = 0.14, 3.07, 0.14
+LET_ROW1, LET_ROW2 = 0.10, 2.455
 
 _FITS = []
 
@@ -316,63 +339,33 @@ def put(x_in, y_in, text, size=SMALL, color=INK, box=None, **kw):
     return a
 
 
-def wrap(text, box, size):
-    """Greedily break *text* into lines that each render within *box* inches."""
+def text_width_in(text, size=SMALL):
+    """Width in inches of *text* as this figure's resolved font renders it."""
+    fig.canvas.draw()
     r = fig.canvas.get_renderer()
-    probe = fig.text(0, 0, "", fontsize=size)
-
-    def width(sub):
-        probe.set_text(sub)
-        return probe.get_window_extent(renderer=r).width / fig.dpi
-
-    lines, cur = [], ""
-    for word in text.split(" "):
-        trial = f"{cur} {word}".strip()
-        if cur and width(trial) > box:
-            lines.append(cur)
-            cur = word
-        else:
-            cur = trial
-    if cur:
-        lines.append(cur)
+    probe = fig.text(0, 0, text, fontsize=size)
+    w = probe.get_window_extent(renderer=r).width / fig.dpi
     probe.remove()
-    return lines
+    return w
 
 
-def put_block(x_in, y_in, paragraphs, box, size=SMALL, lead=0.128, gap=0.048, color=INK):
-    """Lay a wrapped text block from the top down.
+def key_row(ax, x_start, y, entries, x_per_in, sample_in=0.13, gap_in=0.04,
+            space_in=0.15):
+    """Draw a one-line key along *y*, in the axes' own data units.
 
-    Returns the inch depth it used and the artists it placed, so the caller can measure
-    the block against what sits above it rather than trusting the arithmetic.
+    Each entry draws the REAL mark it names, at the size the panel draws it, and the
+    label follows it. Measured taste: a key draws the mark, carries no frame, and sits in
+    the panel that first uses the vocabulary. The width of every label is measured from
+    the rendered font, so a longer word moves the next entry instead of landing on it.
+    Returns the right edge in data units, which the caller asserts against the panel.
     """
-    y, drawn = y_in, []
-    for para in paragraphs:
-        for line in wrap(para, box, size):
-            drawn.append(put(x_in, y, line, size=size, box=box, color=color))
-            y += lead
-        y += gap
-    return y - y_in - gap, drawn
-
-
-def band_text(ax, x, y_top, units_per_in, box, paragraphs, lead_in=0.115, gap_in=0.05,
-              max_lines=None):
-    """Lay a wrapped text block inside an axes, in that axes' own y units.
-
-    The wrap is measured against the rendered font rather than counted by hand, so a
-    string that grows cannot silently run off the panel. Returns the block's lower edge
-    in data units, which the caller asserts against whatever sits below it.
-    """
-    y = y_top
-    for para in paragraphs:
-        lines = wrap(para, box, SMALL)
-        assert max_lines is None or len(lines) <= max_lines, (
-            f"{len(lines)} lines where {max_lines} is the budget; shorten the sentence, "
-            f"do not raise the budget: {para[:70]!r}")
-        for line in lines:
-            annotate(ax, x, y, line, ha="left", va="top")
-            y -= lead_in * units_per_in
-        y -= gap_in * units_per_in
-    return y + gap_in * units_per_in
+    x = x_start
+    for draw, label in entries:
+        draw(ax, x, x + sample_in * x_per_in, y)
+        x += (sample_in + gap_in) * x_per_in
+        annotate(ax, x, y, label, ha="left", va="center")
+        x += (text_width_in(label) + space_in) * x_per_in
+    return x - space_in * x_per_in
 
 
 def check_fits():
@@ -492,21 +485,18 @@ def check_ylabel_fits():
     assert not over, "a y label does not fit its panel:\n  " + "\n  ".join(over)
 
 
-def check_footer_gap(axis_label, footer_first, floor_in=0.15):
-    """The footer must sit a measured distance below panel c's own axis label.
+def page_bottom():
+    """Inches from the top of the page to the lowest rendered mark.
 
-    Round 4's footer began 0.02 in under that label, and the two read as one block of
-    small type. Measuring the gap is what keeps a later edit from closing it again by a
-    hundredth of an inch at a time.
+    Round 5 derived the page depth by adding up the footer it had just laid out. There is
+    no footer now, so the depth is measured from what the figure actually drew.
     """
     fig.canvas.draw()
     r = fig.canvas.get_renderer()
-    gap = (axis_label.get_window_extent(renderer=r).y0
-           - footer_first.get_window_extent(renderer=r).y1) / fig.dpi
-    assert gap >= floor_in, (
-        f"only {gap:.3f} in between panel c's axis label and the footer, floor {floor_in} in; "
-        f"cut footer words or raise the panel, do not lower the floor")
-    return gap
+    low = min(o.get_window_extent(renderer=r).y0
+              for o in fig.findobj(mtext.Text)
+              if o.get_text().strip() and o.get_visible())
+    return H - low / fig.dpi
 
 
 def check_type_floor():
@@ -524,15 +514,20 @@ def check_type_floor():
 
 
 #: Word budget for the page's PROSE: every rendered string except tick labels and axis
-#: labels, which name the marks rather than explain them.  Round 2 carried 318 prose words
-#: and read as a methods sheet; round 3 cut to 266 and the review still found the text
-#: competing with the observations in panel b.  Round 4 moved the signed-rank test, the
-#: null's retention input, the run-date argument and the record join into caption.md.  The
-#: ceiling sits just above what that achieves, so a later edit that adds a sentence fails
-#: the build and has to cut one.  Raising it is the thing this check exists to prevent.
-#: Round 5 cut 14 more words out of the footer and 4 out of the panel keys, and spent 2 of
-#: them labelling the two route medians the title names.
-PROSE_BUDGET = 226
+#: labels, which name the marks rather than explain them.  Rounds 2 to 5 ran this budget
+#: down from 318 words to 225 and the page still read as a methods sheet.  Round 6 applied
+#: the author's ruling of 2026-11-08: a sentence, a footnote, a caveat, a definition, a
+#: sample size and a status flag belong in the legend, and the page keeps the letters, the
+#: axis furniture, one key per panel and the numbers a reader must be able to state.  What
+#: survives is 34 words, so the budget is set at what the page draws.  Adding a sentence
+#: fails the build, which is what this check is for.
+PROSE_BUDGET = 34
+
+#: Every rendered word, prose and axis furniture together.  The house ceiling is the
+#: maximum of the seven exemplar main figures (check_main_figure.py X2), and this page has
+#: three plotted panels with 21 categorical tick labels, so it spends most of the ceiling
+#: on naming the marks rather than on explaining them.
+TOTAL_WORD_BUDGET = 102
 
 
 def count_words():
@@ -561,47 +556,35 @@ def count_words():
     return prose, chrome
 
 
-# Title width budgets, derived from the column geometry rather than guessed. Panel a's
-# title has to stop clear of panel b's letter; a guessed budget let it run underneath.
-PAD, GUT = 0.17, 0.12
-A_X, B_X, C_X = 0.14, 0.14 + X1 - X0, 0.14
-A_BOX = B_X - GUT - (A_X + PAD)
-B_BOX = W - 0.16 - (B_X + PAD)
-C_BOX = W - 0.16 - (C_X + PAD)
-
-
-def title(x, y, letter, text, subs=(), box=2.6):
-    panel_letter(fig, letter, x=x / W, y=1 - y / H)
-    put(x + 0.17, y, text, size=BODY, color=INK, box=box)
-    for k, line in enumerate(subs):
-        put(x + 0.17, y + 0.185 + 0.128 * k, line, box=box)
-
-
 # --- panel a -----------------------------------------------------------------
 spread = {ct: float(s[s.celltype_label == ct].groupby("locus").log_gap.mean().max()
                     - s[s.celltype_label == ct].groupby("locus").log_gap.mean().min())
           for ct in CELLS}
-# The title is a claim about the MEANS. Single starts swing much further, and saying so
-# in the subtitle keeps the title from over-reading its own panel.
+# The per-locus spread and the largest single-start swing were the panel's subtitle. They
+# are numbers about the means the panel prints, so they moved to caption.md with the rest
+# of the sentences; the three means themselves stay on the page.
 swing = s.groupby(["celltype_label", "condition_name"]).log_gap.agg(lambda v: v.max() - v.min())
 SWING = float(swing.max())
-title(A_X, 0.12, "a", "Locus barely changes the mean endpoint score",
-      ("blue: one start; black: mean of the 8",
-       f"per-locus means differ by ≤{max(spread.values()):.2f} log units; "
-       f"one start by up to {SWING:.2f}"),
-      box=A_BOX)
+panel_letter(fig, "a", x=A_X / W, y=1 - LET_ROW1 / H)
 
+#: Two stacked sub-plots, one per target. The step is the sub-plot height plus the room
+#: the target name needs: the white between them has to stay NARROWER than the gap
+#: between the two rows of panels, or a reader cannot see where panel a ends.
+A_TOP, A_H, A_STEP = 0.40, 0.73, 0.95
+a_axes = []
 for k, ct in enumerate(CELLS):
-    top = 0.80 + k * 1.00
-    put(X0, top - 0.145, CELL_LONG[ct])
-    ax = ax_at(fig, X0, top, COL1, 0.73, frame=True)
+    top = A_TOP + k * A_STEP
+    put(X0, top - 0.145, CELL_LONG[ct], box=COL1)
+    ax = ax_at(fig, X0, top, COL1, A_H, frame=True)
     d = s[s.celltype_label == ct]
-    # The eight starts bundle tightly around the mean in the adaxial panel, so the
-    # trajectory blue is only a third of the way to white and the mean markers are small:
-    # at 170 mm the black line has to read as the summary without burying the bundle.
+    # One observation is one blue, at one strength, in all three panels. Round 5 drew
+    # these trajectories a third of the way to white so that the eight starts would not
+    # bury the black mean; the independent review read the paler blue as a second, weaker
+    # category of observation. The line stays thin and the mean stays heavier, so the
+    # summary still reads without the tint doing that work.
     for _, g in d.groupby("condition_name"):
         v = g.set_index("locus").loc[LOCI].log_gap
-        ax.plot(range(3), v, "-o", color=tint(ACC, 0.34), lw=0.75, ms=1.9, zorder=2)
+        ax.plot(range(3), v, "-o", color=ACC, alpha=0.85, lw=0.75, ms=1.9, zorder=2)
         mark(ax, range(3), v)
     m = d.groupby("locus").log_gap.mean().loc[LOCI]
     ax.plot(range(3), m, "-o", color=SUMM, lw=1.15, ms=2.6, zorder=3)
@@ -617,22 +600,36 @@ for k, ct in enumerate(CELLS):
     ax.set_xlim(-0.32, 2.32)
     ax.set_xticks(range(3))
     ax.set_xticklabels([SHORT[l] for l in LOCI] if k == 1 else ["", "", ""])
-    ax.set_ylabel(f"log gap  (ε = {EPS})", fontsize=SMALL, labelpad=2)
     if k == 1:
-        ax.set_xlabel("locus the element was optimized at", fontsize=SMALL, labelpad=2)
+        ax.set_xlabel("optimized at", fontsize=SMALL, labelpad=2)
+    a_axes.append(ax)
+
+# One rotated label for both sub-plots: both plot the same quantity and only the range
+# differs, so two copies of the word would be two copies of the same fact. Its x comes
+# from the rendered tick labels rather than from a guess, so it cannot land on them, and
+# the assert keeps it right of panel a's letter. epsilon left the label with the other
+# definitions; it is in caption.md, and all 48 runs record the one value.
+fig.canvas.draw()
+_r = fig.canvas.get_renderer()
+A_TICK_X = min(t.get_window_extent(renderer=_r).x0 for a in a_axes
+               for t in a.get_yticklabels() if t.get_text().strip()) / fig.dpi
+A_LAB_X = A_TICK_X - 0.04
+assert A_LAB_X > A_X + 0.02, "the shared y label would stand left of panel a's letter"
+fig.text(A_LAB_X / W, 1 - (A_TOP + 0.5 * (A_STEP + A_H)) / H, "log gap",
+         rotation=90, ha="right", va="center", fontsize=SMALL, color=INK)
 
 # --- panel b -----------------------------------------------------------------
 EXP_MEAN = float(ident.expected.mean())
-# The signed-rank test is in caption.md. It qualifies the excess rather than carrying the
-# panel's claim, and on the page it put a second line of statistics above a panel whose
-# result is already a descriptive one.
-title(B_X, 0.12, "b", "One start, three loci, three different sequences",
-      (f"mean pairwise identity {ident.identity.mean():.1f}%, {EXCESS:.1f} points above a "
-       f"simple retention-conditioned null",),
-      box=B_BOX)
+# The pooled identity, the excess over the null, the null's two assumptions and the
+# signed-rank test were a title, a subtitle and a two-line block inside the panel. All
+# four are statements about the marks rather than names for them, so all four are in
+# caption.md. The panel keeps the marks, one key and the measured floor.
+panel_letter(fig, "b", x=B_X / W, y=1 - LET_ROW1 / H)
 
-B_H, B_YLIM = 1.87, (22.0, 70.0)
-ax = ax_at(fig, X1, 0.67, COL2, B_H, frame=True)
+# Panel b's frame opens at the same height as panel a's first sub-plot and closes level
+# with panel a's last, so the two panels of the row read as one band.
+B_H, B_YLIM = 1.79, (22.0, 70.0)
+ax = ax_at(fig, X1, A_TOP, COL2, B_H, frame=True)
 groups = [(ct, p) for ct in CELLS for p in [f"{SHORT[a]} vs {SHORT[b]}"
                                             for a, b in combinations(LOCI, 2)]]
 # Data units per inch, which is what decides whether two marks touch on paper. The limits
@@ -656,62 +653,61 @@ ax.axhline(CTL_MEAN, color=GREY["rule"], lw=0.6, ls=(0, (3, 2)), zorder=1)
 # empty.  Assert it, because an annotation written over data is the failure this prevents.
 marks = np.concatenate([ident.identity.to_numpy(), grp_exp.to_numpy(), grp_obs.to_numpy()])
 assert not ((marks > 26.0) & (marks < 43.0)).any(), "the annotation band now holds data"
-B_UNITS_PER_IN = B_YPI                   # ylim span over the panel's drawn height
-# One line each, asserted. The null's two assumptions stay, because they are what a
-# reader has to accept to read the grey bars; the retention fraction they condition on,
-# the 1/3 weight written as a formula and the signed-rank test are in caption.md.
-# "uniform among the other 3" is the weight the stated expectation needs. "1 of 3 other
-# bases" named the allowed bases and left the weight unsaid.
-b_bottom = band_text(
-    ax, -0.55, 38.5, B_UNITS_PER_IN, COL2 - 0.08,
-    ["black: group mean; grey dash: that group's null (runs change positions "
-     "independently; each replacement uniform among the other 3 bases)"],
-    max_lines=2)
-ctl_lab = annotate(ax, -0.55, CTL_MEAN + 1.5,
-                   f"endpoints that share no start: {CTL_MEAN:.1f}% (n = {CTL_N})",
-                   ha="left", va="bottom")
-# The two in-panel blocks must not run into each other. Checking the arithmetic beats
-# checking by eye, because the wrap depends on the resolved font.
-CTL_TOP = CTL_MEAN + 1.5 + 0.115 * B_UNITS_PER_IN
-assert b_bottom > CTL_TOP + 0.5, (
-    f"the null key reaches {b_bottom:.1f}% and the floor label reaches {CTL_TOP:.1f}%")
+# The key draws the two summary marks at the weight the panel draws them, on one line in
+# the empty band the assert above guards. The words the key used to carry are in
+# caption.md: what the null assumes, what it conditions on and how far the observation
+# sits above it.
+B_KEY_Y = 39.5
+assert 26.0 < B_KEY_Y < 43.0, "the key no longer sits in the band that holds no mark"
+b_key_right = key_row(
+    ax, -0.52, B_KEY_Y,
+    [(lambda a, x0, x1, y: a.plot([x0, x1], [y, y], color=SUMM, lw=1.3, zorder=4), "mean"),
+     (lambda a, x0, x1, y: a.plot([x0, x1], [y, y], color=GREY["mid"], lw=1.1,
+                                  ls=(0, (2.6, 1.8)), zorder=2), "null")],
+    B_XPI)
+assert b_key_right < 2.4, f"panel b's key reaches x = {b_key_right:.2f} and crosses the target split"
+# The floor is a measured number a reader has to be able to state, so it stays on the
+# page, at the line it measures. What it is the floor OF is in caption.md.
+annotate(ax, -0.52, CTL_MEAN + 0.9, f"{CTL_MEAN:.1f}%", ha="left", va="bottom")
 ax.set_ylim(*B_YLIM)
-# Range frame: the spine spans the values the panel carries, from the measured floor to
-# the top tick. Drawing it down to ylim adds a centimetre of rule under the lowest mark.
-ax.spines["left"].set_bounds(float(np.floor(CTL_MEAN)), 70)
+# The spine runs the whole axis. Round 5 stopped it at the 25.1% line as a range frame,
+# and the independent review of round 6 read the stopped spine as a hard lower bound on
+# identity. It is not one: 25.1% is the MEAN of the 168 unrelated-start pairs, whose own
+# spread runs down to 18.5%, and 19 of those 168 sit below the 22% axis floor. A spine
+# that stops at a mean asserts a limit the data deny, so it stops at the axis instead.
 ax.set_xlim(-0.6, 5.6)
 ax.set_yticks([30, 40, 50, 60, 70])
 ax.set_xticks(range(6))
 ax.set_xticklabels([p for _, p in groups], fontsize=SMALL)
-ax.set_ylabel("pairwise identity of two 200-bp endpoints (%)", fontsize=SMALL, labelpad=2)
+ax.set_ylabel("pairwise identity (%)", fontsize=SMALL, labelpad=2)
+# The target name sits above the frame, as it does in panels a and c: one convention for
+# the one thing that names which biology a block of marks belongs to.
 for k, ct in enumerate(CELLS):
-    ax.text(1 + 3 * k, 69.4, CELL_LONG[ct], ha="center", va="top", fontsize=SMALL,
-            color=INK)
-# The separator divides the two targets' DATA, so it spans the same range as the
-# range-frame spine rather than running down through the annotation band.
-ax.plot([2.5, 2.5], [float(np.floor(CTL_MEAN)), 70], color=GREY["faint"], lw=0.6,
+    ax.text(1 + 3 * k, 1.03, CELL_LONG[ct], transform=ax.get_xaxis_transform(),
+            ha="center", va="bottom", fontsize=SMALL, color=INK)
+# The separator divides the two targets' DATA, so it stops at the marks rather than
+# running the whole height of the frame.
+ax.plot([2.5, 2.5], [float(np.floor(CTL_MEAN)), 70], color=GREY["band"], lw=0.6,
         zorder=0)
 
 # --- panel c -----------------------------------------------------------------
 (wc, wa, wb), wv = WORST[0], WORST[1]
 (bc, ba, bb), bv = BEST[0], BEST[1]
-title(C_X, 2.93, "c",
-      f"Score transfer depends on the route: medians run {ROUTE_LO:.0f}% to {ROUTE_HI:.0f}%",
-      ("each point: one of the 8 designs; black bar: route median; dotted: pooled median",),
-      box=C_BOX)
+panel_letter(fig, "c", x=C_X / W, y=1 - LET_ROW2 / H)
 
-# The gap from panel c's subtitle to its frame is smaller than the gap from panels a and
-# b down to panel c's letter, so the three blocks group by spacing alone.
-C_TOP, C_H = 3.33, 1.38
-C_YLIM = (-19.0, 136.0)
+C_TOP, C_H = 2.585, 1.38
+# The lower limit was -19 to hold a sentence under the zero line. The sentence is in
+# caption.md, so the limit comes back to where the marks and the key need it. The tick
+# set, the scale and every plotted value are unchanged.
+C_YLIM = (-12.0, 124.0)
 C_W = X1 + COL2 - X0
 ax = ax_at(fig, X0, C_TOP, C_W, C_H, frame=True)
 cols = [(ct, a, b) for ct in CELLS for a, b in ROUTES]
 # The two routes that leave the same locus sit as a pair, with a wider gap to the next
 # pair. The locus a route starts from is then carried by position, and the twelve labels
 # stop reading as one unbroken line of type across 170 mm.
-CX = [j + 0.38 * (j // 2) for j in range(12)]
-C_XLIM = (CX[0] - 0.6, CX[-1] + 0.6)
+CX = [j + 0.45 * (j // 2) for j in range(12)]
+C_XLIM = (CX[0] - 0.45, CX[-1] + 0.45)
 C_YPI = (C_YLIM[1] - C_YLIM[0]) / C_H
 C_XPI = (C_XLIM[1] - C_XLIM[0]) / C_W
 for j, (ct, a, b) in enumerate(cols):
@@ -722,21 +718,15 @@ for j, (ct, a, b) in enumerate(cols):
     mark(ax, xs, d.retained)
     ax.plot([CX[j] - 0.32, CX[j] + 0.32], [d.retained.median()] * 2, color=SUMM,
             lw=1.3, zorder=4)
-# The 100% rule carries the denominator, because the quantity is a RATIO and the rotated
-# axis label is the worst place on the page to read one. Horizontal text in clear space,
-# at the mark it defines, is the same fact a reader can actually take in at 170 mm.
+# The 100% rule and the zero rule stay; the sentences that defined them do not. What 100%
+# is a ratio of, and how many observations fall below zero, are in caption.md. The y axis
+# carries both numbers as ticks, so the reference a reader needs is drawn and labelled.
 ax.axhline(100, color=GREY["rule"], lw=0.6, ls=(0, (3, 2)), zorder=1)
-annotate(ax, -0.55, 102, f"100% = the same design at its own locus (ε = {EPS})",
-         ha="left", va="bottom")
 ax.axhline(0, color=GREY["rule"], lw=0.6, zorder=1)
-# The negative observations are the reason 6% is a route median and not a floor, and the
-# reference line is where a reader meets them, so the count labels that line.
-annotate(ax, -0.55, -8, f"zero = element matches its own background; {N_NEG} of 96 below",
-         ha="left", va="top")
 
-# The title names a range, so the two route medians that define it carry their numbers
-# beside their own bars. Without them a reader has to match 6% and 88% back to twelve
-# small arrows. Both labels go to the LEFT of their bar, into the column gap, where the
+# The weakest and the strongest route carry their own numbers beside their own bars. The
+# title that named the range is gone, so these two marks are now the only place the range
+# is stated. Both labels go to the LEFT of their bar, into the column gap, where the
 # neighbouring route's points sit far below; check_clearance measures that.
 for (lct, la, lb), lv in (WORST, BEST):
     j = cols.index((lct, la, lb))
@@ -744,76 +734,67 @@ for (lct, la, lb), lv in (WORST, BEST):
 # Each target's pooled median is a MARK, and the mark now carries its own number beside
 # it. The rule is finer and sparser than a route median bar: at reduction the two nearly
 # coincide on four routes, and a reader has to be able to tell which is which.
-# Each label sits at the end of its own rule, on the side where that target's points
-# leave room: above for the midbrain-hindbrain boundary, whose first route sits at 70%,
-# below for adaxial cell, whose first route sits at 78%. check_clearance measures it.
-# Each label sits at the LEFT end of its own rule, on the side where that target's points
-# leave room: above for the midbrain-hindbrain boundary, whose first route sits at 70%,
-# below for adaxial cell, whose first route sits at 78%. check_clearance measures it.
-POOL_DY = {"MHB": (3.0, "bottom"), "adaxial": (-3.0, "top")}
+# Both labels sit under the left end of their own rule, at the same inset. Round 5 put
+# one above and one below, to clear the first route of each target; the independent review
+# read the two sides as a difference that meant something. Under is the side that is free
+# for both, and check_clearance measures that it stays free.
+POOL_INSET, POOL_DY = 0.10, -3.0
 for k, ct in enumerate(CELLS):
     x0, x1 = CX[6 * k] - 0.45, CX[6 * k + 5] + 0.45
     ax.plot([x0, x1], [pooled_med[ct]] * 2, color=SUMM, lw=0.55,
             ls=(0, (0.9, 3.0)), zorder=2)
-    ax.text(0.5 * (x0 + x1), 132, CELL_LONG[ct], ha="center", va="top", fontsize=SMALL,
-            color=INK)
-    dy, va = POOL_DY[ct]
-    annotate(ax, x0, pooled_med[ct] + dy, f"{pooled_med[ct]:.0f}% pooled",
-             ha="left", va=va)
+    ax.text(0.5 * (x0 + x1), 1.03, CELL_LONG[ct], transform=ax.get_xaxis_transform(),
+            ha="center", va="bottom", fontsize=SMALL, color=INK)
+    annotate(ax, x0 + POOL_INSET, pooled_med[ct] + POOL_DY, f"{pooled_med[ct]:.0f}%",
+             ha="left", va="top")
+# The key names the two summary marks that the "pooled" and the route labels used to
+# carry in words. Both samples are drawn at the weight the panel draws them, on one line
+# in the band between the highest mark and the target names.
+C_KEY_Y = 117.0
+c_key_right = key_row(
+    ax, CX[0] - 0.40, C_KEY_Y,
+    [(lambda a, x0, x1, y: a.plot([x0, x1], [y, y], color=SUMM, lw=1.3, zorder=4),
+      "route median"),
+     (lambda a, x0, x1, y: a.plot([x0, x1], [y, y], color=SUMM, lw=0.55,
+                                  ls=(0, (0.9, 3.0)), zorder=2), "pooled median")],
+    C_XPI)
+assert c_key_right < CX[5], f"panel c's key reaches x = {c_key_right:.2f} and crosses the target split"
 ax.set_ylim(*C_YLIM)
-# The target-name header sits at 132 so that nothing is written over a mark. The spine
-# must not follow it up there: it spans the observations plus the 100% reference.
+# The spine runs the whole axis, as panel b's does. Round 5 bounded it to the rounded
+# extremes of the plotted ratios; the independent review read the open lower-left corner
+# that leaves as a defect, and two spine conventions on one page are one too many. The
+# bounds survive as the extent of the target separator, which divides DATA.
 C_LO = float(min(0.0, np.floor(off.retained.min() / 5) * 5))
 C_HI = float(max(100.0, np.ceil(off.retained.max() / 5) * 5))
-ax.spines["left"].set_bounds(C_LO, C_HI)
 ax.set_xlim(*C_XLIM)
 ax.set_yticks([0, 20, 40, 60, 80, 100])
 ax.set_xticks(CX)
 ax.set_xticklabels([f"{SHORT[a]}→{SHORT[b]}" for _, a, b in cols], fontsize=SMALL)
-ax.set_ylabel("log gap kept at the new locus (%)", fontsize=SMALL, labelpad=2)
+ax.set_ylabel("log gap kept (%)", fontsize=SMALL, labelpad=2)
 ax.set_xlabel("optimized at → evaluated at", fontsize=SMALL, labelpad=2)
-ax.plot([0.5 * (CX[5] + CX[6])] * 2, [C_LO, C_HI], color=GREY["faint"], lw=0.6, zorder=0)
+ax.plot([0.5 * (CX[5] + CX[6])] * 2, [C_LO, C_HI], color=GREY["band"], lw=0.6, zorder=0)
 
-# --- provenance and the unverified flag --------------------------------------
-# What stays here is the locus key, the objective with its epsilon, and the oracle. The
-# atlas derivation, the reporter-comparability argument and the registry sourcing are in
-# caption.md. The construct is NOT stated here: it is unverified, so it is stated once,
-# qualified, in the block below. Round 2 asserted it as fact here and withdrew it there.
-PROV = 5.15
-BOX = W - 2 * 0.14
-lines = [
-    f"chr4 = MHB_default,   14a = pIGLET14a,   24b = pIGLET24b.   48 optimizations: "
-    f"2 targets × 3 loci × 8 starts (5 random, 3 endogenous), each endpoint re-scored "
-    f"at all three loci.",
-    f"log gap = ln[(T + {EPS}) / (B + {EPS})], ε = {EPS} in all 48 runs. "
-    f"Oracle: zebrafish Decima, Zebrahub task set, stage “{stage}”.",
-]
-depth, prov_art = put_block(0.14, PROV, lines, BOX)
-
-# Three missing facts and one request. The argument from the run date to the construct,
-# and the sequence join that proves which 16 records lack a locus, are in caption.md: they
-# are the REASONING, and what a reader needs here is what is not established and who is
-# being asked to establish it.
-flag = (f"Decima checkpoint and reporter cargo are in no run record. Legacy chr4/EBFP-at-TSS "
-        f"is assigned from the {RUN_DAY} run date; {len(no_locus)} of 48 loci come from the "
-        f"summary CSV. AUTHOR: confirm cargo and checkpoint.")
-FLAG_Y = PROV + depth + 0.13
-put(0.14, FLAG_Y, "UNVERIFIED", color=FLAG, fontweight="bold")
-flag_depth, _ = put_block(0.90, FLAG_Y, [flag], BOX - 0.76)
-
-# Derive the page depth as a sum rather than trusting the figure height by eye.
-BOTTOM = FLAG_Y + flag_depth + 0.05
+# --- the page is finished: measure it ----------------------------------------
+# The provenance strip and the unverified block used to close the page. Both are in
+# caption.md now, and the unverified block is also a flag for the author to answer: no
+# run record names the Decima checkpoint or the reporter cargo, the construct is assigned
+# from the run date, and 16 of the 48 loci are read from the summary CSV. Nothing on the
+# page asserts any of the three, and nothing on the page withdraws them either, so the
+# build still asserts the absences that made them caveats.
+BOTTOM = page_bottom()
 assert BOTTOM <= H + 5e-3, f"content runs {BOTTOM - H:.2f} in past the page; set H >= {BOTTOM:.2f}"
-assert H - BOTTOM < 0.18, f"{H - BOTTOM:.2f} in of empty page below the content; set H = {BOTTOM:.2f}"
+assert H - BOTTOM < 0.10, f"{H - BOTTOM:.2f} in of empty page below the content; set H = {BOTTOM + 0.07:.2f}"
 check_fits()
 check_clearance()
 check_ylabel_fits()
 check_type_floor()
-FOOTER_GAP = check_footer_gap(ax.xaxis.label, prov_art[0])
 PROSE_WORDS, CHROME_WORDS = count_words()
 assert PROSE_WORDS <= PROSE_BUDGET, (
     f"{PROSE_WORDS} words of prose on the page, budget {PROSE_BUDGET}; "
     f"cut a sentence, do not raise the budget")
+assert PROSE_WORDS + CHROME_WORDS <= TOTAL_WORD_BUDGET, (
+    f"{PROSE_WORDS + CHROME_WORDS} words on the page, house ceiling "
+    f"{TOTAL_WORD_BUDGET}; shorten a label, do not raise the ceiling")
 
 paths = save_all(fig, OUT)
 plt.close(fig)
@@ -828,8 +809,9 @@ report = {
     "figure_size_mm": [round(W * 25.4, 1), round(H * 25.4, 1)],
     "font_resolved": style,
     "words_on_page": {"prose": PROSE_WORDS, "axis_furniture": CHROME_WORDS,
-                      "total": PROSE_WORDS + CHROME_WORDS, "prose_budget": PROSE_BUDGET},
-    "footer_gap_in": round(FOOTER_GAP, 4),
+                      "total": PROSE_WORDS + CHROME_WORDS, "prose_budget": PROSE_BUDGET,
+                      "total_budget": TOTAL_WORD_BUDGET},
+    "bottom_margin_in": round(H - BOTTOM, 4),
     "marker_clearance_in": round(float(MARKER_CLEAR_IN), 4),
     "epsilon": EPS,
     "stage": stage,

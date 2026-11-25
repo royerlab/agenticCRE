@@ -79,8 +79,19 @@ def _load_json(primary: Path, fallback: Path, check: bool) -> dict:
 
 
 def _time_to_best(traj: Path, score_col: str, time_col: str = "time_elapsed") -> float:
-    """Wall-clock at the first row that reaches the run's best score."""
+    """Wall-clock at the first row that reaches the run's best score.
+
+    The ISM producer writes the unmutated seed as round 0
+    (zebrafish_decima_tools.optimize_sequence), with time_elapsed 0.0. On a
+    declining trajectory that row holds the maximum, so an unguarded max over
+    the score column reports a time-to-best of zero seconds for the ISM arm,
+    and this table feeds an SI figure. SA, stochastic hill-climbing and
+    AdaLead start at round 1, and a `step`-column producer such as FastSeqProp
+    has no `round` column, so the filter is a no-op for both.
+    """
     frame = pd.read_csv(traj)
+    if "round" in frame.columns:
+        frame = frame[pd.to_numeric(frame["round"], errors="coerce") != 0]
     best = frame[score_col].max()
     return float(frame.loc[frame[score_col] >= best, time_col].iloc[0])
 

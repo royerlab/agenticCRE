@@ -51,15 +51,19 @@ import matplotlib.pyplot as plt                                       # noqa: E4
 from matplotlib.font_manager import FontProperties                    # noqa: E402
 from matplotlib.lines import Line2D                                   # noqa: E402
 
-sys.path.insert(0, "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/"
-                   "analysis/manuscript-figs/harness")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "manuscript-figs" / "harness"))
 from agstyle import (apply, ax_at, tint, width_in, save_all, panel_letter,   # noqa: E402,F401
                      WONG, GREY, STRUCT, BODY, SMALL, TINY, tidy)
 from agstyle import EMPH_CHAIN                                        # noqa: E402
 
 ROOT = Path(__file__).resolve().parent
-OUT = Path("/hpc/projects/data.science/yangjoon.kim/github_repos/"
-           "manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/TableS_tool_registry/SI-Table-1")
+#: Where the renders land. Unset, they stay in this tree under ``_render/``, mirroring the
+#: manuscript layout; the installer sets AGCRE_MS_ROOT to a manuscript checkout. Nothing
+#: writes into the manuscript repo by default.
+import os  # noqa: E402
+_MS_ROOT = Path(os.environ.get("AGCRE_MS_ROOT",
+                               Path(__file__).resolve().parents[1] / "_render"))
+OUT = _MS_ROOT / "supp_figures/Fig1_agent-architecture/TableS_tool_registry/SI-Table-1"
 
 #: Factory order in the source tree. The figure lays the blocks out largest-first instead,
 #: so a reader meets the denominators in order; this list only fixes which modules exist.
@@ -603,8 +607,9 @@ assert all(by_name[r["tool"]]["model_enum"] is None for r in aliases), (
 MODEL_ARG = "model"
 
 # -- guards that fired on the LaTeX table this figure replaces -------------------------
-# sections/supplementary.tex still lists coda_predict, coda_list_celltypes and
-# coda_optimize, and two rows marked [placeholder]. CODA/Malinois was replaced by the
+# The LaTeX table in sections/supplementary.tex that this figure replaced listed
+# coda_predict, coda_list_celltypes and coda_optimize, and two rows marked [placeholder]
+# (gone from manuscript main by bf4f163). CODA/Malinois was replaced by the
 # gReLU mpra-gosai models and the placeholders were deleted in Apr 2026. Both guards
 # below MATCH that table and must not match this one.
 STALE = re.compile(r"\bcoda_(predict|optimize|list_celltypes)\b")
@@ -683,9 +688,13 @@ CONT_W = PHRASE_W - CONT_INDENT
 #: sentence, which moved to the foot.
 ROW_H = 0.110                             # 7.9 pt from one tool to the next
 CONT_H = 0.081                            # 5.8 pt inside a two-line function
-HDR_H = 0.120
-BLOCK_GAP = 0.082
-RULE_DY = 0.040
+#: A server name is a group header and sets at 8 pt, which is the only size above 6 pt the
+#: author's rulings allow. It took the figure's top-level structure when the title line
+#: left, so it needs the step: at 6 pt the six group names and the 62 tool names all set at
+#: one size and the blocks stopped reading as blocks.
+HDR_H = 0.150
+BLOCK_GAP = 0.110
+RULE_DY = 0.048
 #: Clear air under a block's rule. Without it the rule sat 3.9 pt above the first baseline
 #: and skimmed the ascenders of the first tool name in every block.
 GAP_RULE_ROW = 0.026
@@ -701,17 +710,17 @@ assert ROW_H >= 1.33 * CONT_H, (
 assert CONT_H >= 0.080, f"{CONT_H:.3f} in is too tight for 6 pt type to set two lines"
 assert CONT_INDENT > 0, "the continuation indent is the cue that costs no height; keep it"
 
-Y_TITLE = 0.190
-H_TITLE = 0.118
-H_SUB = 0.098
-H_PROV = 0.090
-GAP_TITLE_SUB = 0.086
-GAP_SUB_PROV = 0.055
-GAP_PROV_RULE = 0.070
-GAP_RULE_BODY = 0.105
-GAP_BODY_NOTE = 0.120
-H_NOTE = 0.094
-Y_BOTTOM = 0.130
+#: Restyled 2026-11-08 to the author's hand-tightened Figure 1. The figure carried a title
+#: line, two subtitle sentences, a pin line and two foot notes. The author's ruling sends
+#: every sentence out of the figure and into the legend, so none of them is drawn now.
+#: Each one is still derived here, asserted here, and printed at the end for the legend
+#: writer, so the strings the caption quotes stay tied to the source rather than retyped.
+#:
+#: What is left above the registry is the one-word key for the accent. The accent is a
+#: data encoding and stays; a reader who meets four blue names with nothing to read them
+#: against is left guessing, and one word is the cheapest honest key.
+Y_TOP = 0.120                             # top edge to the top of the first group header
+Y_BOTTOM = 0.120
 
 LINES = {r["tool"]: cut_to_box(phrase_of(r), PHRASE_W, SMALL, PHRASE_LINES, CONT_W)
          for r in rows}
@@ -766,32 +775,32 @@ PROV_CHECK = {
     "verified": f"tag, commit and {n_git} blobs verified in the repository",
     "unchecked": "repository absent at build: blob ids checked against data/PIN.json only",
 }[GIT_STATE]
-PROV_RUNS = [("Pinned to", STRUCT["muted"], False),
-             ("  " + PIN["ref"], STRUCT["text"], True),
-             ("    commit", STRUCT["muted"], False),
-             ("  " + PIN["commit"][:7], STRUCT["text"], True),
-             ("    " + PIN["date"], STRUCT["text"], False),
-             ("     " + PROV_CHECK, STRUCT["muted"], False)]
-prov_lines = 1
-_prov_w = sum(text_w(s, SMALL, NAME_FAM if b else None) for s, _, b in PROV_RUNS)
-assert _prov_w <= W - 2 * MARGIN, (
-    f"the pin line needs {_prov_w:.2f} in and the text block is {W - 2 * MARGIN:.2f} in")
+PIN_LINE = (f"Pinned to {PIN['ref']}, commit {PIN['commit'][:7]}, {PIN['date']}; "
+            f"{PROV_CHECK}.")
 
-#: AUTHOR CHECK names the decisions the author has to make, so it belongs on the draft and
-#: not in the submitted figure. Set this False once they are settled. METHOD stays either
-#: way: it says what the table is and what it leaves out, which is a limit and not a
-#: message to the author.
+#: The title and the two subtitle sentences are no longer drawn. They are built here so the
+#: legend quotes a string this script derived and asserted, not one a writer retyped.
+TITLE_LINE = (f"{NUM[len(SERVERS)]} in-process MCP server factories register {len(rows)} "
+              f"uniquely named tools.")
+
+#: AUTHOR CHECK names the decisions the author has to make. It was printed on the draft
+#: figure; the author's 2026-11-08 ruling takes every flag out of the figure, so it is
+#: carried to the legend and to the summary instead. Set this False once 1 and 2 in
+#: caption.md are settled and the flag can be dropped from the legend as well.
 DRAFT_NOTES = True
 
 NOTES = [
+    # Re-read against manuscript main at bf4f163 on 2026-11-08. The earlier text named
+    # results.tex l.26 (60 tools) and a thirty-nine-tool LaTeX table at supplementary.tex
+    # l.21; both had gone or been commented out by then, so it described a draft that no
+    # longer existed. A flag that quotes the manuscript names the commit it was read at.
     ("AUTHOR CHECK",
-     f"The manuscript gives three registry sizes and none is {len(rows)}: results.tex l.26 "
-     f"says 60 across six servers; supplementary.tex l.21 says thirty-nine across four, "
+     f"Read against manuscript bf4f163: the live tool counts are methods.tex l.26, 64 on "
+     f"main, and the Supplementary Table caption (supplementary.tex l.199), {len(rows)} at "
      # The head ref is named by COMMIT, not by branch. main has moved on since the freeze,
      # so "main gives 64" would send a reader to a tree that is not the one counted here.
-     f"over a table still listing the removed coda_* tools and two [placeholder] rows. Pin "
-     f"to choose: this tag gives {len(rows)}, commit {HEAD['commit'][:7]} on "
-     f"{HEAD['ref']} gives {n_head}."),
+     f"this tag. Pin to choose: this tag gives {len(rows)}, commit "
+     f"{HEAD['commit'][:7]} on {HEAD['ref']} gives {n_head}."),
     ("METHOD",
      f"Every name, count and arrow is re-derived from frozen source by AST on each build, "
      f"and each frozen file is checked against its git blob id. A row carries one sentence "
@@ -803,42 +812,35 @@ NOTES = [
 
 if not DRAFT_NOTES:
     NOTES = [n for n in NOTES if n[0] == "METHOD"]
-assert NOTES, "the figure must keep at least the limitation note"
+assert NOTES, "the legend must carry at least the limitation note"
 
-note_lines = []
-for label, body in NOTES:
-    indent = text_w(label + "  ", SMALL, NAME_FAM)
-    note_lines.append((label, indent, wrap(body, W - 2 * MARGIN - indent, SMALL)))
-N_NOTE_LINES = sum(len(w) for _, _, w in note_lines) + len(note_lines) - 1
-#: The budget on the foot is a share of the page, because that is how the defect was
-#: measured: the first draft's three notes took about a tenth of the panel and their
-#: shouted labels competed with the pin. ``NOTE_SHARE`` is checked once the height is
-#: summed. If a note no longer fits, cut the sentence that earns least; do not raise this.
-NOTE_SHARE = 0.08
+#: The two subtitle sentences, as the legend has to quote them. The first ran on the figure
+#: with its four tool names in the accent; in prose the names are the same strings.
+SUB_LINES = [
+    (f"{NUM[len(dispatchers)]} dispatchers read a {MODEL_ARG} argument and call the oracle "
+     f"it names: {', '.join(dispatchers)}."),
+    (f"{NUM[len(aliases)]} {ALIAS_ORACLE}-specific tools are deprecated aliases of those "
+     f"{NUM[len(dispatchers)].lower()}; the {' and '.join(LIVE_ORACLES)} entry points are "
+     f"not deprecated."),
+]
 
-#: The subtitle runs to two lines. The first carries the claim the four blue names belong
-#: to, so the names sit next to the sentence that explains them; the second says which
-#: oracles kept their own entry points, which is the fact a reader otherwise infers wrongly
-#: from "deprecated".
-SUB_LINES = 2
+#: Every string the figure no longer draws, in the order it used to print in. ``build.py``
+#: writes this to ``legend_strings.txt`` so the legend quotes what the build derived.
+MOVED_TO_LEGEND = ([("title", TITLE_LINE)]
+                   + [("subtitle", s) for s in SUB_LINES]
+                   + [("pin", PIN_LINE)]
+                   + [(label, body) for label, body in NOTES])
 
-H = (Y_TITLE + H_TITLE + GAP_TITLE_SUB + SUB_LINES * H_SUB + GAP_SUB_PROV
-     + prov_lines * H_PROV
-     + GAP_PROV_RULE + GAP_RULE_BODY + BODY_H + GAP_BODY_NOTE + N_NOTE_LINES * H_NOTE
-     + Y_BOTTOM)
+H = Y_TOP + BODY_H + Y_BOTTOM
 # royer_style.sty sets letter paper with 25 mm margins, so the text block is 229 mm tall.
-# The figure prints at its built size, and a four-line caption with its skip takes about
-# 20 mm, so anything over 209 mm cannot sit on a page with its own caption.
-HEAD_H = H - BODY_H - N_NOTE_LINES * H_NOTE
-assert N_NOTE_LINES * H_NOTE <= NOTE_SHARE * H, (
-    f"the foot takes {N_NOTE_LINES * H_NOTE / H:.1%} of the panel against a "
-    f"{NOTE_SHARE:.0%} budget ({N_NOTE_LINES} lines): "
-    f"{[(lab, len(w)) for lab, _, w in note_lines]}. Cut a sentence, do not raise the "
-    f"budget.")
-assert H * 25.4 <= 209, (
+# The figure prints at its built size, and a caption with its skip takes about 30 mm, so
+# anything over 199 mm cannot sit on a page with its own caption. The old ceiling was 209
+# mm against a four-line caption; the caption now carries the sentences the figure used to
+# print, so it is longer and the figure has to leave it more room. The figure cleared the
+# old ceiling by 12 mm and clears this one by 36.
+assert H * 25.4 <= 199, (
     f"the figure is {H * 25.4:.0f} mm tall and leaves no room for a caption on the page "
-    f"(heading {HEAD_H * 25.4:.0f}, registry {BODY_H * 25.4:.0f}, "
-    f"{N_NOTE_LINES} note lines {N_NOTE_LINES * H_NOTE * 25.4:.0f})")
+    f"(registry {BODY_H * 25.4:.0f} mm of it)")
 
 fig = plt.figure(figsize=(W, H))
 
@@ -887,49 +889,12 @@ def rule(x0, x1, y, color=GREY["rule"], lw=0.4):
                           color=color, lw=lw, solid_capstyle="butt"))
 
 
-# -- heading -----------------------------------------------------------------
-y = Y_TITLE + H_TITLE
-put(MARGIN, y,
-    f"{NUM[len(SERVERS)]} in-process MCP server factories register {len(rows)} uniquely "
-    f"named tools",
-    size=BODY, bold=True)
-
-# The four blue names sit on the line that says what makes them blue, so the accent is
-# defined where it is first used and no legend box is needed. The argument they read is
-# named, because "pick the oracle" left a reader to guess how.
-y += GAP_TITLE_SUB + H_SUB
-# No count of oracles here. The enum offers five values and two of them, decima and
-# daniodecima, name one oracle, so "one of five" would be a number the figure cannot stand
-# behind. The dispatchers' own names are what the line has to carry.
-runs = [(f"{NUM[len(dispatchers)]} dispatchers read a {MODEL_ARG} argument and call the "
-         f"oracle it names: ", STRUCT["text"], False)]
-for i, d in enumerate(dispatchers):
-    runs.append((d, ACCENT, False))
-    # No terminal period. A period is a small dot in a wide advance, so matplotlib sets it
-    # a third of a word space right of where the same string would put it, and the line
-    # ends "predict_activity ." A colon-introduced list needs no full stop anyway.
-    if i < len(dispatchers) - 1:
-        runs.append((", ", STRUCT["text"], False))
-x = put_runs(MARGIN, y, runs)
-assert x <= W - MARGIN, (
-    f"the dispatcher line needs {x - MARGIN:.2f} in and the column block is "
-    f"{W - 2 * MARGIN:.2f} in")
-
-y += H_SUB
-_alias_line = (f"{NUM[len(aliases)]} {ALIAS_ORACLE}-specific tools are deprecated aliases "
-               f"of those {NUM[len(dispatchers)].lower()}; the "
-               f"{' and '.join(LIVE_ORACLES)} entry points are not deprecated")
-put(MARGIN, y, _alias_line)
-assert MARGIN + text_w(_alias_line, SMALL) <= W - MARGIN, "the alias line overruns"
-
-y += GAP_SUB_PROV + H_PROV
-put_runs(MARGIN, y, PROV_RUNS)
-
-y += GAP_PROV_RULE
-rule(MARGIN, W - MARGIN, y, color=STRUCT["edge"], lw=0.6)
-
 # -- the registry ------------------------------------------------------------
-body_top = y + GAP_RULE_BODY
+# The key is the one word that says what the accent marks, and it is drawn below, on the
+# first group header's baseline at the right edge. On a line of its own above the table it
+# read as the title line the author's ruling had just taken out.
+KEY = "dispatcher"
+body_top = Y_TOP
 placed = []
 for ci, block_list in enumerate(COLUMNS):
     x0 = MARGIN + ci * (COL_W + GUTTER)
@@ -938,8 +903,8 @@ for ci, block_list in enumerate(COLUMNS):
         if bi:
             yy += BLOCK_GAP
         yy += HDR_H
-        put(x0, yy, server, bold=True)
-        put(x0 + text_w(server, SMALL, NAME_FAM) + 0.055, yy,
+        put(x0, yy, server, size=BODY, bold=True)
+        put(x0 + text_w(server, BODY, NAME_FAM) + 0.055, yy,
             f"{counts[server]} tools", color=STRUCT["muted"])
         rule(x0, x0 + COL_W, yy + RULE_DY)
         yy += GAP_RULE_ROW
@@ -948,26 +913,44 @@ for ci, block_list in enumerate(COLUMNS):
             # the column edge already says, and the function text paid for it by printing
             # four levels paler than the name beside it at the same 6 pt. The name keeps the
             # heavier cut, which is the one cue the position does not already give.
+            #
+            # The accent is on the NAME only, as of 2026-11-08. It used to run across the
+            # whole row. #0072B2 carries 5.19:1 against white, which clears the 4.5:1 floor,
+            # but a whole sentence of it at 6 pt in the light cut was the palest ink in the
+            # figure and the round-1 referee read it as the weakest element. The name is set
+            # in the heavier cut, so the same hue lays down more ink there, and the name is
+            # what the key labels: this TOOL is a dispatcher. The row's own words still say
+            # so too, which the gate below enforces.
             ink = ACCENT if r["tool"] in dispatchers else STRUCT["text"]
             for k, line in enumerate(LINES[r["tool"]]):
                 yy += ROW_H if k == 0 else CONT_H
                 if k == 0:
                     put(x0, yy, r["tool"], color=ink, bold=True)
-                put(x0 + PHRASE_X + (CONT_INDENT if k else 0.0), yy, line, color=ink)
+                put(x0 + PHRASE_X + (CONT_INDENT if k else 0.0), yy, line,
+                    color=STRUCT["text"])
             placed.append((r["tool"], " ".join(LINES[r["tool"]])))
     assert yy <= body_top + BODY_H + 1e-9, f"column {ci} overruns the body block"
 
-# -- notes -------------------------------------------------------------------
-y = body_top + BODY_H + GAP_BODY_NOTE
-for li, (label, indent, lines) in enumerate(note_lines):
-    if li:
-        y += H_NOTE
-    for k, line in enumerate(lines):
-        y += H_NOTE
-        if k == 0:
-            put(MARGIN, y, label, color=STRUCT["muted"], bold=True)
-        put(MARGIN + indent, y, line)
-assert abs((y + Y_BOTTOM) - H) < 1e-6, f"height sum {H:.4f} does not match drawn {y + Y_BOTTOM:.4f}"
+# -- key ---------------------------------------------------------------------
+# Set on the first group header's baseline, at the right edge of the right column, so it
+# costs no height and reads as a key on the table rather than as a heading over it.
+# The key is set in the same cut as the names it labels, so it looks like the thing it
+# keys and lays down the same weight of ink.
+_key_x = W - MARGIN - text_w(KEY, SMALL, NAME_FAM)
+put(_key_x, body_top + HDR_H, KEY, color=ACCENT, bold=True)
+_hdr = COLUMNS[-1][0]
+_hdr_end = (MARGIN + (len(COLUMNS) - 1) * (COL_W + GUTTER)
+            + text_w(_hdr, BODY, NAME_FAM) + 0.055
+            + text_w(f"{counts[_hdr]} tools", SMALL))
+assert _key_x > _hdr_end + 0.08, (
+    f"the key starts at {_key_x:.2f} in and the {_hdr} header runs to {_hdr_end:.2f} in; "
+    f"they would read as one line")
+
+# The foot carried an AUTHOR CHECK note and a METHOD note until 2026-11-08. Both are
+# sentences, and the author's ruling sends a sentence to the legend. They are still built
+# above and written to legend_strings.txt.
+assert abs((body_top + BODY_H + Y_BOTTOM) - H) < 1e-6, (
+    f"height sum {H:.4f} does not match drawn {body_top + BODY_H + Y_BOTTOM:.4f}")
 
 # ---------------------------------------------------------------------------
 # Gates on what was actually drawn
@@ -1005,6 +988,37 @@ for tool, txt in placed:
 
 sizes = {t.get_fontsize() for t in fig.texts}
 assert min(sizes) >= SMALL, f"type below the {SMALL} pt floor: {sorted(sizes)}"
+#: The author's 2026-11-08 ruling: 8 pt for a header, 6 pt for everything else, no 7 pt and
+#: no 9 pt. A drawn size outside that pair is the ruling broken, so it fails the build
+#: rather than reaching the author's eye.
+assert sizes <= {float(SMALL), float(BODY)}, (
+    f"the author's type rule allows {SMALL} pt and {BODY} pt only; drawn {sorted(sizes)}")
+assert {t.get_fontsize() for t in fig.texts if t.get_fontsize() == BODY}, (
+    "no 8 pt text was drawn, so the group headers lost the step the ruling gives them")
+
+#: No sentence in the figure. The author's ruling moves every sentence, footnote, method
+#: line and flag to the legend, and the two tests that catch a relapse are a flag word and
+#: a drawn string long enough to be prose. A tool's own function text is the data this
+#: table draws and is exempt; everything else drawn here has to be a name, a count or the
+#: one-word key.
+FLAG = re.compile(r"TO VERIFY|AUTHOR CHECK|UNVERIFIED|PRELIMINARY|NOT COMPARABLE|"
+                  r"SCAFFOLD NOT VERIFIED|synthetic|placeholder|METHOD", re.I)
+DATA_STRINGS = {r["tool"] for r in rows} | {ln for v in LINES.values() for ln in v}
+_chrome = sorted({t.get_text() for t in fig.texts} - DATA_STRINGS)
+assert _chrome, "the chrome guard found nothing to check, so it is not guarding"
+for s in _chrome:
+    assert not FLAG.search(s), f"a status flag is still drawn in the figure: {s!r}"
+    assert len(s.split()) <= 3, (
+        f"the figure draws a sentence: {s!r}. Group headers, counts and the key are all "
+        f"three words or fewer; a sentence belongs in the legend.")
+assert FLAG.search("AUTHOR CHECK"), "the flag guard is dead"
+assert len(KEY.split()) == 1, "the key is the one word that defines the accent, not a phrase"
+
+#: The accent marks four tools and defines itself once. Anything else drawn in it is the
+#: hue saying a second thing, which is the one rule a reader cannot recover from.
+assert {t.get_text() for t in fig.texts if t.get_color() == ACCENT} == set(dispatchers) | {KEY}, (
+    "the accent is drawn on something other than the four dispatcher names and the key")
+
 palette = {ACCENT, STRUCT["text"], STRUCT["muted"], STRUCT["edge"], GREY["rule"]}
 assert {t.get_color() for t in fig.texts} <= palette, "a colour outside the locked palette"
 assert abs(fig.get_size_inches()[0] * 25.4 - 170) < 0.05, "the figure is not 170 mm wide"
@@ -1059,9 +1073,10 @@ with (ROOT / "data" / "tool_registry.csv").open("w", newline="") as f:
         "its field: the first sentence for an ordinary tool, and for a dispatcher the first "
         "sentence that names the oracle or the dispatch. The full text is in "
         "data/tool_registry.csv.",
-        "The manuscript's current Supplementary Table (thirty-nine tools, four servers, "
-        "with coda_* entries and two [placeholder] rows) contradicts this figure and the "
-        "results.tex body figure of 60; the author must reconcile all three.",
+        "Read against manuscript bf4f163 (2026-11-08): the live tool counts are "
+        "methods.tex l.26 (64 on main) and the Supplementary Table caption (62 at this "
+        "tag); the author must choose one pin. The earlier thirty-nine-tool table and the "
+        "60 in results.tex are gone or commented out.",
         f"The figure is built at 170 mm wide and {H * 25.4:.0f} mm tall and prints at that "
         f"size. Scaling it to \\textwidth (166 mm) would take its 6 pt type under the "
         f"{SMALL} pt floor.",
@@ -1071,6 +1086,12 @@ with (ROOT / "data" / "tool_registry.csv").open("w", newline="") as f:
             for s in blocks],
     regenerate="python build.py",
 ), indent=2) + "\n")
+
+# Every string the figure stopped drawing on 2026-11-08, for the legend writer to quote.
+# The legend has to carry these words; a writer who retypes them from the old PNG retypes
+# the numbers too, and then the caption stops tracking the build.
+(ROOT / "legend_strings.txt").write_text(
+    "\n".join(f"{label}\t{body}" for label, body in MOVED_TO_LEGEND) + "\n")
 
 print(f"font            {info['font']}  (Avenir Light installed: {info['avenir']})")
 print(f"frozen files    {n_frozen} verified against git blob ids in data/PIN.json")
@@ -1082,6 +1103,9 @@ print(f"head            {HEAD['ref']} {HEAD['commit'][:7]} = {n_head} tools "
       f"(+{n_head - len(rows)})")
 print(f"selftest        import resolver found {n_selftest} tools in main's synthesis factory")
 print(f"risk tier       {len(explicit)}/{len(rows)} explicit")
-print(f"figure          {W * 25.4:.1f} x {H * 25.4:.1f} mm   ({N_NOTE_LINES} note lines)")
+print(f"figure          {W * 25.4:.1f} x {H * 25.4:.1f} mm   "
+      f"(registry {BODY_H * 25.4:.1f} mm)")
+print(f"drawn chrome    {_chrome}")
+print(f"to the legend   {len(MOVED_TO_LEGEND)} strings -> legend_strings.txt")
 for ext, p in paths.items():
     print(f"  {ext:<4} {p}")

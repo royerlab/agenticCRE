@@ -19,15 +19,17 @@ grey dashed bar in each column is the mean of that group's eight pair-specific n
 per start, not a pooled value: for a pair whose two endpoints still carry the shared start's
 base at fractions r₁ and r₂ of the 200 positions, two runs that independently chose which
 positions to change and drew each replacement uniformly from the other three bases would
-agree at r₁r₂ + (1 − r₁)(1 − r₂)/3. The panel states those two assumptions beside the
-marks they govern, as "runs change positions independently; each replacement uniform among
-the other 3 bases", and leaves the 1/3 weight to this formula. The measured identity to the shared start, which the
+agree at r₁r₂ + (1 − r₁)(1 − r₂)/3. The null therefore assumes that the two runs changed
+positions independently and that each replacement base was drawn uniformly from the other
+three. The measured identity to the shared start, which the
 expectation conditions on, averages 69.6% and ranges 59.5% to 80.0% across the 48 endpoints.
-The lower dashed line is the 25.1% identity between endpoints sharing no start (n = 168
-within-locus pairs), the floor for 200 bp of DNA; the y axis therefore starts at 22% and the
-spine stops at that floor. Observed identity exceeds this retention-conditioned null by 3.0
+The lower dashed line is the mean 25.1% identity between endpoints sharing no start (n = 168
+within-locus pairs), where 200 bp of DNA lands with no shared ancestry; those 168 pairs
+themselves range from 18.5% to 35.0%, so the line is a centre and not a bound, and the y
+axis starts at 22% to carry it. Observed identity exceeds this retention-conditioned null by 3.0
 percentage points (Wilcoxon signed-rank over the 16 starts, each the mean of its three
-dependent pairs, p = 9 × 10⁻⁵, 15 of 16 positive). The null is a descriptive reference, and
+dependent pairs, p = 9 × 10⁻⁵, 15 of 16 positive). Black is the group mean, the grey dashed
+bar that group's null. The null is a descriptive reference, and
 proximity to it does not establish that the endpoints diverged no more than independent runs
 would: its two assumptions, independent changed positions across runs and a uniform
 replacement base, are not tested here. The panel is descriptive in the same sense. It shows
@@ -41,12 +43,13 @@ the route median, dashed grey line at 100% that same design's score at its own l
 twelve routes are clustered in pairs by the locus each one starts from. Route medians run
 from 6% (14a → chr4) to 88% (24b → 14a), so the loss is asymmetric rather than uniform;
 those two medians carry their values beside their own bars. The dotted black rule across each target's six routes is that target's median over
-all 48 of its transfers, labelled on the rule: 30% for the midbrain–hindbrain boundary and
+all 48 of its transfers, labelled under the left end of the rule: 30% for the
+midbrain–hindbrain boundary and
 66% for adaxial cell. Each target contributes 48 transfers, six routes of eight designs, and
 the build asserts that denominator. Six per cent is the weakest route's median, not a lower
 limit: 3 of the 96 off-diagonal scores fall below zero, the lowest at −3.4%, where the moved
-element is predicted to sit below its own background. The zero line is drawn and carries
-that count. All numbers are re-derived from the frozen prediction and sequence records on
+element is predicted to sit below its own background. The zero line is drawn; the count of
+3 is stated here and not on the panel. All numbers are re-derived from the frozen prediction and sequence records on
 every build; no oracle is loaded. T and B are plotted nowhere. The reporter construct is
 unverified (below), and were it the legacy chr4/EBFP-at-TSS construct its absolute activity
 would not be comparable with panels built on the current minP + mNeonGreen reporter, so no
@@ -58,13 +61,15 @@ stage group, and the two vocabularies share no stage strings, so the atlas famil
 from the records rather than assumed. The three genomic coordinates, the 304-head figure and
 the 2026-07-03 date of the reporter default change come from the agenticCRE construct
 registry and skills, not from these runs.
-**Unverified, and flagged on the figure.** No run record names the Decima checkpoint file or
+**Unverified.** No run record names the Decima checkpoint file or
 the reporter cargo. The construct is provisionally assigned as legacy chr4/EBFP-at-TSS from
 the run date (2026-03-24, before the 2026-07-03 change of default), not read from the data.
-Locus is recorded in 32 of the 48 raw records; the other 16, all chr4, carry it only in the
+The three loci are the legacy insertion sites of those 2026-03-24 runs and are not the
+current reporter scaffold. Locus is recorded in 32 of the 48 raw records; the other 16, all chr4, carry it only in the
 summary CSV, which the build confirms by joining each raw record to that CSV through its
-endpoint sequence. The figure's vermillion block states these three gaps and asks the
-author to confirm the cargo and the checkpoint.
+endpoint sequence. These three gaps were printed on the figure as a vermillion UNVERIFIED
+block until 2026-11-08; under the author's ruling that a status flag belongs in the legend,
+they are stated here, and the author is asked to confirm the cargo and the checkpoint.
 **Limits.** The chr4 runs are reused historical runs with their own convergence histories,
 so compute is not matched across loci. Eight starts are a heterogeneous design set, not
 replicates. This is the locus sensitivity of one predictor's objective, not a full-profile

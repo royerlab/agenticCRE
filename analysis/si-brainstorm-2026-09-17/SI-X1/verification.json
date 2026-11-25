@@ -1,11 +1,11 @@
 {
   "figure_size_in": [
     6.6929,
-    5.89
+    4.285
   ],
   "figure_size_mm": [
     170.0,
-    149.6
+    108.8
   ],
   "font_resolved": {
     "font": "Avenir Light",
@@ -13,12 +13,13 @@
     "base": "/home/yang-joon.kim/.claude/plugins/cache/yangjun9095-plugins/figure-style/1.0.0/scripts"
   },
   "words_on_page": {
-    "prose": 225,
-    "axis_furniture": 86,
-    "total": 311,
-    "prose_budget": 226
+    "prose": 34,
+    "axis_furniture": 66,
+    "total": 100,
+    "prose_budget": 34,
+    "total_budget": 102
   },
-  "footer_gap_in": 0.1858,
+  "bottom_margin_in": 0.0658,
   "marker_clearance_in": 0.0508,
   "epsilon": 0.1,
   "stage": "16hpf",
@@ -117,8 +118,8 @@
   "retained_negative_count": 3,
   "retained_minimum_percent": -3.38,
   "outputs": {
-    "png": "/hpc/projects/data.science/yangjoon.kim/github_repos/manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/FigS_cross_locus_ism/SI-X1.png",
-    "pdf": "/hpc/projects/data.science/yangjoon.kim/github_repos/manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/FigS_cross_locus_ism/SI-X1.pdf",
-    "svg": "/hpc/projects/data.science/yangjoon.kim/github_repos/manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/FigS_cross_locus_ism/SI-X1.svg"
+    "png": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si-final/analysis/si-brainstorm-2026-09-17/_render/supp_figures/Fig1_agent-architecture/FigS_cross_locus_ism/SI-X1.png",
+    "pdf": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si-final/analysis/si-brainstorm-2026-09-17/_render/supp_figures/Fig1_agent-architecture/FigS_cross_locus_ism/SI-X1.pdf",
+    "svg": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si-final/analysis/si-brainstorm-2026-09-17/_render/supp_figures/Fig1_agent-architecture/FigS_cross_locus_ism/SI-X1.svg"
   }
 }

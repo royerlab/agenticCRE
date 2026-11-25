@@ -47,7 +47,7 @@ from claude_agent_sdk import (
 
 from agenticcre.tool_results import parse_tool_output, tool_call_error, tool_call_outcome
 from agenticcre.task_outcome import goal_requests_design
-from agenticcre.sdk.sequence_evidence import PREDICTION_TOOLS, sequence_evidence
+from agenticcre.sdk.sequence_evidence import PREDICTION_TOOLS, final_answer_sequence, sequence_evidence
 from agenticcre.data import paths
 from agenticcre.sdk_agents import (
     get_all_agents,
@@ -1782,10 +1782,9 @@ class AgenticCREAgent:
         result = self._result
         if result.designed_sequence or result.metadata.get("design_selection_required"):
             return
-        matches = re.findall(r"(?<![a-z])[acgtn]{100,}(?![a-z])", self._final_text, re.I)
-        if not matches:
+        sequence = final_answer_sequence(self._final_text)
+        if sequence is None:
             return
-        sequence = max(matches, key=len).upper()
         evidence = sequence_evidence(sequence, result.tool_calls)
         if not attempted_design and not evidence.source:
             result.metadata["unattributed_final_text_sequence"] = sequence
