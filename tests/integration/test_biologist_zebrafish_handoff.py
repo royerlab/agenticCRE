@@ -4,6 +4,8 @@ Run with TEST_MODE=full, Claude and CELLxGENE access, the Zebrahub V3 cache
 and marker utility, GRCz11 FASTA/GTF, and DECIMA_CHECKPOINT_DIR pointing
 to the recorded DanioCell epoch checkpoint. The worker needs the compatible
 DanioDecima source and danRer11 model context. The predictor can run on CPU.
+A login-node coordinator submitting jobs needs a shared checkout and
+AGENTICCRE_SLURM_OUTPUT_DIR visible on the worker.
 """
 import asyncio
 import hashlib
@@ -16,14 +18,14 @@ import pytest
 from agenticcre.tool_results import parse_tool_output, tool_call_outcome
 
 
-def _role_results(calls, role, tool):
+def _role_results(calls, role, *tools):
     parents = {
         call["tool_use_id"] for call in calls
         if call["tool_name"] in {"Agent", "Task"}
         and call["tool_input"].get("subagent_type") == role + "-agent"
     }
     for call in calls:
-        if (call["tool_name"] == tool and call.get("agent_role") == role
+        if (call["tool_name"] in tools and call.get("agent_role") == role
                 and call.get("agent_id") in parents and tool_call_outcome(call) == "success"):
             result = parse_tool_output(call.get("tool_output"))
             if result is not None:
@@ -31,11 +33,14 @@ def _role_results(calls, role, tool):
 
 
 def _reported_windows(report):
-    return {
-        (str(c["chrom"]), c["start"], c["end"], c["sequence"])
-        for c in report.get("candidates", [])
-        if c.get("assembly") == "GRCz11" and c.get("coordinate_convention") == "0-based half-open"
-    }
+    windows = set()
+    for c in report.get("candidates", []):
+        provenance = c.get("provenance") or {}
+        assembly = c.get("assembly") or provenance.get("assembly")
+        convention = c.get("coordinate_convention") or provenance.get("extraction_coordinate_convention")
+        if assembly == "GRCz11" and convention == "0-based half-open":
+            windows.add((str(c["chrom"]), c["start"], c["end"], c["sequence"]))
+    return windows
 
 
 def assert_native_handoff(discovery_calls, scoring_calls):
@@ -92,7 +97,8 @@ def assert_native_handoff(discovery_calls, scoring_calls):
     handed = {w[-1] for w in extracted & written & read}
     assert handed, "The AI/ML Scientist did not read the same window and DNA written by the Biologist"
 
-    for call, result in _role_results(scoring_calls, "ai-ml-scientist", "mcp__prediction__predict_activity"):
+    for call, result in _role_results(scoring_calls, "ai-ml-scientist",
+                                     "mcp__prediction__predict_activity", "mcp__prediction__decima_predict"):
         args = call["tool_input"]
         stage = result.get("timepoint")
         canonical_stages = [s.strip() for s in (stage if isinstance(stage, list) else [stage]) if s]
@@ -100,7 +106,7 @@ def assert_native_handoff(discovery_calls, scoring_calls):
                 and result.get("target_celltype") in ("cardiac muscle", ["cardiac muscle"])
                 and canonical_stages == ["14-21"]
                 and result.get("target_count") == 1 and math.isfinite(result["target_mean"])):
-            return
+            return call
     pytest.fail("No delegated DanioCell forward score for the same sequence and cardiac muscle track")
 
 
@@ -124,6 +130,24 @@ def test_recorded_zebrafish_native_handoff():
     assert attempted["tool_input"]["sequence"] == score["tool_input"]["sequence"]
     assert tool_call_outcome(attempted) == "failure"
 
+    continuous = receipt["continuous_session"]
+    assert continuous["sdk_session_id"] not in {first["sdk_session_id"], second["sdk_session_id"]}
+    assert continuous["worker"]["checkpoint_sha256"] == checkpoint["sha256"]
+    assert continuous["worker"]["weight_file"] == checkpoint["weight_file"]
+    scored = assert_native_handoff(continuous["calls"], continuous["calls"])
+    assert scored["tool_use_id"] == continuous["worker"]["tool_use_id"]
+    digest = hashlib.sha256(scored["tool_input"]["sequence"].encode()).hexdigest()
+    assert digest == continuous["independent_fasta_sequence_sha256"]
+    assert any(
+        call["agent_id"] == scored["agent_id"]
+        and selection.get("checkpoint") == "daniocell"
+        and selection.get("target_indices") == [task["index"]]
+        for call, selection in _role_results(
+            continuous["calls"], "ai-ml-scientist", "mcp__prediction__decima_filter_tasks",
+            "mcp__prediction__filter_celltypes",
+        )
+    )
+
 
 @pytest.mark.e2e
 @pytest.mark.slow
@@ -138,8 +162,10 @@ def test_delegated_zebrafish_native_handoff(tmp_path):
     assert _sha256(weight) == "68432abb8a77a3e0916d1b9be102f94161300d28bd66aba020d3df0347d41fa5"
     result = asyncio.run(AgenticCREAgent.run(
         goal=(
-            "Delegate to the Biologist. Compare heart and myotome in public 16 hpf Zebrahub RNA, "
-            "using at most 100 cells total. Select one real linked Zebrahub Multiome ATAC peak "
+            "Delegate to the Biologist. In the public Zebrahub Discover dataset zf_atlas_16hpf_v4_release, "
+            "compare annotated heart cells against myotome, using at most 100 cells total. "
+            "If this two-group comparison is unavailable, report the failure. "
+            "Select one real linked Zebrahub Multiome ATAC peak "
             "from the DE genes and extract its unmodified centered 200 bp from GRCz11. Write the "
             "candidate in the Biologist report. Ask the AI/ML Scientist to read that report and "
             "forward-score that exact DNA on the DanioDecima-DanioCell cardiac muscle track at "
@@ -157,6 +183,7 @@ def test_delegated_zebrafish_native_handoff(tmp_path):
             "mcp__discovery__peaks_from_de_genes", "mcp__discovery__extract_genomic_sequences",
             "mcp__synthesis__write_session_report", "mcp__synthesis__read_session_report",
             "mcp__prediction__filter_celltypes", "mcp__prediction__predict_activity",
+            "mcp__prediction__decima_filter_tasks", "mcp__prediction__decima_predict",
         }
     ]
     (tmp_path / "handoff-calls.json").write_text(json.dumps(
