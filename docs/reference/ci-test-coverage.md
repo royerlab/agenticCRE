@@ -79,20 +79,25 @@ gitignored shared runtime asset absent from this checkout:
 They would run on a checkout that has the asset. They do not run on the login node because
 each worktree is a separate checkout and the asset is not in any of them.
 
-**`test_registry_register_all` is a test that cannot fail.** Its skip message on HPC is:
+**`test_registry_register_all` is a test that cannot fail.** Filed as #568. Its skip message
+on HPC is:
 
 ```
 Registration failed: 'ToolRegistry' object has no attribute 'tools'
 ```
 
 The body is a `try` block whose final `except Exception as e: pytest.skip(...)` converts every
-failure into a skip, including the assertion failure the test exists to produce. The missing
-attribute is the defect, and the test reports it as a skip. See
+failure into a skip, including the assertion failure the test exists to produce. See
 `tests/test_phase2_tools.py:560`.
 
+`ToolRegistry` has no public `tools` attribute and never had one. The dictionary is
+`self._tools`; the public API is `__len__` or `get_available_tools()`. Registration itself is
+healthy — measured in the gReLu env, `register_all_tools()` registers 51 tools. The test has
+been asking the wrong object a question it cannot answer, and the trailing `except Exception`
+has been hiding the answer.
+
 This is the pattern the project already names: a check whose failure path returns the answer
-you were hoping for. Fixing it means deciding whether `ToolRegistry.tools` should exist, which
-is a separate piece of work.
+you were hoping for.
 
 ## 2. The 175 CI skips, by cause
 
@@ -150,37 +155,65 @@ The counts above have 175 runtime skips against a reported 176. The missing one 
 
 ```python
 torch = pytest.importorskip("torch")      # line 46
-pytest.importorskip("grelu")
-pytest.importorskip("ledidi")
+pytest.importorskip("grelu")              # line 47 — this is the one that fires
+pytest.importorskip("ledidi")             # line 48
 ```
 
-`ledidi` is not installed on a runner, so the module is skipped during collection. pytest
-counts that as **one** skip no matter how many tests the module holds. This one holds
-**fourteen**.
+**`grelu` is the trigger**, at line 47. The workflow installs torch explicitly, so line 46
+never fires on a runner, and line 47 skips the module before line 48 is reached. So this is not
+a separate cause: it is the same absence of gReLU that hides the six `repo_id` tests in §4,
+reaching one module earlier and more completely.
 
-Two consequences.
+The module is skipped during collection, and pytest counts that as **one** skip no matter how
+many tests the module holds. This one holds **fourteen**.
 
 **It is invisible to `check_collection`.** That check reads `pytest --collect-only` output and
 counts node ids per module. A module skipped at collection emits no node ids, so it cannot be
 distinguished from a module that was deleted. The only trace in the whole CI log is a
 `black --check` line naming the file.
 
-**The tests it holds guard the fix for #517.** That fix merged as PR #563 on 2026-11-25, after
-the issue stayed open for 73 days. Its fourteen regression tests do not run on CI. They do run
-on HPC, where `ledidi` is importable — verified directly:
+### What is and is not covered
+
+The fourteen run on HPC, where both packages import — verified directly in the gReLu env:
 
 ```
-$ python -c "import torch, grelu, ledidi"   # in the gReLu env
+$ python -c "import torch, grelu, ledidi"
 torch: present   grelu: present   ledidi: present
 ```
 
-The three sibling files from the same merge use function-scoped guards and do run on CI:
-`test_ledidi_batch_size_parity.py` (3 cases), `test_ledidi_restart_starts_differ.py` (4) and
-`test_ledidi_scaffold_default.py` (14).
+**The fix that merged in PR #563 is CI-guarded.** That PR changed the scaffold default in
+`ledidi_tools.py`, and `test_ledidi_scaffold_default.py` guards it — nine functions, fourteen
+cases, no module-scope skip, running on the runner. One of them names the issue directly:
 
-A module-scoped `importorskip` is not wrong, but it hides fourteen tests behind one line in a
+```python
+def test_ledidi_edit_no_longer_defaults_its_cargo_to_a_bare_element():
+    default = inspect.signature(ledidi_edit).parameters["cargo_seq"].default
+    assert default is None, (
+        "cargo_seq defaulted to '' here, which is the bare element and the "
+        "reason issue #517 saw zero edits at the default"
+    )
+```
+
+**What goes unguarded on a runner is the older zero-edit suite.** The assertions that
+`ledidi_optimize` raises on zero edits, that `allow_zero_edits` is an explicit opt-out, that the
+edit penalty is linear rather than squared and small against one edit's worth, and that the MCP
+layer flags a zero-edit result — those live only in `test_ledidi_zero_edits.py`. The
+CI-running files mention zero edits in docstrings and in one `reason` string, and assert none
+of it.
+
+Of the five ledidi test files on `main`, four run on a runner:
+
+| file | functions | module-scope guard | on CI |
+|---|---|---|---|
+| `test_ledidi_scaffold_default.py` | 9 | none | runs |
+| `test_ledidi_default_routing.py` | 7 | none | runs |
+| `test_ledidi_restart_starts_differ.py` | 4 | `importorskip("torch")` | runs; CI installs torch |
+| `test_ledidi_batch_size_parity.py` | 3 | none | runs |
+| `test_ledidi_zero_edits.py` | 14 | `importorskip("grelu")` | **skipped at collection** |
+
+A module-scoped `importorskip` is not wrong. It hides fourteen tests behind one line in the
 tally and behind nothing at all in the collection guard. A function-scoped guard, or a
-`pytestmark` with a reason, would keep the count honest.
+`pytestmark` with a reason, would keep the count honest without making the tests run.
 
 ## 3. The 11 HPC skips
 
@@ -271,21 +304,25 @@ minimum catches. The other two wait on #553.
 
 ## 6. What this file does not settle
 
-- Whether `ToolRegistry.tools` should exist, which `test_registry_register_all` would answer if
-  it could fail.
+- Nothing about `test_registry_register_all` any more. It is settled and filed as #568: the
+  registry is fine, the test names an attribute that does not exist, and its blanket
+  `except Exception` turns the resulting `AttributeError` into a skip.
 - Whether the gitignored similarity matrix should be fetchable, which would move five tests out
   of §1.
 - Whether `TOTAL_MINIMUM` should be raised, and to what.
 - Whether `tests/unit/test_ledidi_zero_edits.py` should guard its imports per function rather
   than per module, so its fourteen tests count as fourteen skips instead of one and become
   visible to `check_collection`.
-- Whether CI should install gReLU, which is the only way the six `repo_id` tests become
-  guardable by the gate the project already has.
+- Whether CI should install gReLU. That one decision covers the six `repo_id` tests and the
+  fourteen in `test_ledidi_zero_edits.py`, and it is the only way either set becomes guardable
+  by the gate the project already has.
 
 ## Related
 
 - #553 — the environment-independent failures.
-- #556, PR #557 — the external plugin checkout that stopped CI for two days.
+- #568 — the registry test that cannot fail, found while writing §1.
+- #556, merged as PR #557 — the external plugin checkout that stopped CI for two days.
 - #558 — this inventory, and the matrix cancelling itself.
-- #559, PR #560 — the 15 `test_de_target_selection` failures.
-- PR #562 — `fail-fast: false`, which made the three-version comparison above possible.
+- #559, merged as PR #560 — the 15 `test_de_target_selection` failures.
+- PR #562, merged — `fail-fast: false`, which made the three-version comparison possible.
+- #517, merged as PR #563 — the ledidi work whose test files §2.5 splits.
