@@ -144,6 +144,14 @@ silent there.
 The last three are HPC-only skips. Each runs on a hosted runner, so the two environments cover
 each other for those. They are complementary, not holes.
 
+### Cross-check
+
+A second HPC run, over only the 25 modules of §2 rather than the whole suite, gives
+`7 failed, 567 passed, 9 skipped in 2046.89s`. Nine of the eleven skips above fall inside those
+25 modules. The two that do not are `test_package_version.py:318` and
+`test_zebrafish_prompt_checkpoint_awareness.py:399`, whose modules skip nothing on a runner.
+9 + 2 = 11, so the two runs agree.
+
 ## 4. What `CORE_MINIMUMS` guards, and what it cannot
 
 `.github/scripts/check_test_coverage.py` holds two checks. `check_collection` asserts a minimum
