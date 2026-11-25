@@ -9,6 +9,9 @@ AgenticCRE is an agentic toolkit for cis-regulatory element (CRE) design using C
 - **Skills** (`src/agenticcre/skills/`): 12 role/model SDK skills (biologist, comp-biologist, ai-ml-scientist + per-model: decima, daniodecima, borzoi, grelu-*, alphagenome, enformer, model-selection). Loaded by `AgenticCREAgent` via `SkillRegistry`. *Note*: an older root-level `skills/` directory with task-typed slash commands was archived to `_archive/plugin-skills-2026-01/` on 2026-05-19 — no code depended on it.
 - **Tools**: Decima predictions (zebrafish), gReLU predictions (human/mouse via Borzoi + ATAC-CATlas + MPRA-Gosai), CZ CELLxGENE Census discovery (celltype/tissue/DE genes), motif analysis, sequence optimization. (CODA/Malinois deprecated — use `grelu_optimize(model='mpra-gosai')`.)
 
+For changes or manuscript claims about Biologist data retrieval, consult the [retrieval criteria](scripts/biologist_eval/retrieval.md) and [dated validation evidence](docs/validation/).
+Judge whether the agent retrieved the requested cohort and grounded its answer in the observations. Require a particular atlas, release, sample size, or delegation route only when the question specifies one.
+
 ## Key Architecture
 
 ```

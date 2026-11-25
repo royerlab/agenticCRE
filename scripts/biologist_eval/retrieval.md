@@ -41,6 +41,8 @@ python -m scripts.biologist_eval.retrieval --gate results/retrieval \
   --reviews results/retrieval-reviews.json
 ```
 
+For a release-candidate review, save the tested commit SHA, dated session records, reviewer judgments, and full-panel gate result together under [docs/validation/](../../docs/validation/). Link that evidence and any unresolved cases from the release-tracking issue. [November 2026 sign-off checklist](https://github.com/royerlab/agenticCRE/issues/561)
+
 ## Add new data or models
 
 A compatible SDK model can run the same cases using `--model`. A new release of an existing atlas can satisfy a question that leaves the atlas open when the result identifies its resolved release and biological scope. Case authors should specify a source, release, cell ceiling, or role only when the prompt asks for it. Anatomically equivalent names can be listed under `target_aliases` and `background_aliases` in a custom panel supplied with `--cases`.
