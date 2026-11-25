@@ -76,6 +76,26 @@ Round-4 changes, against the independent review of round 3
 5. Prose cut again: panel c's two subtitle lines became one, the footer's three statements
    lost their repeats of "nothing was measured", and the budget dropped from 450 words.
 
+Round-5 changes, against the author's rulings of 2026-11-08
+------------------------------------------------------------
+The author tightened Figure 1 by hand and ruled that every SI figure follows it. The
+rulings are in ``figure-restyle-2026-11/BRIEF_SHARED.md``. What changed here:
+
+1. No titles. The figure title, the metadata line under it, and the three panel titles
+   are gone. Every removed string is in ``legend.md``, verbatim, under its panel letter.
+2. No prose. The three-statement footer, panel a's timepoint note, panel a's departure
+   list, panel c's subtitle and panel c's three under-chip mode notes all moved to
+   ``legend.md``. So did the two ``n = 30`` lines and the two role notes in panel b.
+   What stays on the page is letters, headers, axis and tick labels, keys, data values
+   and the two headline fractions.
+3. Two type sizes, not six. 8 pt for the panel letters and for a header that names a
+   block of data (the three target headings, the two model names). 6 pt for everything
+   else. No 7, 7.5, 6.75 or 9 pt.
+4. No gridlines in panel b, and the bottom spine only.
+5. The two page-wide hairlines are gone; nothing on the page is chrome.
+6. The prose budget now counts the page the way the house checker does, and separates
+   prose from the data values and tick labels that ruling 8 keeps on the page.
+
 Run with the licensed-font environment:
     /home/yang-joon.kim/.conda/envs/litemind_env/bin/python build.py
 """
@@ -83,6 +103,7 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 import re
 import sys
 from collections import Counter
@@ -92,24 +113,25 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.font_manager import FontProperties, findfont
-from matplotlib.lines import Line2D
-from matplotlib.patches import FancyBboxPatch, Rectangle
+from matplotlib.patches import Ellipse, FancyBboxPatch, Rectangle
 
 sys.path.insert(
     0,
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/"
-    "analysis/manuscript-figs/harness",
+    str(Path(__file__).resolve().parents[2] / "manuscript-figs" / "harness"),
 )
 from agstyle import (  # noqa: E402
-    apply, ax_at, tint, width_in, save_all, panel_letter,
+    apply, ax_at, width_in, save_all, panel_letter,
     WONG, GREY, STRUCT, BODY, SMALL, tidy, EMPH_CHAIN,
 )
 
 HERE = Path(__file__).resolve().parent
-OUT = Path(
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/"
-    "manuscript-agentic-reg-seq-design/supp_figures/Fig2_evaluation/FigS_reproducibility/SI-08"
-)
+#: Where the renders land. Unset, they stay in this tree under ``_render/``, mirroring the
+#: manuscript layout; the installer sets AGCRE_MS_ROOT to a manuscript checkout. Nothing
+#: writes into the manuscript repo by default.
+import os  # noqa: E402
+_MS_ROOT = Path(os.environ.get("AGCRE_MS_ROOT",
+                               Path(__file__).resolve().parents[1] / "_render"))
+OUT = _MS_ROOT / "supp_figures/Fig2_evaluation/FigS_reproducibility/SI-08"
 
 SCORED = ["oracle", "objective_function", "seed_strategy", "insertion_site", "optimizer"]
 OPEN_FIELD = "n_seeds"
@@ -124,7 +146,9 @@ FIELD_LABEL = {
 }
 MODELS = ["sonnet", "opus"]
 MODEL_ID = {"sonnet": "claude-sonnet-4-5", "opus": "claude-opus-4-7"}
-MODEL_NAME = {"sonnet": "Claude Sonnet 4.5", "opus": "Claude Opus 4.7"}
+#: One spelling of each model on the page, in panel a and in panel b's key. The full
+#: display names and the recorded identifiers are in caption.md.
+MODEL_SHORT = {"sonnet": "Sonnet 4.5", "opus": "Opus 4.7"}
 TARGETS = ["01", "06", "10"]
 TARGET_FILE = {"01": "01_mhb_16hpf", "06": "06_neuron_24hpf", "10": "10_vague_muscle"}
 
@@ -132,7 +156,6 @@ ACCENT = WONG["vermillion"]        # the figure's ONE accent: departs from its m
 MATCH = GREY["faint"]              # a decision equal to its within-target mode
 INK = STRUCT["text"]               # anything a reader must read
 MUTED = GREY["text"]               # secondary labels; still prints at 43% grey
-QUIET = STRUCT["muted"]            # chrome labels only
 #: An offered-but-unchosen chip: outline only, no fill.  Round 2 lightened this to a tint
 #: of GREY["rule"] so it would not compete with the departures; round 3 found the result
 #: too faint to read at print size, and the unchosen options are the evidence for the
@@ -141,11 +164,19 @@ QUIET = STRUCT["muted"]            # chrome labels only
 #: neutral rather than STRUCT["edge"], which is a blue-grey, so the page keeps one hue.
 CHIP_EDGE = GREY["mid"]
 
-#: Words of prose the page may carry, excluding data values, axis ticks and repeat
-#: indices.  Round 1 carried about 630 and was called unreadable at 170 mm; round 2 sat
-#: at exactly 500, round 3 at 450, and the reviewer still counted the page too dense.
-#: Raising this number is not a way to pass the build; cut a phrase that earns less.
-WORD_BUDGET = 410
+#: Words of prose the page may carry, counting every token that holds a letter or a digit
+#: and then subtracting the tokens marked as data (see :data:`DATA_TEXT`).  Round 1
+#: carried about 630 and was called unreadable at 170 mm; rounds 2 to 4 cut it to 500,
+#: 450 and 410.  The author's ruling of 2026-11-08 sends every sentence to the legend, so
+#: round 5 keeps labels and nothing else.  Raising this number is not a way to pass the
+#: build; cut a label that earns less.
+WORD_BUDGET = 80
+
+#: Text artists that carry a data value, a tick label or a repeat index.  Ruling 8 keeps
+#: every data encoding and ruling 3 keeps tick labels, so these tokens are on the page by
+#: instruction.  They count toward the house checker's X2 total and not toward
+#: :data:`WORD_BUDGET`, and the build prints both numbers.
+DATA_TEXT: list = []
 
 
 # ---------------------------------------------------------------------------
@@ -211,10 +242,16 @@ def parse_targets() -> dict:
     return out
 
 
-def target_label(tid, t):
+def target_detail(t):
+    """What a target's heading says after its number.
+
+    Round 4 wrote "muscle, no cell type or timepoint" here. The qualification is a
+    caveat, so the author's ruling sends it to the legend and the heading names the
+    target and nothing else.
+    """
     if t["celltype"] and t["timepoint"]:
-        return f"{tid}  {t['celltype']}, {t['timepoint']}"
-    return f"{tid}  muscle, no cell type or timepoint"
+        return f"{t['celltype']}, {t['timepoint']}"
+    return "muscle"
 
 
 def parse_rubric() -> dict:
@@ -245,7 +282,8 @@ def derive() -> dict:
     menu = parse_prompt_menu()
     targets = parse_targets()
     result = {"menu": menu, "targets": targets,
-              "target_label": {t: target_label(t, targets[t]) for t in TARGETS}}
+              "target_detail": {t: target_detail(targets[t]) for t in TARGETS},
+              "target_label": {t: f"{t}  {target_detail(targets[t])}" for t in TARGETS}}
     per_model = {}
 
     for model in MODELS:
@@ -409,47 +447,84 @@ def derive() -> dict:
 # ---------------------------------------------------------------------------
 
 W = width_in("full")          # 170 mm
-H = 7.80                      # 198.1 mm
 MARGIN = 0.11                 # left and right page margin, inches
-TEXT_W = W - 2 * MARGIN
-LEAD = 0.114                  # baseline-to-baseline for a 6 pt running line
+HEAD_PT = BODY                # 8 pt: a panel letter, or a header that names a data block
+
+#: Gap between two panels, in inches.  The author's ruling puts the exemplar range at 2.5
+#: to 3.9 mm, and the house checker refuses a gap narrower than the widest white band
+#: inside a panel.  0.136 in is 3.4 mm; every internal band below is held under that.
+PANEL_GAP = 0.136
 
 # Panel a.  The cell is 0.112 in rather than round 2's 0.122: the matrix repeats a grey
 # square 360 times and the review called that weight a competitor to the 17 departures.
-A_TITLE = 0.90
-A_HEAD = 1.05
-#: The timepoint qualification has its own line under the target headings. On the title
-#: baseline it sat beside a title one cut heavier and three sizes larger, and the round-3
-#: review missed it there.
-A_NOTE = A_HEAD + 0.125
-A_LAB_R, A_X0, A_BLOCK_W, A_GAP = 1.30, 1.38, 1.58, 0.20
+A_TOP = 0.10                                    # top of the panel letter
+A_HEAD = A_TOP + 0.090                          # target headings, 8 pt
+#: The three target blocks fill the column, 0.125 in apart. Round 4 set them 0.20 in
+#: apart, which is 5.1 mm: wider than the gap between two panels, so the house checker
+#: read the page as more than three panels. Within a block the cells sit 0.6 mm apart, so
+#: 3.2 mm still separates the targets by a factor of five.
+A_LAB_R, A_X0, A_GAP = 1.30, 1.38, 0.125
+A_BLOCK_W = (W - MARGIN - A_X0 - 2 * A_GAP) / 3
 A_CELL_H, A_SPLIT = 0.112, 0.046
 A_BLOCK_H = 5 * A_CELL_H + A_SPLIT + A_CELL_H   # 0.718
-A_ROW_TOP = {"sonnet": 1.33, "opus": 1.33 + A_BLOCK_H + 0.27}   # 2.318
-A_BOT = A_ROW_TOP["opus"] + A_BLOCK_H           # 2.876
+#: The model name is set in the left gutter, on its block's first row, not on a line
+#: above the block. Round 4 set it above, which opened a 5.4 mm band between the two
+#: matrices: wider than the gap that separates panel a from panel b, so the referee read
+#: the page as four panels. The blocks now sit 0.10 in apart with nothing between them.
+#: The Opus name's cap rises 0.022 in above its own block, into this band, so the white a
+#: reader sees is about the gap itself: 3.1 mm, under the 3.3 mm that separates panel a
+#: from panel b, and two and a half times the 1.2 mm that sets n_seeds off inside a block.
+A_BLOCK_GAP = 0.12
+A_ROW_TOP = {"sonnet": 0.33, "opus": 0.33 + A_BLOCK_H + A_BLOCK_GAP}
+A_BOT = A_ROW_TOP["opus"] + A_BLOCK_H
+A_TICK = A_BOT + 0.10                           # repeat index baseline
+A_KEY = A_TICK + 0.14                           # key baseline
 # The two proportion strips that close panel a: one per decision group, drawn at the same
 # length so the vermillion share is the comparison a reader makes.
-A_STRIP_TOP = A_BOT + 0.42
-A_STRIP_W, A_STRIP_H, A_STRIP_PITCH = 2.30, 0.092, 0.152
+A_STRIP_TOP = A_KEY + 0.075
+#: 3.90 in, not round 4's 2.30. The listed-option strip departs on 1.3% of its length, so
+#: at 2.30 in that share rendered as a 0.8 mm sliver and the comparison the pair exists
+#: for could not be read. The longer strip also uses the width the matrix above uses.
+A_STRIP_W, A_STRIP_H, A_STRIP_PITCH = 3.90, 0.092, 0.152
+A_END = A_STRIP_TOP + A_STRIP_PITCH + A_STRIP_H
 
 # Panel b.  Two rows, not four: the decision-level row repeated panel a and the new
 # strips, and the "cells not unanimous" row was a third counting unit.
-B_TITLE = 4.09
+B_LETTER = A_END + PANEL_GAP
+#: The axis label and the two model names sit on one baseline, clear of the letter rather
+#: than level with it: level with the letter they read as a panel title, and the house
+#: checker treats a line level with the letter as a header and not as panel ink.
+B_HEAD = B_LETTER + 0.125
 # The Opus markers at exactly 0% are drawn unclipped and so hang about 0.03 in to the
-# left of the axes, into the label gutter. The gutter is 0.14 in, not 0.08.
-B_LAB_R, B_X0, B_W = 2.36, 2.50, 1.82
-B_TOP, B_ROW_H = 4.31, 0.230
-B_COL = {"sonnet": B_X0 + B_W + 0.20, "opus": B_X0 + B_W + 1.10}
+# left of the axes, into the label gutter. The gutter is 0.10 in, not 0.08.
+#: Panel b sits on the same two verticals as panels a and c: its row labels end where
+#: their field labels end, and its plot starts where their first cell and first chip
+#: start. Round 4 set it 1.1 in further right and left the page with three left edges.
+B_LAB_R, B_X0 = A_LAB_R, A_X0
+B_TOP, B_ROW_H = B_HEAD + 0.060, 0.190
+B_XMAX = 40                                     # per cent, the axis limit
+#: Each count is set beside its own marker, 0.05 in to the right and 0.045 in above the
+#: line that joins the pair. Round 4 set the four counts in two columns against the right
+#: margin, which left a 15 mm gutter between the columns and 25 mm between the plot and
+#: the first of them: three gutters inside one panel, every one of them wider than the
+#: gap that separates this panel from the next.
+B_VAL_DX, B_VAL_DY = 0.05, 0.045
+#: The tick labels print about 0.016 in above where a plain line-height estimate puts
+#: them, so round 4's 0.145 made the b-to-c gap 0.4 mm wider than the a-to-b gap.
+B_END = B_TOP + 2 * B_ROW_H + 0.129             # below the x tick labels
 
-# Panel c.  A row is C_ROW_H tall, plus C_NOTE_H when it carries under-chip mode notes.
-C_TITLE = 5.07
-C_X0, C_TOP, C_ROW_H, C_NOTE_H = 1.38, 5.39, 0.175, 0.105
-C_NOTE_DY = 0.247             # note baseline, measured from that row's top
+# Panel c.  Six rows of chips; the under-chip mode notes moved to the legend.
+C_LETTER = B_END + PANEL_GAP
+C_X0, C_ROW_H = 1.38, 0.172
 C_CHIP_DROP, C_CHIP_H = 0.150, 0.118   # chip box bottom below the row top, and its height
-C_SUB_LEAD = 0.125            # subtitle baseline-to-baseline
-C_ANNOTATED = 3               # rows with more than one value chosen; asserted in derive()
-C_BOT = C_TOP + 6 * C_ROW_H + C_ANNOTATED * C_NOTE_H
-FOOT_TOP = C_BOT + 0.22
+C_TOP = C_LETTER - (C_CHIP_DROP - C_CHIP_H)     # chip box top meets the letter top
+C_BOT = C_TOP + 5 * C_ROW_H + C_CHIP_DROP
+#: The key sits far enough under the last row of chips not to read as a seventh row, and
+#: close enough that the band stays narrower than the gap between two panels.
+C_KEY = C_BOT + 0.195                           # key baseline
+C_END = C_KEY + 0.030
+
+H = round(C_END + 0.090, 2)   # the page is as tall as the ink, and no taller
 
 
 def fp(size, emph=False):
@@ -465,25 +540,6 @@ def text_w(fig, s, size, emph=False):
     return w
 
 
-def wrap(fig, s, max_w, size, emph=False):
-    """Greedy wrap of *s* to *max_w* inches, measured rather than counted.
-
-    Every running line of this figure goes through here, so no line can reach the page
-    edge whatever the derived numbers turn out to be.
-    """
-    out, line = [], ""
-    for word in s.split():
-        trial = f"{line} {word}".strip()
-        if line and text_w(fig, trial, size, emph) > max_w:
-            out.append(line)
-            line = word
-        else:
-            line = trial
-    if line:
-        out.append(line)
-    return out
-
-
 def ytop(fig, y_in):
     """Figure-fraction y for an inch offset measured from the top."""
     return 1 - y_in / H
@@ -494,48 +550,13 @@ def xf(x_in):
 
 
 def ftext(fig, x_in, y_in, s, size=SMALL, color=INK, ha="left", va="baseline",
-          emph=False, **kw):
-    return fig.text(xf(x_in), ytop(fig, y_in), s, color=color, ha=ha, va=va,
-                    **fp(size, emph), **kw)
-
-
-def para(fig, x_in, y_in, s, size=SMALL, color=INK, max_w=None, lead=LEAD,
-         emph=False, **kw):
-    """Draw *s* wrapped. Returns the baseline y of the line after the last one."""
-    max_w = max_w if max_w is not None else (W - MARGIN - x_in)
-    for i, line in enumerate(wrap(fig, s, max_w, size, emph)):
-        ftext(fig, x_in, y_in + i * lead, line, size=size, color=color, emph=emph, **kw)
-        n = i + 1
-    return y_in + n * lead
-
-
-def rule(fig, y_in, color=GREY["rule"]):
-    """A hairline across the text column.
-
-    Drawn as a figure-level line, not an axhline inside a 0.001-inch axes: that axes is
-    0.3 px tall at 300 dpi and clipped the 0.4 pt line away, so neither rule rendered in
-    rounds 0 or 1 and the separation they were placed to make was never on the page.
-    """
-    fig.add_artist(Line2D([xf(MARGIN), xf(W - MARGIN)], [ytop(fig, y_in)] * 2,
-                          transform=fig.transFigure, color=color, lw=0.4,
-                          solid_capstyle="butt"))
-
-
-def draw_header(fig, R):
-    h = R["headline"]
-    # "listed-option", not "menu-constrained": two of the five menus end in a literal
-    # "etc", so these runs show that every answer WAS a named option, not that no other
-    # answer was available.
-    y = para(fig, MARGIN, 0.20,
-             f"{h['scored_matching']} of {h['scored_total']} listed-option decisions "
-             f"match their mode; the one open integer field matches in "
-             f"{h['open_matching']} of {h['open_total']} runs",
-             size=9, emph=True, lead=0.16)
-    y = para(fig, MARGIN, y + 0.07,
-             "60 plan-only runs: 2 models × 3 prompts × 10 repeats, May 2026. "
-             "0 tool calls in all 60: every value below was parsed from YAML in the "
-             "reply. Nothing was executed.", size=7, lead=0.135)
-    rule(fig, y - 0.02)
+          emph=False, data=False, **kw):
+    """Draw one string. ``data=True`` marks it as a value or a tick, not as prose."""
+    t = fig.text(xf(x_in), ytop(fig, y_in), s, color=color, ha=ha, va=va,
+                 **fp(size, emph), **kw)
+    if data:
+        DATA_TEXT.append(t)
+    return t
 
 
 def draw_panel_a(fig, R):
@@ -544,52 +565,45 @@ def draw_panel_a(fig, R):
         live["opus"]["scored_decisions_departing"]
     d_open = live["sonnet"]["n_seeds_departing_runs"] + live["opus"]["n_seeds_departing_runs"]
 
-    panel_letter(fig, "a", x=xf(MARGIN), y=ytop(fig, A_TITLE - 0.075))
-    title = ftext(fig, 0.30, A_TITLE,
-                  f"All {d_scored} listed-option departures are Sonnet; n_seeds departs in "
-                  f"{d_open} of 60", size=7.5, emph=True)
+    panel_letter(fig, "a", x=xf(MARGIN), y=ytop(fig, A_TOP))
 
+    # The three target headings are the only text over the matrix. The round-4 title and
+    # the timepoint note are in legend.md.
+    # The target number is the header and carries the header size; the cell type and the
+    # timepoint beside it are a label and carry the body size. Set whole at 8 pt, target
+    # 01's heading is wider than its own block and runs into target 06's.
     heads = []
     for ti, tid in enumerate(TARGETS):
         x0 = A_X0 + ti * (A_BLOCK_W + A_GAP)
-        heads.append(ftext(fig, x0, A_HEAD, R["target_label"][tid], size=SMALL, color=INK))
-
-    # The hpf qualification sits under the headings it qualifies, in the same ink, and
-    # quotes the two timepoints as the target definitions spell them.
-    tps = ", ".join(f"“{R['targets'][t]['timepoint']}”" for t in ("01", "06"))
-    note = ftext(fig, A_X0, A_NOTE,
-                 f"{tps} are the prompts’ wording, not atlas checkpoints",
-                 size=SMALL, color=INK)
-    # Title and note are both derived strings that can grow. The title now owns the whole
-    # text column, and the note has to stay inside the band between the headings and the
-    # first row of cells, so both are measured rather than trusted.
+        heads.append(ftext(fig, x0, A_HEAD, tid, size=HEAD_PT, color=INK, data=True))
+        heads.append(ftext(fig, x0 + text_w(fig, tid, HEAD_PT) + 0.07, A_HEAD,
+                           R["target_detail"][tid], size=SMALL, color=INK))
     fig.canvas.draw()
     rend = fig.canvas.get_renderer()
-    assert title.get_window_extent(rend).x1 / fig.dpi < W - MARGIN - 0.20, (
-        "panel a title reaches the right margin"
-    )
-    nb = note.get_window_extent(rend)
-    assert nb.y1 < min(h.get_window_extent(rend).y0 for h in heads), \
-        "the timepoint note overlaps the target headings"
-    assert nb.y0 / fig.dpi > H - A_ROW_TOP["sonnet"] + 0.010, \
-        "the timepoint note overlaps the first row of cells"
+    for ti in range(len(TARGETS)):
+        right = heads[2 * ti + 1].get_window_extent(rend).x1 / fig.dpi
+        limit = (A_X0 + (ti + 1) * (A_BLOCK_W + A_GAP) if ti < len(TARGETS) - 1
+                 else W - MARGIN)
+        assert right < limit, (
+            f"target {TARGETS[ti]}'s heading is {right - limit:.3f} in too wide for its "
+            "own block"
+        )
+    assert min(h.get_window_extent(rend).y0 for h in heads) / fig.dpi \
+        > H - A_ROW_TOP["sonnet"] + 0.010, \
+        "a target heading overlaps the first row of cells"
 
+    names, labels = [], []
     for model in MODELS:
         top = A_ROW_TOP[model]
-        # The name sits above its block. Centring it on the block put it on the same
-        # baseline as "insertion site", and the two touched: the field labels are right
-        # aligned into the same horizontal band the left margin would have to use. What
-        # the round-3 layout actually lacked was air under "no menu given", so the gap
-        # between the two blocks carries it.
-        ftext(fig, MARGIN, top - 0.05, MODEL_NAME[model], size=SMALL, emph=True)
+        # The name sits in the left gutter, on the first row of its own block. "oracle" is
+        # the shortest of the six field labels, so the gutter is at its widest here.
+        names.append(ftext(fig, MARGIN, top + A_CELL_H * 0.64, MODEL_SHORT[model],
+                           size=HEAD_PT, color=INK))
         for fi, f in enumerate(ALL_FIELDS):
             y = top + fi * A_CELL_H + (A_SPLIT if f == OPEN_FIELD else 0)
             openf = f == OPEN_FIELD
-            ftext(fig, A_LAB_R, y + A_CELL_H * 0.64, FIELD_LABEL[f], size=SMALL, ha="right",
-                  color=INK, emph=openf)
-        if model == MODELS[0]:
-            ftext(fig, A_LAB_R, A_ROW_TOP[model] + 5 * A_CELL_H + A_SPLIT + A_CELL_H * 1.52,
-                  "no menu given", size=SMALL, ha="right", color=INK)
+            labels.append(ftext(fig, A_LAB_R, y + A_CELL_H * 0.64, FIELD_LABEL[f],
+                                size=SMALL, ha="right", color=INK, emph=openf))
 
         for ti, tid in enumerate(TARGETS):
             x0 = A_X0 + ti * (A_BLOCK_W + A_GAP)
@@ -608,41 +622,55 @@ def draw_panel_a(fig, R):
                     if f == OPEN_FIELD:
                         v = R["_runs"][model][tid][ridx][OPEN_FIELD]
                         ftext(fig, x0 + (ridx + 0.5) * cw, y + A_CELL_H * 0.66,
-                              str(v), size=SMALL, ha="center",
+                              str(v), size=SMALL, ha="center", data=True,
                               color="white" if bad else INK)
 
+    # The model name shares the left gutter with the field labels. Nothing guarantees the
+    # two clear each other once a name or a label changes, so the build measures it.
+    fig.canvas.draw()
+    for n in names:
+        nb = n.get_window_extent(rend)
+        for lab in labels:
+            lb = lab.get_window_extent(rend)
+            assert not (nb.x1 > lb.x0 and lb.y0 < nb.y1 and nb.y0 < lb.y1), (
+                f"the model name {n.get_text()!r} touches the field label "
+                f"{lab.get_text()!r} in the left gutter"
+            )
+
     # Run index, once, under the lower block.
-    bot = A_BOT
     for ti in range(3):
         x0 = A_X0 + ti * (A_BLOCK_W + A_GAP)
         cw = A_BLOCK_W / 10
         for ridx in range(10):
-            ftext(fig, x0 + (ridx + 0.5) * cw, bot + 0.11, str(ridx),
-                  size=SMALL, ha="center", color=MUTED)
-    ftext(fig, A_LAB_R, bot + 0.11, "repeat", size=SMALL, ha="right", color=MUTED)
+            ftext(fig, x0 + (ridx + 0.5) * cw, A_TICK, str(ridx),
+                  size=SMALL, ha="center", color=MUTED, data=True)
+    ftext(fig, A_LAB_R, A_TICK, "repeat", size=SMALL, ha="right", color=MUTED)
 
-    # Direct labelling, in place of a legend box.
+    # Direct labelling, in place of a legend box.  The full definition of a departure --
+    # a value unequal to the mode of its own model x target x field cell -- is in
+    # legend.md; the key names the two fills and nothing else.
     # The swatch is centred on the x-height of its own label, not hung below the
     # baseline: at 6 pt a 14 px offset reads as two separate rows.
-    key_x, key_base = A_X0, bot + 0.24
-    for dx, face, col, lab in [
-            (0.0, MATCH, INK, "matches its model × target × field mode"),
-            (2.05, ACCENT, ACCENT, "departs from it")]:
+    for dx, face, col, lab in [(0.0, MATCH, INK, "matches mode"),
+                               (0.80, ACCENT, ACCENT, "departs")]:
         fig.add_artist(Rectangle(
-            (xf(key_x + dx), ytop(fig, key_base + 0.012)), 0.062 / W, 0.072 / H,
+            (xf(A_X0 + dx), ytop(fig, A_KEY + 0.012)), 0.062 / W, 0.072 / H,
             transform=fig.transFigure, facecolor=face, edgecolor="none"))
-        ftext(fig, key_x + dx + 0.082, key_base, lab, size=SMALL, color=col)
+        ftext(fig, A_X0 + dx + 0.082, A_KEY, lab, size=SMALL, color=col)
 
     # The two headline fractions, drawn against each other.  Round 3 could see that the
     # departures were sparse but not how much sparser the five listed-option fields are
     # than the one open one: panel a spreads 4 of 300 over 360 cells, and panel b changed
     # both the counting unit and the grouping.  Both strips are the same length, so the
     # vermillion share IS the rate, and the two rates are read in one glance.
+    #
+    # Each strip names its own counting unit, because panel b counts runs over the same
+    # 60 records and the two denominators differ. "per decision, all 60 runs pooled" was
+    # a header over the pair in round 4; it is in legend.md.
     h = R["headline"]
-    strips = [("five listed-option fields", h["scored_matching"], h["scored_total"]),
-              (FIELD_LABEL[OPEN_FIELD], h["open_matching"], h["open_total"])]
-    ftext(fig, A_X0, A_STRIP_TOP - 0.052,
-          "per decision, all 60 runs pooled", size=SMALL, color=INK)
+    strips = [("listed-option decisions", h["scored_matching"], h["scored_total"]),
+              (f"{FIELD_LABEL[OPEN_FIELD]} decisions",
+               h["open_matching"], h["open_total"])]
     for i, (lab, match, total) in enumerate(strips):
         top = A_STRIP_TOP + i * A_STRIP_PITCH
         mid = top + A_STRIP_H * 0.72
@@ -661,19 +689,20 @@ def draw_panel_a(fig, R):
             (xf(A_X0), ytop(fig, top + A_STRIP_H)), A_STRIP_W / W, A_STRIP_H / H,
             transform=fig.transFigure, facecolor="none", edgecolor=GREY["rule"],
             linewidth=0.4))
-        ftext(fig, A_X0 + A_STRIP_W + 0.09, mid,
-              f"{match} of {total} match, {100 * (1 - frac):.1f}% depart",
-              size=SMALL, color=INK)
+        ftext(fig, A_X0 + A_STRIP_W + 0.09, mid, f"{match}/{total}",
+              size=SMALL, color=INK, data=True)
     # 4 of 300 is 0.031 in of vermillion at this length: thin, and it has to stay drawable.
     assert A_STRIP_W * (1 - h["scored_matching"] / h["scored_total"]) > 0.02, \
         "the listed-option strip's departing segment is too thin to render"
 
+    # The four departing values are still derived and asserted, and the sentence that
+    # named them -- "Sonnet's 4: seed strategy -> endogenous x3; insertion site ->
+    # pIGLET14a x1." -- is now in legend.md. Their positions are read off the matrix.
     by_val = {}
     for t, r, f, v in R["named_scored_departures"]:
         by_val.setdefault((FIELD_LABEL[f], v), []).append(f"{t}/{r}")
-    bits = "; ".join(f"{f} → {v} ×{len(w)}" for (f, v), w in by_val.items())
-    return para(fig, MARGIN, A_STRIP_TOP + 2 * A_STRIP_PITCH + 0.09,
-                f"Sonnet’s {d_scored}: {bits}.", size=SMALL, color=INK)
+    assert d_scored == sum(len(w) for w in by_val.values()) == 4 and d_open == 13
+    return A_END
 
 
 def draw_panel_b(fig, R):
@@ -683,87 +712,101 @@ def draw_panel_b(fig, R):
     # already say, and a "cells not unanimous" row was a third counting unit carrying no
     # argument. ``blocks_split`` is still derived and asserted in derive(); it is simply
     # not drawn.
+    #
+    # The two row labels name the counting unit, because panel a's strips count decisions
+    # over the same 60 records. "published metric", "adds n_seeds" and the two "n = 30"
+    # lines are in legend.md, and so is the round-4 title.
     units = [
-        ("Runs: five listed-option fields", 30, "runs_scored_departing", "published metric"),
-        ("Runs: all six fields", 30, "runs_all_departing", "adds n_seeds"),
+        ("runs: five listed-option fields", 30, "runs_scored_departing"),
+        ("runs: all six fields", 30, "runs_all_departing"),
     ]
-    o_last = live["opus"]["runs_all_departing"]
-    panel_letter(fig, "b", x=xf(MARGIN), y=ytop(fig, B_TITLE - 0.075))
-    ftext(fig, 0.30, B_TITLE,
-          f"Counting n_seeds moves Opus from 0 to {o_last} departing runs",
-          size=7.5, emph=True)
+    panel_letter(fig, "b", x=xf(MARGIN), y=ytop(fig, B_LETTER))
 
-    ax = ax_at(fig, B_X0, B_TOP, B_W, len(units) * B_ROW_H, frame=True)
-    ax.set_xlim(0, 40)
-    ax.set_ylim(len(units) - 0.4, -0.6)
+    # The two value columns are sized from the measured type, then set against the right
+    # margin, and the plot takes what is left. Round 4 placed them at fixed offsets and
+    # left a 15 mm gutter between them, which is wider than the gap between two panels.
+    # The plot runs the full width of the matrices above, so its right edge is theirs and
+    # not 10 mm short of it. Round 4 sized it to leave room for a column of counts, and
+    # the referee read the near-miss as a failed alignment.
+    pcts = {(i, m): 100 * live[m][k] / d for i, (_, d, k) in enumerate(units) for m in MODELS}
+    val = {(i, m): f"{live[m][k]}  ({pcts[(i, m)]:.0f}%)"
+           for i, (_, d, k) in enumerate(units) for m in MODELS}
+    val_w = max(text_w(fig, v, SMALL) for v in val.values())
+    B_W = W - MARGIN - B_X0
+    B_H = len(units) * B_ROW_H
+    far = B_X0 + B_W * max(pcts.values()) / B_XMAX + B_VAL_DX + val_w
+    assert far <= W - MARGIN + 0.01, (
+        f"the count beside the rightmost marker crosses the margin by {far - W + MARGIN:.3f} in"
+    )
+
+    ax = ax_at(fig, B_X0, B_TOP, B_W, B_H, frame=True)
+    ax.set_xlim(0, B_XMAX)
+    # 0.75 above the first row and below the last, so the lower row clears the tick
+    # labels under it by more than the white between the two rows.
+    ax.set_ylim(len(units) - 0.75, -0.75)
     ax.set_xticks([0, 10, 20, 30, 40])
-    ax.set_xticklabels(["0", "10", "20", "30", "40%"])
+    # The unit is in the axis label, so no tick repeats it. The last label is set flush
+    # right, because centred on its own tick it would cross the page margin.
+    ax.set_xticklabels(["0", "10", "20", "30", "40"])
+    ax.get_xticklabels()[-1].set_ha("right")
     ax.set_yticks([])
+    # Ruling 5: the bottom spine only, no gridlines. Round 4 ruled four grey verticals
+    # here, and the ticks carry the same reading.
     tidy(ax, keep=("bottom",))
     ax.spines["bottom"].set_bounds(0, 40)
-    for gx in (10, 20, 30, 40):
-        ax.axvline(gx, color=GREY["faint"], lw=0.4, zorder=0)
-    ftext(fig, B_X0, B_TOP - 0.055, "% of the unit departing, each model", size=SMALL, color=INK)
+    x = ftext(fig, B_X0, B_HEAD, "% of runs departing", size=SMALL, color=INK)
+    kx = B_X0 + text_w(fig, "% of runs departing", SMALL) + 0.26
 
-    # Column heads double as the key: the marker is drawn beside the model's own name.
-    head_y = B_TOP - 0.055
-    for m, marker_kw in [("sonnet", dict(facecolor="white", edgecolor=ACCENT, linewidth=0.9)),
-                         ("opus", dict(color=ACCENT))]:
-        fig.add_artist(plt.Circle(
-            (xf(B_COL[m] + 0.038), ytop(fig, head_y - 0.022)), 0.024 / W,
+    # The key: the marker is drawn beside the model's own name, once. It is an ellipse in
+    # figure fractions and so a circle on the page, at the diameter its own scatter call
+    # uses; round 4 drew a Circle in figure fractions, which renders as an oval whenever
+    # the page is not square, and the referee read two glyph shapes for one model.
+    for m, s, marker_kw in [
+            ("sonnet", 26, dict(facecolor="white", edgecolor=ACCENT, linewidth=0.9)),
+            ("opus", 22, dict(color=ACCENT))]:
+        d = math.sqrt(s) / 72.0                 # scatter size is an area in points squared
+        fig.add_artist(Ellipse(
+            (xf(kx + d / 2), ytop(fig, B_HEAD - 0.022)), d / W, d / H,
             transform=fig.transFigure, **marker_kw))
-        ftext(fig, B_COL[m] + 0.11, head_y, MODEL_NAME[m].replace("Claude ", ""),
-              size=SMALL, color=INK)
+        ftext(fig, kx + d + 0.045, B_HEAD, MODEL_SHORT[m], size=SMALL, color=INK)
+        kx += d + 0.045 + text_w(fig, MODEL_SHORT[m], SMALL) + 0.20
+    assert kx - 0.20 < W - MARGIN, "panel b's key crosses the right margin"
 
-    for i, (lab, denom, key, role) in enumerate(units):
-        yrow = B_TOP + (i + 0.55) * B_ROW_H
-        # Both surviving rows carry the panel's comparison, so both are set a size up.
-        strong = True
-        ftext(fig, B_LAB_R, yrow, lab, size=6.8 if strong else SMALL, ha="right",
-              color=INK, emph=strong)
-        if role:
-            rw = text_w(fig, role, SMALL, emph=True)
-            ftext(fig, B_LAB_R, yrow + 0.108, role, size=SMALL, ha="right",
-                  color=INK, emph=True)
-            ftext(fig, B_LAB_R - rw - 0.04, yrow + 0.108, f"n = {denom}  ·",
-                  size=SMALL, ha="right", color=MUTED)
-        else:
-            ftext(fig, B_LAB_R, yrow + 0.108, f"n = {denom}",
-                  size=SMALL, ha="right", color=MUTED)
+    def y_of(i):
+        """Baseline, in inches from the page top, of the marker for row *i*."""
+        lo, hi = ax.get_ylim()
+        return B_TOP + B_H * (i - hi) / (lo - hi)
+
+    for i, (lab, denom, key) in enumerate(units):
+        yrow = y_of(i)
+        ftext(fig, B_LAB_R, yrow + 0.022, lab, size=SMALL, ha="right", color=INK)
         vals = {m: live[m][key] for m in MODELS}
-        pcts = {m: 100 * vals[m] / denom for m in MODELS}
-        ax.plot([min(pcts.values()), max(pcts.values())], [i, i],
-                color=GREY["rule"], lw=0.5, zorder=1, clip_on=False)
+        ax.plot([min(pcts[(i, m)] for m in MODELS), max(pcts[(i, m)] for m in MODELS)],
+                [i, i], color=GREY["rule"], lw=0.5, zorder=1, clip_on=False)
         # clip_on=False: three Opus values are exactly 0 and the axes boundary cut their
         # markers into semicircles, giving one model two apparent glyph shapes.
-        ax.scatter([pcts["sonnet"]], [i], s=26, facecolor="white", edgecolor=ACCENT,
+        ax.scatter([pcts[(i, "sonnet")]], [i], s=26, facecolor="white", edgecolor=ACCENT,
                    linewidth=0.9, zorder=3, clip_on=False)
-        ax.scatter([pcts["opus"]], [i], s=22, color=ACCENT, zorder=3, clip_on=False)
+        ax.scatter([pcts[(i, "opus")]], [i], s=22, color=ACCENT, zorder=3, clip_on=False)
+        # Each count beside its own marker, above the line that joins the pair.
         for m in MODELS:
-            ftext(fig, B_COL[m], yrow, f"{vals[m]}  ({pcts[m]:.0f}%)",
-                  size=6.8 if strong else SMALL, color=INK, emph=strong)
-    return B_TOP + len(units) * B_ROW_H + 0.17     # below the x tick labels
+            ftext(fig, B_X0 + B_W * pcts[(i, m)] / B_XMAX + B_VAL_DX, yrow - B_VAL_DY,
+                  val[(i, m)], size=SMALL, color=INK, data=True)
+        assert vals["opus"] <= vals["sonnet"], (
+            f"{key}: Opus no longer departs less often than Sonnet, so the lower marker "
+            "is no longer the one whose count is read first"
+        )
+    # Both denominators are 30, which is what makes the two rows comparable. The number
+    # left the page with the "n = 30" lines, so it is asserted instead.
+    assert {d for _, d, _ in units} == {30}, "the two run-level rows no longer share n"
+    return B_END
 
 
 def draw_panel_c(fig, R):
     menu, obs = R["menu"], R["observed"]
-    panel_letter(fig, "c", x=xf(MARGIN), y=ytop(fig, C_TITLE - 0.075))
-    ftext(fig, 0.30, C_TITLE,
-          f"{R['modal_is_first_option']} of 15 modal answers are the first option the "
-          f"prompt printed", size=7.5, emph=True)
-    # One subtitle, not two. Round 3 read two explanatory lines before the first chip.
-    y_sub = para(fig, 0.30, C_TITLE + 0.150,
-                 "Options in the prompt’s order. Filled = chosen, ×runs of 60 pooled over "
-                 "models and targets; open = never chosen. “etc” is the prompt’s own "
-                 "token; no run returned an unlisted value.",
-                 size=SMALL, color=INK, lead=C_SUB_LEAD)
-    # ``para`` returns the baseline AFTER the last line, so the last line sits one lead up.
-    gap = (C_TOP + C_CHIP_DROP - C_CHIP_H) - (y_sub - C_SUB_LEAD)
-    assert gap > 0.04, (
-        f"panel c's subtitle clears the first chip row by only {gap:.3f} in"
-    )
+    panel_letter(fig, "c", x=xf(MARGIN), y=ytop(fig, C_LETTER))
 
-    def chip(x, y, lab, face, edge, textcol, dashed=False):
+    def chip(x, y, lab, face, edge, textcol, dashed=False, data=True):
         """Draw one option. Returns the next x, and this chip's own left edge and width."""
         w = text_w(fig, lab, SMALL) + 0.11
         fig.add_artist(FancyBboxPatch(
@@ -771,12 +814,15 @@ def draw_panel_c(fig, R):
             boxstyle="round,pad=0.0,rounding_size=0.004", transform=fig.transFigure,
             facecolor=face, edgecolor=edge, linewidth=0.55,
             linestyle=(0, (1.8, 1.1)) if dashed else "solid"))
-        ftext(fig, x + w / 2, y + 0.108, lab, size=SMALL, ha="center", color=textcol)
+        ftext(fig, x + w / 2, y + 0.108, lab, size=SMALL, ha="center", color=textcol,
+              data=data)
         return x + w + 0.07, x, w
 
-    # Which targets each chosen value is the MODE for.  Without this a reader meets
-    # "MHB_default x19" beside "pIGLET14a x41" and reads the smaller one as a deviation,
-    # when it is the modal answer for target 01.
+    # Which targets each chosen value is the MODE for.  A reader who meets
+    # "MHB_default x19" beside "pIGLET14a x41" can read the smaller one as a deviation
+    # when it is target 01's modal answer. Round 4 answered that with a line of type
+    # under each such row; the author's ruling sends those three lines to legend.md, so
+    # this derivation now feeds an assert that keeps the legend's sentences true.
     modes = R["_live"]["sonnet"]["modes"]
     owner = {}
     for f in ALL_FIELDS:
@@ -784,8 +830,16 @@ def draw_panel_c(fig, R):
         for tid in TARGETS:
             d.setdefault(modes[(tid, f)], []).append(tid)
         owner[f] = d
+    multi = [f for f in ALL_FIELDS if len(obs[f]) > 1]
+    assert multi == ["seed_strategy", "insertion_site", OPEN_FIELD], (
+        f"the rows on which more than one value was chosen changed: {multi}; "
+        "the mode sentences in legend.md are now wrong"
+    )
+    assert owner["insertion_site"] == {"pIGLET14a": ["06", "10"], "MHB_default": ["01"]}, \
+        "the insertion-site modes moved; legend.md names the wrong targets"
+    assert owner["seed_strategy"] == {"random": TARGETS} and owner[OPEN_FIELD] == {"5": TARGETS}
 
-    far_right, y, annotated = 0.0, C_TOP, 0
+    far_right, y = 0.0, C_TOP
     for f in ALL_FIELDS:
         openf = f == OPEN_FIELD
         counts = dict(obs[f])
@@ -793,9 +847,11 @@ def draw_panel_c(fig, R):
               color=INK, emph=openf)
         x, span = C_X0, {}
         if openf:
+            # The prompt printed "<integer>" and no options. The arrow carries that; the
+            # words "no menu" are in legend.md.
             x, _, _ = chip(x, y, "<integer>", "white", CHIP_EDGE, INK, dashed=True)
-            ftext(fig, x, y + 0.108, "no menu  →", size=SMALL, color=INK)
-            x += text_w(fig, "no menu  →", SMALL) + 0.10
+            ftext(fig, x + 0.01, y + 0.108, "→", size=SMALL, color=INK, data=True)
+            x += text_w(fig, "→", SMALL) + 0.09
             for tok, n in obs[f]:
                 x, x0, w = chip(x, y, f"{tok} ×{n}", GREY["band"], "none", INK)
                 span[tok] = (x0, w)
@@ -812,81 +868,48 @@ def draw_panel_c(fig, R):
                     x, _, _ = chip(x, y, tok, "white", CHIP_EDGE, INK,
                                    dashed=(tok == "etc"))
         far_right = max(far_right, x)
-
-        # Which value is the mode, and for which targets, set directly under the chips it
-        # describes. Round 2 hung this on the right margin in pale grey half a page away,
-        # and the review read "MHB_default ×19" as nineteen departures rather than as
-        # target 01's modal answer. Naming all three targets also settles the chips it
-        # does NOT name: endogenous ×3 is the mode nowhere.
-        #
-        # One line per row, not one label per chip: "mode: random in targets 01, 06, 10"
-        # is 0.72 in of type over a 0.32 in chip, so per-chip labels overlap each other
-        # before they can be centred. The build asserted that and this is the fix.
-        if len(counts) > 1:
-            annotated += 1
-            # Values in the order their chips were drawn, so the note scans with the row.
-            parts, first = [("mode:", False, 0.045)], True
-            for tok in span:
-                tids = owner[f].get(tok)
-                if not tids:
-                    continue
-                noun = ("targets " if len(tids) > 1 else "target ") if first else ""
-                # The group separator is a semicolon, not a comma: "in targets 06, 10,
-                # MHB_default in 01" lets a reader run the comma on and read a third
-                # target called MHB_default.
-                parts += [(tok, True, 0.030),
-                          (f"in {noun}{', '.join(tids)};", False, 0.055)]
-                first = False
-            parts[-1] = (parts[-1][0].rstrip(";"), False, 0.0)
-            nx = C_X0
-            for s, em, pad in parts:
-                ftext(fig, nx, y + C_NOTE_DY, s, size=SMALL, color=INK, emph=em)
-                nx += text_w(fig, s, SMALL, emph=em) + pad
-            assert nx < W - MARGIN, (
-                f"panel c row {f}: the mode note overruns the margin by "
-                f"{nx - (W - MARGIN):.3f} in"
-            )
-            y += C_NOTE_H
         y += C_ROW_H
     assert far_right < W - MARGIN, f"panel c chips cross the margin at {far_right:.3f} in"
-    assert annotated == C_ANNOTATED, (
-        f"{annotated} panel c rows now carry under-chip notes, not {C_ANNOTATED}; "
-        "the panel height constant is stale"
-    )
-    return y
+
+    # The key names what the two fills mean and what a count counts. The sentence it
+    # replaces, and the note on the dashed chips, are in legend.md.
+    # "chosen ×runs", not "chosen in ×runs of 60": the denominator is readable off the
+    # row itself, because each row's counts sum to 60, and the sentence that states the
+    # pooling is in legend.md.
+    kx, _, _ = chip(C_X0, C_KEY - 0.108, "chosen ×runs", GREY["band"], "none",
+                    INK, data=False)
+    kx, _, _ = chip(kx + 0.10, C_KEY - 0.108, "never chosen", "white", CHIP_EDGE, INK,
+                    data=False)
+    # The dashed outline is a token the prompt itself printed, not an option a run could
+    # pick. Without this entry "<integer>" reads as an option nobody chose, although the
+    # integers beside it are what the runs returned.
+    kx, _, _ = chip(kx + 0.10, C_KEY - 0.108, "prompt token", "white", CHIP_EDGE, INK,
+                    dashed=True, data=False)
+    assert kx < W - MARGIN, f"panel c's key crosses the right margin at {kx:.3f} in"
+    return C_END
 
 
-def draw_footer(fig, R):
-    """Three statements, and nothing else.
+def check_footer_claims(R):
+    """The footer left the page; its three statements must still be true of these data.
 
-    Round 2 carried four paragraphs here and the review called the block a paragraph wall.
-    What survives is what a reader cannot check from the panels: that these are plan text
-    and not measurements, that agreement is not correctness, and what is unverified. The
-    archived 27/30 correction, the per-item epsilon list and the rebuild command are in
-    caption.md.
+    Round 4 printed them under a hairline. The author's ruling of 2026-11-08 sends every
+    sentence to the legend, so legend.md and caption.md carry them verbatim and this
+    function keeps them derived: a later change to the frozen records that falsified one
+    of them would otherwise pass unseen.
     """
     rub = R["rubric_insertion_site"]["01"]
     mode01 = R["_live"]["sonnet"]["modes"][("01", "insertion_site")]
-    rule(fig, FOOT_TOP - 0.13, color=GREY["faint"])
-
-    # "Nothing was executed" is already the second line of the page, so the footer states
-    # the consequence once and does not repeat the premise three times.
-    y = para(fig, MARGIN, FOOT_TOP,
-             "Every value here is a plan-text token: “log_gap” carries no ε, “MHB_default” "
-             "names the legacy chr4 locus and “pIGLET14a” the reporter vector. Nothing "
-             "here compares with a log-gap or a target activity elsewhere in this "
-             "supplement.")
-    y = para(fig, MARGIN, y + 0.045,
-             f"Consistency is not correctness: target 01’s rubric prefers "
-             f"{rub['preferred']} and accepts {mode01}; both models chose that alternative.")
-    head = "Unverified: "
-    ftext(fig, MARGIN, y + 0.045, head, size=SMALL, color=INK, emph=True)
-    return para(fig, MARGIN + text_w(fig, head, SMALL, emph=True), y + 0.045,
-                f"menu order and the chosen value coincide in "
-                f"{R['modal_is_first_option']} of 15 modal answers; these runs cannot say "
-                f"whether order caused that; a shuffled-menu repeat would. Model "
-                f"identifiers are as recorded in May 2026, not re-run.",
-                max_w=TEXT_W - text_w(fig, head, SMALL, emph=True))
+    assert rub["preferred"] == "pIGLET14a" and mode01 == "MHB_default" \
+        and mode01 in rub["acceptable"], \
+        "the 'consistency is not correctness' sentence in legend.md is now wrong"
+    assert R["modal_is_first_option"] == 14, \
+        "the 'Unverified' sentence in legend.md quotes 14 of 15 modal answers"
+    assert R["scope"]["recorded_tool_calls"] == 0, \
+        "legend.md says 0 tool calls in all 60 runs"
+    assert OPEN_FIELD in R["menu"] and R["menu"][OPEN_FIELD] == ["integer"], \
+        "legend.md says the prompt printed <integer> and no menu for n_seeds"
+    return {"target01_preferred": rub["preferred"], "target01_mode": mode01,
+            "modal_is_first_option": R["modal_is_first_option"]}
 
 
 # ---------------------------------------------------------------------------
@@ -908,18 +931,28 @@ def check_fonts():
     return {"body": Path(body).name, "emph": Path(emph).name}
 
 
+def count_tokens(s):
+    """Count the way the house checker counts: a token that holds a letter or a digit."""
+    return sum(1 for tok in s.split() if any(ch.isalnum() for ch in tok))
+
+
 def check_layout(fig):
-    """Type floor, page margin, and the prose word budget.
+    """Type sizes, page margin, and the prose word budget.
 
     The margin check is the one that keeps failing while a derived string grows, which is
     exactly why it is an assert and not a glance at the PNG.
     """
     fig.canvas.draw()
     rend = fig.canvas.get_renderer()
-    # 6 pt floor for everything, not 5: a reader has to read all of it.
-    small = [(t.get_fontsize(), t.get_text()[:30])
-             for t in fig.texts if t.get_fontsize() < SMALL - 1e-6]
-    assert not small, f"{len(small)} text artists below {SMALL} pt: {small[:4]}"
+    # The author's ruling of 2026-11-08: 8 pt for a panel letter or a header, 6 pt for
+    # everything else, and no size in between. Round 4 set six sizes on this page.
+    sizes = sorted({round(t.get_fontsize(), 3) for t in fig.texts})
+    assert sizes == [SMALL, HEAD_PT], f"the page sets {sizes} pt, not [{SMALL}, {HEAD_PT}]"
+    big = [t.get_text()[:30] for t in fig.texts if t.get_fontsize() > SMALL + 1e-6]
+    assert len(big) == 3 + len(MODELS) + len(TARGETS), (
+        f"{len(big)} artists are set at {HEAD_PT} pt: {big}; only the three panel "
+        "letters, the two model names and the three target headings may be"
+    )
     over = []
     for t in fig.texts:
         bb = t.get_window_extent(rend)
@@ -928,17 +961,14 @@ def check_layout(fig):
                          t.get_text()[:46]))
     assert not over, f"{len(over)} text artists cross the margin: {over[:4]}"
 
-    words = 0
-    for t in fig.texts:
-        s = t.get_text()
-        if re.fullmatch(r"[\d.,%×<>→·\s–—-]*", s):       # a data value or a tick
-            continue
-        words += len(s.split())
-    assert words <= WORD_BUDGET, (
-        f"{words} words of prose against a budget of {WORD_BUDGET}; "
-        "cut a phrase, do not raise the budget"
+    total = sum(count_tokens(t.get_text()) for t in fig.texts)
+    data = sum(count_tokens(t.get_text()) for t in DATA_TEXT)
+    prose = total - data
+    assert prose <= WORD_BUDGET, (
+        f"{prose} words of prose against a budget of {WORD_BUDGET}; "
+        "cut a label, do not raise the budget"
     )
-    return words
+    return {"prose": prose, "data_values_and_ticks": data, "all_tokens": total}
 
 
 def main():
@@ -958,28 +988,28 @@ def main():
         {k: v for k, v in R.items() if not k.startswith("_")},
         indent=2, default=str) + "\n")
 
+    footer = check_footer_claims(R)
+
     fig = plt.figure(figsize=(W, H))
     assert abs(fig.get_size_inches()[0] - 170 / 25.4) < 1e-9, "width is not 170 mm"
-    draw_header(fig, R)
     # Each panel reports the y it ended at, so a panel that grows collides with an assert
     # instead of with the panel under it.
     ya = draw_panel_a(fig, R)
-    assert ya < B_TITLE - 0.09, f"panel a runs into panel b: {ya:.3f}"
+    assert ya < B_LETTER, f"panel a runs into panel b: {ya:.3f}"
     yb = draw_panel_b(fig, R)
-    assert yb < C_TITLE - 0.09, f"panel b runs into panel c: {yb:.3f}"
+    assert yb < C_LETTER, f"panel b runs into panel c: {yb:.3f}"
     yc = draw_panel_c(fig, R)
-    assert yc < FOOT_TOP - 0.16, f"panel c runs into the footer: {yc:.3f}"
-    yf = draw_footer(fig, R)
-    assert yf < H - 0.04, f"the footer runs off the page: {yf:.3f} of {H}"
+    assert yc < H - 0.04, f"panel c runs off the page: {yc:.3f} of {H}"
     words = check_layout(fig)
     paths = save_all(fig, OUT)
     plt.close(fig)
     print(json.dumps({
         "font": style["font"], "avenir": style["avenir"], "faces": fonts,
         "size_mm": [round(W * 25.4, 1), round(H * 25.4, 1)],
-        "prose_words": words, "word_budget": WORD_BUDGET,
-        "panel_bottoms_in": {"a": round(ya, 3), "b": round(yb, 3), "c": round(yc, 3),
-                             "footer": round(yf, 3)},
+        "words": words, "word_budget": WORD_BUDGET,
+        "panel_gap_mm": round(PANEL_GAP * 25.4, 2),
+        "panel_bottoms_in": {"a": round(ya, 3), "b": round(yb, 3), "c": round(yc, 3)},
+        "footer_claims_rechecked": footer,
         "per_model": R["per_model"],
         "out": {k: str(v) for k, v in paths.items()},
     }, indent=1))

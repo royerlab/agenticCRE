@@ -164,4 +164,7 @@ identifiers differ only in punctuation and must not be conflated: pick 1,
 `ISM-random_seed42`, is a different 200 bp sequence from `ISM_random_seed_42` of the
 notochord-16hpf campaign, which is the one that carries the retracted score. The
 earlier caption values 4.21 / 0.94 / 3.27 belong to no pick shown here and conflate a
-simple gap with a log gap; they are not used.
+simple gap with a log gap; they are not used. They are also no longer the manuscript's:
+re-read on 2026-11-08, none of the three numbers appears anywhere in `sections/` of
+manuscript main at bf4f163. `audit.md` still calls them "the manuscript tuple", which was
+true when that audit was written on 2026-09-17 and is stale now.

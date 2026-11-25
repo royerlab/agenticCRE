@@ -1,0 +1,17 @@
+# Large binary figure assets go to git-lfs, not into git history.
+#
+# Added 2026-11-24. These rules apply to files added FROM NOW ON. The 443
+# figure binaries already tracked on main (about 60 MB) remain ordinary blobs;
+# moving them would rewrite history and is a separate decision.
+#
+# Prefer .gitignore for a rendered panel that a script regenerates. Use LFS
+# only for a binary that must be tracked and cannot be regenerated, such as a
+# hand-drawn cartoon or a vendor-supplied asset.
+#
+# Requires git-lfs on every clone. `git lfs install` once per machine.
+
+*.pdf  filter=lfs diff=lfs merge=lfs -text
+*.eps  filter=lfs diff=lfs merge=lfs -text
+*.tif  filter=lfs diff=lfs merge=lfs -text
+*.tiff filter=lfs diff=lfs merge=lfs -text
+*.ai   filter=lfs diff=lfs merge=lfs -text

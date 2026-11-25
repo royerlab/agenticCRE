@@ -41,18 +41,21 @@
   "panels": [
     {
       "label": "a",
-      "title": "Background is free, costs a fixed rate, or costs a rate proportional to target activity",
-      "evidence": "Equal-score contours of each objective in T-B space on identical linear axes (T 0-7.7, B 0-7.2), each axes box 0.834 x 0.78 in so that it carries the aspect of the data box and a slope-1 contour prints at 45 degrees: vertical lines for target-only, parallel diagonals of slope 1 for simple gap, a fan of rays through (-eps, -eps) for the two log-gap settings. Each objective's equation sits INSIDE its own axes on a paper-coloured halo, which took the header stack above each box from three lines to two and returned 0.24 in of page to panel b; a build-time check asserts no equation covers its axis's median cross. A per-axis grey arrow gives that objective's direction of steepest gain, horizontal only for target-only. The contours are analytic; the one data mark per axis is (median T, median B), drawn unclipped at the top of the stack because the eps=0.01 median sits at B = 0.22 on a 7.2 unit axis and a 5 pt marker straddles the x spine. All 22 contour levels round-trip through the score function, the two fans' separation is checked against the closed form 0.09*|exp(-S)-1| at every level, and all four arrow directions are checked against the numerical gradient on every build."
+      "title": "Background is free, costs a fixed rate, or costs a rate proportional to target activity  [NOT DRAWN from round 5; this is the caption's claim for this panel]",
+      "evidence": "Equal-score contours of each objective in T-B space on identical linear axes (T 0-7.7, B 0-7.2), each axes box 0.834 x 0.78 in so that it carries the aspect of the data box and a slope-1 contour prints at 45 degrees: vertical lines for target-only, parallel diagonals of slope 1 for simple gap, a fan of rays through (-eps, -eps) for the two log-gap settings. Each objective's equation sits INSIDE its own axes on a paper-coloured halo, which took the header stack above each box from three lines to two and returned 0.24 in of page to panel b; a build-time check asserts no equation covers its axis's median cross. A per-axis grey arrow gives that objective's direction of steepest gain, horizontal only for target-only. The contours are analytic; the one data mark per axis is (median T, median B), drawn unclipped at the top of the stack because the eps=0.01 median sits at B = 0.22 on a 7.2 unit axis and a 5 pt marker straddles the x spine. All 22 contour levels round-trip through the score function, the two fans' separation is checked against the closed form 0.09*|exp(-S)-1| at every level, and all four arrow directions are checked against the numerical gradient on every build.",
+      "title_on_page": false
     },
     {
       "label": "b",
-      "title": "Background falls at every step; target activity falls with it",
-      "evidence": "A slopegraph over the four settings on three rows, 2.90 x 3.21 in (16.2% of the page, asserted with a floor of 15%), one grey line per matched start sequence at a 17% grey. Row 1: mean off-target activity B, log axis, medians 5.25 / 2.05 / 0.44 / 0.22. Row 2: target activity T, same log axis, medians 5.76 / 4.30 / 1.67 / 0.79. Row 3: off-target heads above half of that run's own T, out of 24, medians 24 / 7 / 4.5 / 4.5. One rounding rule per quantity: the log rows print two decimals always, the count row prints the count. One label over each of the three steps carries lower / tied / higher out of 20, printing the full triple wherever a start ties. Median values and step counts are 8 pt in body ink; a median value sits on a paper-coloured BACKING rather than a stroked halo, because a stroke follows the glyph outline and the bottom row's 4.5 printed as '4:5' with a dark path's stubs on either side. Setting colour stays on the marks and on the x labels, which are the figure's only colour key. The two runs at 24/24 are ringed, named by seed, and drawn dark across all three rows in distinct TONES as well as distinct dashes; beside each seed name is a sample of that path's own stroke at the path's own weight, with the leader back to the ring drawn thinner so it cannot be read as a second path."
+      "title": "Background falls at every step; target activity falls with it  [NOT DRAWN from round 5; this is the caption's claim for this panel]",
+      "evidence": "A slopegraph over the four settings on three rows, 2.90 x 3.21 in (16.2% of the page, asserted with a floor of 15%), one grey line per matched start sequence at a 17% grey. Row 1: mean off-target activity B, log axis, medians 5.25 / 2.05 / 0.44 / 0.22. Row 2: target activity T, same log axis, medians 5.76 / 4.30 / 1.67 / 0.79. Row 3: off-target heads above half of that run's own T, out of 24, medians 24 / 7 / 4.5 / 4.5. One rounding rule per quantity: the log rows print two decimals always, the count row prints the count. One label over each of the three steps carries lower / tied / higher out of 20, printing the full triple wherever a start ties. Median values and step counts are 8 pt in body ink; a median value sits on a paper-coloured BACKING rather than a stroked halo, because a stroke follows the glyph outline and the bottom row's 4.5 printed as '4:5' with a dark path's stubs on either side. Setting colour stays on the marks and on the x labels, which are the figure's only colour key. The two runs at 24/24 are ringed, named by seed, and drawn dark across all three rows in distinct TONES as well as distinct dashes; beside each seed name is a sample of that path's own stroke at the path's own weight, with the leader back to the ring drawn thinner so it cannot be read as a second path.",
+      "title_on_page": false
     },
     {
       "label": "c",
-      "title": "Residual predicted activity is concentrated in neural heads",
-      "evidence": "Median across each setting's 20 runs of the within-run ratio (head prediction / target prediction), for all 25 heads at 16 hpf, ordered by the default objective. Uses every run; no exemplar selection. The three drawn settings are named in their own colours on one line above the rows, so the panel carries its own key rather than sending a reader back to panel b's x labels. Three settings are drawn, each at a fixed vertical offset inside its row (+0.26 / 0 / -0.26) with a white-ringed marker 1.6x the previous area, so two dots at the same value read as two dots; the connector runs between the real offset endpoints, from the default's dot to target-only's. The fourth setting is named with its measured bound instead of drawn. The text under the panel names the order of the two operations and states that both terms are log1p. The target row is 1.000 for all four settings by construction and shows the offset convention with nothing else in it. The dashed reference line at 0.5 carries its value on the x axis and its meaning in the first clause of the text under the panel; a rotated label beside it was tried at both ends of the column and removed, because the 0.5 line passes through a mark or a connector in every band of rows but four."
+      "title": "Residual predicted activity is concentrated in neural heads  [NOT DRAWN from round 5; this is the caption's claim for this panel]",
+      "evidence": "Median across each setting's 20 runs of the within-run ratio (head prediction / target prediction), for all 25 heads at 16 hpf, ordered by the default objective. Uses every run; no exemplar selection. The three drawn settings are named in their own colours on one line above the rows, so the panel carries its own key rather than sending a reader back to panel b's x labels. Three settings are drawn, each at a fixed vertical offset inside its row (+0.26 / 0 / -0.26) with a white-ringed marker 1.6x the previous area, so two dots at the same value read as two dots; the connector runs between the real offset endpoints, from the default's dot to target-only's. The fourth setting is named with its measured bound instead of drawn. The text under the panel names the order of the two operations and states that both terms are log1p. The target row is 1.000 for all four settings by construction and shows the offset convention with nothing else in it. The dashed reference line at 0.5 carries its value on the x axis and its meaning in the first clause of the text under the panel; a rotated label beside it was tried at both ends of the column and removed, because the 0.5 line passes through a mark or a connector in every band of rows but four.",
+      "title_on_page": false
     }
   ],
   "regenerate": "/home/yang-joon.kim/.conda/envs/litemind_env/bin/python build.py",
@@ -62,47 +65,43 @@
   "style": {
     "module": "agenticCRE/analysis/manuscript-figs/harness/agstyle.py",
     "revision": "agstyle",
-    "updated": "2026-10-25",
-    "review_status": "round 4; the independent Codex review of the first round-4 render scored 88 with no majors and five minors, and all five are addressed in the render now installed",
+    "updated": "2026-11-08",
+    "review_status": "round 5, the author's restyle of 2026-11-08. The figure carries no title, no header block, no panel titles, no panel notes and no TO VERIFY block; every string removed is in legend.md beside the render, verbatim. Two independent Codex reviews of the restyled render scored 68 and 77; the layout and legibility findings of both are applied.",
     "font_used": "Avenir Light",
     "font_sizes_pt": {
-      "panel_letter": 9,
-      "title_metadata_label_scaffold_and_annotation": 8,
-      "body": 6
+      "panel_letter": 8,
+      "everything_else": 6
     },
-    "palette": "Okabe-Ito via agstyle.WONG; warm = no log ratio, cool = log ratio; blue is the accent and marks the default. Numerals and annotations in STRUCT['text']. Two neutral tones from STRUCT carry the two NAMED collapsed runs, declared and asserted 36 CIE L* apart. No local palette, no local type scale, no tinted area fill, no second colour scale.",
+    "palette": "Okabe-Ito via agstyle.WONG; warm = no log ratio, cool = log ratio; blue is the accent and marks the default. Numerals and annotations in STRUCT['text']. Two neutral tones from STRUCT carry the two collapsed runs, which the page no longer names, declared and asserted 36 CIE L* apart. No local palette, no local type scale, no tinted area fill, no second colour scale.",
     "page_mm": [
       170.0,
-      217.93
+      142.24
     ],
     "legend_boxes": 0,
     "colour_scales": 0,
-    "layout": "Header is a two-column metadata block (Runs, T/B, Units | Oracle, epsilon) with 8 pt labels and values in the body ink, then the scaffold restriction at 8 pt. Three panels. a: four 0.834 x 0.78 in contour axes, the aspect of the data box, on identical scales, each carrying its equation inside. b: three 0.95 in slopegraph rows over four shared x positions, 2.90 x 3.21 in in all, 16.2% of the page. c: 25-row dot chart 1.10 in wide, the same height as b, three settings at fixed vertical offsets, with a one-line key of the three setting names in their own colours directly above its rows. All text placed in absolute inches from the top-left.",
-    "ink_discipline": "Every qualification on the page is in the body ink. The only muted text left is panel a's chrome gloss and its four contour glosses, which are the least essential lines on the sheet; round 3 had that inverted and the reviewer's first major was that the essential qualifications were the least readable material at print size.",
+    "layout": "No title, no header block, no panel titles, no notes, no footer. Three panels. a: four 1.278 x 1.194 in contour axes with 0.16 in between them, the aspect of the data box, on identical scales, each carrying its equation inline inside the axes and its setting name above. b: three 0.90 in slopegraph rows over four shared x positions, 2.95 x 3.00 in in all, 23.6% of the page, left-aligned with panel a's first axes. c: 25-row dot chart 1.21 in wide, the same height as b, three settings at fixed vertical offsets of 0.17 of a row, with a one-line key of the three setting names in their own colours directly above its rows. The measured gap between b and c is 4.6 mm, inside the house range of 4.2 to 8.1 mm, and it is asserted on every build. All text placed in absolute inches from the top-left.",
+    "ink_discipline": "Every string that qualified, defined, glossed or flagged is off the page and in legend.md. What the page carries is panel letters, axis labels, tick labels, the four setting names as its colour key, and the numbers the build derives: 12 medians, 9 step counts and nothing else. No muted grey text remains.",
     "word_budgets": {
       "running_prose": [
-        174,
-        200
+        0,
+        0
       ],
       "all_visible_tokens": [
-        469,
-        470
+        167,
+        200
       ],
-      "counter_note": "The counter covers every visible text artist and every token carrying a letter or a digit, with one mathtext expression counted as one. Round 4 moved text UP in size rather than in volume, so both budgets came DOWN with the render: 191/215 and 492/500 became 174/200 and 469/470. Panel c's key was paid for by trimming three other lines, not by raising the budget. Neither may be raised to make a build pass.",
-      "caption_md": {
-        "words": 1613,
-        "tokens": 1854
-      }
+      "counter_note": "The counter covers every visible text artist and every token carrying a letter or a digit, with one mathtext expression counted as one. The prose budget is zero from round 5: a sentence put back on this page fails the build. Neither budget may be raised."
     },
     "verification": "style_verification.json",
-    "brief": "agenticCRE/analysis/manuscript-figs/harness/briefs/si01.txt"
+    "brief": "agenticCRE/analysis/manuscript-figs/harness/briefs/si01.txt",
+    "font_size_ruling": "The author's ruling of 2026-11-08: 8 pt for panel letters and headers, 6 pt for everything else, no 7 pt and no 9 pt. Round 4's 8 pt median values and step counts are back at 6 pt, and the page now carries exactly two sizes."
   },
   "epsilon": {
     "optimised_at": [
       "0.1",
       "0.01"
     ],
-    "evaluated_at": "no panel plots a log-gap; the header's epsilon entry states, derived at build time, that scoring all four settings at 0.1 and again at 0.01 leaves the ranking unchanged",
+    "evaluated_at": "no panel plots a log-gap; the build derives, and style_verification.json records, that scoring all four settings at 0.1 and again at 0.01 leaves the ranking unchanged. The header entry that printed this is in legend.md.",
     "median_log_gap_eval_0.1": {
       "target_only": 0.0814,
       "simple": 0.7283,
@@ -145,14 +144,18 @@
   "corrections": [
     "2.06 -> 2.05 for the median of mean off-target activity under the simple gap. The rendered page always printed the value it computed, 2.054936; the brief, this file's claim and caption.md carried 2.06. The page was right and the three documents are corrected. Flagged by the round-3 independent review."
   ],
-  "renders_to": "manuscript-agentic-reg-seq-design/figures/SI/SI-01.{png,pdf,svg}",
-  "assertions": 61,
+  "renders_to": "manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/FigS_objective/SI-01.{png,pdf,svg}",
+  "assertions": 66,
   "negative_controls_run": 18,
-  "on_figure_to_verify": [
-    "The 10x scaffold offset is cited from agenticCRE docs/limitations.md section 4, not re-derived; T here spans 0.33 to 7.22.",
-    "One oracle optimises and evaluates: no independent validation, no wet-lab data.",
-    "'Neural' in panel c is our grouping of the head labels."
-  ],
+  "on_figure_to_verify": {
+    "on_figure": false,
+    "note": "From round 5 these three are in legend.md and in SUMMARY.md under 'Flags for the author', not on the page. The author's ruling removes every status flag from inside a figure.",
+    "items": [
+      "The 10x scaffold offset is cited from agenticCRE docs/limitations.md section 4, not re-derived; T here spans 0.33 to 7.22.",
+      "One oracle optimises and evaluates: no independent validation, no wet-lab data.",
+      "'Neural' in panel c is our grouping of the head labels."
+    ]
+  },
   "panel_history": {
     "2026-09-17": [
       "a Objective definitions",
@@ -170,5 +173,6 @@
     "removed_inputs": {
       "data/panel_f_selected_designs.csv": "held the top-five-by-own-score selection old panel f drew; new panel c uses every run, so the file has no reader. Per-run predictions are unchanged."
     }
-  }
+  },
+  "renders_to_checked": "Re-read against manuscript main at bf4f163 on 2026-11-08. sections/supplementary.tex line 27 includes supp_figures/Fig1_agent-architecture/FigS_objective/SI-01, and the path this field used to carry, figures/SI/SI-01, appears nowhere in sections/. build.py's docstring already had the right path; this field did not."
 }

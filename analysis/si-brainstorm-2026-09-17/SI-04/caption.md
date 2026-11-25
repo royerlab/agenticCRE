@@ -18,7 +18,7 @@ cell type, z"), and, under "curated overlap", the identifier of the window insid
 overlaps a hand-curated fragment, where one exists. Two carry such a window and two do not:
 2 of 4 returned regions overlap 2 of 2 curated fragments. Neither figure is a precision:
 the frozen inputs establish agreement with a curated reference set, not that the two
-unmatched regions are false positives. The panel says "overlap" rather than "recover"
+unmatched regions are false positives. This legend says "overlap" rather than "recover"
 because, as **b** shows, no returned window carries a curated fragment's exact
 boundaries.
 
@@ -58,17 +58,22 @@ panel. The four designs above zero are `wnt1 prom_010` (+0.0789, *T* = 0.2034),
 `pax5 enh_006` (+0.0280, *T* = 0.0608), `pax2a enh_009` (+0.0189, *T* = 0.1414) and
 `wnt1 enh_011` (+0.0187, *T* = 0.0493); the full table of all 14 is in `verification.json`.
 Four of 14 designs sit above the mean background, and 3 of 14 do against the 17 non-neural
-heads alone; that comparison establishes the sign of one contrast and is not a specificity
-test, since a design above the mean could still be stronger in an individual background
-head. One of the two windows from **b** is above the mean and one is below.
+heads alone. That comparison establishes the sign of one contrast and is
+not a specificity test, since a design above the mean could still be stronger in an
+individual background head. One of the two windows from **b** is above the mean and one is
+below. The values in this panel are model predictions, not measurements.
 
 The margin for `pax2a enh_009` is +0.0189, about 0.4 mm from the zero rule at print size.
 The printed signed value, not the dot's position, is what carries its sign; the zero rule
 is drawn above the markers so that it cuts rather than covers the dot, and the build
 asserts that crossing. The scale is not expanded, because the margin is genuinely that
-small. The epsilon is printed because it differs across the SI set (0 in SI-X3, 0.01 here
-and in SI-6, 0.1 in SI-1, 2, 3, 5, X1 and X2), so a log-gap here is not comparable with one
-in another panel.
+small. The epsilon is stated here because it differs between supplementary items: 0 in
+SI-X3, 0.01 here and in SI-06, and 0.1 in SI-02, SI-03, SI-X1 and SI-X2. SI-01 and SI-05
+each print more than one epsilon, because each compares objective settings against one
+another. A log-gap here is therefore not comparable with one in another item. The panel
+prints the two signed values and the axis name; every definition is in this legend.
+Re-read against manuscript main at bf4f163 on 2026-11-08; the earlier wording, which put
+SI-01 and SI-05 at 0.1 alone, did not hold there.
 
 **Which candidates panel c scores, and what is not known about it.** Panel **c** comes from
 a separate prediction run and scores 2 of the 4 *pax2a* regions in **a**. No frozen input
@@ -88,8 +93,7 @@ used.
 **Oracle and scaffold.** Predictions come from the Zebrahub Decima checkpoint, 304 heads
 over 10 timepoints from 10 hpf to 10 dpf. This is not DanioCell, whose 10 stage bins end at
 120 hpf = 5 dpf; the frozen files carry `daniocell` in their names and Zebrahub in their
-contents, so the checkpoint cannot be cited from the file names. The panel therefore prints
-the checkpoint's name and leaves that correction here. One MHB target head and 24
+contents, so the checkpoint cannot be cited from the file names. One MHB target head and 24
 background heads, all at 16 hpf; 7 of the 24 are neural (brain, neural tube, telencephalon,
 spinal cord neural tube, optic vesicle, floor plate, neural crest). Those 7 heads predict
 *lower* activity than the other 17 for 12 of the 14 candidates, so including them lowers
@@ -101,11 +105,13 @@ across those panels. "Endogenous" describes the genomic origin of a sequence, no
 prediction insertion site. Points are candidate designs, not biological replicates; no
 interval is claimed, and the values are model outputs rather than measured expression.
 
-**Open for author check.** The chr4 + EBFP scaffold is inferred, which the panel says: the
-saved run summary records `insertion_site: null`, which resolves to the frozen wrapper's
-default TSS with EBFP cargo, and no frozen input writes chr4 down. The selection of the
-14-design cohort is unrecorded and the figure carries it as an UNVERIFIED footer. Both are
-on the figure, not only here.
+**Open for author check.** The chr4 + EBFP scaffold is inferred: the saved run summary
+records `insertion_site: null`, which resolves to the frozen wrapper's default TSS with
+EBFP cargo, and no frozen input writes chr4 down. The selection of the 14-design cohort is
+UNVERIFIED, because no frozen input records the rule that chose it. Both limits were
+printed on the figure until 2026-11-08, when the author ruled that an SI figure carries
+letters, axis labels, direct labels, keys and headline numbers only. They are here instead,
+and the build asserts that each of them is. Neither limit is resolved by the move.
 
 Every number in this figure is re-derived from the frozen inputs on each build and
 asserted; see `verification.json`. Regenerate with

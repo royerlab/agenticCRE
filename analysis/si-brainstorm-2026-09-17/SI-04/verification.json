@@ -6,10 +6,11 @@
   },
   "figure_mm": [
     170.0,
-    134.3
+    93.4
   ],
-  "on_figure_words": 262,
-  "on_figure_required_strings": [
+  "on_figure_words": 103,
+  "row1_panel_gap_mm": 5.4,
+  "required_strings_asserted_in_caption": [
     "Zebrahub",
     "\u03b5 = 0.01",
     "natural log",

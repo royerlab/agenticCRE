@@ -3,9 +3,16 @@
 
 What this figure is
 -------------------
-One panel. 120 dots, one per agent run of the powered cell-type-grounding evaluation,
-placed by the size of that run's final text file. The claim is that every planned run is
-recorded, and that no grounding outcome is verified or reported here.
+One panel, lettered a. 120 dots, one per agent run of the powered cell-type-grounding
+evaluation, placed by the size of that run's final text file. The claim is that every
+planned run is recorded, and that no grounding outcome is verified or reported here.
+
+The claim is made in the LEGEND, not on the page. Under the author's rulings of
+2026-11-08 an SI figure carries no title and no sentence: it carries the panel letter,
+the axis label, the row labels, the counts column and one direct label on the near-empty
+run. Every sentence the 2026-10-25 build set on the page -- the headline, the two lines
+above the plot, and the three notes under the hairline -- now sits in `caption.md`
+verbatim. The qualifications did not shrink; they moved.
 
 The planned denominator is READ, not assumed. :func:`load_protocol` parses the design from
 the powered section of `data/source/mammalian-celltype-resolution-eval.md` -- 4 cells x 2
@@ -15,15 +22,6 @@ in a manifest, so the build also asserts that every session id carries the proto
 and that every source path sits under the protocol's own log base. Without those, "120
 recorded runs" would be a count of what survived rather than a count of what was planned.
 
-Under the plot, a hairline and three short notes: why the outcome panels were cut, what the
-manifest reconciliation does and does not establish, and the conventions this item runs
-under. Each sets in its own column, 40 to 60 characters to the line, at a width
-:func:`column_widths` searches for rather than apportions. The first draft of this block
-ran the full 170 mm measure in four paragraphs, about 168 characters to the line, and the
-reviewer could not absorb it; the measure, not the content, was the defect. Every
-qualification it carried is still here, the three columns come out 7 lines each, and the
-page is 6.5 mm shorter than that draft.
-
 What this build verifies, and what it does not
 ----------------------------------------------
 It re-derives every count and the byte total from the manifest and reconciles them against
@@ -31,8 +29,8 @@ two independently written views, and it verifies the protocol document by hash. 
 re-read the preserved TEXTS and recomputes none of their hashes: `data/raw/` is absent from
 this package, and :func:`check_sources_absent` asserts that it is. Those hashes were
 recorded once, at preservation on 2026-09-17, by a different process. The figure therefore
-claims a reconciled manifest, never a verified output file, and the TO CHECK note on the
-page says so in those terms.
+claims a reconciled manifest, never a verified output file, and the TO CHECK note in the
+legend says so in those terms.
 
 What this figure is NOT
 -----------------------
@@ -53,7 +51,7 @@ Two asserts retire this figure automatically
 --------------------------------------------
 `check_sources_absent` fails the build if `data/raw/` or `data/validated_extractions.json`
 appears. The first means the preserved texts became readable, so the 87-byte run must be
-inspected and the TO CHECK note removed. The second means an adjudicated extraction now
+inspected and the TO CHECK note struck from the legend. The second means an adjudicated extraction now
 exists, so the outcome panels must be rebuilt from it instead of shipping a corpus-only
 figure. The cut is self-retiring rather than permanent.
 
@@ -78,14 +76,23 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-HARNESS = "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/harness"
+HARNESS = str(Path(__file__).resolve().parents[2] / "manuscript-figs" / "harness")
 sys.path.insert(0, HARNESS)
 from agstyle import (apply, ax_at, tint, width_in, save_all, panel_letter,  # noqa: F401
-                     WONG, GREY, STRUCT, BODY, SMALL, TINY, tidy, MM, EMPH_CHAIN)
+                     WONG, GREY, STRUCT, BODY, SMALL, TINY, tidy, MM, EMPH_CHAIN,
+                     FONT_CHAIN)
 
 D = Path(__file__).resolve().parent
-OUT = Path("/hpc/projects/data.science/yangjoon.kim/github_repos/"
-           "manuscript-agentic-reg-seq-design/supp_figures/Fig2_evaluation/FigS_grounding/SI-09")
+#: Where the renders land. Unset, they stay in this tree under ``_render/``, mirroring the
+#: manuscript layout; the installer sets AGCRE_MS_ROOT to a manuscript checkout. Nothing
+#: writes into the manuscript repo by default.
+import os  # noqa: E402
+_MS_ROOT = Path(os.environ.get("AGCRE_MS_ROOT",
+                               Path(__file__).resolve().parents[1] / "_render"))
+OUT = _MS_ROOT / "supp_figures/Fig2_evaluation/FigS_grounding/SI-09"
+#: The strings the author's 2026-11-08 rulings took off the page, written out on every
+#: build. They stay derived here rather than typed into a legend by hand.
+LEGEND = D / "legend_auto.md"
 
 MODES = ["substring", "fetch_all"]
 #: Ground-truth order. The four cells the powered run covers; hepatocyte is the pilot
@@ -123,32 +130,38 @@ LOGBASE_RE = re.compile(r"--log-base\s+([\w./-]+)")
 ACCENT = WONG["blue"]
 #: Every word this script prints on the page, counted. The budget is the measured count,
 #: not a ceiling with room in it, so the next word added has to displace one. It came down
-#: from 233 when the four full-measure paragraphs became three columned notes, and again
-#: from 209 when eight "n = 15" labels became eight counts under one column head: that one
-#: change paid for the planned denominator, where it came from, its date, and the words
-#: that keep it from reading as a pre-registration.
-WORD_BUDGET = 206
+#: from 233 to 209 to 206 while the page still carried its own documentation, and to 43
+#: when the author's 2026-11-08 rulings sent every sentence to the legend. What is left is
+#: the panel letter, eight row labels, eight counts, the counts head, the axis label and
+#: one direct label on the near-empty run.
+WORD_BUDGET = 43
 TYPE_FLOOR_PT = 6.0
 
-#: Everything at SMALL is set one cut heavier than the house Avenir Light. The row labels
-#: and the notes are the part of this figure a reader must not skim, and at 6 pt Avenir
-#: Light's strokes thin out against the blue dots. Weight is the fix, not size: the locked
-#: style defines 8 / 6 / 5 pt and this build adds no size of its own.
-SMALL_FAMILY = EMPH_CHAIN
+#: Avenir Light, the house face, and the face the author's hand-tightened Figure 1 sets.
+#: The 2026-10-25 build set every word at 6 pt one cut heavier, because seven-line note
+#: columns at 6 pt Light thinned out against the blue dots. Those columns are now in the
+#: legend, so the figure comes back to Light and matches Figure 1 cut for cut.
+SMALL_FAMILY = FONT_CHAIN
 
 # Layout, in inches from the top-left of the page. Heights are sums of these, never guessed.
 PAGE_W = width_in("full")
 MARGIN = 0.08              # left and right type margin
+LETTER_Y = 0.06            # top of the panel letter
+LABEL_X = MARGIN + 0.11    # mode labels; the letter stands left of all of the panel's ink
 INDENT = 0.17              # cell-type labels hang under their mode label
-AX_X, AX_W = 1.35, 4.55    # the strip plot's own box
-AX_TOP, AX_H = 0.64, 1.45
-XLABEL_Y = AX_TOP + AX_H + 0.22    # under the tick labels
-RULE_Y = XLABEL_Y + 0.21           # the one hairline, under the axis block
-NOTES_Y = RULE_Y + 0.10            # top of the three notes
-GUTTER = 0.26                      # between the note columns
-MIN_COL = 1.60                     # narrowest a note column may be set
-HEAD_SLACK = 0.02                  # clearance a note heading keeps inside its column
-LEAD_GAP = 0.03            # between a note's heading and its body
+AX_X, AX_W = 1.29, 4.46    # the strip plot's own box
+AX_TOP, AX_H = 0.26, 1.62
+
+# The row rhythm, in the plot's own y units. One unit is one row. The three gaps have to
+# come out in order -- a mode header closer to the rows it heads than the rows are to each
+# other, and both well inside the gap between the two blocks -- and at 8 pt a header that
+# cleared its first row at 6 pt no longer does. :func:`check_row_rhythm` measures all three
+# from the rendered boxes.
+MODE_HDR = 0.95            # a mode header sits this far above its own first row
+BLOCK_GAP = 1.56           # extra units between the two mode blocks
+TOP_PAD = 0.50             # headroom above the first mode header
+BOT_PAD = 0.65             # below the last row
+XLABEL_Y = AX_TOP + AX_H + 0.20    # under the tick labels
 BOTTOM = 0.10
 
 #: Leading is quoted at SMALL and scaled by size, so a line promoted to BODY still
@@ -412,17 +425,20 @@ def strip(ax, rows, plan, words):
     #: inches and converting keeps the labels aligned with the paragraphs below the panel.
     fx = lambda x_in: (x_in - AX_X) / AX_W
 
-    #: A mode heading sits 0.55 above its own first row and 1.40 under the block before it,
-    #: so it reads as the head of the block below rather than floating between the two.
+    #: A mode heading sits :data:`MODE_HDR` above its own first row and further under the
+    #: block before it, so it reads as the head of the block below rather than floating
+    #: between the two.
+    #: It is the one header inside this panel, so it takes the header size, 8 pt. The four
+    #: cell labels under it take 6 pt. Size carries the hierarchy, as it does in Figure 1.
     ys, labels = {}, []
     y = 10.0
     for mode in MODES:
-        labels.append((MARGIN, y + 0.55, mode, STRUCT["text"]))
+        labels.append((LABEL_X, y + MODE_HDR, mode, BODY, "si09_mode"))
         for cell in CELLS:
             ys[(mode, cell)] = y
-            labels.append((MARGIN + INDENT, y, CELL_LABEL[cell], GREY["text"]))
+            labels.append((LABEL_X + INDENT, y, CELL_LABEL[cell], SMALL, "si09_cell"))
             y -= 1.0
-        y -= 0.95
+        y -= BLOCK_GAP
 
     for (mode, cell), yy in ys.items():
         group = [r for r in rows if r["mode"] == mode and r["cell"] == cell]
@@ -434,22 +450,30 @@ def strip(ax, rows, plan, words):
             f"{mode}/{cell} dodges {max(abs(o) for o in off):.2f} units into the next row"
         ax.scatter(xs, [yy + o for o in off], s=4.2, facecolor=ACCENT, edgecolor="white",
                    linewidth=0.25, zorder=3, clip_on=False)
-        ax.text(1.022, yy, str(len(group)), ha="left", va="center", fontsize=SMALL,
-                color=GREY["text"], fontfamily=SMALL_FAMILY,
-                transform=ax.get_yaxis_transform())
-        words.append(str(len(group)))
+        t = ax.text(1.022, yy, str(len(group)), ha="left", va="center", fontsize=SMALL,
+                    color=STRUCT["text"], fontfamily=SMALL_FAMILY,
+                    transform=ax.get_yaxis_transform())
+        t.si09_count = True
+        words.extend(str(len(group)).split())
 
-    for x_in, yy, text, color in labels:
-        ax.text(fx(x_in), yy, text, ha="left", va="center", fontsize=SMALL, color=color,
-                fontfamily=SMALL_FAMILY, transform=ax.get_yaxis_transform())
-        words.append(text)
+    for x_in, yy, text, size, tag in labels:
+        t = ax.text(fx(x_in), yy, text, ha="left", va="center", fontsize=size,
+                    color=STRUCT["text"], fontfamily=SMALL_FAMILY,
+                    transform=ax.get_yaxis_transform())
+        setattr(t, tag, True)
+        words.extend(text.split())
 
     ax.set_xlim(0, 13.0)
-    ax.set_ylim(min(ys.values()) - 0.65, 11.05)
+    ax.set_ylim(min(ys.values()) - BOT_PAD, 10.0 + MODE_HDR + TOP_PAD)
     ax.set_xticks([0, 3, 6, 9, 12])
     ax.set_yticks([])
-    tidy(ax, keep=("bottom",))
-    ax.tick_params(labelsize=SMALL, colors=GREY["text"])
+    # Left and bottom spines, as the author's ruling 5 of 2026-11-08 sets them, and no
+    # others. The left spine carries no scale: y is categorical, it has no ticks and no
+    # labels, and the dodge inside a row is a drawing device. It stands at x = 0 kB, which
+    # is the true origin of the one scale this panel has, and it bounds the plot so that
+    # the row labels read as a column outside it. Two independent reviews asked for it.
+    tidy(ax, keep=("left", "bottom"))
+    ax.tick_params(labelsize=SMALL, colors=STRUCT["text"])
     for t in ax.get_xticklabels():
         t.set_fontfamily(SMALL_FAMILY)
     for s in ax.spines.values():
@@ -475,17 +499,21 @@ def callout(ax, ys, empty, rows, words):
     words.extend([str(empty["bytes"]), "bytes"])
 
 
-def para(fig, x_in, y_in, text, width=None, size=SMALL, color=None, emph=False, words=None):
+def para(fig, x_in, y_in, text, width=None, size=SMALL, color=None, emph=False, words=None,
+         va="top", tag=None):
     """Place a paragraph by absolute inches from the top-left. Returns the next free y.
 
     *width* is the column the text must wrap inside. Each placed line carries that column's
-    right edge with it, so :func:`check_text_fits` checks a note against its own column and
+    right edge with it, so :func:`check_text_fits` checks a line against its own column and
     not merely against the page: a line that spilled into the next column would otherwise
-    pass every check here while reading as two notes run together.
+    pass every check here while reading as two labels run together.
+
+    *va* is the vertical anchor. *tag* names an attribute set on every placed line, so a
+    later check can find this block among the figure's text without matching its string.
     """
     W, H = fig.get_size_inches()
     width = (PAGE_W - 2 * MARGIN) if width is None else width
-    kw = dict(fontsize=size, color=color or GREY["text"], ha="left", va="top")
+    kw = dict(fontsize=size, color=color or STRUCT["text"], ha="left", va=va)
     family = EMPH_CHAIN if emph else (SMALL_FAMILY if size <= SMALL else None)
     if family:
         kw["fontfamily"] = family
@@ -495,82 +523,33 @@ def para(fig, x_in, y_in, text, width=None, size=SMALL, color=None, emph=False, 
     for ln in wrap_to(text, width, size, kw.get("fontfamily")):
         t = fig.text(x_in / W, 1 - y / H, ln, **kw)
         t.si09_col_x1, t.si09_col_w = x_in + width, width
+        if tag:
+            setattr(t, tag, True)
         y += leading(size)
     return y
 
 
-def wrapped_lines(text, width, size=SMALL, family=None):
-    """Line count of *text* set in a *width*-inch column. The page height is its sum."""
-    return len(wrap_to(text, width, size, family))
+def write_legend(headline, standfirst, notes):
+    """Write every string this figure used to set on the page, to :data:`LEGEND`.
 
-
-def _narrowest(head, body, target, floor, cap, step=0.01):
-    """The narrowest column, at or above *floor*, that sets this note in *target* lines.
-
-    Greedy wrapping is monotone in the column: a wider column never takes more lines. The
-    scan can therefore stop at the first width that fits and that width is the minimum.
+    The author's rulings of 2026-11-08 keep an SI figure free of sentences. A caveat moved
+    off a figure and typed into a caption stops being derived, and this item's caveats
+    carry eight numbers that the build reads from source on each run: the planned and
+    recorded counts, the preservation date, the near-empty run's size, mode, cell and
+    session id, the protocol date, the pilot N and the Census version. Writing the legend
+    from the same strings the figure used to draw keeps the caption and the data on one
+    chain, so a re-preserved corpus moves both or neither.
     """
-    w = floor
-    while w <= cap + 1e-9:
-        if wrapped_lines(head, w) + wrapped_lines(body, w) <= target:
-            return w
-        w += step
-    return None
-
-
-def column_widths(notes):
-    """Split the type column across the three notes so the page is as short as it can be.
-
-    The page height is the TALLEST column, so that is the quantity to minimise, and the
-    two obvious rules both miss it. Equal columns let the longest note set the height
-    while white space stands beside the shortest. Width in proportion to content, which
-    this figure used until round 4, is only a proxy: it came out at 7 / 9 / 6 lines, and a
-    hill-climb could not escape 7 / 7 / 8 because every single trade made some column
-    worse before any made the page shorter.
-
-    So the height is searched directly. For each line count in turn, ask what the
-    narrowest column is that sets each note in that many lines; the smallest count whose
-    three minima fit the type column is the shortest the page can be. The leftover width
-    is then shared out in proportion to what each note holds, which cannot cost a line
-    because it only widens columns. Nothing is sized by eye.
-    """
-    avail = PAGE_W - 2 * MARGIN - 2 * GUTTER
-    # Two floors. A column under MIN_COL cannot hold this figure's longest unbreakable
-    # tokens -- a session id, a manifest path -- and would set them one to a line. And a
-    # column must hold its own heading on ONE line: the headings are what a reader scans,
-    # and a heading that wrapped also pushed its body a line down, off the baseline the
-    # other two bodies share.
-    floors = [max(MIN_COL, text_width(h) + HEAD_SLACK) for h, _ in notes]
-    assert sum(floors) <= avail, "the three headings do not fit the type column between them"
-    want = [text_width(h) + text_width(b) for h, b in notes]
-    for target in range(1, 40):
-        mins = [_narrowest(h, b, target, f, avail) for (h, b), f in zip(notes, floors)]
-        if any(m is None for m in mins) or sum(mins) > avail:
-            continue
-        slack = avail - sum(mins)
-        w = [m + slack * x / sum(want) for m, x in zip(mins, want)]
-        break
-    else:
-        raise AssertionError("the notes cannot be set in three columns at this measure")
-    tallest = max(wrapped_lines(h, x) + wrapped_lines(b, x) for x, (h, b) in zip(w, notes))
-    assert tallest <= target, \
-        f"sharing out the slack cost a line: {tallest} against the {target} that was fitted"
-    for x, f, (h, _) in zip(w, floors, notes):
-        assert x >= f - 1e-9, f"a note column came out at {x:.2f} in, under {f:.2f}: {h!r}"
-    assert abs(sum(w) - avail) < 1e-6, "the note columns do not fill the type column"
-    x = MARGIN
-    out = []
-    for width in w:
-        out.append((x, width))
-        x += width + GUTTER
-    return out
-
-
-def rule(fig, x0_in, x1_in, y_in):
-    W, H = fig.get_size_inches()
-    fig.add_artist(plt.Line2D([x0_in / W, x1_in / W], [1 - y_in / H] * 2,
-                              color=GREY["faint"], linewidth=0.5,
-                              transform=fig.transFigure))
+    out = ["<!-- Written by SI-09/build.py. Do not edit; edit the build. -->",
+           "", "# SI-09 legend text", "",
+           "Every string below was set on the figure before the author's rulings of "
+           "2026-11-08. Each is reproduced verbatim, and each number in it is derived on "
+           "every build.", "", "## Headline", "", headline, "", "## Above the plot", ""]
+    out += [f"- {s}" for s in standfirst]
+    out += ["", "## Notes, formerly under the hairline", ""]
+    for head, body in notes:
+        out += [f"**{head}** {body}", ""]
+    LEGEND.write_text("\n".join(out).rstrip() + "\n")
 
 
 def check_contrast(fig):
@@ -634,6 +613,62 @@ def check_text_fits(fig):
     return widest
 
 
+def check_row_rhythm(fig, floor_mm=0.8):
+    """The three vertical gaps in the row block come out in order, and none of them closes.
+
+    A mode header has to read as the head of the four rows under it: nearer to them than
+    they are to each other, and well clear of the block above. The first restyled draft
+    promoted the headers from 6 pt to 8 pt, which is the author's size for a header, and
+    the taller line closed the gap the 6 pt line had. This measures the white between the
+    rendered boxes rather than the distance between their centres, so a later change of
+    size cannot quietly reopen that collision.
+    """
+    fig.canvas.draw()
+    rend = fig.canvas.get_renderer()
+    px = fig.dpi
+    rows = sorted(((t.get_window_extent(renderer=rend), kind)
+                   for t in fig.findobj(matplotlib.text.Text)
+                   for kind in ("si09_mode", "si09_cell") if getattr(t, kind, False)),
+                  key=lambda r: -r[0].y1)
+    assert len(rows) == len(MODES) * (1 + len(CELLS)), \
+        f"{len(rows)} row labels found, expected {len(MODES) * (1 + len(CELLS))}"
+    header, between, block = [], [], []
+    for (above, kind_a), (below, kind_b) in zip(rows, rows[1:]):
+        gap = (above.y0 - below.y1) / px * 25.4
+        (header if kind_a == "si09_mode" else block if kind_b == "si09_mode"
+         else between).append(gap)
+    assert min(header) >= floor_mm, \
+        f"a mode header clears its first row by {min(header):.2f} mm, under {floor_mm} mm"
+    assert max(header) < min(between), (
+        f"a mode header stands {max(header):.2f} mm off its rows, which are "
+        f"{min(between):.2f} mm apart: the header does not read as their head")
+    assert min(block) > max(between), (
+        f"the two mode blocks are {min(block):.2f} mm apart, no more than the "
+        f"{max(between):.2f} mm between rows inside one")
+    return min(header), min(between), min(block)
+
+
+def check_head_clears(fig, floor_mm=2.5):
+    """The counts head must stand clear of the first recorded count.
+
+    An independent review of the first restyled draft read the head's second line and the
+    first "15" under it as one column of numbers, which makes the planned count look like
+    a ninth row. The head moved up to the panel letter's line; this measures the gap it
+    gained, from the rendered boxes, so a later edit cannot close it again in silence.
+    """
+    fig.canvas.draw()
+    rend = fig.canvas.get_renderer()
+    boxes = lambda flag: [t.get_window_extent(renderer=rend)
+                          for t in fig.findobj(matplotlib.text.Text)
+                          if getattr(t, flag, False)]
+    head, counts = boxes("si09_head"), boxes("si09_count")
+    assert head and counts, "the counts head or the counts are not tagged"
+    gap = (min(b.y0 for b in head) - max(b.y1 for b in counts)) / fig.dpi * 25.4
+    assert gap >= floor_mm, \
+        f"the counts head clears the first count by {gap:.2f} mm, under the {floor_mm} mm floor"
+    return gap
+
+
 def main():
     resolved = apply()
     rows = load_manifest()
@@ -644,9 +679,13 @@ def main():
     check_sources_absent()
     found = check_corpus(rows, inventory, meta, truth, plan)
 
-    # Three notes under the hairline, one per column: what was cut, what the reconciliation
-    # does and does not establish, and the conventions this item runs under. Each heading
-    # states its own point, so a reader takes the three without reading the bodies.
+    # The three notes the 2026-10-25 build set under a hairline: what was cut, what the
+    # reconciliation does and does not establish, and the conventions this item runs under.
+    # The author's 2026-11-08 rulings take them off the page. They are still BUILT here,
+    # word for word, and written to legend_auto.md, because five of their numbers are
+    # derived -- the preservation date, the near-empty run's size, mode, cell and session
+    # id, the protocol date, the pilot N and the Census version. A legend typed by hand
+    # would hold those numbers at the values they had on the day someone typed them.
     empty = found["empty"]
     # The preservation date is READ, like every other number on the page. It was typed once,
     # and a typed date beside a hash is the kind of thing that stays at 2026-09-17 after the
@@ -688,74 +727,46 @@ def main():
          "data/observed_corpus_manifest.csv: one SHA256 per run."),
     ]
 
-    # The page height is a SUM, not a guess: every note is wrapped to its own column first,
-    # and the figure is made exactly tall enough to hold the tallest of the three.
-    cols = column_widths(notes)
-    note_lines = [wrapped_lines(h, w) + wrapped_lines(b, w)
-                  for (_, w), (h, b) in zip(cols, notes)]
+    # The headline the 2026-10-25 build set over the plot, and the two lines under it.
+    # Same reason as the notes: both numbers in the ratio are derived, so the legend takes
+    # the built string rather than a typed copy of it.
+    headline = (f"{len(rows)} of {plan['planned']} planned runs recorded; no grounding "
+                "outcome is verified or reported here")
+    standfirst = ["Text length is a corpus diagnostic. It does not measure grounding "
+                  "performance.",
+                  "One dot is one run; vertical offset separates overlapping dots."]
+    write_legend(headline, standfirst, notes)
+
+    # The page height is a SUM, not a guess. With the notes in the legend it is the plot
+    # plus its axis label: nothing is padded to fill a page.
     W = PAGE_W
-    H = (NOTES_Y                        # top of the notes
-         + max(note_lines) * leading()  # the tallest column
-         + LEAD_GAP                     # its heading-to-body gap
-         + BOTTOM)
+    H = XLABEL_Y + leading() + BOTTOM
     fig = plt.figure(figsize=(W, H))
     words = []
 
-    # The headline carries BOTH claims. Every planned run is recorded, and no outcome has
-    # been measured from them. A title that named only the first would let the mode-blocked
-    # lengths below it read as the result the figure does not have. It is a RATIO because
-    # "120 recorded runs" is compatible with a balanced subset of a larger plan: the
-    # denominator is what makes it a completeness claim, and it is read, not typed.
-    #
-    # SECOND CLAUSE NARROWED: "not verified or reported HERE", not "never measured".
-    # An independent review caught the earlier wording as an overclaim and it was right.
-    # "no grounding outcome has been measured" is categorical and historical: it asserts the
-    # measurement never happened anywhere. What this package supports is narrower and is
-    # about THIS package. The evaluation document does carry accuracy and reproducibility
-    # tables; what is missing here is the per-run adjudication needed to verify an outcome,
-    # so no outcome can be checked from what is in front of the reader.
-    # A figure may say what it cannot show. It may not say what was never done, unless it
-    # has looked everywhere, and this one has not.
-    para(fig, MARGIN, 0.10,
-         f"{len(rows)} of {plan['planned']} planned runs recorded; no grounding outcome "
-         "is verified or reported here",
-         size=BODY, color=STRUCT["text"], emph=True, words=words)
-    # The one sentence that blocks the misreading sits directly above the plot, at the
-    # title's size. It is the thing a reader must not miss, so it is not at the floor.
-    para(fig, MARGIN, 0.31,
-         "Text length is a corpus diagnostic. It does not measure grounding performance.",
-         size=BODY, color=STRUCT["text"], words=words)
-    # The dodge is a drawing device, not a variable. Saying so costs seven words, paid for
-    # by dropping "15 repeats per group" from the footer, which the eight n = 15 labels
-    # already carry.
-    para(fig, MARGIN, 0.51,
-         "One dot is one run; vertical offset separates overlapping dots.",
-         words=words)
-
-    # The head of the right-hand column, set so that its second line shares a baseline
-    # with the line to its left. It names the planned per-group N once, where the recorded
-    # counts are, so the headline's ratio can be checked row by row and not only in total.
-    ncol_x = AX_X + 1.022 * AX_W
-    ncol_w = PAGE_W - MARGIN - ncol_x
-    # Both lines take the structural dark, because both are the head. The planned
-    # denominator set paler than the words above it would read as an aside, and it is the
-    # half of the ratio a reader cannot get from the dots.
-    y = para(fig, ncol_x, 0.51 - leading(), "runs recorded", width=ncol_w,
-             color=STRUCT["text"], words=words)
-    para(fig, ncol_x, y, f"({plan['per_group']} planned)", width=ncol_w,
-         color=STRUCT["text"], words=words)
+    # One panel, so one letter, lowercase Avenir Light at 8 pt, left of all of the panel's
+    # ink. The caption refers to the figure as a.
+    panel_letter(fig, "a", x=MARGIN / W, y=1 - LETTER_Y / H)
+    words.append("a")
 
     ax = ax_at(fig, AX_X, AX_TOP, AX_W, AX_H, frame=True)
     ys = strip(ax, rows, plan, words)
     callout(ax, ys, empty, rows, words)
-    para(fig, AX_X, XLABEL_Y, "final text size (kB)", words=words)
+    # Centred under its own axis, as the author's Figure 1 sets an axis label.
+    xlab = "final text size (kB)"
+    para(fig, AX_X + (AX_W - text_width(xlab)) / 2, XLABEL_Y, xlab, words=words)
 
-    rule(fig, MARGIN, W - MARGIN, RULE_Y)
-
-    for (x_in, col_w), (head, body) in zip(cols, notes):
-        y = para(fig, x_in, NOTES_Y, head, width=col_w, color=STRUCT["text"],
-                 emph=True, words=words)
-        para(fig, x_in, y + LEAD_GAP, body, width=col_w, words=words)
+    # The head of the counts column. It names the planned per-group N once, beside the
+    # recorded counts, so the ratio the legend states can be checked row by row. It is a
+    # header, so it takes 8 pt, and it sits on the panel letter's own line: set lower, at
+    # the first mode label, its second line crowded the first count and the two read as
+    # one column of numbers. :func:`check_head_clears` measures that gap on every build.
+    ncol_x = AX_X + 1.022 * AX_W
+    ncol_w = PAGE_W - MARGIN - ncol_x
+    y = para(fig, ncol_x, LETTER_Y, "runs recorded", width=ncol_w, size=BODY,
+             color=STRUCT["text"], words=words, tag="si09_head")
+    para(fig, ncol_x, y, f"({plan['per_group']} planned)", width=ncol_w, size=BODY,
+         color=STRUCT["text"], words=words, tag="si09_head")
 
     # Type floor and word budget. Fix the cause, never the budget: cut a word that earns
     # less. A caption that is not counted is a caption that grows.
@@ -765,6 +776,8 @@ def main():
     assert abs(fig.get_size_inches()[0] - 170 * MM) < 1e-9, "figure is not exactly 170 mm wide"
     contrast = check_contrast(fig)
     widest = check_text_fits(fig)
+    head_gap = check_head_clears(fig)
+    rhythm = check_row_rhythm(fig)
 
     paths = save_all(fig, OUT)
     plt.close(fig)
@@ -773,10 +786,11 @@ def main():
           f"{found['span_kb'][0]:.3f}-{found['span_kb'][1]:.2f} kB")
     print(f"{len(words)} words on the page (budget {WORD_BUDGET}); "
           f"{W * 25.4:.1f} x {H * 25.4:.1f} mm; palest type {contrast:.2f}:1")
-    print("notes: " + " / ".join(f"{n} lines in {w:.2f} in"
-                                 for n, (_, w) in zip(note_lines, cols))
-          + f"; tightest line clears its column by {-widest * 25.4:.1f} mm; "
-          f"below the rule {(H - RULE_Y) / H * 100:.0f}% of the page")
+    print(f"counts head clears its column by {-widest * 25.4:.1f} mm and the first count "
+          f"by {head_gap:.1f} mm; rows: header {rhythm[0]:.1f} / between {rhythm[1]:.1f} / "
+          f"block {rhythm[2]:.1f} mm; "
+          f"legend: {LEGEND} ({sum(len(h.split()) + len(b.split()) for h, b in notes)} "
+          f"words in the three notes)")
     for ext, p in paths.items():
         print(f"  {ext}: {p}")
 

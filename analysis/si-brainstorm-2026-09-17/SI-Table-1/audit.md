@@ -60,6 +60,7 @@ still matches the stale LaTeX table it was written against.
    pin. The LaTeX table also still carries the three `coda_*` rows and two `[placeholder]`
    rows.
 2. Which pin the manuscript cites: 62 at the tag or 64 at the head.
+   *Corrected 2026-11-08:* read against manuscript main at `bf4f163`, the 60 and the thirty-nine-tool table are gone or commented out. The live counts are `methods.tex` l.26 (64 on main) and the Supplementary Table caption (62 at the tag).
 
 Regenerate with `/home/yang-joon.kim/.conda/envs/litemind_env/bin/python build.py` in this
 folder. All inputs are local. `data/tool_registry.csv` is the machine-readable table and

@@ -29,18 +29,21 @@ from matplotlib.patches import Rectangle
 
 sys.path.insert(
     0,
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/harness",
+    str(Path(__file__).resolve().parents[2] / "manuscript-figs" / "harness"),
 )
 from agstyle import (  # noqa: E402
     apply, ax_at, tint, width_in, save_all, panel_letter,
-    WONG, GREY, STRUCT, BODY, tidy,
+    WONG, GREY, STRUCT, SMALL, tidy,
 )
 
 HERE = Path(__file__).resolve().parent
-OUT = Path(
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/"
-    "manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/FigS_discovery/SI-04"
-)
+#: Where the renders land. Unset, they stay in this tree under ``_render/``, mirroring the
+#: manuscript layout; the installer sets AGCRE_MS_ROOT to a manuscript checkout. Nothing
+#: writes into the manuscript repo by default.
+import os  # noqa: E402
+_MS_ROOT = Path(os.environ.get("AGCRE_MS_ROOT",
+                               Path(__file__).resolve().parents[1] / "_render"))
+OUT = _MS_ROOT / "supp_figures/Fig1_agent-architecture/FigS_discovery/SI-04"
 
 FONT = apply()
 
@@ -61,14 +64,13 @@ QUIET = tint(WONG["black"], 0.74)
 QUIET_D = tint(WONG["black"], 0.42)
 INK = STRUCT["text"]
 MUTED = STRUCT["muted"]
-# Round 5. The review measured the 6 pt strings at 170 mm and found the ones a reader needs
-# -- the subtitles, panel a's column headings and distances, the epsilon, the scaffold, the
-# footer -- harder to read than the main labels. Everything a reader must read to interpret
-# the evidence is now BODY (8 pt). Round 6 took the last two SMALL strings -- the scale-bar
-# units -- up to BODY too, so the only 6 pt type left is agstyle's tick labels, and every
-# drawn string carries an explicit size. A subtitle sits at the same size as its title and needs a tone to
-# stay subordinate. SUB is a tint of the palette's black, like the quiet data tints above,
-# and it prints about 25 levels darker than STRUCT["muted"].
+# Round 7 follows the author's ruling of 2026-11-08: 8 pt for the panel letters, 6 pt for
+# every other string, and no other size. Rounds 5 and 6 had taken the explanatory strings up
+# to 8 pt so they could be read at 170 mm; those strings are now in the legend, so the type
+# that stays on the page is data labels, which the ruling sets at 6 pt. SUB is a tint of the
+# palette's black, like the quiet data tints above, and it keeps a column header subordinate
+# to its cells by tone instead of by size. It prints about 25 levels darker than
+# STRUCT["muted"].
 SUB = tint(WONG["black"], 0.34)
 HALO = [pe.withStroke(linewidth=1.5, foreground="white")]
 
@@ -308,58 +310,57 @@ del gap
 # face here, so gene names are set roman on the page and italicised in the caption.
 
 W = width_in("full")                     # 170 mm
-L_X, L_W = 0.26, 3.12                    # left column: panels a, b
-R_X, R_W = 3.58, 2.99                    # right column: panel c
+
+# Round 7 lays the figure out in ROWS, as the author's Figure 1 is laid out. Rounds 2 to 6
+# ran two columns of unequal height: a over b on the left, c full height on the right. That
+# put the reading order at a, c, b and let the right column's ink cross the break between
+# the two left panels, so no gap between panels could be seen. Row 1 now holds the two
+# pax2a panels side by side and row 2 the 14-design cohort across the full width. The
+# letters run a, b, c in reading order, each row is a band, and the grouping is the
+# argument: row 1 is one locus, row 2 is the cohort.
+# The two boxes in row 1 are set by what each panel DRAWS, not by halving the page. Panel a
+# ends at its "curated overlap" column and panel b at its mark labels, and the two column
+# edges below put 5.6 mm of paper between those two edges, which is inside the exemplars'
+# 4.2 to 8.1 mm and wider than any gutter inside either panel.
+C1_X, C1_W = 0.26, 2.90                  # row 1 left: a, the pax2a search
+C2_X, C2_W = 3.33, 3.10                  # row 1 right: b, the two fragment lanes
+C3_X, C3_W = 0.26, W - 0.26 - 0.26       # row 2: c, the 14 scored candidates
 
 LINE = 0.118                             # one 6 pt line: the pitch of a scale-bar unit
-LN8 = 0.167                              # one line of a wrapped 8 pt block (linespacing 1.5)
+TOP = 0.125                              # first ink below the top edge
+ROW_GAP = 0.158                          # 3.8 mm of paper, measured; exemplars 2.5 to 3.9
 
-# Round 2 set almost every string at 6 pt and put a fifth of the page into two provenance
-# paragraphs.  Round 3 moves the full oracle description, the scaffold history and the
-# resolved file-naming note into the caption, and spends the freed height on type: the
-# labels a reader must actually read -- region identity, cell type and z, window and
-# fragment names, candidate names -- are now BODY (8 pt), and no secondary string is
-# set in STRUCT["faint"].  The floor is still 6 pt and nothing sits below it.
-# Round 4 consolidated the qualifications BY PURPOSE rather than trimming them word by
-# word, into three blocks each holding one kind of thing. Round 5 pays for the type.
-# Round 6 fixes the ORDER, which is what the round-5 review measured: panel c wrapped its
-# plot in a title, a subtitle, a three-line count block, an equation block, a model
-# statement and a scaffold statement, and a reader met prose before reaching any evidence.
-# The counts now sit BELOW the plot with the rest of the notes, so the right column reads
-# title, subtitle, EVIDENCE, then two note blocks; the model and scaffold statements are
-# one block instead of two; and the footer is one line instead of two.
-A1_T, A1_H = 0.56, 0.38                  # a: 33 peaks, one row per filter outcome
-A_ZERO_T = A1_T + A1_H + 0.02            # a: the two filters that fired zero times
-# 0.22, not 0.26. The review measured the 33-square tally as taking substantial prominence
-# before the four regions the panel is about; closing this gap and shrinking the squares
-# moves the table up without removing a mark. 0.18 was tried first and looked wrong in the
-# render: the tally, the zero-filter sentence and the table header read as one block of
-# five text lines with no break between the filter and the regions it returned.
-A2_T, A2_H = A_ZERO_T + 0.22, 8.0 * LINE  # a: the 4 returned regions, drawn to scale
-A_NOTE_T = A2_T + A2_H + 0.12            # 0.12: the scale-bar unit is 8 pt now, not 6
-# The note under a is ONE line in round 6, not two, so the reservation drops from two
-# lines to one and the panel break is carried by an explicit gap rather than by a blank
-# line left over from a string that got shorter.
-B_TITLE_T = A_NOTE_T + 1 * LN8 + 0.30
-# b's height is DERIVED from its own lane geometry, not hand-set. Round 5 typed 12.4 lines
-# and round 6 typed 14.0, and neither number knew where the last annotation fell, so the
-# scale bar sat 0.29 in below it. The sum is the layout: the first lane's top, one lane
-# pitch, the offset annotation at base + 4.15, 1.2 lines of clearance, and the scale-bar
-# row. If the lane pitch ever changes, the panel resizes itself.
-LANE_PITCH, SB_CLEAR = 7.6, 1.6   # 1.2 put the scale bar 3.6 mm under the last annotation
-B_ROWS = 0.45 + LANE_PITCH + 4.15 + SB_CLEAR + 0.55
-B_T, B_H = B_TITLE_T + 0.40, B_ROWS * LINE  # b: two lanes of intervals plus a scale bar
-C_T, C_H = 0.80, 1.92                    # c: 14 candidate rows, straight under the title
-C_AXLAB_T = C_T + C_H + 0.22             # clear of the 6 pt tick row, which 0.12 was not
-# ONE note block for the statistic and its counts, flush at R_X under BOTH axis titles,
-# and a second for provenance. The review found the equation hanging under the row-name
-# column while "T, predicted MHB activity" sat under its own axis, so the two measures had
-# inconsistent attachment; the axis row now carries a short "log-gap" under its own axis
-# and the definition moved down here.
-C_DEF_T = C_AXLAB_T + 2 * LN8 + 0.14     # c: what the log-gap is, and how many clear zero
-C_ORACLE_T = C_DEF_T + 5 * LN8 + 0.14    # c: the oracle and the scaffold, in one block
-FOOT_T = max(B_T + B_H, C_ORACLE_T + 3 * LN8) + 0.16
-H = FOOT_T + 1 * LN8 + 0.07
+# Rounds 2 to 6 wrapped each panel in a title, a subtitle and two or three note blocks.
+# Round 7 removes all of them under the author's ruling: an SI figure carries letters, axis
+# labels, direct labels, keys and headline numbers, and every sentence, definition, caveat
+# and status flag is set in the legend instead. The heights below are therefore the heights
+# of the MARKS, and each panel in row 1 ends within a millimetre of the other, so neither
+# leaves a band of paper wider than the gap to the row beneath.
+A1_T, A1_H = TOP, 0.33                   # a: 33 peaks, one row per filter outcome
+A2_T = A1_T + A1_H + 0.06                # a: the 4 returned regions, drawn to scale
+A_HDR, A_ROW0, A_PITCH = 0.45, 1.55, 1.60     # table rows, in 6 pt lines
+A_SB = A_ROW0 + A_PITCH * 3 + 1.10            # the 500 bp rule under the last region
+A2_H = (A_SB + 0.45) * LINE
+A_BOT = A2_T + A2_H
+# b's height is DERIVED from its own lane geometry, not hand-set. The sum is the layout:
+# the first lane's top, one lane pitch, the offset annotation at base + 4.15, the
+# scale-bar clearance, and the scale-bar row. If the lane pitch changes, the panel resizes.
+# LANE_PITCH came down from 7.6 lines to 5.2 because every string in the lane came down
+# from 8 pt to 6 pt: at 5.2 the white between the two lanes is 1.7 mm, which is under the
+# 3.4 mm gap to the row below, so a reader can still see where the panel ends.
+LANE_PITCH, SB_CLEAR = 5.2, 0.95
+B_ROWS = 0.45 + LANE_PITCH + 4.15 + SB_CLEAR + 0.45
+B_T, B_H = TOP, B_ROWS * LINE            # b: two lanes of intervals plus a scale bar
+B_BOT = B_T + B_H
+# Row 2. The plot is as wide as the page, which is what the removed prose paid for, and the
+# log-gap axis is 4.1 in instead of 1.1. The scale is UNCHANGED -- the same limits and the
+# same linear units -- so the +0.0189 margin that round 4 measured at 0.4 mm from the zero
+# rule now draws at about 1.7 mm. The panel argues about that margin, and the geometry can
+# now carry it instead of leaving the printed value to carry it alone.
+C_T = max(A_BOT, B_BOT) + ROW_GAP
+C_H = 1.70                               # c: 14 candidate rows
+C_AXLAB_T = C_T + C_H + 0.20             # clear of the 6 pt tick row
+H = C_AXLAB_T + 0.17
 
 fig = plt.figure(figsize=(W, H))
 
@@ -374,11 +375,19 @@ fig = plt.figure(figsize=(W, H))
 # checkpoint, the scaffold or the specificity caveat.
 WORDS: list[int] = []
 TEXTS: list[str] = []
-# Round 6 brings the ceiling down again, and the words came out of two places the review
-# named: the footer, which argued the selection question in 38 words and now states it in
-# 16, and the two provenance statements, which merged into one block. Nothing honest left
-# the page -- all nine REQUIRED strings below still render.
-WORD_MAX, WORD_MIN = 262, 210
+# Round 7. The ceiling is the author's: at most 102 words on a figure and 41 in a panel.
+# What is left on the page is data labels -- the three filter counts, the table of four
+# regions, the two lane headers, the mark names, the fourteen candidate names, the two
+# printed log-gaps, the two scale-bar units and the axis names -- and the count is what
+# those labels cost, not a budget anything can be padded up to.
+WORD_MAX, WORD_MIN = 118, 95
+# The nine commitments below USED TO BE asserted against the drawn strings. The ruling of
+# 2026-11-08 moves every sentence, definition, caveat and status flag off the figure and
+# into the legend, so the assertion follows them: each string must appear in caption.md.
+# The guarantee is unchanged in kind -- a refactor that drops the epsilon, the checkpoint,
+# the scaffold or the specificity caveat still fails the build -- and it now binds the text
+# a reader actually meets these facts in. UNVERIFIED is also carried to the author in the
+# restyle packet, because taking a flag off the page must not take it out of their view.
 REQUIRED = [
     "Zebrahub",                 # the checkpoint; the FILE NAMES say daniocell and are wrong
     "ε = 0.01",                 # the epsilon, which is 0, 0.01 or 0.1 across the SI set
@@ -387,15 +396,8 @@ REQUIRED = [
     "inferred",                 # ...and nothing in the frozen inputs writes it down
     "not a specificity test",   # clearing a mean is not specificity
     "model predictions",        # these are not measurements
-    "UNVERIFIED",               # the block the author is asked to check
+    "UNVERIFIED",               # the cohort rule the author is asked to check
 ]
-# "at most" left this list in round 5 with the string it guarded. It pinned the parenthesis
-# "(the other 2 have MHB z at most 2.05)" in the footer, which the review read as the
-# densest clause in the densest block, and panel a already shows the same fact in a form a
-# reader can use: it prints each region's TOP-RANKED cell type, so MHB being top for exactly
-# two of the four is visible rather than argued. The two bounds, and the point that 2.05
-# sits just above the z >= 2.0 threshold, are in the caption. "inferred" takes its place and
-# guards a commitment nothing else on this list did: the scaffold was not read anywhere.
 
 
 def _count(s):
@@ -407,37 +409,52 @@ def _count(s):
 # Round 1 was hand-wrapped against an estimated character width and six blocks ran off
 # their column, which only the rendered PNG showed. Every string below is MEASURED after
 # the draw and asserted inside its column, so a bad wrap fails the build instead of
-# needing an eye. L_LIM is the left column's right edge, R_LIM the page's.
-L_LIM, R_LIM = L_X + L_W, W - 0.12
+# needing an eye.
+# The limit a string is measured against is the right edge of the column it is drawn in,
+# and it is SET PER PANEL rather than inferred from where the string starts. Rounds 2 to 6
+# inferred it from the midpoint of two columns, which broke every time a column edge moved;
+# panel c now spans the page, so there is no midpoint to infer from.
 _BOXED: list = []
-# Panel a's region rows are a three-column table set at two sizes, so a column that grows
-# collides with its neighbour instead of running off the page, and the width guard above
-# would not see it.  Each adjacent pair is registered here and the gap is asserted.
+CUR_LIM = [W - 0.26]
+CUR_PANEL = [None]
+# How far right each panel's ink reaches, in inches from the page's left edge. Text is
+# measured after the draw; a drawn mark registers itself through ``ink_to``. The gap
+# between panel a's last ink and panel b's letter is asserted from these, because that gap
+# is what tells a reader where one panel ends, and five rounds set it by eye and missed.
+INK_R: dict = {}
+# Panel a's region rows are a three-column table, so a column that grows collides with its
+# neighbour instead of running off the page, and the width guard above would not see it.
+# Each adjacent pair is registered here and the gap is asserted.
 _PAIRS: list = []
 
 
-def _guard(artist, wide):
-    _BOXED.append((artist, wide))
+def ink_to(x_in):
+    """Record that the current panel draws a mark reaching *x_in* inches from the left."""
+    p = CUR_PANEL[0]
+    INK_R[p] = max(INK_R.get(p, -1e9), x_in)
+    return x_in
+
+
+def _guard(artist, lim=None):
+    _BOXED.append((CUR_PANEL[0], artist, CUR_LIM[0] if lim is None else lim))
     return artist
 
 
-def ftx(x_in, y_in, s, wide=False, **kw):
+def ftx(x_in, y_in, s, lim=None, **kw):
     """Figure text placed in inches from the TOP-left."""
-    # The default is BODY, not SMALL. Round 5's review found the strings carrying the
-    # scientific qualification sitting at the 6 pt floor because that was the default, and
-    # round 6 took the last two 6 pt strings (the scale-bar units) up to 8 pt as well.
-    # A string added later without an explicit size must not silently land on the floor.
-    kw.setdefault("fontsize", BODY)
+    # The author's ruling of 2026-11-08: 6 pt for every string but a panel letter. A string
+    # added later without an explicit size lands here, which is where the ruling puts it.
+    kw.setdefault("fontsize", SMALL)
     kw.setdefault("color", INK)
     kw.setdefault("va", "top")
-    return _guard(fig.text(x_in / W, 1 - y_in / H, _count(s), **kw), wide)
+    return _guard(fig.text(x_in / W, 1 - y_in / H, _count(s), **kw), lim)
 
 
-def atx(ax, x, y, s, wide=False, **kw):
-    """Axes text, counted against the prose budget and measured against its column."""
-    kw.setdefault("fontsize", BODY)          # BODY, not SMALL; see ftx
+def atx(ax, x, y, s, lim=None, **kw):
+    """Axes text, counted against the word budget and measured against its column."""
+    kw.setdefault("fontsize", SMALL)         # SMALL, not BODY; see ftx
     kw.setdefault("color", INK)
-    return _guard(ax.text(x, y, _count(s), **kw), wide)
+    return _guard(ax.text(x, y, _count(s), **kw), lim)
 
 
 def check_widths():
@@ -445,13 +462,9 @@ def check_widths():
     fig.canvas.draw()
     r = fig.canvas.get_renderer()
     over = []
-    for art, wide in _BOXED:
-        bb = art.get_window_extent(r)
-        x0, x1 = bb.x0 / fig.dpi, bb.x1 / fig.dpi
-        # Which column a string belongs to is read from where it STARTS, so the threshold
-        # has to track R_X. It was a literal 3.5 while R_X was 3.74; R_X moved to 3.58 this
-        # round and panel c's row labels began failing against the LEFT column's limit.
-        lim = R_LIM if (wide or x0 > (L_LIM + R_X) / 2) else L_LIM
+    for panel, art, lim in _BOXED:
+        x1 = art.get_window_extent(r).x1 / fig.dpi
+        INK_R[panel] = max(INK_R.get(panel, -1e9), x1)
         if x1 > lim + 0.02:
             over.append((round(x1 - lim, 3), art.get_text()[:48]))
     assert not over, over
@@ -462,7 +475,15 @@ def check_widths():
         if x0 - x1 < gap:
             clash.append((round(x0 - x1, 3), left.get_text()[:28], right.get_text()[:28]))
     assert not clash, clash
-    return len(_BOXED)
+    # The break between the two panels of row 1. A reader finds it by the paper between
+    # panel a's last mark and panel b's letter, and the exemplar figures put 4.2 to 8.1 mm
+    # there. Rounds 2 to 6 set it by eye and left 3.8 mm, which was narrower than a gutter
+    # inside panel a's own table, so the table read as two panels and the two panels as one.
+    gap_in = (C2_X - 0.20) - INK_R["a"]
+    assert 4.2 / 25.4 <= gap_in <= 8.1 / 25.4, (round(gap_in * 25.4, 2), INK_R)
+    # Neither panel in row 1 may run off the page, and panel c is held by its own limit.
+    assert INK_R["b"] <= W - 0.26, INK_R["b"]
+    return len(_BOXED), round(gap_in * 25.4, 2)
 
 
 # The precision is CHOSEN from the data, never hardcoded: the fewest decimals at which
@@ -497,16 +518,16 @@ def cell(name):
     return "MHB" if name == MHB_KEY else name.replace("_", " ")
 
 
-def head(letter, x, y, title, sub):
-    """Panel letter, a title that states the FINDING, and a quiet subtitle under it.
+def head(letter, x, y, lim):
+    """Place a panel letter, and set the right edge every string in the panel is held to.
 
-    The subtitle carries the n, the scope and the units, so it is set at the same size as
-    the title and separated from it by tone. Round 4 set it 2 pt smaller in a pale grey and
-    the review could not read it at 170 mm.
+    A panel letter is the only 8 pt type on the page. Rounds 2 to 6 also drew a title that
+    stated the finding and a subtitle that carried the scope; the ruling of 2026-11-08 puts
+    both in the legend, where the finding can be stated in a sentence a reader can read.
     """
-    panel_letter(fig, letter, x=(x - 0.20) / W, y=1 - y / H)
-    ftx(x, y, title, fontsize=BODY, color=INK, linespacing=1.32)
-    ftx(x, y + 0.168 + 0.148 * title.count("\n"), sub, fontsize=BODY, color=SUB)
+    CUR_LIM[0] = lim
+    CUR_PANEL[0] = letter
+    return panel_letter(fig, letter, x=(x - 0.20) / W, y=1 - y / H)
 
 
 def squares(ax, n, x0, y, pitch, side_in, ax_w_in, ax_h_in, color, group=10, gap=0.022):
@@ -525,15 +546,10 @@ def squares(ax, n, x0, y, pitch, side_in, ax_w_in, ax_h_in, color, group=10, gap
 
 
 # --------------------------------------------------------------- panel a ---
-# The subtitle no longer says "33 ... one square each": the three row labels below it name
-# their own counts and those counts sum to 33, so the subtitle would be restating the marks.
-# What it has to carry is the scope of the search, which nothing else on the page gives.
-# "overlap", not "match". One verb for one relation, in the title, the column header and
-# the conclusion below, and it is the relation that was measured. "Match" and "recovered"
-# both invite the reading panel b exists to refuse: that a returned region carries the
-# curated fragment's coordinates. None does.
-head("a", L_X, 0.20, "4 regions returned at pax2a; 2 overlap a curated fragment",
-     f"ATAC peaks within {KB_WINDOW} kb of the pax2a TSS")
+# The scope of the search -- every ATAC peak within 50 kb of the pax2a transcription start
+# site -- is in the legend now, with the two filters that fired zero times and the two
+# denominators. What stays on the page is the partition and the table it returned.
+head("a", C1_X, TOP, C1_X + C1_W)
 
 # Each peak is drawn once, and the partition carries the filter. Round 3 drew all 33 on
 # ONE row with three evenly spaced label slots, and the review measured the consequence:
@@ -543,7 +559,7 @@ head("a", L_X, 0.20, "4 regions returned at pax2a; 2 overlap a curated fragment"
 # Stacking the three groups removes it. Every group now starts at the same left edge, its
 # label sits beside its own squares in a shared label column, and the three rows are one
 # 8 pt line apart, so the block is 33 squares deep in one glance and nothing is adrift.
-ax = ax_at(fig, L_X, A1_T, L_W, A1_H)
+ax = ax_at(fig, C1_X, A1_T, C1_W, A1_H)
 ax.set_xlim(0, 1)
 ax.set_ylim(0, 1)
 # Round 6 narrows the tally. The review measured the 28 pale squares at about 34 mm across
@@ -563,57 +579,64 @@ assert sum(n for n, _, _, _ in groups) == N_TOTAL   # the partition must exhaust
 # touching the marks it names is what it buys, and the count opens each label.
 for gi, (n, col, word, lab_col) in enumerate(groups):
     y = 0.85 - 0.345 * gi
-    x_lab = squares(ax, n, 0.0, y, PITCH, SIDE, L_W, A1_H, col, gap=SQ_GAP) + LAB_PAD
-    # Tightened from L_W/2 in round 6. The bound is set just under the width the round-5
-    # tally had (1.40 in), so the narrowing the review asked for cannot silently come back.
-    assert x_lab < 0.44 * L_W, (word, x_lab)
-    atx(ax, x_lab / L_W, y, f"{n} {word}", va="center", fontsize=BODY, color=lab_col)
-ftx(L_X, A_ZERO_T, "Distance and peak-z filters dropped none.",
-    fontsize=BODY, color=SUB)
+    x_lab = squares(ax, n, 0.0, y, PITCH, SIDE, C1_W, A1_H, col, gap=SQ_GAP) + LAB_PAD
+    # Tightened from half the column in round 6. The bound is set just under the width the
+    # round-5 tally had, so the narrowing the review asked for cannot silently come back.
+    assert x_lab < 0.47 * C1_W, (word, x_lab)
+    atx(ax, x_lab / C1_W, y, f"{n} {word}", va="center", color=lab_col)
+# "Distance and peak-z filters dropped none." is a sentence, so it is in the legend. The
+# three counts above still sum to the 33 peaks the search read, which is what the partition
+# has to show; that two of the five filters fired zero times is a fact about the method.
 
 # One y unit is one 6 pt text line, so nothing can be placed closer than a line apart.
-ax = ax_at(fig, L_X, A2_T, L_W, A2_H)
-BAR_IN = 0.70                                     # inches given to the widest region
+ax = ax_at(fig, C1_X, A2_T, C1_W, A2_H)
+# 0.95 in, not 0.70. The bars are the only mark in this panel that encodes a measured
+# length, and the three text columns beside them were set at 6 pt in round 7, which freed
+# the width. Wider bars also close the gutter between the bars and the distance column.
+BAR_IN = 0.76                                     # inches given to the widest region
 BPI = max(r["length"] for r in regions) / BAR_IN  # bp per inch
-ax.set_xlim(0, L_W * BPI)
+ax.set_xlim(0, C1_W * BPI)
 ax.set_ylim(A2_H / LINE, 0)
 # Round 2 carried the curated match in the bar's FILL and panel b uses an open rectangle
 # for a curated fragment, so the same visual form meant two things. The fill distinction is
 # dropped: all four bars are the accent, because all four are pax2a material the search
 # returned, and a named column says which carry a curated counterpart.
-X_DIST, X_CELL, X_CUR = 1.12 * BPI, 1.20 * BPI, 2.42 * BPI
+# The three text columns are set so that NO gutter inside the table is as wide as the gap
+# to panel b. Round 6 left 7.6 mm of paper between the cell-type column and the curated
+# column while the two panels sat 3.8 mm apart, so the table read as two blocks and the
+# break between the panels read as the narrower one. Every gutter here is near 3 mm.
+X_DIST, X_CELL, X_CUR = 1.08 * BPI, 1.18 * BPI, 2.08 * BPI
 # The bars are peak widths on a shared bp scale, which the 500 bp rule below them fixes.
-# Without this header a reader has no name for what the bar length is. The headers and the
-# distances are 8 pt: they name the columns a reader has to read to use the table, and at
-# 6 pt grey the review could not read them against the 8 pt rows they head.
-atx(ax, 0, 0.45, "ATAC peak", va="center", fontsize=BODY, color=SUB)
-atx(ax, X_DIST, 0.45, "to TSS", ha="right", va="center", fontsize=BODY, color=SUB)
-# "top cell type, z", not "top-ranked cell type, z". The longer header measured 1.096 in
-# against cells 1.086 in wide, so it was the widest thing in its own column and it left no
-# room for the column beside it; "top" already means highest z, which is what the cells
-# print. The cells are unchanged. Headers name a column; they do not have to restate it.
-_h2 = atx(ax, X_CELL, 0.45, "top cell type, z", va="center", fontsize=BODY, color=SUB)
-# "curated overlap" is wider than the column's cells ("enh_008", "none") and left-aligning
-# it ran it 1.9 mm off the column -- the width guard caught that, which is what it is for.
-# The header is CENTRED over its own cells instead of the bars being shrunk to make room:
-# the bars encode a measured length and the review asked for them to carry more weight,
-# not less. The centre is the cells' left edge plus half the widest cell.
-_h3 = atx(ax, X_CUR + 0.18 * BPI, 0.45, "curated overlap", ha="center", va="center",
-          fontsize=BODY, color=SUB)
+# Without this header a reader has no name for what the bar length is. Every string in the
+# table is 6 pt under the 2026-11-08 ruling, so a header is held under its cells by TONE:
+# SUB for the four headers, the main ink for the cells they head.
+atx(ax, 0, A_HDR, "ATAC peak", va="center", color=SUB)
+atx(ax, X_DIST, A_HDR, "to TSS", ha="right", va="center", color=SUB)
+# "top cell type", not "top-ranked cell type, z". The longer header was the widest thing in
+# its own column and it left no room for the column beside it; "top" already means highest
+# z. Round 7 also drops the ", z": every cell under this header prints its own "z 3.78", so
+# the header was naming a quantity the cells already name, at a word the budget needs.
+_h2 = atx(ax, X_CELL, A_HDR, "top cell type", va="center", color=SUB)
+# "curated overlap" is wider than the column's cells ("enh_008", "none"), so rounds 2 to 6
+# centred it over them. The round-7 review read the result as an inconsistency: three
+# columns aligned on an edge and the fourth floating. It is LEFT-aligned on its cells now,
+# like the two headers before it, and the width it overhangs was paid for by taking the
+# bars from 0.80 to 0.76 in and setting all three gutters in the table to 0.10 in.
+_h3 = atx(ax, X_CUR, A_HDR, "curated overlap", va="center", color=SUB)
 _PAIRS.append((_h2, _h3, 0.04))
 for k, r in enumerate(sorted(regions, key=lambda r: -r["dist"])):
-    hit, y = r["match"] != "None", 1.65 + 1.35 * k
-    # 0.64 of a line, not 0.52. The review asked for the four returned regions to carry
-    # more visual weight than the 33-square tally above them; the bars are the only mark in
-    # this panel that encodes a measured length, so the weight goes there.
-    ax.add_patch(Rectangle((0, y - 0.32), r["length"], 0.64,
+    hit, y = r["match"] != "None", A_ROW0 + A_PITCH * k
+    # 0.80 of a line, not 0.64. The bars are the only mark in this panel that encodes a
+    # measured length, and a taller bar also leaves less white between two table rows than
+    # the gap to the row of panels below, which is what tells a reader where a panel ends.
+    ax.add_patch(Rectangle((0, y - 0.40), r["length"], 0.80,
                            facecolor=ACC, edgecolor="none"))
-    atx(ax, X_DIST, y, f"{r['dist']/1000:.1f} kb", ha="right", va="center",
-        fontsize=BODY, color=INK)
+    ink_to(C1_X + r["length"] / BPI)
+    atx(ax, X_DIST, y, f"{r['dist']/1000:.1f} kb", ha="right", va="center", color=INK)
     # The top-ranked cell type is not decoration: it is the evidence for which two regions
     # panel c scores, and it is why the two unmatched regions were returned at all.
     _c = atx(ax, X_CELL, y, f"{cell(r['top1_cell'])} z {r['top1_z']:.2f}",
-             va="center", fontsize=BODY, color=INK)
+             va="center", color=INK)
     # Name the candidate here too, so one string identifies the same molecule in a, b
     # and c and a reader never has to match coordinates across panels.
     _L = next((L for L in lanes if L["reg"]["peak_id"] == r["peak_id"]), None)
@@ -621,43 +644,27 @@ for k, r in enumerate(sorted(regions, key=lambda r: -r["dist"])):
     # "none", not "no match": the column is headed "curated match", so the cell only has to
     # say the slot is empty, and "no match" repeats the header in every empty cell.
     _m = atx(ax, X_CUR, y, _L["cand_id"].replace("mhb_16hpf_", "") if hit else "none",
-             va="center", fontsize=BODY, color=ACC if hit else MUTED)
+             va="center", color=ACC if hit else MUTED)
     _PAIRS.append((_c, _m, 0.05))
-_sb = 1.65 + 1.35 * len(regions) + 0.25
+_sb = A_SB
 ax.plot([0, 500], [_sb, _sb], color=INK, lw=0.9, solid_capstyle="butt")
-# Round 6: 8 pt in the main neutral, not 6 pt in a pale grey. The house rule allows a unit
-# at the floor, but the review measured the two scale-bar labels as the weakest type on the
-# page while they are what gives every bar length in a and b its magnitude. Both columns
-# had the room. No 6 pt string is left on the figure except agstyle's tick labels.
-atx(ax, 620, _sb, "500 bp", va="center", fontsize=BODY, color=INK)
+ink_to(C1_X + 500 / BPI)
+# The unit that gives every bar in a and b its magnitude. 6 pt, in the main neutral, which
+# is the size every other string on the page now carries.
+atx(ax, 620, _sb, "500 bp", va="center", color=INK)
 
-ftx(L_X, A_NOTE_T,
-    # ONE kind of thing under panel a: the two recovery denominators. Round 3 put a second
-    # sentence here about which regions panel c scores, which is a statement about the
-    # cohort, and the same subject was argued again in the footer. All of it is in the
-    # footer now, so a reader meets the selection question once instead of twice.
-    # The reason the two unmatched regions were returned at all -- the peak filter ranks on
-    # a maximum z over 31 cell types, not on an MHB z -- is in the caption. The top-ranked
-    # cell type column above shows the consequence, which is what a reader needs here.
-    # NOT "precision". The frozen inputs establish agreement with a curated reference set;
-    # they do not establish that the 2 unmatched regions are false positives. They may be
-    # real enhancers nobody curated. "Overlap" says only what was measured.
-    # NOT "recovered" either, which is the round-6 change. The review read "2 of 2 curated
-    # fragments recovered" as a claim about COORDINATES, and panel b's own title -- the
-    # windows land 53 and 20 bp off -- is the refusal of that reading. One verb, "overlap",
-    # now carries the relation in the title, the column header and here.
-    # One sentence, both denominators, no repeated subject. The two-line version said
-    # "returned regions" twice to carry 4 words that the single sentence carries in 0.
-    f"{len(matched)} of {N_RET} returned regions overlap "
-    f"{len(matched)} of {len(jac)} curated fragments.",
-    fontsize=BODY, linespacing=1.5)
+# The two denominators -- 2 of 4 returned regions overlap 2 of 2 curated fragments -- are a
+# sentence, so they are in the legend. The table's own "curated overlap" column prints an
+# identifier in two of its four rows and "none" in the other two, which is the same count
+# in the form a reader can check against the marks beside it.
 
 # --------------------------------------------------------------- panel b ---
-head("b", L_X, B_TITLE_T,
-     "Windows land 53 and 20 bp off the curated fragments",
-     "danRer11 chr13; window and fragment both 500 bp")
+# The locus, the assembly and the fact that window and fragment are both 500 bp are in the
+# legend. The lane keeps what a reader reads off the marks: which lane, its Jaccard, the
+# three intervals by name, and how far the window starts before the fragment.
+head("b", C2_X, TOP, C2_X + C2_W)
 
-ax = ax_at(fig, L_X, B_T, L_W, B_H)
+ax = ax_at(fig, C2_X, B_T, C2_W, B_H)
 # The two start-coordinate columns are gone to the caption, which is where the review asked
 # for them: nine digits twice per lane at the 6 pt floor were the densest small text on the
 # page, and a reader uses the OFFSET, which is printed in words beside the marks.
@@ -668,33 +675,31 @@ ax = ax_at(fig, L_X, B_T, L_W, B_H)
 # round 4 removed from panel a, reappearing one panel down. At 2.35 in the drawn 53 bp
 # offset is about 3.2 mm at publication size and the 20 bp offset about 1.2 mm, so the
 # geometry now carries the comparison the panel is making instead of only its direction.
-LANE_IN = 2.35
+LANE_IN = 2.59
 LANE_BP = max(max(L["reg"]["end"], L["win"][1], L["cur"][1]) - L["reg"]["start"]
               for L in lanes)
 assert 800 < LANE_BP < 1200, LANE_BP      # a lane holds one peak; this is its width in bp
 BPL = LANE_BP / LANE_IN                           # bp per inch inside a lane
-ax.set_xlim(-40, L_W * BPL)
+ax.set_xlim(-40, C2_W * BPL)
 ax.set_ylim(B_H / LINE, 0)
 ROWC = {"peak": QUIET, "win": ACC, "cur": INK}
 LABC = {"peak": MUTED, "win": ACC, "cur": INK}
 for li, Ln in enumerate(lanes):
-    # 6.4 lines of lane pitch, not 5.3: the offset annotation moved from 6 pt to 8 pt and
-    # at the old pitch its descender sat on the next lane's header. The extra height was
-    # dead space -- the right column sets the figure height -- so it costs nothing.
-    # The lane pitch sets the panel height, not the other way round. Round 6 gave panel b
-    # the height the right column's reordering freed, as lane separation rather than as
-    # paper between the panel and the footer, and the page is still shorter than round 5's.
+    # The lane pitch sets the panel height, not the other way round: B_ROWS is a sum of the
+    # rows drawn here. Round 7 took it from 7.6 lines to 5.2 because every string in a lane
+    # came down to 6 pt, and the white it leaves between the two lanes is now narrower than
+    # the gap to the row of panels below.
     base, o = 0.45 + li * LANE_PITCH, Ln["reg"]["start"]
     kind = "distal intergenic" if Ln["reg"]["ptype"] == "intergenic" else "proximal promoter"
-    atx(ax, 0, base, f"{kind}     Jaccard {Ln['jac']:.3f}", va="center", fontsize=BODY)
+    atx(ax, 0, base, f"{kind}     Jaccard {Ln['jac']:.3f}", va="center")
     # The window carries the name c prints for it, on the mark itself: that is the whole
     # link between the two panels, and a reader should not have to match coordinates.
     # "ATAC peak", not "accessible ATAC peak": panel a's table heads the same bar with
     # the same two words, and one object carrying two names across two panels is a name
-    # the reader has to reconcile. The subtitle of a already says the peaks are accessible.
+    # the reader has to reconcile.
     # The bar is named by the candidate id alone -- the same string a and c use -- so one
-    # identifier follows one molecule across all three panels. The subtitle says the blue
-    # bar is the window, so the id does not have to.
+    # identifier follows one molecule across all three panels. The legend says the blue
+    # bar is the window the search ranked first, so the id does not have to.
     rows = [("peak", Ln["reg"]["start"], Ln["reg"]["end"], "ATAC peak"),
             ("win", Ln["win"][0], Ln["win"][1], Ln["cand_id"].replace("mhb_16hpf_", "")),
             ("cur", Ln["cur"][0], Ln["cur"][1], "curated")]
@@ -703,10 +708,10 @@ for li, Ln in enumerate(lanes):
         ax.add_patch(Rectangle((s - o, y - 0.35), e - s, 0.70,
                                facecolor=ROWC[key] if filled else "white",
                                edgecolor="none" if filled else INK, linewidth=0.7))
+        ink_to(C2_X + (e - o + 40) / BPL)   # the lane axis starts at -40 bp
         # Every mark is named in BOTH lanes. Round 2 named the grey peak only in the upper
         # lane and the lower grey bar was left for the reader to infer.
-        atx(ax, (LANE_IN + 0.10) * BPL, y, lab, va="center", fontsize=BODY,
-            color=LABC[key])
+        atx(ax, (LANE_IN + 0.08) * BPL, y, lab, va="center", color=LABC[key])
     # The offset between the two 500-bp marks is what sets the Jaccard, so it is drawn.
     # At 20 bp the drawn offset is about 0.7 mm at publication size, which is below what a
     # reader can measure off the page: the printed bp value carries the precision and the
@@ -718,59 +723,42 @@ for li, Ln in enumerate(lanes):
     # two guides 0.6 mm apart renders as a bracket-shaped blob, and a blob that small
     # cannot be measured off the page anyway. The two guides mark the two starts -- which
     # is the direction -- and the printed bp value carries the magnitude.
+    # "53 bp earlier", not "window starts 53 bp earlier". The ruling of 2026-11-08 takes
+    # every sentence off the figure, and this is the panel's headline number, so it stays as
+    # a number with its direction. The two dashed guides say which start is which, and the
+    # legend names the window and the fragment in full.
     assert Ln["offset"] < 0                      # if a window ever starts later, say so
     atx(ax, max(ws, cs) + 0.05 * BPL, base + 4.15,
-        f"window starts {abs(Ln['offset'])} bp earlier", ha="left", va="center",
-        fontsize=BODY)
+        f"{abs(Ln['offset'])} bp earlier", ha="left", va="center")
 # The scale bar sits SB_CLEAR lines under the last lane's offset annotation, which is what
 # B_ROWS reserved for it. Asserting that here means the two cannot drift apart again.
 _sb_b = 0.45 + LANE_PITCH * (len(lanes) - 1) + 4.15 + SB_CLEAR
-assert abs(_sb_b - (B_H / LINE - 0.55)) < 1e-9, (_sb_b, B_H / LINE)
+assert abs(_sb_b - (B_H / LINE - 0.45)) < 1e-9, (_sb_b, B_H / LINE)
 ax.plot([0, 100], [_sb_b] * 2, color=INK, lw=0.9, solid_capstyle="butt")
-atx(ax, 130, _sb_b, "100 bp", va="center", fontsize=BODY, color=INK)
+ink_to(C2_X + 140 / BPL)
+atx(ax, 130, _sb_b, "100 bp", va="center", color=INK)
 
 # --------------------------------------------------------------- panel c ---
 _r8, _r9 = (next(L for L in lanes if L["cand_id"].endswith(s)) for s in ("008", "009"))
-# The title states what a reader should conclude, not which variable is plotted. Round 2
-# gave the two numbers and left the reading to the viewer, and the review read the panel as
-# a blanket claim that neither recovered window clears background. One of them does.
-# The two values are NOT in the title: both are printed beside their own points, and a
-# title that repeats them spends the figure's most prominent line on information the marks
-# already carry. "predicted" is in the title because the title is what a reader takes away
-# at print size, and its evidential status cannot sit only in a note below the axes.
-# "just above", not "above". The margin is +0.0189 against a range that runs to -0.9, and
-# round 4 measured it on the page at about 0.4 mm from the zero rule. A title that says
-# "above" lets a reader carry away a separation the data do not contain; the word that
-# describes what is drawn is the word that goes in the title.
-# Round 6: "One pax2a window from b", not "One recovered window". The two blue rows are
-# identified by where they came from, which panel b labels with the same two strings, and
-# the figure no longer uses a verb that implies coordinate recovery anywhere.
-head("c", R_X, 0.20,
-     "One pax2a window from b is predicted just above\n"
-     "mean background, the other below",
-     # The two ranks are not printed: the rows are sorted by log-gap, so a row's rank is
-     # its position and printing it would spend words on what the order already says.
-     # "blue = b's windows" is gone too. The two blue rows are NAMED pax2a enh_008 and
-     # enh_009, and panel b labels its blue bars with the same two strings, so the
-     # identifier already carries the link and the colour only reinforces it.
-     f"14 designs, {cand.anchor_gene.nunique()} anchor genes, sorted by log-gap")
+# The finding -- one pax2a window from b is predicted just above mean background and the
+# other below -- is the legend's first sentence now. So is the scope: 14 designs from 7
+# anchor genes, sorted by log-gap. The rows are sorted, so a row's rank is its position,
+# and the two blue rows are NAMED pax2a enh_008 and enh_009, which is the same pair of
+# strings panel b labels its blue bars with. The identifier carries the link between the
+# panels; the colour only reinforces it.
+head("c", C3_X, C_T - 0.05, W - 0.14)
 
-# NOTHING SITS BETWEEN THE SUBTITLE AND THE PLOT. Round 5 put the two counts and the
-# specificity limit here, three lines of prose above the evidence, and the round-5 review
-# measured the result: the panel's argument had to be assembled by reading before any mark
-# was reached. The counts are not gone -- they are below the plot with the statistic they
-# count, where a reader meets them after seeing the dots they describe.
-# LBL_W has to hold the longest row name at 8 pt plus the axis pad, or the names hang off
-# the left edge of panel c into the gutter. "lmx1ba prom_013" measures 0.877 in rendered,
-# which is the number that sets this; an estimate from character counts set it 0.06 short
-# and the width guard caught it.
-LBL_W, GAP_W, T_W = 0.98, 0.20, 0.70
-g_x = R_X + LBL_W
-g_w = R_W - LBL_W - GAP_W - T_W
+# LBL_W has to hold the longest row name at 6 pt plus the axis pad, or the names hang off
+# the left edge of the page. "lmx1ba prom_013" measured 0.877 in at 8 pt, so about 0.66 in
+# at 6 pt; an estimate from character counts set the 8 pt figure 0.06 in short and the
+# width guard caught it, so the bound is set with room and asserted either way.
+LBL_W, GAP_W, T_W = 0.76, 0.13, 1.20
+g_x = C3_X + LBL_W
+g_w = C3_W - LBL_W - GAP_W - T_W
 t_x = g_x + g_w + GAP_W
 axg = ax_at(fig, g_x, C_T, g_w, C_H, frame=True)
 axt = ax_at(fig, t_x, C_T, T_W, C_H, frame=True)
-axt.patch.set_visible(False)        # let the row guides drawn in axg show through
+axt.patch.set_visible(False)
 for a in (axg, axt):
     # Half a row of padding, not two: the old limits left a visible empty band above the
     # top row, so the right column spent height on nothing before any data appeared.
@@ -783,14 +771,22 @@ for a in (axg, axt):
 # only ticks at 0.0 and below, the four positive dots had no scale to be read against once
 # their printed values went.
 GX0, GX1 = -0.90, 0.24
+TX_LIM = (0.0, 0.235)
 axg.set_xlim(GX0, GX1)
 
-# One guide per row, carried across the gap into the activity column, so a dot on the right
-# can be read back to its name on the left. Subordinate to every data mark.
-GUIDE_R = GX0 + (t_x + T_W - g_x) / g_w * (GX1 - GX0)
+# One guide per row in EACH plot, so a dot on the right can be read back to its name on the
+# left. Subordinate to every data mark.
+#
+# The guides STOP at the edge of their own plot. Rounds 2 to 6 ran one guide per row across
+# the gutter and into the activity column, and the round-7 review read the result as one
+# scale: two plots with different units, different limits and nothing between them but an
+# interruption in the bottom spine. The gutter is now paper, which is what separates them.
+# It is 3.3 mm, narrower than the 3.8 mm between the rows of panels, so the break inside
+# panel c still reads as smaller than the break between panels.
+assert GAP_W * 25.4 < ROW_GAP * 25.4, (GAP_W, ROW_GAP)
 for k in range(len(cand)):
-    axg.plot([GX0, GUIDE_R], [k, k], color=GREY["faint"], lw=0.3, zorder=0,
-             clip_on=False, solid_capstyle="butt")
+    axg.plot([GX0, GX1], [k, k], color=GREY["faint"], lw=0.3, zorder=0,
+             solid_capstyle="butt")
 
 # The zero rule sits ABOVE the markers, not under them. enh_009's log-gap is +0.0189,
 # which is 0.4 mm from zero at this scale and smaller than the marker: with the rule
@@ -798,13 +794,13 @@ for k in range(len(cand)):
 # whole claim. With the rule on top it visibly cuts the dot off-centre. The scale is NOT
 # expanded to make the margin look larger -- the margin really is that small.
 #
-# Round 4 measured that cut: at this scale +0.0189 is 1.22 pt from the rule, a 3.6 pt
+# Round 4 measured that cut: at the old width +0.0189 was 1.22 pt from the rule, a 3.6 pt
 # marker has a 1.80 pt radius, and MS_DOT is set so the rule crosses past 80% of the
-# radius instead of round 3's 68%. Round 5 keeps the measurement and demotes what it
-# proves. 0.43 mm of displacement is a hint, not a sign a reader can rely on in print, and
-# an assert about a radius ratio cannot make it one. The DEPENDABLE sign cue is the signed
-# value printed beside the dot, and that string now carries a white halo so it stays
-# readable wherever it falls. The geometry supports the number; it does not replace it.
+# radius. Round 7 gives the axis the full page width that the removed prose paid for, and
+# the same margin now draws about four times further from the rule, so the assertion has
+# slack rather than sitting on its bound. The DEPENDABLE sign cue is still the signed value
+# printed beside the dot, and that string carries a white halo so it stays readable
+# wherever it falls. The geometry supports the number; it does not replace it.
 MS_DOT, ZERO_LW = 2.8, 0.40
 _pt_per_unit = (g_w * 72) / (GX1 - GX0)
 assert min(abs(float(cand.loc[cand.candidate_id == i, "decima_log_gap"].iloc[0]))
@@ -821,26 +817,29 @@ for k, r in cand.iterrows():
              zorder=3, mfc=col if marked else "white", mec=col, mew=0.7)
     axt.plot([r.decima_target_mean], [k], marker="o", ms=2.8, ls="none",
              mfc=col if marked else QUIET_D, mec="none", zorder=3)
+    axt.plot(TX_LIM, [k, k], color=GREY["faint"], lw=0.3, zorder=0,
+             solid_capstyle="butt")
     short = r.candidate_id.replace("mhb_16hpf_", "")
-    atx(axg, -0.055, k, f"{r.anchor_gene} {short}",
+    # The pad is 0.012 of the axis, not 0.055. At the round-6 width that was 1.5 mm; at the
+    # full-page width it would have been 5.6 mm of paper between a name and its own row.
+    atx(axg, -0.012, k, f"{r.anchor_gene} {short}",
         transform=axg.get_yaxis_transform(), ha="right", va="center",
-        fontsize=BODY, color=ACC if marked else INK)
-    # ONLY the two recovered windows print a value. Round 3 also printed the three other
+        color=ACC if marked else INK)
+    # ONLY the two windows from b print a value. Round 3 also printed the three other
     # positives, and at 170 mm four decimals on four near-coincident dots cost attention
     # that the recovery claim needed: +0.0189 against +0.0187 is a distinction a reader of
-    # THIS figure never has to make. The count above zero is stated in words above the
-    # panel instead, and the two rows the figure argues about keep their exact values.
+    # THIS figure never has to make. How many designs clear the mean is in the legend, and
+    # the two rows the figure argues about keep their exact values.
     if marked:
-        # 8 pt with a white halo. This string, not the dot's position, is what tells a
-        # reader which side of the mean background enh_009 falls on, so it is set at the
-        # size the rest of the figure's readable text uses and it is not allowed to sit
-        # under a row guide or the zero rule.
+        # This string, not the dot's position, is what tells a reader which side of the
+        # mean background enh_009 falls on, so it carries a white halo and is not allowed
+        # to sit under a row guide or the zero rule. 6 pt, like everything but the letters.
         _a = axg.annotate(_count(sgn(r.decima_log_gap)),
-                          (r.decima_log_gap + (0.042 if r.decima_log_gap > 0 else -0.042),
+                          (r.decima_log_gap + (0.014 if r.decima_log_gap > 0 else -0.014),
                            k),
                           ha="left" if r.decima_log_gap > 0 else "right", va="center",
-                          fontsize=BODY, color=ACC, zorder=6, path_effects=HALO)
-        _guard(_a, True)
+                          fontsize=SMALL, color=ACC, zorder=6, path_effects=HALO)
+        _guard(_a)
 
 # NO tick above zero. A tick at 0.2 was tried and removed after looking at the render: the
 # activity axis starts 5 mm to the right and its first tick is 0.0, so "0.2  0.0  0.1  0.2"
@@ -848,72 +847,22 @@ for k, r in cand.iterrows():
 # 0.0 and -0.4 ticks already set 0.4 units of spacing, which is what the positive side
 # needs to be read against, and the one positive value the figure argues about is printed.
 axg.set_xticks([-0.8, -0.4, 0.0])
-axt.set_xlim(0, 0.235)
+axt.set_xlim(*TX_LIM)
 axt.set_xticks([0, 0.1, 0.2])
 axt.tick_params(axis="x", pad=1.4)
-# EACH AXIS IS NAMED UNDER ITSELF. Round 5 hung the whole definition -- name, equation,
-# epsilon and background -- flush at R_X, which put it under the row-name column well left
-# of the axis it describes, while "T, predicted MHB activity" sat directly under its own
-# axis. The review measured that inconsistency. The two axes now carry matching short
-# titles at their own left edges, and the definition is a separate note below both.
-_axl = ftx(g_x, C_AXLAB_T, "log-gap", fontsize=BODY)
-_PAIRS.append((_axl,
-               ftx(t_x, C_AXLAB_T, "T, predicted\nMHB activity",
-                   wide=True, fontsize=BODY, linespacing=1.5), 0.10))
+# EACH AXIS IS NAMED UNDER ITSELF, and an axis label is one of the few kinds of string the
+# ruling leaves on an SI figure. What the log-gap IS -- the equation, the epsilon and the
+# background set -- is a definition, so it is in the legend, with the counts that used to
+# sit under it. The epsilon matters there because it is 0 in SI-X3, 0.01 here and in SI-06,
+# and 0.1 in SI-01/02/03/05/X1/X2: a log-gap is not comparable across the SI set without it.
+_axl = ftx(g_x, C_AXLAB_T, "log-gap")
+_PAIRS.append((_axl, ftx(t_x, C_AXLAB_T, "T, predicted MHB activity"), 0.10))
 
-# ONE note for the statistic: what it is, what B is, and how many designs clear it. The
-# counts moved here from above the plot, so a reader meets the dots first and the number
-# that summarises them second, and both counts keep their own denominator in full.
-# The epsilon is here because it is 0 in SI-X3, 0.01 here and in SI-06, and 0.1 in
-# SI-01/02/03/05/X1/X2: a log-gap is not comparable across the SI set without it.
-ftx(R_X, C_DEF_T,
-    "ln(T + ε) − ln(B + ε), natural log, ε = 0.01.\n"
-    f"B = mean of {int(bkg.sum())} background heads.\n"
-    # Both counts keep their own denominator. Round 4's failure was "3 of 14 the
-    # non-neural 17", which dropped the verb and the noun; "against the 17 non-neural
-    # heads" keeps both, so the second count still names the background set it used.
-    f"{N_POS} of {len(cand)} designs clear that mean, {N_POS_NON} of {len(cand)} "
-    f"against\nthe {int(non.sum())} non-neural heads alone. Clearing a mean is\n"
-    "not a specificity test.",
-    wide=True, fontsize=BODY, linespacing=1.5)
-
-# ONE block for provenance, not two. Round 5 split the oracle and the scaffold into two
-# two-line statements, and the review counted them among the six separate text blocks
-# wrapped around this plot. They are one kind of thing -- what produced these numbers and
-# in what context -- so they are one block, and every qualification survives the merge:
-# the checkpoint's name, that the values are predictions, the scaffold, and that it was
-# inferred rather than recorded. The file names say daniocell and the contents are
-# Zebrahub, so the checkpoint can never be cited from the file names; that correction and
-# the literal insertion_site: null are in the caption.
-ftx(R_X, C_ORACLE_T,
-    "Zebrahub Decima at 16 hpf; model predictions,\n"
-    "not measurements. Legacy chr4+EBFP scaffold,\n"
-    "inferred: T is not comparable across SI panels.",
-    fontsize=BODY, linespacing=1.5)
-
-# ---------------------------------------------------------------- footer ---
-# ONE block for everything about which designs panel c scores, and the LIMITATION opens
-# it. Round 3 opened with "UNVERIFIED: ... for the author to check", which the review read
-# as an unresolved production instruction rather than as a scientific limit, and it argued
-# half the same point under panel a. The UNVERIFIED flag stays, because the author asked
-# for unverified material to be visible on the figure rather than only in a report; the
-# production phrasing goes, because the flag alone already names what is unchecked.
-# Round 5 drops the parenthesis "(the other 2 have MHB z at most 2.05)". It was the densest
-# clause in the densest block, it needed its own sentence to explain which z it bounded,
-# and panel a already shows the same fact in a form a reader can use: every returned region
-# prints its TOP-RANKED cell type, so "MHB is top for exactly two of the four" is on the
-# page as evidence rather than as an assertion. The bound, and the point that 2.05 sits
-# just above the z >= 2.0 threshold the search used, are in the caption.
-# Round 6 cuts this from 38 words over two full-width lines to 16 on one, which is the
-# review's own suggested fix. The argument it spelled out is now carried by the statement
-# itself: if two rules pick the same regions, these inputs cannot say which applied. The
-# bounds, the empty v3_top1_celltype column and the her5 design below the z threshold are
-# in the caption and in verification.json. The UNVERIFIED flag stays and opens the line,
-# because the author asked for unverified material to be visible on the figure.
-ftx(L_X, FOOT_T,
-    f"Cohort selection UNVERIFIED: at pax2a, MHB-top status and curated overlap pick the "
-    f"same {len(matched)} regions.",
-    wide=True, fontsize=BODY)
+# NO footer. The oracle, the scaffold, the specificity limit and the UNVERIFIED cohort rule
+# were six lines of prose wrapped around the marks; all four are in the legend now, and the
+# UNVERIFIED flag is carried to the author in the restyle packet as well, so taking it off
+# the page does not take it out of their view. The assertion that used to pin those strings
+# to the drawn text now pins them to caption.md, below.
 
 # ===========================================================================
 # 3. Write
@@ -921,17 +870,21 @@ ftx(L_X, FOOT_T,
 
 N_WORDS = sum(WORDS)
 assert WORD_MIN <= N_WORDS <= WORD_MAX, N_WORDS
-_ALL = " ".join(TEXTS).replace("\n", " ")
-_missing = [t for t in REQUIRED if t not in _ALL]
+# Every commitment the figure used to print must be in the legend it moved to. caption.md
+# is read as one whitespace-collapsed string, because a phrase that straddles a line break
+# in the file is still one phrase on the page.
+_CAPTION = " ".join((HERE / "caption.md").read_text().split())
+_missing = [t for t in REQUIRED if t not in _CAPTION]
 assert not _missing, _missing
-N_BOXED = check_widths()
+N_BOXED, ROW1_GAP_MM = check_widths()
 
 paths = save_all(fig, OUT)
 (HERE / "verification.json").write_text(json.dumps({
     "font_resolved": FONT,
     "figure_mm": [round(W * 25.4, 1), round(H * 25.4, 1)],
     "on_figure_words": N_WORDS,
-    "on_figure_required_strings": REQUIRED,
+    "row1_panel_gap_mm": ROW1_GAP_MM,
+    "required_strings_asserted_in_caption": REQUIRED,
     "checkpoint": "Zebrahub Decima (file names say daniocell; contents are Zebrahub)",
     "n_tasks": int(len(tasks)), "n_timepoints": len(TPS), "last_timepoint": TPS[-1],
     "prediction_array_shape": list(pred.shape),
@@ -981,7 +934,7 @@ paths = save_all(fig, OUT)
     "synthetic_data": False,
 }, indent=2) + "\n")
 print(f"font={FONT}  {W*25.4:.0f} x {H*25.4:.1f} mm   on-figure words={N_WORDS} "
-      f"(max {WORD_MAX})   strings={N_BOXED}")
+      f"(max {WORD_MAX})   strings={N_BOXED}   a|b gap {ROW1_GAP_MM} mm")
 print(f"funnel {N_TOTAL} -> {N_RET}; {len(matched)}/{N_RET} returned regions overlap "
       f"{len(matched)}/{len(jac)} curated fragments, neither exactly;  "
       f"log-gap eps={EPS} natural log;  {N_POS}/{len(cand)} above mean background")
