@@ -1,0 +1,658 @@
+{
+  "kind": "direct_expression_calibration",
+  "started_utc": "2026-11-25T17:04:57+00:00",
+  "entrypoint": "agenticcre.sdk.tools.zebrahub_tools.zebrahub_de_genes",
+  "collection_id": "051dcb93-8464-4f9a-86e5-6db84a90e425",
+  "collection_url": "https://api.cellxgene.cziscience.com/curation/v1/collections/051dcb93-8464-4f9a-86e5-6db84a90e425",
+  "parameters": {
+    "max_cells": 1000,
+    "top_n": 5
+  },
+  "environment": {
+    "anndata": "0.12.19",
+    "scanpy": "1.11.5"
+  },
+  "limitations": "Each case is a cell-level Wilcoxon comparison in one public stage dataset. Effects across individual embryos and independent-embryo replication were not assessed. Direct calls provide a data and sampling reference for the separate agent evaluation.",
+  "finished_utc": "2026-11-25T17:07:43+00:00",
+  "code_revision": "98b13f856c24529ce1dd820e65ce0ba2579b80bd",
+  "sampling": "Each call used the production tool’s random seed of 0 and one named background group. max_cells applies to the target and background combined.",
+  "runtime_warning": "Scanpy emitted “invalid value encountered in divide” during the tie-corrected Wilcoxon calculation. Scanpy 1.11.5 assigns a zero score to undefined z-scores. All 60 reported top genes had finite log fold changes and adjusted p-values.",
+  "cases": [
+    {
+      "case_id": "heart-myotome-16hpf",
+      "dataset": "zf_atlas_16hpf_v4_release",
+      "dataset_id": "e6930ca8-0ae9-4282-939e-538d27343d30",
+      "dataset_version_id": "d8051baa-e2cf-492d-9b1f-e8c0f507e4cd",
+      "timepoint": "16hpf",
+      "target": "heart",
+      "background": "myotome",
+      "available_cells": {
+        "target": 285,
+        "background": 167
+      },
+      "status": "passed",
+      "sampled_cells": {
+        "target": 285,
+        "background": 167
+      },
+      "n_cells_used": 452,
+      "method": "wilcoxon",
+      "label_column": "zebrafish_anatomy_ontology_class",
+      "top_genes": [
+        {
+          "feature_id": "ENSDARG00000069388",
+          "feature_name": "tmem88b",
+          "log2fc": 6.351625442504883,
+          "adj_pval": 4.0500063947719145e-69
+        },
+        {
+          "feature_id": "ENSDARG00000023963",
+          "feature_name": "tpm4a",
+          "log2fc": 3.2645175457000732,
+          "adj_pval": 6.094415173076134e-63
+        },
+        {
+          "feature_id": "ENSDARG00000055647",
+          "feature_name": "ftr82",
+          "log2fc": 6.178170680999756,
+          "adj_pval": 6.741826979119022e-63
+        },
+        {
+          "feature_id": "ENSDARG00000101766",
+          "feature_name": "ptmab",
+          "log2fc": 2.3366787433624268,
+          "adj_pval": 6.228570805054907e-62
+        },
+        {
+          "feature_id": "ENSDARG00000037870",
+          "feature_name": "actb2",
+          "log2fc": 1.7836105823516846,
+          "adj_pval": 1.385025973125269e-61
+        }
+      ]
+    },
+    {
+      "case_id": "neural-plate-regions-10hpf",
+      "dataset": "zf_atlas_10hpf_v4_release",
+      "dataset_id": "06635970-b870-42bb-b5b7-ad6c06dde014",
+      "dataset_version_id": "55bcb42a-32b1-4cfd-a944-5a58382626a4",
+      "timepoint": "10hpf",
+      "target": "anterior neural plate",
+      "background": "hindbrain neural plate",
+      "available_cells": {
+        "target": 144,
+        "background": 136
+      },
+      "status": "passed",
+      "sampled_cells": {
+        "target": 144,
+        "background": 136
+      },
+      "n_cells_used": 280,
+      "method": "wilcoxon",
+      "label_column": "zebrafish_anatomy_ontology_class",
+      "top_genes": [
+        {
+          "feature_id": "ENSDARG00000070107",
+          "feature_name": "six7",
+          "log2fc": 6.091951370239258,
+          "adj_pval": 3.174832769004302e-44
+        },
+        {
+          "feature_id": "ENSDARG00000011235",
+          "feature_name": "OTX2",
+          "log2fc": 4.790922164916992,
+          "adj_pval": 4.4704623438303567e-44
+        },
+        {
+          "feature_id": "ENSDARG00000033172",
+          "feature_name": "nr2f5",
+          "log2fc": 5.008641719818115,
+          "adj_pval": 4.4704623438303567e-44
+        },
+        {
+          "feature_id": "ENSDARG00000034138",
+          "feature_name": "shisa2a",
+          "log2fc": 4.197925090789795,
+          "adj_pval": 2.1385373306442585e-43
+        },
+        {
+          "feature_id": "ENSDARG00000053684",
+          "feature_name": "ALDOB",
+          "log2fc": 1.9553780555725098,
+          "adj_pval": 2.800036604100894e-43
+        }
+      ]
+    },
+    {
+      "case_id": "somite-segmental-plate-12hpf",
+      "dataset": "zf_atlas_12hpf_v4_release",
+      "dataset_id": "0c27ac2a-694c-4c45-952c-753abc90f910",
+      "dataset_version_id": "4de3cc8d-d4c5-4ef8-b285-d1f2f0b06c39",
+      "timepoint": "12hpf",
+      "target": "somite",
+      "background": "segmental plate",
+      "available_cells": {
+        "target": 472,
+        "background": 566
+      },
+      "status": "passed",
+      "sampled_cells": {
+        "target": 472,
+        "background": 528
+      },
+      "n_cells_used": 1000,
+      "method": "wilcoxon",
+      "label_column": "zebrafish_anatomy_ontology_class",
+      "top_genes": [
+        {
+          "feature_id": "ENSDARG00000005185",
+          "feature_name": "CPN1",
+          "log2fc": 4.3243889808654785,
+          "adj_pval": 1.397578879469369e-150
+        },
+        {
+          "feature_id": "ENSDARG00000078518",
+          "feature_name": "kazald2",
+          "log2fc": 3.7215514183044434,
+          "adj_pval": 4.764750318280637e-144
+        },
+        {
+          "feature_id": "ENSDARG00000015559",
+          "feature_name": "FSTL1",
+          "log2fc": 4.631860733032227,
+          "adj_pval": 8.587818690949883e-143
+        },
+        {
+          "feature_id": "ENSDARG00000002937",
+          "feature_name": "meis1a",
+          "log2fc": 3.6270904541015625,
+          "adj_pval": 3.359189028129535e-139
+        },
+        {
+          "feature_id": "ENSDARG00000028213",
+          "feature_name": "TTN",
+          "log2fc": 5.313841342926025,
+          "adj_pval": 1.1803390454489368e-138
+        }
+      ]
+    },
+    {
+      "case_id": "periderm-epidermis-14hpf",
+      "dataset": "zf_atlas_14hpf_v4_release",
+      "dataset_id": "a1bfd76a-0e7f-4c5c-a054-cd0357d0df5e",
+      "dataset_version_id": "01a2f9c8-1b5a-432e-91b8-623973c03fcd",
+      "timepoint": "14hpf",
+      "target": "periderm",
+      "background": "epidermal cell",
+      "available_cells": {
+        "target": 114,
+        "background": 347
+      },
+      "status": "passed",
+      "sampled_cells": {
+        "target": 114,
+        "background": 347
+      },
+      "n_cells_used": 461,
+      "method": "wilcoxon",
+      "label_column": "zebrafish_anatomy_ontology_class",
+      "top_genes": [
+        {
+          "feature_id": "ENSDARG00000003091",
+          "feature_name": "oclnb",
+          "log2fc": 9.773762702941895,
+          "adj_pval": 1.7513168683042883e-92
+        },
+        {
+          "feature_id": "ENSDARG00000004748",
+          "feature_name": "zgc:100868",
+          "log2fc": 10.370001792907715,
+          "adj_pval": 2.407314834708393e-92
+        },
+        {
+          "feature_id": "ENSDARG00000057984",
+          "feature_name": "eps8l1a",
+          "log2fc": 9.02666187286377,
+          "adj_pval": 2.407314834708393e-92
+        },
+        {
+          "feature_id": "ENSDARG00000038639",
+          "feature_name": "ELOVL3",
+          "log2fc": 10.730273246765137,
+          "adj_pval": 4.310662952135717e-92
+        },
+        {
+          "feature_id": "ENSDARG00000073723",
+          "feature_name": "zgc:194679",
+          "log2fc": 9.78773021697998,
+          "adj_pval": 1.2915008972319743e-91
+        }
+      ]
+    },
+    {
+      "case_id": "optic-vesicle-lens-16hpf",
+      "dataset": "zf_atlas_16hpf_v4_release",
+      "dataset_id": "e6930ca8-0ae9-4282-939e-538d27343d30",
+      "dataset_version_id": "d8051baa-e2cf-492d-9b1f-e8c0f507e4cd",
+      "timepoint": "16hpf",
+      "target": "optic vesicle",
+      "background": "lens placode",
+      "available_cells": {
+        "target": 444,
+        "background": 256
+      },
+      "status": "passed",
+      "sampled_cells": {
+        "target": 444,
+        "background": 256
+      },
+      "n_cells_used": 700,
+      "method": "wilcoxon",
+      "label_column": "zebrafish_anatomy_ontology_class",
+      "top_genes": [
+        {
+          "feature_id": "ENSDARG00000071684",
+          "feature_name": "rx1",
+          "log2fc": 6.819761276245117,
+          "adj_pval": 1.7324047005727587e-104
+        },
+        {
+          "feature_id": "ENSDARG00000053684",
+          "feature_name": "ALDOB",
+          "log2fc": 2.180187940597534,
+          "adj_pval": 5.141961839928641e-97
+        },
+        {
+          "feature_id": "ENSDARG00000103791",
+          "feature_name": "NME1",
+          "log2fc": 1.0151112079620361,
+          "adj_pval": 2.999134390796056e-89
+        },
+        {
+          "feature_id": "ENSDARG00000035694",
+          "feature_name": "stm",
+          "log2fc": 3.412635087966919,
+          "adj_pval": 2.0458086247541175e-80
+        },
+        {
+          "feature_id": "ENSDARG00000009447",
+          "feature_name": "atp5mc3b",
+          "log2fc": 0.7551224827766418,
+          "adj_pval": 5.160403214641211e-76
+        }
+      ]
+    },
+    {
+      "case_id": "neural-crest-otic-19hpf",
+      "dataset": "zf_atlas_19hpf_v4_release",
+      "dataset_id": "21fc706e-89da-487f-84d8-11520be15618",
+      "dataset_version_id": "81454438-e212-4019-8eff-88e5e2352ade",
+      "timepoint": "19hpf",
+      "target": "neural crest",
+      "background": "otic placode",
+      "available_cells": {
+        "target": 291,
+        "background": 273
+      },
+      "status": "passed",
+      "sampled_cells": {
+        "target": 291,
+        "background": 273
+      },
+      "n_cells_used": 564,
+      "method": "wilcoxon",
+      "label_column": "zebrafish_anatomy_ontology_class",
+      "top_genes": [
+        {
+          "feature_id": "ENSDARG00000062262",
+          "feature_name": "ednrab",
+          "log2fc": 6.280337333679199,
+          "adj_pval": 1.8179458418839503e-87
+        },
+        {
+          "feature_id": "ENSDARG00000023290",
+          "feature_name": "FABP3",
+          "log2fc": 2.527803897857666,
+          "adj_pval": 1.183177836751338e-84
+        },
+        {
+          "feature_id": "ENSDARG00000070360",
+          "feature_name": "inka1a",
+          "log2fc": 6.289859294891357,
+          "adj_pval": 1.1203930949429181e-83
+        },
+        {
+          "feature_id": "ENSDARG00000104431",
+          "feature_name": "SLC1A3",
+          "log2fc": 2.7492473125457764,
+          "adj_pval": 7.550706482276674e-77
+        },
+        {
+          "feature_id": "ENSDARG00000105570",
+          "feature_name": "crestin",
+          "log2fc": 5.755259990692139,
+          "adj_pval": 2.5655682241925127e-76
+        }
+      ]
+    },
+    {
+      "case_id": "cardiac-muscle-myotome-24hpf",
+      "dataset": "zf_atlas_24hpf_v4_release",
+      "dataset_id": "6219124e-8a8c-415d-beb4-118510b12d90",
+      "dataset_version_id": "a277d513-d874-4870-85a3-702353936852",
+      "timepoint": "24hpf",
+      "target": "cardiac muscle cell",
+      "background": "myotome",
+      "available_cells": {
+        "target": 162,
+        "background": 771
+      },
+      "status": "passed",
+      "sampled_cells": {
+        "target": 162,
+        "background": 771
+      },
+      "n_cells_used": 933,
+      "method": "wilcoxon",
+      "label_column": "zebrafish_anatomy_ontology_class",
+      "top_genes": [
+        {
+          "feature_id": "ENSDARG00000035322",
+          "feature_name": "myh7bb",
+          "log2fc": 6.504523754119873,
+          "adj_pval": 1.6951413716793753e-123
+        },
+        {
+          "feature_id": "ENSDARG00000100940",
+          "feature_name": "NR5A2",
+          "log2fc": 6.352565288543701,
+          "adj_pval": 7.706426219727295e-117
+        },
+        {
+          "feature_id": "ENSDARG00000057911",
+          "feature_name": "ACTC1",
+          "log2fc": 6.294745922088623,
+          "adj_pval": 2.2537883625547273e-116
+        },
+        {
+          "feature_id": "ENSDARG00000068888",
+          "feature_name": "KLHL41",
+          "log2fc": 5.470658302307129,
+          "adj_pval": 9.767375311840218e-115
+        },
+        {
+          "feature_id": "ENSDARG00000104836",
+          "feature_name": "MYOM1",
+          "log2fc": 6.913270473480225,
+          "adj_pval": 5.59414167196251e-113
+        }
+      ]
+    },
+    {
+      "case_id": "blood-vasculature-24hpf",
+      "dataset": "zf_atlas_24hpf_v4_release",
+      "dataset_id": "6219124e-8a8c-415d-beb4-118510b12d90",
+      "dataset_version_id": "a277d513-d874-4870-85a3-702353936852",
+      "timepoint": "24hpf",
+      "target": "hematopoietic system",
+      "background": "blood vasculature",
+      "available_cells": {
+        "target": 946,
+        "background": 359
+      },
+      "status": "passed",
+      "sampled_cells": {
+        "target": 641,
+        "background": 359
+      },
+      "n_cells_used": 1000,
+      "method": "wilcoxon",
+      "label_column": "zebrafish_anatomy_ontology_class",
+      "top_genes": [
+        {
+          "feature_id": "ENSDARG00000045144",
+          "feature_name": "hbae4",
+          "log2fc": 7.0153279304504395,
+          "adj_pval": 1.0066155029293655e-153
+        },
+        {
+          "feature_id": "ENSDARG00000038643",
+          "feature_name": "alas2",
+          "log2fc": 7.2565717697143555,
+          "adj_pval": 7.247776867664258e-153
+        },
+        {
+          "feature_id": "ENSDARG00000058725",
+          "feature_name": "RFESD",
+          "log2fc": 7.079432010650635,
+          "adj_pval": 9.057052907816159e-153
+        },
+        {
+          "feature_id": "ENSDARG00000044125",
+          "feature_name": "txnb",
+          "log2fc": 6.073282718658447,
+          "adj_pval": 3.285307411802526e-152
+        },
+        {
+          "feature_id": "ENSDARG00000011166",
+          "feature_name": "cahz",
+          "log2fc": 6.818970203399658,
+          "adj_pval": 3.285307411802526e-152
+        }
+      ]
+    },
+    {
+      "case_id": "melanocyte-xanthophore-2dpf",
+      "dataset": "zf_atlas_2dpf_v4_release",
+      "dataset_id": "ffcbb546-dee0-4073-bd21-22abdd88aa49",
+      "dataset_version_id": "a89610a3-019b-42bc-8dcb-cded8a1a5ee0",
+      "timepoint": "2dpf",
+      "target": "melanocyte",
+      "background": "xanthophore",
+      "available_cells": {
+        "target": 121,
+        "background": 107
+      },
+      "status": "passed",
+      "sampled_cells": {
+        "target": 121,
+        "background": 107
+      },
+      "n_cells_used": 228,
+      "method": "wilcoxon",
+      "label_column": "zebrafish_anatomy_ontology_class",
+      "top_genes": [
+        {
+          "feature_id": "ENSDARG00000090634",
+          "feature_name": "SMIM29",
+          "log2fc": 5.53248405456543,
+          "adj_pval": 9.899414887349481e-27
+        },
+        {
+          "feature_id": "ENSDARG00000092240",
+          "feature_name": "si:ch211-243a20.3",
+          "log2fc": 31.494667053222656,
+          "adj_pval": 8.155415829570037e-22
+        },
+        {
+          "feature_id": "ENSDARG00000070155",
+          "feature_name": "tuba8l3",
+          "log2fc": 6.761477470397949,
+          "adj_pval": 9.580646371369218e-22
+        },
+        {
+          "feature_id": "ENSDARG00000011076",
+          "feature_name": "zgc:91968",
+          "log2fc": 32.53486251831055,
+          "adj_pval": 6.005904785705699e-20
+        },
+        {
+          "feature_id": "ENSDARG00000070991",
+          "feature_name": "MLPH",
+          "log2fc": 30.734594345092773,
+          "adj_pval": 3.8333513349851447e-17
+        }
+      ]
+    },
+    {
+      "case_id": "neuroblast-neuron-3dpf",
+      "dataset": "zf_atlas_3dpf_v4_release",
+      "dataset_id": "dc48e814-6e58-4052-aa48-ea3fba1ac232",
+      "dataset_version_id": "023d044b-5b29-4b16-8411-b3c4bc75402c",
+      "timepoint": "3dpf",
+      "target": "neuroblast",
+      "background": "neuron",
+      "available_cells": {
+        "target": 1029,
+        "background": 1896
+      },
+      "status": "passed",
+      "sampled_cells": {
+        "target": 500,
+        "background": 500
+      },
+      "n_cells_used": 1000,
+      "method": "wilcoxon",
+      "label_column": "zebrafish_anatomy_ontology_class",
+      "top_genes": [
+        {
+          "feature_id": "ENSDARG00000007697",
+          "feature_name": "FABP7",
+          "log2fc": 3.9060065746307373,
+          "adj_pval": 7.573891114555304e-90
+        },
+        {
+          "feature_id": "ENSDARG00000021864",
+          "feature_name": "RPLP1",
+          "log2fc": 0.8778665065765381,
+          "adj_pval": 1.3441207942637814e-89
+        },
+        {
+          "feature_id": "ENSDARG00000036875",
+          "feature_name": "RPS12",
+          "log2fc": 0.8788577914237976,
+          "adj_pval": 5.319973485811446e-82
+        },
+        {
+          "feature_id": "ENSDARG00000092807",
+          "feature_name": "si:dkey-151g10.6",
+          "log2fc": 0.8842979669570923,
+          "adj_pval": 2.2988531984343374e-80
+        },
+        {
+          "feature_id": "ENSDARG00000032725",
+          "feature_name": "rps27a",
+          "log2fc": 0.7302675843238831,
+          "adj_pval": 1.5903061868826458e-78
+        }
+      ]
+    },
+    {
+      "case_id": "macrophage-neutrophil-5dpf",
+      "dataset": "zf_atlas_5dpf_v4_release",
+      "dataset_id": "03a2d90e-f2cb-409d-8e4b-863eddd00296",
+      "dataset_version_id": "1117ea08-ca7e-4b08-9e73-8bae9fd196ad",
+      "timepoint": "5dpf",
+      "target": "macrophage",
+      "background": "neutrophil",
+      "available_cells": {
+        "target": 609,
+        "background": 245
+      },
+      "status": "passed",
+      "sampled_cells": {
+        "target": 609,
+        "background": 245
+      },
+      "n_cells_used": 854,
+      "method": "wilcoxon",
+      "label_column": "zebrafish_anatomy_ontology_class",
+      "top_genes": [
+        {
+          "feature_id": "ENSDARG00000013771",
+          "feature_name": "ctss2.2",
+          "log2fc": 10.997106552124023,
+          "adj_pval": 1.649336892655304e-100
+        },
+        {
+          "feature_id": "ENSDARG00000043436",
+          "feature_name": "c1ql1",
+          "log2fc": 12.241047859191895,
+          "adj_pval": 1.5679023972655916e-95
+        },
+        {
+          "feature_id": "ENSDARG00000055290",
+          "feature_name": "MPEG1",
+          "log2fc": 32.388668060302734,
+          "adj_pval": 6.680422938016186e-94
+        },
+        {
+          "feature_id": "ENSDARG00000055120",
+          "feature_name": "CTSB",
+          "log2fc": 4.741401672363281,
+          "adj_pval": 3.203140070340976e-93
+        },
+        {
+          "feature_id": "ENSDARG00000024540",
+          "feature_name": "tspan36",
+          "log2fc": 8.237600326538086,
+          "adj_pval": 3.612710085189548e-92
+        }
+      ]
+    },
+    {
+      "case_id": "rod-cone-10dpf",
+      "dataset": "zf_atlas_10dpf_v4_release",
+      "dataset_id": "b4a101bc-f02f-49d3-9c41-74de64b70441",
+      "dataset_version_id": "dc74007c-ecdc-458a-bd54-6148a81d464a",
+      "timepoint": "10dpf",
+      "target": "retinal rod cell",
+      "background": "retinal cone cell",
+      "available_cells": {
+        "target": 320,
+        "background": 960
+      },
+      "status": "passed",
+      "sampled_cells": {
+        "target": 320,
+        "background": 680
+      },
+      "n_cells_used": 1000,
+      "method": "wilcoxon",
+      "label_column": "zebrafish_anatomy_ontology_class",
+      "top_genes": [
+        {
+          "feature_id": "ENSDARG00000012125",
+          "feature_name": "CNGA1",
+          "log2fc": 9.153656959533691,
+          "adj_pval": 1.5169956663107106e-186
+        },
+        {
+          "feature_id": "ENSDARG00000026926",
+          "feature_name": "ROM1",
+          "log2fc": 8.342625617980957,
+          "adj_pval": 2.047631632451775e-183
+        },
+        {
+          "feature_id": "ENSDARG00000100139",
+          "feature_name": "si:ch211-113d22.2",
+          "log2fc": 8.393718719482422,
+          "adj_pval": 6.117824024378298e-181
+        },
+        {
+          "feature_id": "ENSDARG00000044199",
+          "feature_name": "GNAT1",
+          "log2fc": 8.802818298339844,
+          "adj_pval": 5.089977631343982e-180
+        },
+        {
+          "feature_id": "ENSDARG00000012610",
+          "feature_name": "saga",
+          "log2fc": 8.632500648498535,
+          "adj_pval": 2.531056227827579e-178
+        }
+      ]
+    }
+  ]
+}

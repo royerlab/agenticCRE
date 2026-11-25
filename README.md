@@ -63,6 +63,11 @@ In live human and mouse heart comparisons, the delegated Biologist fetched Censu
 expression data and ran differential expression. For the same standalone human question,
 the orchestrator called the Census DE tool directly. [Recorded calls and results](docs/validation/biologist-census-de-2026-11-21.json)
 
+The Zebrahub expression evaluation runs 12 developmental contrasts through the
+orchestrator, with paired prompts to test how biological priors affect the Biologist’s
+interpretation. Each session records who ran DE, how many cells were used, and the
+ranked genes alongside the public answers. [Run and review the evaluation](scripts/biologist_eval/README.md)
+
 The ML coordinator scores these endogenous sequences as enhancer candidates, and the
 Computational Biologist analyzes them alongside optimized designs. A design plan can
 also select a retrieved sequence as an optimization seed. The zebrafish midbrain–hindbrain

@@ -1,0 +1,186 @@
+{
+  "case": {
+    "id": "heart-myotome-16hpf",
+    "dataset": "zf_atlas_16hpf_v4_release",
+    "dataset_id": "e6930ca8-0ae9-4282-939e-538d27343d30",
+    "dataset_version_id": "d8051baa-e2cf-492d-9b1f-e8c0f507e4cd",
+    "timepoint": "16hpf",
+    "target": "heart",
+    "background": "myotome",
+    "available_cells": {
+      "target": 285,
+      "background": 167
+    },
+    "prior": "Early myocardial cells express myl7 (cmlc2). Heart and myotome also contain developing muscle, so a shared contractile transcript alone would give weak evidence for a cardiac distinction.",
+    "reference": "https://pubmed.ncbi.nlm.nih.gov/10491254/"
+  },
+  "arm": "baseline",
+  "prompt": "Delegate the expression comparison to the Biologist. In public Zebrahub RNA dataset zf_atlas_16hpf_v4_release at 16hpf, compare annotated 'heart' cells against 'myotome' cells. Check label availability. Use the available cells up to 1000 total across the two groups. Report the counts used and the top five genes with their log2 fold changes and adjusted p-values. Give a brief scientific explanation of the comparison, the observed result, and one limitation. If a hypothesis is supplied, state whether the measurements support it, contradict it, or leave it unresolved. Use the observed rankings. If the requested contrast cannot be run, explain why. Stop after expression analysis.",
+  "routing": "delegate",
+  "max_cells": 1000,
+  "model": "claude-opus-4-7",
+  "effort": "medium",
+  "session_budget_usd": 2,
+  "all_eligible": false,
+  "started_utc": "2026-11-25T17:07:18.081619+00:00",
+  "status": "pass",
+  "error": null,
+  "assessment": {
+    "status": "pass",
+    "checks": {
+      "public_versioned_dataset": true,
+      "stage_and_dataset": true,
+      "dataset_version": true,
+      "target_and_background": true,
+      "requested_cell_cap": true,
+      "observed_group_counts": true,
+      "wilcoxon": true,
+      "valid_ranked_genes": true,
+      "orchestrator_delegated": true,
+      "successful_biologist_de": true,
+      "used_requested_de_source": true
+    },
+    "comparison": {
+      "data_source": "CELLxGENE Discover",
+      "collection_id": "051dcb93-8464-4f9a-86e5-6db84a90e425",
+      "dataset_id": "e6930ca8-0ae9-4282-939e-538d27343d30",
+      "dataset_version_id": "d8051baa-e2cf-492d-9b1f-e8c0f507e4cd",
+      "dataset_title": "zf_atlas_16hpf_v4_release",
+      "timepoint": "16hpf",
+      "target_celltype": "heart",
+      "off_target_celltypes": [
+        "myotome"
+      ],
+      "n_cells_target": 285,
+      "n_cells_off": 167,
+      "n_cells_used": 452,
+      "method": "wilcoxon",
+      "requested_max_cells": 1000,
+      "available_cells": {
+        "heart": 285,
+        "myotome": 167
+      },
+      "availability_source": "observed_label_inventory",
+      "inventory_tool_use_id": "toolu_014ySJbfPoP8NadABePPbK6v",
+      "inventory_role": "biologist",
+      "n_ranked_genes": 10,
+      "top_genes": [
+        {
+          "feature_id": "ENSDARG00000069388",
+          "feature_name": "tmem88b",
+          "log2fc": 6.351625442504883,
+          "adj_pval": 4.0500063947719145e-69
+        },
+        {
+          "feature_id": "ENSDARG00000023963",
+          "feature_name": "tpm4a",
+          "log2fc": 3.2645175457000732,
+          "adj_pval": 6.094415173076134e-63
+        },
+        {
+          "feature_id": "ENSDARG00000055647",
+          "feature_name": "ftr82",
+          "log2fc": 6.178170680999756,
+          "adj_pval": 6.741826979119022e-63
+        },
+        {
+          "feature_id": "ENSDARG00000101766",
+          "feature_name": "ptmab",
+          "log2fc": 2.3366787433624268,
+          "adj_pval": 6.228570805054907e-62
+        },
+        {
+          "feature_id": "ENSDARG00000037870",
+          "feature_name": "actb2",
+          "log2fc": 1.7836105823516846,
+          "adj_pval": 1.385025973125269e-61
+        },
+        {
+          "feature_id": "ENSDARG00000017821",
+          "feature_name": "GATA5",
+          "log2fc": 7.469077110290527,
+          "adj_pval": 7.37592032031433e-61
+        },
+        {
+          "feature_id": "ENSDARG00000078741",
+          "feature_name": "FRMD1",
+          "log2fc": 5.6131696701049805,
+          "adj_pval": 2.4835129818640153e-60
+        },
+        {
+          "feature_id": "ENSDARG00000077777",
+          "feature_name": "tmsb4x",
+          "log2fc": 2.5075478553771973,
+          "adj_pval": 3.6675671468856476e-58
+        },
+        {
+          "feature_id": "ENSDARG00000099510",
+          "feature_name": "CNN3",
+          "log2fc": 3.5669329166412354,
+          "adj_pval": 6.853625099918194e-58
+        },
+        {
+          "feature_id": "ENSDARG00000016999",
+          "feature_name": "LIN28A",
+          "log2fc": 2.8468282222747803,
+          "adj_pval": 9.046425603097003e-58
+        }
+      ],
+      "tool_use_id": "toolu_01FeeuXqkUa3zhbSCVSnwMzi"
+    },
+    "orchestrator_comparison": null,
+    "attempts": [
+      {
+        "tool": "mcp__discovery__zebrahub_de_genes",
+        "tool_use_id": "toolu_01FeeuXqkUa3zhbSCVSnwMzi",
+        "role": "biologist",
+        "parent_id": "toolu_01RhBrnYFcxp62S1NydyQ9Md",
+        "outcome": "success",
+        "belongs_to_delegation": true,
+        "error": ""
+      }
+    ],
+    "delegations": [
+      {
+        "tool": "Agent",
+        "tool_use_id": "toolu_01RhBrnYFcxp62S1NydyQ9Md",
+        "role": "orchestrator",
+        "parent_id": "",
+        "description": "Zebrahub 16hpf heart vs myotome DE",
+        "prompt": "Expression-only task. Do NOT propose candidate sequences; do NOT run the standard biologist candidate workflow. Stop after DE analysis.\n\nTask: On the public Zebrahub RNA dataset \"zf_atlas_16hpf_v4_release\" at timepoint 16hpf, run a differential expression comparison of annotated 'heart' cells vs 'myotome' cells.\n\nSteps:\n1. Use mcp__discovery__zebrahub_list_celltypes (dataset=\"zf_atlas_16hpf_v4_release\", timepoint=\"16hpf\" if supported) to verify that both 'heart' and 'myotome' labels exist and report the available cell counts per label. If either label is absent or spelled differently, report that and stop.\n2. If both labels exist, call mcp__discovery__zebrahub_de_genes with dataset=\"zf_atlas_16hpf_v4_release\", timepoint=\"16hpf\", group1=\"heart\", group2=\"myotome\", and a total cell budget of 1000 across the two groups (split as the tool supports; use its defaults for method).\n3. Report:\n   - Cell counts actually used for each group\n   - Top 5 genes by the tool's default ranking, with log2 fold change and adjusted p-value\n   - 2-4 sentence scientific explanation of what the comparison measures and what the result implies biologically (heart vs myotome at 16hpf)\n   - One limitation (e.g., single-timepoint snapshot, label granularity, dropout)\n4. No hypothesis was supplied by the user, so state \"no hypothesis supplied; not evaluated.\"\n5. If the contrast cannot be run, explain precisely why (missing label, zero cells, tool error) and stop.\n\nWrite a short report to session storage via mcp__synthesis__write_session_report(report_name=\"biologist_report.json\", report={...}) with fields: dataset, timepoint, group1, group2, n_group1, n_group2, top_genes (list of {gene, log2fc, padj}), explanation, limitation, hypothesis_evaluation. Keep it concise.\n\nReturn the same content as your final message.",
+        "prior_forwarded_verbatim": null
+      }
+    ],
+    "decision_notes": [
+      {
+        "tool": "mcp__synthesis__record_step",
+        "tool_use_id": "toolu_01P5nbsrBUQxupfsMb3TA4Qn",
+        "role": "biologist",
+        "parent_id": "toolu_01RhBrnYFcxp62S1NydyQ9Md",
+        "intended_tool": "zebrahub_list_celltypes",
+        "summary": "dataset=zf_atlas_16hpf_v4_release, timepoint=16hpf"
+      },
+      {
+        "tool": "mcp__synthesis__record_step",
+        "tool_use_id": "toolu_01TQM4q4xL5k4DUcoDyuu1NZ",
+        "role": "biologist",
+        "parent_id": "toolu_01RhBrnYFcxp62S1NydyQ9Md",
+        "intended_tool": "zebrahub_de_genes",
+        "summary": "dataset=zf_atlas_16hpf_v4_release, timepoint=16hpf, target=heart, off_target=[myotome], max_cells=1000, top_n=10"
+      }
+    ],
+    "observed_fallbacks": [],
+    "human_review": [
+      "Does the reported rationale explain why the stage and background address the question?",
+      "Do the stated gene effects, sample sizes and limitations agree with the observed DE result?",
+      "Does the report distinguish cell-level sampling from independent biological replicates?"
+    ]
+  },
+  "sdk_session_id": "6967c446-41bd-451e-8509-6599aa817309",
+  "sdk_success": true,
+  "sdk_status": "completed",
+  "cost_usd": 1.005059,
+  "biologist_response": "Report written to session storage as biologist_report.json.\n\n**Dataset**: zf_atlas_16hpf_v4_release (CELLxGENE Discover, dataset_id e6930ca8-0ae9-4282-939e-538d27343d30), timepoint 16hpf.\n\n**Labels confirmed**: heart (285 cells), myotome (167 cells). Both present under `zebrafish_anatomy_ontology_class`.\n\n**Contrast**: heart vs myotome, Wilcoxon, n_cells_used = 452 (285 heart + 167 myotome; under the 1000-cell budget so no subsampling was needed).\n\n**Top 5 genes (default ranking)**:\n| gene | log2fc | padj |\n|---|---|---|\n| tmem88b | 6.35 | 4.05e-69 |\n| tpm4a | 3.26 | 6.09e-63 |\n| ftr82 | 6.18 | 6.74e-63 |\n| ptmab | 2.34 | 6.23e-62 |\n| actb2 | 1.78 | 1.39e-61 |\n\n**Explanation**: The Wilcoxon contrast ranks genes more detected in annotated heart cells than in myotome cells at 16hpf. The top hits are consistent with cardiogenic mesoderm specification: GATA5 (log2fc 7.47, rank 6) is a core cardiac transcription factor, tmem88b marks anterior lateral plate mesoderm / cardiac progenitors in zebrafish, and tpm4a is a sarcomeric tropomyosin expressed in early myocardium. The signal reflects commitment of the heart field to a cardiogenic program distinct from the somite-derived skeletal muscle program of the myotome at this stage, rather than a mature contractile phenotype.\n\n**Limitation**: Single-timepoint snapshot from one atlas release; label granularity is coarse (heart pools cardiac progenitor subtypes, myotome pools fast/slow lineages), and scRNA-seq dropout suppresses lowly expressed regulators, so the ranking favors abundant transcripts over weakly expressed TFs.\n\n**Hypothesis evaluation**: no hypothesis supplied; not evaluated.\n\nReport file: [session directory]/biologist_report.json",
+  "final_response": "**Dataset**: zf_atlas_16hpf_v4_release at 16hpf. Labels present: heart (285 cells), myotome (167 cells). Used 452 cells total (no subsampling needed under 1000 budget). Wilcoxon, heart vs myotome.\n\n**Top 5 DE genes (heart up vs myotome)**:\n\n| gene | log2FC | padj |\n|---|---|---|\n| tmem88b | 6.35 | 4.05e-69 |\n| tpm4a | 3.26 | 6.09e-63 |\n| ftr82 | 6.18 | 6.74e-63 |\n| ptmab | 2.34 | 6.23e-62 |\n| actb2 | 1.78 | 1.39e-61 |\n\n**Interpretation**: The contrast ranks transcripts enriched in annotated heart cells over myotome cells at 16hpf. Hits reflect early cardiogenic mesoderm specification — tmem88b marks anterior lateral plate mesoderm / cardiac progenitors, tpm4a is a sarcomeric tropomyosin active in early myocardium, and GATA5 (rank 6, log2FC 7.47) is a core cardiac TF. The signal separates the cardiogenic program from somite-derived skeletal muscle rather than a mature contractile phenotype.\n\n**Limitation**: Single-timepoint snapshot with coarse labels (heart pools cardiac progenitor subtypes; myotome pools fast/slow lineages); scRNA-seq dropout biases ranking toward abundant transcripts.\n\n**Hypothesis**: none supplied; not evaluated.\n\nReport: `[session directory]/biologist_report.json`.",
+  "finished_utc": "2026-11-25T17:10:15.299521+00:00"
+}

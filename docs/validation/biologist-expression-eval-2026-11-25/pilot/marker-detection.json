@@ -1,0 +1,45 @@
+{
+  "dataset_version_id": "d8051baa-e2cf-492d-9b1f-e8c0f507e4cd",
+  "dataset_id": "e6930ca8-0ae9-4282-939e-538d27343d30",
+  "matrix": "raw.X",
+  "label_column": "zebrafish_anatomy_ontology_class",
+  "method": "Cells with at least one raw count for each feature, across all eligible cells in each annotation. Zeros denote non-detection in this assay.",
+  "groups": {
+    "heart": {
+      "eligible_cells": 285,
+      "donors": 4,
+      "detected_cells": {
+        "myl7": {
+          "feature_id": "ENSDARG00000019096",
+          "n_detected": 96
+        },
+        "tmem88b": {
+          "feature_id": "ENSDARG00000069388",
+          "n_detected": 285
+        },
+        "gata5": {
+          "feature_id": "ENSDARG00000017821",
+          "n_detected": 263
+        }
+      }
+    },
+    "myotome": {
+      "eligible_cells": 167,
+      "donors": 4,
+      "detected_cells": {
+        "myl7": {
+          "feature_id": "ENSDARG00000019096",
+          "n_detected": 1
+        },
+        "tmem88b": {
+          "feature_id": "ENSDARG00000069388",
+          "n_detected": 25
+        },
+        "gata5": {
+          "feature_id": "ENSDARG00000017821",
+          "n_detected": 5
+        }
+      }
+    }
+  }
+}
