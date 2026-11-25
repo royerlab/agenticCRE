@@ -12,6 +12,11 @@ import scanpy as sc
 from agenticcre.sdk.tools import de_tools
 
 
+# A path that cannot exist on any machine. The fixture hands this back instead of a
+# resolved atlas, so a test that reads it is reading the seam and not the filesystem.
+FAKE_ATLAS = "/nonexistent/de_target_selection_fixture.h5ad"
+
+
 def _atlas(labels, timepoints=None):
     """Twelve cells per label keep selection tests past the minimum-size guard."""
     if timepoints is None:
@@ -36,6 +41,11 @@ def de_backend(monkeypatch):
     })))
 
     def load(adata):
+        # de_analysis touches the filesystem twice: it resolves a path, then reads
+        # it. Patch both. Patching only the read left these tests passing on a
+        # machine that has the atlas and failing on one that does not, which is
+        # how all fifteen went red on CI while staying green on HPC (#559).
+        monkeypatch.setattr(de_tools, "_resolve_atlas_path", lambda atlas_path=None: FAKE_ATLAS)
         monkeypatch.setattr(de_tools, "_load_atlas", lambda atlas_path: adata)
         return rank
 
@@ -120,3 +130,42 @@ def test_no_match_retains_available_labels(de_backend):
     assert result["available_celltypes"] == ["neural crest", "neural tube"]
     assert result["celltype"] == "myotome"
     rank.assert_not_called()
+
+
+def test_selection_runs_where_no_atlas_file_exists(de_backend, monkeypatch, tmp_path):
+    """The fixture must insulate every test here from the filesystem.
+
+    Selection is about row order and label matching. It needs no file. These
+    tests nonetheless failed on CI and passed on HPC, because the fixture patched
+    the read and not the path resolution that runs before it (#559). This test
+    points every atlas override at a path that does not exist. It fails if a
+    future filesystem call is added ahead of the fixture's seam.
+    """
+    missing = tmp_path / "there_is_no_atlas.h5ad"
+    assert not missing.exists()
+    for name, (_manifest, _key, env_keys) in de_tools._ATLAS_SOURCES.items():
+        for env_key in env_keys:
+            monkeypatch.setenv(env_key, str(missing))
+
+    rank = de_backend(_atlas(["neural crest", "myotome"]))
+
+    result = de_tools.de_analysis("neural crest", timepoint="16hpf")
+
+    assert "error" not in result
+    assert result["celltype"] == "neural crest"
+    assert result["n_cells_target"] == 12
+    rank.assert_called_once()
+
+
+def test_the_fixture_seam_is_the_only_thing_standing_between_these_tests_and_disk(monkeypatch):
+    """Without the fixture, this call reaches the filesystem and refuses.
+
+    Pairs with the test above. That one shows the seam holds; this one shows the
+    seam is load-bearing, so neither can pass for the wrong reason.
+    """
+    monkeypatch.setenv("ZEBRAHUB_ATLAS_PATH", "/nonexistent/atlas.h5ad")
+    monkeypatch.setattr(de_tools, "_load_atlas", lambda atlas_path: pytest.fail(
+        "_load_atlas was reached; _resolve_atlas_path no longer guards the read"))
+
+    with pytest.raises(FileNotFoundError):
+        de_tools.de_analysis("neural crest", timepoint="16hpf")
