@@ -30,7 +30,7 @@
   "panels": [
     {
       "label": "single",
-      "title": "120 of 120 planned runs recorded; no grounding outcome has been measured",
+      "title": "One panel, lettered a. No title is set on the page: under the author's rulings of 2026-11-08 an SI figure carries no title and no sentence.",
       "evidence": "OBSERVED: the protocol of record (data/source/mammalian-celltype-resolution-eval.md, hash-checked against data/source_provenance.json) plans 4 cells x 2 modes x N = 15 = 120 headless runs on 2026-06-26; the manifest records 120 runs, 15 per group, 603690 bytes, one SHA256 per run, every session id carrying the protocol date and every source path under the protocol log base. Corpus inventory, not outcome evidence."
     }
   ],
@@ -49,21 +49,21 @@
     "planned_source": "data/source/mammalian-celltype-resolution-eval.md, powered section, 2026-06-26"
   },
   "validation": [
-    "Rendered PNG/PDF/SVG at 170.0 x 88.5 mm; PDF carries editable TrueType text",
-    "Read the rendered PNG and a 2x crop of the strip plot; 15 dots are separable in every row",
-    "The headline is a RATIO, 120 of 120 planned runs recorded, and both of its numbers are derived. The denominator is parsed from the powered section of the protocol document after that document is checked against the SHA256 in data/source_provenance.json, and the document's own arithmetic (4 x 2 x 15 = 120) is re-done by the build",
+    "Rendered PNG/PDF/SVG at 170.0 x 58.0 mm; PDF carries editable TrueType text. The page was 88.5 mm until the author's rulings of 2026-11-08 sent every sentence to the legend; the plot itself did not shrink, the documentation left the page",
+    "Read the rendered PNG and a 2x crop of the strip plot; 15 dots are separable in every row. The plot box went from 4.55 x 1.45 in to 4.46 x 1.62 in over the 2026-11-08 restyle, so no row packs tighter than it did",
+    "The headline is a RATIO, 120 of 120 planned runs recorded, and both of its numbers are derived. The denominator is parsed from the powered section of the protocol document after that document is checked against the SHA256 in data/source_provenance.json, and the document's own arithmetic (4 x 2 x 15 = 120) is re-done by the build. Since 2026-11-08 the ratio is stated in the legend rather than on the page; the figure carries its per-row half, the counts column",
     "Two checks tie the preserved rows to that run rather than to any balanced set of runs: all 120 session ids carry the protocol date 2026-06-26, and all 120 source paths sit under the protocol log base mammalian_eval_powered",
     "The design pattern is shown to be able to fire outside the powered section: the build asserts it matches exactly twice in the document (the N = 5 pilot line and the powered line) and exactly once inside the section slice. The pilot N on the page is read from the first of those matches",
     "Per-row counts read '15' under a column head 'runs recorded (15 planned)', not '15/15'. This project's own evaluation document writes accuracies in that shape ('fetch_all grounded 15/15'), and a score is the one thing this figure must not appear to report",
-    "The documentation under the hairline is three columned notes, 7 lines each on one baseline. Line breaks are measured from the font's advance widths before the page is sized, and every rendered line is re-measured against its own column edge: two independent measurements of the same quantity, and the second one fired on the first columned draft at an overrun of 0.21 mm",
-    "Column widths are searched, not apportioned. For each line count in turn the build finds the narrowest column that sets each note in that many lines and takes the smallest count whose three minima fit the measure; the leftover is shared out, which cannot cost a line because it only widens columns. Width in proportion to content gave 7/9/6 lines and a hill-climb stuck at 7/7/8; the search gives 7/7/7 and holds the page at 88.5 mm while the page carries 2 more words than round 3 did",
-    "Every word at 6 pt - row labels, counts, tick labels, notes - is set one cut heavier than the house Avenir Light. The locked style module defines 8 / 6 / 5 pt and this figure adds no size of its own: small-type legibility was raised by weight and measure, not by size",
+    "No sentence is set on the page. The headline, the two lines above the plot and the three notes under the hairline are still BUILT, from the same derived values, and written verbatim to legend_auto.md on every build. Eight of their numbers are read from source, so a legend typed by hand would hold them at the values they had on the day someone typed them",
+    "Three vertical gaps are measured from the rendered boxes and asserted in order: a mode header clears its first row by 1.2 mm, rows inside a block stand 1.7 mm apart, and the two blocks stand 3.7 mm apart. Promoting the mode headers from 6 pt to 8 pt (the author's header size) closed the first of those gaps, and check_row_rhythm fired on it. The counts head clears the first recorded count by 3.2 mm, which check_head_clears asserts, after an independent review read the two as one column of numbers",
+    "Two type sizes and one cut: 8 pt for the panel letter, the two mode headers and the counts head, 6 pt for everything else, all in Avenir Light, which is the face and the weight the author's hand-tightened Figure 1 sets. The 2026-10-25 build set 6 pt one cut heavier for the seven-line note columns; those columns are in the legend now",
     "Every count and total on the page re-derived from data/observed_corpus_manifest.csv on each build and reconciled against two independently written views (data/observed_inventory.csv and this file's observed_inventory block)",
     "All three dates on the page are read, not typed: the Census reference 2025-11-08 from the ground-truth file, the protocol date 2026-06-26 from the design line of the evaluation document, the preservation date 2026-09-17 from this file's created field",
     "The build reads NO preserved text and recomputes NO hash of one: data/raw/ is absent and the build asserts it is absent. It checks that the 120 recorded hashes are 120 distinct values, which is a manifest check, not a file check. Those hashes were computed at preservation on 2026-09-17 by a separate process. The one file this build does verify by hash is the protocol document. The figure says so in its TO CHECK note, whose heading reads 'no preserved text read' rather than 'no file read'",
-    "Each assertion was shown to fire by perturbing its input (2026-10-25). Round 1-3 guards, sixteen of them: file count, group count, per-group count, byte total, near-empty run count, Census version, cell-label resolution, dot dodge, text overflow, column overrun, both column-width floors, type floor, word budget, text contrast, inventory disagreement, and both retirement guards. Round 4 guards, fifteen more: provenance entry present, provenance tracked, protocol hash, powered section present, two design lines in the document, one in the section, protocol arithmetic, pilot N distinct from powered N, one date on the design line, other dates still present in the section, one log base, plan grid against figure grid, planned against recorded, session dates, source log base. Thirty-one guards, thirty-one fired",
+    "Each assertion was shown to fire by perturbing its input (2026-10-25). Round 1-3 guards, sixteen of them: file count, group count, per-group count, byte total, near-empty run count, Census version, cell-label resolution, dot dodge, text overflow, column overrun, both column-width floors, type floor, word budget, text contrast, inventory disagreement, and both retirement guards. Round 4 guards, fifteen more: provenance entry present, provenance tracked, protocol hash, powered section present, two design lines in the document, one in the section, protocol arithmetic, pilot N distinct from powered N, one date on the design line, other dates still present in the section, one log base, plan grid against figure grid, planned against recorded, session dates, source log base. Thirty-one guards, thirty-one fired. The 2026-11-08 restyle retired three of them with the note columns (column overrun and both column-width floors) and added four: the counts head clears the first count, and the three row gaps come out in order. Thirty-two guards stand",
     "Build fails if data/raw/ or data/validated_extractions.json appears, so the cut retires itself when the material to replace it exists",
-    "Every word on the page measures at least 4.5:1 contrast against white, asserted on each build; the palest type is 5.10:1"
+    "Every word on the page measures at least 4.5:1 contrast against white, asserted on each build. The palest type was 5.10:1 while the row labels, counts and axis text took the house grey; since 2026-11-08 every word takes the structural dark and the palest measures 15.08:1, because size now carries the hierarchy the grey used to"
   ],
   "scaffold": "NOT_APPLICABLE",
   "epsilon": "NOT_APPLICABLE",
@@ -71,7 +71,7 @@
   "census_version": "2025-11-08",
   "style": "agstyle (shared with Figures 1 and 2)",
   "created": "2026-09-17",
-  "rebuilt": "2026-10-25",
+  "rebuilt": "2026-11-08",
   "protocol_of_record": {
     "document": "data/source/mammalian-celltype-resolution-eval.md",
     "section": "Powered eval (N=15)",

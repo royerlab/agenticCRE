@@ -72,26 +72,37 @@
   ],
   "panel_d_ratio_label": {
     "t_along_connector": 0.545,
-    "clearance_in": 0.083
+    "clearance_in": 0.075
   },
   "figure_mm": [
     170.0,
-    197.8
+    127.5
   ],
-  "plot_area_fraction": 0.443,
-  "words_on_page": 379,
-  "panel_c_table_band_in": 0.509,
-  "panel_c_data_height_in": 1.592,
-  "panel_title_lines": {
-    "00": 1,
-    "10": 1,
-    "01": 1,
-    "11": 1
+  "plot_area_fraction": 0.641,
+  "words_on_page": 122,
+  "panel_c_table_band_in": 0.448,
+  "panel_c_data_height_in": 1.546,
+  "panel_letters_in": {
+    "a": [
+      0.051,
+      0.12
+    ],
+    "b": [
+      3.342,
+      0.12
+    ],
+    "c": [
+      0.051,
+      2.59
+    ],
+    "d": [
+      3.342,
+      2.59
+    ]
   },
   "measured_wrap_chars": {
-    "figure_body": 126,
-    "panel_note": 53,
-    "in_panel": 71
+    "panel_note": 51,
+    "in_panel": 68
   },
   "font_resolved": {
     "font": "Avenir Light",

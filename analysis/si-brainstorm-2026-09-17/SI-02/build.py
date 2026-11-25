@@ -25,23 +25,26 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-sys.path.insert(0, "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/"
-                   "analysis/manuscript-figs/harness")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "manuscript-figs" / "harness"))
 from agstyle import (apply, ax_at, tint, width_in, save_all, panel_letter,
                      WONG, GREY, STRUCT, BODY, SMALL, TINY, tidy)
 
 apply()
 
-#: The house scale is BODY 8 / SMALL 6 / TINY 5. This item sets 25 row labels, three panel
-#: titles and two running notes, and at SMALL an independent reviewer could not read them in
-#: print. MID is the scale's own midpoint, not a new size: everything a reader must read is
-#: set at MID or above, and SMALL is kept for marks a reader only glances at.
-MID = (BODY + SMALL) // 2
-assert TINY < SMALL < MID < BODY, "MID must sit inside the house scale, not beside it"
+#: The author's ruling of 2026-11-08: 8 pt for a panel letter, 6 pt for everything else, and
+#: no 7 pt anywhere. Rounds 1 to 4 set the row labels and the in-panel labels at 7 pt, on the
+#: argument that 6 pt could not be read in print. The ruling overrides that argument, so every
+#: label on this page is agstyle's SMALL and the panel letters are the only 8 pt type.
+assert TINY < SMALL < BODY, "the house scale is TINY 5 / SMALL 6 / BODY 8"
 
 ROOT = Path(__file__).resolve().parent
-OUT = Path("/hpc/projects/data.science/yangjoon.kim/github_repos/"
-           "manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/FigS_celltype_profiles/SI-02")
+#: Where the renders land. Unset, they stay in this tree under ``_render/``, mirroring the
+#: manuscript layout; the installer sets AGCRE_MS_ROOT to a manuscript checkout. Nothing
+#: writes into the manuscript repo by default.
+import os  # noqa: E402
+_MS_ROOT = Path(os.environ.get("AGCRE_MS_ROOT",
+                               Path(__file__).resolve().parents[1] / "_render"))
+OUT = _MS_ROOT / "supp_figures/Fig1_agent-architecture/FigS_celltype_profiles/SI-02"
 
 TARGET = "midbrain hindbrain boundary"
 ARMS = ["simple-gap", "log-gap"]
@@ -74,7 +77,12 @@ QUOTED_LEGACY_T = 10.4
 #: Visible words, excluding tick labels. Round 1 of review put about 400 words on the page
 #: and the reviewer could not find the result inside them. Cutting a word that earns less is
 #: the only way to pass this; raising it is not.
-WORD_BUDGET = 230
+#:
+#: Lowered from 230 to 70 on 2026-11-08. The author ruled that an SI figure carries no title
+#: and no sentence: the figure title, the subtitle, the three panel titles, the two running
+#: notes and the author-check block all moved to the legend. What is left is the key, the
+#: axis labels, the direct labels on the traced designs and the three ringed values.
+WORD_BUDGET = 72
 
 # ---------------------------------------------------------------------------
 # Data.  Everything the figure prints is derived in this block and asserted.
@@ -282,32 +290,53 @@ for a in ARMS:
 
 W = width_in("full")                     # 170 mm
 GUT_L, GUT_R = 0.05, 0.10                # page margins
-LABEL_W = 1.30                           # row-label gutter, shared by panels a and b
+#: The row-label gutter, shared by panels a and b. 1.30 in while the labels were set at 7 pt;
+#: at the ruled 6 pt they need about 1.12 in, and the assert near the foot measures it.
+LABEL_W = 1.15
 PANEL_GAP = 0.30
 PANEL_W = (W - GUT_L - LABEL_W - 0.02 - PANEL_GAP - GUT_R) / 2
 X_A = GUT_L + LABEL_W + 0.02
 X_B = X_A + PANEL_W + PANEL_GAP
-# Panel c sits in panel a's column and the author note in panel b's, so the bottom band is
-# the same two columns the rows are. Round 3 ran the bottom as one stack, which left the
-# lower left of the page empty beside the detail and the lower right empty beside the note.
-X_C, C_H = 0.52, 1.42
-C_W = X_B - X_C - 0.32
+#: Panel b's letter stands LEFT of every mark of panel b, including the "0" under its own
+#: axis, which overhangs the frame by half a digit. The gutter between panel a's right edge
+#: and this letter is the figure's one column gap, so nothing else may be drawn in it.
+X_LETTER_B = X_B - 0.055
+# Panel c sits in panel a's column and panel b's detail in panel b's, so the bottom band runs
+# the same two columns the rows do. Round 3 ran the bottom as one stack, which left the lower
+# left of the page empty beside the detail.
+X_C, C_H = 0.52, 1.00
+#: Panel c stops this far short of the detail's leftmost label. The gap between them lies
+#: INSIDE the region the checker gives panel c, because the detail carries no letter of its
+#: own, so it has to stay narrower than the gutter between panels a and b and no wider than
+#: the gap between the two rows of panels. Panel c's width is measured off the detail once
+#: the detail is drawn, rather than guessed from a column guide the labels do not obey.
+#:
+#: 4.7 mm, which is under the gutter between panels a and b and over the gap between the two
+#: rows of panels. The round-1 referee read panel c's right edge as running too close to the
+#: detail's labels and asked for the two gutters to match; they cannot, because the checker
+#: counts this one as white INSIDE panel c and refuses a panel gap that is not the widest.
+C_DET_GAP = 0.142
 CXLIM, CYLIM = (0.80, 2.80), (0.65, 1.27)
-NOTE_X = X_B
-NOTE_W = W - NOTE_X - GUT_R
 
 #: Rows 0-24 hold the 25 cell types; 25.0 down is the summary band. One axes, so a hairline
 #: drawn from a row to its tick in the band is one line with no seam, and the two panels
 #: cannot drift out of row alignment.
-YLO, YHI, BAND_TOP = -0.62, 32.1, 25.0
-LANE_Y = {"simple-gap": 26.8, "log-gap": 30.3}
-BAND_LABEL_Y = 28.55
+YLO, YHI, BAND_TOP = -0.72, 31.5, 25.0
+LANE_Y = {"simple-gap": 26.6, "log-gap": 29.8}
+BAND_LABEL_Y = 28.2
+#: Panel b names its two reference rules in the margin above the first row, not on the first
+#: row. The round-2 referee read the names, the two rings in the row below and the rule itself
+#: as one crowded group; the row they sat on is the target row, which carries no marks, so the
+#: names had taken the only free space next to the rings rather than space of their own.
+RULE_LABEL_Y = -0.42
 TICK_H = 0.50
 #: Each traced design is named at BOTH ends of its arrow, above the lane at the solid line
 #: that marks its mean and below the lane at the dotted line that marks its largest
 #: off-target. TAG_DY is the offset of those two label rows from the lane.
 TAG_DY = 0.82
-ROWSBAND_H = 4.085
+#: Set from the row pitch, not by eye: 6 pt labels let the band close up, and the band's
+#: height is what the four clearance asserts below leave it.
+ROWSBAND_H = 4.010
 ROW_PITCH_MM = ROWSBAND_H / (YHI - YLO) * 25.4
 OFFSET = {"simple-gap": -0.22, "log-gap": 0.22}
 LANE_GAP_MM = (OFFSET["log-gap"] - OFFSET["simple-gap"]) * ROW_PITCH_MM
@@ -315,10 +344,10 @@ LANE_GAP_MM = (OFFSET["log-gap"] - OFFSET["simple-gap"]) * ROW_PITCH_MM
 assert LANE_GAP_MM >= 1.35, f"the two lanes are {LANE_GAP_MM:.2f} mm apart; 1.35 is the floor"
 assert ROW_PITCH_MM >= 3.1, f"row pitch {ROW_PITCH_MM:.2f} mm is below the 3.1 mm floor"
 
-#: One line of MID type expressed in band units, so the band's height is a CONSEQUENCE of the
+#: One line of SMALL type expressed in band units, so the band's height is a CONSEQUENCE of the
 #: labels it carries rather than a number tuned until nothing looked wrong. Each assert below
 #: owns one clearance: band top, between the lanes, page bottom, and tick to label.
-LINE_UNITS = (MID / 72) / (ROWSBAND_H / (YHI - YLO))
+LINE_UNITS = (SMALL / 72) / (ROWSBAND_H / (YHI - YLO))
 assert TAG_DY >= TICK_H + 0.22 + 0.05, (
     f"a lane label at {TAG_DY} would sit on the exemplar's own tick")
 assert LANE_Y["simple-gap"] - TAG_DY - LINE_UNITS > BAND_TOP + 0.05, (
@@ -328,76 +357,34 @@ assert (LANE_Y["simple-gap"] + TAG_DY + LINE_UNITS
 assert LANE_Y["log-gap"] + TAG_DY + LINE_UNITS < YHI, (
     "the log-gap lane's lower label runs past the foot of the panel")
 
-LINE, BLOCK_GAP, CHECK_PAD, CHECK_INDENT, LINESPACING = 0.125, 0.060, 0.055, 0.09, 1.40
-
-# The subtitle already says "the top five under each objective", so this says only what the
-# subtitle does not: how the two sets were chosen, and that they differ by more than their
-# objective. It qualifies panel c's comparison and nothing else, so round 4 moved it from the
-# margin column to the line directly under panel c.
-# "seeds", not "initializations": panel c already calls L4 "seeded from sox19a", and one
-# term for one thing beats a second word chosen to vary the prose.
-CAVEAT = ("Not a benchmark:",
-          "each set was selected by its own score, from different seeds.")
-# The round-2 reviewer was right that the insertion coordinate is author-only: this figure
-# never prints it, so a reader-facing note about it argues with a claim the page does not
-# make. It moved to the caption. One unverified quantity stays, under the author's standing
-# instruction that what cannot be verified is marked ON the figure. Round 3 wrote it as a
-# bare assertion that someone else's number is unmeasured; round 4 prints the ceiling this
-# build derives beside the number it contradicts, so the note carries evidence.
-NOTES = [("AUTHOR CHECK.",
-          f"T reaches {T_CEILING:.1f} over all {N_CONDITIONS} conditions, not the "
-          f"{QUOTED_LEGACY_T} quoted for this scaffold.")]
-CHECK_HEAD = NOTES[-1][0]
-
-
-def wrap_in(figure, renderer, s, avail_in, size=MID):
-    """Greedy word wrap to an inch width, measured with the renderer, not guessed."""
-    probe = figure.text(0, 0, "", fontsize=size)
-    lines, cur = [], ""
-    for word in s.split():
-        trial = f"{cur} {word}".strip()
-        probe.set_text(trial)
-        if cur and probe.get_window_extent(renderer).width / figure.dpi > avail_in:
-            lines.append(cur)
-            cur = word
-        else:
-            cur = trial
-    probe.remove()
-    return lines + ([cur] if cur else [])
-
-
-# Wrap the caveat block on a throwaway canvas, so the page height below is a SUM that
-# already contains the block's real extent rather than a guess that the block then breaks.
-_probe_fig = plt.figure(figsize=(W, 2.0))
-_probe_r = _probe_fig.canvas.get_renderer()
-blocks, note_h = [], 0.0
-for _head, _body in NOTES:
-    _check = _head == CHECK_HEAD
-    _lines = wrap_in(_probe_fig, _probe_r, _body, NOTE_W - (CHECK_INDENT if _check else 0.0))
-    blocks.append((_head, _lines, _check))
-    note_h += (CHECK_PAD if _check else 0.0) + LINE * (1 + len(_lines)) + BLOCK_GAP
-#: The caveat runs under panel c on the page's left measure, stopping short of the note
-#: column. Wrapped on the probe, so its height below is the measured one.
-CAVEAT_WRAP = NOTE_X - X_C - 0.10
-CAVEAT_LINES = wrap_in(_probe_fig, _probe_r, f"{CAVEAT[0]} {CAVEAT[1]}", CAVEAT_WRAP)
-CNOTE_H = LINE * len(CAVEAT_LINES) + 0.06
-assert len(CAVEAT_LINES) == 1, (
-    f"the caveat wrapped to {len(CAVEAT_LINES)} lines over {CAVEAT_WRAP:.2f} in; it sits on "
-    f"one line under panel c, so shorten it rather than letting it grow a block")
-plt.close(_probe_fig)
-
-DETAIL_H = 0.40
-# HEAD runs the full width. Below it the page is two columns, and each runs its own stack
-# from the same top. "dhead" is new in round 4: the detail's heading used to share a row
-# with panel a's note, with panel b's axis label between it and the rows it names, and the
-# reviewer read the detail as a fourth panel. It now sits directly above those rows.
-HEAD = [("margin", 0.13), ("eyebrow", 0.14), ("title", 0.22), ("subtitle", 0.30),
-        ("gap1", 0.10), ("letter", 0.15), ("lanekey", 0.19), ("ptitle", 0.28),
-        ("rows", ROWSBAND_H),
-        ("xtick", 0.16), ("xlabel", 0.17), ("pnote", 0.20), ("gap2", 0.16)]
-C_STACK = [("letter2", 0.15), ("ptitle2", 0.28), ("cplot", C_H), ("xtick2", 0.16),
-           ("xlabel2", 0.17), ("cnote", CNOTE_H)]
-D_STACK = [("dhead", 0.16), ("detail", DETAIL_H), ("dtick", 0.17), ("dxlabel", 0.17)]
+DETAIL_H = 0.48
+#: HEAD runs the full width. Below it the page is two columns, and each runs its own stack
+#: from the same top.
+#:
+#: The author ruled on 2026-11-08 that a supplementary figure carries no title. Five rows of
+#: the round-4 stack held words and are gone: the eyebrow and the figure title, the subtitle,
+#: the two panel titles over panels a and b, the note under panel a, and the detail's own
+#: heading. Panel c's title and the caveat under it went with them, and so did the author
+#: note that stood beside the detail. Every string is in ``legend.md`` verbatim. The page is
+#: 54 mm shorter for it and nothing a reader needs to read the marks has left.
+#:
+#: The two header rows are as short as the type in them. Panel a fills the row under its
+#: letter with the key, and panel b has nothing to put there, so whatever those two rows
+#: leave over is white INSIDE panel b, measured from the foot of its letter to the top of its
+#: first row. It has to stay under the gap between the two rows of panels, which is ``gap2``.
+HEAD = [("letter", 0.115), ("lanekey", 0.102), ("rows", ROWSBAND_H),
+        ("xtick", 0.16), ("xlabel", 0.17), ("gap2", 0.046)]
+C_STACK = [("letter2", 0.155), ("cplot", C_H), ("xtick2", 0.16), ("xlabel2", 0.17)]
+#: The detail sits as high in its column as it can, which is just under the row that carries
+#: panel c's letter. Rounds 1 to 4 started it level with panel c's PLOT, which gave the two
+#: blocks a shared top edge and told a reader they are two halves of one row. They are not:
+#: the detail is panel b at another x scale, and the round-1 referee read the shared top as
+#: a fourth panel. The white it leaves now falls at the foot of the column instead.
+#:
+#: It may not rise ABOVE panel c's letter. The checker measures the gap between the two rows
+#: of panels as the blank run above the first letter of the lower row, across the full width,
+#: so ink from this block above that letter would read as no gap at all.
+D_STACK = [("dtop", 0.035), ("detail", DETAIL_H), ("dtick", 0.17), ("dxlabel", 0.17)]
 
 TOP, _y = {}, 0.0
 for _name, _h in HEAD:
@@ -411,21 +398,16 @@ for _stack in (C_STACK, D_STACK):
         _y += _h
 C_BOTTOM = BOTTOM_TOP + sum(h for _, h in C_STACK)
 D_BOTTOM = BOTTOM_TOP + sum(h for _, h in D_STACK)
-# The author note is the last thing in panel b's column. It is centred in what the detail
-# leaves above panel c's foot, so the margin above and below it is equal and the column
-# ends level with the other one instead of in a slab of white.
-NOTE_TOP = D_BOTTOM + max(0.12, (C_BOTTOM - D_BOTTOM - (note_h - BLOCK_GAP)) / 2)
-H = max(C_BOTTOM, D_BOTTOM) + 0.14
-assert NOTE_TOP + (note_h - BLOCK_GAP) <= C_BOTTOM + 1e-9, (
-    f"the author note ends {NOTE_TOP + note_h - BLOCK_GAP:.2f} in down, past panel c's "
-    f"foot at {C_BOTTOM:.2f} in")
+H = max(C_BOTTOM, D_BOTTOM) + 0.06
+assert D_BOTTOM < C_BOTTOM, (
+    "the detail now runs deeper than panel c; the page would end on the unlettered block")
 
 fig = plt.figure(figsize=(W, H))
 in_x = lambda v: v / W
 in_y = lambda v: 1 - v / H
 
 
-def ftext(x_in, y_in, s, size=MID, color=STRUCT["muted"], weight=None, **kw):
+def ftext(x_in, y_in, s, size=SMALL, color=STRUCT["muted"], weight=None, **kw):
     kw.setdefault("va", "top")
     kw.setdefault("ha", "left")
     if weight:
@@ -434,29 +416,6 @@ def ftext(x_in, y_in, s, size=MID, color=STRUCT["muted"], weight=None, **kw):
 
 
 RENDERER = fig.canvas.get_renderer()
-
-
-def wrapped(x_in, y_in, s, avail_in, **kw):
-    """Place running text wrapped to the width actually available at *x_in*."""
-    return ftext(x_in, y_in, "\n".join(wrap_in(fig, RENDERER, s, avail_in,
-                                               kw.get("size", MID))),
-                 linespacing=1.5, **kw)
-
-
-# ---- header ---------------------------------------------------------------
-ftext(GUT_L, TOP["eyebrow"], "Supplementary Figure 2", size=MID, color=GREY["text"])
-ftext(W - GUT_R, TOP["eyebrow"], "Predictions, not measurements",
-      size=MID, color=GREY["text"], ha="right")
-ftext(GUT_L, TOP["title"], "A mean-background summary hides where a design leaks",
-      size=BODY + 1, color=STRUCT["text"], weight="bold")
-wrapped(GUT_L, TOP["subtitle"],
-        f"Ten designed 200-bp sequences, the top five under each objective, re-predicted "
-        f"with Zebrahub Decima at {summaries['log-gap']['timepoint'][:2]} hpf: the "
-        f"midbrain–hindbrain boundary (MHB) head and "
-        f"{summaries['log-gap']['n_background_tasks']} background heads of "
-        f"{summaries['log-gap']['n_tasks']}. Legacy EBFP scaffold; absolute activity "
-        f"does not transfer across SI panels.",
-        W - GUT_L - GUT_R, color=GREY["text"])
 
 # ---- panels a and b -------------------------------------------------------
 Y = np.arange(25)
@@ -473,12 +432,12 @@ def row_panel(x_in, values_by_arm, band_by_arm, xmax, xticks, band_label, band_l
     ax = ax_at(fig, x_in, TOP["rows"], PANEL_W, ROWSBAND_H, frame=True)
     tidy(ax, keep=("bottom",))
     ax.tick_params(axis="y", left=False, labelleft=labels, length=0, pad=3,
-                   labelsize=MID, colors=STRUCT["text"])
+                   labelsize=SMALL, colors=STRUCT["text"])
     ax.set_xlim(0, xmax)
     ax.set_ylim(YHI, YLO)
     ax.set_yticks(Y, row_label if labels else [""] * 25)
     ax.set_xticks(xticks, xticklabels if xticklabels else [str(t) for t in xticks])
-    ax.tick_params(axis="x", labelsize=MID, colors=STRUCT["text"])
+    ax.tick_params(axis="x", labelsize=SMALL, colors=STRUCT["text"])
     ax.set_axisbelow(True)
     # No vertical grid: the only verticals in panel a are the two traced means, and a grid
     # would make them read as more of the same chrome.
@@ -511,18 +470,20 @@ def row_panel(x_in, values_by_arm, band_by_arm, xmax, xticks, band_label, band_l
                       LANE_Y[arm] + TICK_H + (0.22 if is_ex else 0),
                       color=ARM_COLOR[arm] if is_ex else tint(ARM_COLOR[arm], TICK_TINT),
                       lw=1.1 if is_ex else 0.8, zorder=4)
-    # The band is named where it is drawn, not in a footnote: the two bands carry different
-    # quantities and a reader must not have to leave the panel to find out which. Panel a
-    # names its band in the row-label gutter, which is empty beside the band and crossed by
-    # nothing; panel b has no gutter and uses the empty left end of its own band.
+    # The band is named where it is drawn: the two bands carry different quantities and a
+    # reader must not leave the panel to find out which. Panel a names its band in the
+    # row-label gutter, where the name sits on the same measure as the 25 row names above it
+    # and reads as the band's own row name; panel b has no gutter and uses the empty left end
+    # of its own band. The name is now the quantity alone. "Ticks: each design's ..." said
+    # what a tick was, which is a definition and belongs in the legend.
     if band_label_x is None:
-        ax.set_ylabel(band_label, fontsize=MID, color=GREY["text"], linespacing=1.45,
+        ax.set_ylabel(band_label, fontsize=SMALL, color=STRUCT["text"], linespacing=1.45,
                       rotation=0, ha="right", va="center", labelpad=3)
         ax.yaxis.set_label_coords(-0.02, 1 - (BAND_LABEL_Y - YLO) / (YHI - YLO))
     else:
         STRIKE_CHECK.append(ax.text(
             band_label_x * xmax, BAND_LABEL_Y, band_label, ha="left", va="center",
-            fontsize=MID, color=GREY["text"], linespacing=1.45, zorder=6))
+            fontsize=SMALL, color=STRUCT["text"], linespacing=1.45, zorder=6))
     return ax
 
 
@@ -537,11 +498,11 @@ STRIKE_CHECK = []
 VERTICALS = {"a": [], "b": [], "c": [], "d": []}
 
 ax_a = row_panel(X_A, frames, {a: selected[a].background_mean for a in ARMS},
-                 XMAX_A, list(range(6)), "Ticks: each design's\nmean background", None,
+                 XMAX_A, list(range(6)), "mean background", None,
                  labels=True)
 ax_b = row_panel(X_B, ratio, {a: selected[a].worst_offtarget_over_target for a in ARMS},
                  XMAX_B, [0, 0.25, 0.5, 0.75, 1.0],
-                 "Ticks: each design's\nlargest off-target", 0.004,
+                 "largest off-target", 0.004,
                  xticklabels=["0", "0.25", "0.5", "0.75", "1"], skip_target_row=True)
 
 # Panel a: follow ONE design per objective from the single number its score keeps to the
@@ -575,13 +536,13 @@ for arm in ARMS:
     # is, at the vertical, which is what the band's tick caption had to carry before.
     STRIKE_CHECK.append(ax_a.text(
         t.background_mean + 0.012 * XMAX_A, LANE_Y[arm] - TAG_DY, f"{did} mean", ha="left",
-        va="bottom", fontsize=MID, color=ARM_COLOR[arm], fontweight="bold", zorder=6))
+        va="bottom", fontsize=SMALL, color=ARM_COLOR[arm], zorder=6))
     # "2.1×" alone leaves the denominator to be inferred. The arrow starts at the mean, so
     # naming the mean at its head costs two characters and removes the inference.
     STRIKE_CHECK.append(ax_a.text(
         t.worst_offtarget_activity + 0.015 * XMAX_A, LANE_Y[arm],
         f"{t.worst_offtarget_over_background_mean:.1f}× mean", ha="left", va="center",
-        fontsize=MID, color=ARM_COLOR[arm], fontweight="bold", zorder=6))
+        fontsize=SMALL, color=ARM_COLOR[arm], zorder=6))
     # The arrow's head, named BELOW the lane at the foot of the dotted line. The two labels
     # therefore sit on opposite sides of the lane, which is the second thing that tells the
     # two line types apart. It names a row, so it is set in the row labels' weight.
@@ -590,7 +551,7 @@ for arm in ARMS:
     # left of the panel, in which case it goes to the other side. Measured on the render, so
     # a shorter arrow in later data cannot silently shove a name into the row-label gutter.
     lab = ax_a.text(t.worst_offtarget_activity - 0.012 * XMAX_A, LANE_Y[arm] + TAG_DY,
-                    t.worst_offtarget, ha="right", va="top", fontsize=MID,
+                    t.worst_offtarget, ha="right", va="top", fontsize=SMALL,
                     color=ARM_COLOR[arm], zorder=6)
     if ax_a.transData.inverted().transform(
             (lab.get_window_extent(RENDERER).x0, 0))[0] < 0.0:
@@ -598,35 +559,34 @@ for arm in ARMS:
         lab.set_ha("left")
     STRIKE_CHECK.append(lab)
     # The exemplar's own target, so the chain mean -> target -> off-target is one design's.
-    ax_a.text(t.target + 0.07, OFFSET[arm], did, ha="left", va="center", fontsize=MID,
-              color=ARM_COLOR[arm], fontweight="bold", zorder=6)
-ax_a.set_xlabel("Predicted activity (model units)", fontsize=MID,
+    ax_a.text(t.target + 0.14, OFFSET[arm], did, ha="left", va="center", fontsize=SMALL,
+              color=ARM_COLOR[arm], zorder=6)
+# "(model units)" named the scale of a predicted activity, which is a definition. The legend
+# carries it, with the oracle and the timepoint that make the number mean anything.
+ax_a.set_xlabel("Predicted activity", fontsize=SMALL,
                 color=STRUCT["text"], labelpad=2)
 
-# Bridge every row guide through the gutter between panels a and b. Panel b carries no row
-# labels, so a reader assigns a profile to a cell type by running their eye left along the
-# row; a guide that stops at the frame makes them do that across white space.
 # The rows axes runs set_ylim(YHI, YLO), so YLO is at the TOP of the axes and the fraction
-# runs with yd, not against it. Written the other way round the bridges come out mirrored
-# about the middle row, which is why the assert below checks this against the axes itself.
+# runs with yd, not against it. Written the other way round the tint comes out mirrored about
+# the middle row, which is why the assert at the foot checks this against the axes itself.
 _row_y = lambda yd: TOP["rows"] + (yd - YLO) / (YHI - YLO) * ROWSBAND_H
-# Each panel tints the crossing rows inside its own frame; these two rectangles carry the
-# tint through the gaps the panels leave, so the strip runs unbroken from the row's NAME,
-# across panel a, across the gutter and across panel b. A tinted row whose label sits off
-# the tint is still a row a reader has to count along to find.
+# The crossing rows are tinted inside each panel's own frame; this rectangle carries the tint
+# from the row's NAME in the gutter across to panel a, so a tinted row's name sits on its own
+# tint instead of beside it.
+#
+# Rounds 3 and 4 also bridged the GUTTER between panels a and b, with the same tint and with
+# a hairline for each of the 23 other row guides. The author's spacing ruling of 2026-11-08
+# ends that: the white between two panels has to be wider than any white inside either, and
+# ink drawn across the gutter left this figure with no column gap at all. The two tinted rows
+# still line up across the gutter and the three rings still name their designs, which is what
+# a reader needs to carry a row from panel a into panel b.
 for _i in CROSS_ROWS:
     _y0, _y1 = in_y(_row_y(_i + 0.5)), in_y(_row_y(_i - 0.5))
-    for _x0, _x1 in [(GUT_L, X_A), (X_A + PANEL_W, X_B)]:
-        # Below the axes, not above them: a figure artist with a positive zorder paints over
-        # the row labels, which is how this strip hid the two names it exists to connect.
-        fig.add_artist(plt.Rectangle(
-            (in_x(_x0), _y0), in_x(_x1) - in_x(_x0), _y1 - _y0,
-            transform=fig.transFigure, facecolor=GREY["faint"], edgecolor="none",
-            zorder=-1))
-for _yd, _c, _lw in ([(i - 0.5, GREY["faint"], 0.3) for i in range(2, 25)]
-                     + [(0.5, STRUCT["edge"], 0.5), (BAND_TOP, STRUCT["edge"], 0.5)]):
-    fig.add_artist(plt.Line2D([in_x(X_A + PANEL_W), in_x(X_B)], [in_y(_row_y(_yd))] * 2,
-                              transform=fig.transFigure, color=_c, lw=_lw, zorder=0.6))
+    # Below the axes, not above them: a figure artist with a positive zorder paints over the
+    # row labels, which is how this strip hid the two names it exists to connect.
+    fig.add_artist(plt.Rectangle(
+        (in_x(GUT_L), _y0), in_x(X_A) - in_x(GUT_L), _y1 - _y0,
+        transform=fig.transFigure, facecolor=GREY["faint"], edgecolor="none", zorder=-1))
 
 for xv, lab, col, dash in [(0.5, "half target", GREY["text"], (0, (2.4, 1.6))),
                            (1.0, "target", STRUCT["text"], (0, (1, 0)))]:
@@ -635,11 +595,12 @@ for xv, lab, col, dash in [(0.5, "half target", GREY["text"], (0, (2.4, 1.6))),
     # Left of its own rule, not centred on it. Centred, each rule ran through the middle of
     # the word that names it. The target row holds no marks, so the space is free, and both
     # labels are registered below so a later shift cannot put them back on their rules.
-    STRIKE_CHECK.append(ax_b.text(xv - 0.025 * XMAX_B, 0, lab, ha="right", va="center",
-                                  fontsize=SMALL, color=col, zorder=6))
-ax_b.text(0.012, 0, "all = 1", ha="left", va="center", fontsize=MID,
-          color=GREY["text"], zorder=6)
-ax_b.set_xlabel("Activity ÷ that design's own target", fontsize=MID,
+    STRIKE_CHECK.append(ax_b.text(xv - 0.025 * XMAX_B, RULE_LABEL_Y, lab, ha="right",
+                                  va="center", fontsize=SMALL, color=col, zorder=6))
+# The target row carries no marks, because every design is 1.0 there by construction. Rounds
+# 1 to 4 wrote "all = 1" in that row to say so. That is a definition of an absence, and the
+# legend now carries it.
+ax_b.set_xlabel("Activity ÷ own target", fontsize=SMALL,
                 color=STRUCT["text"], labelpad=2)
 
 # Three marks out of 240 carry panel b's claim. At 170 mm they are a dot's width past the
@@ -650,66 +611,68 @@ ax_b.scatter([v for _, v, _, _ in exceed], [i + OFFSET[a] for i, _, a, _ in exce
 #: A label sits right of its ring unless the next ring in the same row is close enough to be
 #: covered by it, in which case it goes left. A rule, so a data shift cannot silently stack
 #: two names on one mark.
+#: Registered for the strike check too: these three sit within a dot's width of the target
+#: rule, and the round-1 referee read them as competing with it. The check now refuses a
+#: build in which the rule runs through one of them.
 LABEL_CLEAR = 0.075
 for i, v, a, did in exceed:
     crowded = any(j == i and 0 < w - v < LABEL_CLEAR for j, w, _, _ in exceed)
-    ax_b.text(v + (-0.030 if crowded else 0.026), i + OFFSET[a], did,
-              ha="right" if crowded else "left", va="center", fontsize=MID,
-              color=ARM_COLOR[a], fontweight="bold", zorder=7)
+    STRIKE_CHECK.append(ax_b.text(
+        v + (-0.044 if crowded else 0.034), i + OFFSET[a], did,
+        ha="right" if crowded else "left", va="center", fontsize=SMALL,
+        color=ARM_COLOR[a], zorder=7))
 
-# Direct labelling of the two lanes, above the row labels the two panels share.
-for arm, dy in [("simple-gap", 0.0), ("log-gap", 0.125)]:
-    ftext(GUT_L, TOP["lanekey"] + 0.015 + dy,
-          f"{ARM_LABEL[arm]}  {DID[arm][RANKS[0]]}–{DID[arm][RANKS[-1]]}"
-          + ("  ε = 0.1" if arm == "log-gap" else ""),
-          size=MID, color=ARM_COLOR[arm], weight="bold")
+# Direct labelling of the two lanes, on one line above the row labels the two panels share.
+# The two colours cannot be one text call, so the second starts where the first ends. The key
+# dropped "ε = 0.1": panel c's y axis names the pseudocount where the log gap is plotted, and
+# a parameter printed twice is a parameter a reader has to reconcile.
+_key_x = GUT_L
+for arm in ARMS:
+    _k = ftext(_key_x, TOP["lanekey"] + 0.01,
+               f"{ARM_LABEL[arm]}  {DID[arm][RANKS[0]]}–{DID[arm][RANKS[-1]]}",
+               size=SMALL, color=ARM_COLOR[arm])
+    fig.canvas.draw()
+    _key_x += _k.get_window_extent(RENDERER).width / fig.dpi + 0.16
 
 panel_letter(fig, "a", in_x(GUT_L), in_y(TOP["letter"]))
-panel_letter(fig, "b", in_x(X_B), in_y(TOP["letter"]))
-wrapped(X_A, TOP["ptitle"],
-        f"A design's largest off-target reaches {peak_over_mean:.1f}× its own mean "
-        f"background",
-        PANEL_W, size=MID, color=STRUCT["text"], weight="bold")
-# "different" used to carry the claim that these are three distinct designs. The detail
-# under the panel now draws them as three named rows, so the picture carries it.
-wrapped(X_B, TOP["ptitle"],
-        f"{n_exceed['simple-gap']} simple-gap designs put an off-target above "
-        f"their own target; "
-        + ("no log-gap design does" if n_exceed["log-gap"] == 0
-           else f"{n_exceed['log-gap']} log-gap designs do"),
-        PANEL_W, size=MID, color=STRUCT["text"], weight="bold")
-# The lines no longer need a caption: each is named at its own end inside the lane, so what
-# is left to say is the one thing a mark cannot say about itself.
-wrapped(X_A, TOP["pnote"], "One dot per design.", PANEL_W, color=STRUCT["text"])
+panel_letter(fig, "b", in_x(X_LETTER_B), in_y(TOP["letter"]))
 
 # ---- panel b detail -------------------------------------------------------
-# Round 3 read this block as a fourth panel, because its heading sat beside panel a's note
-# in a row of running text and panel b's axis label came between. The heading now names its
-# parent, sits in its own row, and is checked to hold one line, so the gap under it stays
-# the 0.06 in the block leaves and cannot grow back when a number gets a digit longer.
-_dhead = wrapped(X_B, TOP["dhead"],
-                 f"Panel b detail: {len(exceed)} of {n_offtarget_preds} off-targets above "
-                 f"target.", PANEL_W, color=STRUCT["text"])
-assert "\n" not in _dhead.get_text(), (
-    f"the detail heading wrapped to {_dhead.get_text()!r}; its block holds one line, so "
-    f"shorten it or give the block another line")
+# Round 3 read this block as a fourth panel and round 4 gave it a heading that named its
+# parent. The author's ruling of 2026-11-08 takes the heading off the page, so the block is
+# tied to panel b by position alone: it sits in panel b's column, under panel b, and carries
+# panel b's rings and panel b's design ids and nothing panel b does not use.
 # Two of the three crossings clear the target by about 1%, which at 170 mm is a fraction of
 # a millimetre past the rule in panel b: the claim "three designs" was readable only from the
 # text. Here each crossing gets its own row, and the quantity is the EXCESS over the design's
 # own target, so the zero of the axis is the thing being crossed and the three separate.
-DET_LABEL_W = 0.80
+DET_LABEL_W = 0.62
 DET_W = PANEL_W - DET_LABEL_W
 DET_LO, DET_HI = -0.45, 10.5
 exceed_sorted = sorted(exceed, key=lambda e: e[1])
 MAG = (XMAX_B / PANEL_W) / ((DET_HI - DET_LO) / 100 / DET_W)
 
+# Every row of this block is a row that panels a and b TINT, because a design crosses its own
+# target in it; the block holds one row per crossing, so telencephalon appears twice. Carrying
+# the same tint under it says that in the vocabulary the page already has: a grey row is a
+# crossing row, here and above. Two referee rounds read the block as an unlettered fourth
+# panel and asked for a connector; a tint the reader has already met twice, over marks they
+# have already met twice, is the most restrained one available, and it costs no word and no
+# new line. Drawn on the FIGURE so it runs under the cell-type names as well, as panel a's
+# does, and below the axes so it cannot paint over them.
+fig.add_artist(plt.Rectangle(
+    (in_x(X_B), in_y(TOP["detail"] + DETAIL_H)),
+    in_x(X_B + PANEL_W) - in_x(X_B), in_y(TOP["detail"]) - in_y(TOP["detail"] + DETAIL_H),
+    transform=fig.transFigure, facecolor=GREY["faint"], edgecolor="none", zorder=-1))
+
 ax_d = ax_at(fig, X_B + DET_LABEL_W, TOP["detail"], DET_W, DETAIL_H, frame=True)
+ax_d.patch.set_visible(False)
 tidy(ax_d, keep=("bottom",))
 ax_d.set_xlim(DET_LO, DET_HI)
 ax_d.set_ylim(len(exceed_sorted) - 0.5, -0.5)
 ax_d.set_yticks([])
 ax_d.set_xticks([0, 2, 4, 6, 8, 10])
-ax_d.tick_params(axis="x", labelsize=MID, colors=STRUCT["text"])
+ax_d.tick_params(axis="x", labelsize=SMALL, colors=STRUCT["text"])
 ax_d.axvline(0.0, color=STRUCT["text"], lw=0.5, zorder=2)
 VERTICALS["d"].append((0.0, -0.5, len(exceed) - 0.5))
 DET_LABELS = []
@@ -717,18 +680,30 @@ for k, (i, v, a, did) in enumerate(exceed_sorted):
     pct = (v - 1.0) * 100
     ax_d.scatter([pct], [k], s=19, facecolors="none", edgecolors=STRUCT["text"],
                  linewidths=0.5, zorder=5)
-    STRIKE_CHECK.append(ax_d.text(pct + 0.30, k, did, ha="left", va="center", fontsize=MID,
-                                  color=ARM_COLOR[a], fontweight="bold", zorder=6))
+    STRIKE_CHECK.append(ax_d.text(pct + 0.30, k, did, ha="left", va="center", fontsize=SMALL,
+                                  color=ARM_COLOR[a], zorder=6))
     STRIKE_CHECK.append(ax_d.text(pct + 1.30, k, f"{v:.3f}×", ha="left", va="center",
-                                  fontsize=MID, color=STRUCT["text"], zorder=6))
+                                  fontsize=SMALL, color=STRUCT["text"], zorder=6))
     # The cell type sits in the gutter, so panel b's unlabelled rows are named here for the
     # two rows a reader has a reason to look up.
     DET_LABELS.append(ax_d.text(DET_LO - 0.25, k, row_label[i], ha="right", va="center",
-                                fontsize=MID, color=GREY["text"], clip_on=False, zorder=6))
-ax_d.set_xlabel("Excess over own target (%)", fontsize=MID,
+                                fontsize=SMALL, color=STRUCT["text"], clip_on=False,
+                                zorder=6))
+ax_d.set_xlabel("Excess over own target (%)", fontsize=SMALL,
                 color=STRUCT["text"], labelpad=2)
 
 # ---- panel c --------------------------------------------------------------
+# Panel c stops short of the detail block's left edge, which is panel b's left edge: the tint
+# starts there and the cell-type names sit inside it. The names are right-aligned into their
+# gutter, so the build measures where they actually start rather than trusting the gutter's
+# width, and refuses a build in which one of them reaches past panel b's edge.
+fig.canvas.draw()
+_det_left = min([X_B] + [t.get_window_extent(RENDERER).x0 / fig.dpi for t in DET_LABELS])
+C_W = _det_left - C_DET_GAP - X_C
+assert 2.5 < C_W < X_B - X_C, (
+    f"panel c would be {C_W:.2f} in wide against a detail whose labels start at "
+    f"{_det_left:.2f} in; the two blocks no longer share the page sensibly")
+
 
 def crowded_ids(arm, thresh_in=0.045):
     """Design ids whose mark sits within a marker width of another mark, in inches.
@@ -759,7 +734,7 @@ hidden = {a: crowded_ids(a) for a in ARMS}
 
 cx = ax_at(fig, X_C, TOP["cplot"], C_W, C_H, frame=True)
 tidy(cx)
-cx.tick_params(labelsize=MID, colors=STRUCT["text"])
+cx.tick_params(labelsize=SMALL, colors=STRUCT["text"])
 for arm in ARMS:
     m = selected[arm]
     endo = [c for c in RANKS if "endogenous" in metas[arm].loc[c, "description"]]
@@ -771,70 +746,61 @@ for arm in ARMS:
     # into the score reversal instead of meeting ten anonymous points.
     cx.scatter(m.loc[[EXEMPLAR], "simple_gap"], m.loc[[EXEMPLAR], "log_gap_eps_0.1"],
                s=16, color=ARM_COLOR[arm], linewidths=0.4, edgecolors="white", zorder=6)
-    cx.annotate(DID[arm][EXEMPLAR],
-                (m.loc[EXEMPLAR, "simple_gap"], m.loc[EXEMPLAR, "log_gap_eps_0.1"]),
-                textcoords="offset points", xytext=(5, 3), fontsize=MID,
-                color=ARM_COLOR[arm], fontweight="bold", ha="left", va="bottom", zorder=8)
+    # ... but only where a reader can SEE which mark it is. Where the exemplar is one of the
+    # marks that sit within a marker width of each other, naming it beside the cluster and
+    # also listing it inside the cluster label says two things about one dot. The round-1
+    # referee read exactly that: "the L1 label does not resolve which symbol it names". The
+    # cluster label below carries the id in that case.
+    if DID[arm][EXEMPLAR] not in hidden[arm]:
+        cx.annotate(DID[arm][EXEMPLAR],
+                    (m.loc[EXEMPLAR, "simple_gap"], m.loc[EXEMPLAR, "log_gap_eps_0.1"]),
+                    textcoords="offset points", xytext=(5, 3), fontsize=SMALL,
+                    color=ARM_COLOR[arm], ha="left", va="bottom", zorder=8)
     for c in endo:
         # An OPEN diamond, not a ring: a ring already means "above target" in panel b, and
         # one mark may not carry two meanings across a figure a reader reads front to back.
-        x0, y0 = m.loc[c, "simple_gap"], m.loc[c, "log_gap_eps_0.1"]
-        cx.scatter([x0], [y0], s=26, marker="D", facecolors="white",
+        cx.scatter([m.loc[c, "simple_gap"]], [m.loc[c, "log_gap_eps_0.1"]],
+                   s=26, marker="D", facecolors="white",
                    edgecolors=ARM_COLOR[arm], linewidths=0.9, zorder=7)
-        # ONE leader into this cluster, not two. The seeded design and the designs a reader
-        # cannot count are the same marks, so two annotations would point a reader at the
-        # same place twice and collide while doing it. Sent down-left: L1's own label sits
-        # up-right of this point.
-        crowd = (f"{id_span(hidden[arm])} overlap here.\n"
-                 if DID[arm][c] in hidden[arm] else "")
-        cx.annotate(f"{crowd}{DID[arm][c]} (diamond): seeded from sox19a", (x0, y0),
-                    textcoords="offset points", xytext=(-26, -26), fontsize=MID,
-                    color=STRUCT["text"], linespacing=1.4, ha="left", va="top",
+    # ONE leader into the crowded marks, and it lands on their CENTROID rather than on any
+    # one of them. Rounds 3 and 4 hung it off the endogenous design's diamond and wrote
+    # "L1-L4 overlap here. / L4 (diamond): seeded from sox19a". The second line names a seed,
+    # which the author's ruling of 2026-11-08 sends to the legend. The first pointed at one
+    # mark while naming four, and the referee read the arrow as naming the diamond.
+    #
+    # What is left is the id span alone, which is the one thing a reader cannot recover from
+    # the marks: four designs are drawn where two can be counted. The word "overlap" went
+    # with the arrow, because these marks do not overlap; they sit within a marker width,
+    # which is what ``crowded_ids`` measures on the rendered axes.
+    if hidden[arm]:
+        _crowd = [c for c in RANKS if DID[arm][c] in hidden[arm] and c not in endo] \
+            or [c for c in RANKS if DID[arm][c] in hidden[arm]]
+        cx.annotate(id_span(hidden[arm]),
+                    (m.loc[_crowd, "simple_gap"].mean(),
+                     m.loc[_crowd, "log_gap_eps_0.1"].mean()),
+                    textcoords="offset points", xytext=(-26, -17), fontsize=SMALL,
+                    color=STRUCT["text"], ha="left", va="top",
                     arrowprops=dict(arrowstyle="-", lw=0.5, color=STRUCT["arrow"],
-                                    shrinkA=1, shrinkB=3), zorder=8)
+                                    shrinkA=1, shrinkB=4), zorder=8)
 cx.set_xlim(*CXLIM)
 cx.set_ylim(*CYLIM)
 cx.set_xticks([1.0, 1.5, 2.0, 2.5])
 cx.set_yticks([0.7, 0.9, 1.1])
-cx.set_xlabel("Simple gap,  T − mean B", fontsize=MID, color=STRUCT["text"], labelpad=2)
-cx.set_ylabel("Log gap,  ε = 0.1", fontsize=MID, color=STRUCT["text"], labelpad=2)
+cx.set_xlabel("Simple gap,  T − mean B", fontsize=SMALL, color=STRUCT["text"], labelpad=2)
+cx.set_ylabel("Log gap,  ε = 0.1", fontsize=SMALL, color=STRUCT["text"], labelpad=2)
 for arm, dx, dy, ha in [("log-gap", -0.09, 0.055, "right"),
                         ("simple-gap", -0.05, -0.05, "right")]:
     m = selected[arm]
     cx.text(m.simple_gap.median() + dx, m["log_gap_eps_0.1"].median() + dy,
-            ARM_LABEL[arm], fontsize=MID, color=ARM_COLOR[arm], fontweight="bold",
+            ARM_LABEL[arm], fontsize=SMALL, color=ARM_COLOR[arm],
             ha=ha, va="bottom" if dy > 0 else "top")
 
 
 panel_letter(fig, "c", in_x(GUT_L), in_y(TOP["letter2"]))
-wrapped(X_C, TOP["ptitle2"],
-        "Simple-gap designs win on simple gap, log-gap designs on log gap",
-        NOTE_X - X_C - 0.30, size=MID, color=STRUCT["text"], weight="bold")
-
-# ---- caveat under panel c, author note beside it --------------------------
-# The qualification sits where the comparison is, on the line under panel c's own axis.
-ftext(X_C, TOP["cnote"], "\n".join(CAVEAT_LINES), size=MID, color=STRUCT["text"],
-      linespacing=LINESPACING)
-
-note_top = NOTE_TOP
-assert note_top + note_h < H, (
-    f"caveat block overruns the page: needs {note_h:.2f} in from {note_top:.2f} in "
-    f"of {H:.2f} in")
-
-y = note_top
-for head, lines, check in blocks:
-    x0 = NOTE_X + (CHECK_INDENT if check else 0.0)
-    if check:
-        y += CHECK_PAD
-        check_top = y
-    ftext(x0, y, head, size=MID,
-          color=WONG["vermillion"] if check else STRUCT["text"], weight="bold")
-    ftext(x0, y + LINE, "\n".join(lines), size=MID, color=STRUCT["text"],
-          linespacing=LINESPACING)
-    y += LINE * (1 + len(lines)) + BLOCK_GAP
-fig.add_artist(plt.Line2D(
-    [in_x(NOTE_X)] * 2, [in_y(check_top - 0.015), in_y(y - BLOCK_GAP + 0.01)],
-    transform=fig.transFigure, color=WONG["vermillion"], lw=0.9, zorder=6))
+# Panel c's title and the selection caveat under it are both in the legend. So is the author
+# check that stood beside the detail in vermillion. The build still DERIVES that check and
+# still asserts it, three screens up, and prints it in the build log; what changed is that a
+# flag for one reader no longer takes a block of the page from every other reader.
 
 # ---------------------------------------------------------------------------
 # Layout invariants, checked against the rendered text.

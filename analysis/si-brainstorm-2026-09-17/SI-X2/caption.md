@@ -15,10 +15,12 @@ is drawn as the interval it provably falls in, between round 20 at 5.20 h and 6 
 capped bracket. The harness-OFF arm is deliberately absent from this axis: its endpoint was
 chosen by the agent and this one was harvested, after unmatched computation and on a
 different clock, so the two do not belong on one quantitative axis. **(b)** Record flags
-and both endpoint log-gaps, from the frozen design and scorer files. The status stamp under
-each column header carries the completion state. In the last block the warning comes first:
-`NOT COMPARABLE`, and above each number the provenance of that number; the two numbers
-follow, set quieter than the provenance above them. A recorded sequence, a completed
+and both endpoint log-gaps, from the frozen design and scorer files. Columns run harness-OFF
+then harness-ON, the completed arm first. The two log-gaps are not comparable, and the rows
+above them say why: `run status` reads completed against failed, `final report written` and
+`faithfulness scorable` read yes against no, and `endpoint source` reads agent against
+harvested directly above the two numbers, which are set quieter than every flag above them.
+A recorded sequence, a completed
 run, a final report, an agent-selected endpoint and a scorable faithfulness result are five
 separate facts, and the harness-ON arm has only the first. **(c)** Strict tool-claim
 faithfulness, one square per distinct tool the arm used, filled where the tool was also

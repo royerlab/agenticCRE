@@ -36,25 +36,27 @@ import matplotlib.lines
 import matplotlib.pyplot as plt
 import matplotlib.patheffects as patheffects
 
-sys.path.insert(0, '/hpc/projects/data.science/yangjoon.kim/github_repos/'
-                   'agenticCRE/analysis/manuscript-figs/harness')
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "manuscript-figs" / "harness"))
 from agstyle import (apply, ax_at, tint, width_in, save_all, panel_letter,
                      WONG, GREY, STRUCT, BODY, SMALL, TINY, tidy, EMPH_CHAIN,
                      PANEL_LETTER_PT)
 
-#: The size the two decisive numbers are set at.  It is the house panel-letter size, not a
-#: local invention: the house scale runs 9, 8, 6, 5, and the result needs the step above
-#: BODY.  A review measured the footer's lettering as "comparable in size to the two blue
-#: result lines" and read the page as having no dominant element; the result and the
-#: caveats were both at BODY and the caveats outnumbered them four to two.  Dropping the
-#: caveats to SMALL was tried two revisions ago and a review called that block "present
-#: without being readable" at 170 mm, so the step has to come from the result going up.
-RESULT = PANEL_LETTER_PT
+#: The size the one decisive number is set at.  The author's ruling of 2026-11-08 gives
+#: 8 pt to a panel letter and to a header and 6 pt to everything else, so a result line
+#: takes SMALL like the rest of the page.  What separates it is the heavier cut, the
+#: checkpoint hue and the fact that it is now the only number printed in the panel: the
+#: sentences that used to outnumber it are in the legend.
+RESULT = SMALL
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE / 'data'
-OUT = Path('/hpc/projects/data.science/yangjoon.kim/github_repos/'
-           'manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/FigS_accessibility/SI-06')
+#: Where the renders land. Unset, they stay in this tree under ``_render/``, mirroring the
+#: manuscript layout; the installer sets AGCRE_MS_ROOT to a manuscript checkout. Nothing
+#: writes into the manuscript repo by default.
+import os  # noqa: E402
+_MS_ROOT = Path(os.environ.get("AGCRE_MS_ROOT",
+                               Path(__file__).resolve().parents[1] / "_render"))
+OUT = _MS_ROOT / "supp_figures/Fig1_agent-architecture/FigS_accessibility/SI-06"
 
 # --- the objective's pseudocount.  It is 0.01 for this item and it is NOT 0.01 across the
 # --- SI set, so it is printed beside every log gap this script draws.
@@ -168,6 +170,11 @@ BIND_SLACK_PT = 1.5
 #: instead, where no tissue mean sits, and the pad stays at a value the search can meet.
 TB_PAD = 5.0
 CLEAR_PT = 3.3                      # 3.4 leaves no legal assignment
+#: Half-height, in points, of the band the T = B rule fences off for the label search.
+#: A review found a name lying along that rule in panel b with the dashes running through
+#: the word.  This is a constraint on the search like the three above, so it is kept small:
+#: a name may sit beside the rule and may not sit on it.
+ZERO_PAD = 2.0
 
 
 def _slot_ladder():
@@ -545,8 +552,11 @@ def derive():
 # ---------------------------------------------------------------------------
 
 W = width_in('full')                 # 6.69 in = 170 mm, Nature Methods double column
-PAD_L, PAD_R = 0.43, 0.14
-PANEL_W, FOREST_W = 1.68, 1.30
+#: PAD_L is the left edge of panel a's AXES.  Its y-axis label and tick numbers hang to
+#: the left of it, and panel a's letter hangs to the left of those, at the page edge.
+#: 0.40 in leaves the letter clear paper on both sides once the y label is one line.
+PAD_L, PAD_R = 0.40, 0.10
+PANEL_W, FOREST_W = 1.64, 1.19
 #: Panel height.  Raised from 2.30 after a review could not attach three of the seven
 #: Zebrahub names to their marks.  All seven of those means fall inside a band about a
 #: fifth of the panel's height, so the room a label needs is vertical and every extra inch
@@ -559,79 +569,66 @@ PANEL_W, FOREST_W = 1.68, 1.30
 #: around an unchanged block.  Every inch here also buys the forest's seven rows back the
 #: pitch they lost when the summary block below them grew.
 PANEL_H = 2.72
-Y_TITLE, Y_SUB = 0.13, 0.295
-Y_PANEL_TOP = 0.55                   # panel letter baseline
-Y_AX = 1.21                          # axes top
-#: Clear paper between the x-axis labels and the footer's first line.  0.39 in, down from
-#: 0.44: the two blocks still read as separate and the sixth of an inch went to PANEL_H.
-Y_FOOT = Y_AX + PANEL_H + 0.39
-#: Gutter between the footer's two columns.  Two columns of about 2.9 in hold a 55
-#: character line; the single 6 in measure this replaced held 110, which is twice the
-#: length a reader tracks back from reliably.
-FOOT_GAP = 0.34
-#: Page height = everything above the footer, plus the footer.  The second term came down
-#: from 1.58 when the lower block lost four lines; the two asserts at the end of
-#: ``footer`` hold it to the block's measured height, within a seventh of an inch.
-H = Y_FOOT + 1.18
+Y_PANEL_TOP = 0.11                   # panel letter, top of its box
+Y_AX = 0.29                          # axes top
+#: Page height = the axes, plus the x tick numbers and the x-axis label under them.  The
+#: title block, the three panel headers and the five-entry footer are gone: the author's
+#: ruling of 2026-11-08 sends every sentence to the legend, and the page is not padded to
+#: fill what they used to take.  The assert in ``draw`` measures what is actually below
+#: the axes and fails if this term stops matching it.
+H = Y_AX + PANEL_H + 0.30
 
-AX_X = {'a': PAD_L, 'b': PAD_L + PANEL_W + 0.27, 'c': W - PAD_R - FOREST_W}
+#: Clear paper the checker wants between two panels: 4.2 to 8.1 mm, measured ink to ink.
+#: Panel b's and panel c's leftmost ink is the panel LETTER, not the axes, so the axes
+#: offsets below carry this plus LETTER_GAP.
+#: 7.5 mm, the upper half of the band.  It was 6.5 and the widest white INSIDE panel c
+#: measured 6.0, which leaves a reader nothing to see a panel edge by; the gap between
+#: panels has to win that comparison with room to spare.
+COL_GAP = 0.295
+
+AX_X = {'a': PAD_L,
+        'b': PAD_L + PANEL_W + COL_GAP + 0.145,
+        'c': W - PAD_R - FOREST_W}
 #: Panel c's row names hang this far left of its axes, as a fraction of the axes width.
 #: They must clear panel b, which the layout assert below checks in inches.
-#: The two SUMMARY row names are set at BODY, not at the footnote size, because they name
-#: the two results the panel exists to compare.  "Pooled across tissues" takes 1.05 in
-#: there against 0.79 in at SMALL, and that quarter inch is what moved this from -0.76.
-NAME_X = -0.85
-#: Left edge of each panel's header block, and the width it may wrap into.  The header is
-#: measured against this and the build fails if it will not fit above the axes.
-LETTER_GAP = 0.145                   # panel letter sits this far left of its header text
+#: The two SUMMARY row names now take SMALL like every other name on the page, so the
+#: hang came in from -0.85: "Pooled across tissues" takes about 0.79 in at SMALL against
+#: 1.05 in at BODY, and the quarter inch went to the three panels.
+NAME_X = -0.706                      # 0.84 in of hang, measured at SMALL
+#: Left edge of panel c's name column, and the width a line under a summary row may wrap
+#: into.  Panel c is the only column that still prints anything other than a name, a
+#: number or an axis, and this is what that one number is measured against.
+LETTER_GAP = 0.145                   # panel letter sits this far left of its panel's ink
 HEAD_X = {'a': AX_X['a'], 'b': AX_X['b'], 'c': AX_X['c'] + NAME_X * FOREST_W}
-#: A header wraps into the space up to the NEXT panel's LETTER, not up to its axes.  The
-#: letter sticks out to the left of its own text, and a header measured against the axes
-#: runs straight into it.
 HEAD_W = {k: (HEAD_X[nxt] - LETTER_GAP - 0.06 if nxt else W - PAD_R) - HEAD_X[k]
           for k, nxt in (('a', 'b'), ('b', 'c'), ('c', None))}
+#: Where each panel's letter sits.  Panel a's goes at the page edge, left of its own y
+#: label; b's and c's sit LETTER_GAP left of their panel's leftmost ink, which for c is
+#: its row names and not its axes.
+LETTER_X = {'a': 0.02, 'b': AX_X['b'] - LETTER_GAP, 'c': HEAD_X['c'] - LETTER_GAP}
 
-assert HEAD_X['c'] - (AX_X['b'] + PANEL_W) >= 0.08, (
-    f"panel c's row names start {HEAD_X['c'] - AX_X['b'] - PANEL_W:.3f} in after panel b "
-    'ends; widen the gap or narrow the panels')
-assert all(v > 0.6 for v in HEAD_W.values()), f'a header column collapsed: {HEAD_W}'
+#: Ink to ink between two columns, which is what checker S1 measures.  Panel b's and
+#: panel c's leftmost ink is the letter.  The band is 4.2 to 8.1 mm.
+for _l, _r in (('a', 'b'), ('b', 'c')):
+    _gap = LETTER_X[_r] - (AX_X[_l] + PANEL_W)
+    assert 0.165 <= _gap <= 0.319, (
+        f'the gap from panel {_l} to panel {_r} is {_gap * 25.4:.1f} mm; the checker '
+        'wants 4.2 to 8.1 mm between columns')
+assert all(v > 0.6 for v in HEAD_W.values()), f'a column collapsed: {HEAD_W}'
 
 
-def panel_header(fig, letter, title, sub, note):
-    """Panel letter, finding, numbers and provenance, wrapped to the panel's own column.
+def place_letter(fig, letter):
+    """The panel's letter, and nothing else above the panel.
 
-    The block is measured after it is drawn.  If it would reach the axes the build stops:
-    a header that silently overlaps its neighbour is the defect this replaced.
+    What stood here was a three-line header: the finding, the numbers line and the
+    background denominator, once per panel, plus a figure title and subtitle above all
+    three.  The author's ruling of 2026-11-08 removes every title and every sentence from
+    an SI figure, so all of it is in ``legend.md`` verbatim and the panel keeps the one
+    headline number a reader cannot reconstruct from the marks.
 
-    NOTHING in this block takes a checkpoint hue.  It used to set the numbers line in the
-    panel's own colour, which is an encoding the title already carries in words -- the
-    title names the checkpoint -- and amber at 6 pt is the weakest ink on the page.  The
-    hue now appears only where it is doing work: on the marks, on the summary numbers in
-    panel c that have to bind to one of two marks on a row, and on the legend dots.
+    All three letters share one baseline because all three read the same Y_PANEL_TOP.
     """
-    x, col = HEAD_X[letter], HEAD_W[letter]
-    panel_letter(fig, letter, (x - LETTER_GAP) / W, 1 - Y_PANEL_TOP / H)
-    y = Y_PANEL_TOP
-    r = fig.canvas.get_renderer()
-    # The finding is set at BODY, not at the footnote size: a reader who reads only the
-    # panel titles has to come away with the argument, so the titles are the largest type
-    # on the page after the figure's own.
-    # Emphasis is the heavier CUT of the same face, never a synthetic bold: asking for
-    # bold on the Avenir Light chain falls through it and lands on Arial Bold, which is a
-    # different typeface sitting beside the body text.
-    for text, size, fam, c in ((title, BODY, EMPH_CHAIN, STRUCT['text']),
-                               (sub, SMALL, None, STRUCT['text']),
-                               # The note carries the background denominator, which is
-                               # the one fact this figure may not let a reader skip.  It
-                               # is set in the body ink for that reason; size alone
-                               # separates it from the title.
-                               (note, SMALL, None, STRUCT['text'])):
-        t = fig.text(x / W, 1 - y / H, wrap(fig, text, col, size), fontsize=size,
-                     fontfamily=fam, va='top', color=c, linespacing=1.4)
-        y += t.get_window_extent(r).height / fig.dpi + 0.045
-    assert y <= Y_AX - 0.02, (
-        f'panel {letter} header overruns its axes by {y - Y_AX + 0.02:.2f} in; '
-        'shorten the title or the provenance note')
+    panel_letter(fig, letter, LETTER_X[letter] / W, 1 - Y_PANEL_TOP / H)
 
 
 def _box_centre(b):
@@ -764,10 +761,25 @@ def slot_boxes(ax, cent, tissue, pad=1.0):
         # NO arrowprops.  The leader is drawn by :func:`draw_leaders` once the assignment
         # is settled, because it has to stop at the label's BOX and an annotation's arrow
         # stops short of the label's ANCHOR instead.
+        #
+        # Each name carries a white halo.  A review read the names in panel b as competing
+        # with the small marks they sit among, "visual noise around already small
+        # lettering" at 170 mm.  The halo is not a box and encodes nothing; it knocks a
+        # white break out of whatever crosses the glyphs, which is the same device the
+        # summary number in panel c uses over the zero rule.  It changes no position: a
+        # Text window extent ignores path effects, so the placement search below sees the
+        # identical geometry with it and without it.
+        #
+        # 2.4 pt, up from 1.8.  A second review still found the names "competing directly"
+        # with the cloud in panel b, where the search settles at the innermost ring and
+        # every name therefore lands on points.  2.4 is the same stroke panel c's number
+        # takes over the zero rule, which is 1.2 pt of clear paper around a 6 pt glyph.
         a = ax.annotate(LABEL[tissue], (row.x, row.y), textcoords='offset points',
                         xytext=(dx, dy), fontsize=SMALL, color=STRUCT['text'], zorder=5,
                         ha='right' if dx < 0 else ('center' if dx == 0 else 'left'),
-                        va='top' if dy < 0 else 'bottom')
+                        va='top' if dy < 0 else 'bottom',
+                        path_effects=[patheffects.withStroke(linewidth=2.4,
+                                                             foreground='white')])
         # The TEXT box, not the annotation's: the two are the same now that the arrow is
         # gone, and naming the Text method keeps it that way if an arrow ever comes back.
         # The annotation call first, for its side effect of resolving the offset position.
@@ -991,7 +1003,7 @@ def label_every_centroid(ax, cent, obstacles, marks, letter):
             round(float(shortest), 1))
 
 
-def scatter_panel(fig, df, cent, model, letter, x_in, ylim, bg_note, title, sub):
+def scatter_panel(fig, df, cent, model, letter, x_in, ylim, rho_text):
     ax = ax_at(fig, x_in, Y_AX, PANEL_W, PANEL_H, frame=True)
     colour = CHECKPOINT[model]
     g = df[df.model == model]
@@ -1013,7 +1025,11 @@ def scatter_panel(fig, df, cent, model, letter, x_in, ylim, bg_note, title, sub)
     # the two and "log scale" can only be the axis.
     ax.set_xlabel('Accessibility score (V3 z-score; log scale)', fontsize=SMALL, labelpad=2)
     if letter == 'a':
-        ax.set_ylabel(f'Predicted specificity\nln(T + {EPS}) − ln(B + {EPS})',
+        # One line, not two.  A two-line rotated label is two lines WIDE, and the second
+        # line reached 1.2 mm from the page edge, which left no paper for panel a's own
+        # letter to the left of it.  The panel is 2.72 in tall and the line is 1.5 in, so
+        # the measure was never the constraint; the width was.
+        ax.set_ylabel(f'Predicted specificity, ln(T + {EPS}) − ln(B + {EPS})',
                       fontsize=SMALL, labelpad=2)
     else:
         ax.set_yticklabels([])
@@ -1036,9 +1052,33 @@ def scatter_panel(fig, df, cent, model, letter, x_in, ylim, bg_note, title, sub)
     ax.scatter(g.v3_zscore, g.decima_log_gap, s=5.0, color=tint(colour, 0.44),
                linewidths=0, alpha=0.95, zorder=2)
 
+    # The one number the panel keeps.  The ruling lets a figure hold the headline
+    # statistic a reader needs and sends the test name, the sample size and the p value
+    # to the legend, so what is left is the estimate itself, set inside the axes at the
+    # top left where neither checkpoint puts a mark.  It is a fixture for the
+    # name-placement search below, like the T = B annotation.
+    #
+    # In the BODY ink, not the checkpoint hue.  The panel holds one checkpoint, so the
+    # hue would encode nothing a reader cannot already see, and amber at 6 pt is the
+    # weakest ink on the page.  Panel c's number is blue because its row carries two
+    # marks and the number has to say which one it belongs to.
+    rho = ax.text(0.025, 0.975, rho_text, transform=ax.transAxes, ha='left', va='top',
+                  fontsize=SMALL, fontfamily=EMPH_CHAIN, color=STRUCT['text'])
+
     fig.canvas.draw()
     r = fig.canvas.get_renderer()
-    obstacles = [tb.get_window_extent(r).padded(TB_PAD)]
+    # The T = B rule is an obstacle for the placement search, not only its label.  A
+    # review found "Epidermis" lying along the dashed line in panel b, with the rule
+    # running through the word: a label that sits ON a reference line reads as annotating
+    # the line rather than its own mark.  The band is the rule plus ZERO_PAD of paper, so
+    # a name may come close to it and may not lie on it.
+    clip = ax.get_window_extent(r)
+    y0 = ax.transData.transform((XMIN, 0.0))[1]
+    half = ZERO_PAD / 72 * fig.dpi
+    obstacles = [tb.get_window_extent(r).padded(TB_PAD),
+                 rho.get_window_extent(r).padded(MARK_PAD),
+                 matplotlib.transforms.Bbox.from_extents(
+                     clip.x0, y0 - half, clip.x1, y0 + half)]
     marks = {}
     for tissue in TISSUES:
         row = c.loc[tissue]
@@ -1056,7 +1096,7 @@ def scatter_panel(fig, df, cent, model, letter, x_in, ylim, bg_note, title, sub)
         marks[tissue] = (px, py, rad)
     labels, depth, far, bind, lead = label_every_centroid(ax, c, obstacles, marks, letter)
 
-    panel_header(fig, letter, title, sub, bg_note)
+    place_letter(fig, letter)
     return ax, len(labels), dict(labels=len(labels), ring=depth,
                                  furthest_name_pt=far, worst_binding_pt=bind,
                                  shortest_leader_pt=lead)
@@ -1066,17 +1106,23 @@ def forest_panel(fig, within, findings):
     ax = ax_at(fig, AX_X['c'], Y_AX, FOREST_W, PANEL_H, frame=True)
     order = findings['row_order']
     ypos = {t: i for i, t in enumerate(order)}
-    sep = len(order) + 0.45                       # rule between tissues and summaries
-    #: The summary pair carries the panel's whole argument, so it gets a third of the
-    #: plotting height rather than the sliver left over after seven tissue rows.  A review
-    #: found the two decisive rows "at the bottom with only modestly heavier intervals";
-    #: the room below each one is what the estimate, interval and p value are printed in.
-    summary_y = {'pooled': sep + 1.15, 'within': sep + 3.60}
-    #: Room below the within-tissue row, in data units, for the three lines printed under
-    #: it.  Raised from 4.30 when the two result lines went to RESULT and the qualification
-    #: to BODY: the block grew by about a fifth of an inch and the assert at the foot of
-    #: this function measured the overrun rather than leaving it to be seen.
-    BOTTOM = summary_y['within'] + 5.60
+    #: The rule between the tissue rows and the summaries, 0.10 of a row pitch below the
+    #: last tissue.  Down from 0.45: the summary block lost four of its five lines, so the
+    #: whole lower half came up, and the gaps inside the panel now have to stay UNDER the
+    #: gap between panels (checker S2).  Every gap below is read against the 1.00 row
+    #: pitch for that reason.
+    sep = len(order) - 0.10
+    #: The summary pair still carries the panel's whole argument, and it still takes about
+    #: a third of the plotting height.  It takes it now by having room around two rows
+    #: rather than by holding five lines of type.
+    summary_y = {'pooled': sep + 0.95, 'within': sep + 2.20}
+    #: Room below the within-tissue row, in data units, for the ONE line printed under it.
+    #: Down from 5.60, because four of the five lines that used to sit in this block are
+    #: sentences and are now in the legend: the pooled number, which panel b already
+    #: prints; what the row is; and the limit on reading the attenuation as an absence.
+    #: Nothing is printed below the within-tissue row at all now: the one number it keeps
+    #: sits ON the row, beside the mark it names.  So the bottom margin is one row pitch.
+    BOTTOM = summary_y['within'] + 1.00
     #: Half the vertical separation of a row's two checkpoint marks.  A reader groups by
     #: proximity, so the two marks ON a row have to sit closer together than the nearest
     #: marks of ADJACENT rows, or the amber of one summary row reads as belonging to the
@@ -1088,9 +1134,16 @@ def forest_panel(fig, within, findings):
         f'between rows against {2 * OFF:.2f} within one; widen the summary gap')
     assert 1.0 - 2 * OFF > 2 * OFF * 0.6, 'the tissue rows group across rather than within'
     span = BOTTOM + 1.25
-    assert (BOTTOM - sep) / span > 0.30, (
+    # The summary pair still may not be the leftover under seven tissue rows.  The old
+    # floor was 0.30 of the plotting height and it measured a block of five printed lines;
+    # the block is two rows now, so what says "a different kind of row" is the room around
+    # each one.  Both halves are checked: the share below the rule, and the pitch.
+    assert (BOTTOM - sep) / span > 0.25, (
         f'the summary block is {(BOTTOM - sep) / span:.0%} of the plotting height; it '
         'carries the panel argument and may not be the leftover under seven tissue rows')
+    assert gap >= 1.20, (
+        f'the two summary rows sit {gap:.2f} apart against a tissue pitch of 1.00; they '
+        'have to read as a different kind of row')
 
     # The zero reference stops under the last row it serves.  Run full height it strikes
     # through the summary numbers set below the within-tissue row, which at a glance
@@ -1149,137 +1202,77 @@ def forest_panel(fig, within, findings):
         names.append(ax.text(-0.035, ypos[tissue], LABEL[tissue], transform=tr, ha='right',
                              va='center', fontsize=SMALL, color=STRUCT['text'],
                              clip_on=False))
-    # The two summary names are set at BODY, the size of a panel title, and the seven
-    # tissue names stay at SMALL.  A review found the decisive rows set smaller than the
-    # footer qualifications, which inverts the page: the result has to be the strongest
-    # type below the panel titles, and the caveats have to be subordinate to it.
-    # They are also set FLUSH LEFT at NAME_X, where the lines below them start, so each
-    # summary row reads as one block: name, what the row is, the number.  The seven tissue
-    # names stay flush against the axis, beside the marks they belong to.
+    # The two summary names take SMALL, like every other name on the page: the author's
+    # ruling of 2026-11-08 keeps 8 pt for a letter and a header and gives 6 pt to the
+    # rest.  What makes these two rows read as the panel's result is no longer their size
+    # but the heavier cut, the rule above them and the fact that the four sentences that
+    # used to crowd them are in the legend.
+    # They are set FLUSH LEFT at NAME_X, where the number below them starts, so each
+    # summary row reads as one block.  The seven tissue names stay flush against the axis,
+    # beside the marks they belong to.
+    summary_names = []
     for key, text in (('pooled', 'Pooled across tissues'), ('within', 'Ranked within tissue')):
-        names.append(ax.text(NAME_X, summary_y[key], text, transform=tr, ha='left',
-                             va='center', fontsize=BODY, color=STRUCT['text'],
-                             fontfamily=EMPH_CHAIN, clip_on=False))
+        t = ax.text(NAME_X, summary_y[key], text, transform=tr, ha='left',
+                    va='center', fontsize=SMALL, color=STRUCT['text'],
+                    fontfamily=EMPH_CHAIN, clip_on=False)
+        names.append(t)
+        summary_names.append(t)
     fig.canvas.draw()
-    # The names hang to the left of the axes and the header block is placed against
-    # NAME_X.  If a name ever reaches further left than that, the header and the names
-    # stop sharing an edge and the column reads as two ragged blocks.
+    # The names hang to the left of the axes, and the number under the within-tissue row
+    # is placed against the same NAME_X.  If a name ever reaches further left than that,
+    # the column reads as two ragged blocks.
     left_in = min(t.get_window_extent(r).x0 for t in names) / fig.dpi
     assert left_in >= HEAD_X['c'] - 0.02, (
-        f"panel c's longest row name starts at {left_in:.2f} in, left of the header block "
+        f"panel c's longest row name starts at {left_in:.2f} in, left of the name column "
         f"at {HEAD_X['c']:.2f} in; make NAME_X more negative or shorten the name")
+    # ...and the hang has to be wide enough that a summary name stops before the axes.
+    # It runs rightwards from NAME_X across the gutter, and the first mark it would meet
+    # is a tissue interval's left end.
+    right_in = max(t.get_window_extent(r).x1 for t in summary_names) / fig.dpi
+    assert right_in <= AX_X['c'] + 0.02, (
+        f"panel c's longest summary name ends at {right_in:.2f} in, past its axes at "
+        f"{AX_X['c']:.2f} in; make NAME_X more negative")
 
-    # The one thing the panel argues: the blue pooled estimate and the blue within-tissue
-    # estimate do not agree.  Estimate, interval and p value are set TOGETHER on one line
-    # under the blue mark of their own row, in the DanioCell hue, so the comparison a
-    # reader has to make is one eye movement.  A previous revision put the estimate beside
-    # the marker, the p value in the header above the plot and the interval nowhere, and a
-    # review could not assemble the inference from the three.  Earlier revisions than that
-    # drew a curved arrow whose head landed near +0.20 instead of +0.08.
+    # The one number panel c keeps: the DanioCell estimate after both axes are ranked
+    # inside each tissue.  It is the number this figure exists to put beside the pooled
+    # +0.43 that panel b prints, and the only one on the page a reader cannot read off a
+    # mark, because the two summary rows carry two checkpoints and a reader has to be
+    # told which mark the number belongs to.  The DanioCell hue does that.
     #
-    # Each line is set in FIGURE space, left-flush with its own row name, and wraps into
-    # the whole column rather than into the 1.30 in of the forest axes.  That is what buys
-    # the BODY size: at SMALL the numbers fitted the narrow measure and were the weakest
-    # type on the page.
+    # Its interval and its p value are NOT printed.  The interval is drawn, on an axis
+    # that reads "Spearman rho (95% interval)", and the ruling of 2026-11-08 allows one
+    # statistic per panel and sends the test name, the sample size and the correction to
+    # the legend.  All three are in legend.md, under c.
     pb = findings['pooled']['daniocell']
     blue = CHECKPOINT['daniocell']
-    numbers = {
-        'pooled': f"{num(pb['rho'])}  [{num(pb['lo'])}, {num(pb['hi'])}]   "
-                  f"p = {sci(pb['p'])}",
-        'within': f"{num(pb['within_rho'])}  [{num(pb['within_lo'])}, "
-                  f"{num(pb['within_hi'])}]   p = {pb['within_p']:.2f}",
-    }
-    below = []
 
-    # The pooled row's numbers sit between the two summary rows, so the zero reference has
-    # to pass them to reach the within-tissue row it also serves.  A dashed rule through a
-    # printed estimate reads as a strikethrough over the number the panel argues from, so
-    # every line in these stacks knocks a white break out of whatever it crosses.
-    halo = [patheffects.withStroke(linewidth=2.4, foreground='white')]
+    # ON the row, just past the right end of the blue interval, not under the row name.
+    # A review measured the old position at "roughly 37 mm from the blue estimate at print
+    # size" and found the binding carried by colour alone.  It is a five-character number
+    # now that the interval and the p value are in the legend, so it fits beside the mark
+    # it belongs to, which is the only placement that does not ask a reader to match a
+    # hue across a panel.  The halo keeps the dashed zero rule out of the glyphs.
+    rho = ax.text(pb['within_hi'] + 0.08, summary_y['within'] + OFF,
+                  f"ρ = {num(pb['within_rho'])}", ha='left', va='center',
+                  fontsize=RESULT, color=blue, fontfamily=EMPH_CHAIN, zorder=5,
+                  path_effects=[patheffects.withStroke(linewidth=2.4, foreground='white')])
 
-    def stack(key, lines, gap_pt=5.0):
-        """Left-flush text under a summary row, in figure space, measured as it is laid.
-
-        A line may ask for extra clear paper above it with a fifth element, in inches.
-        """
-        y_in = H - ax.transData.transform((0.0, summary_y[key] + OFF))[1] / fig.dpi
-        y_in += gap_pt / 72
-        for text, size, colour, fam, *lead in lines:
-            y_in += lead[0] if lead else 0.0
-            t = fig.text(HEAD_X['c'] / W, 1 - y_in / H,
-                         wrap(fig, text, HEAD_W['c'], size), fontsize=size, color=colour,
-                         fontfamily=fam, va='top', linespacing=1.35, zorder=5,
-                         path_effects=halo)
-            y_in += t.get_window_extent(r).height / fig.dpi + 0.030
-            below.append(t)
-
-    stack('pooled', [(numbers['pooled'], RESULT, blue, EMPH_CHAIN)])
-    # What the row IS, directly under the row's own name, in the body ink.  A review read
-    # the decisive row without knowing that BOTH variables are ranked inside each tissue
-    # and the ranks then pooled; that definition used to sit in the pale header paragraph
-    # above the whole forest, separated from the row by seven tissue lines.
-    #
-    # The qualification below the number sits with the number it qualifies, not in a
-    # distant footer: n = 20 over a range restricted by construction cannot exclude a
-    # within-tissue association, and the attenuation must not be read as absence.
-    stack('within', [
-        # At SMALL a review found that "the sentence needed to interpret the within-tissue
-        # statistic requires close reading" at 170 mm, and asked for at least 7 pt.  The
-        # house scale is 8, 6 and 5, so this takes BODY: the same size as the number under
-        # it, in the regular cut and the body ink, so the blue heavier-cut number is still
-        # the strongest thing in the block.  BODY is also a wider measure per character,
-        # which is why the sentence lost "all 140 pairs": at 8 pt that wrapped to two
-        # lines and the definition stopped sitting on one line under its own row name.
-        ('Both axes ranked within tissue, then pooled.', BODY, STRUCT['text'], None),
-        (numbers['within'], RESULT, blue, EMPH_CHAIN),
-        # The limit on what the attenuation means, set at BODY rather than SMALL.  A
-        # review found this line "approximately 6 pt at final size ... substantially
-        # smaller than the construct and coverage qualifications below", which inverts the
-        # page: a qualification that decides how the panel's own result may be read cannot
-        # be the smallest type while a provenance note in the footer is larger.  It also
-        # absorbed the selection rule that used to sit in the footer's Statistics line,
-        # because the restricted range IS the top-20 selection and the two sat a page
-        # apart.  The extra sixteenth of an inch above it separates it from the number it
-        # qualifies, so it reads as a second statement rather than as a third line of one.
-        (f"Uncertain, not excluded: n = {findings['n_per_tissue']} top-ranked "
-         'peaks per tissue, a restricted range.', BODY, STRUCT['text'], None, 0.055),
-    ])
-
-    # Nothing below the blue summary marks may run into the x axis.  The block is measured
-    # after it is drawn, because its height depends on where ``wrap`` broke each line.
     fig.canvas.draw()
     r = fig.canvas.get_renderer()
-    # Display pixels, which run UP the page whatever the data axis does.
-    low = min(t.get_window_extent(r).y0 for t in below)
-    floor = ax.get_window_extent(r).y0
-    assert low >= floor + 1, (
-        f'the summary numbers run {(floor - low) / fig.dpi:.2f} in past the bottom of '
-        'panel c; raise BOTTOM or cut a line')
-    # And the summary block may not be loose either: a gap under it is room panel c owes
-    # to the two results above, which a review found starved of space.
-    assert (low - floor) / fig.dpi <= 0.26, (
-        f'the summary block stops {(low - floor) / fig.dpi:.2f} in above the bottom of '
-        'panel c; lower BOTTOM so the two results take the room')
+    box = rho.get_window_extent(r)
+    frame = ax.get_window_extent(r)
+    assert box.x1 <= frame.x1 - 1, (
+        f'the within-tissue number runs {(box.x1 - frame.x1) / fig.dpi:.2f} in past the '
+        'right edge of panel c; widen FOREST_W or move the number under its row')
+    # It sits on the blue row, so it must start right of where the AMBER within-tissue
+    # interval on the same row ends, or a reader can read it as naming that one.
+    # Measured rather than assumed: both estimates move with the data.
+    amber_hi = findings['pooled']['zebrahub']['within_hi']
+    assert box.x0 > ax.transData.transform((amber_hi, 0))[0] + 2, (
+        'the within-tissue number starts left of where the amber interval on its own row '
+        'ends; it would read as naming the amber estimate')
 
-    panel_header(
-        fig, 'c', 'Pooled association attenuates within tissue',
-        # "BH" was an abbreviation the page never expanded; the footer's Statistics line
-        # names Benjamini-Hochberg, and "q" over 14 is what binds the two.
-        f"No tissue test survives correction "
-        f"(min q = {findings['min_q']:.2f} over {findings['within_tissue_tests']})",
-        # What the row carries is now stated AT the row, so it is not repeated here.  What
-        # is left is the one thing the marks cannot say: the amber and blue rows do not
-        # share a background CONSTRUCTION, one being a single timepoint and the other a bin
-        # pooled over 14-21 hpf.  Row order is a fact about the drawing and lives in
-        # caption.md.
-        # Three lines of 6 pt prose above the forest is room the two results below it
-        # want, and a review asked for it back.  Every fact survives the cut: all three
-        # denominators, what an open mark means, and that the amber and blue rows are
-        # built against two different background CONSTRUCTIONS.
-        f"Open marks: B = {findings['background_tasks']['zebrahub/19hpf']} at 19 hpf, not "
-        f"{findings['background_tasks']['zebrahub/16hpf']}. Amber rows use one timepoint, "
-        f"blue {findings['background_tasks']['daniocell/14-21']} heads pooled over "
-        '14–21 hpf.')
+    place_letter(fig, 'c')
     # Each series labelled beside its own marker on a key row above the first tissue.  No
     # legend box, and the key mark is the same circle the rows use.  The DOT carries the
     # hue and the NAME is set in the body ink: the dot is what the reader matches against
@@ -1350,174 +1343,6 @@ def wrap(fig, text, max_in, fontsize=SMALL):
     return '\n'.join(wrap_lines(fig, text, max_in, fontsize))
 
 
-def line_height(fig, fontsize, linespacing):
-    """Baseline-to-baseline distance in inches, measured rather than assumed."""
-    r = fig.canvas.get_renderer()
-    probe = fig.text(0, -2, 'Xg', fontsize=fontsize, linespacing=linespacing)
-    one = probe.get_window_extent(r).height
-    probe.set_text('Xg\nXg')
-    two = probe.get_window_extent(r).height
-    probe.remove()
-    return (two - one) / fig.dpi
-
-
-def footer(fig, findings):
-    """The four commitments this figure has to keep, plus the one open question.
-
-    Set in the body ink, not in a grey.  A review found the block "approximately 28% of the
-    page ... in predominantly light grey" and the qualifications "difficult to absorb at
-    170 mm", which is the same defect as the 6 pt revision before it: present without being
-    readable.  Two changes.  The sentences take ``STRUCT['text']``, the ink the panel titles
-    use, so only the heavier cut of the lead word separates a label from its statement.  And
-    the block runs in two columns of about 2.9 in, so a line is roughly 55 characters rather
-    than the 110 a single 6 in measure gave.
-
-    Process narration is gone.  "Verified against the frozen as-run code" described the
-    build, not the result; the assertions that do that verifying are in ``asrun_scaffold``
-    and the method is in caption.md, which is where explanation belongs.
-    """
-    d = findings
-    sz, sa = d['sensitivity']['daniocell']['eps'], d['sensitivity']['daniocell']['alt']
-    cz, cd = d['coverage']['zebrahub'], d['coverage']['daniocell']
-    sc = d['scaffold']
-    pw = d['pooled']['daniocell']
-    # (lead, sentence, column).  Column 2 is the full-width row under both.
-    #
-    # EVERY SENTENCE HERE IS AT ITS SHORTEST.  A review measured this block at "roughly the
-    # bottom quarter of the page, with text comparable in size to the two decisive
-    # numerical lines", and the fix is fewer words, not smaller ones: the caveats have to
-    # stay at the size of the result to be read at all, so what makes them subordinate is
-    # that there are four short ones rather than four long ones.  Each entry below is two
-    # lines, and the build prints the line count so a sentence that grows back is visible.
-    lines = [
-        # The objective itself is the y axis label of panel a; it is not restated here.
-        # The plotted RANGE at the alternative epsilon moved to caption.md.  The pooled rho
-        # is the number this figure argues from, so it is the one the sensitivity reports.
-        (f'ε = {EPS}',
-         (f"ε is 0, {EPS} or {EPS_ALT} across this set, so log gaps do not compare "
-          f"between items. At ε = {EPS_ALT}, pooled ρ is {num(sa['rho'])}."),
-         0, STRUCT['text']),
-        # The three denominators themselves are stated under the panel each one belongs
-        # to, which is where a reader needs them.  What is left here is the definition of
-        # B and the scale of each checkpoint, which is what stops "14-21 hpf" and
-        # "16 hpf" being read as two windows on one atlas.  The stage COUNTS went with
-        # them: the author note below states DanioCell's, and Zebrahub's was carrying no
-        # argument on this page.
-        # BOTH endpoints in dpf.  The two atlases are quoted in different units everywhere
-        # else on the page -- 16 hpf against a 14-21 hpf bin -- and one unit here is what
-        # makes "to 10" against "to 5" a contrast a reader can see without converting.
-        # The lead is "T and B", not "Background", and the sentence runs straight out of
-        # it.  A label is read, so it is part of the measure: "Background" spent a fifth
-        # of the first line saying what the sentence then said again, and that fifth was
-        # the line this entry had to wrap onto.
-        ('T and B',
-         (f"one head and the mean of the rest at that stage. Zebrahub: "
-          f"{d['checkpoint_heads']['zebrahub']} heads to {cz['last_h'] / 24:.0f} dpf, "
-          f"DanioCell: {d['checkpoint_heads']['daniocell']:,} to {cd['last_h'] / 24:.0f} "
-          f"dpf."), 1, STRUCT['text']),
-        # The 717 bp cargo length is in caption.md.  "A third construct" went with it: the
-        # construct is NAMED and the comparison is REFUSED in the same sentence, which is
-        # the whole of what the honesty rule asks for, and counting the constructs was
-        # framing on top of both.
-        ('Construct',
-         (f"{sc['insertion_site']} + {sc['cargo']}, no minimal promoter. T is never "
-          f"plotted and does not compare between items."),
-         1, STRUCT['text']),  # under Background
-        # NOT "Spearman rho; ...": panel c's own x axis already reads "Spearman rho
-        # (95% interval)".  The three n values went to caption.md as well: n = 20 is
-        # printed under the within-tissue estimate it qualifies and n = 140 in the headers
-        # of a and b, so the only one this line was carrying alone was 133.
-        # The SE is NAMED and all three n values are distinguished.  A review read
-        # "Fisher-z intervals" and could not tell which of the three samples on the page
-        # any one interval was built on, nor that the Spearman SE is Bonett-Wright rather
-        # than the 1/(n-3) one a reader assumes from Pearson.  The three n values are the
-        # three kinds of row: a tissue row, the pooled row, the ranked-within row.
-        # The top-20 selection left this line for the within-tissue qualification in
-        # panel c, where it explains the restricted range it causes.
-        ('Statistics',
-         # "pooled" and "within" are the two summary rows' own names, so the three n
-         # values bind to the three kinds of row without spelling either out again.  That
-         # is what keeps this entry to two lines; "133 ranked within" takes three.
-         (f"Fisher-z (Bonett–Wright SE); n = {d['n_per_tissue']} per tissue, "
-          f"{pw['within_n']} pooled, {pw['within_n_eff']} within. "
-          f"Benjamini–Hochberg over {d['within_tissue_tests']} tests."),
-         0, STRUCT['text']),
-        # The accent is on the LABEL alone.  A whole vermillion sentence was the strongest
-        # text on the page and outranked the scientific result above it.
-        # Two things, and the second is a limit of this build rather than a defect in it.
-        # Everything else on this page is re-derived from the frozen inputs beside it;
-        # what eps and what construct the OTHER SI items used cannot be reached from here,
-        # and a claim about another figure that this one cannot check has to say so.
-        # "AUTHOR TO CHECK" in capitals was the strongest word on the page: a review found
-        # it supplying "another strong focal point" beside the two results it is
-        # subordinate to.  Capitals are a second emphasis on top of the accent hue and the
-        # heavier cut, and the hue alone is enough to find the line.  The sentence keeps
-        # every fact; only the shouting is gone.
-        ('Author to check',
-         (f"DanioCell's task table gives {cd['n_stages']} stage bins, not the 10 quoted "
-          f"elsewhere in this SI set. ε and construct values quoted here for other items "
-          f"come from the SI-set record, not from this build."),
-         2, STRUCT['text']),
-    ]
-
-    r = fig.canvas.get_renderer()
-    full = W - PAD_L - PAD_R
-    col_w = (full - FOOT_GAP) / 2
-    col_x = (PAD_L, PAD_L + col_w + FOOT_GAP)
-
-    def lead_in(s):
-        probe = fig.text(0, -2, s + '   ', fontsize=BODY, fontfamily=EMPH_CHAIN)
-        w = probe.get_window_extent(r).width / fig.dpi
-        probe.remove()
-        return w
-
-    # The label sits INLINE and only the first line clears it.  A hanging indent under a
-    # 0.75 in label leaves 2.1 in of a 2.9 in column, which is a 43 character line; running
-    # the continuations full measure gets 57 and takes two lines off this block.
-    # 1.38, down from 1.45.  A footnote block set at the same leading as running prose
-    # reads as a fifth paragraph of the figure; tighter leading is what says "subordinate"
-    # without taking the type below the size at which it can be read at 170 mm.
-    lh = line_height(fig, BODY, 1.38)
-    y = {0: Y_FOOT, 1: Y_FOOT, 2: None}
-    counted = {}
-    for lead, text, c, colour in lines:
-        if c == 2:
-            y[2] = max(y[0], y[1]) + 0.055
-            x0, wid = PAD_L, full
-        else:
-            x0, wid = col_x[c], col_w
-        ind = lead_in(lead)
-        assert ind < 0.62 * wid, (
-            f'the footer label {lead!r} takes {ind:.2f} in of a {wid:.2f} in column; '
-            'shorten it')
-        fig.text(x0 / W, 1 - y[c] / H, lead, fontsize=BODY, fontfamily=EMPH_CHAIN,
-                 va='top', color=WARN if c == 2 else STRUCT['text'])
-        rows = wrap_lines(fig, text, wid, BODY, first_in=wid - ind)
-        fig.text((x0 + ind) / W, 1 - y[c] / H, rows[0], fontsize=BODY, va='top',
-                 color=colour)
-        if len(rows) > 1:
-            fig.text(x0 / W, 1 - (y[c] + lh) / H, '\n'.join(rows[1:]), fontsize=BODY,
-                     va='top', color=colour, linespacing=1.38)
-        y[c] += len(rows) * lh + 0.065
-        counted[lead] = len(rows)
-    bottom = y[2]
-    assert bottom <= H - 0.04, (
-        f'the footer runs {bottom - H + 0.04:.2f} in past the page bottom; raise H or cut '
-        'a sentence that earns less than the ones above it')
-    # Tighter than the 0.34 this used to allow.  A review measured the block at "roughly
-    # the bottom quarter of the page", and a dead band under it is the cheapest quarter
-    # inch of that quarter to give back.
-    assert bottom >= H - 0.14, (
-        f'the footer stops {H - bottom:.2f} in short of the page bottom; lower H so the '
-        'figure carries no dead band')
-    # The two columns must end level.  A column three lines longer than its neighbour
-    # sets the height of the whole block and leaves the other one's room unused.
-    assert abs(y[0] - y[1]) <= 1.2 * lh, (
-        f'the footer columns end {abs(y[0] - y[1]):.2f} in apart; move a sentence or '
-        'shorten the longer column')
-    return bottom, counted
-
-
 def count_words(fig):
     """How many words the page carries, excluding axis tick numerals.
 
@@ -1560,26 +1385,50 @@ def assert_inside(fig):
         assert b.y0 >= -1 and b.y1 <= h + 1, f'text runs off the page: {t.get_text()[:60]!r}'
 
 
+def assert_type_sizes(fig):
+    """Two sizes on the page, and the larger one only on a panel letter.
+
+    The author's ruling of 2026-11-08.  A header or a title would also be allowed BODY,
+    and this figure has neither, so BODY belongs to the three letters alone.  Written as a
+    measurement rather than as a convention, because the sizes are set in four functions.
+    """
+    letters = set('abc')
+    sizes = {}
+    for t in fig.findobj(matplotlib.text.Text):
+        if not t.get_text().strip() or not t.get_visible():
+            continue
+        sizes.setdefault(round(t.get_fontsize(), 1), []).append(t.get_text()[:40])
+    assert set(sizes) <= {float(SMALL), float(BODY)}, (
+        f'the page sets {sorted(sizes)} pt; the ruling allows {SMALL} and {BODY} only')
+    big = [s for s in sizes.get(float(BODY), []) if s not in letters]
+    assert not big, f'{BODY} pt is for a panel letter, and these take it too: {big}'
+
+
+def assert_page_fits(fig):
+    """The page is as tall as its ink and no taller.
+
+    H is written as a sum of named terms, so a change to any of them can leave a dead
+    band at the foot of the page.  The rule is the author's: never pad a figure to fill a
+    page, let it be shorter.
+    """
+    r = fig.canvas.get_renderer()
+    low = min(t.get_window_extent(r).y0 for t in fig.findobj(matplotlib.text.Text)
+              if t.get_text().strip() and t.get_visible())
+    slack = low / fig.dpi
+    assert 0.02 <= slack <= 0.10, (
+        f'the lowest ink stops {slack:.3f} in above the page foot; change the last term '
+        'of H so the page carries no dead band')
+    return slack
+
+
 def draw(df, within, cent, findings):
     resolved = apply()
     fig = plt.figure(figsize=(W, H), facecolor='white')
 
-    fig.text(PAD_L / W, 1 - Y_TITLE / H,
-             'Supplementary Figure 6   Accessibility rank and predicted specificity',
-             fontsize=BODY, fontfamily=EMPH_CHAIN, va='top', color=STRUCT['text'])
-    # The subtitle is the one reading instruction the page carries, because there is no
-    # legend: it says what a large mark is.  A review asked for that clause to move into
-    # the caption entirely.  It is in the caption, and five words of it stay here: the two
-    # mark sizes are the only encoding on the page that nothing else explains, and a
-    # reader who meets 7 large marks over 140 small ones with no statement can read them
-    # as a second dataset rather than as summaries of the first.  What did go is the
-    # phrase "in a and b", which the panel letters say, and "seven", which the seven names
-    # in each panel say.
-    fig.text(PAD_L / W, 1 - Y_SUB / H,
-             wrap(fig, '140 ATAC peaks scored by two DanioDecima checkpoints; large marks '
-                       'are tissue means. Model predictions, not measurements.',
-                  W - PAD_L - PAD_R),
-             fontsize=SMALL, va='top', color=STRUCT['text'], linespacing=1.5)
+    # No figure title, no subtitle and no panel headers.  Rule 3 of the author's ruling of
+    # 2026-11-08 removes every title from an SI figure, and rule 4 sends every sentence,
+    # footnote, denominator and flag to the legend.  legend.md carries each removed string
+    # verbatim under the panel it came from.
 
     lo = min(-2.0, df.decima_log_gap.min() - 0.15)
     hi = max(2.3, df.decima_log_gap.max() + 0.15)
@@ -1587,52 +1436,36 @@ def draw(df, within, cent, findings):
     fits = []
     fits.append(scatter_panel(
         fig, df, cent, 'zebrahub', 'a', AX_X['a'], (lo, hi),
-        f"B: {findings['background_tasks']['zebrahub/16hpf']} heads at 16 hpf, "
-        f"{findings['background_tasks']['zebrahub/19hpf']} at 19 hpf (open marks)",
-        # "No pooled association" asserts an absence that p = 0.80 at n = 140 does not
-        # establish.  The title now says where the estimate sits, which is what was
-        # measured, and the interval in panel c carries how wide it is.
-        'Zebrahub: pooled ρ near zero',
-        f"ρ = {num(pz['rho'])}, p = {pz['p']:.2f}, n = {pz['n']} peaks"))
+        f"ρ = {num(pz['rho'])}"))
     fits.append(scatter_panel(
         fig, df, cent, 'daniocell', 'b', AX_X['b'], (lo, hi),
-        f"B: {findings['background_tasks']['daniocell/14-21']} heads, pooled "
-        "14–21 hpf bin",
-        # NOT "the tissue means rise".  A review checked that claim against the panel and
-        # it does not hold as drawn: optic cup's mean sits below several means to its
-        # left, and hatching gland's below hemangioblasts'.  The pooled rank statistic is
-        # positive; the sequence of seven means is not monotone, and the title may only
-        # claim the statistic that was computed.
-        'DanioCell: pooled ρ is positive',
-        f"ρ = {num(pd_['rho'])}, p = {sci(pd_['p'])}, n = {pd_['n']} peaks"))
+        f"ρ = {num(pd_['rho'])}"))
     forest_panel(fig, within, findings)
-    bottom, foot_lines = footer(fig, findings)
 
     fig.canvas.draw()
     assert_type_floor(fig)
+    assert_type_sizes(fig)
     assert_inside(fig)
+    slack = assert_page_fits(fig)
     words = count_words(fig)
     paths = save_all(fig, OUT)
     plt.close(fig)
     return (resolved, paths, {k: d for (_, _, d), k in zip(fits, ('a', 'b'))},
-            words, foot_lines, bottom)
+            words, slack)
 
 
 def main():
     df, within, cent, findings = derive()
     within.to_csv(DATA / 'correlations_recomputed.csv', index=False)
     (DATA / 'statistics.json').write_text(json.dumps(findings, indent=2) + '\n')
-    resolved, paths, fits, words, foot_lines, bottom = draw(df, within, cent, findings)
+    resolved, paths, fits, words, slack = draw(df, within, cent, findings)
     print(json.dumps({'font': resolved, 'height_mm': round(H * 25.4, 1),
                       'width_mm': round(W * 25.4, 1),
                       'words_on_page': words,
-                      # What the lower block costs the page, as a share of the height and
-                      # as the wrapped line count of each entry.  A review measured this
-                      # block by eye at "roughly the bottom quarter"; it is now measured
-                      # on every build instead.
-                      'footer_share': round((H - Y_FOOT) / H, 3),
-                      'footer_lines': foot_lines,
-                      'footer_slack_in': round(H - bottom, 3),
+                      # Clear paper under the lowest ink.  The footer it used to measure
+                      # is gone; what this now watches is that the page stays as short as
+                      # its content.
+                      'page_slack_in': round(slack, 3),
                       'outputs': {k: str(v) for k, v in paths.items()},
                       'centroid_labels': fits,
                       **{k: findings[k] for k in

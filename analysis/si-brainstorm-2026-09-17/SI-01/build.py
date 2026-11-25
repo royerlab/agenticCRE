@@ -10,6 +10,36 @@ Renders to the manuscript SI directory, not beside this script:
 Every number on the page is re-derived here from one frozen table of 80 greedy-ISM
 runs.  No model is loaded and nothing is typed in by hand.
 
+Round 5, 2026-11-08.  The author's restyle
+------------------------------------------
+The author tightened Figure 1 by hand and ruled that the SI figures match it.  The rulings
+this build applies: 8 pt for a panel letter and nothing else above 6 pt; no title, no
+header block and no title over a panel; every sentence, footnote, caveat, definition, seed
+and status flag off the page and into ``legend.md`` VERBATIM; left and bottom spines only;
+one meaning per hue; the gap between panels wider than any white inside a panel.
+
+* THE PAGE IS 142.2 mm TALL, down from 217.9, and carries 167 tokens, down from 469.  The
+  figure title, the five-entry metadata block, the scaffold restriction, three panel
+  titles, four contour glosses, three panel notes and the TO VERIFY block are gone.  Every
+  one of them is in ``legend.md`` under its panel letter.  ``PROSE_BUDGET`` is zero now, so
+  a sentence put back on this page fails the build.
+* THE ROOM WENT TO THE PANELS.  Panel a's four axes are 1.28 x 1.19 in with 0.16 in between
+  them, where round 4 had 0.83 x 0.78 in boxes with 0.71 in of white between them: the
+  white INSIDE panel a was wider than the gap between panels, which is the hierarchy the
+  wrong way round.  Panel b's left gutter, which three two-line axis labels needed, went to
+  panel b and panel c, which gained 0.21 and 0.27 in of plotting width.
+* THE MEDIAN VALUES AND STEP COUNTS ARE 6 pt AGAIN.  Round 4 set them at 8 pt to answer a
+  complaint about small text; under the ruling 8 pt belongs to a panel letter, and the
+  independent review of the first round-5 render read the page as carrying three sizes.
+* THE STEP COUNTS USE ONE FORMAT.  "20/20 lower" where nothing tied and a triple where
+  something did meant a reader could not tell, from "19/20 lower", whether the twentieth
+  start had tied or had risen.  It had risen.  Three counts now, always.
+* THE BOTTOM ROW'S JITTER IS ONE SIDED.  It ran +-0.42 of a count and drew marks above 24
+  in a row that counts out of 24.  Same amplitude, downward only.
+* THE TWO COLLAPSED RUNS ARE RINGED AND NOT NAMED.  "seed 108" and "seed 999" each carried
+  a leader and a stroke sample; the ruling takes a seed off the figure, and ``check_rings``
+  now asserts which run each ring marks, so the caption names it from a measurement.
+
 Round 4.  What changed, and why
 -------------------------------
 Round 3 scored 82 with two majors.  Every change below answers something the reviewer SAW.
@@ -71,7 +101,7 @@ import matplotlib.pyplot as plt
 
 sys.path.insert(
     0,
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/harness",
+    str(Path(__file__).resolve().parents[2] / "manuscript-figs" / "harness"),
 )
 from agstyle import (  # noqa: E402
     apply, ax_at, tint, width_in, save_all, panel_letter,
@@ -79,10 +109,13 @@ from agstyle import (  # noqa: E402
 )
 
 ROOT = Path(__file__).resolve().parent
-OUT = Path(
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/"
-    "manuscript-agentic-reg-seq-design/supp_figures/Fig1_agent-architecture/FigS_objective/SI-01"
-)
+#: Where the renders land. Unset, they stay in this tree under ``_render/``, mirroring the
+#: manuscript layout; the installer sets AGCRE_MS_ROOT to a manuscript checkout. Nothing
+#: writes into the manuscript repo by default.
+import os  # noqa: E402
+_MS_ROOT = Path(os.environ.get("AGCRE_MS_ROOT",
+                               Path(__file__).resolve().parents[1] / "_render"))
+OUT = _MS_ROOT / "supp_figures/Fig1_agent-architecture/FigS_objective/SI-01"
 
 EMPH = ["Avenir", "Nunito Sans", "Arial", "DejaVu Sans"]
 
@@ -116,22 +149,24 @@ TICK = {
     "log_gap_eps01": "log-gap\nε = 0.1",
     "log_gap_eps001": "log-gap\nε = 0.01",
 }
+#: Round 4 set the two log-gap scores as stacked fractions.  Every glyph was 6 pt, which
+#: the PDF confirms, but a stacked fraction packs two rows of type into the height of one
+#: and the independent review read them as the smallest text on the page.  Inline, in
+#: brackets, each equation is one 6 pt line and the bracket says what the log takes.
 EQN = {
     "target_only": r"$S = T$",
     "simple": r"$S = T - B$",
-    "log_gap_eps01": r"$S = \ln\frac{T + 0.1}{B + 0.1}$",
-    "log_gap_eps001": r"$S = \ln\frac{T + 0.01}{B + 0.01}$",
+    "log_gap_eps01": r"$S = \ln[(T + 0.1) / (B + 0.1)]$",
+    "log_gap_eps001": r"$S = \ln[(T + 0.01) / (B + 0.01)]$",
 }
-#: One short line per axis, naming the SHAPE OF ITS CONTOURS, which is what the axis
-#: draws.  The ε = 0.01 line carries the honest limit as a NUMBER measured at build time:
-#: the two fans coincide on exactly one ray, S = 0, and elsewhere differ by
-#: 0.09 |e^(-S) - 1|, independent of T.  ``{gap}`` is filled by ``check_fan_separation``.
-GLOSS = {
-    "target_only": "B is free: contours vertical",
-    "simple": "one unit of B costs one of T",
-    "log_gap_eps01": "B tolerated in proportion to T",
-    "log_gap_eps001": "same fan to within {gap} in B",
-}
+#: Round 5, the author's restyle: the four contour glosses are GONE FROM THE PAGE and are
+#: in ``legend.md`` verbatim.  Each was a sentence over a panel, which the ruling removes.
+#:
+#: The ε = 0.01 gloss carried a NUMBER that no other line on the page states: the two fans
+#: coincide on exactly one ray, S = 0, and elsewhere differ by 0.09 |e^(-S) - 1|,
+#: independent of T.  ``check_fan_separation`` still measures that bound on every build and
+#: ``style_verification.json`` still records it, so the legend quotes a derived value and
+#: not a remembered one.  A number that leaves the page may not leave the build.
 
 #: Equal-score levels drawn in panel a, per objective.  Chosen so that five or six
 #: contours cross the box; the VALUES are secondary and the SHAPE is the content.
@@ -163,12 +198,15 @@ N_START = 20                  # random start sequences per setting
 #: Panel b rows: (key, y label, log scale?).  B and T share one log scale so a reader can
 #: read background against target directly; a linear axis put three of the four arms on
 #: the zero line and showed no spread at all.
+#: Round 5 shortens every one of these to a NAME plus its unit.  Each carried a clause --
+#: "mean of 24 heads", "same scale as above", "that run's own T  (of 24)" -- and a clause
+#: on an axis is a sentence in a panel.  All three are in ``legend.md`` verbatim.  The
+#: threshold in the bottom row still moves with T, which is the one thing a reader must
+#: not guess, so the label keeps "own $T$": two tokens, and the legend carries the rest.
 B_ROWS = [
-    ("pred_background", "off-target $B$\nmean of 24 heads", True),
-    ("pred_target", "target $T$\nsame scale as above", True),
-    # The threshold moves with T, and T falls to the right, so this row is a HARDER test
-    # under a log ratio than under target-only.  The label has to say whose half it is.
-    ("leak_n", "heads over half of\nthat run's own $T$  (of 24)", False),
+    ("pred_background", "off-target $B$", True),
+    ("pred_target", "target $T$", True),
+    ("leak_n", "heads over\nhalf of own $T$", False),
 ]
 BY_LIM, BY_TICKS = (0.075, 8.6), [0.1, 0.3, 1, 3, 6]
 
@@ -185,10 +223,15 @@ BY_LIM, BY_TICKS = (0.075, 8.6), [0.1, 0.3, 1, 3, 6]
 #: CIE L* distance between the two tones on every build, because a tonal pair is only a
 #: key while it survives a grey print.  Each seed label's leader repeats its own path's
 #: tone and dash, so the key is doubled where there is room for it.
+#: ROUND 5: the dash is longer and both paths are drawn at 0.95 pt, up from 0.7.  The
+#: review of the first round-5 render still had to guess which ordinary path was which
+#: highlighted one through the dense clusters, and a 2.6 pt dash crossing a cluster of
+#: 5 pt marks shows about one period between marks.
 HOT_STYLE = {
     108: {"dash": (0, ()), "tone": STRUCT["text"]},
-    999: {"dash": (0, (2.6, 1.6)), "tone": STRUCT["muted"]},
+    999: {"dash": (0, (3.4, 1.5)), "tone": STRUCT["muted"]},
 }
+HOT_LW, PLAIN_LW = 0.95, 0.50
 
 
 def _lstar(hexcolor):
@@ -224,7 +267,30 @@ def check_path_tones(floor=20.0):
 #: target row where all three are exactly 1.0, they teach the convention.
 C_ORDER = ["target_only", "simple", DEFAULT_OBJ]
 C_DROPPED = "log_gap_eps001"
-C_OFF = {"target_only": 0.26, "simple": 0.0, DEFAULT_OBJ: -0.26}
+#: ROUND 5 HALVES THE OFFSET, 0.26 to 0.17 of a row.  At 0.26 the three dots of one head
+#: spanned 0.52 of the 1.0 row pitch and the connector sloped across the whole row, so the
+#: within-row spread was the size of the between-row gap and the review read dots as
+#: belonging to the neighbouring head.  The same hierarchy the page uses between panels:
+#: the gap that separates groups stays wider than any spread inside one.  ``check_c_rows``
+#: asserts it, and the x position already separates the three settings in every row but
+#: the target head, which is why this offset can be small.
+C_OFF = {"target_only": 0.17, "simple": 0.0, DEFAULT_OBJ: -0.17}
+
+
+def check_c_rows(floor=1.6):
+    """Panel c's between-row gap must stay wider than the spread inside a row.
+
+    The row pitch is 1.0 by construction.  A head's three dots span the full range of
+    ``C_OFF``, so the nearest dot of the next head is 1.0 minus that span away.  Round 4
+    ran the two at 0.52 and 0.48, which is no hierarchy at all, and the independent review
+    read dots as belonging to the head below them.
+    """
+    span = max(C_OFF.values()) - min(C_OFF.values())
+    gap = 1.0 - span
+    assert gap / span >= floor, ("panel c's rows do not separate", round(span, 3),
+                                 round(gap, 3))
+    return {"within_row_span": round(span, 3), "between_row_gap": round(gap, 3),
+            "ratio": round(gap / span, 2)}
 
 #: Heads at 16 hpf that are central nervous system or neurogenic-placode derivatives.
 #: Panel c's title names "neural heads" only while every head above the half-of-target
@@ -463,7 +529,7 @@ def load_and_check():
     checks["n_at_24_of_24"] = int(collapsed.sum())
 
     # 15-17.  Colour discipline: every objective colour is Okabe-Ito, and the four differ.
-    assert set(COLOR) == set(ORDER) == set(SHORT) == set(GLOSS) == set(EQN) == set(TICK)
+    assert set(COLOR) == set(ORDER) == set(SHORT) == set(EQN) == set(TICK)
     assert all(c in WONG.values() for c in COLOR.values()), COLOR
     assert len(set(COLOR.values())) == len(ORDER)
 
@@ -581,15 +647,27 @@ def derive(df, ct_names):
     return d
 
 
-def step_text(lo, tie, hi):
-    """The three outcomes of one step, as short as it can be said at the step itself.
+#: What separates one count-symbol pair from the next inside a step label.  It has to be
+#: wider than the space inside a pair and narrower than the gap to the next step's label,
+#: or the nine labels of a row read as one run of numbers; ``check_step_labels`` asserts
+#: the second half of that and the first is one space against four.
+STEP_SEP = "    "
 
-    With no ties the fraction says everything: 20/20 lower leaves nothing else possible.
-    With ties it does not, so all three counts are printed.
+
+def step_text(lo, tie, hi):
+    """The three outcomes of one step, in ONE format at every step.
+
+    Round 4 printed "20/20 ↓" where nothing tied and "19 ↓  1 =  0 ↑" where something
+    did.  The independent review read the first form and could not tell whether the run
+    missing from "19/20 ↓" had tied or had gone up, and it had gone up: the top and middle
+    rows each end (19, 0, 1).  A notation that changes with the result is a notation the
+    reader has to learn twice, and the short form was short exactly where it was wrong.
+
+    Three counts, always, zeros included.  The order is lower, tied, higher, and the
+    legend says so; the arrows make the page carry its own key.
     """
-    if tie == 0:
-        return f"{lo}/{N_START} ↓"
-    return f"{lo} ↓  {tie} =  {hi} ↑"
+    assert lo + tie + hi == N_START, ("a step does not account for every start", lo, tie, hi)
+    return f"{lo} ↓{STEP_SEP}{tie} ={STEP_SEP}{hi} ↑"
 
 
 # ---------------------------------------------------------------------------
@@ -597,7 +675,10 @@ def step_text(lo, tie, hi):
 # ---------------------------------------------------------------------------
 
 W = width_in("full")          # 170 mm
-H = 8.58
+#: Round 4 ran 8.58 in.  The header, the three panel titles, the two panel notes and the
+#: TO VERIFY block are gone, and the page is as short as its content: panel c's 25 head
+#: rows set the floor, at 3.05 mm a row for 2.1 mm of type.
+H = 5.60
 LINE = 0.135                  # inches between wrapped 6 pt lines
 LINE_B = 0.165                # inches between wrapped 8 pt lines
 
@@ -609,7 +690,12 @@ LINE_B = 0.165                # inches between wrapped 8 pt lines
 #: the counter skipped tick labels and every token under two letters.  Round 3 fixed the
 #: counter and came in at 191 / 492.  Round 4 moved text UP in size rather than in volume,
 #: so both budgets come DOWN with the render: neither may be raised to make a build pass.
-PROSE_BUDGET, TOKEN_BUDGET = 200, 470
+#:
+#: ROUND 5 TAKES PROSE TO ZERO.  Every sentence on this page is in ``legend.md`` now, so
+#: ``para()`` lays none and the budget is not a budget any more but an assertion that no
+#: edit puts a sentence back.  TOKENS falls to what the panels themselves carry: head
+#: names, tick labels, setting names, the derived medians and the step counts.
+PROSE_BUDGET, TOKEN_BUDGET = 0, 200
 _PROSE = []                   # filled by para(); read by check_page()
 
 
@@ -675,7 +761,7 @@ def meta(fig, x_in, y_in, label, value, label_w, col_w):
 # ---------------------------------------------------------------------------
 
 
-def draw_a(axes, d, fan_gap):
+def draw_a(axes, d):
     """Equal-score contours in T-B space, one mini-axis per objective.
 
     T-B space is the honest place to compare these four.  A plot of score against T at
@@ -723,13 +809,10 @@ def draw_a(axes, d, fan_gap):
             EQN[obj], xy=(0.055, 0.955), xycoords="axes fraction", ha="left", va="top",
             fontsize=SMALL, color=STRUCT["text"], zorder=8, path_effects=HALO_EQN))
 
-        name = SHORT[obj] + ("  (default)" if obj == DEFAULT_OBJ else "")
-        ax.set_title(name, color=COLOR[obj], fontsize=SMALL, pad=11.5)
-        ax.annotate(GLOSS[obj].format(gap=f"{fan_gap:.2f}"),
-                    xy=(0.5, 1.0), xycoords="axes fraction",
-                    xytext=(0, 2.0), textcoords="offset points",
-                    ha="center", va="bottom", fontsize=SMALL, color=STRUCT["muted"],
-                    annotation_clip=False)
+        # The setting's own name, in the setting's own colour: the figure's colour key and
+        # a direct label on the axes it names.  Round 4 appended "(default)" to the blue
+        # one; the default is a fact about the project, so it reads in the legend.
+        ax.set_title(SHORT[obj], color=COLOR[obj], fontsize=SMALL, pad=2.5)
         ax.set_xlim(0, T_MAX)
         ax.set_ylim(0, B_MAX)
         ax.set_xticks([0, 3, 6])
@@ -775,10 +858,16 @@ def draw_b(axes, df, d):
     sequence end with less background under a stronger objective -- and the answer is
     three counts printed at the step they describe.
 
-    Median values and step counts are set at BODY, in body ink.  At SMALL and in the
-    setting's own colour the sky-blue ones were unreadable in print, and the colour was
-    an encoding already carried twice over: by the x position and by the coloured setting
-    name under the bottom row.  The MARKS keep the colour, where size does not weaken it.
+    Median values and step counts are set in the BODY INK, not in the setting's colour:
+    in the sky blue they were unreadable in print, and the colour was an encoding already
+    carried twice over, by the x position and by the coloured setting name under the
+    bottom row.  The MARKS keep the colour, where tone does not weaken it.
+
+    ROUND 5 TAKES BOTH BACK TO 6 pt.  Round 4 set them at 8 pt to answer a complaint about
+    small text, and the author's ruling is that 8 pt is for a panel letter and a header.
+    The independent review of the first round-5 render saw the same thing from the other
+    side: these numbers printed as large as the panel letters, so the page carried three
+    apparent sizes where the house style has two.
 
     ONE ROUNDING RULE PER QUANTITY, from round 4.  The two log rows print two decimals
     always: ``f"{m:.2f}".rstrip("0")`` turned a median of 4.2999 into "4.3" beside 5.76
@@ -788,10 +877,16 @@ def draw_b(axes, df, d):
     rng = np.random.default_rng(20261025)
     seeds = list(d["pair"]["leak_n"].index)
     xoff = dict(zip(seeds, rng.uniform(-0.13, 0.13, len(seeds))))
-    yoff = dict(zip(seeds, rng.uniform(-0.42, 0.42, len(seeds))))   # leak counts are ties
+    # The bottom row is a COUNT OUT OF 24 and 19 of the 20 target-only runs sit at 24, so
+    # the row needs a second jitter or it draws one mark where it has nineteen.  Round 4
+    # spread it both ways, +-0.42, and the independent review read dots above the 24 line
+    # as counts above the maximum, which is a value that cannot exist.  The jitter is one
+    # sided now, the same amplitude downward, so no mark is ever drawn above its own
+    # count.  The scale is three ticks, 0, 12 and 24, and the legend gives the amplitude.
+    yoff = dict(zip(seeds, rng.uniform(-0.84, 0.0, len(seeds))))
 
     hot = set(HOT_STYLE)
-    seed_labels, guard, step_labels = [], [], []
+    guard, step_labels = [], []
     med_labels, dot_pts = [], {}
 
     for ax, (q, ylab, logy) in zip(axes, B_ROWS):
@@ -804,9 +899,9 @@ def draw_b(axes, df, d):
             # agstyle's own note is that a laser print drops faint, and twenty individual
             # paths are the whole content of this row.
             ax.plot(xs, ys, color=HOT_STYLE[s]["tone"] if s in hot else GREY["band"],
-                    linewidth=0.7 if s in hot else 0.45,
+                    linewidth=HOT_LW if s in hot else PLAIN_LW,
                     linestyle=HOT_STYLE[s]["dash"] if s in hot else "-",
-                    alpha=1.0 if s in hot else 0.9, zorder=3 if s in hot else 2)
+                    alpha=1.0, zorder=3 if s in hot else 2)
             if ax is axes[-1]:
                 # Every drawn mark on the row the seed labels live on, lines included:
                 # a label that lands on a connector hides a digit exactly as one that
@@ -829,7 +924,7 @@ def draw_b(axes, df, d):
             med_labels.append((ax, i, ax.annotate(
                 f"{m:.2f}" if logy else f"{m:g}",
                 xy=(i + 0.33, m), xytext=(0, 0), textcoords="offset points",
-                ha="left", va="center", fontsize=BODY, color=STRUCT["text"],
+                ha="left", va="center", fontsize=SMALL, color=STRUCT["text"],
                 zorder=7, annotation_clip=False, bbox=VAL_BOX)))
 
         if logy:
@@ -839,8 +934,12 @@ def draw_b(axes, df, d):
             ax.set_yticklabels([f"{t:g}" for t in BY_TICKS])
             ax.minorticks_off()
         else:
-            ax.axhline(N_OFFTARGET, color=GREY["rule"], linewidth=0.4, zorder=1)
-            ax.set_ylim(0.0, 27.0)
+            # No rule at 24.  Round 4 drew one the full width of the row to mark the
+            # ceiling, and the third review read it as a gridline, which the author's
+            # ruling removes.  The labelled tick at 24 carries the value, and with the
+            # jitter one sided no mark is drawn above it, so the ceiling is visible in
+            # the data.
+            ax.set_ylim(0.0, 26.0)
             ax.set_yticks([0, 12, 24])
         ax.set_xlim(-0.52, 3.72)
         ax.set_xticks(range(len(ORDER)))
@@ -851,7 +950,7 @@ def draw_b(axes, df, d):
         for i, tri in enumerate(d["steps"][q]):
             step_labels.append(ax.annotate(
                 step_text(*tri), xy=(i + 0.5, 1.03), xycoords=("data", "axes fraction"),
-                ha="center", va="bottom", fontsize=BODY, color=STRUCT["text"],
+                ha="center", va="bottom", fontsize=SMALL, color=STRUCT["text"],
                 annotation_clip=False))
 
     for ax in axes[:-1]:
@@ -861,65 +960,50 @@ def draw_b(axes, df, d):
         t.set_color(COLOR[o])
 
     # The two runs that ended with EVERY off-target head above half of target.  Their
-    # whole path is drawn dark across all three rows in its own dash pattern, and the
-    # label's LEADER repeats that pattern at nearly the path's weight, which is what ties
-    # the name to the path.  Round 3 drew the leader as a 0.5 pt hairline and the reviewer
-    # called the key fragile; it is 0.65 now against the path's 0.7.
+    # whole path is drawn dark across all three rows in its own dash pattern, and a ring
+    # marks where each one ends.
+    #
+    # ROUND 5: the two names are GONE FROM THE PAGE.  "seed 108" and "seed 999" are a seed,
+    # which the ruling takes off every figure, and each name carried a leader and a stroke
+    # sample with it -- four pieces of chrome for two words.  The pairing of tone and dash
+    # to seed goes to ``legend.md``, and ``rings`` carries the seed, the setting and the
+    # drawn position out of here so the legend quotes measured coordinates.
     ax = axes[-1]
-    spots = [(1.62, 20.6), (3.02, 19.2)]
-    for k, (_, row) in enumerate(d["collapse_rows"].sort_values("seed").iterrows()):
+    rings = []
+    for _, row in d["collapse_rows"].sort_values("seed").iterrows():
         i = ORDER.index(row.objective)
         x = i + xoff[row.seed]
         y = N_OFFTARGET + yoff[row.seed]
         ax.scatter([x], [y], s=34, facecolors="none", edgecolors=COLOR[row.objective],
                    linewidths=0.7, zorder=7)
         guard.append((x, y))
-        sx, sy = spots[k]
-        style = HOT_STYLE[int(row.seed)]
-        # Leader from the ring to the LEFT END of a stroke sample, then the sample, then
-        # the name.  Round 4's first render let the leader be the sample: a reader had to
-        # take a 0.5 pt pointer as the key to a 0.7 pt path, and the independent review
-        # still had to trace each path up from here.  The sample is drawn at the PATH's
-        # weight, long enough to show three periods of the dash.
-        ax.annotate("", xy=(x, y), xytext=(sx - 0.34, sy), textcoords="data",
-                    arrowprops=dict(arrowstyle="-", linewidth=0.5, color=style["tone"],
-                                    linestyle=style["dash"], shrinkA=4.0, shrinkB=0.0))
-        ax.plot([sx - 0.34, sx - 0.07], [sy, sy], color=style["tone"], linewidth=0.8,
-                linestyle=style["dash"], solid_capstyle="butt", zorder=7)
-        seed_labels.append(ax.annotate(
-            f"seed {int(row.seed)}", xy=(sx, sy), textcoords="data",
-            ha="left", va="center", fontsize=SMALL, color=STRUCT["text"],
-            path_effects=HALO))
-    return (seed_labels, step_labels, med_labels,
+        rings.append((int(row.seed), row.objective, float(x), float(y)))
+    return (rings, step_labels, med_labels,
             {k: np.array(v, dtype=float) for k, v in dot_pts.items()},
-            np.array(guard, dtype=float))
+            np.array(guard, dtype=float), xoff, yoff)
 
 
-def check_labels_clear_data(ax, labels, pts, rend, pad=2.0):
-    """No seed label may sit on a plotted point, and none may sit on another.
+def check_rings(rings, d, xoff, yoff):
+    """Each ring sits on the end point of the run the legend names, and on no other.
 
-    A label that lands on a mark hides a digit, and a reader cannot tell a hidden digit
-    from a different number.  Both failures happened while this panel was being laid
-    out, and neither is visible in a build log.
+    Round 4 checked that the two seed LABELS cleared the data.  With the labels gone the
+    page keeps only the rings, so the thing worth asserting changed: a ring is now the
+    only mark that says WHICH run collapsed, and ``legend.md`` names the two runs from
+    this list.  A ring drawn at the wrong seed would put a wrong name in the legend and
+    leave the page looking right, which is the failure the old check could not see.
+
+    The row is ``leak_n`` = 24 by definition for a collapsed run, so the y the panel draws
+    is 24 plus that seed's jitter.  Both offsets come from the same seeded generator the
+    panel plots with, so this re-derives the position rather than reading it back.
     """
-    disp = ax.transData.transform(pts)
-    # Text.get_window_extent, not Annotation's: an annotation's extent includes its own
-    # leader arrow, whose far end is ON the mark it points at by construction, so the
-    # Annotation box reports a hit for every correctly drawn label.
-    boxes = [matplotlib.text.Text.get_window_extent(t, rend) for t in labels]
-    hits = []
-    for t, b in zip(labels, boxes):
-        on = [(float(x), float(y)) for (x, y) in pts[
-            (disp[:, 0] > b.x0 - pad) & (disp[:, 0] < b.x1 + pad)
-            & (disp[:, 1] > b.y0 - pad) & (disp[:, 1] < b.y1 + pad)]]
-        if on:
-            hits.append((t.get_text(), on))
-    for i, bi in enumerate(boxes):
-        for bj in boxes[i + 1:]:
-            if bi.overlaps(bj):
-                hits.append((labels[i].get_text(), "overlaps another label"))
-    assert not hits, ("a seed label sits on data", hits)
-    return len(labels)
+    want = {(int(r.seed), r.objective) for _, r in d["collapse_rows"].iterrows()}
+    got = {(s, o) for s, o, _, _ in rings}
+    assert got == want, ("the rings do not mark the collapsed runs", got, want)
+    for s, o, x, y in rings:
+        assert abs(x - (ORDER.index(o) + xoff[s])) < 1e-9, ("ring x", s, o, x)
+        assert abs(y - (N_OFFTARGET + yoff[s])) < 1e-9, ("ring y", s, o, y)
+        assert s in HOT_STYLE, ("a ringed run has no highlighted path", s)
+    return len(rings)
 
 
 def _label_box(t, rend):
@@ -996,20 +1080,31 @@ def check_median_labels(med_labels, dot_pts, rend):
 
 
 def check_step_labels(labels, rend, n_rows, n_steps=3):
-    """The three step counts of a row must not touch each other.
+    """The gap between two step labels must beat the gap inside one.
 
-    They sit above the row at 8 pt and the tied step prints three numbers where the
-    others print one.  If a count ever grows, two labels run together and the reader
-    reads a fourth number that does not exist.
+    Each label is three count-symbol pairs.  Round 4 asked only that two labels not touch,
+    at 1 pt, and the third review of the restyle read the nine labels of a row as one run
+    of numbers: the separation between "0 up" and the next "20 down" was the separation
+    inside a label.  The rule is the one the page uses between panels, applied to type.
     """
     assert len(labels) == n_rows * n_steps, len(labels)
+    probe = labels[0].figure.text(0, 0, STEP_SEP, fontsize=labels[0].get_fontsize())
+    inner = probe.get_window_extent(rend).width
+    probe.remove()
     boxes = [matplotlib.text.Text.get_window_extent(t, rend) for t in labels]
+    worst = None
     for r in range(n_rows):
         row = boxes[r * n_steps:(r + 1) * n_steps]
         for i in range(len(row) - 1):
-            assert row[i].x1 < row[i + 1].x0 - 1.0, \
-                ("step labels collide", labels[r * n_steps + i].get_text())
-    return len(labels)
+            gap = row[i + 1].x0 - row[i].x1
+            worst = gap if worst is None else min(worst, gap)
+            # 1.5, not "merely wider": the point is a margin a reader sees, and a count
+            # that grows a digit narrows this gap.  Measured at 1.65 on this render.
+            assert gap > 1.5 * inner, \
+                ("two step labels sit closer than the groups inside one",
+                 labels[r * n_steps + i].get_text(), round(gap, 1), round(inner, 1))
+    return {"n": len(labels), "inner_pt": round(inner * 72 / labels[0].figure.dpi, 2),
+            "min_between_pt": round(worst * 72 / labels[0].figure.dpi, 2)}
 
 
 # ---------------------------------------------------------------------------
@@ -1055,26 +1150,37 @@ def draw_c(ax, d):
         if nm == TARGET_CT:
             continue
         a, b = med.loc["target_only", nm], med.loc[DEFAULT_OBJ, nm]
+        # 1.1 pt, up from 0.9: the review called the connectors delicate at print size,
+        # and 24 of them run the width of the panel in the palest grey agstyle will put
+        # on paper.  The tone is unchanged, because the connector must stay under the
+        # three dots it joins.
         ax.plot([b, a], [y[nm] + C_OFF[DEFAULT_OBJ], y[nm] + C_OFF["target_only"]],
-                color=GREY["band"], linewidth=0.9, zorder=2)
+                color=GREY["band"], linewidth=1.1, zorder=2)
+    # The white ring is what lets a stack of three read as three at the target head, where
+    # all three sit at 1.00.  The offset that separates them halved in round 5, so the ring
+    # carries more of that job: 0.45 pt, up from 0.35.
     for obj in C_ORDER:
         ax.scatter(med.loc[obj, names].values, [y[nm] + C_OFF[obj] for nm in names], s=11,
-                   facecolors=COLOR[obj], edgecolors="white", linewidths=0.35,
+                   facecolors=COLOR[obj], edgecolors="white", linewidths=0.45,
                    zorder=5 if obj == DEFAULT_OBJ else 4)
 
     ax.set_yticks([y[nm] for nm in names])
     ax.set_yticklabels(names, fontsize=SMALL)
-    ax.get_yticklabels()[0].set_color(COLOR[DEFAULT_OBJ])
+    # ROUND 5: the target head's name is in the body ink.  Round 4 set it in the blue of
+    # ``log-gap ε = 0.1``, which gave that hue a second meaning on the same sheet; the
+    # rule under the row already says the row is apart from the 24 off-targets.
     ax.axhline(y[TARGET_CT] - 0.62, color=GREY["rule"], linewidth=0.4, zorder=1)
-    # "(target)" goes INSIDE the panel, on the empty left half of the target row.  As
-    # part of the tick label it pushed the whole name column left into panel b.
-    ax.annotate("1.00 by construction", xy=(0.02, y[TARGET_CT]),
-                ha="left", va="center", fontsize=SMALL, color=COLOR[DEFAULT_OBJ])
+    # ROUND 5: "1.00 by construction" is gone from the panel and is in ``legend.md``.  It
+    # was a definition of the top row, the rule above that row already separates it from
+    # the 24 off-targets, and the three dots on it are visibly stacked at 1.
     ax.set_ylim(-0.9, n - 0.2)
     ax.set_xlim(-0.04, 1.12)
     ax.set_xticks([0, 0.5, 1.0])
     ax.set_xticklabels(["0", "0.5", "1"])
-    ax.set_xlabel("")       # laid as page text under the panel, where it can run wider
+    # Round 4 had no x label here and named the quantity in a sentence under the panel.
+    # With that sentence in the legend the axis has to carry its own name, so it does:
+    # three tokens, and the legend says what the median is taken over.
+    ax.set_xlabel("median head ÷ target", fontsize=SMALL, labelpad=1.5)
 
 
 # ---------------------------------------------------------------------------
@@ -1137,7 +1243,7 @@ def check_page(fig, texts, y_end, geom):
     assert prose <= PROSE_BUDGET, ("running prose over budget", prose, PROSE_BUDGET)
     tokens = page_tokens(fig)
     assert tokens <= TOKEN_BUDGET, ("on-page tokens over budget", tokens, TOKEN_BUDGET)
-    assert 0.06 < H - y_end < 0.40, ("page height does not fit the content", y_end, H)
+    assert 0.06 < H - y_end < 0.30, ("page height does not fit the content", y_end, H)
     return prose, tokens, min(sizes)
 
 
@@ -1151,99 +1257,59 @@ def main():
     df, ct_names, off, checks = load_and_check()
     d = derive(df, ct_names)
     checks["arrow_clearances_checked"] = check_arrow_clears_median(d)
+    checks["panel_c_row_separation"] = check_c_rows()
 
     fig = plt.figure(figsize=(W, H))
-    X, TXT_W = 0.50, W - 1.00
-
-    # --- header: a metadata block, not a paragraph --------------------------------
-    # Round 3 ran this as five lines of 6 pt muted prose and the reviewer's first finding
-    # was that the figure's essential qualifications were its least readable text.  Two
-    # columns of labelled entries, labels at 8 pt, every value in the body ink.
-    ftext(fig, X, 0.17,
-          "Figure S1  |  Penalising background trades target activity for specificity; "
-          "the log ratio goes furthest",
-          pt=BODY, color=STRUCT["text"], family=EMPH)
-
-    COL_W, LAB_W, GAP = 2.755, 0.44, 0.18
-    XL, XR = X, X + COL_W + GAP
-    o = checks["oracle"]
-
-    yl = 0.46
-    yl = meta(fig, XL, yl, "Runs",
-              f"{len(df)} greedy-ISM runs: {len(ORDER)} settings × {N_START} start "
-              f"sequences, the same {N_START} in each; 200 bp, round 100.",
-              LAB_W, COL_W) + 0.035
-    yl = meta(fig, XL, yl, "T, B",
-              f"T = {TARGET_CT.replace(' hindbrain', '–hindbrain')} head at 16 hpf. "
-              f"B = mean of the other {N_OFFTARGET} heads.",
-              LAB_W, COL_W) + 0.035
-    yl = meta(fig, XL, yl, "Units",
-              "log1p-normalised pseudobulk: not fluorescence, not a fold change.",
-              LAB_W, COL_W)
-
-    yr = 0.46
-    yr = meta(fig, XR, yr, "Oracle",
-              f"DanioDecima, Zebrahub checkpoint: {o['heads']} heads, "
-              f"{o['timepoints']} timepoints ending {o['last_timepoint']}. All "
-              f"{checks['heads_at_16hpf']} heads at 16 hpf are scored, so the "
-              f"{N_OFFTARGET} off-targets are complete.",
-              LAB_W, COL_W) + 0.035
-    verb = ("the ranking holds" if d["rank_stable"]
-            else "THE RANKING CHANGES — check before quoting")
-    yr = meta(fig, XR, yr, "ε",
-              f"Optimisation setting, named per setting in a and b. Re-scored at both "
-              f"values, {verb}. Compare log-gaps across SI items only at matching ε.",
-              LAB_W, COL_W)
-
-    # Scaffold notice: the one blocker on this figure, so it is the largest text under
-    # the title.  Round 1 drew it as a tinted vermillion box, which was the biggest tone
-    # on the page in the colour that means target-only everywhere else; a dark rule and
-    # dark type carry the same restriction and take no colour.
-    y = max(yl, yr) + 0.10
-    fig.patches.append(plt.Rectangle(
-        (X / W, 1 - (y + 0.18) / H), 0.014 / W, 0.18 / H, transform=fig.transFigure,
-        facecolor=STRUCT["text"], edgecolor="none", zorder=0))
-    y = para(fig, X + 0.10, y,
-             "Legacy chr4:29,480,218 + EBFP scaffold: absolute activity runs about 10× "
-             "the pIGLET14a reporter. Do not compare T across scaffolds.",
-             TXT_W - 0.10, pt=BODY, color=STRUCT["text"])
+    X = 0.50
 
     # --- panel a ------------------------------------------------------------------
-    a_top = y + 0.16
+    # ROUND 5, THE AUTHOR'S RESTYLE.  Everything that stood above this panel is gone: the
+    # figure title, the five-entry metadata block, the scaffold rule and the panel's own
+    # sentence.  That is 1.75 in of page, and it is all in ``legend.md`` verbatim.
+    #
+    # The room goes to the four mini-axes.  Round 4 drew them 0.83 x 0.78 in with 0.71 in
+    # of white between them, so the white INSIDE panel a was wider than the gap between
+    # panels and a reader could not see where the panel ended.  They are 1.28 x 1.20 in
+    # now with 0.17 in between, which is the hierarchy the right way round and is also
+    # what the author asked for on this figure in October: plot areas near square, placed
+    # without being made to line up with the column below.  The aspect is not free -- a
+    # slope-1 contour prints at 45 degrees only at the aspect of the data box -- so square
+    # here means 1.069 : 1 and ``check_page`` still asserts it.
+    a_top = 0.17
     panel_letter(fig, "a", X / W, 1 - a_top / H)
-    ftext(fig, X + 0.17, a_top + 0.01,
-          "Background is free, costs a fixed rate, or costs a rate proportional to target activity",
-          pt=BODY, color=STRUCT["text"], family=EMPH)
-    a_h = 0.78
-    a_w = a_h * T_MAX / B_MAX                 # slope-1 contours must print at 45 degrees
-    a_y = a_top + 0.42                        # name + gloss only; the equation is inside
-    a_x0, a_xend = 0.80, 6.25
-    a_gap = (a_xend - a_x0 - len(ORDER) * a_w) / (len(ORDER) - 1)
+    a_x0, a_xend, a_gap = 0.92, 6.51, 0.16
+    a_w = (a_xend - a_x0 - (len(ORDER) - 1) * a_gap) / len(ORDER)
+    a_h = a_w * B_MAX / T_MAX                 # slope-1 contours must print at 45 degrees
+    a_y = a_top + 0.19                        # the name only; the equation is inside
     a_x = [a_x0 + i * (a_w + a_gap) for i in range(len(ORDER))]
     axes_a = [ax_at(fig, x, a_y, a_w, a_h, frame=True) for x in a_x]
-    eqn_texts = draw_a(axes_a, d, checks["widest_fan_gap_in_B"])
-    ftext(fig, (a_x[0] + a_x[-1] + a_w) / 2, a_y + a_h + 0.17,
+    eqn_texts = draw_a(axes_a, d)
+    ftext(fig, (a_x[0] + a_x[-1] + a_w) / 2, a_y + a_h + 0.15,
           "target activity $T$", pt=SMALL, color=STRUCT["text"], ha="center")
-    a_end = para(fig, X, a_y + a_h + 0.29,
-                 "Grey: equal-score (T, B) pairs. Arrow: steepest gain. "
-                 "Cross: (median T, median B), not a run.", TXT_W)
+    a_end = a_y + a_h + 0.27
 
     # --- panels b and c -----------------------------------------------------------
+    # The row gap is the house 2.5 to 3.9 mm, measured from the bottom of panel a's axis
+    # label to the top of panel b's step counts.
     row = a_end + 0.10
-    b_x, b_w, b_h, b_gap = 1.34, 2.90, 0.95, 0.18
-    c_names_x, c_x, c_w = 4.34, 5.42, 1.10
+    # The first round-5 render put panel b's axes at 1.30 in while panel a's began at
+    # 0.86, and the review measured the cost: b's left gutter held 0.4 in of nothing while
+    # panel c's 75 dots were squeezed into a 1.04 in column.  Round 4 needed that gutter
+    # for three two-line axis labels; the labels are one line of a name now, so the gutter
+    # goes back to the two panels that plot.  Panel b gains 0.21 in and panel c 0.27 in,
+    # and panel b's axes start where panel a's do.
+    b_x, b_w, b_h, b_gap = 0.92, 2.95, 0.90, 0.15
+    c_letter_x, c_names_x, c_x, c_w = 4.05, 4.16, 5.30, 1.21
 
     panel_letter(fig, "b", X / W, 1 - row / H)
-    ftext(fig, X + 0.17, row + 0.01,
-          "Background falls at every step; target activity falls with it",
-          pt=BODY, color=STRUCT["text"], family=EMPH)
-    panel_letter(fig, "c", (c_names_x - 0.08) / W, 1 - row / H)
-    # Two lines: panel c's column is 2.18 in and the title is an argument, not a label,
-    # so it wraps rather than shrinking below the one size the house style has for it.
-    para(fig, c_names_x + 0.09, row + 0.01, d["c_title"], (c_x + c_w) - c_names_x - 0.09,
-         pt=BODY, color=STRUCT["text"], family=EMPH, prose=False)
+    # Panel c's letter stands left of the HEAD NAMES, not left of its axes.  The names are
+    # panel c's leftmost ink and they run past the axes' own left edge, so a letter placed
+    # off the axes sat inside the name block: a reader walking in from panel b met a head
+    # name before the letter, and the checker measured the gap between the two panels as
+    # zero because there was none.
+    letter_c = panel_letter(fig, "c", c_letter_x / W, 1 - row / H)
 
-    r2 = row + 0.57
+    r2 = row + 0.30
 
     # Panel c's key, on its own line directly above its rows.  The figure's colour key is
     # panel b's four x labels, which sit at the bottom left of the sheet while panel c is
@@ -1261,8 +1327,8 @@ def main():
               for i in range(len(B_ROWS))]
     for ax in axes_b[:-1]:
         tidy(ax, keep=("left",))
-    (seed_labels, step_labels, med_labels,
-     dot_pts, guard_pts) = draw_b(axes_b, df, d)
+    (rings, step_labels, med_labels,
+     dot_pts, guard_pts, xoff, yoff) = draw_b(axes_b, df, d)
     b_end = r2 + len(B_ROWS) * b_h + (len(B_ROWS) - 1) * b_gap
 
     c_h = b_end - r2
@@ -1271,30 +1337,10 @@ def main():
     ax_c.tick_params(left=False, labelleft=True, pad=1.5)
     draw_c(ax_c, d)
 
-    b_note = para(fig, X, b_end + 0.32,
-                  "One grey line per start sequence. Above each step, of 20: ↓ lower, "
-                  "= tied, ↑ higher. Bars: medians; bottom-row points offset "
-                  "to show ties.", b_w + 0.34, color=STRUCT["text"])
-
-    # Panel c's axis text runs under the name column as well as the plot, which is what
-    # lets it set in two lines instead of three.
-    c_block_w = (c_x + c_w) - c_names_x
-    c_note = para(fig, c_names_x, b_end + 0.22,
-                  "Dashed line: half of that run's own T, as in b. "
-                  "Median over the 20 starts of (head ÷ target) per run; both terms "
-                  f"log1p. ε = 0.01 is not drawn: within "
-                  f"{d['c_eps_gap']:.2f} of ε = 0.1 in every head.",
-                  c_block_w, color=STRUCT["text"])
-
-    # --- footer: what is not verified ---------------------------------------------
-    y = max(b_note, c_note) + 0.12
-    ftext(fig, X, y - 0.018, "TO VERIFY", pt=BODY, color=STRUCT["text"], family=EMPH)
-    y = para(fig, X + 0.66, y,
-             "(1) The 10× scaffold offset is cited (agenticCRE docs/limitations.md §4), "
-             f"not re-derived; T spans {d['T_range'][0]:.2f}–{d['T_range'][1]:.2f}. "
-             "(2) One oracle optimises and evaluates: no independent validation, no "
-             "wet-lab data. (3) 'Neural' in c is our grouping of head labels.",
-             TXT_W - 0.66, color=STRUCT["text"])
+    # The page ends at panel b's two-line x tick labels.  Round 4 ran two notes and a
+    # TO VERIFY block under here, 0.9 in of page; both notes and all three TO VERIFY
+    # items are in ``legend.md``, and the third of them is in SUMMARY.md as well.
+    y = b_end + 0.22
 
     fig.canvas.draw()
     rend = fig.canvas.get_renderer()
@@ -1310,18 +1356,16 @@ def main():
 
     checks["equation_clearances_checked"] = check_eqn_clears_cross(
         axes_a, eqn_texts, d, rend)
-    n_seed_labels = check_labels_clear_data(axes_b[-1], seed_labels, guard_pts, rend)
-    assert n_seed_labels == len(d["collapse_rows"]), n_seed_labels
+    n_rings = check_rings(rings, d, xoff, yoff)
     assert len(guard_pts) > len(ORDER) * N_START, len(guard_pts)
-    n_step_labels = check_step_labels(step_labels, rend, len(B_ROWS))
+    step_label_geom = check_step_labels(step_labels, rend, len(B_ROWS))
     n_med_labels = check_median_labels(med_labels, dot_pts, rend)
 
     # Every arm must have drawn all 20 of its start sequences in every row of b.  An
     # assertion on the FRAME would not have caught a plotting bug that dropped points.
     for ax, (q, _, _) in zip(axes_b, B_ROWS):
         drawn = sum(len(c.get_offsets()) for c in ax.collections)
-        assert drawn == len(ORDER) * N_START + len(seed_labels) * (ax is axes_b[-1]), \
-            (q, drawn)
+        assert drawn == len(ORDER) * N_START + n_rings * (ax is axes_b[-1]), (q, drawn)
 
     # Panel c must draw one dot per head per drawn setting, and no more.  Dropping the
     # fourth series is a DECISION, so the count that follows from it is checked.
@@ -1330,10 +1374,29 @@ def main():
 
     # Panel c's name column must clear panel b.  It grew into b once already, when
     # "(target)" was part of a tick label instead of a mark inside the panel.
-    b_right = max(ax.get_window_extent(rend).x1 for ax in axes_b)
-    c_left = min(t.get_window_extent(rend).x0 for t in ax_c.get_yticklabels())
-    assert c_left - b_right > 4, ("panel c name column overlaps panel b",
-                                  (c_left - b_right) / fig.dpi)
+    # Round 4 asked only that the two panels not touch, and the checker then measured the
+    # column gap at 0.0 mm because panel b's median values reach past its axes.  The gap
+    # is measured between the two panels' INK now, and it has a house range rather than a
+    # floor: under 4.2 mm the two panels read as one, over 8.1 mm the sheet falls apart.
+    b_right = max(t.get_window_extent(rend).x1 for _, _, t in med_labels)
+    b_right = max(b_right, max(ax.get_window_extent(rend).x1 for ax in axes_b))
+    c_left = min([t.get_window_extent(rend).x0 for t in ax_c.get_yticklabels()]
+                 + [letter_c.get_window_extent(rend).x0])
+    col_gap_mm = (c_left - b_right) / fig.dpi * 25.4
+    assert 4.2 <= col_gap_mm <= 8.1, ("the b-to-c column gap is outside the house range",
+                                      round(col_gap_mm, 2))
+    checks["column_gap_b_to_c_mm"] = round(col_gap_mm, 2)
+
+    # The letter is panel c's leftmost ink, head names included.  The widest name is the
+    # thing that moves when the data move, so this is measured and not assumed: the first
+    # round-5 render placed the letter from an eyeballed name width and the longest name
+    # ran 0.9 mm past it.
+    lc = letter_c.get_window_extent(rend)
+    names_left = min(t.get_window_extent(rend).x0 for t in ax_c.get_yticklabels())
+    assert lc.x1 < names_left, ("a head name stands left of panel c's letter",
+                                round((names_left - lc.x1) / fig.dpi * 25.4, 2))
+    checks["panel_c_letter_to_names_mm"] = round(
+        (names_left - lc.x1) / fig.dpi * 25.4, 2)
 
     # Panel b is the evidence and round 2 gave it a tenth of the sheet.  The floor is a
     # measurement of that complaint, not a target: if a future edit steals panel b's room
@@ -1357,7 +1420,7 @@ def main():
                   panel_b_page_fraction=round(b_frac, 4),
                   panel_a_axes_in=[round(a_w, 4), round(a_h, 4)],
                   panel_b_axes_in=[round(b_w, 4), round(b_end - r2, 4)],
-                  step_labels_checked=n_step_labels,
+                  step_labels_checked=step_label_geom,
                   median_labels_checked=n_med_labels,
                   highlighted_path_tones=checks["path_tones"],
                   footer_bottom_in=round(y, 3),
