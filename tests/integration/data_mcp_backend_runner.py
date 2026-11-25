@@ -8,9 +8,11 @@ from __future__ import annotations
 
 import os
 import sys
+from unittest.mock import patch
 
 from agenticcre.mcp import analysis_server, discovery_server
 from agenticcre.mcp.server_runner import run_server
+from agenticcre.sdk.tools import zebrahub_tools
 
 
 # Explicit backend call signatures; the probes reject misspelled or unrelated
@@ -24,9 +26,9 @@ FUNCTION_PARAMETERS = {
     "validate_motifs": "motifs target_celltype species",
     "get_known_markers": "target_celltype species",
     "compare_to_literature": "tf_name target_celltype species",
-    "polygraph_score": "sequences reference_set",
+    "polygraph_score": "sequences reference_set organism",
     "compare_naturalness": "designed_sequences reference_sequences embedding_model",
-    "quick_ood_score": "sequences reference_set k",
+    "quick_ood_score": "sequences reference_set k organism",
     "batch_ood_analysis": "designed_sequences reference_set output_dir sequence_labels k",
     "fimo_scan": "sequence motif_db p_threshold organism tf_filter",
     "classify_tfs": "tf_list organism celltype",
@@ -46,6 +48,9 @@ FUNCTION_PARAMETERS = {
     "get_tss_coordinates": "genes species",
     "census_browse": "organism tissue cell_type contains top_n use_tissue_general",
     "census_validate_expression": "gene_ids target_celltype organism tissue max_cells seed use_tissue_general",
+    "zebrahub_list_datasets": "",
+    "zebrahub_list_celltypes": "dataset timepoint",
+    "zebrahub_de_genes": "dataset timepoint target_celltype off_target_celltypes max_cells top_n",
     "census_de_genes": "target_celltype organism off_target_celltypes tissue n_genes max_cells use_tissue_general seed",
     "peaks_from_de_genes": "genes organism target_celltype min_z max_distance_bp peak_type_keep side include_linked include_nearest return_wide",
 }
@@ -83,6 +88,9 @@ RESULT_FIELDS = {
     "get_tss_coordinates": {"coordinates": [{"gene": "myod1", "position": 100}]},
     "census_browse": {"celltypes": [{"name": "muscle cell", "n_cells": 42}]},
     "census_validate_expression": {"genes": [{"gene_id": "Myod1", "mean": 1.0}]},
+    "zebrahub_list_datasets": {"datasets": [{"dataset_id": "fixture-rna"}]},
+    "zebrahub_list_celltypes": {"cell_type_counts": {"heart": 12}},
+    "zebrahub_de_genes": {"top_genes": [{"feature_name": "fixture_gene"}]},
     "census_de_genes": {"genes": [{"gene_id": "Myod1", "log_fold_change": 2.0}]},
     "peaks_from_de_genes": {"peaks": [{"peak_id": "chr1:100-200", "max_z": 4.0}]},
 }
@@ -122,6 +130,11 @@ for module, getters in (
 ):
     for getter in getters:
         setattr(module, getter, lambda: Boundary())
+
+
+# The public Zebrahub wrappers import their backend module inside each call.
+for name in ("zebrahub_list_datasets", "zebrahub_list_celltypes", "zebrahub_de_genes"):
+    patch.object(zebrahub_tools, name, autospec=True, side_effect=getattr(Boundary(), name)).start()
 
 
 if __name__ == "__main__":
