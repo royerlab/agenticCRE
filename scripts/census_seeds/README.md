@@ -33,10 +33,19 @@ identities as well as incompatible configurations. The ranked score column
 is `best_specificity`; it is not the last (potentially non-improving) round. Scores from different models, objectives or track mappings
 are not comparable. Preserve the JSON artifacts and trajectory CSVs.
 
-The local fixture test creates seven real extracted 200bp sequences and tests
-ranking with synthetic trajectories. It does **not** validate inference or
-fulfill issue #98's scientific acceptance. Keep #98 open until a named tissue
-provides ≥5 real seeds, an approved checkpoint optimizes each successfully,
-and a matched-budget comparison against random-init and ATAC seeds yields an
-honest paper sentence. DE genes reflect endogenous expression association;
-their isolated promoters are not thereby validated cell-specific enhancers.
+## Mouse heart promoter validation
+
+On November 24, 2026, the DE stage compared 50 mouse cardiac muscle cells
+with 50 heart fibroblasts from Census release `2025-11-08` (sampling seed 0).
+All ten returned genes mapped to 200 bp gene-boundary promoter windows in the
+GENCODE M31 GRCm39 Cell Ranger reference. An independent indexed FASTA read
+matched the extracted sequence for all ten windows, including five on the
+minus strand. The [validation record](../../docs/validation/census-mouse-heart-promoters-2026-11-24.json)
+contains the group counts, reference checksums, coordinates, DE statistics and
+strand-oriented sequence hashes.
+
+This result covers the DE and extraction stages of [issue #98](https://github.com/royerlab/agenticCRE/issues/98).
+The mouse Borzoi checkpoint requires genomic context, and this pipeline rejects
+bare promoters for that checkpoint. The model-scored comparison with matched
+random and ATAC initializations is still outstanding. The ranking unit test
+uses synthetic trajectories.

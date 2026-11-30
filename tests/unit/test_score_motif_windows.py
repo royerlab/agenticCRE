@@ -15,10 +15,12 @@ Covers:
 
 from __future__ import annotations
 
+import json
 import re
 
 import pytest
 
+from agenticcre.sdk.result import ChoppedWindow
 from agenticcre.sdk.tools import motif_window_tools as mw
 
 
@@ -74,6 +76,53 @@ def test_per_tf_counts_attribute_correctly(stub_cisbp):
     w = res["windows"][0]
     assert w["per_tf_counts"].get("tf_a", 0) == 2
     assert w["per_tf_counts"].get("tf_b", 0) == 1
+
+
+@pytest.mark.parametrize("annotation", ["direct", "indirect"])
+def test_shared_matrix_assignments_are_order_independent(tmp_path, monkeypatch, annotation):
+    path = tmp_path / "consensus.csv"
+    monkeypatch.setattr(mw, "_cisbp_danio_path", lambda: path)
+    other = "indirect" if annotation == "direct" else "direct"
+    sequence = "ACGTACNGTACGTNACCCNCCCA"
+
+    def scan(names):
+        path.write_text(
+            f"motif,consensus,{annotation},{other}\n"
+            f'shared,ACGTAC,"{names}",\n'
+            "single,ACCC,tf_c,\n"
+            "unassigned,CCCA,,\n"
+        )
+        mw._load_cisbp_zebrafish.cache_clear()
+        try:
+            return mw.score_motif_windows(sequence, "zebrafish", celltype_motifs=["TF_A", "tf_b"])
+        finally:
+            mw._load_cisbp_zebrafish.cache_clear()
+
+    result = scan("tf_b, tf_a, tf_b")
+    assert result == scan("tf_a, tf_b")
+    window = json.loads(json.dumps(result))["windows"][0]
+    assert window["hit_count"] == 4
+    assert window["celltype_weighted_count"] == 2
+    assert window["per_tf_counts"] == {"tf_c": 1}
+    assert window["per_motif"] == {
+        "shared": {"hit_count": 2, "tfs": ["tf_a", "tf_b"]},
+        "single": {"hit_count": 1, "tfs": ["tf_c"]},
+        "unassigned": {"hit_count": 1, "tfs": []},
+    }
+    assert [(hit["motif"], hit["tf"], hit["strand"]) for hit in window["hit_positions"]] == [
+        ("shared", None, "+"), ("shared", None, "-"),
+        ("single", "tf_c", "+"), ("unassigned", None, "+"),
+    ]
+    stored = ChoppedWindow.from_dict({**window, "motif_hit_count": window["hit_count"]})
+    assert stored.to_dict()["per_motif"] == window["per_motif"]
+    assert stored.to_dict()["hit_positions"] == window["hit_positions"]
+
+
+def test_old_window_without_matrix_attribution_round_trips():
+    old = {"start": 0, "end": 4, "sequence": "ACGT", "motif_hit_count": 1,
+           "per_tf_counts": {"old_first_factor": 1}, "celltype_weighted_count": None,
+           "hit_positions": []}
+    assert ChoppedWindow.from_dict(old).to_dict() == old
 
 
 def test_celltype_motifs_reweight_sort(stub_cisbp):
@@ -202,6 +251,7 @@ def test_ambiguous_consensus_retains_true_reverse_hits_only(monkeypatch, consens
     import pandas as pd
 
     table = pd.DataFrame([{"motif": "TEST", "consensus": consensus, "direct": "test_tf"}])
+    monkeypatch.setattr(mw, "_cisbp_danio_path", lambda: "fixture.csv")
     monkeypatch.setattr(mw.pd, "read_csv", lambda *args, **kwargs: table)
     mw._load_cisbp_zebrafish.cache_clear()
     try:

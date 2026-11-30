@@ -995,7 +995,8 @@ async def classify_tfs_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
         "by motif hit count. Zebrafish uses cisBP_v2_danio_rerio consensus "
         "(closes the JASPAR2024 OTX/EN/GBX/LMX/DMBX/PAX gap). Human / mouse "
         "use JASPAR2024 PWMs via jaspar_scan. Output is signal-only "
-        "(per-TF hit counts + positions); no mechanistic interpretation. "
+        "(per-matrix hit counts, associated TFs, and optional positions). "
+        "per_tf_counts contains hits with a single TF annotation. "
         "Use this to chop a peak into 500-bp synthesis-ready windows for "
         "biologist candidate selection.",
         "score_motif_windows",

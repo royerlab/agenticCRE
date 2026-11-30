@@ -127,12 +127,22 @@ def test_other_non_downloadable_source_descriptions(source):
 
 
 def test_default_unpublished_atlas_records_are_recognized():
+    from agenticcre.data_capabilities import ARTIFACT_KEYS
+
     manifest = fetch_data.paths.load_manifest()
-    names = [name for name, rec in manifest['artifacts'].items()
-             if rec.get('source') == {'type': 'zenodo', 'doi': 'TBD'}]
-    assert len(names) == 8
-    for name in names:
-        assert fetch_data.source_unavailability(manifest['artifacts'][name])
+    for name in ARTIFACT_KEYS:
+        record = manifest['artifacts'][name]
+        assert record['source']['type'] == 'unpublished'
+        assert fetch_data.source_unavailability(record)
+
+
+def test_shipped_artifacts_have_no_placeholder_download_fields_and_declare_terms():
+    artifacts = fetch_data.paths.load_manifest()['artifacts']
+    for name, record in artifacts.items():
+        assert record['license'], name
+        for field in ('checksum', 'sha256', 'dest', 'license', *record['source'].keys()):
+            value = str(record['source'].get(field, record.get(field, '')))
+            assert 'TBD' not in value.upper() and '...' not in value, (name, field, value)
 
 
 def test_zebrafish_loader_checks_runtime_before_checkpoint(monkeypatch):

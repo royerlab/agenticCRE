@@ -201,9 +201,9 @@ The previous version used the same filename for different bytes. Use
 `agenticcre fetch-data --check -a daniodecima_checkpoint`. Use `--force` to replace
 an old cached copy after a failed checksum check. Verify source revision and task metadata before the
 [Danio pilot](docs/reference/danio-optimization-pilot.md). A prior staged-checkpoint
-smoke does not validate the corrected public download. Additional zebrafish discovery
-assets still have placeholder public sources; [#349](https://github.com/royerlab/agenticCRE/issues/349)
-tracks the minimum public data needed for an end-to-end discovery workflow.
+smoke does not validate the corrected public download. The Biologist can query
+public Zebrahub RNA through CELLxGENE Discover. Immutable public downloads for the
+derived ATAC peak BED and the V3 peak cache remain open in [#349](https://github.com/royerlab/agenticCRE/issues/349).
 See [data access](docs/reference/DATA.md) and [checkpoint details](docs/reference/decima-checkpoints.md).
 
 Reference genomes are public, and two of the four mammalian models read one. Borzoi builds a
@@ -298,12 +298,11 @@ agenticcre fetch-data --dry-run -a mouse_mm10_fasta -a mouse_mm10_gtf   # show w
 agenticcre fetch-data -a mouse_mm10_fasta -a mouse_mm10_gtf             # ~900 MB compressed
 ```
 
-Name the artifacts you want. Do not run `--tier 1` wholesale. Of the 19 tier-1 artifacts, 11
-cannot download, because the manifest source is `TBD` or truncated: four Zebrahub atlases, the
-ATAC peaks, the peak-metadata cache, two sets of sequence embeddings and three motif databases
-(`cisbp_pwm_celloracle`, `vierstra_v2` and `hocomoco_v12`, whose URL is truncated rather than
-`TBD`). The genome and GTF entries (`zebrafish_grcz11_*`, `human_grch38_*`, `mouse_grcm39_*`,
-`mouse_mm10_*`) carry real Ensembl, GENCODE and UCSC URLs.
+Select the artifacts you need with `-a`. The genome and GTF records have
+Ensembl, GENCODE or UCSC downloads. The manifest identifies locally staged
+atlas derivatives, embeddings and the zebrafish consensus motif CSV as
+`unpublished`. The three external motif database records link to their
+providers for manual setup. [Zebrafish discovery data and requirements](docs/reference/external-data-setup.md#discovery-availability-before-planning)
 
 There are two zebrafish Decima checkpoints and they share no stage strings, so a call that omits
 `timepoint` has to know which one will load. It is read from the checkpoint's `hparams.yaml`, or
@@ -463,4 +462,8 @@ on your own host before you budget for it.
 
 ## License
 
-See [LICENSE](LICENSE) for details.
+AgenticCRE code is distributed under the [BSD 3-Clause License](LICENSE).
+Third-party models and data retain their own terms. The deposited DanioDecima
+checkpoints use the Genentech Non-Commercial Software License v1.0. The manifest
+identifies publisher terms and marks derived data whose redistribution terms
+remain unverified. [DanioDecima deposit](https://zenodo.org/records/23699899) · [Artifact manifest](src/agenticcre/data/data_manifest.yaml)

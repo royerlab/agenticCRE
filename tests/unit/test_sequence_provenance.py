@@ -1093,3 +1093,167 @@ class TestProseScrapeCarriesNoScore:
         assert result.scores["specificity"] == 0.72
         assert result.specificity_score == 0.72
         assert "scores_not_for_designed_sequence" not in result.metadata
+
+
+def _record(name, args, payload, call_id):
+    return {
+        "tool_name": name,
+        "tool_use_id": call_id,
+        "tool_input": args,
+        "tool_output": {"content": [{"type": "text", "text": json.dumps(payload)}]},
+    }
+
+
+@pytest.mark.parametrize("width", [60, 100, 200])
+def test_public_report_preserves_source_for_a_wrapped_fasta_record(width):
+    agent = AgenticCREAgent()
+    agent._result.tool_calls.append(_record(
+        "mcp__discovery__extract_genomic_sequences", {}, {"sequences": [{"sequence": TOOL_SEQUENCE}]}, "source"
+    ))
+    lines = [TOOL_SEQUENCE[i:i + width].lower() for i in range(0, len(TOOL_SEQUENCE), width)]
+    agent._final_text = "\r\n".join(["Selected candidate", "```fasta", ">candidate description", *lines, "```"])
+    result = agent.get_design_result(user_goal=ANALYSIS_GOAL)
+    candidate = result.metadata["endogenous_candidate"]
+    assert candidate["sequence"] == TOOL_SEQUENCE
+    assert candidate["source"]["tool_use_id"] == "source"
+
+
+def test_final_answer_candidates_remain_separate_and_ties_follow_text_order():
+    from agenticcre.sdk.sequence_evidence import final_answer_sequence
+
+    short = "A" * 60
+    for text in (f"{short}\n{short}", f">a\n{short}\n>b\n{short}",
+                 f">a\n{short}\n\n{short}", f">a\n{short}\nReport follows\n{short}"):
+        assert final_answer_sequence(text) is None
+    inline = "C" * 120
+    fasta = f">record\n{short}\n{short}"
+    assert final_answer_sequence(f"{fasta}\nFinal quote: {inline}") == short * 2
+    assert final_answer_sequence(f"Quoted {inline}\n{fasta}") == inline
+    assert final_answer_sequence(f"Quoted {inline}\n{fasta}\nA") == short * 2 + "A"
+
+
+def test_scored_genomic_candidate_is_attributed_through_final_result():
+    agent = AgenticCREAgent()
+    agent._result.tool_calls.extend([
+        _record("mcp__discovery__extract_genomic_sequences", {},
+                {"sequences": [{"sequence": TOOL_SEQUENCE}, {"sequence": PROSE_SEQUENCE}]}, "source"),
+        _record("mcp__prediction__predict_activity", {"sequence": PROSE_SEQUENCE.lower()},
+                {"summary": {"mean": 0.0}}, "prediction"),
+        _record("mcp__analysis__polygraph_score", {"sequences": [TOOL_SEQUENCE, PROSE_SEQUENCE]},
+                {"scores": [{"sequence_id": 0, "naturalness": 0.81},
+                            {"sequence_id": 1, "naturalness": 0.266}]}, "batch"),
+    ])
+    agent._final_text = "Selected candidate " + PROSE_SEQUENCE
+    result = agent.get_design_result(user_goal=DESIGN_GOAL)
+
+    assert result.designed_sequence == PROSE_SEQUENCE
+    assert result.status == STATUS_UNVERIFIED_SEQUENCE and not result.success
+    assert result.sequence_provenance == "discovery"
+    assert result.to_fasta().splitlines()[0].endswith("_provenance-discovery")
+    assert result.scores == {"naturalness": 0.266}
+    assert result.metadata["scores_not_for_designed_sequence"] == {"naturalness": 0.81}
+    assert result.metadata["final_sequence_evidence"] == {
+        "source": {"tool": "extract_genomic_sequences", "tool_use_id": "source", "row_index": 1},
+        "scoring_calls": [{"tool": "predict_activity", "tool_use_id": "prediction", "metrics": {"mean": 0.0}},
+                          {"tool": "polygraph_score", "tool_use_id": "batch", "input_index": 1,
+                           "metrics": {"naturalness": 0.266}}],
+    }
+    assert "extract_genomic_sequences" in result.error_message
+    assert "predict_activity" in result.summary()
+    assert "no oracle scored" not in result.summary().lower()
+    first_message = result.error_message
+    assert agent.get_design_result(user_goal=DESIGN_GOAL).error_message == first_message
+    assert result.scores == {"naturalness": 0.266}
+
+    # A subsequent design result replaces the candidate and its provenance.
+    agent._result.tool_calls.append(_tool_call({"best_sequence": TOOL_SEQUENCE, "best_score": 0.71}))
+    result = agent.get_design_result(user_goal=DESIGN_GOAL)
+    assert result.status == "designed" and result.sequence_provenance == "tool"
+    assert result.scores["naturalness"] == 0.81
+    assert "final_sequence_evidence" not in result.metadata
+    assert "scores_not_for_designed_sequence" not in result.metadata
+
+    agent._result.tool_calls.append(_tool_call({"best_sequence": "T" * 200, "best_score": 0.8}))
+    result = agent.get_design_result(user_goal=DESIGN_GOAL)
+    assert "naturalness" not in result.scores
+    assert result.metadata["scores_not_for_designed_sequence"] == {"naturalness": 0.81}
+
+
+def test_real_promoter_return_and_singleton_score_survive_a_failed_design():
+    agent = AgenticCREAgent()
+    agent._result.tool_calls.extend([
+        _record("extract_promoters", {}, {"promoters": [{"sequence": PROSE_SEQUENCE}]}, "promoter"),
+        _record("mammalian_predict", {"sequence": PROSE_SEQUENCE},
+                {"predictions": {"ok": True, "summary": {"all_tracks": {"mean": 1.3}}}}, "pred"),
+        _record("polygraph_score", {"sequences": [PROSE_SEQUENCE]},
+                {"scores": [{"naturalness": 0.0}]}, "single"),
+        _errored_design_call(),
+    ])
+    agent._final_text = PROSE_SEQUENCE
+    result = agent.get_design_result(user_goal=DESIGN_GOAL)
+    assert result.sequence_provenance == "discovery" and not result.success
+    assert result.scores == {"naturalness": 0.0}
+    assert result.metadata["tool_errors"][0]["tool_name"] == "decima_optimize"
+    assert "scores_not_for_designed_sequence" not in result.metadata
+    assert "extract_promoters" in result.error_message and "mammalian_predict" in result.error_message
+
+
+def test_prose_fallback_excludes_partial_failed_and_unbound_evidence():
+    agent = AgenticCREAgent()
+    agent._result.tool_calls.extend([
+        _errored_design_call(),
+        _record("extract_genomic_sequences", {}, {"sequences": [{"sequence": PROSE_SEQUENCE + "A"}]}, "partial"),
+        dict(_record("extract_promoters", {}, {"promoters": [{"sequence": PROSE_SEQUENCE}]}, "error"),
+             is_error=True),
+        _record("other_tool", {}, {"sequences": [{"sequence": PROSE_SEQUENCE}]}, "echo"),
+        _record("predict_activity", {"sequence": TOOL_SEQUENCE, "note": PROSE_SEQUENCE}, {"mean": 1}, "other"),
+        _record("predict_activity", {"sequence": PROSE_SEQUENCE}, {"job_id": 15}, "submitted"),
+        _record("predict_activity", {"sequence": PROSE_SEQUENCE}, {"error": "failed", "mean": 1}, "failed"),
+        _record("polygraph_score", {"sequences": [TOOL_SEQUENCE, PROSE_SEQUENCE]},
+                {"scores": [{"naturalness": 0.7}]}, "unindexed"),
+    ])
+    agent._final_text = PROSE_SEQUENCE
+    result = agent.get_design_result()
+    assert result.sequence_provenance == "prose_scrape" and not result.success
+    assert result.metadata["final_sequence_evidence"] == {"scoring_calls": []}
+    assert result.scores == {}
+    assert result.metadata["scores_not_for_designed_sequence"] == {"naturalness": 0.7}
+
+
+def test_prose_fallback_can_have_a_score_without_a_discovery_record():
+    agent = AgenticCREAgent()
+    agent._result.tool_calls.extend([
+        _errored_design_call(),
+        _record("polygraph_score", {"sequences": [PROSE_SEQUENCE]},
+                {"scores": [{"naturalness": 0.18}]}, "score"),
+    ])
+    agent._final_text = PROSE_SEQUENCE
+    result = agent.get_design_result()
+    assert result.sequence_provenance == "prose_scrape" and not result.success
+    assert result.scores == {"naturalness": 0.18}
+    assert "no oracle scored" not in result.summary().lower()
+
+
+def test_native_candidate_analysis_records_only_the_scores_for_its_bases():
+    agent = AgenticCREAgent()
+    agent._result.tool_calls.extend([
+        _record("extract_genomic_sequences", {}, {"sequences": [{"sequence": PROSE_SEQUENCE}]}, "locus"),
+        _record("predict_activity", {"sequence": PROSE_SEQUENCE},
+                {"target_mean": 0, "background_mean": 0.25, "log_gap": -0.22}, "pred"),
+        _record("polygraph_score", {"sequences": [TOOL_SEQUENCE, PROSE_SEQUENCE]},
+                {"scores": [{"sequence_id": 0, "naturalness": 0.14},
+                            {"sequence_id": 1, "naturalness": 0.0}]}, "batch"),
+    ])
+    agent._final_text = PROSE_SEQUENCE
+    result = agent.get_design_result(user_goal=ANALYSIS_GOAL)
+    assert result.status == "completed" and result.success
+    assert result.designed_sequence is None and result.scores == {}
+    assert "unattributed_final_text_sequence" not in result.metadata
+    candidate = result.metadata["endogenous_candidate"]
+    assert "Endogenous candidate: 240 bp from extract_genomic_sequences" in result.summary()
+    assert "target_mean=0" in result.summary()
+    assert candidate["sequence"] == PROSE_SEQUENCE
+    assert candidate["source"]["tool_use_id"] == "locus"
+    assert candidate["scoring_calls"][0]["metrics"] == {"target_mean": 0, "background_mean": 0.25, "log_gap": -0.22}
+    assert candidate["scores"] == {"naturalness": 0.0}
+    assert result.metadata["scores_not_for_designed_sequence"] == {"naturalness": 0.14}

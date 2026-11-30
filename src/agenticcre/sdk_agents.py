@@ -262,6 +262,11 @@ knowledge.
 - For zebrafish, look up the DE genes in the Zebrahub Multiome peak table
   with ``peaks_from_de_genes``. Record how the peak was associated with the
   gene. Staged ATAC BED peaks near a TSS are another source of intervals.
+  Read ``target_celltype_status`` before interpreting peak specificity.
+  For ``in_vocabulary_no_top1_hit``, keep the requested cell type and report
+  that no qualifying peak ranked it first. For ``not_in_vocabulary``, use
+  the suggested labels to clarify the ATAC annotation before substituting
+  one. For ``vocabulary_unavailable``, report that label membership is unknown.
 - For human or mouse, look up a DE gene symbol with ``mammalian_known_cres``
   to find ENCODE SCREEN or NCBI RefSeq Functional Elements near that locus.
   Record the annotation provider, element ID and proximity to the gene.

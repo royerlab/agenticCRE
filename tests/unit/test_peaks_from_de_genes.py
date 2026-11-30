@@ -264,14 +264,106 @@ def test_target_celltype_sort_puts_matches_first(monkeypatch):
     ids = [p["peak_id"] for p in res["peaks"]]
     # MHB-matching peak first regardless of max_z
     assert ids[0] == "1-1000-1500"
+    assert res["target_celltype_status"] == "matched"
+    assert res["nearest_celltype_labels"] == []
+
+
+@pytest.mark.parametrize(
+    "target, expected, nearest",
+    [
+        ("NEURAL CREST", "in_vocabulary_no_top1_hit", []),
+        ("neural_crezt", "not_in_vocabulary", ["neural_crest"]),
+        (None, None, []),
+    ],
+)
+@pytest.mark.parametrize("empty", [True, False])
+def test_target_vocabulary_in_narrow_query(monkeypatch, tmp_path, target, expected, nearest, empty):
+    pytest.importorskip("pyarrow")
+    cache = tmp_path / "peaks.parquet"
+    df = _make_df()
+    df.assign(z_neural_crest=0.0, z_neural=1.0, z_midbrain_hindbrain_boundary=2.0).to_parquet(cache)
+    _patch_utility(monkeypatch, df.iloc[:0] if empty else df)
+    _patch_tss(monkeypatch, ("1", 5000, "+"))
+
+    result = ppl.peaks_from_de_genes(["g1"], target_celltype=target, cache_path=str(cache))
+    assert result["target_celltype_status"] == expected
+    suggestions = result["nearest_celltype_labels"]
+    if nearest:
+        assert suggestions[:1] == nearest
+        assert set(suggestions) <= {"neural_crest", "neural", "midbrain_hindbrain_boundary"}
+    else:
+        assert suggestions == []
+
+
+def test_target_match_counts_qualifying_rows_before_paging(monkeypatch):
+    _patch_utility(monkeypatch, _make_df())
+    _patch_tss(monkeypatch, ("1", 5000, "+"))
+    result = ppl.peaks_from_de_genes(["g1"], target_celltype="neural", limit=0)
+    assert result["peaks"] == []
+    assert result["target_celltype_status"] == "matched"
+
+
+def test_unreadable_vocabulary_does_not_reject_a_label(monkeypatch):
+    _patch_utility(monkeypatch, _make_df())
+    _patch_tss(monkeypatch, ("1", 5000, "+"))
+    result = ppl.peaks_from_de_genes(["g1"], target_celltype="unknown")
+    assert result["target_celltype_status"] == "vocabulary_unavailable"
+    assert result["nearest_celltype_labels"] == []
+
+
+def test_peak_rows_and_label_evidence_follow_the_requested_cache(monkeypatch, tmp_path):
+    import sys
+    from concurrent.futures import ThreadPoolExecutor
+
+    pytest.importorskip("pyarrow")
+    utility = tmp_path / "zebrahub-multiome-analysis/scripts/utils/marker_gene_peaks.py"
+    utility.parent.mkdir(parents=True)
+    utility.write_text(
+        "import pandas as pd\n"
+        "_CACHE = None\n"
+        "def peaks_for_genes(*, cache_path, **kwargs):\n"
+        "    global _CACHE\n"
+        "    if _CACHE is None:\n"
+        "        _CACHE = pd.read_parquet(cache_path)\n"
+        "    return _CACHE\n"
+    )
+    monkeypatch.setenv("AGENTICCRE_ZEBRAHUB_MULTIOME_DIR", str(tmp_path))
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    monkeypatch.delitem(sys.modules, "marker_gene_peaks", raising=False)
+    _patch_tss(monkeypatch, ("1", 5000, "+"))
+
+    def write_cache(path, label):
+        _make_df().iloc[:1].assign(
+            peak_id=label, top1_celltype=label, **{"z_" + label: 1.0},
+        ).to_parquet(path)
+
+    def query(item):
+        path, label = item
+        result = ppl.peaks_from_de_genes(["g1"], target_celltype=label, cache_path=str(path))
+        assert result["target_celltype_status"] == "matched"
+        assert [p["peak_id"] for p in result["peaks"]] == [label]
+
+    first, second = tmp_path / "one.parquet", tmp_path / "two.parquet"
+    write_cache(first, "neural")
+    write_cache(second, "hemangioblasts")
+    try:
+        query((first, "neural"))
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            list(pool.map(query, [(second, "hemangioblasts"), (first, "neural")] * 2))
+        second.replace(first)
+        query((first, "hemangioblasts"))
+    finally:
+        sys.modules.pop("marker_gene_peaks", None)
 
 
 def test_missing_cache_returns_error_dict(monkeypatch):
     monkeypatch.setattr(ppl.os.path, "exists", lambda p: False)
-    res = ppl.peaks_from_de_genes(genes=["g1"], cache_path="/nonexistent.parquet")
+    res = ppl.peaks_from_de_genes(genes=["g1"], target_celltype="unknown", cache_path="/nonexistent.parquet")
     assert res["error"] == "cache_not_found"
     assert res["peaks"] == []
     assert res["n_returned"] == 0
+    assert res["target_celltype_status"] == "vocabulary_unavailable"
+    assert res["nearest_celltype_labels"] == []
 
 
 def test_max_distance_filter(monkeypatch):

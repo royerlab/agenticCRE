@@ -24,7 +24,7 @@ Usage (interactive mode):
 """
 
 import json
-import re
+import math
 import tempfile
 import time
 import uuid
@@ -46,6 +46,7 @@ from claude_agent_sdk import (
 
 from agenticcre.tool_results import parse_tool_output, tool_call_error, tool_call_outcome
 from agenticcre.task_outcome import goal_requests_design
+from agenticcre.sdk.sequence_evidence import PREDICTION_TOOLS, final_answer_sequence, sequence_evidence
 from agenticcre.data import paths
 from agenticcre.sdk_agents import (
     get_all_agents,
@@ -331,6 +332,7 @@ class AgenticCREAgent:
         self._session_id = str(uuid.uuid4())[:8]
         self._runtime_session_dir: Optional[Path] = None
         self._tool_failure_error: Optional[str] = None
+        self._sequence_explanation: Optional[str] = None
         self._oracle_failure_error: Optional[str] = None
         self._report_export_error: Optional[str] = None
         self._client: Optional[ClaudeSDKClient] = None
@@ -1420,6 +1422,25 @@ class AgenticCREAgent:
             self._extract_tool_result(tool_name, tool_output)
         self._result.metadata["tool_errors"] = errors
 
+        # A design can supersede a quoted endogenous candidate on a retry.
+        # Match Polygraph to the design even when it was scored in an earlier batch.
+        if self._result.sequence_is_tool_derived and self._result.designed_sequence:
+            calls = [call for call in self._result.tool_calls
+                     if _strip_mcp_prefix(call.get("tool_name", "")) == "polygraph_score"]
+            if calls:
+                evidence = sequence_evidence(self._result.designed_sequence.upper(), calls)
+                unbound = self._result.metadata.get("scores_not_for_designed_sequence", {})
+                unbound.pop("naturalness", None)
+                previous = self._result.scores.pop("naturalness", None)
+                if previous is not None and not evidence.first_polygraph_row_matches:
+                    unbound["naturalness"] = previous
+                if unbound:
+                    self._result.metadata["scores_not_for_designed_sequence"] = unbound
+                else:
+                    self._result.metadata.pop("scores_not_for_designed_sequence", None)
+                if evidence.naturalness is not None:
+                    self._result.scores["naturalness"] = evidence.naturalness
+
     def _apply_report_export_status(self, master) -> None:
         """Persisted export failures remain failures for CLI and SDK callers."""
         export = master.audit_json.get("sequence_export", {}) if master is not None else {}
@@ -1472,7 +1493,9 @@ class AgenticCREAgent:
             self._result.success = False
             # Preserve the established prose-provenance verdict. Its actual
             # tool failure remains available in metadata.tool_errors.
-            if not self._result.sequence_is_prose_scraped:
+            if self._result.sequence_provenance not in (
+                SequenceProvenance.PROSE_SCRAPE, SequenceProvenance.DISCOVERY
+            ):
                 self._result.status = "failed"
                 self._result.error_message = error
 
@@ -1481,10 +1504,8 @@ class AgenticCREAgent:
         oracle_calls = []
         for call in self._result.tool_calls:
             bare = _strip_mcp_prefix(call.get("tool_name", ""))
-            if (bare in SEQUENCE_PRODUCING_TOOLS or bare in {
-                "decima_predict", "grelu_predict", "predict_activity",
-                "mammalian_predict", "quick_ood_score",
-            }):
+            if (bare in SEQUENCE_PRODUCING_TOOLS or bare in PREDICTION_TOOLS
+                    or bare == "quick_ood_score"):
                 oracle_calls.append(call)
         failures = [c for c in oracle_calls if tool_call_outcome(c) == "failure"]
         successes = [c for c in oracle_calls if tool_call_outcome(c) == "success"]
@@ -1676,8 +1697,10 @@ class AgenticCREAgent:
 
         elif tool_name == "polygraph_score":
             scores = output.get("scores", [])
-            if scores:
-                self._result.scores["naturalness"] = scores[0].get("naturalness", 0)
+            if isinstance(scores, list) and scores and isinstance(scores[0], dict):
+                naturalness = scores[0].get("naturalness")
+                if type(naturalness) in (float, int) and math.isfinite(naturalness):
+                    self._result.scores["naturalness"] = naturalness
 
         elif tool_name == "compute_qc_score":
             # M3: persist the QC report to disk so synthesis_server can read it
@@ -1754,91 +1777,60 @@ class AgenticCREAgent:
         return any(data.get(key) for key in ML_REPORT_DESIGN_KEYS)
 
     def _extract_sequence_from_text(self, attempted_design: bool) -> None:
-        """Try to extract a designed sequence from the final agent text.
-
-        No tool produced this sequence and no oracle scored it: the
-        regex reads the orchestrator's own prose. On a run that
-        attempted a design the sequence is kept so a human can inspect
-        what the run claimed, and it is tagged ``prose_scrape`` so
-        ``_apply_sequence_provenance_guard`` can stop the run reporting
-        success.
-
-        On a run that attempted no design, a sequence in the prose is
-        not the run's output — the agent may be quoting a reference
-        element it read. Writing it to ``designed_sequence`` there
-        would claim a design the run never made. The match is recorded
-        under ``metadata["unattributed_final_text_sequence"]`` instead,
-        so nothing is lost, and ``designed_sequence`` stays unset.
-
-        Args:
-            attempted_design: Result of ``_run_attempted_design``.
-        """
-        if self._result.designed_sequence or self._result.metadata.get("design_selection_required"):
-            return  # A multiobjective candidate set does not imply a scalar winner
-
-        # Look for DNA sequences in the final text (100+ bp of ATCG)
-        pattern = r"[ATCG]{100,}"
-        matches = re.findall(pattern, self._final_text)
-        if not matches:
+        """Resolve the final quoted sequence against this run's tool records."""
+        result = self._result
+        if result.designed_sequence or result.metadata.get("design_selection_required"):
             return
-        # Take the longest match
-        longest = max(matches, key=len)
-        if not attempted_design:
-            self._result.metadata["unattributed_final_text_sequence"] = longest
+        sequence = final_answer_sequence(self._final_text)
+        if sequence is None:
             return
-        self._set_designed_sequence(longest, SequenceProvenance.PROSE_SCRAPE)
-
-    def _apply_sequence_provenance_guard(self) -> None:
-        """Stop a prose-scraped sequence reporting as a completed design.
-
-        A sequence the model typed in its own final text is not a
-        design. The run keeps the sequence for inspection but reports
-        ``status="unverified_sequence"`` and ``success=False``, which
-        also makes a silent no-op run (issue #268) visible in the
-        persisted session metadata instead of indistinguishable from a
-        real design.
-
-        An already-recorded ``failed`` or ``error`` status is left in
-        place so this guard never masks a different failure; ``success``
-        is cleared in every case.
-
-        The explanation is appended to any error message already
-        present, rather than written only into an empty field. A
-        prose-scraped result must always say so, and appending preserves
-        the earlier failure instead of replacing it.
-
-        Any scores already in ``self._result.scores`` were computed by a
-        tool for some other sequence, because the scrape only runs when
-        no tool returned one. Leaving them beside a prose-scraped
-        sequence contradicts the error message written here, and a
-        reader cannot tell which half to believe. The guard moves them
-        to ``metadata["scores_not_for_designed_sequence"]`` and clears
-        ``scores``, so the result claims no score for the sequence it
-        holds.
-        """
-        if not self._result.sequence_is_prose_scraped:
+        evidence = sequence_evidence(sequence, result.tool_calls)
+        if not attempted_design and not evidence.source:
+            result.metadata["unattributed_final_text_sequence"] = sequence
             return
 
-        if self._result.status in ("pending", "designed", "completed") or \
-                self._result.success:
-            self._result.status = STATUS_UNVERIFIED_SEQUENCE
-        self._result.success = False
+        evidence_record = {"scoring_calls": evidence.scoring_calls}
+        if evidence.source:
+            evidence_record["source"] = evidence.source
+        candidate_scores = {} if evidence.naturalness is None else {"naturalness": evidence.naturalness}
+        # The collector initially copies optimizer summaries and the first
+        # Polygraph row. Only an indexed score for this candidate belongs here.
+        unrelated = dict(result.scores)
+        if evidence.first_polygraph_row_matches:
+            unrelated.pop("naturalness", None)
+        if unrelated:
+            result.metadata["scores_not_for_designed_sequence"] = unrelated
 
-        moved_scores = bool(self._result.scores)
-        if moved_scores:
-            self._result.metadata["scores_not_for_designed_sequence"] = dict(
-                self._result.scores
+        if not attempted_design and not self._requested_design(""):
+            result.metadata["endogenous_candidate"] = {
+                "sequence": sequence, **evidence_record, "scores": candidate_scores,
+            }
+            result.scores.clear()
+            return
+
+        result.scores = candidate_scores
+        result.metadata["final_sequence_evidence"] = evidence_record
+        if evidence.source:
+            self._set_designed_sequence(sequence, SequenceProvenance.DISCOVERY)
+            explanation = (
+                f"{evidence.source['tool']} returned the sequence quoted in the final answer. "
+                "No optimized sequence was returned."
             )
-            self._result.scores = {}
-
-        explanation = UNVERIFIED_SEQUENCE_MESSAGE
-        if moved_scores:
+        else:
+            self._set_designed_sequence(sequence, SequenceProvenance.PROSE_SCRAPE)
+            explanation = UNVERIFIED_SEQUENCE_MESSAGE
+        if evidence.scoring_calls:
+            scorers = dict.fromkeys(call["tool"] for call in evidence.scoring_calls)
+            explanation += " Scored in this run by " + ", ".join(scorers) + "."
+        else:
+            explanation += " No matching successful scoring call was found in the recorded evidence."
+        if unrelated:
             explanation += " " + ORPHANED_SCORES_MESSAGE
-        existing = self._result.error_message
-        if not existing:
-            self._result.error_message = explanation
-        elif UNVERIFIED_SEQUENCE_MESSAGE not in existing:
-            self._result.error_message = f"{existing} {explanation}"
+        if result.status in ("pending", "designed", "completed") or result.success:
+            result.status = STATUS_UNVERIFIED_SEQUENCE
+        result.success = False
+        self._sequence_explanation = explanation
+        result.error_message = " ".join(filter(None, [result.error_message, explanation]))
 
     # -----------------------------------------------------------------
     # PR-F (D-4, D-5): role-based pipeline — master report assembly
@@ -2578,6 +2570,9 @@ class AgenticCREAgent:
             ],
         }
 
+        for key in ("final_sequence_evidence", "endogenous_candidate"):
+            if key in self._result.metadata:
+                audit_json[key] = self._result.metadata[key]
         from agenticcre.report_integrity import validate_claims, claim_banner
         claims = validate_claims(summary_md, ranked_candidates)
         summary_md = claim_banner(claims) + summary_md
@@ -2749,13 +2744,10 @@ class AgenticCREAgent:
         - PR-F: master report assembled from on-disk per-role reports
           (no-op when no role reports were produced — legacy path).
 
-        On a run that attempted a design, a sequence that came only
-        from the agent's own text is reported as
-        ``status="unverified_sequence"`` with ``success=False``. See
-        ``_apply_sequence_provenance_guard``. A run that attempted no
-        design (``_run_attempted_design`` reads its recorded tool calls
-        and role reports) keeps its status, and a sequence quoted in
-        its prose is parked in ``metadata``.
+        When the final answer quotes a candidate, exact matches to genomic
+        extraction and scoring records establish its provenance. A design
+        request ending with a quoted candidate stays unverified. An
+        analysis-only run exposes its native candidate in metadata.
 
         Args:
             user_goal: The original user goal. Used to populate
@@ -2769,19 +2761,27 @@ class AgenticCREAgent:
         """
         if user_goal:
             self._last_user_goal = user_goal
+        # Assembly can run again after further tool calls. Rebuild the quoted
+        # candidate and its scores from the current trace, including retries.
+        if self._result.metadata.pop("endogenous_candidate", None) is not None:
+            self._result.metadata.pop("scores_not_for_designed_sequence", None)
+        self._result.metadata.pop("unattributed_final_text_sequence", None)
+        if self._sequence_explanation is not None:
+            previous = self._sequence_explanation
+            if self._result.error_message and self._result.error_message.endswith(previous):
+                self._result.error_message = self._result.error_message[:-len(previous)].rstrip() or None
+            if self._result.status == STATUS_UNVERIFIED_SEQUENCE:
+                self._result.status = "pending"
+            self._set_designed_sequence(None, SequenceProvenance.UNKNOWN)
+            self._result.scores.clear()
+            self._result.metadata.pop("final_sequence_evidence", None)
+            self._result.metadata.pop("scores_not_for_designed_sequence", None)
+            self._sequence_explanation = None
         # Try extracting from tool outputs
         self._extract_results_from_tool_calls()
 
-        # Fallback: try extracting from text. Only a run that attempted
-        # a design scrapes its own prose; on any other run a quoted
-        # sequence is not the run's output and must not be claimed as
-        # one.
+        # Resolve a sequence quoted in the answer against the recorded tools.
         self._extract_sequence_from_text(self._run_attempted_design())
-
-        # A prose-scraped sequence is not a design. Runs before the
-        # status block below so the "pending" branch cannot promote it
-        # to designed/success.
-        self._apply_sequence_provenance_guard()
 
         # Attach reasoning trace
         self._result.reasoning = self.get_reasoning_trace()

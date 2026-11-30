@@ -25,7 +25,10 @@ from agenticcre.data import paths
 
 
 def _cisbp_danio_path() -> Optional[str]:
-    """cisBP_v2_danio_rerio consensus CSV under the zebrahub multiome dir."""
+    """Resolve the staged consensus CSV or the copy in the Zebrahub tree."""
+    configured = paths.resolve("cisbp_danio_consensus")
+    if configured:
+        return configured
     base = paths.resolve("zebrahub_multiome_dir")
     if not base:
         return None
@@ -77,7 +80,7 @@ def _parse_tf_list(cell: Any) -> List[str]:
     """Parse the cisBP ``direct`` / ``indirect`` cells (CSV-joined TF lists)."""
     if not isinstance(cell, str) or not cell or cell.lower() == "none":
         return []
-    return [t.strip() for t in cell.split(",") if t.strip()]
+    return sorted({t.strip() for t in cell.split(",") if t.strip()})
 
 
 @lru_cache(maxsize=1)
@@ -86,7 +89,14 @@ def _load_cisbp_zebrafish() -> List[Dict[str, Any]]:
 
     Motifs whose consensus contains unknown characters are skipped.
     """
-    df = pd.read_csv(_cisbp_danio_path())
+    path = _cisbp_danio_path()
+    if not path:
+        raise FileNotFoundError(
+            "The zebrafish cisBP consensus CSV must be supplied locally. Set "
+            "AGENTICCRE_CISBP_DANIO_CONSENSUS to the CSV or configure "
+            "AGENTICCRE_ZEBRAHUB_MULTIOME_DIR."
+        )
+    df = pd.read_csv(path)
     out: List[Dict[str, Any]] = []
     for _, row in df.iterrows():
         cons = str(row["consensus"])
@@ -129,13 +139,13 @@ def _scan_cisbp(sequence: str) -> List[Dict[str, Any]]:
     seq = sequence.upper()
     hits: List[Dict[str, Any]] = []
     for entry in _load_cisbp_zebrafish():
-        primary_tf = entry["tfs"][0] if entry["tfs"] else entry["motif"]
+        tf = entry["tfs"][0] if len(entry["tfs"]) == 1 else None
         for m in _overlapping_matches(entry["regex_fwd"], seq):
             hits.append(
                 {
                     "motif": entry["motif"],
-                    "tf": primary_tf,
-                    "tfs": list(entry["tfs"]),
+                    "tf": tf,
+                    "tfs": entry["tfs"],
                     "pos": m.start(),
                     "end": m.end(),
                     "strand": "+",
@@ -146,8 +156,8 @@ def _scan_cisbp(sequence: str) -> List[Dict[str, Any]]:
             hits.append(
                 {
                     "motif": entry["motif"],
-                    "tf": primary_tf,
-                    "tfs": list(entry["tfs"]),
+                    "tf": tf,
+                    "tfs": entry["tfs"],
                     "pos": m.start(),
                     "end": m.end(),
                     "strand": "-",
@@ -207,6 +217,8 @@ def _aggregate_window(
     include_positions: bool,
 ) -> Dict[str, Any]:
     per_tf: Dict[str, int] = {}
+    per_motif: Dict[str, Dict[str, Any]] = {}
+    hit_count = 0
     celltype_weighted = 0
     positions: List[Dict[str, Any]] = []
     if celltype_motifs:
@@ -216,8 +228,15 @@ def _aggregate_window(
     for h in hits:
         if h["pos"] < win_start or h["pos"] >= win_end or h["end"] > win_end:
             continue
+        hit_count += 1
+        motif = h["motif"]
+        if motif:
+            if motif not in per_motif:
+                per_motif[motif] = {"hit_count": 0, "tfs": list(h["tfs"])}
+            per_motif[motif]["hit_count"] += 1
         tf = h["tf"]
-        per_tf[tf] = per_tf.get(tf, 0) + 1
+        if tf:
+            per_tf[tf] = per_tf.get(tf, 0) + 1
         if target_set:
             tfs_lower = {x.lower() for x in h["tfs"]}
             if tfs_lower & target_set:
@@ -226,6 +245,7 @@ def _aggregate_window(
             positions.append(
                 {
                     "tf": tf,
+                    "motif": motif,
                     "pos": h["pos"],
                     "end": h["end"],
                     "strand": h["strand"],
@@ -233,8 +253,9 @@ def _aggregate_window(
                 }
             )
     return {
-        "hit_count": sum(per_tf.values()),
+        "hit_count": hit_count,
         "per_tf_counts": per_tf,
+        "per_motif": per_motif,
         "celltype_weighted_count": celltype_weighted if celltype_motifs else None,
         "hit_positions": positions,
     }
@@ -266,6 +287,11 @@ def score_motif_windows(
             zebrafish path).
         include_hit_positions: include fully contained per-hit positions inside
             each window; coordinates remain relative to the full input sequence.
+
+    Each window's ``per_motif`` maps matrix IDs to site counts and associated TFs.
+    ``per_tf_counts`` counts sites with a single TF annotation. Shared or
+    unannotated cisBP sites carry ``tf=None`` and their matrix ID in the positions.
+    Each site contributes once to the window total, regardless of TF group size.
 
     Human/mouse results retain the upstream database, fallback warning and
     p-value availability. Scan failures return ``error`` and no ranked windows;

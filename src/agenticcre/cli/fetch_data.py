@@ -11,6 +11,7 @@ Backends by ``source.type``:
   zenodo                 -> REST record -> file link + publisher MD5, then stream
   census_api             -> no download (remote API)
   in_package             -> shipped with the package (nothing to fetch)
+  unpublished / external -> stage the exact artifact locally
 
 Every download is checksum-verified before it counts as fetched. A record pins
 its own digest with ``checksum: "<algo>:<hex>"`` (``md5`` or ``sha256``; the
@@ -119,6 +120,8 @@ def source_unavailability(rec: dict) -> Optional[str]:
     """
     src = rec.get("source", {}) or {}
     kind = src.get("type")
+    if kind == "unpublished":
+        return "No verified public download for this exact artifact."
     if kind == "zenodo" and zenodo_record_id(src) is None:
         return "No published Zenodo record_id; source DOI is missing or a placeholder."
     if kind == "url":
@@ -129,7 +132,8 @@ def source_unavailability(rec: dict) -> Optional[str]:
         if _is_placeholder(src.get("repo_id")) or _is_placeholder(src.get("filename")):
             return "Hugging Face repository or filename is missing or a placeholder."
     if kind == "external":
-        return "Externally supplied artifact; automatic download is unavailable."
+        message = "Externally supplied artifact; automatic download is unavailable."
+        return f"{message} Provider: {src['url']}." if src.get("url") else message
     return None
 
 
@@ -371,10 +375,11 @@ def _download(name: str) -> None:
     source_error = source_unavailability(rec)
     if source_error:
         override = rec.get("env_var", "the documented environment override")
+        guidance = ("" if stype == "external" else
+                    " Otherwise this capability requires maintainer publication.")
         raise RuntimeError(
             f"'{name}' is unavailable for automatic download: {source_error} "
-            f"Supply a compatible local artifact via {override}; "
-            "otherwise this capability requires maintainer publication."
+            f"Supply a compatible local artifact via {override}.{guidance}"
         )
     dest = paths.cache_path(name)
     published = None

@@ -117,6 +117,9 @@ async def test_atlas_download_and_registry_stdio(tmp_path):
             for stage,atlas_id in [('19hpf','zebrahub'),(' 24-34','daniocell')]:
                 found = payload(await session.call_tool('atlas_search',{'species':'zebrafish','timepoint':stage}))
                 assert atlas_id in [x['id'] for x in found['atlases']]
+            invalid = payload(await session.call_tool('atlas_search', {'query': 'Zebrahub'}), error=True)
+            assert 'query' in invalid['error']
+            assert set(invalid['accepted_arguments']) == {'species', 'timepoint', 'modality'}
             empty = payload(await session.call_tool('atlas_search',{'species':'zebrafish','timepoint':'absent-stage'}))
             assert empty['atlases'] == []
     await asyncio.wait_for(check(), timeout=45)

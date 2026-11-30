@@ -11,6 +11,12 @@ Open **[`run2_full_pipeline_trace.html`](run2_full_pipeline_trace.html)** in a b
 3. **Comp-biologist uniform re-score** → all sequences scored at the same locus so they're comparable.
 4. **Pareto + the agent's own ranked top-3** → master report.
 
+## Endogenous sequence handoff
+
+The Biologist and AI/ML Scientist entries in the [archived report](session_20260609_222330_c69322ed/master_report.json) agree on the gene, coordinates and sequence for all 12 endogenous candidates. Eleven are windows from ATAC peaks. Their sequences match the GRCz11 reference at the recorded 0-based, half-open coordinates.
+
+One example connects all three observations in the same run. In the local Zebrahub 16 hpf comparison, `pou3f3b` ranked sixth for differential expression. The Biologist recorded a linked peak and its 200 bp window at `chr6:14949022-14949222`. The AI/ML Scientist recorded the identical sequence and a mean prediction of 0.05580 across 304 Zebrahub Decima tracks. That aggregate cannot establish target-cell activity by itself. The public CELLxGENE Discover expression runs and the DanioCell checkpoint have separate validation requirements.
+
 ## Result — the objective trade-off (the figure)
 
 | Pick (role) | Design | T (activity) | log_gap (specificity) |

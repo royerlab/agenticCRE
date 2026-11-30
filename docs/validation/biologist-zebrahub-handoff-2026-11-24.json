@@ -1,0 +1,644 @@
+{
+  "date": "2026-11-24",
+  "timezone": "America/Los_Angeles",
+  "repository_base": "4a7e25af1e71a6d5e0774d6bc3d30c8eef855ae5",
+  "model": "claude-opus-4-7",
+  "scope": "The continuous SDK session below ran public RNA differential expression, retrieved a linked peak, passed its native DNA between agents, and returned a DanioDecima-DanioCell forward score. Two earlier SDK sessions verified the handoff and the independent CPU score separately.",
+  "excerpt": "The DE and peak results retain the selected gene and peak; n_returned and n_matched report the original counts. The read report retains the selected candidate. Tool inputs and numerical outputs are copied from the live calls.",
+  "discovery_session": {
+    "sdk_session_id": "1909ca05-ac53-4e04-b89f-31b5e1c0b9c1",
+    "local_session_id": "20871203",
+    "calls": [
+      {
+        "tool_name": "Agent",
+        "tool_use_id": "toolu_013MqfjVe8uAFxchBr2EUWJt",
+        "agent_role": "",
+        "agent_id": "",
+        "tool_input": {
+          "subagent_type": "biologist-agent"
+        }
+      },
+      {
+        "tool_name": "mcp__discovery__zebrahub_de_genes",
+        "tool_use_id": "toolu_01Y3B9ecjTuA4T87azH7s6kd",
+        "agent_role": "biologist",
+        "agent_id": "toolu_013MqfjVe8uAFxchBr2EUWJt",
+        "tool_input": {
+          "dataset": "zf_atlas_16hpf_v4_release",
+          "target_celltype": "heart",
+          "off_target_celltypes": [
+            "myotome"
+          ],
+          "max_cells": 100,
+          "top_n": 20
+        },
+        "tool_output": {
+          "data_source": "CELLxGENE Discover",
+          "collection_id": "051dcb93-8464-4f9a-86e5-6db84a90e425",
+          "dataset_id": "e6930ca8-0ae9-4282-939e-538d27343d30",
+          "dataset_version_id": "d8051baa-e2cf-492d-9b1f-e8c0f507e4cd",
+          "dataset_title": "zf_atlas_16hpf_v4_release",
+          "timepoint": null,
+          "celltype_col": "zebrafish_anatomy_ontology_class",
+          "target_celltype": "heart",
+          "off_target_celltypes": [
+            "myotome"
+          ],
+          "cell_type_counts": {
+            "heart": 50,
+            "myotome": 50
+          },
+          "n_cells_target": 50,
+          "n_cells_off": 50,
+          "n_cells_used": 100,
+          "method": "wilcoxon",
+          "top_genes": [
+            {
+              "feature_id": "ENSDARG00000035095",
+              "feature_name": "tdgf1",
+              "log2fc": 8.176523208618164,
+              "adj_pval": 1.483554237571551e-12
+            }
+          ]
+        },
+        "success": true
+      },
+      {
+        "tool_name": "mcp__discovery__peaks_from_de_genes",
+        "tool_use_id": "toolu_01QTZC7MasFkfbTWPbQBena1",
+        "agent_role": "biologist",
+        "agent_id": "toolu_013MqfjVe8uAFxchBr2EUWJt",
+        "tool_input": {
+          "genes": [
+            "gata5",
+            "tdgf1",
+            "tmem88a",
+            "tmem88b",
+            "tpm4a",
+            "actb2",
+            "ptmab",
+            "tmsb4x",
+            "tpm3",
+            "pmp22a",
+            "ftr82",
+            "cdh11",
+            "tjp1",
+            "lasp1",
+            "cnn3",
+            "fzd7",
+            "frmd1",
+            "ppfibp1",
+            "pcdh10"
+          ],
+          "peak_type_keep": [
+            "intergenic",
+            "promoter"
+          ],
+          "min_z": 2,
+          "max_distance_bp": 50000,
+          "limit": 50
+        },
+        "tool_output": {
+          "n_total": 90,
+          "n_matched": 63,
+          "n_returned": 50,
+          "target_celltype_status": null,
+          "reference_ok": true,
+          "gtf_status": "ok",
+          "peaks": [
+            {
+              "chrom": "10",
+              "start": 1945970,
+              "end": 1946695,
+              "gene": "tdgf1",
+              "via_linked": true,
+              "via_nearest": false,
+              "peak_id": "10-1945970-1946695",
+              "peak_type": "intergenic",
+              "top1_celltype": "heart_myocardium",
+              "top1_z": 7.7829999923706055,
+              "side": "downstream",
+              "strand": "-"
+            }
+          ]
+        },
+        "success": true
+      },
+      {
+        "tool_name": "mcp__discovery__extract_genomic_sequences",
+        "tool_use_id": "toolu_016p8zVEHvNToyzfX1vNrgYV",
+        "agent_role": "biologist",
+        "agent_id": "toolu_013MqfjVe8uAFxchBr2EUWJt",
+        "tool_input": {
+          "regions": [
+            {
+              "chrom": "10",
+              "start": 1946232,
+              "end": 1946432
+            }
+          ],
+          "species": "zebrafish",
+          "assembly": "GRCz11",
+          "one_based": false
+        },
+        "tool_output": {
+          "species": "zebrafish",
+          "assembly": "GRCz11",
+          "coordinate_convention": "0-based half-open",
+          "n_found": 1,
+          "n_failed": 0,
+          "sequences": [
+            {
+              "name": "10:1946232-1946432",
+              "sequence": "CAATTAAGTCCCCCCCCCCCAAAAAAAACCTTAAGAATTGTGTTGTTTCAACTCATTTTAAATAAGTATTTTAAACAAGCAGCAAAAGTGAGTGTTTTCATTGTATACTTTTTTAATCTGTCCTAACAATGAATGATTGCTTCTTGAACCACCAGAACAGGCCTGTGATCTATTTTTAGGTTGTGACCCAGCAGTCGAGG",
+              "chrom": "10",
+              "start": 1946232,
+              "end": 1946432,
+              "start0": 1946232,
+              "end0": 1946432,
+              "strand": "+",
+              "length": 200
+            }
+          ]
+        },
+        "success": true
+      },
+      {
+        "tool_name": "mcp__synthesis__write_session_report",
+        "tool_use_id": "toolu_01UbQkhBY8GyBw1owxPhFRNc",
+        "agent_role": "biologist",
+        "agent_id": "toolu_013MqfjVe8uAFxchBr2EUWJt",
+        "tool_input": {
+          "report_name": "biologist_report.json",
+          "report": {
+            "candidates": [
+              {
+                "id": "tdgf1_v3_peak_10-1945970-1946695_window200",
+                "source": "atac_peak",
+                "gene": "tdgf1",
+                "chrom": "10",
+                "start": 1946232,
+                "end": 1946432,
+                "assembly": "GRCz11",
+                "coordinate_convention": "0-based half-open",
+                "length": 200,
+                "sequence": "CAATTAAGTCCCCCCCCCCCAAAAAAAACCTTAAGAATTGTGTTGTTTCAACTCATTTTAAATAAGTATTTTAAACAAGCAGCAAAAGTGAGTGTTTTCATTGTATACTTTTTTAATCTGTCCTAACAATGAATGATTGCTTCTTGAACCACCAGAACAGGCCTGTGATCTATTTTTAGGTTGTGACCCAGCAGTCGAGG"
+              }
+            ]
+          }
+        },
+        "tool_output": {
+          "report_name": "biologist_report.json",
+          "status": "written"
+        },
+        "success": true
+      },
+      {
+        "tool_name": "Agent",
+        "tool_use_id": "toolu_01LeqnXHBdwF9Ev3igYpYPoS",
+        "agent_role": "",
+        "agent_id": "",
+        "tool_input": {
+          "subagent_type": "ai-ml-scientist-agent"
+        }
+      },
+      {
+        "tool_name": "mcp__synthesis__read_session_report",
+        "tool_use_id": "toolu_01K7ChLwwsBqA2LaqZ5dhzpW",
+        "agent_role": "ai-ml-scientist",
+        "agent_id": "toolu_01LeqnXHBdwF9Ev3igYpYPoS",
+        "tool_input": {
+          "report_name": "biologist_report.json"
+        },
+        "tool_output": {
+          "report_name": "biologist_report.json",
+          "report": {
+            "candidates": [
+              {
+                "id": "tdgf1_v3_peak_10-1945970-1946695_window200",
+                "source": "atac_peak",
+                "gene": "tdgf1",
+                "chrom": "10",
+                "start": 1946232,
+                "end": 1946432,
+                "assembly": "GRCz11",
+                "coordinate_convention": "0-based half-open",
+                "length": 200,
+                "sequence": "CAATTAAGTCCCCCCCCCCCAAAAAAAACCTTAAGAATTGTGTTGTTTCAACTCATTTTAAATAAGTATTTTAAACAAGCAGCAAAAGTGAGTGTTTTCATTGTATACTTTTTTAATCTGTCCTAACAATGAATGATTGCTTCTTGAACCACCAGAACAGGCCTGTGATCTATTTTTAGGTTGTGACCCAGCAGTCGAGG"
+              }
+            ]
+          }
+        },
+        "success": true
+      }
+    ],
+    "initial_prediction": {
+      "tool_name": "mcp__prediction__predict_activity",
+      "tool_use_id": "toolu_01RBHBykiVdih3jvEz4MWUJ1",
+      "agent_role": "ai-ml-scientist",
+      "agent_id": "toolu_01LeqnXHBdwF9Ev3igYpYPoS",
+      "tool_input": {
+        "model": "daniodecima",
+        "sequence": "CAATTAAGTCCCCCCCCCCCAAAAAAAACCTTAAGAATTGTGTTGTTTCAACTCATTTTAAATAAGTATTTTAAACAAGCAGCAAAAGTGAGTGTTTTCATTGTATACTTTTTTAATCTGTCCTAACAATGAATGATTGCTTCTTGAACCACCAGAACAGGCCTGTGATCTATTTTTAGGTTGTGACCCAGCAGTCGAGG",
+        "return_full": true,
+        "target_celltype": [
+          "heart"
+        ],
+        "timepoint": "16hpf"
+      },
+      "tool_output": {
+        "error": "Job output file not found. Job status: failed",
+        "job_status": "failed"
+      },
+      "success": false,
+      "is_error": true
+    }
+  },
+  "scoring_session": {
+    "sdk_session_id": "058e04a4-b3dd-4e9c-b83a-3b9b9f15b520",
+    "checkpoint": {
+      "name": "DanioDecima-DanioCell",
+      "weight_file": "epoch=8-step=7263.ckpt",
+      "sha256": "68432abb8a77a3e0916d1b9be102f94161300d28bd66aba020d3df0347d41fa5",
+      "n_tasks": 1047,
+      "task_from_checkpoint": {
+        "index": 45,
+        "stage.group": " 14-21",
+        "identity.super": "cardiac muscle"
+      },
+      "experiment": "daniocell_experiments_20260406_114453/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
+    },
+    "calls": [
+      {
+        "tool_name": "Agent",
+        "tool_use_id": "toolu_0125TjhvGXJfWd8kw2gURW7E",
+        "agent_role": "",
+        "agent_id": "",
+        "tool_input": {
+          "subagent_type": "ai-ml-scientist-agent"
+        }
+      },
+      {
+        "tool_name": "mcp__prediction__filter_celltypes",
+        "tool_use_id": "toolu_01FfrFK2APWpTTNopCgLn9tL",
+        "agent_role": "ai-ml-scientist",
+        "agent_id": "toolu_0125TjhvGXJfWd8kw2gURW7E",
+        "tool_input": {
+          "model": "daniodecima",
+          "target_celltype": "cardiac muscle",
+          "timepoint": " 14-21"
+        },
+        "tool_output": {
+          "target_count": 1,
+          "target_indices": [
+            45
+          ],
+          "target_celltypes": [
+            "cardiac muscle"
+          ],
+          "timepoint": " 14-21",
+          "checkpoint": "daniocell",
+          "background_count": 73
+        },
+        "success": true
+      },
+      {
+        "tool_name": "mcp__prediction__predict_activity",
+        "tool_use_id": "toolu_01M8KT4VqVtkCHJrKYyUrjR2",
+        "agent_role": "ai-ml-scientist",
+        "agent_id": "toolu_0125TjhvGXJfWd8kw2gURW7E",
+        "tool_input": {
+          "model": "daniodecima",
+          "sequence": "CAATTAAGTCCCCCCCCCCCAAAAAAAACCTTAAGAATTGTGTTGTTTCAACTCATTTTAAATAAGTATTTTAAACAAGCAGCAAAAGTGAGTGTTTTCATTGTATACTTTTTTAATCTGTCCTAACAATGAATGATTGCTTCTTGAACCACCAGAACAGGCCTGTGATCTATTTTTAGGTTGTGACCCAGCAGTCGAGG",
+          "target_celltype": [
+            "cardiac muscle"
+          ],
+          "timepoint": [
+            " 14-21"
+          ],
+          "return_full": true
+        },
+        "tool_output": {
+          "num_tasks": 1047,
+          "shape": [
+            1047
+          ],
+          "target_celltype": [
+            "cardiac muscle"
+          ],
+          "timepoint": [
+            " 14-21"
+          ],
+          "target_count": 1,
+          "target_mean": 2.890939950942993,
+          "background_count": 73,
+          "background_mean": 0.31255146861076355,
+          "scaffold": "realistic",
+          "insertion_site": "pIGLET14a",
+          "legacy_scaffold": false,
+          "tss_validation_status": "unvalidated_modeling_assumption"
+        },
+        "success": true
+      }
+    ],
+    "execution": {
+      "slurm_job_id": "38489246",
+      "device": "cpu"
+    }
+  },
+  "reference_check": {
+    "assembly": "GRCz11",
+    "source": "V3 linked peak in Zebrahub Multiome",
+    "v3_parquet_sha256": "c6f22715277b394efd531237d5d67b8d161e0afff61c0fae1c459c62283fae11",
+    "genome_fai_sha256": "6a09f4f25b82898a1dca15046d5e96fff68b8b2f176f5695088e72b2cade91eb",
+    "verified_via": "Independent byte range lookup in the indexed GRCz11 FASTA",
+    "sequence_sha256": "8b63cf42ccec14313cbf181270b937b3f9babd579faea30635b3ab6e4e7e519f"
+  },
+  "interpretation": "These are model predictions for an endogenous zebrafish fragment in the pIGLET14a reporter context. The RNA comparison used 50 heart and 50 myotome cells. The public RNA release was accessed through CELLxGENE Discover. Peak links, genome references and checkpoint used configured local assets.",
+  "continuous_session": {
+    "sdk_session_id": "65097038-ac30-4cdd-8e37-5554e12f14e3",
+    "local_session_id": "ea869d13",
+    "independent_fasta_sequence_sha256": "8b63cf42ccec14313cbf181270b937b3f9babd579faea30635b3ab6e4e7e519f",
+    "calls": [
+      {
+        "tool_name": "Agent",
+        "tool_use_id": "toolu_011dcnUXhCcNL7a9eBdfLPKp",
+        "agent_role": "",
+        "agent_id": "",
+        "tool_input": {
+          "subagent_type": "biologist-agent"
+        }
+      },
+      {
+        "tool_name": "mcp__discovery__zebrahub_de_genes",
+        "tool_use_id": "toolu_011Yjgyapyq1V6ynxCSLhRuD",
+        "agent_id": "toolu_011dcnUXhCcNL7a9eBdfLPKp",
+        "agent_role": "biologist",
+        "tool_input": {
+          "dataset": "zf_atlas_16hpf_v4_release",
+          "target_celltype": "heart",
+          "off_target_celltypes": [
+            "myotome"
+          ],
+          "max_cells": 100,
+          "top_n": 30
+        },
+        "tool_output": {
+          "data_source": "CELLxGENE Discover",
+          "collection_id": "051dcb93-8464-4f9a-86e5-6db84a90e425",
+          "dataset_id": "e6930ca8-0ae9-4282-939e-538d27343d30",
+          "dataset_version_id": "d8051baa-e2cf-492d-9b1f-e8c0f507e4cd",
+          "dataset_title": "zf_atlas_16hpf_v4_release",
+          "timepoint": null,
+          "celltype_col": "zebrafish_anatomy_ontology_class",
+          "target_celltype": "heart",
+          "off_target_celltypes": [
+            "myotome"
+          ],
+          "cell_type_counts": {
+            "heart": 50,
+            "myotome": 50
+          },
+          "n_cells_target": 50,
+          "n_cells_off": 50,
+          "n_cells_used": 100,
+          "method": "wilcoxon",
+          "top_genes": [
+            {
+              "feature_id": "ENSDARG00000035095",
+              "feature_name": "tdgf1",
+              "log2fc": 8.176523208618164,
+              "adj_pval": 1.483554237571551e-12
+            }
+          ]
+        },
+        "success": true
+      },
+      {
+        "tool_name": "mcp__discovery__peaks_from_de_genes",
+        "tool_use_id": "toolu_01VKE447A2mdnGsHWWTAKdCy",
+        "agent_id": "toolu_011dcnUXhCcNL7a9eBdfLPKp",
+        "agent_role": "biologist",
+        "tool_input": {
+          "genes": [
+            "tmem88b",
+            "gata5",
+            "tmem88a",
+            "tdgf1",
+            "rbpms2",
+            "tpm4a"
+          ],
+          "target_celltype": "heart",
+          "min_z": 2,
+          "max_distance_bp": 50000,
+          "limit": 50
+        },
+        "tool_output": {
+          "n_total": 48,
+          "n_matched": 48,
+          "n_returned": 48,
+          "target_celltype_status": "not_in_vocabulary",
+          "reference_ok": true,
+          "gtf_status": "ok",
+          "peaks": [
+            {
+              "peak_id": "10-1945970-1946695",
+              "peak_type": "intergenic",
+              "gene": "tdgf1",
+              "chrom": "10",
+              "start": 1945970,
+              "end": 1946695,
+              "strand": "-",
+              "via_linked": true,
+              "via_nearest": false,
+              "top1_celltype": "heart_myocardium",
+              "top1_z": 7.7829999923706055,
+              "side": "downstream"
+            }
+          ]
+        },
+        "success": true
+      },
+      {
+        "tool_name": "mcp__discovery__extract_genomic_sequences",
+        "tool_use_id": "toolu_01LxX58bG2nqcpRNERULPoUH",
+        "agent_id": "toolu_011dcnUXhCcNL7a9eBdfLPKp",
+        "agent_role": "biologist",
+        "tool_input": {
+          "species": "zebrafish",
+          "assembly": "GRCz11",
+          "regions": [
+            {
+              "chrom": "10",
+              "start": 1946232,
+              "end": 1946432
+            }
+          ],
+          "one_based": false
+        },
+        "tool_output": {
+          "species": "zebrafish",
+          "assembly": "GRCz11",
+          "coordinate_convention": "0-based half-open",
+          "n_found": 1,
+          "n_failed": 0,
+          "sequences": [
+            {
+              "name": "10:1946232-1946432",
+              "sequence": "CAATTAAGTCCCCCCCCCCCAAAAAAAACCTTAAGAATTGTGTTGTTTCAACTCATTTTAAATAAGTATTTTAAACAAGCAGCAAAAGTGAGTGTTTTCATTGTATACTTTTTTAATCTGTCCTAACAATGAATGATTGCTTCTTGAACCACCAGAACAGGCCTGTGATCTATTTTTAGGTTGTGACCCAGCAGTCGAGG",
+              "chrom": "10",
+              "start": 1946232,
+              "end": 1946432,
+              "start0": 1946232,
+              "end0": 1946432,
+              "strand": "+",
+              "length": 200
+            }
+          ]
+        },
+        "success": true
+      },
+      {
+        "tool_name": "mcp__synthesis__write_session_report",
+        "tool_use_id": "toolu_01YLcWfwEEvqjWzX5rwoB4oH",
+        "agent_id": "toolu_011dcnUXhCcNL7a9eBdfLPKp",
+        "agent_role": "biologist",
+        "tool_input": {
+          "report_name": "biologist_report.json",
+          "report": {
+            "candidates": [
+              {
+                "candidate_id": "heart_tdgf1_intergenic_chr10_1946232_1946432",
+                "candidate_type": "atac_peak_de_linked",
+                "anchor_gene": "tdgf1",
+                "chrom": "10",
+                "start": 1946232,
+                "end": 1946432,
+                "length": 200,
+                "sequence": "CAATTAAGTCCCCCCCCCCCAAAAAAAACCTTAAGAATTGTGTTGTTTCAACTCATTTTAAATAAGTATTTTAAACAAGCAGCAAAAGTGAGTGTTTTCATTGTATACTTTTTTAATCTGTCCTAACAATGAATGATTGCTTCTTGAACCACCAGAACAGGCCTGTGATCTATTTTTAGGTTGTGACCCAGCAGTCGAGG",
+                "provenance": {
+                  "assembly": "GRCz11",
+                  "extraction_coordinate_convention": "0-based half-open"
+                }
+              }
+            ]
+          }
+        },
+        "tool_output": {
+          "report_name": "biologist_report.json",
+          "status": "written"
+        },
+        "success": true
+      },
+      {
+        "tool_name": "Agent",
+        "tool_use_id": "toolu_0145hWxeA7wtxjy7CBP4sKL6",
+        "agent_role": "",
+        "agent_id": "",
+        "tool_input": {
+          "subagent_type": "ai-ml-scientist-agent"
+        }
+      },
+      {
+        "tool_name": "mcp__synthesis__read_session_report",
+        "tool_use_id": "toolu_01TFPSetCbmAiX9bf8Soxq9m",
+        "agent_id": "toolu_0145hWxeA7wtxjy7CBP4sKL6",
+        "agent_role": "ai-ml-scientist",
+        "tool_input": {
+          "report_name": "biologist_report.json"
+        },
+        "tool_output": {
+          "report_name": "biologist_report.json",
+          "report": {
+            "candidates": [
+              {
+                "candidate_id": "heart_tdgf1_intergenic_chr10_1946232_1946432",
+                "candidate_type": "atac_peak_de_linked",
+                "anchor_gene": "tdgf1",
+                "chrom": "10",
+                "start": 1946232,
+                "end": 1946432,
+                "length": 200,
+                "sequence": "CAATTAAGTCCCCCCCCCCCAAAAAAAACCTTAAGAATTGTGTTGTTTCAACTCATTTTAAATAAGTATTTTAAACAAGCAGCAAAAGTGAGTGTTTTCATTGTATACTTTTTTAATCTGTCCTAACAATGAATGATTGCTTCTTGAACCACCAGAACAGGCCTGTGATCTATTTTTAGGTTGTGACCCAGCAGTCGAGG",
+                "provenance": {
+                  "assembly": "GRCz11",
+                  "extraction_coordinate_convention": "0-based half-open"
+                }
+              }
+            ]
+          }
+        },
+        "success": true
+      },
+      {
+        "tool_name": "mcp__prediction__decima_filter_tasks",
+        "tool_use_id": "toolu_013DEbdvxKCz7bjuNK25312e",
+        "agent_id": "toolu_0145hWxeA7wtxjy7CBP4sKL6",
+        "agent_role": "ai-ml-scientist",
+        "tool_input": {
+          "target_celltype": "cardiac muscle",
+          "timepoint": " 14-21"
+        },
+        "tool_output": {
+          "target_count": 1,
+          "target_indices": [
+            45
+          ],
+          "target_celltypes": [
+            "cardiac muscle"
+          ],
+          "timepoint": " 14-21",
+          "checkpoint": "daniocell",
+          "background_count": 73
+        },
+        "success": true
+      },
+      {
+        "tool_name": "mcp__prediction__decima_predict",
+        "tool_use_id": "toolu_017ZxKJedNmhpWZfVY6fbJvG",
+        "agent_id": "toolu_0145hWxeA7wtxjy7CBP4sKL6",
+        "agent_role": "ai-ml-scientist",
+        "tool_input": {
+          "sequence": "CAATTAAGTCCCCCCCCCCCAAAAAAAACCTTAAGAATTGTGTTGTTTCAACTCATTTTAAATAAGTATTTTAAACAAGCAGCAAAAGTGAGTGTTTTCATTGTATACTTTTTTAATCTGTCCTAACAATGAATGATTGCTTCTTGAACCACCAGAACAGGCCTGTGATCTATTTTTAGGTTGTGACCCAGCAGTCGAGG",
+          "target_celltype": [
+            "cardiac muscle"
+          ],
+          "timepoint": [
+            " 14-21"
+          ],
+          "return_full": true
+        },
+        "tool_output": {
+          "num_tasks": 1047,
+          "shape": [
+            1047
+          ],
+          "target_celltype": [
+            "cardiac muscle"
+          ],
+          "timepoint": [
+            " 14-21"
+          ],
+          "target_count": 1,
+          "target_mean": 2.8903510570526123,
+          "background_count": 73,
+          "background_mean": 0.31278133392333984,
+          "scaffold": "realistic",
+          "insertion_site": "pIGLET14a",
+          "legacy_scaffold": false,
+          "tss_validation_status": "unvalidated_modeling_assumption"
+        },
+        "success": true
+      }
+    ],
+    "repository_revision": "786a62b0fdf5d1a405fefa7a85e527d0a16d9048",
+    "worker": {
+      "slurm_job_id": "38489471",
+      "tool_use_id": "toolu_017ZxKJedNmhpWZfVY6fbJvG",
+      "device": "cuda",
+      "weight_file": "epoch=8-step=7263.ckpt",
+      "checkpoint_sha256": "68432abb8a77a3e0916d1b9be102f94161300d28bd66aba020d3df0347d41fa5",
+      "num_tasks": 1047
+    }
+  }
+}

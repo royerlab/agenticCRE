@@ -154,6 +154,9 @@ def main() -> int:
                     "top1_per_tf_top8": sorted(
                         top["per_tf_counts"].items(), key=lambda x: -x[1]
                     )[:8],
+                    "top1_motifs_top8": sorted(
+                        top["per_motif"].items(), key=lambda item: -item[1]["hit_count"]
+                    )[:8],
                     "top1_mhb_weighted": top["celltype_weighted_count"],
                 }
                 hand_match = name
@@ -167,6 +170,7 @@ def main() -> int:
                 sequence=w["sequence"],
                 motif_hit_count=w["hit_count"],
                 per_tf_counts=w["per_tf_counts"],
+                per_motif=w["per_motif"],
                 hit_positions=[],
                 celltype_weighted_count=w["celltype_weighted_count"],
             )
@@ -213,7 +217,8 @@ def main() -> int:
             f"      {name}: hand={rec['hand_curated']} top1={rec['top1_window']} "
             f"jaccard={rec['jaccard']:.2f} mhb_weighted={rec['top1_mhb_weighted']} [{verdict}]"
         )
-        print(f"         per-TF top-8: {rec['top1_per_tf_top8']}")
+        print(f"         single-factor top-8: {rec['top1_per_tf_top8']}")
+        print(f"         motif top-8: {rec['top1_motifs_top8']}")
 
     # Build the BiologistReport (suppress 10-20 count warning for 4 candidates)
     with warnings.catch_warnings():

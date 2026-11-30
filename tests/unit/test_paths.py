@@ -123,10 +123,12 @@ def test_intended_path_prefers_env_even_if_absent(monkeypatch, tmp_path):
 # --------------------------------------------------------------------------- #
 # fetch-data status helpers
 # --------------------------------------------------------------------------- #
-def test_fetch_status_managed_and_in_package():
+def test_fetch_status_managed_and_external_consensus(monkeypatch, tmp_path, neutralize_legacy_default):
     from agenticcre.cli import fetch_data as fd
     assert fd.artifact_status("borzoi_human")["status"] == "managed-grelu"
-    assert fd.artifact_status("cisbp_danio_consensus_csv")["status"] == "in-package"
+    monkeypatch.delenv("AGENTICCRE_CISBP_DANIO_CONSENSUS", raising=False)
+    monkeypatch.setenv(paths.ENV_DATA_DIR, str(tmp_path))
+    assert fd.artifact_status("cisbp_danio_consensus_csv")["status"] == "unavailable-source"
 
 
 def test_fetch_status_transitions(monkeypatch, tmp_path, neutralize_legacy_default):
@@ -137,8 +139,7 @@ def test_fetch_status_transitions(monkeypatch, tmp_path, neutralize_legacy_defau
     # Neutralize legacy_default so this also holds on the lab filesystem.
     status = fd.artifact_status("peak_metadata_cache_v3")
     assert status["status"] == "unavailable-source"
-    assert "placeholder" in status["source_error"]
-    assert "Zenodo record_id" in status["source_error"]
+    assert "No verified public download" in status["source_error"]
     # populate cache -> cached
     cp = paths.cache_path("peak_metadata_cache_v3")
     cp.parent.mkdir(parents=True, exist_ok=True)
