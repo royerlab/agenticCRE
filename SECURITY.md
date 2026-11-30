@@ -1,9 +1,18 @@
-# Security policy
+# Security Policy
+
+## Reporting a Vulnerability
+
+If you believe you have found a security vulnerability, please do not open a
+public issue. Responsibly disclose it by contacting
+[security@biohub.org](mailto:security@biohub.org).
+
+Include enough detail to reproduce and assess the issue, but do not include
+sensitive information beyond what is necessary. The security team will
+coordinate triage and next steps with the project maintainers.
 
 ## What this document covers, and what it does not
 
-This document covers two things: how to handle credentials in this repository, and how to report
-a vulnerability in it. That is its whole scope.
+The sections below cover credentials, external data and the permissions granted to live runs.
 
 It is not the project's position on safety. Two other documents hold the rest, and a reader
 looking for either of them should go there rather than inferring an answer from this file:
@@ -92,7 +101,7 @@ collaborators.
 
 - Four `data/` subdirectories are in `.gitignore`: `data/raw/`, `data/processed/`,
   `data/profiles/` and `data/similarities/` (`.gitignore`). No other `data/` path is ignored, and
-  29 files under `data/` are tracked (`git ls-files data/ | wc -l`). Put new data in one of those
+  30 files under `data/` are tracked (`git ls-files data/ | wc -l`). Put new data in one of those
   four directories, or add the path to `.gitignore` before the first commit. Do not assume a
   `data/` path is ignored because of where it sits.
 - Keep data outside the repository where you can. Use a symlink: `ln -s /path/to/data data/raw`.
@@ -120,13 +129,6 @@ To add secret scanning, put the `Yelp/detect-secrets` hook in `.pre-commit-confi
 
 Store keys as GitHub repository secrets. Never print a key into CI output. Rotate a key whenever
 the CI configuration changes.
-
-## Reporting a vulnerability
-
-Email security@chanzuckerberg.com privately and include `AgenticCRE` in the subject.
-Keep vulnerability details in the private report.
-
-Include the description, the steps to reproduce, the impact, and a suggested fix if you have one.
 
 ## Further reading
 

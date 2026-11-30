@@ -1,6 +1,6 @@
 # AgenticCRE
 
-Agentic toolkit for data-driven cis-regulatory element design with Claude. AgenticCRE is in active development. The first invited beta is being qualified on Linux.
+Agentic toolkit for data-driven cis-regulatory element design with Claude. AgenticCRE is in active development. The Royer Group at Chan Zuckerberg Biohub San Francisco maintains this project. The first invited beta is being qualified on Linux.
 
 AgenticCRE designs synthetic regulatory DNA (enhancers and promoters) for a target cell type and
 developmental timepoint. Claude orchestrates the run. It reasons about the biology, selects tools,
@@ -479,7 +479,7 @@ dataset, including files distributed in the wheel and source tree.
 ## Community and security
 
 The project's code of conduct is the Contributor Covenant. It applies to participation
-in issues, pull requests, and other project spaces. [Contributor Covenant and conduct reporting](https://github.com/chanzuckerberg/.github/blob/b8fd2b6ebb64dcaa4ae835a9181ae4127c89830a/CODE_OF_CONDUCT.md) · [Contribution guide](CONTRIBUTING.md)
+in issues, pull requests, and other project spaces. [Contributor Covenant and conduct reporting](CODE_OF_CONDUCT.md) · [Contribution guide](CONTRIBUTING.md)
 
-Email security@chanzuckerberg.com privately to report a suspected vulnerability.
+Email security@biohub.org privately to report a suspected vulnerability.
 [Security reporting instructions](SECURITY.md#reporting-a-vulnerability)
