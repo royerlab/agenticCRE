@@ -2,6 +2,9 @@
 
 This guide covers the project internals for developers and collaborators.
 
+Contributors follow the project’s Contributor Covenant. Send vulnerability reports
+privately to security@chanzuckerberg.com. [Code of conduct](README.md#community-and-security) · [Security reporting](SECURITY.md#reporting-a-vulnerability)
+
 ---
 
 ## Agent Backend

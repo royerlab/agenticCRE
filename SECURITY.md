@@ -123,10 +123,8 @@ the CI configuration changes.
 
 ## Reporting a vulnerability
 
-Do not open a public issue.
-
-**Security contact: not yet set. A maintainer must fill this in.** Until it is filled in, report
-privately to a maintainer through whatever channel you already use to reach them.
+Email security@chanzuckerberg.com privately and include `AgenticCRE` in the subject.
+Keep vulnerability details in the private report.
 
 Include the description, the steps to reproduce, the impact, and a suggested fix if you have one.
 
@@ -138,4 +136,4 @@ Include the description, the steps to reproduce, the impact, and a suggested fix
 
 ---
 
-Checkpoint provenance updated 2026-11-14. Other sections retain their 2026-09-17 review date.
+Reporting instructions updated November 30, 2026. Checkpoint provenance was reviewed November 14, 2026. Other sections retain their September 17, 2026 review date.

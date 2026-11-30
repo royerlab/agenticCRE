@@ -10,6 +10,8 @@ on:
       - "MANIFEST.in"
       - "README.md"
       - "LICENSE"
+      - "LICENSE.md"
+      - "THIRD_PARTY_NOTICES.md"
       - "src/**"
       - "scripts/check_clean_install.py"
       - "requirements/validation/**"

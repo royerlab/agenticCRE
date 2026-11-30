@@ -1,6 +1,6 @@
 # AgenticCRE
 
-Agentic toolkit for data-driven cis-regulatory element design with Claude.
+Agentic toolkit for data-driven cis-regulatory element design with Claude. AgenticCRE is in active development. The first invited beta is being qualified on Linux.
 
 AgenticCRE designs synthetic regulatory DNA (enhancers and promoters) for a target cell type and
 developmental timepoint. Claude orchestrates the run. It reasons about the biology, selects tools,
@@ -9,10 +9,10 @@ and delegates to role-based specialist sub-agents for design, prediction, and in
 **First-release scope:** DanioDecima and CZ CELLxGENE Census access.
 MPRA-Gosai inference is out of scope. The broader model registry below describes
 available adapters, not release-qualified runtimes. The corrected Danio checkpoint
-is published at [Zenodo version 23699899](https://zenodo.org/records/23699899).
+is published under Genentech's non-commercial terms. [Zenodo version 23699899](https://zenodo.org/records/23699899) · [Runtime and data licenses](THIRD_PARTY_NOTICES.md)
 The [installed optimization pilot](docs/reference/danio-optimization-pilot.md) remains a release gate;
 Census human/mouse access does not provide zebrafish discovery data. See the
-[current release checklist](https://github.com/royerlab/agenticCRE/issues/383) and
+[v1 launch checklist](https://github.com/royerlab/agenticCRE/issues/571) and
 [executed installation evidence](docs/reference/installation-validation.md).
 
 **Read this first.** AgenticCRE's base install does not include the optional gReLU runtime used
@@ -471,8 +471,15 @@ on your own host before you budget for it.
 
 ## License
 
-AgenticCRE code is distributed under the [BSD 3-Clause License](LICENSE).
-Third-party models and data retain their own terms. The deposited DanioDecima
-checkpoints use the Genentech Non-Commercial Software License v1.0. The manifest
-identifies publisher terms and marks derived data whose redistribution terms
-remain unverified. [DanioDecima deposit](https://zenodo.org/records/23699899) · [Artifact manifest](src/agenticcre/data/data_manifest.yaml)
+AgenticCRE's original code and MCP wrappers use BSD-3-Clause. gReLU 1.1.0 is MIT.
+The third-party inventory identifies the terms for each runtime, checkpoint, and
+dataset, including files distributed in the wheel and source tree.
+[Software license](LICENSE.md) · [Third-party notices and data attribution](THIRD_PARTY_NOTICES.md)
+
+## Community and security
+
+The project's code of conduct is the Contributor Covenant. It applies to participation
+in issues, pull requests, and other project spaces. [Contributor Covenant and conduct reporting](https://github.com/chanzuckerberg/.github/blob/b8fd2b6ebb64dcaa4ae835a9181ae4127c89830a/CODE_OF_CONDUCT.md) · [Contribution guide](CONTRIBUTING.md)
+
+Email security@chanzuckerberg.com privately to report a suspected vulnerability.
+[Security reporting instructions](SECURITY.md#reporting-a-vulnerability)

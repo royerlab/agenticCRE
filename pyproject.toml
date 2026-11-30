@@ -8,7 +8,7 @@ requires = [
 name =  "agenticcre"
 description = "Agentic Framework for Data-Driven Regulatory Element Design"
 readme = "README.md"
-license = {file = "LICENSE"}
+license = {file = "LICENSE.md"}
 requires-python = ">=3.10, <4.0"
 
 # The single source of truth for the package version. Keep the fallback in
