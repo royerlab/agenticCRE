@@ -358,6 +358,8 @@
   "continuous_session": {
     "sdk_session_id": "65097038-ac30-4cdd-8e37-5554e12f14e3",
     "local_session_id": "ea869d13",
+    "started_at": "2026-11-24T16:11:49.075398-08:00",
+    "finished_at": "2026-11-24T16:36:35.170702-08:00",
     "independent_fasta_sequence_sha256": "8b63cf42ccec14313cbf181270b937b3f9babd579faea30635b3ab6e4e7e519f",
     "calls": [
       {

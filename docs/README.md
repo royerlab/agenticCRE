@@ -82,6 +82,7 @@ all: [limitations.md §9](limitations.md).
 
 | File | What it covers |
 |---|---|
+| [Biologist data retrieval](../scripts/biologist_eval/retrieval.md) | Cases, acceptance criteria, and commands for reviewing atlas retrieval and the agent’s public answer |
 | [manuscript/cre-designbench-scoring-spec.md](manuscript/cre-designbench-scoring-spec.md) | What the benchmark scorer reads and who may fill each column |
 | [evaluation/mammalian-celltype-resolution-eval.md](evaluation/mammalian-celltype-resolution-eval.md) | The resolution-mode evaluation behind the agent's grounding rule |
 | [reviews/optimizer-implementation-audit-2026-08-11.md](reviews/optimizer-implementation-audit-2026-08-11.md) | Optimizer correctness audit; its own ranking was later retired, see its header |
