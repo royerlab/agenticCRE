@@ -558,18 +558,38 @@ class TestToolRegistry:
             pytest.skip("ToolRegistry not available")
 
     def test_registry_register_all(self):
-        """Test that all tools can be registered."""
-        try:
-            from agenticcre.sdk.tools.registry import ToolRegistry
-            registry = ToolRegistry()
-            registry.register_all_tools()
-            # Check that tools are registered
-            assert len(registry.tools) > 0
-        except ImportError:
-            pytest.skip("ToolRegistry not available")
-        except Exception as e:
-            # Registration may fail if dependencies not available
-            pytest.skip(f"Registration failed: {e}")
+        """register_all_tools populates the registry, read through the public API.
+
+        This test skipped in every environment until 2026-11-25 (#568, #558). It
+        asserted on ``registry.tools``, which has never existed -- the dict is
+        ``self._tools`` (``registry.py:54``) and the public readers are
+        ``__len__`` (``:530``), ``__contains__`` (``:533``) and
+        ``get_available_tools`` (``:471``). The ``AttributeError`` that raised
+        was caught by a trailing ``except Exception`` and reported as a skip,
+        so the test could not fail and never did.
+
+        There is no blanket ``except`` here on purpose. A registration that
+        raises is the defect this test exists to catch, and catching it turns
+        the result back into an absence.
+        """
+        from agenticcre.sdk.tools.registry import ToolRegistry
+
+        registry = ToolRegistry()
+        registry.register_all_tools()
+
+        # Count. Measured 51 on 2026-11-25; assert only that registration ran,
+        # so adding or retiring a tool does not fail this test.
+        assert len(registry) > 0, "register_all_tools registered nothing"
+
+        # Availability is a subset of registration: get_available_tools filters
+        # on tool.available, so it may be smaller, never larger.
+        available = registry.get_available_tools()
+        assert len(available) <= len(registry)
+
+        # Content, not just a count. A registry that registered 51 objects
+        # under the wrong names would pass every assertion above.
+        assert "decima_predict" in registry
+        assert "decima_predict" in available
 
 
 # ============================================================================
