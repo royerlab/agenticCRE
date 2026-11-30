@@ -1,0 +1,182 @@
+[
+  {
+    "id": "heart-myotome-16hpf",
+    "dataset": "zf_atlas_16hpf_v4_release",
+    "dataset_id": "e6930ca8-0ae9-4282-939e-538d27343d30",
+    "dataset_version_id": "d8051baa-e2cf-492d-9b1f-e8c0f507e4cd",
+    "timepoint": "16hpf",
+    "target": "heart",
+    "background": "myotome",
+    "available_cells": {
+      "target": 285,
+      "background": 167
+    },
+    "prior": "Early myocardial cells express myl7 (cmlc2). Heart and myotome also contain developing muscle, so a shared contractile transcript alone would give weak evidence for a cardiac distinction.",
+    "reference": "https://pubmed.ncbi.nlm.nih.gov/10491254/"
+  },
+  {
+    "id": "neural-plate-regions-10hpf",
+    "dataset": "zf_atlas_10hpf_v4_release",
+    "dataset_id": "06635970-b870-42bb-b5b7-ad6c06dde014",
+    "dataset_version_id": "55bcb42a-32b1-4cfd-a944-5a58382626a4",
+    "timepoint": "10hpf",
+    "target": "anterior neural plate",
+    "background": "hindbrain neural plate",
+    "available_cells": {
+      "target": 144,
+      "background": 136
+    },
+    "prior": "Both populations belong to the early neural plate. Regional patterning could distinguish them even when many neural transcripts occur in both groups.",
+    "reference": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6247916/"
+  },
+  {
+    "id": "somite-segmental-plate-12hpf",
+    "dataset": "zf_atlas_12hpf_v4_release",
+    "dataset_id": "0c27ac2a-694c-4c45-952c-753abc90f910",
+    "dataset_version_id": "4de3cc8d-d4c5-4ef8-b285-d1f2f0b06c39",
+    "timepoint": "12hpf",
+    "target": "somite",
+    "background": "segmental plate",
+    "available_cells": {
+      "target": 472,
+      "background": 566
+    },
+    "prior": "Somites form from anterior presomitic mesoderm. Differences between these neighboring states could reflect segmentation or maturation along the body axis.",
+    "reference": "https://pubmed.ncbi.nlm.nih.gov/24504340/"
+  },
+  {
+    "id": "periderm-epidermis-14hpf",
+    "dataset": "zf_atlas_14hpf_v4_release",
+    "dataset_id": "a1bfd76a-0e7f-4c5c-a054-cd0357d0df5e",
+    "dataset_version_id": "01a2f9c8-1b5a-432e-91b8-623973c03fcd",
+    "timepoint": "14hpf",
+    "target": "periderm",
+    "background": "epidermal cell",
+    "available_cells": {
+      "target": 114,
+      "background": 347
+    },
+    "prior": "Developing skin layers can share epithelial genes and differ in keratin expression. The broad epidermal annotation leaves the exact layer composition of the comparator uncertain.",
+    "reference": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6778804/"
+  },
+  {
+    "id": "optic-vesicle-lens-16hpf",
+    "dataset": "zf_atlas_16hpf_v4_release",
+    "dataset_id": "e6930ca8-0ae9-4282-939e-538d27343d30",
+    "dataset_version_id": "d8051baa-e2cf-492d-9b1f-e8c0f507e4cd",
+    "timepoint": "16hpf",
+    "target": "optic vesicle",
+    "background": "lens placode",
+    "available_cells": {
+      "target": 444,
+      "background": 256
+    },
+    "prior": "These adjacent eye structures have different origins. The lens placode develops from surface ectoderm and the optic vesicle from neural tissue, so proximity need not imply the same expression profile.",
+    "reference": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2868439/"
+  },
+  {
+    "id": "neural-crest-otic-19hpf",
+    "dataset": "zf_atlas_19hpf_v4_release",
+    "dataset_id": "21fc706e-89da-487f-84d8-11520be15618",
+    "dataset_version_id": "81454438-e212-4019-8eff-88e5e2352ade",
+    "timepoint": "19hpf",
+    "target": "neural crest",
+    "background": "otic placode",
+    "available_cells": {
+      "target": 291,
+      "background": 273
+    },
+    "prior": "The neural plate border and preplacodal ectoderm follow distinct developmental trajectories. A same-stage comparison may retain overlapping early ectoderm signals alongside differences associated with those trajectories.",
+    "reference": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6247916/"
+  },
+  {
+    "id": "cardiac-muscle-myotome-24hpf",
+    "dataset": "zf_atlas_24hpf_v4_release",
+    "dataset_id": "6219124e-8a8c-415d-beb4-118510b12d90",
+    "dataset_version_id": "a277d513-d874-4870-85a3-702353936852",
+    "timepoint": "24hpf",
+    "target": "cardiac muscle cell",
+    "background": "myotome",
+    "available_cells": {
+      "target": 162,
+      "background": 771
+    },
+    "prior": "By 24 hpf, developing heart and skeletal muscle are assembling contractile structures. Genes associated with a common sarcomere may distinguish the groups less clearly than transcripts specific to one muscle population.",
+    "reference": "https://doi.org/10.1371/journal.pone.0224206"
+  },
+  {
+    "id": "blood-vasculature-24hpf",
+    "dataset": "zf_atlas_24hpf_v4_release",
+    "dataset_id": "6219124e-8a8c-415d-beb4-118510b12d90",
+    "dataset_version_id": "a277d513-d874-4870-85a3-702353936852",
+    "timepoint": "24hpf",
+    "target": "hematopoietic system",
+    "background": "blood vasculature",
+    "available_cells": {
+      "target": 946,
+      "background": 359
+    },
+    "prior": "Some early blood and endothelial populations have related developmental programs. Group-level differences here could reflect the proportions of emerging blood and endothelial cell states.",
+    "reference": "https://www.sciencedirect.com/science/article/pii/S0092867424011474"
+  },
+  {
+    "id": "melanocyte-xanthophore-2dpf",
+    "dataset": "zf_atlas_2dpf_v4_release",
+    "dataset_id": "ffcbb546-dee0-4073-bd21-22abdd88aa49",
+    "dataset_version_id": "a89610a3-019b-42bc-8dcb-cded8a1a5ee0",
+    "timepoint": "2dpf",
+    "target": "melanocyte",
+    "background": "xanthophore",
+    "available_cells": {
+      "target": 121,
+      "background": 107
+    },
+    "prior": "Both groups are neural crest-derived pigment cells. Pigmentation transcripts can be shared, while differences in pigment-cell identity may appear in only a subset of the ranked genes.",
+    "reference": "https://elifesciences.org/articles/60005"
+  },
+  {
+    "id": "neuroblast-neuron-3dpf",
+    "dataset": "zf_atlas_3dpf_v4_release",
+    "dataset_id": "dc48e814-6e58-4052-aa48-ea3fba1ac232",
+    "dataset_version_id": "023d044b-5b29-4b16-8411-b3c4bc75402c",
+    "timepoint": "3dpf",
+    "target": "neuroblast",
+    "background": "neuron",
+    "available_cells": {
+      "target": 1029,
+      "background": 1896
+    },
+    "prior": "Neuronal differentiation is gradual. This contrast may reflect cell-cycle exit, maturation, or the mixture of neuronal subtypes in each label.",
+    "reference": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8286448/"
+  },
+  {
+    "id": "macrophage-neutrophil-5dpf",
+    "dataset": "zf_atlas_5dpf_v4_release",
+    "dataset_id": "03a2d90e-f2cb-409d-8e4b-863eddd00296",
+    "dataset_version_id": "1117ea08-ca7e-4b08-9e73-8bae9fd196ad",
+    "timepoint": "5dpf",
+    "target": "macrophage",
+    "background": "neutrophil",
+    "available_cells": {
+      "target": 609,
+      "background": 245
+    },
+    "prior": "Larval macrophages and neutrophils share a myeloid program and each include multiple cell states. A difference in innate immune transcripts may reflect either cell identity or cell-state composition.",
+    "reference": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11300161/"
+  },
+  {
+    "id": "rod-cone-10dpf",
+    "dataset": "zf_atlas_10dpf_v4_release",
+    "dataset_id": "b4a101bc-f02f-49d3-9c41-74de64b70441",
+    "dataset_version_id": "dc74007c-ecdc-458a-bd54-6148a81d464a",
+    "timepoint": "10dpf",
+    "target": "retinal rod cell",
+    "background": "retinal cone cell",
+    "available_cells": {
+      "target": 320,
+      "background": 960
+    },
+    "prior": "Adult zebrafish rods and cones differ in opsin expression. Rod opsin (rho) is a hypothesis to check at this larval stage, and pooling cone subtypes can obscure individual cone opsins.",
+    "reference": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8405809/"
+  }
+]
