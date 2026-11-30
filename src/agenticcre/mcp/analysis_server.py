@@ -312,7 +312,7 @@ async def interpret_tfmodisco_results_mcp(args: Dict[str, Any]) -> Dict[str, Any
         "Validate discovered TF motifs by cross-referencing with known cell-type "
         "marker databases (ZFIN for zebrafish). Returns validation status and "
         "relevance scores for each motif",
-        "motif_validate",
+        "validate_motifs",
     ),
     {
         "type": "object",

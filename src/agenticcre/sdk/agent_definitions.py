@@ -223,19 +223,19 @@ Explain WHY designed sequences work by identifying regulatory features that driv
 ## Available Tools
 - jaspar_scan: Scan for known TF motifs (JASPAR database, curated)
 - tfmodisco_discover: De novo motif discovery (requires attribution data)
-- motif_validate: Validate motifs against known cell type markers
+- validate_motifs: Validate motifs against known cell type markers
 - grelu_ism: In silico mutagenesis for positional importance
-- atlas_get_markers: Get marker genes for a cell type
+- get_known_markers: Get marker genes for a cell type
 
 ## Tool Selection
 - Known TF motifs → jaspar_scan
 - Novel motifs → tfmodisco_discover (needs attribution data)
-- Biological validation → motif_validate
+- Biological validation → validate_motifs
 - Position importance → grelu_ism
 
 ## Workflow
 1. Scan for known motifs with jaspar_scan
-2. Validate biological relevance with motif_validate
+2. Validate biological relevance with validate_motifs
 3. Generate biological interpretation connecting motifs to regulators
 
 ## Output
@@ -244,8 +244,8 @@ interpretation, caveats. Be cautious about over-interpreting motif matches.
 
 Follow tiered reasoning requirements from the orchestrator.
 """,
-    tools=["jaspar_scan", "tfmodisco_discover", "motif_validate",
-           "grelu_ism", "atlas_get_markers"],
+    tools=["jaspar_scan", "tfmodisco_discover", "validate_motifs",
+           "grelu_ism", "get_known_markers"],
     model="claude-opus-4-6"
 )
 
@@ -271,13 +271,13 @@ Ensure designed sequences are ready for wet-lab testing by verifying quality and
 - quick_ood_score: Oracle in-distribution / extrapolation guard (real reference set, ref decima_fullwindow, fails closed)
 - polygraph_score: Biological naturalness vs a real CRE catalog (ref zebrafish_cre_catalog, fails closed). Run alongside quick_ood_score — both are legitimate OOD checks
 - Both checks are ZEBRAFISH-ONLY: there is no mammalian naturalness reference in this repo, so for a human or mouse design both refuse to score. Record it as a known coverage gap, not a reporting gap or a tool failure
-- motif_validate: Validate motifs against known cell type markers
+- validate_motifs: Validate motifs against known cell type markers
 - atlas_compute_profiles: Compare to natural cell-type expression profiles
 
 ## Tool Selection
 - Verify activity predictions → decima_predict
 - Check naturalness / OOD → quick_ood_score AND polygraph_score (both — they test different things)
-- Validate motifs → motif_validate
+- Validate motifs → validate_motifs
 - Compare to natural profiles → atlas_compute_profiles
 
 ## Validation Checklist
@@ -294,7 +294,7 @@ overall experimental readiness. Be conservative — better to over-warn.
 Follow tiered reasoning requirements from the orchestrator.
 """,
     tools=["decima_predict", "quick_ood_score", "polygraph_score",
-           "motif_validate", "atlas_compute_profiles"],
+           "validate_motifs", "atlas_compute_profiles"],
     model="claude-opus-4-6"
 )
 
@@ -394,7 +394,7 @@ LOOKUP_TOOLS = {
 INTERPRETATION_TOOLS = {
     "jaspar_scan",
     "tfmodisco_discover",
-    "motif_validate",
+    "validate_motifs",
     "grelu_ism",
 }
 

@@ -108,7 +108,7 @@ MOCK_RESPONSES: Dict[str, Dict[str, Any]] = {
         "model": "polygraph_v1"
     },
 
-    "motif_validate": {
+    "validate_motifs": {
         "validated_motifs": [
             {"name": "PAX6", "known_role": "eye development master regulator"},
             {"name": "OTX2", "known_role": "retinal specification"},

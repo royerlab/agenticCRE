@@ -160,6 +160,98 @@ def test_the_risk_table_is_keyed_on_registered_names():
 
 
 # =====================================================================
+# 2b — the phantom names survived outside prompts.py
+# =====================================================================
+#: Modules that key behaviour on a bare tool name. A phantom here is silent:
+#: ``get_tools_for_agent`` filters with ``tool.name in agent.tools`` and a name
+#: that matches nothing drops out, so the agent is handed a shorter tool list
+#: with no error. Measured before the fix: ``analysis-agent`` asked for 5 tools
+#: and received 2.
+TOOL_NAMING_MODULES = (
+    "sdk/prompts.py",
+    "sdk/agent_definitions.py",
+    "sdk/execution.py",
+    "sdk/client.py",
+    "cli/orchestrator.py",
+    "cli/mock_tools.py",
+)
+
+#: Legacy agent tool names that no MCP server registers. Written as a literal
+#: so that a NEW unresolvable name fails the test below instead of joining a
+#: set the test computes for itself. Neither has a replacement: the gReLU tools
+#: are grelu_predict / grelu_optimize / grelu_list_celltypes / grelu_list_models
+#: and the atlas tools are atlas_search / atlas_info / atlas_check_local.
+KNOWN_UNRESOLVED_LEGACY_TOOLS = frozenset({"atlas_compute_profiles", "grelu_ism"})
+
+
+@pytest.mark.parametrize("module", TOOL_NAMING_MODULES)
+@pytest.mark.parametrize("phantom", PHANTOM_TOOL_NAMES)
+def test_no_module_that_keys_on_a_tool_name_carries_a_phantom(phantom, module):
+    """``prompts.py`` was cleaned of these two names and the other five modules
+    were not, which is why ``test_risk_classification_coverage`` went red: the
+    risk table no longer held the phantoms and the agent definitions still
+    named them.
+
+    ``"motif_validate"`` stays legal as a MODULE label in
+    ``sdk/tools/registry.py``. Only the modules above key on a tool name.
+    """
+    source = (REPO_ROOT / "src" / "agenticcre" / module).read_text(encoding="utf-8")
+    assert f'"{phantom}"' not in source, (
+        f"{module} names {phantom!r}, which no MCP server registers"
+    )
+
+
+@pytest.mark.parametrize("phantom", PHANTOM_TOOL_NAMES)
+def test_the_agent_prompts_do_not_name_a_phantom_either(phantom):
+    """The agent definitions carry prompt TEXT as well as a ``tools`` list, and
+    the text is what the model reads. Before the fix the analysis agent's
+    prompt said ``- atlas_get_markers: Get marker genes for a cell type`` and
+    ``Biological validation → motif_validate``, so the model was instructed to
+    call two names that resolve to nothing.
+
+    Checked unquoted, because a prompt mentions a tool as prose. This file
+    names no Python module, so a bare occurrence is always a tool reference.
+    """
+    source = (REPO_ROOT / "src/agenticcre/sdk/agent_definitions.py").read_text(
+        encoding="utf-8"
+    )
+    assert phantom not in source, (
+        f"sdk/agent_definitions.py tells an agent to call {phantom!r}, "
+        "which no MCP server registers"
+    )
+
+
+def test_every_legacy_agent_tool_resolves_to_a_registered_tool():
+    """The question ``test_risk_classification_coverage`` does not ask.
+
+    That test checks the agent tools against TOOL_RISK_CLASSIFICATION, so a
+    name can pass it by being added to a dict while still matching no tool.
+    This one checks them against the real ``@tool()`` registry.
+    """
+    from agenticcre.sdk.agent_definitions import get_all_agents
+
+    registered = set().union(*_real_registry().values())
+    asked = set()
+    for agent in get_all_agents().values():
+        asked.update(agent.tools)
+
+    unresolved = asked - registered
+    assert unresolved == set(KNOWN_UNRESOLVED_LEGACY_TOOLS), (
+        "legacy agent tool names that resolve to nothing changed.\n"
+        f"  newly unresolvable: {sorted(unresolved - KNOWN_UNRESOLVED_LEGACY_TOOLS)}\n"
+        f"  now resolvable:     {sorted(KNOWN_UNRESOLVED_LEGACY_TOOLS - unresolved)}"
+    )
+
+
+@pytest.mark.parametrize("name", sorted(KNOWN_UNRESOLVED_LEGACY_TOOLS))
+def test_the_known_unresolved_names_really_are_unregistered(name):
+    """Keeps the literal above honest. If one becomes a real tool, this fails
+    and the exemption must be removed rather than widened."""
+    registered = set().union(*_real_registry().values())
+    assert name not in registered
+
+
+# =====================================================================
 # 3 — the oracle vocabulary is not queried by keyword either
 # =====================================================================
 @pytest.mark.parametrize(
