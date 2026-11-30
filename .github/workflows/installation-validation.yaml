@@ -11,6 +11,8 @@ on:
       - "README.md"
       - "LICENSE"
       - "LICENSE.md"
+      - "LICENSES/**"
+      - "AUTHORS"
       - "THIRD_PARTY_NOTICES.md"
       - "src/**"
       - "scripts/check_clean_install.py"

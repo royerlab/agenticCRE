@@ -35,6 +35,11 @@ def _runtime_resources_from_setup_py():
 
 
 RUNTIME_FILES = _runtime_resources_from_setup_py()
+LICENSE_FILES = (
+    "LICENSE", "LICENSE.md", "AUTHORS", "THIRD_PARTY_NOTICES.md",
+    "LICENSES/AgenticCRE-BSD-3-Clause.txt", "LICENSES/DanioDecima-LICENSE.md",
+    "LICENSES/DanioDecima-NOTICE.txt", "LICENSES/Genentech-Non-Commercial-1.0.txt",
+)
 
 
 def _run(args, cwd, env):
@@ -53,8 +58,8 @@ def distributions(tmp_path_factory):
     source.mkdir()
     # No .git metadata, root checkout configs, editable install, or build cache
     # can rescue omitted resources in this independent source distribution.
-    for name in ("pyproject.toml", "setup.py", "MANIFEST.in", "README.md", "LICENSE.md",
-                 "LICENSE", "AUTHORS", "THIRD_PARTY_NOTICES.md", *RUNTIME_FILES):
+    for name in ("pyproject.toml", "setup.py", "MANIFEST.in", "README.md",
+                 *LICENSE_FILES, *RUNTIME_FILES):
         destination = source / name
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(REPO / name, destination)
@@ -89,8 +94,9 @@ def test_installed_distribution_retains_runtime_resources(distributions, artifac
     unrelated.write_text("not_the_reporter_config: true\n")
     _run(["-m", "pip", "install", "--no-deps", "--no-build-isolation", "--no-compile",
           "--target", str(target), str(artifact)], outside, env)
-    for filename in ("LICENSE.md", "THIRD_PARTY_NOTICES.md"):
-        installed, = target.glob(f"agenticcre-*.dist-info/**/{filename}")
+    for filename in LICENSE_FILES:
+        # Older setuptools flattens license paths. Each notice has a unique basename.
+        installed, = target.glob(f"agenticcre-*.dist-info/**/{Path(filename).name}")
         assert installed.read_bytes() == (REPO / filename).read_bytes()
     assert (REPO / "LICENSE.md").read_bytes() == (REPO / "LICENSE").read_bytes()
     # -I ignores editable/source PYTHONPATH leakage; the explicitly installed

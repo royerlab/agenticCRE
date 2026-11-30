@@ -471,9 +471,11 @@ on your own host before you budget for it.
 
 ## License
 
-AgenticCRE's original code and MCP wrappers use BSD-3-Clause. gReLU 1.1.0 is MIT.
-The third-party inventory identifies the terms for each runtime, checkpoint, and
-dataset, including files distributed in the wheel and source tree.
+The MIT license covers AgenticCRE’s original software. gReLU 1.1.0 also uses MIT.
+The zebrafish integration includes material attributed to DanioDecima. Its software
+and checkpoint terms restrict commercial use. The distribution retains the earlier
+BSD-3-Clause contributor notice and the upstream license texts. See the inventory
+for the terms of individual runtimes, checkpoints, datasets and published outputs.
 [Software license](LICENSE.md) · [Third-party notices and data attribution](THIRD_PARTY_NOTICES.md)
 
 ## Community and security
