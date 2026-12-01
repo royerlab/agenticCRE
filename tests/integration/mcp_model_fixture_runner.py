@@ -104,6 +104,7 @@ async def _execute(tool_name, args, direct_handler=None):
     if _has(args, ERROR):
         return {"error": f"fixture backend failure: {tool_name}"}
     if tool_name == "decima_optimize" and "output_csv" in args:
+        print("Fixture ISM iteration completed", flush=True)
         return {
             "status": "completed", "best_sequence": "ACGT", "best_score": 1.5,
             "objective_mode": args.get("objective_mode", "log_gap"),

@@ -40,7 +40,7 @@ class BackendKeys(NamedTuple):
 
 OPTIMIZATION_KEYS = BackendKeys(
     decima_only=frozenset({
-        "timepoint", "cargo_seq", "fp_name", "insertion_site", "include_utr",
+        "timepoint", "cargo_seq", "fp_name", "insertion_site", "include_utr", "_reporter_cassette",
         "legacy_scaffold", "softmin_beta", "temporal_pattern", "timepoints",
         "lambda_offtarget", "lambda_pattern", "lambda_smooth", "lambda_magnitude",
         # grelu_optimize has no ratio_epsilon parameter (checked against its

@@ -17,6 +17,12 @@ zebrafish seed source.
 
 ## Conditions before execution
 
+For the launch rehearsal, explicitly select **ISM**. Internal reporter
+cassette testing temporarily uses Ledidi. Clear the internal optimizer override
+and rerun the cassette agent check with `--optimizer ism` before the installed
+pilot. Confirm the optimizer from the recorded tool call.
+[Reporter dry-run and launch check](../construct-provenance.md#internal-agent-dry-run-and-launch-check)
+
 1. Obtain the owner's corrected immutable checkpoint source or local file and
    independently confirmed SHA256. Verify the downloaded bytes and configure
    the actual production checkpoint selector to use that file. The runtime's
@@ -57,6 +63,7 @@ enforcement. Set both production optimizer ceilings and retain their reported
 effective values:
 
 ```bash
+export AGENTICCRE_DEFAULT_OPTIMIZER=ism
 export AGENTICCRE_MAX_OPT_ITERS=1
 export AGENTICCRE_MAX_OPT_INITS=1
 export OMP_NUM_THREADS=2

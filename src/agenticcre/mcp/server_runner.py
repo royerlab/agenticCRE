@@ -70,6 +70,7 @@ def get_stdio_mcp_configs(python_path: str = None) -> dict:
 def run_server(server_name: str):
     """Run a specific MCP server on stdio."""
     import asyncio
+    from contextlib import redirect_stdout
     from mcp.server.stdio import stdio_server
 
     if server_name == "prediction":
@@ -99,7 +100,11 @@ def run_server(server_name: str):
 
     async def main():
         async with stdio_server() as (read_stream, write_stream):
-            await server.run(read_stream, write_stream, server.create_initialization_options())
+            # The transport now owns its stdout stream. Scientific functions
+            # print progress from worker threads; send it to the process log
+            # so every line on the protocol stream remains a JSON-RPC message.
+            with redirect_stdout(sys.stderr):
+                await server.run(read_stream, write_stream, server.create_initialization_options())
 
     asyncio.run(main())
 

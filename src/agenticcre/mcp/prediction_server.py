@@ -419,13 +419,17 @@ def _resolve_predict(args: Dict[str, Any]) -> Tuple[str, Dict[str, Any], List[st
     return tool_name, payload, dropped
 
 
-def _dispatch_predict(args: Dict[str, Any]) -> Dict[str, Any]:
-    """Core dispatch for predict_activity (sync, called via to_thread)."""
-    tool_name, payload, dropped = _resolve_predict(args)
+def _run_prediction(tool_name: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Use the router's resolved payload, including the session's scoring context."""
     if tool_name == "decima_predict":
-        result = _get_decima().decima_predict(**payload)
-    else:
-        result = _get_grelu().grelu_predict(**payload)
+        return _get_decima().decima_predict(**payload)
+    return _get_grelu().grelu_predict(**payload)
+
+
+def _dispatch_predict(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Core dispatch for predict_activity."""
+    tool_name, payload, dropped = _resolve_predict(args)
+    result = _run_prediction(tool_name, payload)
     return report_ignored_args(result, dropped, args.get("model", "decima"))
 
 
@@ -558,11 +562,7 @@ def _dispatch_list_celltypes(args: Dict[str, Any]) -> Dict[str, Any]:
 )
 async def predict_activity_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     tool_name, payload, dropped = _resolve_predict(args)
-    result = await execute_with_slurm(
-        tool_name, payload, direct_handler=lambda name, data: _dispatch_predict(args),
-    )
-    # A scheduler job never saw the filter, so report the dropped keys here. The
-    # in-process route has reported the same keys already.
+    result = await execute_with_slurm(tool_name, payload, direct_handler=_run_prediction)
     result = report_ignored_args(result, dropped, args.get("model", "decima"))
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 

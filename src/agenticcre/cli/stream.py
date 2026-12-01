@@ -18,7 +18,10 @@ import json
 import math
 import threading
 import time
-from typing import Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
+
+if TYPE_CHECKING:
+    from agenticcre.construct.reporter_import import ReporterCassette
 
 # Lock in the "lead" seed (full render) once it reaches this many rounds.
 # Before this threshold all seeds show compact; after it the best at that
@@ -139,6 +142,8 @@ class StreamingUI:
         log_dir: Optional[str] = None,
         repl: bool = True,
         execution_profile: str = "tool-only",
+        reporter_cassette: Optional["ReporterCassette"] = None,
+        cassette_optimizer: str = "ism",
     ):
         """Run the agent with streaming UI, Claude-Code-style.
 
@@ -210,6 +215,8 @@ class StreamingUI:
             clarify_at_start=self.interactive,
             can_use_tool=self._can_use_tool if self.interactive else None,
             execution_profile=execution_profile,
+            reporter_cassette=reporter_cassette,
+            cassette_optimizer=cassette_optimizer,
         )
 
         self._agent = agent
@@ -616,6 +623,24 @@ class StreamingUI:
         if self._live is not None:
             self._live.stop()
         try:
+            cassette = getattr(agent, "reporter_cassette", None)
+            if cassette is not None and any(self._is_plan_question(q) for q in self._question_items(input_data)):
+                settings = cassette.metadata
+                ledidi_score = (
+                    "Ledidi scores the simple gap (target_mean − background_mean). "
+                    "Any log_gap is a separate rescore.\n"
+                    if agent.cassette_optimizer == "ledidi" else ""
+                )
+                self.console.print(Text(
+                    f"Imported reporter • {settings['insertion_site']} • {agent.cassette_optimizer}\n"
+                    f"{ledidi_score}"
+                    f"Modeled cassette {settings['cassette_interval']} • editable bases "
+                    f"{settings['editable_interval']} (1-based inclusive in the input file)\n"
+                    f"{settings['minimal_promoter']} → {settings['spacer_bp']} bp spacer → "
+                    f"{settings['fluorescent_protein']} → {settings['reporter_to_polya_bp']} bp linker → "
+                    f"{settings['polyadenylation_signal']} ({settings['polya_strand']})\n"
+                    f"All other cassette bases stay fixed. Cassette SHA-256: {settings['cassette_sha256']}"
+                ))
             answers = self._handle_question(input_data)
         except (EOFError, KeyboardInterrupt):
             agent._result.metadata["user_cancelled"] = True
@@ -633,6 +658,11 @@ class StreamingUI:
                     return PermissionResultDeny(message="User declined the design plan", interrupt=True)
                 if answer.casefold() == "proceed":
                     agent._result.metadata["user_approved_plan"] = True
+                    if cassette is not None:
+                        agent._result.metadata["approved_cassette_sha256"] = cassette.metadata["cassette_sha256"]
+                        agent._result.metadata["approved_cassette_optimizer"] = agent.cassette_optimizer
+                        if agent.cassette_optimizer == "ledidi":
+                            agent._result.metadata["approved_cassette_objective_mode"] = "simple"
         questions = self._question_items(input_data)
         if (len(questions) == 4 and
                 self._startup_topics(questions) ==

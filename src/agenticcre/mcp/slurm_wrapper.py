@@ -136,6 +136,14 @@ async def execute_with_slurm(
     Returns:
         Tool execution result dict
     """
+    if tool_name in {"decima_predict", "decima_optimize", "ledidi_optimize"}:
+        from agenticcre.construct.reporter_import import REPORTER_CASSETTE_ENV
+
+        context = os.environ.get(REPORTER_CASSETTE_ENV)
+        if context:
+            # A scheduler may strip exported variables. Carry the same validated
+            # snapshot with this job, including queued jobs started after exit.
+            tool_input = {**tool_input, "_reporter_cassette": context}
     router = get_router()
     if direct_handler is None:
         return await asyncio.to_thread(router.execute, tool_name, tool_input)
