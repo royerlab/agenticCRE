@@ -8,7 +8,7 @@ abstract: >-
   reasoning behind each design.
 type: software
 version: 0.1.0
-license: BSD-3-Clause
+license: MIT
 repository-code: "https://github.com/royerlab/agenticCRE"
 
 # Authors of the software. Every commit on `main` is by one author

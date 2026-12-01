@@ -2,6 +2,9 @@
 
 This guide covers the project internals for developers and collaborators.
 
+Contributors follow the project’s Contributor Covenant. Send vulnerability reports
+privately to security@biohub.org. [Code of conduct](CODE_OF_CONDUCT.md) · [Security reporting](SECURITY.md#reporting-a-vulnerability)
+
 ---
 
 ## Agent Backend
