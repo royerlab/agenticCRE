@@ -69,7 +69,7 @@ LOCAL_ONLY_TOOLS: Set[str] = {
     "decima_filter_tasks",
     "jaspar_scan",
     "polygraph_score",
-    "motif_validate",
+    "validate_motifs",
     "atlas_search",
     "atac_peaks_near_tss",
     "de_analysis",

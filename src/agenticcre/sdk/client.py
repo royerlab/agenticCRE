@@ -1275,7 +1275,7 @@ class AgenticCREClient:
                 result.scores["naturalness"] = scores[0].get("naturalness", 0)
             result.metadata["polygraph_scores"] = scores
 
-        elif tool_name == "motif_validate":
+        elif tool_name == "validate_motifs":
             # Store validation results
             result.metadata["validated_motifs"] = tool_output.get("validated_motifs", [])
             result.metadata["unexpected_motifs"] = tool_output.get("unexpected_motifs", [])
