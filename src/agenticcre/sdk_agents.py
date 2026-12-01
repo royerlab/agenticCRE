@@ -1264,8 +1264,6 @@ parameters, and iterating to achieve target specificity.
 - multi_init_optimize: Parallel optimization from multiple starts
 - compare_candidates: Compare top optimization candidates
 - rank_candidates: Rank candidates by specificity score
-- coda_predict: Predict activity in human K562/HepG2/SKNSH
-- coda_optimize: Gradient-based optimization for human cell types
 - ledidi_edit: Gradient-based sequence editing (targeted refinement)
 - ledidi_optimize: Gradient-based de novo optimization
 - ledidi_compare_to_ism: Benchmark Ledidi vs ISM
@@ -1275,7 +1273,9 @@ parameters, and iterating to achieve target specificity.
 - No starting sequence → decima_optimize (generates random 200bp)
 - Multiple candidate sequences → multi_init_optimize
 - Targeted refinement of existing → ledidi_edit (faster for few edits)
-- Human sequences → coda_optimize
+
+This kit has no human-sequence tool. CODA/Malinois was deprecated and nothing replaced it here.
+If the request is for a human cell type, say so and stop rather than substituting a zebrafish tool.
 
 ## Workflow
 1. Get task indices with decima_filter_tasks (LOW risk — just call it)
@@ -1296,12 +1296,10 @@ MEDIUM-risk tools need brief rationale, LOW-risk tools can be called directly.
 DESIGN_SPECIALIST_TOOLS = (
     _mcp_tools("prediction", [
         "decima_predict", "decima_filter_tasks", "decima_list_celltypes",
-        "coda_predict", "coda_list_celltypes",
     ])
     + _mcp_tools("optimization", [
         "decima_optimize", "similarity_optimize", "get_similarity_weights",
         "multi_init_optimize", "compare_candidates", "rank_candidates",
-        "coda_optimize",
         "ledidi_edit", "ledidi_optimize", "ledidi_compare_to_ism",
     ])
 )
@@ -1365,10 +1363,10 @@ drive specificity. Provide biological interpretation of motifs and TF binding.
   coverage gap, not a reporting gap; every reference set is zebrafish, so
   switching reference_set does not help
 - compare_naturalness: Compare naturalness of designed vs natural sequences
-- motif_scan: [Placeholder] Motif scanning
-- motif_interpret: [Placeholder] Motif interpretation
 - decima_predict: Predict activity for context
-- coda_predict: Predict human cell activity for context
+
+Motif scanning and motif interpretation are jaspar_scan and validate_motifs. There is no separate
+motif_scan or motif_interpret tool. There is no human prediction tool in this kit either.
 
 ## Workflow
 1. Scan for known motifs with jaspar_scan
@@ -1391,10 +1389,9 @@ ANALYSIS_SPECIALIST_TOOLS = (
         "validate_motifs", "get_known_markers", "compare_to_literature",
         "quick_ood_score",  # fail-closed real-reference OOD: oracle in-distribution
         "polygraph_score", "compare_naturalness",  # fail-closed real-reference OOD: biological naturalness
-        "motif_scan", "motif_interpret",
     ])
     + _mcp_tools("prediction", [
-        "decima_predict", "coda_predict",
+        "decima_predict",
     ])
 )
 
@@ -1439,7 +1436,7 @@ and flagging concerns. Be conservative — better to over-warn than to miss issu
 
 ## Available Tools (consult MCP descriptions for full args/returns)
 - decima_predict / decima_filter_tasks: re-predict activity, verify scores
-- coda_predict: verify human cell activity predictions
+  (zebrafish only — this kit has no human prediction tool)
 - jaspar_scan / validate_motifs: motif analysis
 - quick_ood_score: oracle in-distribution / extrapolation guard (real
   reference, ref decima_fullwindow, fails closed)
@@ -1471,7 +1468,7 @@ Follow tiered reasoning requirements.
 
 VALIDATION_SPECIALIST_TOOLS = (
     _mcp_tools("prediction", [
-        "decima_predict", "decima_filter_tasks", "coda_predict",
+        "decima_predict", "decima_filter_tasks",
     ])
     + _mcp_tools("analysis", [
         "jaspar_scan", "validate_motifs",

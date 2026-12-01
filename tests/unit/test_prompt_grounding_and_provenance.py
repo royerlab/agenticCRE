@@ -296,6 +296,108 @@ def test_the_removed_names_stay_gone_until_a_tool_registers_them(name):
 
 
 # =====================================================================
+# sdk_agents.py — the retired specialists, #583
+#
+# `_real_registry()` globs "*_server.py" and therefore misses
+# src/agenticcre/mcp/session_reports.py. The helper below reads every .py in
+# that directory instead, so the universe here is the real one. Measured at
+# ff75beeb: 66 through the glob, 68 in full.
+# =====================================================================
+
+#: The two names the "*_server.py" glob cannot see. The synthesis server
+#: imports both, so it serves 5 tools while its own file declares 3.
+TOOLS_OUTSIDE_THE_SERVER_GLOB = ("write_session_report", "read_session_report")
+
+#: The five names #583 removed from the three retired specialists. Each may
+#: come back only together with a registered tool of that name.
+SPECIALIST_TOOLS_REMOVED_AS_UNREGISTERED = (
+    "coda_predict",
+    "coda_list_celltypes",
+    "coda_optimize",
+    "motif_scan",
+    "motif_interpret",
+)
+
+
+def _every_registered_tool_name() -> set:
+    """Every ``@tool()`` name under src/agenticcre/mcp/, not only ``*_server.py``."""
+    names = set()
+    for path in sorted(MCP_DIR.glob("*.py")):
+        source = path.read_text(encoding="utf-8")
+        names.update(re.findall(r'^@tool\(\s*\n?\s*"([a-z0-9_]+)"', source, re.M))
+    assert names, "parsed no tool names; the parser is broken, not the source"
+    return names
+
+
+def _specialist_tool_lists() -> dict:
+    """name -> set of bare tool names, for every ``*_SPECIALIST_TOOLS`` tuple."""
+    from agenticcre import sdk_agents
+
+    out = {}
+    for attr in dir(sdk_agents):
+        if not attr.endswith("_SPECIALIST_TOOLS"):
+            continue
+        out[attr] = {
+            entry.split("__")[-1] if entry.startswith("mcp__") else entry
+            for entry in getattr(sdk_agents, attr)
+        }
+    assert out, "found no *_SPECIALIST_TOOLS tuples; this guard stopped guarding"
+    return out
+
+
+def test_the_server_glob_misses_exactly_the_session_report_tools():
+    """Proves the gap this section exists for, and fails if it closes quietly.
+
+    A wrong total is how #576 and #580 came to be written against 66 names.
+    If session_reports.py is renamed to match the glob, this fails and the
+    constant above should go.
+    """
+    through_glob = set().union(*_real_registry().values())
+    in_full = _every_registered_tool_name()
+
+    assert in_full - through_glob == set(TOOLS_OUTSIDE_THE_SERVER_GLOB), (
+        "the set of tools outside the '*_server.py' glob changed.\n"
+        f"  newly hidden: {sorted((in_full - through_glob) - set(TOOLS_OUTSIDE_THE_SERVER_GLOB))}\n"
+        f"  now visible:  {sorted(set(TOOLS_OUTSIDE_THE_SERVER_GLOB) - (in_full - through_glob))}"
+    )
+
+
+def test_every_retired_specialist_tool_resolves_to_a_registered_tool():
+    """#583. The same defect as #553 and #576, in a file no test walked.
+
+    The grounding tests above import ``get_all_agents`` from
+    ``sdk/agent_definitions.py`` and never read ``sdk_agents.py``. Measured at
+    ff75beeb before the fix: 7 unresolved asks across 5 names and 3 specialists.
+    """
+    registered = _every_registered_tool_name()
+    short = {
+        name: sorted(asked - registered)
+        for name, asked in _specialist_tool_lists().items()
+        if asked - registered
+    }
+    assert not short, f"retired specialists asking for tools nothing registers: {short}"
+
+
+@pytest.mark.parametrize("name", SPECIALIST_TOOLS_REMOVED_AS_UNREGISTERED)
+def test_the_removed_specialist_names_stay_gone(name):
+    """Fails either way round, like its #576 counterpart above.
+
+    Either the name returns to a specialist while still registering nothing, or
+    a tool registers it and nothing re-adds the wiring.
+    """
+    registered = _every_registered_tool_name()
+    asked = set().union(*_specialist_tool_lists().values())
+
+    if name in registered:
+        pytest.fail(
+            f"{name!r} is now a registered tool. Re-add it to the specialist "
+            "that needs it, then drop it from "
+            "SPECIALIST_TOOLS_REMOVED_AS_UNREGISTERED."
+        )
+    assert name not in asked, f"{name!r} is back in a specialist and still registers nothing"
+
+
+# =====================================================================
 # 3 — the oracle vocabulary is not queried by keyword either
 # =====================================================================
 @pytest.mark.parametrize(
