@@ -20,12 +20,18 @@ src/agenticcre/
 ├── sdk_agents.py          # SDK AgentDefinition role-based agents
 │                          # (biologist / ai-ml-scientist / comp-biologist + retired aliases)
 ├── hooks.py               # ReasoningCaptureHooks, FileLoggingHooks
-├── mcp/                   # MCP server wrappers for all tools
-│   ├── prediction_server.py   # 8 tools: 3 Decima + 2 gReLU + 3 D-1 dispatchers
-│   ├── optimization_server.py # 13 tools: all optimizers + optimize_sequence dispatcher
-│   ├── analysis_server.py     # 16 tools: motif/polygraph/tfmodisco/qc + score_motif_windows (PR #166)
-│   ├── discovery_server.py    # 14 tools: atlas/atac/de/promoter/census + peaks_from_de_genes (PR #166)
-│   └── synthesis_server.py    # 2 tools: report_subagent + verification_subagent (PR #107)
+├── mcp/                   # MCP server wrappers for all tools. Counts below measured at ff75beeb
+│   │                      # (2026-12-01). They drift. Recount, never quote from memory:
+│   │                      #   grep -rh '@tool(' src/agenticcre/mcp/*.py | wc -l        -> 68
+│   ├── prediction_server.py   # 9: 3 Decima + 3 gReLU/list_models + 3 D-1 dispatchers
+│   ├── optimization_server.py # 13: all optimizers + optimize_sequence dispatcher
+│   ├── analysis_server.py     # 17: motif/polygraph/tfmodisco/qc + score_motif_windows (PR #166)
+│   ├── discovery_server.py    # 20: atlas/atac/de/promoter/census + peaks_from_de_genes (PR #166)
+│   ├── mammalian_server.py    # 4: mammalian_{predict,optimize,list_celltypes,known_cres} (PR #163)
+│   ├── synthesis_server.py    # 3: report_subagent + verification_subagent (PR #107) + record_step
+│   └── session_reports.py     # 2: write_session_report + read_session_report. NOT a *_server.py
+│                              # file, so a '*_server.py' glob misses these two and reports 66.
+│                              # The synthesis server imports them and serves 5.
 ├── sdk/
 │   ├── client.py          # AgenticCREClient (legacy, still functional)
 │   ├── result.py          # DesignResult + role-based workflow schemas
@@ -298,6 +304,7 @@ Non-paper improvements are frozen until submission: QC framework (#55), skills e
 
 
 - MCP tool names use `mcp__<server>__<tool>` format (e.g., `mcp__prediction__decima_predict`). `_strip_mcp_prefix()` in hooks.py converts MCP names back to bare names for risk lookup.
+- **A tool name that matches nothing drops out of an agent's kit with no error and no log line.** `get_tools_for_agent` (`sdk/tools/registry.py`) keeps a registered tool only when `tool.name in agent.tools`. It never visits a requested name that matches nothing, so the agent is handed a short kit and says nothing. Before #578 and #581 the legacy analysis and validation agents each asked for 5 tools and received 4. **When a coverage test reports a name missing from `TOOL_RISK_CLASSIFICATION`, first ask whether the tool exists.** Adding the name turns the test green and leaves an agent configured with a tool that does not exist — which is what #553 nearly did and what #576 found. Check a name against the real registered set, not against another list of names: `grep -rh '@tool(' src/agenticcre/mcp/*.py`. Still unfixed in the three retired specialists behind `get_all_specialists()` in `sdk_agents.py`.
 - `AGENTICCRE_EXECUTION_MODE` (in `slurm_wrapper.py`) values: `slurm` (default), `direct`, `auto`. Set to `direct` when the MCP server already runs on a GPU node to bypass inner SLURM submission (inner jobs fail because `/tmp` job dirs are node-local).
 - SLURM scripts must use `SLURM_SUBMIT_DIR` (not `BASH_SOURCE[0]`) to detect repo root — SLURM copies scripts to `/var/spool`.
 - `async for msg in query(...)` polling is dead during long blocking tool calls (30-min SLURM jobs yield zero messages). Use `asyncio.create_task()` for any timed side-effect concurrent with the SDK stream.
