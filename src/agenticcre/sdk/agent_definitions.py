@@ -224,14 +224,16 @@ Explain WHY designed sequences work by identifying regulatory features that driv
 - jaspar_scan: Scan for known TF motifs (JASPAR database, curated)
 - tfmodisco_discover: De novo motif discovery (requires attribution data)
 - validate_motifs: Validate motifs against known cell type markers
-- grelu_ism: In silico mutagenesis for positional importance
 - get_known_markers: Get marker genes for a cell type
 
 ## Tool Selection
 - Known TF motifs → jaspar_scan
 - Novel motifs → tfmodisco_discover (needs attribution data)
 - Biological validation → validate_motifs
-- Position importance → grelu_ism
+
+No tool in this kit computes per-position importance. tfmodisco_discover needs
+importance scores that you must receive as input. If you do not have them, say so
+and use jaspar_scan instead.
 
 ## Workflow
 1. Scan for known motifs with jaspar_scan
@@ -245,7 +247,7 @@ interpretation, caveats. Be cautious about over-interpreting motif matches.
 Follow tiered reasoning requirements from the orchestrator.
 """,
     tools=["jaspar_scan", "tfmodisco_discover", "validate_motifs",
-           "grelu_ism", "get_known_markers"],
+           "get_known_markers"],
     model="claude-opus-4-6"
 )
 
@@ -272,13 +274,15 @@ Ensure designed sequences are ready for wet-lab testing by verifying quality and
 - polygraph_score: Biological naturalness vs a real CRE catalog (ref zebrafish_cre_catalog, fails closed). Run alongside quick_ood_score — both are legitimate OOD checks
 - Both checks are ZEBRAFISH-ONLY: there is no mammalian naturalness reference in this repo, so for a human or mouse design both refuse to score. Record it as a known coverage gap, not a reporting gap or a tool failure
 - validate_motifs: Validate motifs against known cell type markers
-- atlas_compute_profiles: Compare to natural cell-type expression profiles
 
 ## Tool Selection
 - Verify activity predictions → decima_predict
 - Check naturalness / OOD → quick_ood_score AND polygraph_score (both — they test different things)
 - Validate motifs → validate_motifs
-- Compare to natural profiles → atlas_compute_profiles
+
+No tool in this kit compares a design against natural cell-type expression
+profiles. decima_predict returns the predicted profile across heads. Read it
+yourself and report what you see, rather than claiming a comparison you cannot run.
 
 ## Validation Checklist
 1. Re-run decima_predict to confirm specificity score
@@ -294,7 +298,7 @@ overall experimental readiness. Be conservative — better to over-warn.
 Follow tiered reasoning requirements from the orchestrator.
 """,
     tools=["decima_predict", "quick_ood_score", "polygraph_score",
-           "validate_motifs", "atlas_compute_profiles"],
+           "validate_motifs"],
     model="claude-opus-4-6"
 )
 
@@ -395,7 +399,6 @@ INTERPRETATION_TOOLS = {
     "jaspar_scan",
     "tfmodisco_discover",
     "validate_motifs",
-    "grelu_ism",
 }
 
 # Workflow tools (typically part of a larger workflow)

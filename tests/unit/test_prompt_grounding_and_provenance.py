@@ -151,12 +151,14 @@ def test_the_risk_table_is_keyed_on_registered_names():
     for phantom in PHANTOM_TOOL_NAMES:
         assert phantom not in table
     # Entries for tools no longer registered anywhere are the same defect.
-    # Allowed exceptions are names the dispatchers keep as aliases.
-    strays = {
-        name for name in table
-        if name not in registered and not name.startswith(("grelu_", "atlas_"))
-    }
-    assert strays <= {"grelu_ism"}, f"risk table keys nothing registers: {sorted(strays)}"
+    #
+    # This check carried a carve-out for every name starting with "grelu_" or
+    # "atlas_", plus "grelu_ism" by name. The carve-out was wide enough to hide
+    # any future grelu_* or atlas_* phantom, and it did hide two of them until
+    # #576. There is no carve-out now: every key must name a registered tool.
+    # Measured on a3de84ac after #576: 34 keys, 0 unregistered.
+    strays = {name for name in table if name not in registered}
+    assert not strays, f"risk table keys nothing registers: {sorted(strays)}"
 
 
 # =====================================================================
@@ -176,12 +178,18 @@ TOOL_NAMING_MODULES = (
     "cli/mock_tools.py",
 )
 
-#: Legacy agent tool names that no MCP server registers. Written as a literal
-#: so that a NEW unresolvable name fails the test below instead of joining a
-#: set the test computes for itself. Neither has a replacement: the gReLU tools
-#: are grelu_predict / grelu_optimize / grelu_list_celltypes / grelu_list_models
-#: and the atlas tools are atlas_search / atlas_info / atlas_check_local.
-KNOWN_UNRESOLVED_LEGACY_TOOLS = frozenset({"atlas_compute_profiles", "grelu_ism"})
+#: Legacy agent tool names that no MCP server registers. Empty since #576
+#: removed the last two, ``grelu_ism`` and ``atlas_compute_profiles``. Neither
+#: had a replacement: no registered tool returns per-position importance, and
+#: none compares a design against natural cell-type expression profiles, so
+#: both names were dropped from the agents rather than renamed.
+#:
+#: Written as a literal, so a NEW unresolvable name fails the test below
+#: instead of joining a set the test computes for itself. Keep it empty.
+KNOWN_UNRESOLVED_LEGACY_TOOLS = frozenset()
+
+#: The two names #576 removed. They must not come back without a registered tool.
+TOOLS_REMOVED_AS_UNREGISTERED = ("grelu_ism", "atlas_compute_profiles")
 
 
 @pytest.mark.parametrize("module", TOOL_NAMING_MODULES)
@@ -243,12 +251,48 @@ def test_every_legacy_agent_tool_resolves_to_a_registered_tool():
     )
 
 
-@pytest.mark.parametrize("name", sorted(KNOWN_UNRESOLVED_LEGACY_TOOLS))
-def test_the_known_unresolved_names_really_are_unregistered(name):
-    """Keeps the literal above honest. If one becomes a real tool, this fails
-    and the exemption must be removed rather than widened."""
+def test_every_agent_receives_every_tool_it_asks_for():
+    """The count that the defect actually moved.
+
+    ``get_tools_for_agent`` filters with ``tool.name in agent.tools``, so an
+    unregistered name drops out with no error and the agent is handed a shorter
+    list. Measured on e06a7281: analysis-agent asked 5 and received 2.
+    After #553: 4. After #576 every agent receives all of them.
+    """
+    from agenticcre.sdk.agent_definitions import get_all_agents
+
     registered = set().union(*_real_registry().values())
-    assert name not in registered
+    short = {
+        name: sorted(set(agent.tools) - registered)
+        for name, agent in get_all_agents().items()
+        if set(agent.tools) - registered
+    }
+    assert not short, f"agents asking for tools nothing registers: {short}"
+
+
+@pytest.mark.parametrize("name", TOOLS_REMOVED_AS_UNREGISTERED)
+def test_the_removed_names_stay_gone_until_a_tool_registers_them(name):
+    """#576 removed these two from the agents, the prompts and the risk table.
+
+    Each may come back only together with a registered tool of that name. This
+    fails either way round: if the name reappears while still unregistered, or
+    if a tool registers it and nothing re-adds the agent wiring.
+    """
+    from agenticcre.sdk.agent_definitions import get_all_agents
+
+    registered = set().union(*_real_registry().values())
+    asked = set()
+    for agent in get_all_agents().values():
+        asked.update(agent.tools)
+
+    if name in registered:
+        pytest.fail(
+            f"{name!r} is now a registered tool. Re-add it to the agent that "
+            "needs it and to TOOL_RISK_CLASSIFICATION, then drop it from "
+            "TOOLS_REMOVED_AS_UNREGISTERED."
+        )
+    assert name not in asked, f"{name!r} is back in an agent and still registers nothing"
+    assert name not in prompts.TOOL_RISK_CLASSIFICATION
 
 
 # =====================================================================

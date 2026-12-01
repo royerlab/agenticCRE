@@ -48,7 +48,6 @@ TOOL_RISK_CLASSIFICATION: Dict[str, str] = {
     "predict_activity": "MEDIUM",  # D-1 dispatcher
     "decima_predict": "MEDIUM",
     "grelu_predict": "MEDIUM",
-    "grelu_ism": "MEDIUM",  # in silico mutagenesis (read-only analysis)
     "mammalian_predict": "MEDIUM",
     "jaspar_scan": "MEDIUM",
     "tfmodisco_discover": "MEDIUM",
@@ -58,7 +57,6 @@ TOOL_RISK_CLASSIFICATION: Dict[str, str] = {
     # PR-E.2 (D-7): comp-biologist motif scanner + TF role classifier
     "fimo_scan": "LOW",
     "classify_tfs": "LOW",
-    "atlas_compute_profiles": "MEDIUM",
     "de_analysis": "MEDIUM",
     "extract_promoters": "MEDIUM",
     "atac_peaks_near_tss": "MEDIUM",
