@@ -121,8 +121,6 @@ def quick_ood_score(
         loads fine, so without this guard a human design got an ood_percentile
         back with no species field at all.
     """
-    import polygraph.sequence as pgseq
-
     if not sequences:
         return {"error": "No sequences provided", "per_sequence": [], "summary": {}}
 
@@ -148,6 +146,14 @@ def quick_ood_score(
             }
         )
         return refusal
+
+    # The engine import sits BELOW the guards on purpose. The Genentech
+    # polygraph package is an optional dependency, present in the HPC gReLu env
+    # and absent on a CI runner. Importing it at the top of this function made a
+    # species refusal raise ModuleNotFoundError instead of returning the refusal
+    # the docstring promises, on every machine without the package. The refusal
+    # path needs nothing from it. Issue #579.
+    import polygraph.sequence as pgseq
 
     # Load reference k-mer embeddings
     ref_kmers = _get_cached_reference_kmers(reference_set, k)
