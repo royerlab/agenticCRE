@@ -25,6 +25,7 @@ signature proves nothing: the end-to-end defect survives it going green.
 
 import inspect
 import json
+import sys
 
 import pytest
 
@@ -235,6 +236,39 @@ async def test_quick_ood_score_refuses_a_human_design():
     assert parsed["organism_verified"] is False
     assert parsed["reference_organism"] == "zebrafish"
     assert "zebrafish" in parsed.get("error", "").lower()
+    assert "ood_percentile" not in json.dumps(parsed)
+
+
+@pytest.mark.asyncio
+async def test_the_refusal_does_not_need_the_engine_package():
+    """The refusal must not import the Genentech ``polygraph`` package.
+
+    That package is an optional dependency: present in the HPC gReLu env,
+    absent on a CI runner. ``quick_ood_score`` imported it as its first
+    statement, three lines above the guard, so a declared human design raised
+    ``ModuleNotFoundError`` instead of returning the refusal. The test above
+    could not see it, because on HPC the import it must not reach succeeds.
+
+    Blocking the package here makes the check fire on both machines. Without
+    the fix in ``polygraph/scoring.py`` this test fails on HPC too.
+    """
+    blocked = {k: None for k in ("polygraph", "polygraph.sequence")}
+    saved = {k: sys.modules.get(k) for k in blocked}
+    sys.modules.update(blocked)
+    try:
+        parsed = _payload(
+            await quick_ood_score_mcp.handler(
+                {"sequences": [HUMAN_SEQ0], "organism": "human"}))
+    finally:
+        for key, value in saved.items():
+            if value is None:
+                sys.modules.pop(key, None)
+            else:
+                sys.modules[key] = value
+
+    assert parsed["per_sequence"] == []
+    assert parsed["ood_unavailable_reason"] == "species_mismatch"
+    assert parsed["organism_verified"] is False
     assert "ood_percentile" not in json.dumps(parsed)
 
 
