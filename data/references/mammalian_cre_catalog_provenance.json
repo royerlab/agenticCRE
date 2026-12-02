@@ -1,0 +1,67 @@
+{
+  "name": "Endogenous mammalian cis-regulatory reference panels for Polygraph",
+  "purpose": "Species-matched sequence backgrounds for composition scoring. Each panel samples the cell-type-agnostic ENCODE catalog. The class labels describe biochemical signatures.",
+  "catalog_release": "ENCODE Registry of candidate cis-Regulatory Elements V4, Moore et al. (2026), Supplementary Data 1 and 2",
+  "publication": "https://doi.org/10.1038/s41586-025-09909-9",
+  "catalog_source": "https://users.moore-lab.org/ENCODE-cCREs/Supplementary-Data/",
+  "attribution": "ENCODE Consortium and the Moore and Weng labs (cCRE intervals and classification). Genome Reference Consortium and the original sequencing centers (reference assemblies). UCSC Genome Browser (2bit distribution).",
+  "redistribution": {
+    "annotations": "Released ENCODE data are available for unrestricted use under the ENCODE data use policy.",
+    "sequences": "Public GRC reference genome sequence, redistributed as 200-base excerpts with source attribution.",
+    "sources": [
+      "https://www.encodeproject.org/about/data-use-policy/",
+      "https://www.genome.ucsc.edu/goldenPath/credits.html",
+      "https://www.insdc.org/policy/"
+    ]
+  },
+  "selection": {
+    "classes_per_species": {
+      "dELS": 3600,
+      "PLS": 900
+    },
+    "chromosomes": "Numbered autosomes and chromosomes X and Y.",
+    "sampling": "Within each class, take eligible elements in ascending SHA-256 order of their ASCII cCRE accession. Process dELS before PLS. Skip repeated sequences, non-ACGT sequences and windows crossing chromosome boundaries. The final panel is sorted by accession digest.",
+    "windows": "Genomic forward strand, uppercase, 200 bases centered on floor((ccre_start + ccre_end)/2). Shorter cCREs include flanking reference sequence.",
+    "coordinates": "All intervals use 0-based, half-open coordinates. Metadata rows are in sequence TSV order.",
+    "runtime_format": "Headerless, tab-delimited sequence and group (reference)."
+  },
+  "rebuild": "python scripts/build_mammalian_cre_references.py --cache-dir /path/to/cache",
+  "species": {
+    "human": {
+      "assembly": "GRCh38",
+      "ucsc_build": "hg38",
+      "assembly_accession": "GCA_000001405.15",
+      "autosomes": 22,
+      "catalog": {
+        "url": "https://users.moore-lab.org/ENCODE-cCREs/Supplementary-Data/Supplementary-Data-1.GRCh38-cCREs-V4.bed.gz",
+        "sha256": "e93496a8b4e45a03f1c004bf52cab6ff905470a03ffb607fd4e39487aa368326"
+      },
+      "sequence_source": {
+        "url": "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/bigZips/hg38.2bit",
+        "sha256": "1f67aaa17a77b327738fe750ab37430a85dddf73c7d9189385ad1839259acec0"
+      },
+      "outputs": {
+        "human_cre_catalog_reference.tsv": "3e4f53bd1be80d549e5a957d6fbc737acf8cfc6a3342ec8223c450f3b6de656a",
+        "human_cre_catalog_reference_metadata.csv": "41ef5d75850704daef3ca63b997e825f7fbd3054e5df98ee6a79d098e3d9e0e6"
+      }
+    },
+    "mouse": {
+      "assembly": "GRCm38",
+      "ucsc_build": "mm10",
+      "assembly_accession": "GCA_000001635.2",
+      "autosomes": 19,
+      "catalog": {
+        "url": "https://users.moore-lab.org/ENCODE-cCREs/Supplementary-Data/Supplementary-Data-2.mm10-cCREs-V4.bed.gz",
+        "sha256": "64e66150255fa72afb4527ead4f3a4885c662610b616e1565b36d4cec276276a"
+      },
+      "sequence_source": {
+        "url": "https://hgdownload.soe.ucsc.edu/goldenPath/mm10/bigZips/mm10.2bit",
+        "sha256": "4de06ca0bfca5417ae3782c09cf2caf7afc97c190172f60dc07b783f1bc6f39d"
+      },
+      "outputs": {
+        "mouse_cre_catalog_reference.tsv": "01438902954b5b98fa909edaa8cc37026104c30dce31a5e9b4912256e4af67be",
+        "mouse_cre_catalog_reference_metadata.csv": "f8171eb24c61fd91a5e8083445c305122c3772c74d1cb6f28392ead546568eca"
+      }
+    }
+  }
+}
