@@ -7,8 +7,10 @@ underlying k-mer `ood_percentile` signal discriminates real, in-distribution seq
 adversarial/degenerate ones. This experiment tests that assumption empirically instead of leaving
 it assumed.
 
-Run: `python analysis/polygraph-validation/run_validation.py` (seed=42 throughout, k=6, CPU only,
-~6.5 min wall on a 32-core node). Script: [`run_validation.py`](run_validation.py). Figure:
+Run: `python analysis/polygraph-validation/run_validation.py` (seed=42 throughout, k=6, CPU only;
+the three degenerate negatives cost ~6.5 min wall on a 32-core node, and the ten species classes
+add ten more scored sets of 500 per tool). Script: [`run_validation.py`](run_validation.py).
+Post-processing: [`summarize_species_contrast.py`](summarize_species_contrast.py). Figure:
 [`ood_discrimination_validation.png`](ood_discrimination_validation.png) /
 [`.pdf`](ood_discrimination_validation.pdf).
 
@@ -18,6 +20,11 @@ For each tool / reference pair, build a held-out positive set (sequences the too
 reference embedding never saw), build three degenerate negative sets matched N-for-N to the
 positives, score both with the tool, and compute `sklearn.metrics.roc_auc_score(labels,
 ood_percentile)` with label 1 = negative/OOD.
+
+Since issue #587 the run also scores **species negatives**: real human and mouse cCREs, which are
+genuine regulatory DNA and are not zebrafish. They are reported in their own columns. **The pooled
+AUROC stays defined over the three degenerate negatives only**, so adding them cannot move a
+number already in the manuscript.
 
 ### Positives (held-out, never seen by the tool's reference)
 
@@ -37,6 +44,48 @@ tool's own positives)
 
 Motif-scramble negative was optional per the task brief and was skipped (three negative types
 already span the difficulty range needed to answer the discrimination question).
+
+### Species negatives (real cCREs from another species) — issue #587
+
+All three degenerate negatives are synthetic. None of them asks the question a reader will ask:
+does a zebrafish naturalness score tell zebrafish regulatory sequence from *real regulatory
+sequence of another species*? If a human cCRE scores as natural against the zebrafish reference,
+the score measures "is this DNA-like", not "is this a zebrafish CRE".
+
+Source: ENCODE cCRE Registry V4 (Moore et al. 2026, doi 10.1038/s41586-025-09909-9), 3600 distal
+enhancer-like + 900 promoter-like windows per species, GRCh38/hg38 and GRCm38/mm10, SHA-256 pinned
+for every input and output in `data/references/mammalian_cre_catalog_provenance.json`. Rebuild with
+`scripts/build_mammalian_cre_references.py`. The loader hard-fails if any window is not exactly
+200 bp, because a length mismatch would confound the k-mer distance on its own.
+
+**Genome bulk composition is the confound, and one-dimensional matching backfires.** Zebrafish
+catalog positives sit at GC 0.4292, human cCREs at 0.4850, mouse at 0.5136. A 6-mer distance moves
+with GC, so the raw column cannot separate species from composition. Matching is required — but in
+cCREs GC and CpG are negatively coupled, because the CpG-island promoters *are* the high-GC
+windows. Matching one axis therefore drives the other further away:
+
+| control | construction | \|dGC\| | \|dCpG o/e\| | what it bounds |
+|---|---|---|---|---|
+| raw | 500 drawn at seed 42 | 0.0558 | 0.2250 | nothing |
+| `_gcmatched` | 1-D greedy match on GC | 0.0000 | 0.3102 | GC only — **CpG gets worse** |
+| `_cpgmatched` | 1-D greedy match on CpG o/e | 0.0943 | 0.0035 | CpG only — **GC gets worse** |
+| `_gccpgmatched` | 2-D greedy match, standardised | 0.0034 | 0.0503 | GC *and* CpG — **the control** |
+| `_dinucmatched` | 16-D greedy match on all dinucleotide frequencies | 0.0015 | 0.2141 | *other* composition, CpG left free |
+
+Residuals are against the zebrafish catalog positives (GC 0.4292, CpG o/e 0.5223), human class.
+Each matcher draws without replacement from the full 4500-window catalog, not from the 500 already
+sampled. The last row is **not** a stronger version of the fourth: it spends its budget across all
+16 axes, so it bounds other composition while leaving CpG largely free.
+
+`_gcmatched` and `_cpgmatched` are a near-orthogonal **contrast**, not two points on a
+dose-response curve. The first holds GC and releases CpG; the second does the reverse. Comparing
+their AUROCs identifies which axis carries any separation.
+
+Support overlap was measured before matching, against the positives' 5-95 percentile bands
+(GC [0.3248, 0.5350], CpG [0.1035, 1.1090]): human 67.7% GC / 75.8% CpG / **47.6% joint**
+(2142/4500), mouse 67.3% / 78.5% / **49.5% joint** (2228/4500). The pools overlap the positives
+heavily on both axes. A difference in means is not a difference in support, and reasoning from the
+means alone gives the wrong answer here.
 
 ### Query of interest (reported, NOT labelled as positive or negative)
 
@@ -87,6 +136,42 @@ median=60.4. Decima held-out positives (n=500) mean=50.4, median=51.5. (A well-c
 reference should place held-out in-distribution sequences centered near the reference's own
 median, which is what we see — median ~50-60 out of 0-100.)
 
+### Species negatives — the control ladder (n=500 per class)
+
+| control | `polygraph_score` human | mouse | `quick_ood_score` human | mouse |
+|---|---|---|---|---|
+| raw | 0.6453 | 0.6868 | 0.7546 | 0.8017 |
+| `_gcmatched` (GC held, CpG free) | 0.5869 | 0.5847 | 0.5925 | 0.6596 |
+| `_cpgmatched` (CpG held, GC free) | 0.6957 | 0.6976 | 0.7863 | 0.8060 |
+| **`_gccpgmatched` (both held)** | **0.5951** | **0.5799** | **0.6150** | **0.6615** |
+| `_dinucmatched` (16-D) | 0.5681 | 0.5623 | 0.5833 | 0.6370 |
+
+**GC carries the separation, on both tools and both species.** Holding GC drops the AUROC by
+0.058 to 0.162. Holding CpG *raises* it by 0.004 to 0.050. Removing the GC difference removes the
+separation; removing the CpG difference does not.
+
+Read the raw row with care. Raw mouse on `quick_ood_score` is 0.8017, above the ~0.8 bar. Matching
+GC takes 0.14 of that away. Reporting the raw column alone would have supported a species-signal
+claim that the control does not support.
+
+**The Decima ladder is less well controlled than the catalog ladder, and the two should not be
+presented as equals.** Decima positives sit at GC 0.3679, below most of the mammalian range, so
+joint support overlap is 65.1% (human) and 59.2% (mouse) and the (GC, CpG) match residual is
+0.391 and 0.622 standardised units, against 0.215 and 0.234 for the catalog. Its controlled
+columns still carry unmatched GC; the catalog's do not.
+
+### Where the score places real regulatory DNA
+
+| | `polygraph_score` | `quick_ood_score` |
+|---|---|---|
+| held-out zebrafish cCREs (n=500) | 55.7 | 50.4 |
+| real human cCREs (n=500) | 70.6 | 75.7 |
+| real mouse cCREs (n=500) | 74.8 | 80.2 |
+| ISM/AutoDesign designs (n=146) | 78.1 | 83.5 |
+
+Mean `ood_percentile`. The score ranks the designs as less natural than real human regulatory DNA,
+by 7.5 percentile points on `polygraph_score`.
+
 **ISM/AutoDesign query distribution** (Pareto-Master MHB bundle, n=146, not labelled):
 
 | Tool | mean | median | 5th-95th pct |
@@ -97,7 +182,15 @@ median, which is what we see — median ~50-60 out of 0-100.)
 Fidelity check for both tools: `max_abs_diff = 0.0000` (exact match vs. the real production
 wrapper on the 3-sequence probe).
 
-Figure: 2 (tool) x 2 (ROC curves | score distributions) panels, `ood_discrimination_validation.png`/`.pdf`.
+Figure: 2 (tool) x 2 (ROC curves | score distributions) panels,
+`ood_discrimination_validation.png`/`.pdf`. Species classes are drawn dotted and degenerate classes
+solid, so real-biology and synthetic negatives separate by line style.
+
+Per-window scores for every class are written to
+[`ood_scores_with_species.tsv`](ood_scores_with_species.tsv) (columns: `tool`, `group`,
+`group_kind` ∈ {`positive`, `degenerate_negative`, `species_negative`, `unlabelled_query`},
+`index`, `ood_percentile`). Run `summarize_species_contrast.py` against it to reproduce the ladder
+and the GC/CpG contrast. The split exists so that a further question costs a read, not a re-score.
 
 ## Interpretation — this is an ADVISORY metric, and the finding is mixed, reported honestly
 
@@ -109,6 +202,12 @@ structural pathology (repeats, collapsed diversity).
 statistics** (GC-matched random: AUROC 0.64-0.68; dinucleotide-shuffled: AUROC 0.61-0.61) — barely
 better than chance-to-modest for both tools. Pooled AUROC (0.75, 0.76) falls **below** the ~0.8
 "discriminates" bar specified in the task brief.
+
+**It does not discriminate zebrafish cCREs from real human or mouse cCREs** once genome
+composition is matched (AUROC 0.580-0.662 across both tools and both species, against 0.5 for
+chance). The raw columns reach 0.645-0.802, and the controls show that difference is genome GC.
+This is the strongest available test, because an ENCODE cCRE is unambiguously real regulatory DNA
+and a shuffle is not — and the score fails it.
 
 This makes mechanistic sense given the metric is a k=6 k-mer frequency vector: k-mer composition
 overlaps heavily with dinucleotide/mononucleotide composition, so a negative that is explicitly
@@ -136,11 +235,23 @@ fundamentally a **composition-based** OOD detector, not a motif/grammar-based on
   problem with those sequences — the OOD percentile flags *composition* deviation, not *functional*
   quality. It's one more advisory signal to weigh alongside expression prediction and motif
   analysis, not a standalone accept/reject gate.
+- **The species negatives put a scale on that.** The same score places real human cCREs at 70.6 and
+  real mouse cCREs at 74.8, against 78.1 for the designs. The designs sit 7.5 percentile points
+  above real human regulatory DNA on a yardstick that calls that DNA unnatural too. So a high
+  percentile on a design is a statement about distance from the reference set's bulk 6-mer
+  composition, and it is not evidence that the design is unnatural. Any text that reports the
+  design percentile should report the mammalian cCRE percentiles beside it.
 
 **Bottom line:** the OOD signal is real but partial. It is a solid **gross-artifact filter**, not
 a general-purpose naturalness certifier. Treat `ood_percentile` / `naturalness` as one advisory
 input among several (motif grammar, expression prediction, edit distance) — this validation does
 not support using it as a sole pass/fail gate at any single cutoff.
+
+The species negatives sharpen the same conclusion with a biological control rather than a
+synthetic one. After matching GC and CpG, the score separates zebrafish cCREs from human and mouse
+cCREs at AUROC 0.580-0.662. It measures distance from the reference set's bulk 6-mer composition.
+A reviewer can argue about whether a pooled 0.7644 against synthetic negatives is good; a reviewer
+cannot argue that an ENCODE cCRE is fake.
 
 ---
 
