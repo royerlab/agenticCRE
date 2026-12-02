@@ -1,5 +1,7 @@
 # Clean installation validation matrix
 
+For the December 2 Slurm tests of installed wheels, Ledidi, and the cluster container runtime, see the [HPC installation results](../validation/hpc-install-2026-12-02/README.md).
+
 The clean-install checks build a wheel on the target runner, then install it
 and its declared base dependencies into a fresh virtual environment. The
 smoke checks package resources, the installed CLI, MCP registration, a
