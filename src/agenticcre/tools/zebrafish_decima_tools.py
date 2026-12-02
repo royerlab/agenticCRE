@@ -30,6 +30,7 @@ from tqdm import tqdm
 import time
 from collections import deque
 
+from agenticcre.construct.reporter_import import ReporterCassette
 from agenticcre.data import paths
 
 # Objective modes the ISM cascade in optimize_sequence() actually implements.
@@ -502,6 +503,14 @@ class ZebrafishDecimaTools:
         """Sequences scored through predict_activity / predict_activity_batch."""
         return self._oracle_calls
 
+    @property
+    def checkpoint_provenance(self) -> Dict[str, str]:
+        """Identify the weight file actually loaded by this worker."""
+        checkpoint_path = getattr(self, "_loaded_checkpoint_path", None)
+        if checkpoint_path is None:
+            return {"source": "unavailable"}
+        return {"source": "loaded_file", "path": checkpoint_path}
+
     def reset_oracle_calls(self) -> None:
         """Zero the oracle-call counter."""
         self._oracle_calls = 0
@@ -534,7 +543,7 @@ class ZebrafishDecimaTools:
             LightningModel = require_daniodecima_class(paths.resolve("decima_src"))
 
             # Find checkpoint file only after confirming the model implementation.
-            checkpoint_path = self._find_checkpoint_file()
+            checkpoint_path = str(Path(self._find_checkpoint_file()).resolve())
 
             # Load checkpoint
             ckpt = torch.load(checkpoint_path, map_location='cpu', weights_only=False)
@@ -571,6 +580,7 @@ class ZebrafishDecimaTools:
             for col in self.task_df.select_dtypes(include='object').columns:
                 self.task_df[col] = self.task_df[col].str.strip()
 
+            self._loaded_checkpoint_path = checkpoint_path
             print(f"✓ Loaded zebrafish Decima model")
             print(f"  Checkpoint: {checkpoint_path}")
             print(f"  Device: {self.device}")
@@ -1279,6 +1289,7 @@ class ZebrafishDecimaTools:
         # Prediction clamping (general — defaults activate only for bent_min_gap)
         pred_clip_min: Optional[float] = None,
         pred_clip_max: Optional[float] = None,
+        reporter_cassette: Optional[ReporterCassette] = None,
     ) -> Dict[str, Any]:
         """
         Optimize sequence using ISM with genomic context.
@@ -1288,6 +1299,7 @@ class ZebrafishDecimaTools:
             target_celltype: Target cell type name (e.g., 'myotome')
             timepoint: Developmental timepoint (e.g., '16hpf') - used when temporal_pattern is None
             cargo_seq: Cargo sequence (e.g., EBFP)
+            reporter_cassette: Validated reporter whose editable interval supplies the ISM seed.
             max_iterations: Maximum optimization rounds
             early_stopping_patience: Early stopping patience
             min_improvement: Minimum improvement threshold
@@ -1999,13 +2011,24 @@ class ZebrafishDecimaTools:
             else effective_objective
         )
 
-        # Place initial sequence
-        full_inserted = self._place_sequence(
-            start_sequence + cargo_seq,
-            self.tss_offset
-        )
+        # Imported cassettes keep the ISM string confined to the editable
+        # interval. The forward call reconstructs the full upstream sequence
+        # and supplies the promoter explicitly on every candidate, including
+        # round zero and the peak rescore.
+        if reporter_cassette is None:
+            element_offset = self.tss_offset
+            current_sequence = self._place_sequence(start_sequence + cargo_seq, element_offset)
+        else:
+            if start_sequence != reporter_cassette.element:
+                raise ValueError("ISM start must match the imported editable interval.")
+            element_offset = 0
+            current_sequence = start_sequence
 
-        current_sequence = full_inserted
+        def predict_element(element):
+            if reporter_cassette is None:
+                return self.predict_activity(element_sequence=element, cargo_seq=cargo_seq)
+            return self.predict_activity(**reporter_cassette.prediction_args(element))
+
         element_length = len(start_sequence)
 
         # Track progress
@@ -2043,11 +2066,8 @@ class ZebrafishDecimaTools:
         # trajectory row is already a one-base mutant, and armA_P4 idx=90 read
         # exactly that row under its own label "round0 (forward inference of
         # seed)". round_num=0 is passed so two_phase scores the seed in phase 1.
-        current_element = current_sequence[self.tss_offset:self.tss_offset + element_length]
-        baseline_predictions = self.predict_activity(
-            element_sequence=current_element,
-            cargo_seq=cargo_seq,
-        )
+        current_element = current_sequence[element_offset:element_offset + element_length]
+        baseline_predictions = predict_element(current_element)
         (
             baseline_score, baseline_target, baseline_background,
             baseline_guard, baseline_degenerate,
@@ -2067,7 +2087,7 @@ class ZebrafishDecimaTools:
         # raising UnboundLocalError. armA_S5 idx=62 ran verbose=True, where the
         # first unbound read is best_mutation at the "Final score" print.
         best_mutation = {
-            'position': self.tss_offset - 1,
+            'position': element_offset - 1,
             'base': '',
             'specificity': baseline_score,
             'target_mean': baseline_target,
@@ -2122,7 +2142,7 @@ class ZebrafishDecimaTools:
             }
 
             # Test all mutations
-            for position in range(self.tss_offset, self.tss_offset + element_length):
+            for position in range(element_offset, element_offset + element_length):
                 current_base = current_sequence[position]
 
                 for base in ['A', 'T', 'G', 'C']:
@@ -2131,13 +2151,10 @@ class ZebrafishDecimaTools:
 
                     # Create mutated sequence
                     mutated_seq = mutate(current_sequence, allele=base, pos=position)
-                    current_element = mutated_seq[self.tss_offset:self.tss_offset + element_length]
+                    current_element = mutated_seq[element_offset:element_offset + element_length]
 
                     # Predict with genomic context
-                    predictions = self.predict_activity(
-                        element_sequence=current_element,
-                        cargo_seq=cargo_seq
-                    )
+                    predictions = predict_element(current_element)
 
                     # Score with the shared cascade above (clamping
                     # included). Round 0 goes through the SAME function, so the
@@ -2166,13 +2183,15 @@ class ZebrafishDecimaTools:
                             'background_mean': background_mean
                         })
 
+            if reporter_cassette is not None and best_mutation['position'] < 0:
+                raise ValueError("No editable-interval mutation had a defined objective score.")
             # Apply best mutation
             current_sequence = mutate(
                 current_sequence,
                 allele=best_mutation['base'],
                 pos=best_mutation['position']
             )
-            current_element = current_sequence[self.tss_offset:self.tss_offset + element_length]
+            current_element = current_sequence[element_offset:element_offset + element_length]
 
             # Track specificity
             specificity_history.append(best_mutation['specificity'])
@@ -2202,7 +2221,7 @@ class ZebrafishDecimaTools:
             round_time = time.time() - round_start
             record = {
                 'round': round_num + 1,
-                'position': best_mutation['position'] - self.tss_offset,
+                'position': best_mutation['position'] - element_offset,
                 'base': best_mutation['base'],
                 'specificity': best_mutation['specificity'],
                 'target_mean': best_mutation['target_mean'],
@@ -2246,7 +2265,7 @@ class ZebrafishDecimaTools:
             if verbose and (round_num % 10 == 0 or round_num < 5):
                 print(f"Round {round_num + 1}: "
                       f"Specificity = {best_mutation['specificity']:.4f}, "
-                      f"Position = {best_mutation['position'] - self.tss_offset}, "
+                      f"Position = {best_mutation['position'] - element_offset}, "
                       f"Base = {best_mutation['base']}")
 
             # Early stopping
@@ -2380,9 +2399,7 @@ class ZebrafishDecimaTools:
             per_target = None
             if use_multitarget and peak['element'] is not None:
                 try:
-                    peak_pred = self.predict_activity(
-                        element_sequence=peak['element'], cargo_seq=cargo_seq
-                    )
+                    peak_pred = predict_element(peak['element'])
                     _s, _t, _b, per_target = self._compute_multitarget_objective(
                         peak_pred,
                         target_groups,
@@ -2455,7 +2472,7 @@ class ZebrafishDecimaTools:
 
         # Add temporal diagnostics if using temporal objective
         if use_temporal:
-            final_predictions = self.predict_activity(current_element, cargo_seq)
+            final_predictions = predict_element(current_element)
             result['temporal_diagnostics'] = temporal_objective.get_diagnostics(final_predictions)
             result['temporal_pattern'] = temporal_pattern
             result['timepoints'] = timepoints

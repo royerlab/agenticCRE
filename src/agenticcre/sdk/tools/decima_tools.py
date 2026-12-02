@@ -35,6 +35,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple, Union
 import numpy as np
 
+from agenticcre.construct.reporter_import import ReporterCassette, reporter_cassette_from_env
 from agenticcre.data import paths
 from agenticcre.sdk.tools._opt_cap import clamp_opt_iterations
 
@@ -1200,8 +1201,52 @@ def _scaffold_provenance(mp_seq, cargo_seq, insertion_site, explicit_cargo, lega
     }
 
 
+def _resolve_reporter_scaffold(
+    cassette: Optional[ReporterCassette],
+    cargo_seq: str,
+    fp_name: Optional[str],
+    insertion_site: Optional[str],
+    include_utr: bool,
+    legacy_scaffold: bool,
+) -> Tuple[str, str, Optional[str], Dict[str, Any]]:
+    """Resolve the same actual placement and provenance for prediction and ISM."""
+    from agenticcre.construct import build_construct, build_scaffold
+
+    if cassette is not None:
+        if (cargo_seq != EBFP_CARGO_SEQ or fp_name is not None or include_utr
+                or legacy_scaffold or insertion_site not in (None, cassette.insertion_site)):
+            raise ValueError("The imported reporter fixes the promoter, cargo and insertion site.")
+        provenance = _scaffold_provenance(
+            cassette.promoter_seq, cassette.transcript_body, cassette.insertion_site, False, False
+        )
+        provenance.update(scaffold="imported_reporter", reporter_cassette=cassette.metadata)
+        return cassette.promoter_seq, cassette.transcript_body, cassette.insertion_site, provenance
+
+    if fp_name is not None and cargo_seq:
+        raise ValueError("Cannot specify both fp_name and cargo_seq. Use one or the other.")
+    if fp_name is not None:
+        cargo_seq = build_construct(fp_name=fp_name, include_utr=include_utr).cargo_sequence
+    explicit_cargo = fp_name is not None or cargo_seq != EBFP_CARGO_SEQ
+    mp_seq = ""
+    if not (legacy_scaffold or explicit_cargo):
+        scaffold = build_scaffold()
+        mp_seq = scaffold.minimal_promoter_seq
+        cargo_seq = scaffold.transcript_body
+    provenance = _scaffold_provenance(mp_seq, cargo_seq, insertion_site, explicit_cargo, legacy_scaffold)
+    return mp_seq, cargo_seq, insertion_site, provenance
+
+
+def _get_scoring_instance(insertion_site: Optional[str], cassette: Optional[ReporterCassette]):
+    tools = get_tools_instance(insertion_site=insertion_site)
+    if cassette is not None and (tools.genome, tools.chrom, tools.tss_start) != (
+        cassette.assembly, cassette.chromosome, cassette.site_position
+    ):
+        raise ValueError("Decima genomic context does not match the imported reporter site.")
+    return tools
+
+
 def decima_predict(
-    sequence: str,
+    sequence: Optional[str] = None,
     cargo_seq: str = EBFP_CARGO_SEQ,
     fp_name: Optional[str] = None,
     insertion_site: Optional[str] = None,
@@ -1213,6 +1258,8 @@ def decima_predict(
     # DanioCell and the miss came back as a green zero-of-zero.
     timepoint: StageArg = STAGE_UNSET,
     legacy_scaffold: bool = False,
+    *,
+    _reporter_cassette: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Predict regulatory activity across the configured checkpoint's heads.
@@ -1221,7 +1268,8 @@ def decima_predict(
     suitable for API tool calling.
 
     Args:
-        sequence: DNA sequence (e.g., 200bp enhancer element)
+        sequence: DNA sequence (e.g., 200bp enhancer element). With an imported
+                  reporter, omit to score its input interval or pass an equal-length variant.
         cargo_seq: Cargo sequence appended after element. Defaults to EBFP (717bp)
                   as a compatibility sentinel for the realistic scaffold. Any other value
                   (including "") removes the minimal promoter and emits a warning.
@@ -1287,36 +1335,20 @@ def decima_predict(
     # before it can come back as an empty target/background split.
     timepoint = resolve_stage(timepoint)
 
-    # Resolve cargo from construct registry if fp_name provided
-    if fp_name is not None and cargo_seq:
-        raise ValueError("Cannot specify both fp_name and cargo_seq. Use one or the other.")
-    if fp_name is not None:
-        from agenticcre.construct import build_construct
-        construct = build_construct(fp_name=fp_name, include_utr=include_utr)
-        cargo_seq = construct.cargo_sequence
-
-    tools = get_tools_instance(insertion_site=insertion_site)
-
-    # Realistic reporter scaffold (default), consistent with decima_optimize: score
-    # the enhancer UPSTREAM of the beta-globin minimal promoter driving mNeonGreen +
-    # SV40 polyA. An explicit fp_name/cargo_seq or legacy_scaffold=True reverts to the
-    # legacy element-at-TSS EBFP model. Passed PER-CALL so it never depends on
-    # leftover singleton state.
-    from agenticcre.construct import build_scaffold
-    explicit_cargo = fp_name is not None or cargo_seq != EBFP_CARGO_SEQ
-    if legacy_scaffold or explicit_cargo:
-        mp_seq = ""
-    else:
-        scaffold = build_scaffold()
-        cargo_seq = scaffold.transcript_body
-        mp_seq = scaffold.minimal_promoter_seq
-    provenance = _scaffold_provenance(
-        mp_seq, cargo_seq, insertion_site, explicit_cargo, legacy_scaffold)
-    predictions = tools.predict_activity(
-        element_sequence=sequence,
-        cargo_seq=cargo_seq,
-        minimal_promoter_seq=mp_seq,
+    cassette = reporter_cassette_from_env(_reporter_cassette)
+    mp_seq, cargo_seq, insertion_site, provenance = _resolve_reporter_scaffold(
+        cassette, cargo_seq, fp_name, insertion_site, include_utr, legacy_scaffold
     )
+    if cassette is not None:
+        args = cassette.prediction_args(cassette.element if sequence is None else sequence)
+    else:
+        if sequence is None:
+            raise ValueError("A sequence is required for Decima prediction.")
+        args = dict(element_sequence=sequence, cargo_seq=cargo_seq, minimal_promoter_seq=mp_seq)
+    tools = _get_scoring_instance(insertion_site, cassette)
+    predictions = tools.predict_activity(**args)
+    if cassette is not None:
+        provenance["checkpoint_provenance"] = tools.checkpoint_provenance
 
     result = {
         **provenance,
@@ -1476,6 +1508,8 @@ def decima_optimize(
     # legacy_scaffold=True (or an explicit fp_name/cargo_seq) => pre-2026-07 EBFP-at-TSS.
     legacy_scaffold: bool = False,
     seed: int = 42,
+    *,
+    _reporter_cassette: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Optimize DNA sequence for target cell type specificity.
@@ -1663,48 +1697,25 @@ def decima_optimize(
         ratio_epsilon = default_ratio_epsilon()
     ratio_epsilon = float(ratio_epsilon)
 
-    # Resolve cargo from construct registry if fp_name provided
-    if fp_name is not None and cargo_seq:
-        raise ValueError("Cannot specify both fp_name and cargo_seq. Use one or the other.")
-    if fp_name is not None:
-        from agenticcre.construct import build_construct
-        construct = build_construct(fp_name=fp_name, include_utr=include_utr)
-        cargo_seq = construct.cargo_sequence
-        if verbose:
-            print(f"Using {fp_name} cargo from construct registry ({len(cargo_seq)} bp)")
-
-    tools = get_tools_instance(insertion_site=insertion_site)
-
-    # Realistic reporter scaffold (default): model the enhancer UPSTREAM of a
-    # minimal promoter driving FP+polyA, matching the wet-lab reporter. An explicit
-    # fp_name/cargo_seq, or legacy_scaffold=True, reproduces the pre-2026-07
-    # element-at-TSS EBFP model (no minimal promoter). Set on the tools instance; the
-    # ISM optimize_sequence inherits it (the gradient/FastSeqProp path uses legacy
-    # placement and is scaffold-unaware). ISM still mutates only the enhancer.
-    # get_tools_instance() resets this to '' on entry, so it never leaks across tools.
-    from agenticcre.construct import build_scaffold
-    explicit_cargo = fp_name is not None or cargo_seq != EBFP_CARGO_SEQ
-    if legacy_scaffold or explicit_cargo:
-        tools.minimal_promoter_seq = ''
-    else:
-        scaffold = build_scaffold()
-        cargo_seq = scaffold.transcript_body
-        tools.minimal_promoter_seq = scaffold.minimal_promoter_seq
-        if verbose:
-            print(
-                f"Using realistic scaffold: {scaffold.minimal_promoter.full_name} "
-                f"+ {scaffold.fp.name} + SV40 polyA "
-                f"(minP {len(scaffold.minimal_promoter_seq)}bp, cargo {len(cargo_seq)}bp)"
-            )
-
-    provenance = _scaffold_provenance(
-        tools.minimal_promoter_seq, cargo_seq, insertion_site, explicit_cargo, legacy_scaffold)
-
-    # Generate random sequence if not provided
-    if start_sequence is None:
+    cassette = reporter_cassette_from_env(_reporter_cassette)
+    mp_seq, cargo_seq, insertion_site, provenance = _resolve_reporter_scaffold(
+        cassette, cargo_seq, fp_name, insertion_site, include_utr, legacy_scaffold
+    )
+    if cassette is not None:
+        if start_sequence is not None and cassette.validate_element(start_sequence) != cassette.element:
+            raise ValueError("ISM must start from the editable interval of the imported reporter.")
+        start_sequence = cassette.element
+    elif start_sequence is None:
         start_sequence = generate_random_sequence(element_length, seed=seed)
         if verbose:
             print(f"Generated random starting sequence: {len(start_sequence)} bp")
+
+    tools = _get_scoring_instance(insertion_site, cassette)
+    if cassette is None:
+        tools.minimal_promoter_seq = mp_seq
+    if verbose:
+        print(f"Using {provenance['scaffold']} scaffold "
+              f"(minP {len(mp_seq)}bp, cargo {len(cargo_seq)}bp)")
 
     temporal_objective = None
     if temporal_pattern is not None:
@@ -1753,7 +1764,11 @@ def decima_optimize(
     # off. Empty rather than None: the result dict calls `.get` on it.
     resolution: Dict[str, Any] = {}
 
-    initial_pred = tools.predict_activity(start_sequence, cargo_seq)
+    if cassette is None:
+        initial_pred = tools.predict_activity(start_sequence, cargo_seq)
+    else:
+        initial_pred = tools.predict_activity(**cassette.prediction_args(start_sequence))
+        provenance["checkpoint_provenance"] = tools.checkpoint_provenance
     if temporal_objective is not None:
         initial_diagnostics = temporal_objective.get_diagnostics(initial_pred)
         start_score = float(initial_diagnostics["total_score"])
@@ -1937,6 +1952,7 @@ def decima_optimize(
         objective_mode=objective_mode,
         ratio_epsilon=ratio_epsilon,
         softmin_beta=softmin_beta,
+        **({"reporter_cassette": cassette} if cassette is not None else {}),
     )
 
     # Check if converged early
@@ -2093,6 +2109,11 @@ def decima_optimize(
         "history": history_records,  # Per-round optimization history
         "output_csv": output_csv,  # Path where history was saved
     }
+
+    if cassette is not None:
+        optimized_cassette = cassette.with_element(output["best_sequence"])
+        output["optimized_cassette_sequence"] = optimized_cassette
+        output["optimized_cassette_sha256"] = hashlib.sha256(optimized_cassette.encode("ascii")).hexdigest()
 
     # On a single-target, non-temporal log_gap run, best_score IS a log_gap, so
     # it carries the same identity block decima_predict emits and the two

@@ -56,6 +56,7 @@ if TYPE_CHECKING:
     import torch
 
 from agenticcre.data import paths
+from agenticcre.construct.reporter_import import reporter_cassette_from_env
 
 # Path to local ledidi installation (env / configs/paths.yaml; may be None)
 LEDIDI_PATH = paths.resolve("ledidi_repo")
@@ -567,6 +568,7 @@ def ledidi_edit(
     allow_zero_edits: bool = False,  # opt out of the zero-edit guard; see below
     verbose: bool = True,
     output_csv: Optional[str] = None,
+    _reporter_cassette: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Edit a DNA sequence using gradient-based optimization (Ledidi).
@@ -650,6 +652,16 @@ def ledidi_edit(
     import torch
     import numpy as np
 
+    cassette = reporter_cassette_from_env(_reporter_cassette)
+    if cassette is not None:
+        if (cargo_seq is not None or minimal_promoter_seq is not None
+                or insertion_site not in (None, cassette.insertion_site)):
+            raise ValueError("The imported reporter fixes the promoter, cargo and insertion site.")
+        if cassette.validate_element(sequence) != cassette.element:
+            raise ValueError("Ledidi must start from the editable interval of the imported reporter.")
+        sequence = cassette.element
+        insertion_site = cassette.insertion_site
+
     # Check if ledidi is available
     if not _check_ledidi_available():
         return {
@@ -666,7 +678,7 @@ def ledidi_edit(
     # argument resolves to the registry default (pIGLET14a, chr14) since 0826546
     # / PR #218, while the benchmark harness scores at the legacy chr4 MHB locus.
     from agenticcre.sdk.tools import decima_tools as _decima_tools
-    tools = _decima_tools.get_tools_instance(insertion_site=insertion_site)
+    tools = _decima_tools._get_scoring_instance(insertion_site, cassette)
     tools._load_model()
 
     # Resolve the scaffold, then SET IT ON THE INSTANCE. get_tools_instance()
@@ -690,24 +702,26 @@ def ledidi_edit(
     #
     # An explicit cargo_seq or minimal_promoter_seq turns the default off, so
     # cargo_seq='' with minimal_promoter_seq='' still selects the bare element.
-    cargo_seq, minimal_promoter_seq, scaffold_source = _resolve_scaffold(
-        cargo_seq, minimal_promoter_seq, verbose=verbose,
-    )
+    if cassette is None:
+        cargo_seq, minimal_promoter_seq, scaffold_source = _resolve_scaffold(
+            cargo_seq, minimal_promoter_seq, verbose=verbose,
+        )
+        if minimal_promoter_seq is not None:
+            tools.minimal_promoter_seq = minimal_promoter_seq
+        mp_seq = tools.minimal_promoter_seq or ""
+        upstream = sequence
+    else:
+        cargo_seq, mp_seq = cassette.transcript_body, cassette.promoter_seq
+        scaffold_source = "imported_reporter"
+        upstream = cassette.prediction_args(sequence)["element_sequence"]
 
-    if minimal_promoter_seq is not None:
-        tools.minimal_promoter_seq = minimal_promoter_seq
-    mp_seq = tools.minimal_promoter_seq or ""
+    if not sequence:
+        raise ValueError("element_length must be >= 1, got 0")
 
-    # Where the element sits in the window. Promoter-anchored when mp_seq is
-    # non-empty, element-at-TSS when it is empty -- read out of
-    # assemble_scaffolded_window, the function the scoring path uses.
-    from agenticcre.tools.zebrafish_decima_tools import (
-        assemble_scaffolded_window,
-        scaffold_layout,
-    )
-    element_start, _frozen_tail, _layout_mask = scaffold_layout(
-        len(sequence), mp_seq, cargo_seq, tools.tss_offset, tools.window_size,
-    )
+    def predict(element):
+        if cassette is not None:
+            return tools.predict_activity(**cassette.prediction_args(element))
+        return tools.predict_activity(element, cargo_seq=cargo_seq)
 
     # Filter tasks for target and background
     target_tasks, background_tasks = tools.filter_celltypes(
@@ -730,12 +744,22 @@ def ledidi_edit(
 
     # Convert sequence to one-hot encoding
     X = _sequence_to_onehot(sequence)
-    X_tensor = torch.tensor(X, dtype=torch.float32).to(device)
+    original_element_onehot = torch.tensor(X, dtype=torch.float32, device=device)
+
+    from grelu.sequence.format import strings_to_one_hot
+    from agenticcre.tools.zebrafish_decima_tools import assemble_scaffolded_window
+    full_seq_with_element, model_mask = assemble_scaffolded_window(
+        tools._get_full_sequence(), upstream, mp_seq, cargo_seq,
+        tools.tss_offset, tools.window_size,
+    )
+    insert_start = int(np.flatnonzero(model_mask)[0])
+    element_start = insert_start + (len(cassette.fixed_prefix) if cassette is not None else 0)
+    X_full = strings_to_one_hot(full_seq_with_element, add_batch_axis=True).float().to(device)
 
     # Get initial predictions. Scored in the same element+cargo construct, and
     # under the same objective, as the final score below.
     with torch.no_grad():
-        initial_pred = tools.predict_activity(sequence, cargo_seq=cargo_seq)
+        initial_pred = predict(sequence)
         start_target = float(initial_pred[target_indices].mean())
         start_background = float(initial_pred[background_indices].mean())
         start_score, start_guard = _score(
@@ -749,8 +773,8 @@ def ledidi_edit(
             print(f"[GUARD] start_score was FLOORED: {start_guard}. "
                   f"It is a substitute, not a measurement.")
 
-    # Create a wrapper model that works with full-length sequences
-    # Ledidi will optimize the full sequence but with input_mask restricting edits to element region
+    # The oracle always receives a full genomic window. For an imported
+    # cassette only the editable interval is supplied by Ledidi.
     #
     # The edit penalty is kept OUT of this wrapper. It is Ledidi's own linear
     # input_loss, narrowed to the element region by _element_input_loss, so that
@@ -783,11 +807,12 @@ def ledidi_edit(
 
             # Mask the whole insert, matching the span assemble_scaffolded_window
             # marks on the scoring path.
-            self.register_buffer('model_mask', _build_model_mask(
-                self.window_size, self.tss_offset,
-                self.element_length, self.cargo_length,
-                self.minimal_promoter_length,
-            ))
+            self.register_buffer('model_mask', torch.as_tensor(model_mask, dtype=torch.float32).unsqueeze(0))
+            if cassette is not None:
+                # Ledidi receives only the editable bases. Frozen slices retain
+                # their exact encoding, including ambiguous genomic bases.
+                self.register_buffer('fixed_left', X_full[:, :, :self.element_start])
+                self.register_buffer('fixed_right', X_full[:, :, self.element_start + self.element_length:])
 
             self.register_buffer('target_idx', torch.tensor(target_idx, dtype=torch.long))
             self.register_buffer('bg_idx', torch.tensor(bg_idx, dtype=torch.long))
@@ -819,11 +844,16 @@ def ledidi_edit(
         def forward(self, x):
             """
             Args:
-                x: (batch, 4, window_size) - full one-hot sequence from Ledidi
+                x: (batch, 4, length), where length is the editable interval
+                    for an imported cassette, otherwise the full window.
             Returns:
                 (batch, 1) - negative specificity, one value per sequence.
             """
             batch_size = x.shape[0]
+
+            if cassette is not None:
+                x = torch.cat((self.fixed_left.expand(batch_size, -1, -1), x,
+                               self.fixed_right.expand(batch_size, -1, -1)), dim=2)
 
             # Append mask channel to sequence
             mask_expanded = self.model_mask.unsqueeze(0).expand(batch_size, -1, -1)
@@ -858,9 +888,6 @@ def ledidi_edit(
 
             return neg_specificity  # (batch, 1)
 
-    # The starting element, one-hot. Sets the wrapper's element_length.
-    original_element_onehot = torch.tensor(X, dtype=torch.float32).to(device)  # (1, 4, element_length)
-
     wrapped_model = FullSequenceWrapper(
         tools,
         target_indices,
@@ -873,19 +900,6 @@ def ledidi_edit(
         element_start=element_start,
     ).to(device)
 
-    # Prepare full-length input sequence (element embedded in genomic context).
-    # Built by assemble_scaffolded_window itself, so the starting construct is
-    # byte-identical to the one predict_activity scores. Hand-splicing the insert
-    # at tss_offset is what put the Ledidi arm 129 bp downstream of its own
-    # scoring on the real reporter. Edits stay element-only: everything outside
-    # the element window is pinned by initial_weights below.
-    from grelu.sequence.format import strings_to_one_hot
-    full_seq_with_element, _ = assemble_scaffolded_window(
-        tools._get_full_sequence(), sequence, mp_seq, cargo_seq,
-        tools.tss_offset, tools.window_size,
-    )
-    X_full = strings_to_one_hot(full_seq_with_element, add_batch_axis=True).float().to(device)
-
     # Pin every position outside the element window to its original base.
     # A per-position constant applied to all four bases cancels in Ledidi's
     # softmax, so the previous all-base -1000 was inert and left the whole
@@ -893,9 +907,14 @@ def ledidi_edit(
     # position does not currently hold. -1000 rather than -inf avoids NaN in
     # backprop.
     element_window = (element_start, element_start + len(sequence))
-    initial_weights = _build_position_lock(
-        X_full, lock_value=-1000.0, editable=element_window,
-    ).to(device)
+    if cassette is None:
+        optimizer_input = X_full
+        optimizer_start = element_start
+        initial_weights = _build_position_lock(X_full, lock_value=-1000.0, editable=element_window)
+    else:
+        optimizer_input = original_element_onehot
+        optimizer_start = 0
+        initial_weights = None
 
     if verbose:
         print(f"[DEBUG] Full sequence input shape: {X_full.shape}")
@@ -906,7 +925,10 @@ def ledidi_edit(
         print(f"[DEBUG] Cargo length: {len(cargo_seq)} bp (inserted, masked, locked)")
         print(f"[DEBUG] Edit lambda: {l} per edit, linear, element region only "
               f"(not the full {tools.window_size} bp window)")
-        print(f"[DEBUG] Position lock: per-base -1000 outside the element window")
+        if cassette is not None:
+            print("[DEBUG] Only the imported editable interval is passed to Ledidi")
+        else:
+            print("[DEBUG] Position lock: per-base -1000 outside the element window")
 
     # Ledidi minimises (model_output - y_bar)^2, and this wrapper's "output" IS
     # the loss: -specificity + l * edit_penalty. So y_bar is literally the
@@ -936,19 +958,19 @@ def ledidi_edit(
         # Debug: verify the wrapped model works with gradients
         if verbose:
             print("[DEBUG] Testing gradient flow...")
-            test_x = X_full.clone().requires_grad_(True)
+            test_x = optimizer_input.clone().requires_grad_(True)
             test_out = wrapped_model(test_x)
             test_loss = (test_out - y_bar).pow(2).mean()
             test_loss.backward()
             if test_x.grad is not None:
-                grad_in_region = test_x.grad[:, :, element_start:element_start + len(sequence)]
+                grad_in_region = test_x.grad[:, :, optimizer_start:optimizer_start + len(sequence)]
                 print(f"[DEBUG] Gradient test PASSED - element region grad norm: {grad_in_region.norm().item():.6f}")
             else:
                 print("[DEBUG] Gradient test FAILED - no gradient computed")
 
         result = ledidi(
             wrapped_model,
-            X_full,
+            optimizer_input,
             y_bar,
             device=device,
             # Always on: the history is the only record of how many iterations
@@ -962,7 +984,7 @@ def ledidi_edit(
             # where the squaring multiplied it by 2 * |residual|.
             l=l,
             input_loss=_element_input_loss(
-                element_start, len(sequence), tools.window_size
+                optimizer_start, len(sequence), optimizer_input.shape[-1]
             ),
             batch_size=batch_size,
             max_iter=max_iter,
@@ -970,7 +992,7 @@ def ledidi_edit(
             lr=learning_rate,
             eps=eps,  # Higher eps reduces base flip difficulty
             verbose=verbose,
-            initial_weights=initial_weights,  # Use large negative weights instead of input_mask to avoid NaN
+            initial_weights=initial_weights,
         )
 
         # ledidi returns [X_bar, history] whenever return_history is set.
@@ -999,9 +1021,11 @@ def ledidi_edit(
     if len(X_edited_np.shape) == 3:
         X_edited_np = X_edited_np[0]  # Take first from batch
 
-    # Extract only the element region (not the full 524kb sequence). Read at
-    # element_start, the same offset the element was written to.
-    element_onehot = X_edited_np[:, element_start:element_start + len(sequence)]
+    # An imported interval is the whole optimizer tensor. Other runs extract
+    # the element from its offset in the genomic window.
+    if cassette is not None and X_edited_np.shape != (4, len(sequence)):
+        raise LedidiError("Ledidi returned a sequence outside the imported editable interval.")
+    element_onehot = X_edited_np[:, optimizer_start:optimizer_start + len(sequence)]
     edited_sequence = _onehot_to_sequence(element_onehot)
 
     # Count and identify edits
@@ -1051,7 +1075,7 @@ def ledidi_edit(
 
     # Get final predictions
     with torch.no_grad():
-        final_pred = tools.predict_activity(edited_sequence, cargo_seq=cargo_seq)
+        final_pred = predict(edited_sequence)
         final_target = float(final_pred[target_indices].mean())
         final_background = float(final_pred[background_indices].mean())
         final_score, final_guard = _score(
@@ -1121,6 +1145,7 @@ def ledidi_edit(
 
     return {
         "edited_sequence": edited_sequence,
+        **({"checkpoint_provenance": tools.checkpoint_provenance} if cassette is not None else {}),
         "original_sequence": sequence,
         "num_edits": num_edits,
         "edit_positions": edit_positions,
@@ -1164,7 +1189,7 @@ def ledidi_optimize(
     target_celltype: str,
     start_sequence: Optional[str] = None,
     timepoint: str = "16hpf",
-    element_length: int = 200,
+    element_length: Optional[int] = None,
     max_iter: int = 500,
     learning_rate: float = 1.0,
     tau: float = 1.0,
@@ -1193,6 +1218,7 @@ def ledidi_optimize(
     allow_zero_edits: bool = False,
     verbose: bool = True,
     output_csv: Optional[str] = None,
+    _reporter_cassette: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Optimize a DNA sequence for cell-type specificity using Ledidi.
@@ -1206,7 +1232,8 @@ def ledidi_optimize(
         target_celltype: Target cell type to optimize for (e.g., 'myotome')
         start_sequence: Starting DNA sequence. If None, generates random sequence.
         timepoint: Developmental timepoint (e.g., '16hpf')
-        element_length: Length of random sequence if start_sequence not provided
+        element_length: Length of random sequence (default 200), or the length
+            of the editable interval when a reporter cassette is imported.
         max_iter: Maximum gradient descent iterations per restart
         learning_rate: Gradient descent learning rate
         tau: Gumbel-Softmax temperature (default: 1.0)
@@ -1243,9 +1270,16 @@ def ledidi_optimize(
     """
     from agenticcre.sdk.tools.decima_tools import generate_random_sequence
 
-    # Generate starting sequence if not provided
-    if start_sequence is None:
-        start_sequence = generate_random_sequence(element_length)
+    cassette = reporter_cassette_from_env(_reporter_cassette)
+    if cassette is not None:
+        if n_restarts != 1 or seed is not None:
+            raise ValueError("The imported reporter requires one Ledidi start from its editable interval.")
+        if element_length is not None and element_length != len(cassette.element):
+            raise ValueError("element_length must match the imported editable interval.")
+        if start_sequence is None:
+            start_sequence = cassette.element
+    elif start_sequence is None:
+        start_sequence = generate_random_sequence(200 if element_length is None else element_length)
         if verbose:
             print(f"Generated random starting sequence: {len(start_sequence)} bp")
 
@@ -1320,6 +1354,7 @@ def ledidi_optimize(
                 allow_zero_edits=allow_zero_edits,
                 verbose=verbose,
                 output_csv=restart_csv,
+                _reporter_cassette=_reporter_cassette,
             )
         except LedidiError as exc:
             # One restart making no edits is survivable when others do. Record
@@ -1331,6 +1366,7 @@ def ledidi_optimize(
         all_results.append(result)
 
         if "error" in result:
+            failures.append(f"restart {restart}: {result['error']}")
             continue
         if result.get("score_guard") is not None:
             guarded_results.append(result)
@@ -1372,7 +1408,7 @@ def ledidi_optimize(
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         output_csv = f"optimization_history_ledidi_{target_celltype}_{timepoint}_{timestamp}.csv"
 
-    return {
+    output = {
         "best_sequence": best_result["edited_sequence"],
         "best_score": best_result["final_score"],
         "start_score": best_result["start_score"],
@@ -1406,6 +1442,16 @@ def ledidi_optimize(
         "all_results": all_results if n_restarts > 1 else None,
         "output_csv": output_csv,
     }
+    if cassette is not None:
+        optimized = cassette.with_element(output["best_sequence"])
+        output.update(
+            scaffold="imported_reporter", reporter_cassette=cassette.metadata,
+            checkpoint_provenance=best_result["checkpoint_provenance"],
+            objective_mode=best_result["objective_mode"], placement=best_result["placement"],
+            optimized_cassette_sequence=optimized,
+            optimized_cassette_sha256=hashlib.sha256(optimized.encode("ascii")).hexdigest(),
+        )
+    return output
 
 
 def ledidi_compare_to_ism(
@@ -1611,8 +1657,7 @@ LEDIDI_TOOL_SCHEMAS = [
                 },
                 "element_length": {
                     "type": "integer",
-                    "description": "Length of random sequence if start_sequence not provided",
-                    "default": 200
+                    "description": "Editable interval length for an imported reporter. Random starts default to 200 bp."
                 },
                 "max_iter": {
                     "type": "integer",

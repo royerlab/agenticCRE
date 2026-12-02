@@ -15,7 +15,7 @@ import os
 import sys
 import json
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import TYPE_CHECKING, Dict, List, Optional
 
 try:
     import typer
@@ -33,6 +33,9 @@ from .display import AgenticCREDisplay, TaskStatus
 from .orchestrator import CLIOrchestrator
 from . import banner as _banner
 from .theme import make_console
+
+if TYPE_CHECKING:
+    from agenticcre.construct.reporter_import import ReporterCassette
 
 # Create Typer app
 app = typer.Typer(
@@ -66,6 +69,81 @@ def print_banner():
         quiet=_UI_OPTS["quiet"],
         big=_UI_OPTS["big"],
     )
+
+
+def _load_design_cassette(
+    path: Path,
+    editable_interval: Optional[str],
+    cassette_interval: Optional[str],
+    insertion_site: Optional[str],
+    *,
+    batch: bool,
+) -> "ReporterCassette":
+    """Use the same local DNA snapshot for landmark review and model input."""
+    from agenticcre.construct import get_insertion_site, list_insertion_sites
+    from agenticcre.construct.reporter_import import (
+        parse_reporter_cassette, read_reporter_record, reporter_landmarks,
+    )
+
+    if batch and (not editable_interval or not insertion_site):
+        raise typer.BadParameter(
+            "With --cassette-file, batch mode requires --editable-interval and --cassette-site."
+        )
+    try:
+        record = read_reporter_record(path)
+    except (OSError, ValueError) as exc:
+        raise typer.BadParameter(str(exc), param_hint="--cassette-file") from exc
+    needs_cassette_span = record.circular and cassette_interval is None
+    if not batch and (not editable_interval or not insertion_site or needs_cassette_span):
+        landmarks = reporter_landmarks(record)
+        if not landmarks:
+            raise typer.BadParameter("No recognized reporter landmarks found in the input record.")
+        typer.echo(f"Record length {len(record.sequence)} bp. Reporter registry matches (1-based inclusive):")
+        for name, start, end in landmarks[:30]:
+            typer.echo(f"  {name}  {start}-{end}")
+        if len(landmarks) > 30:
+            typer.echo(f"Showing 30 of {len(landmarks)} matches.")
+        if needs_cassette_span:
+            cassette_interval = typer.prompt("Forward, non-wrapping cassette interval on circular record (START-END)")
+        elif cassette_interval is None:
+            cassette_interval = typer.prompt(
+                "Reporter cassette interval within the record (START-END; Enter for entire record)",
+                default="", show_default=False,
+            ) or None
+    if not editable_interval:
+        editable_interval = typer.prompt("Editable interval in the record (START-END, 1-based inclusive)")
+    if not insertion_site:
+        sites = [name for name in list_insertion_sites() if get_insertion_site(name).species == "zebrafish"]
+        insertion_site = typer.prompt(f"Zebrafish insertion site ({', '.join(sites)})")
+    try:
+        return parse_reporter_cassette(
+            record, editable_interval, insertion_site, cassette_interval=cassette_interval,
+        )
+    except (OSError, ValueError) as exc:
+        raise typer.BadParameter(str(exc), param_hint="--cassette-file") from exc
+
+
+_CASSETTE_FASTA = "optimized_cassette.fasta"
+_CASSETTE_HEADER = ">optimized_reporter_cassette\n"
+
+
+def _prepare_cassette_output(output: Path, importing: bool) -> None:
+    """Preserve the prior export while reserving the current run's FASTA name."""
+    from uuid import uuid4
+
+    destination = output / _CASSETTE_FASTA
+    if not os.path.lexists(destination):
+        return
+    if destination.is_file() and not destination.is_symlink():
+        with destination.open("rb") as stream:
+            generated = stream.readline(64) == _CASSETTE_HEADER.encode("ascii")
+        if generated:
+            # A cancelled run may never reach _save_results. Move the prior
+            # export out of the current name before starting the new SDK run.
+            destination.rename(output / f"optimized_cassette.previous-{uuid4().hex}.fasta")
+            return
+    if importing:
+        raise typer.BadParameter(f"{destination} already exists and is not a generated cassette export.")
 
 
 @app.command()
@@ -163,6 +241,21 @@ def design(
              "method, runs without one). An explicit value overrides both the "
              "probe and $AGENTICCRE_DEFAULT_OPTIMIZER.",
     ),
+    cassette_file: Optional[Path] = typer.Option(
+        None, "--cassette-file", "--cassette-fasta", exists=True, dir_okay=False, readable=True,
+        help="Single-record FASTA or GenBank file containing a zebrafish fluorescent reporter cassette.",
+    ),
+    editable_interval: Optional[str] = typer.Option(
+        None, "--editable-interval", metavar="START-END",
+        help="Enhancer bases to edit, in 1-based inclusive coordinates of the input record.",
+    ),
+    cassette_interval: Optional[str] = typer.Option(
+        None, "--cassette-interval", metavar="START-END",
+        help="Reporter cassette within a forward-oriented input record (1-based inclusive; default: entire record).",
+    ),
+    cassette_site: Optional[str] = typer.Option(
+        None, "--cassette-site", help="Registered zebrafish genomic insertion site for the supplied cassette.",
+    ),
     execution_profile: str = typer.Option(
         "tool-only", "--execution-profile",
         help="SDK tools: 'tool-only' (default) or 'trusted-shell' (unrestricted shell access).",
@@ -186,6 +279,31 @@ def design(
         raise typer.BadParameter("--no-ui is batch mode and cannot be combined with --interactive")
     if no_ui and not goal and not demo:
         raise typer.BadParameter("--no-ui requires a goal")
+    reporter_cassette = None
+    if cassette_file is None:
+        if any(value is not None for value in (editable_interval, cassette_interval, cassette_site)):
+            raise typer.BadParameter("Cassette coordinates and site require --cassette-file (or --cassette-fasta).")
+    else:
+        if (demo or dry_run or engine != "sdk" or organism != "zebrafish"
+                or execution_profile != "tool-only"):
+            raise typer.BadParameter(
+                "--cassette-file requires a live zebrafish SDK design with --execution-profile tool-only."
+            )
+        from agenticcre.sdk.prompts import resolve_default_optimizer
+
+        try:
+            optimizer = resolve_default_optimizer(None if optimizer.strip().lower() == "auto" else optimizer)
+        except ValueError as exc:
+            raise typer.BadParameter(str(exc), param_hint="--optimizer") from exc
+        reporter_cassette = _load_design_cassette(
+            cassette_file, editable_interval, cassette_interval, cassette_site, batch=no_ui,
+        )
+        if output and any(
+            (cassette_file.resolve() == (output / name).resolve()
+             or ((output / name).is_file() and (output / name).samefile(cassette_file)))
+            for name in (_CASSETTE_FASTA, "sequence.txt", "design_result.json", "summary.txt")
+        ):
+            raise typer.BadParameter("Choose an --output directory separate from the input record.")
     print_banner()
 
     # Handle demo mode first (takes precedence over dry-run)
@@ -223,6 +341,7 @@ def design(
     # Create output directory if specified
     if output:
         output.mkdir(parents=True, exist_ok=True)
+        _prepare_cassette_output(output, importing=reporter_cassette is not None)
 
     # Resolve the default model per engine. The legacy AgenticCREClient (used by
     # --engine legacy and --dry-run) sends a `temperature`, which newer models
@@ -237,10 +356,10 @@ def design(
         _run_dry_run(goal, organism, model, max_turns, output, verbose, use_ui=not no_ui)
     elif no_ui:
         _run_plain(goal, organism, model, max_turns, output, verbose, execution, slurm_poll, engine, optimizer,
-                   execution_profile=execution_profile)
+                   execution_profile=execution_profile, reporter_cassette=reporter_cassette)
     else:
         _run_with_ui(goal, organism, model, max_turns, output, verbose, execution, slurm_poll, engine, optimizer,
-                     execution_profile=execution_profile)
+                     execution_profile=execution_profile, reporter_cassette=reporter_cassette)
 
 
 def _run_demo_mode(
@@ -463,6 +582,15 @@ def _exit_for_result(result):
         raise typer.Exit(code)
 
 
+def _optimizer_summary(optimizer: str, reporter_cassette: Optional["ReporterCassette"]) -> str:
+    """Pin the default optimizer before constructing the SDK agent's prompt."""
+    if reporter_cassette is not None:
+        return f"Optimizer: {optimizer} (imported reporter cassette)"
+    from .compute_policy import apply_compute_policy
+
+    return apply_compute_policy(optimizer).summary_line()
+
+
 def _run_with_ui(
     goal: str,
     organism: str,
@@ -475,6 +603,7 @@ def _run_with_ui(
     engine: str = "sdk",
     optimizer: str = "auto",
     execution_profile: str = "tool-only",
+    reporter_cassette: Optional["ReporterCassette"] = None,
 ):
     """Run design with rich UI.
 
@@ -495,13 +624,7 @@ def _run_with_ui(
         if execution_mode != "auto":
             os.environ["AGENTICCRE_EXECUTION_MODE"] = execution_mode
 
-        # Pin the optimizer from the probed hardware. This must happen before
-        # the agent is built: the prompt is what routes the optimizer, and it
-        # is constructed inside run_agent below.
-        from .compute_policy import apply_compute_policy
-
-        decision = apply_compute_policy(optimizer)
-        console.print(f"[dim]{decision.summary_line()}[/dim]")
+        console.print(f"[dim]{_optimizer_summary(optimizer, reporter_cassette)}[/dim]")
 
         log_dir = str(output) if output else None
 
@@ -520,6 +643,8 @@ def _run_with_ui(
                 log_dir=log_dir,
                 repl=False,
                 execution_profile=execution_profile,
+                reporter_cassette=reporter_cassette,
+                cassette_optimizer=optimizer if reporter_cassette else "ism",
             ))
         except KeyboardInterrupt:
             console.print("\n[yellow]Design cancelled by user[/yellow]")
@@ -596,6 +721,7 @@ def _run_plain(
     engine: str = "sdk",
     optimizer: str = "auto",
     execution_profile: str = "tool-only",
+    reporter_cassette: Optional["ReporterCassette"] = None,
 ):
     """Run design without rich UI.
 
@@ -620,12 +746,7 @@ def _run_plain(
         if execution_mode != "auto":
             os.environ["AGENTICCRE_EXECUTION_MODE"] = execution_mode
 
-        # Pin the optimizer from the probed hardware, before the agent (and so
-        # the prompt that routes the optimizer) is built.
-        from .compute_policy import apply_compute_policy
-
-        decision = apply_compute_policy(optimizer)
-        console.print(decision.summary_line())
+        console.print(_optimizer_summary(optimizer, reporter_cassette))
 
         log_dir = str(output) if output else None
 
@@ -639,6 +760,8 @@ def _run_plain(
             confirm_design_plan=False,
             clarify_at_start=False,
             execution_profile=execution_profile,
+            reporter_cassette=reporter_cassette,
+            cassette_optimizer=optimizer if reporter_cassette else "ism",
         ))
 
         if result is None:
@@ -711,6 +834,14 @@ def _save_results(result, output: Path):
         seq_file = output / "sequence.txt"
         with open(seq_file, 'w') as f:
             f.write(result.designed_sequence)
+
+    # The SDK sets this field only for an optimization verified against the
+    # imported cassette. The FASTA contains the modeled insert, even when
+    # the input file also contained a plasmid backbone.
+    cassette = result.metadata.get("optimized_cassette_sequence")
+    if result.success and cassette:
+        with (output / _CASSETTE_FASTA).open("x", encoding="ascii") as handle:
+            handle.write(f"{_CASSETTE_HEADER}{cassette}\n")
 
     # Save summary
     summary_file = output / "summary.txt"

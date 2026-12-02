@@ -133,6 +133,35 @@ asyncio.run(main())"
 Counting `^@tool(` across the server files and `session_reports.py` gives the same total. This
 inventory check does not exercise each tool's scientific behavior.
 
+### Who chooses the dataset, oracle, objective, and optimizer?
+
+“Design a 200-bp synthetic enhancer for zebrafish notochord at 16 hpf” specifies the
+length, organism, cell type, and stage. In the SDK workflow, the remaining choices have
+different owners.
+
+| Decision | Who chooses and who executes |
+|---|---|
+| Discovery dataset | The zebrafish design workflow specifies the configured Zebrahub RNA atlas. The **Biologist** checks the notochord label at 16 hpf, identifies marker genes, and retrieves candidate regulatory DNA. |
+| Scoring oracle | **Runtime configuration** selects the zebrafish Decima checkpoint before the run. The Biologist checks target coverage and the **AI/ML Scientist** scores sequences. Zebrahub Decima has a notochord output at 16 hpf. DanioCell Decima scores the broader 14–21 hpf bin. |
+| Objective function | The **user** can name an objective. Otherwise the **orchestrator** uses the downstream experiment to choose one and passes it to the AI/ML Scientist. For zebrafish ISM, the reporter default is `log_gap`. An interactive run asks about the experiment and off-target tolerance. With clarification disabled, this prompt defaults to a transgenic reporter and balanced tolerance. [Experiment-to-objective table](src/agenticcre/sdk/prompts.py#L659) |
+| Optimizer | The **CLI** honors an explicit `--optimizer ism` or `--optimizer ledidi`. In auto mode it uses `AGENTICCRE_DEFAULT_OPTIMIZER` if set, then the hardware recommendation (ISM for CUDA or SLURM, Ledidi otherwise). The user can change the choice interactively. The **AI/ML Scientist** calls the tool. The high-level Ledidi tool uses its own specificity loss. [CLI policy](src/agenticcre/cli/compute_policy.py) |
+
+For single-stage ISM, let **T** be predicted notochord activity and **B** the mean
+prediction for other cell types at the same stage. `target_only` maximizes **T**,
+`simple` maximizes **T − B**, and `log_gap` maximizes **ln(T + ε) − ln(B + ε)**
+(default ε = 0.1). Suppressing activity at other stages requires a temporal objective.
+The backend implements each named formula. Adding a new one requires a code change. To
+compare existing objectives, name them in the brief. The AI/ML Scientist runs each
+objective from the same starts, so the resulting designs can be compared on common
+metrics. [Objective definitions](docs/reference/objective-harness.md#2-single-target-objectives) · [Objective sweep PR #183](https://github.com/royerlab/agenticCRE/pull/183) · [Recorded sweep and Pareto ranking](examples/mhb_16hpf_demo_run/README.md)
+
+To check **what actually ran**, find the AI/ML Scientist’s optimizer call in the session’s
+`observation_log.jsonl` and read the `objective_mode` for each ISM run. In the archived notochord run, the **Computational
+Biologist** flagged excessive off-target activity after a first round using `log_gap`.
+The next round used `min_gap` to penalize the strongest off-target. The final report
+also lists `log_gap` as an evaluation metric for those revised designs.
+[Notochord run and trace](analysis/notochord-16hpf/README.md) · [Final report](analysis/notochord-16hpf/master_report.md)
+
 ## Security: what a live run grants
 
 SDK runs now default to the `tool-only` execution profile. The SDK receives an explicit
@@ -393,6 +422,38 @@ agenticcre stream "Design a muscle-specific enhancer at 16hpf"
 `--dry-run` uses mock scientific tools and forces direct execution, including on HPC
 login nodes. It does not submit scheduler jobs. It still makes live LLM requests and
 can incur API costs. A dry run does not validate checkpoint loading or model predictions.
+
+#### Optimize an interval in your zebrafish reporter
+
+Supply a single-record FASTA or GenBank map to `agenticcre design`. For a linear
+reporter cassette whose editable enhancer spans bases 51 through 250, run
+
+```bash
+agenticcre design "Optimize my reporter for zebrafish notochord at 16 hpf" \
+  --cassette-file my_reporter.fasta --editable-interval 51-250 \
+  --cassette-site pIGLET14a --output results/my_reporter
+```
+
+Both intervals use **1-based inclusive coordinates in the original record**.
+For a plasmid, also pass `--cassette-interval START-END` to identify the integrated
+reporter. The importer recognizes registry parts and preserves their intervening
+sequence. The editable interval must lie upstream of the minimal promoter. The
+cassette must run forward without crossing the record origin. [Supported reporter layouts and an archived map example](docs/construct-provenance.md#importing-a-reporter-map)
+
+The interactive CLI shows component coordinates and asks for missing settings. The
+orchestrator then uses `AskUserQuestion` to confirm the design plan, and the
+terminal displays the parsed bounds and site for approval. For batch runs, add
+`--no-ui` and supply the editable interval and site explicitly. ISM and Ledidi
+both use the same fixed cassette and genomic site for optimization and rescoring.
+For a verified design with a selected sequence, `--output` writes
+`optimized_cassette.fasta` containing the modeled cassette with the edit.
+
+Internal cassette tests currently select Ledidi. Its reported `simple` score is
+target activity minus mean background activity. Its training loss also accounts
+for distance from the requested specificity setpoint and the cost of edits.
+Before launch, switch the test
+back to ISM and verify the optimizer call and exported FASTA again.
+[Run the agent dry-run](docs/construct-provenance.md#internal-agent-dry-run-and-launch-check)
 
 The viewers below read files that an earlier run wrote. The paths are examples; this repository
 ships no `results/` or `logs/` directory. Point `agenticcre watch` at a file that does not exist

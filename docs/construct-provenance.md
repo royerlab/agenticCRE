@@ -43,6 +43,71 @@ sequence hashes, locus name, and the placement assumption. MCP exposes the flag;
 `return_full=True` exposes checkpoint-ordered per-task predictions for off-target
 analysis. Match indices with the same checkpoint's task metadata.
 
+## Importing a reporter map
+
+`agenticcre design --cassette-file` reads a single local FASTA or GenBank record.
+The CLI identifies registry parts by sequence and shows their coordinates when
+asking for missing settings. The user chooses the editable enhancer interval,
+the integrated cassette interval within a plasmid, and the zebrafish genomic
+insertion site. The orchestrator confirms this context with the experimental
+goal in the interactive design plan. GenBank parsing uses Biopython.
+
+The supported cassette contains up to 2,000 upstream regulatory bases, a forward
+registry minimal promoter, a 0–100 bp spacer, a forward registry fluorescent
+protein, a 0–100 bp linker and one terminal registry SV40 polyA sequence. The
+importer records the orientation of the polyA match and preserves the bases as
+supplied. This records sequence identity and orientation only. Both file
+intervals are contiguous and 1-based inclusive. The genomic insertion site is
+a separate coordinate supplied by the construct registry.
+
+For example, in the archived `5_NOTO_v2_ISM_NOTO16_C02_noto_v2_mNeongreen_tol2_v2.gb`
+map, bases 2273–2472 are the 200 bp immediately upstream of the minimal promoter.
+Selecting bases 2273–3500 as the modeled cassette retains the six-base spacer,
+mNeonGreen, the 47 bases following the reporter, and the reverse-oriented SV40
+match. To model this cassette at pIGLET14a, run
+
+```bash
+agenticcre design "Optimize the editable enhancer for zebrafish notochord at 16 hpf" \
+  --cassette-file 5_NOTO_v2_ISM_NOTO16_C02_noto_v2_mNeongreen_tol2_v2.gb \
+  --cassette-interval 2273-3500 --editable-interval 2273-2472 \
+  --cassette-site pIGLET14a --output results/notochord-reporter
+```
+
+Both ISM and Ledidi start from the supplied element. Each model call places the full
+selected cassette at the registered genomic site with every base outside the
+editable interval fixed. A verified selected result includes the original
+cassette identity, intervals, site and executed objective in `design_result.json`.
+Look for `checkpoint_provenance` in the prediction and optimizer results for
+the weight file the worker loaded. The CPU dry-run records its simulated
+oracle there. The CLI saves the reconstructed insert as
+`optimized_cassette.fasta` under `--output`.
+
+### Internal agent dry-run and launch check
+
+Internal reporter testing temporarily uses **Ledidi**. From an installed source
+checkout, run the live SDK agent against the CPU fixture and a synthetic reporter.
+Use a new output directory and an authenticated agent account.
+
+```bash
+python scripts/validation/cassette_agent_dry_run.py --optimizer ledidi --output results/cassette-ledidi-01
+```
+
+The dry-run uses an agent session and simulated activity scores. It checks the
+optimizer call and the exported cassette against the supplied editable interval.
+For internal runs of `agenticcre design`, select `--optimizer ledidi` explicitly.
+Ledidi starts once from the imported interval. The optimizer returns its hard
+sequence score as `objective_mode=simple` (target minus mean background).
+During training, its loss combines a squared deviation from the specificity
+setpoint with an edit penalty. Compare the baseline and edited sequence using
+the same score.
+
+**Before launch**, change `INTERNAL_TEST_OPTIMIZER` in
+`scripts/validation/cassette_agent_dry_run.py` back to **`ism`**. Clear any
+`AGENTICCRE_DEFAULT_OPTIMIZER=ledidi` override and repeat the cassette smoke
+test with the restored default. Run the installed DanioDecima optimization
+pilot on the intended checkpoint and verify the optimizer in the tool trace and
+the fixed bases in the export. [Installed pilot](reference/danio-optimization-pilot.md)
+
 ## TSS remains unvalidated (#342)
 
 Current placement ends the cloned minP at the model's anchor; it does not locate

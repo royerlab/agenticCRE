@@ -48,6 +48,7 @@ from agenticcre.tool_results import parse_tool_output, tool_call_error, tool_cal
 from agenticcre.task_outcome import goal_requests_design
 from agenticcre.sdk.sequence_evidence import PREDICTION_TOOLS, final_answer_sequence, sequence_evidence
 from agenticcre.data import paths
+from agenticcre.construct.reporter_import import REPORTER_CASSETTE_ENV, ReporterCassette
 from agenticcre.sdk_agents import (
     get_all_agents,
     get_baseline_prompt_for_sdk,
@@ -227,6 +228,9 @@ class AgenticCREAgent:
             scoped report I/O without generic shell/file tools. "trusted-shell"
             explicitly restores unrestricted SDK shell tools and bypassPermissions.
             Neither profile is an OS sandbox for the scientific implementations.
+        reporter_cassette: Parsed local reporter from
+            ``agenticcre.construct.load_reporter_cassette``, with the editable
+            interval and zebrafish site pinned for prediction and ISM.
         confirm_design_plan: When True (default), the orchestrator prompt
             includes the DESIGN_PLAN_CONFIRMATION block — the agent must
             present its plan via AskUserQuestion before launching
@@ -274,10 +278,21 @@ class AgenticCREAgent:
         effort: Optional[str] = "xhigh",
         thinking: Optional[Dict[str, Any]] = None,
         execution_profile: str = "tool-only",
+        reporter_cassette: Optional[ReporterCassette] = None,
+        cassette_optimizer: str = "ism",
     ):
         from agenticcre.sdk.execution_profile import EXECUTION_PROFILES
         if execution_profile not in EXECUTION_PROFILES:
             raise ValueError(f"execution_profile must be one of {EXECUTION_PROFILES}")
+        if reporter_cassette is not None:
+            if cassette_optimizer not in {"ledidi", "ism"}:
+                raise ValueError("Choose ledidi or ism for the imported reporter.")
+            if organism != "zebrafish" or not use_harness or execution_profile != "tool-only":
+                raise ValueError("Reporter cassette design requires the zebrafish tool-only SDK workflow.")
+            if interactive and (not confirm_design_plan or can_use_tool is None):
+                raise ValueError("Interactive reporter cassette design requires a plan approval callback.")
+        self.reporter_cassette = reporter_cassette
+        self.cassette_optimizer = cassette_optimizer
         self.execution_profile = execution_profile
         self.organism = organism
         self.model = model
@@ -548,12 +563,14 @@ class AgenticCREAgent:
         # strings — they do NOT shell-expand env vars. Without this
         # interpolation, role agents fall back to writing to cwd.
         if self.use_harness:
+            cassette_optimizer = self.cassette_optimizer if self.reporter_cassette else None
             orchestrator_prompt = get_orchestrator_prompt_for_sdk(
                 self.organism,
                 confirm_design_plan=self.confirm_design_plan,
                 clarify_at_start=self.clarify_at_start,
+                cassette_optimizer=cassette_optimizer,
             )
-            role_agents = get_all_agents(self.organism)
+            role_agents = get_all_agents(self.organism, optimizer=cassette_optimizer)
             if self.role_agent_model:
                 for agent_def in role_agents.values():
                     agent_def.model = self.role_agent_model
@@ -619,6 +636,47 @@ class AgenticCREAgent:
                 agent_def.prompt += "\n\n" + TOOL_ONLY_WORKFLOW
         self._result.metadata["execution_profile"] = self.execution_profile
 
+        if self.reporter_cassette is not None:
+            imported = self.reporter_cassette.metadata
+            self._result.metadata["reporter_cassette"] = imported
+            self._result.metadata["cassette_optimizer"] = self.cassette_optimizer
+            optimizer_plan = (
+                "Run ledidi_optimize once from the supplied editable interval with n_restarts=1 "
+                "and report the returned objective_mode. Its simple specificity score is target_mean "
+                "minus background_mean. The training loss is squared distance to a specificity "
+                "setpoint plus a linear edit penalty. A separately reported log_gap is a rescore."
+                if self.cassette_optimizer == "ledidi"
+                else "Use Decima ISM for every requested objective."
+            )
+            cassette_context = (
+                "\n\n## Imported zebrafish reporter cassette\n"
+                f"Verified run settings (file coordinates are 1-based inclusive): {json.dumps(imported)}\n"
+                f"Starting enhancer bases: {self.reporter_cassette.element}\n"
+                "Use the imported editable interval as the single starting sequence. The backend supplies "
+                "it when start_sequence is omitted. Record the seed source as the imported cassette. "
+                "Keep its length, genomic site, and all fixed flanks "
+                "for prediction, optimization and rescoring. The Biologist grounds the cell type and stage "
+                "and records that the user supplied the starting material. For this run, skip "
+                "endogenous candidate discovery and its default candidate count. The AI/ML Scientist "
+                "scores the imported element first and records its baseline score. "
+                f"{optimizer_plan} "
+                "Omit cargo_seq, fp_name and legacy_scaffold. Explain that the model uses the "
+                "selected linear cassette in genomic context. Report file intervals and the cassette "
+                "hash alongside the checkpoint, target stage and optimized element. In the ranked "
+                f"export, completed designs are named cassette_{self.cassette_optimizer}_1, "
+                f"cassette_{self.cassette_optimizer}_2, etc. in verified tool-result order."
+            )
+            orchestrator_prompt += cassette_context
+            if self.interactive:
+                orchestrator_prompt += (
+                    "\nUse AskUserQuestion for the biological clarification and the design plan. "
+                    "Confirm the editable interval, modeled cassette bounds, insertion site, target "
+                    "and objective before delegating optimization. If the file or interval needs "
+                    "changing, stop so the user can supply revised import settings."
+                )
+            for definition in role_agents.values():
+                definition.prompt += cassette_context
+
         # Correctness hooks remain enabled independently of logging, including
         # trusted-shell/bypassPermissions. An empty return preserves other
         # permission decisions; this guard never auto-approves a tool.
@@ -664,6 +722,18 @@ class AgenticCREAgent:
                 agent_def.prompt += "\n\n" + HEADLESS_DELEGATION_INSTRUCTION
 
         mcp_servers = get_stdio_mcp_configs()
+        if REPORTER_CASSETTE_ENV in os.environ:
+            # An SDK child overlays its environment on the parent's: omitting
+            # this key alone would leave an unrelated inherited import active.
+            env[REPORTER_CASSETTE_ENV] = ""
+        payload = self.reporter_cassette.to_env() if self.reporter_cassette else None
+        for config in mcp_servers.values():
+            # File access belongs to the invoking user. Only the validated run
+            # payload travels to the scientific subprocesses.
+            if isinstance(config, dict) and (payload is not None or REPORTER_CASSETTE_ENV in os.environ):
+                config["env"] = {**config.get("env", {}), REPORTER_CASSETTE_ENV: payload or ""}
+                if payload is not None:
+                    config["env"]["AGENTICCRE_DEFAULT_OPTIMIZER"] = self.cassette_optimizer
         if session_dir is not None:
             # Per-client snapshots avoid cross-session process-global routing,
             # including when another FileLoggingHooks session owns os.environ.
@@ -914,6 +984,8 @@ class AgenticCREAgent:
         small_fast_model: Optional[str] = None,
         role_agent_model: Optional[str] = None,
         execution_profile: str = "tool-only",
+        reporter_cassette: Optional[ReporterCassette] = None,
+        cassette_optimizer: str = "ism",
     ) -> DesignResult:
         """Run a one-shot design workflow and return results. (See run_once.)"""
         """
@@ -961,6 +1033,8 @@ class AgenticCREAgent:
             role_agent_model=role_agent_model,
             enable_sdk_hooks=False,
             execution_profile=execution_profile,
+            reporter_cassette=reporter_cassette,
+            cassette_optimizer=cassette_optimizer,
         )
         return await agent.run_once(goal)
 
@@ -2325,7 +2399,7 @@ class AgenticCREAgent:
             "organism": self.organism,
             "experiment": "transgenic_reporter",
             "specificity_tolerance": "balanced",
-            "objective": "log_gap",
+            "objective": "simple" if self.reporter_cassette and self.cassette_optimizer == "ledidi" else "log_gap",
         }
 
     @staticmethod
@@ -2522,7 +2596,33 @@ class AgenticCREAgent:
                 rows = document.get(key, [])
                 if isinstance(rows, list):
                     sequence_sources.extend(row for row in rows if isinstance(row, dict))
-        union = self._build_candidate_union(ml, interp, sequence_sources)
+        if self.reporter_cassette is None:
+            union = self._build_candidate_union(ml, interp, sequence_sources)
+        else:
+            # The imported seed and protected context are authoritative. A role
+            # report can describe the result with other labels or include the
+            # baseline as a candidate. Only verified optimizer records are designs.
+            union = [
+                {
+                    "seq_id": f"cassette_{self.cassette_optimizer}_{index}",
+                    "sequence": entry["best_sequence"],
+                    "source": self.cassette_optimizer,
+                    "objective": entry.get("objective_mode"),
+                    "checkpoint_provenance": entry.get("checkpoint_provenance"),
+                    "target_mean": entry.get("target_mean"),
+                    "background_mean": entry.get("background_mean"),
+                }
+                for index, entry in enumerate(self._verified_cassette_designs(), start=1)
+            ]
+            modes = sorted({row["objective"] for row in union if row["objective"]})
+            if modes:
+                objectives = ", ".join(modes)
+                if ml is not None:
+                    # Preserve the agent-authored file. The consolidated report
+                    # names the objective(s) the verified tool results actually used.
+                    ml.objective_function = objectives
+                summary_md = (f"Verified cassette optimizer: {self.cassette_optimizer}. "
+                              f"Executed objective modes: {objectives}.\n\n" + summary_md)
         ranking_audit: Dict[str, Any] = {"status": "not_applicable"}
         if union:
             try:
@@ -2729,6 +2829,55 @@ class AgenticCREAgent:
         if result.reasoning is not None:
             result.reasoning.metadata["task_outcome"] = outcome()
 
+    def _verified_cassette_designs(self):
+        """Yield completed runs of the selected optimizer with exact fixed sequence."""
+        cassette = self.reporter_cassette
+        optimizer_tools = ({"ledidi_optimize"} if self.cassette_optimizer == "ledidi" else
+                           {"optimize_sequence", "decima_optimize", "decima_optimize_seeds_wait"})
+        for call in self._result.tool_calls:
+            tool = _strip_mcp_prefix(call.get("tool_name", ""))
+            if tool not in optimizer_tools or tool_call_outcome(call) != "success":
+                continue
+            output = parse_tool_output(call.get("tool_output"))
+            if not isinstance(output, dict):
+                continue
+            entries = output.get("seeds", []) if tool == "decima_optimize_seeds_wait" else [output]
+            for entry in entries:
+                if (not isinstance(entry, dict) or tool_call_error({"tool_output": entry})
+                        or entry.get("status", "completed") != "completed"):
+                    continue
+                seq = entry.get("best_sequence")
+                if not isinstance(seq, str) or entry.get("reporter_cassette") != cassette.metadata:
+                    continue
+                if (len(seq) == len(cassette.element) and not set(seq) - set("ACGT")
+                        and entry.get("optimized_cassette_sequence") == cassette.with_element(seq)):
+                    yield entry
+
+    def _verify_cassette_outcome(self) -> None:
+        """Export only a result from the selected optimizer with verified fixed bases."""
+        cassette = self.reporter_cassette
+        result = self._result
+        result.metadata.pop("optimized_cassette_sequence", None)
+        result.metadata.pop("cassette_objective_modes", None)
+        if not result.success:
+            return
+        requested = {result.designed_sequence} if result.sequence_is_tool_derived else set()
+        if not requested and result.metadata.get("design_selection_required"):
+            requested = {seed["best_sequence"] for seed in result.metadata.get("design_candidates", [])}
+        entries = list(self._verified_cassette_designs())
+        verified = {entry["best_sequence"] for entry in entries}
+        if requested and requested.issubset(verified):
+            result.metadata["cassette_objective_modes"] = sorted({
+                entry["objective_mode"] for entry in entries
+                if entry["best_sequence"] in requested and entry.get("objective_mode")
+            })
+            if result.designed_sequence in verified:
+                result.metadata["optimized_cassette_sequence"] = cassette.with_element(result.designed_sequence)
+        else:
+            result.status = "failed"
+            result.success = False
+            result.error_message = f"No {self.cassette_optimizer} result verified the imported cassette and editable interval."
+
     def get_design_result(
         self,
         user_goal: str = "",
@@ -2877,6 +3026,10 @@ class AgenticCREAgent:
         # Explicit refusal and cancellation take precedence over a terminal
         # transport verdict; all other design outcomes use that verdict.
         self._finalize_task_outcome(user_goal)
+        if self.reporter_cassette is not None:
+            self._verify_cassette_outcome()
+            if master is not None:
+                master.audit_json["reporter_cassette"] = self.reporter_cassette.metadata
         self._record_final_outcome(master)
 
         return self._result

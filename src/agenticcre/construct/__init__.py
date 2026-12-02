@@ -41,6 +41,7 @@ from agenticcre.construct.registry import (
     list_minimal_promoters,
     reset_registry,
 )
+from agenticcre.construct.reporter_import import ReporterCassette, load_reporter_cassette
 
 __all__ = [
     "BORZOI_CONTEXT_LENGTH",
@@ -50,6 +51,7 @@ __all__ = [
     "FluorescentProtein",
     "InsertionSite",
     "MinimalPromoter",
+    "ReporterCassette",
     "Scaffold",
     "UTRSequence",
     "build_borzoi_context",
@@ -62,6 +64,7 @@ __all__ = [
     "list_fps",
     "list_insertion_sites",
     "list_minimal_promoters",
+    "load_reporter_cassette",
     "resolve_borzoi_fasta_path",
     "reset_registry",
 ]

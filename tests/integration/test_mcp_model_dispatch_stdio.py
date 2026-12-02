@@ -8,6 +8,7 @@ import asyncio
 from contextlib import asynccontextmanager
 import json
 from pathlib import Path
+import sys
 
 import pytest
 from mcp import ClientSession, StdioServerParameters
@@ -23,11 +24,11 @@ RAISE = "MODEL_BACKEND_RAISE"
 
 
 @asynccontextmanager
-async def model_session(server):
+async def model_session(server, errlog=None):
     config = get_stdio_mcp_configs()[server]
     config["args"] = [str(FIXTURE_RUNNER), server]
     config["env"]["AGENTICCRE_EXECUTION_MODE"] = "direct"
-    async with stdio_client(StdioServerParameters(**config)) as (reader, writer):
+    async with stdio_client(StdioServerParameters(**config), errlog=errlog or sys.stderr) as (reader, writer):
         async with ClientSession(reader, writer) as session:
             await session.initialize()
             yield session
@@ -182,8 +183,8 @@ async def test_model_backend_dispatch_success_and_operational_failure_stdio(serv
 
 @pytest.mark.asyncio
 async def test_model_seed_submit_wait_and_cpu_ranking_stdio(tmp_path):
-    async def check():
-        async with model_session("optimization") as session:
+    async def check(errlog):
+        async with model_session("optimization", errlog) as session:
             submitted = await call(session, "decima_optimize_seeds", {
                 "target_celltype": "myotome", "timepoint": "24hpf",
                 "seeds": [{"start_sequence": "ACGT", "max_iterations": 2, "objective_mode": "target_only",
@@ -191,6 +192,9 @@ async def test_model_seed_submit_wait_and_cpu_ranking_stdio(tmp_path):
             })
             assert submitted["status"] == "submitted" and submitted["n_seeds"] == 1
             result = await call(session, "decima_optimize_seeds_wait", {"run_id": submitted["run_id"]})
+            # Scientific progress prints belong on the child's stderr. On stdout
+            # the SDK instead attempts to parse them as JSON-RPC messages.
+            assert "Fixture ISM iteration completed" in Path(errlog.name).read_text()
             assert result["best_seed"]["best_score"] == 1.5
             assert result["seeds"][0]["received"]["timepoint"] == "24hpf"
             assert result["seeds"][0]["received"]["max_iterations"] == 2
@@ -216,7 +220,8 @@ async def test_model_seed_submit_wait_and_cpu_ranking_stdio(tmp_path):
             assert "No valid completed candidates" in compare_error["error"]
             rank_error = await call(session, "rank_candidates", {"candidates": [{"gene": "bad", "final_score": 3, "error": "failed"}]}, error=True)
             assert "candidate[0]" in str(rank_error)
-    await asyncio.wait_for(check(), timeout=90)
+    with (tmp_path / "optimizer.stderr").open("w") as errlog:
+        await asyncio.wait_for(check(errlog), timeout=90)
 
 
 @pytest.mark.asyncio

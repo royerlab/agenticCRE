@@ -25,7 +25,7 @@ Usage:
 """
 
 import warnings
-from typing import Dict
+from typing import Dict, Optional
 
 from claude_agent_sdk import AgentDefinition
 
@@ -43,6 +43,7 @@ from agenticcre.sdk.prompts import (
     TRANSPARENCY_REQUIREMENTS,
     AMBIGUITY_TRIGGERS,
     CLARIFICATION_AT_START,
+    CLARIFICATION_QUESTIONS,
     EXPERIMENT_OBJECTIVE_TABLE,
     GRELU_OBJECTIVE_GUIDANCE,
     MULTITARGET_RESOLUTION_PROTOCOL,
@@ -717,7 +718,7 @@ AI_ML_SCIENTIST_AGENT_TOOLS = (
 )
 
 
-def get_ai_ml_scientist_agent(organism: str = "zebrafish") -> AgentDefinition:
+def get_ai_ml_scientist_agent(organism: str = "zebrafish", *, optimizer: Optional[str] = None) -> AgentDefinition:
     """
     Create the AI/ML scientist sub-agent definition (D-3, 2026-05-07).
 
@@ -741,7 +742,7 @@ def get_ai_ml_scientist_agent(organism: str = "zebrafish") -> AgentDefinition:
     prompt += "\n" + GRELU_OBJECTIVE_GUIDANCE
     # Step 2 mandates ONE decima_optimize_seeds call; under a Ledidi run that
     # mandate is what put 399 ISM calls in the Phase D pilot. Replace it.
-    prompt = apply_optimizer_to_ml_prompt(prompt)
+    prompt = apply_optimizer_to_ml_prompt(prompt, optimizer)
 
     # PR-D: append curated SKILL.md content if status:production.
     # Two SKILLs feed this role: the role skill itself and the
@@ -1580,6 +1581,8 @@ def get_orchestrator_prompt_for_sdk(
     organism: str = "zebrafish",
     confirm_design_plan: bool = True,
     clarify_at_start: bool = True,
+    *,
+    cassette_optimizer: Optional[str] = None,
 ) -> str:
     """
     Build the orchestrator system prompt for the SDK agent.
@@ -1616,12 +1619,14 @@ def get_orchestrator_prompt_for_sdk(
     # agent.py calls THIS builder, not prompts.get_orchestrator_prompt. The
     # default-optimizer lever was wired only into the latter, so for the whole
     # Phase D pilot it was dead code and every cell ran ISM.
-    _reasoning_patterns = get_reasoning_patterns()
-    _optimizer_directive = get_default_optimizer_directive()
+    _reasoning_patterns = get_reasoning_patterns(cassette_optimizer)
+    _optimizer_directive = get_default_optimizer_directive(cassette_optimizer)
     # confirm_design_plan doubles as the interactivity signal: it already
     # means "a human is present who can approve before GPU spend", which
     # is exactly the condition for the compute gate.
-    _compute_block = get_compute_environment_block(interactive=confirm_design_plan)
+    _compute_block = get_compute_environment_block(
+        interactive=confirm_design_plan, cassette_optimizer=cassette_optimizer,
+    )
 
     confirmation_section = DESIGN_PLAN_CONFIRMATION if confirm_design_plan else (
         "## Design Plan Confirmation\n\n"
@@ -1632,6 +1637,11 @@ def get_orchestrator_prompt_for_sdk(
         "genuinely ambiguous requests.\n"
     )
 
+    default_objective = (
+        "simple (target minus background) for imported-reporter Ledidi scoring"
+        if cassette_optimizer == "ledidi" else
+        "log_gap for zebrafish Decima; difference for mammalian gReLU (per the table in REGULATORY_DESIGN_KNOWLEDGE)"
+    )
     clarify_section = CLARIFICATION_AT_START if clarify_at_start else (
         "## Clarification gate (DISABLED for this run)\n\n"
         "The 4-question clarification gate is **disabled** for this run "
@@ -1643,9 +1653,26 @@ def get_orchestrator_prompt_for_sdk(
         "- celltype + timepoint = parse from the user's prompt\n"
         "- experiment = transgenic reporter (Tol2 / pIGLET)\n"
         "- tolerance = balanced\n"
-        "- objective = log_gap for zebrafish Decima; difference for mammalian gReLU (per the table in "
-        "REGULATORY_DESIGN_KNOWLEDGE)\n"
+        f"- objective = {default_objective}\n"
     )
+    if cassette_optimizer == "ledidi":
+        ledidi_score = (
+            "The imported reporter uses one Ledidi start. State the objective in the plan "
+            "as simple (target_mean minus background_mean). Ledidi trains against its specificity "
+            "setpoint with an edit penalty. A requested log_gap can be reported as a separate "
+            "evaluation metric. The ISM experiment-to-objective table applies only to ISM designs."
+        )
+        if clarify_at_start:
+            clarify_section = CLARIFICATION_QUESTIONS + "\nEcho the four answers. " + ledidi_score
+        if confirm_design_plan:
+            confirmation_section = (
+                "## Design Plan Confirmation\n\n"
+                "Before delegating optimization, present the design plan with AskUserQuestion. "
+                "Name the imported editable interval, cassette bounds, site, target, stage, "
+                "optimizer, and scoring objective. " + ledidi_score
+                + " Offer Proceed, Modify and Decline. Execute only after Proceed. For Modify, "
+                "revise the plan and ask again. For Decline, stop."
+            )
 
     prompt = f"""You are the AgenticCRE orchestrator for regulatory element design.
 
@@ -1829,7 +1856,7 @@ Next Steps:
 # Aggregation helpers
 # ---------------------------------------------------------------------------
 
-def get_all_agents(organism: str = "zebrafish") -> dict[str, AgentDefinition]:
+def get_all_agents(organism: str = "zebrafish", *, optimizer: Optional[str] = None) -> dict[str, AgentDefinition]:
     """
     Get the role-based agents as a dict for ``ClaudeAgentOptions.agents``.
 
@@ -1847,7 +1874,7 @@ def get_all_agents(organism: str = "zebrafish") -> dict[str, AgentDefinition]:
     """
     return {
         "biologist-agent": get_biologist_agent(organism),
-        "ai-ml-scientist-agent": get_ai_ml_scientist_agent(organism),
+        "ai-ml-scientist-agent": get_ai_ml_scientist_agent(organism, optimizer=optimizer),
         "comp-biologist-agent": get_comp_biologist_agent(organism),
     }
 

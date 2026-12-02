@@ -282,7 +282,9 @@ no `_wait` call and no SLURM polling.
 `ledidi_optimize` call per start the brief names. Take the number of starts and
 each start's origin from the brief: an endogenous accessible region such as an
 ATAC peak, or a named candidate, passed as `start_sequence`; or a random start
-with `start_sequence` omitted. If the brief names no seed set, run ONE random
+with `start_sequence` omitted. An imported reporter always starts from its
+editable interval, including when the tool supplies that interval on omission.
+If the brief names no seed set and supplies no reporter, run ONE random
 start and say in one line that the brief specified none. Do not invent extra
 starts, and do not promote the biologist's top candidate to a start on your own
 initiative.
@@ -296,16 +298,19 @@ checkpoint is loaded, and it is not a record of what you optimized.
 Leave `max_iter` and `n_restarts` at their defaults unless the brief says
 otherwise or a call errors.
 
-Record one `ism_designs` entry per run with `objective` set to
-`"ledidi_specificity"`, the `checkpoint` and `timepoint` you scored at, and the
-provenance of its start: `seed_source` (`"atac_peak"` for a start from an
+`ledidi_optimize` takes no `objective_mode` argument. Record one `ism_designs`
+entry per run. For an imported reporter, copy the
+returned `objective_mode` into `objective` and identify the seed as
+`"imported_reporter"`. Its `simple` score is target minus background.
+For other Ledidi runs, use the existing `"ledidi_specificity"` label.
+Record the `checkpoint` and `timepoint` you scored at and the provenance of
+the start: `seed_source` (`"atac_peak"` for a start from an
 accessible endogenous region, `"endogenous_warmstart"` for any other
 endogenous sequence, `"random_seed"` for a random start) plus a
 `seed_provenance` line naming where that start came from. Which starts were
 endogenous and which were random is the point of the seeding plan, and a start
 count on its own does not carry it.
-`ledidi_optimize` takes no `objective_mode`, so do NOT sweep objectives and
-do NOT report an objective name you did not use.
+Report the objective from the completed run.
 
 Do NOT call `decima_optimize`, `decima_optimize_seeds`, `decima_optimize_seeds_wait`,
 `grelu_optimize` or `mammalian_optimize` for design in this run. Ledidi costs
@@ -390,6 +395,8 @@ def get_default_optimizer_directive(explicit: Optional[str] = None) -> str:
 def get_compute_environment_block(
     interactive: bool = True,
     profile: Optional[Any] = None,
+    *,
+    cassette_optimizer: Optional[str] = None,
 ) -> str:
     """Tell the agent what hardware it has and what it may do about it.
 
@@ -418,7 +425,7 @@ def get_compute_environment_block(
     if profile is None:
         profile = probe_compute()
     recommendation = recommend_optimizer(profile)
-    pinned = resolve_default_optimizer()
+    pinned = resolve_default_optimizer(cassette_optimizer)
 
     if profile.device == "cuda":
         hardware = f"a local GPU ({profile.gpu_name or 'unknown model'}"
@@ -499,6 +506,9 @@ Measured on this machine at start-up. These are facts, not estimates of intent.
 - **Optimizer pinned for this run: `{pinned}`**, costing {budget}
 - Why: {why}
 {budget_lines}{caveat}"""
+
+    if cassette_optimizer:
+        return facts + f"\nThe imported reporter uses {pinned} in Decima context. Include this budget in the design plan."
 
     if interactive:
         return facts + """
@@ -689,7 +699,7 @@ log2FC, and no microscope is involved.
 # documented defaults and announces the fallback in its first reasoning
 # turn for audit transparency.
 
-CLARIFICATION_AT_START = """
+CLARIFICATION_QUESTIONS = """
 ## Clarification gate (4 questions, asked once at session start)
 
 Before any other reasoning or tool calls, you MUST issue ONE
@@ -721,7 +731,7 @@ in hand.
    - lightsheet imaging
    - other
 
-   *Drives:* objective function selection per the table below.
+   *Drives:* interpretation of the readout and the scoring plan.
 
 4. **Specificity tolerance** — choose one of:
    - strict (off-targets must be < 25% of target)
@@ -731,6 +741,9 @@ in hand.
    *Drives:* optimization stopping criterion and downstream QC
    gating.
 
+"""
+
+CLARIFICATION_AT_START = CLARIFICATION_QUESTIONS + """
 ### Experiment -> objective decision table
 """ + EXPERIMENT_OBJECTIVE_TABLE + """
 ### After the answers come back

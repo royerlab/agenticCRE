@@ -110,6 +110,7 @@ def create_sdk_mcp_server(name: str, version: str = "1.0.0", tools=None):
     if result_size_limit is not None:
         _decorate_wire_tools(config["instance"], result_size_limit, tools)
     tool_map = {definition.name: definition for definition in tools or []}
+    server_name = name
 
     server = config["instance"]
 
@@ -118,7 +119,11 @@ def create_sdk_mcp_server(name: str, version: str = "1.0.0", tools=None):
             raise ValueError(f"Tool '{name}' not found")
         # Some legacy tools pop optional arguments. Isolate those handlers from
         # their caller's dictionary, including any nested collections.
-        result = await tool_map[name].handler(deepcopy(arguments))
+        from agenticcre.mcp.reporter_cassette import prepare_cassette_call
+
+        args = deepcopy(arguments)
+        prepare_cassette_call(server_name, name, args)
+        result = await tool_map[name].handler(args)
         # Preserve SDK cancellation semantics: an already-cancelled call must
         # not emit a second response after a handler outlives cancellation.
         await anyio.lowlevel.checkpoint_if_cancelled()

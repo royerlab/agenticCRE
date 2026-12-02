@@ -1214,8 +1214,7 @@ async def ledidi_edit_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             ),
             "element_length": {
                 "type": "integer",
-                "description": "Sequence length if generating random start (default: 200)",
-                "default": 200,
+                "description": "Editable interval length for an imported reporter. Random starts default to 200 bp.",
             },
             "max_iter": {
                 "type": "integer",
