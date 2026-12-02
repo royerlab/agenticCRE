@@ -36,6 +36,11 @@ export AGENTICCRE_CISBP_PWM_DIR=/path/to/celloracle/motif_data
 
 ## Datasets
 
+The processed Zebrahub ATAC peak catalog, accessibility summaries, linked-peak
+annotations and 115-motif consensus table are planned for one Zenodo record.
+The inventory lists the file needed for each lookup and its current release
+status. [Planned Zebrahub ATAC deposit](external-data-setup.md#planned-zebrahub-atac-deposit)
+
 | Key (`paths.yaml`) / env var | What it is | Where to get it |
 |---|---|---|
 | `decima_checkpoint` / `DECIMA_CHECKPOINT_DIR` | Decima model checkpoint directory (contains `version_0/`). Required for zebrafish Decima prediction/optimization. | Decima (Genentech) checkpoint; the zebrafish-finetuned checkpoint is lab-internal — see `docs/reference/decima-checkpoints.md`. |
@@ -43,9 +48,10 @@ export AGENTICCRE_CISBP_PWM_DIR=/path/to/celloracle/motif_data
 | `cisbp_pwm_dir` / `AGENTICCRE_CISBP_PWM_DIR` | CisBP v2 motif PWMs (`CisBP_ver2_<species>.pfm` + `.motif2factors.txt`) for comp-biologist motif scans. | CellOracle: <https://morris-lab.github.io/CellOracle.documentation/> |
 | `cisbp_danio_consensus` / `AGENTICCRE_CISBP_DANIO_CONSENSUS` | Zebrafish 115-matrix consensus CSV for Biologist motif-window summaries. | Stage the processed CSV locally. The manifest records its SHA-256. |
 | `zebrahub_rna` / `AGENTICCRE_ZEBRAHUB_RNA` | Zebrahub RNA `.h5ad` (Decima-ready). | Zebrahub: <https://zebrahub.ds.czbiohub.org/> |
-| `zebrahub_atac` / `AGENTICCRE_ZEBRAHUB_ATAC`, `atac_peaks_bed`, `atac_bam_dir` | Zebrahub multiome ATAC (`.h5ad`, peaks BED, BAMs). | Zebrahub (as above). |
+| `atac_peaks_bed` / `AGENTICCRE_ATAC_PEAKS_BED` | Processed GRCz11 BED used by the peak-near-TSS query. | Stage the BED locally pending the ATAC deposit. |
+| `zebrahub_atac` / `AGENTICCRE_ZEBRAHUB_ATAC`, `atac_bam_dir` | ATAC H5AD and BAM directory checked by the availability tool. | See the [upstream data map](https://github.com/czbiohub-sf/zebrahub-multiome-analysis/blob/5d095ee3ce57099291a5808a162b601a84c92d67/README.md#data-availability) for atlas objects and sequencing accessions. |
 | `zebrahub_master` / `AGENTICCRE_ZEBRAHUB_MASTER` | Zebrahub master `.h5ad` for DE analysis. | Zebrahub (as above). |
-| `zebrahub_multiome_dir` / `AGENTICCRE_ZEBRAHUB_MULTIOME_DIR` | Zebrahub-Multiome V3 peak-metadata cache (`all_peaks_annotated.csv`, …). | Lab-internal multiome processing. |
+| `peak_cache` / `AGENTICCRE_PEAK_CACHE`, `zebrahub_multiome_dir` / `AGENTICCRE_ZEBRAHUB_MULTIOME_DIR` | V3 linked-peak Parquet and the upstream checkout containing the lookup helper. | Stage the Parquet and use the [pinned lookup helper](external-data-setup.md#inputs-for-a-zebrafish-linked-peak-lookup). |
 | `zebrafish_fasta` / `AGENTICCRE_ZEBRAFISH_FASTA`, `zebrafish_gtf` / `_GTF` | GRCz11 genome FASTA + GTF. | Ensembl GRCz11. |
 | Human/mouse genomes: `AGENTICCRE_HUMAN_FASTA`/`_GTF`, `AGENTICCRE_HG38_FASTA`/`_GTF`, `AGENTICCRE_MOUSE_FASTA`/`_GTF`, `AGENTICCRE_GRCM39_FASTA`/`_GTF`, `AGENTICCRE_MM10_FASTA`/`_GTF` | Reference genomes for the mammalian (Borzoi) path. | Ensembl / GENCODE. |
 | `ledidi_repo` / `LEDIDI_REPO_DIR` | Local clone of `ledidi` (only if using the ledidi optimizer from source). | <https://github.com/jmschrei/ledidi> |
