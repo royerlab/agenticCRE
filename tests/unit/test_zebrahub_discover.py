@@ -11,6 +11,24 @@ import pytest
 from scipy.sparse import csr_matrix
 
 
+def _isolate_download_cache(monkeypatch, root):
+    """Point ``agenticcre.paths.data_dir()`` at ``root`` for one test.
+
+    ``data_dir()`` reads ``AGENTICCRE_DATA_DIR`` first and only falls back to
+    platformdirs, which is the layer that honours ``XDG_CACHE_HOME``. Setting
+    ``XDG_CACHE_HOME`` alone therefore redirects nothing whenever
+    ``AGENTICCRE_DATA_DIR`` is set, and ``scripts/activate_grelu.sh`` sets it on
+    the HPC. These tests then wrote their fake assets into the developer's real
+    cache. The 5-byte stub that ``test_truncated_download_is_retried_then_cached``
+    leaves there satisfied the size check on the next run, so a later run handed
+    that stub to h5py and read "file signature not found" instead of the
+    incomplete-download error. Set both variables, so the redirect holds
+    whichever branch of ``data_dir()`` runs.
+    """
+    monkeypatch.setenv("AGENTICCRE_DATA_DIR", str(root))
+    monkeypatch.setenv("XDG_CACHE_HOME", str(root))
+
+
 @pytest.fixture
 def discover(tmp_path, monkeypatch):
     from agenticcre.sdk.tools import zebrahub_tools
@@ -49,7 +67,7 @@ def discover(tmp_path, monkeypatch):
             response.__enter__.return_value.iter_content.return_value = [assets[url]]
         return response
 
-    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    _isolate_download_cache(monkeypatch, tmp_path / "cache")
     monkeypatch.setattr(zebrahub_tools.requests, "get", get)
     return zebrahub_tools
 
@@ -132,7 +150,7 @@ def test_truncated_download_is_retried_then_cached(tmp_path, monkeypatch):
     from agenticcre.sdk.tools import zebrahub_tools
 
     asset = {"url": "https://example.org/unique-stage.h5ad", "filetype": "H5AD", "filesize": 5}
-    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    _isolate_download_cache(monkeypatch, tmp_path)
     monkeypatch.setattr(zebrahub_tools, "_datasets", lambda: [{
         "dataset_id": "stage-id", "title": "zf_atlas_16hpf_v4_release", "assets": [asset],
     }])
@@ -148,6 +166,10 @@ def test_truncated_download_is_retried_then_cached(tmp_path, monkeypatch):
     assert "incomplete" in result["error"].lower()
     assert not list(tmp_path.rglob("*.h5ad"))
     path = zebrahub_tools._asset_path(asset)
+    # The rglob above proves nothing unless the download lands inside tmp_path.
+    # Assert the redirect held, so a future regression in it fails here rather
+    # than quietly turning that check into one that cannot fail.
+    assert tmp_path in path.parents
     assert path.read_bytes() == b"abcde"
     assert zebrahub_tools._asset_path(asset) == path
     assert get.call_count == 2
