@@ -209,7 +209,8 @@ def _restrict_to_biologist() -> None:
     import agenticcre.agent as agent_mod
     from agenticcre.sdk_agents import get_biologist_agent
 
-    def only_biologist(organism: str = "zebrafish"):
+    def only_biologist(organism: str = "zebrafish", *, optimizer: str | None = None):
+        # The optimizer option applies only to the excluded scientist role.
         return {"biologist-agent": get_biologist_agent(organism)}
 
     agent_mod.get_all_agents = only_biologist

@@ -24,6 +24,7 @@ refuses an optimizer call at runtime; that needs a live session.
 """
 
 import importlib.util
+import inspect
 import sys
 from pathlib import Path
 
@@ -65,6 +66,19 @@ def restricted():
 def _build(organism="human", **kwargs):
     with patch("agenticcre.agent.get_stdio_mcp_configs", return_value={}):
         return AgenticCREAgent(organism=organism, **kwargs)._build_options("goal")
+
+
+def test_restricted_factory_matches_sdk_call_signature(restricted):
+    from agenticcre.sdk_agents import get_all_agents
+
+    def call_parameters(factory):
+        return [
+            (parameter.name, parameter.kind, parameter.default)
+            for parameter in inspect.signature(factory).parameters.values()
+        ]
+
+    assert call_parameters(agent_mod.get_all_agents) == call_parameters(get_all_agents)
+    assert set(agent_mod.get_all_agents("human", optimizer="ledidi")) == {"biologist-agent"}
 
 
 def test_weak_check_alone_does_not_establish_the_restriction(restricted):

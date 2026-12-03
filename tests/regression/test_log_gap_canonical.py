@@ -929,20 +929,15 @@ def test_the_non_canonical_epsilons_are_still_where_we_say_they_are():
     )
 
 
-def test_the_grelu_optimizer_score_is_not_a_log_gap_at_all():
-    """gReLU difference and its deprecated log_gap alias use native outputs.
+def test_grelu_defaults_to_native_difference_from_largest_background():
+    from agenticcre.tools.grelu_tools import GReLUTools
 
-    The optimizer builds a Specificity transform with compare_func="subtract"
-    and off_aggfunc="max" and returns its prediction_score: target mean minus
-    the LARGEST background, with no logarithm. The signed-output and CSV
-    regressions in test_grelu_objective_semantics.py exercise that behavior.
-    """
-    grelu_source = (
-        REPO_ROOT / "src/agenticcre/tools/grelu_tools.py"
-    ).read_text()
-    assert 'compare_func = "subtract"' in grelu_source
-    assert 'off_aggfunc="max"' in grelu_source
-    assert 'best_score = float(best_row["prediction_score"])' in grelu_source
+    # test_grelu_objective_semantics exercises the returned native-scale scores
+    # for both "difference" and its deprecated "log_gap" alias.
+    parameters = inspect.signature(GReLUTools.optimize_sequence).parameters
+    assert parameters["objective"].default == "difference"
+    assert parameters["on_aggfunc"].default == "mean"
+    assert parameters["off_aggfunc"].default == "max"
 
 
 def test_retired_log2_form_differs_from_canonical_by_a_measured_factor():

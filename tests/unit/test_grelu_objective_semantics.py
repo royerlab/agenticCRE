@@ -51,6 +51,7 @@ def run_objective(tmp_path, predictions, objective="difference"):
 def test_difference_preserves_ranking_and_does_not_claim_to_be_log_ratio(tmp_path):
     result, scores = run_objective(tmp_path, [[10, 8], [2, .5]])
     assert scores == [2, 1.5]
+    assert result["best_score"] == 2
     assert result["best_sequence"] == "AAAA"
     assert np.argmax(np.log([10, 2]) - np.log([8, .5])) == 1  # True log-ratio reverses it.
     assert result["objective"] == result["objective_requested"] == "difference"
@@ -63,6 +64,7 @@ def test_legacy_alias_preserves_scores_but_records_migration_in_result_and_csv(t
     with pytest.warns(DeprecationWarning, match="deprecated alias"):
         result, scores = run_objective(tmp_path, [[10, 8], [2, .5]], objective="log_gap")
     assert scores == [2, 1.5]
+    assert result["best_score"] == 2
     assert result["objective_requested"] == "log_gap"
     assert result["objective"] == "difference"
     assert "without taking logarithms" in result["objective_warning"]
