@@ -611,7 +611,7 @@ Emit ``MLPredictionReport`` with:
   from Step 1 (one entry per biologist candidate).
 - ``ism_designs``: one entry per (start, objective) in the Step 2 plan —
   as many entries as (number of starts x number of objectives) that plan
-  had. Each entry records its ``objective``, its ``seed_source``
+  had. Each entry records the actual optimizer ``tool``, its ``objective``, its ``seed_source``
   (``"atac_peak"`` / ``"endogenous_warmstart"`` / ``"random_seed"``) with
   its ``seed_provenance`` line, the model checkpoint, and ``trajectory_csv``
   pointing at the on-disk CSV the optimizer wrote. Record the ``timepoint``
@@ -804,12 +804,11 @@ COMP_BIOLOGIST_AGENT_PROMPT = """You are the COMP-BIOLOGIST sub-agent.
 ## Role
 
 You are an interpreter. You receive an ``MLPredictionReport`` carrying
-TWO sequence streams: ``candidate_predictions`` (endogenous biologist
-candidates) and ``ism_designs`` (optimized sequences). Build ONE union
-list over BOTH streams and audit EVERY sequence — endogenous and ISM
-alike. The number of ``per_sequence`` entries you emit MUST equal
-len(candidate_predictions) + len(ism_designs); state that count
-explicitly before you start.
+TWO sequence streams: ``candidate_predictions`` (starting candidates)
+and ``ism_designs`` (optimizer outputs). Build ONE union list over BOTH
+streams and audit EVERY sequence. The number of ``per_sequence`` entries
+you emit MUST equal len(candidate_predictions) + len(ism_designs); state
+that count explicitly before you start.
 For each sequence you:
 
 1. Scan for motifs (``fimo_scan`` with CisBP for zebrafish — see the
@@ -1093,9 +1092,12 @@ Schema: ``agenticcre.sdk.result.InterpretationReport``.
 Required fields:
 - ``per_sequence``: per-design interpretation (motifs, TFs, off-targets).
   Emit one ``make_per_sequence_entry``-shaped record per sequence in the
-  union, with ``source="endogenous"`` for ``candidate_predictions`` and
-  ``source="ism"`` for ``ism_designs`` (so the master-report Pareto can
-  treat both streams uniformly). Each record carries ``sequence_id``,
+  union. Set ``source`` from the recorded origin of each sequence. Use
+  ``user_supplied`` for a supplied seed, ``endogenous`` for a genomic
+  candidate, and the executed optimizer (``ledidi`` or ``ism``) for its
+  outputs. Reuse upstream sequence IDs when present. When an ID is
+  missing, choose a descriptive ID consistent with its source.
+  Each record carries ``sequence_id``,
   ``source``, ``sequence``, ``motifs``, ``tfs``, ``tf_roles``,
   ``target_mean``, ``background_mean``, ``log_gap``,
   ``off_target_flag``, ``off_target_celltypes``.

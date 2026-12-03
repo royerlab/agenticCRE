@@ -47,7 +47,10 @@ from claude_agent_sdk import (
 
 from agenticcre.tool_results import parse_tool_output, tool_call_error, tool_call_outcome
 from agenticcre.task_outcome import goal_requests_design
-from agenticcre.sdk.sequence_evidence import PREDICTION_TOOLS, final_answer_sequence, sequence_evidence
+from agenticcre.sdk.sequence_evidence import (
+    OPTIMIZER_SOURCES, PREDICTION_TOOLS, final_answer_sequence,
+    reconcile_candidate_sources, sequence_evidence,
+)
 from agenticcre.data import paths
 from agenticcre.construct.reporter_import import (
     CASSETTE_LEDIDI_OBJECTIVE_ENV,
@@ -176,17 +179,7 @@ BASELINE_TOOLS = [
 # call returned a sequence or raised an error. Keep in sync with the branches
 # of ``AgenticCREAgent._extract_tool_result`` that call
 # ``_set_designed_sequence``.
-SEQUENCE_PRODUCING_TOOLS = frozenset({
-    "decima_optimize",
-    "ledidi_optimize",
-    "similarity_optimize",
-    "multi_init_optimize",
-    "ledidi_edit",
-    "optimize_sequence",
-    "grelu_optimize",
-    "mammalian_optimize",
-    "decima_optimize_seeds_wait",
-})
+SEQUENCE_PRODUCING_TOOLS = frozenset(OPTIMIZER_SOURCES)
 
 # Keys in ml_prediction_report.json that hold the AI/ML role's design runs.
 # The role writes one of these only when the plan sent it to design a
@@ -2287,7 +2280,7 @@ class AgenticCREAgent:
         delta_parts: List[str] = []
         if new_ml is not None:
             delta_parts.append(
-                f"{len(new_ml.ism_designs)} ISM run(s)"
+                f"{len(new_ml.ism_designs)} optimization run(s)"
             )
             if new_ml.objective_function:
                 delta_parts.append(f"objective={new_ml.objective_function}")
@@ -2394,7 +2387,7 @@ class AgenticCREAgent:
         if ml is not None:
             lines.append(
                 f"**AI/ML scientist:** ran {len(ml.ism_designs)} "
-                f"ISM design(s) with objective `{ml.objective_function}` "
+                f"optimization run(s) with objective `{ml.objective_function}` "
                 f"using model `{ml.model_used}`. "
                 f"{len(ml.candidate_predictions)} candidate "
                 "prediction(s)."
@@ -2641,6 +2634,7 @@ class AgenticCREAgent:
                     sequence_sources.extend(row for row in rows if isinstance(row, dict))
         if self.reporter_cassette is None:
             union = self._build_candidate_union(ml, interp, sequence_sources)
+            reconcile_candidate_sources(union, self._result.tool_calls, user_goal)
         else:
             # The imported seed and protected context are authoritative. A role
             # report can describe the result with other labels or include the
