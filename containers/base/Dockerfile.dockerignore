@@ -1,0 +1,5 @@
+**
+!Dockerfile
+!.dockerignore
+!requirements-linux-amd64-py311.txt
+!agenticcre-*-py3-none-any.whl
