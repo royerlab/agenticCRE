@@ -25,6 +25,7 @@ Usage (interactive mode):
 
 import json
 import math
+import re
 import tempfile
 import time
 import uuid
@@ -1985,7 +1986,14 @@ class AgenticCREAgent:
         should preserve these reports rather than treating them as missing.
         """
         c = dict(candidate)
-        provenance = dict(c.get("provenance") or {})
+        raw_provenance = c.get("provenance")
+        source = c.get("source") or c.get("anchor_type") or c.get("candidate_type")
+        if isinstance(raw_provenance, str) and raw_provenance and not source:
+            raise ValueError("A candidate with descriptive provenance needs an explicit source")
+        provenance = (
+            {"description": raw_provenance} if isinstance(raw_provenance, str)
+            else dict(raw_provenance or {})
+        )
 
         gene = (
             c.get("gene")
@@ -2007,7 +2015,7 @@ class AgenticCREAgent:
         if not coords and all(k in c for k in ("chrom", "start", "end")):
             coords = f"chr{str(c['chrom']).removeprefix('chr')}:{c['start']}-{c['end']}"
 
-        source = c.get("source") or c.get("anchor_type") or c.get("candidate_type") or "literature"
+        source = source or "literature"
         if source in {"encode_screen", "ncbi_rfe"}:
             provenance.setdefault("annotation_provider", source)
             source = "annotated_cre"
@@ -2057,11 +2065,23 @@ class AgenticCREAgent:
         out["timepoint"] = out.get("timepoint") or out.get("stage") or "unknown"
         out["de_genes"] = list(out.get("de_genes") or [])
         out["atac_available"] = bool(out.get("atac_available", False))
-        out["candidates"] = [
-            cls._coerce_candidate_for_schema(c)
-            for c in out.get("candidates", [])
-            if isinstance(c, dict)
-        ]
+        # Older role reports put the input seed in the discovery list. Keep
+        # its stated provenance without counting it as an endogenous locus.
+        candidates = []
+        supplied_inputs = list(out.get("supplied_inputs") or [])
+        for candidate in out.get("candidates", []):
+            if not isinstance(candidate, dict):
+                continue
+            origin = (candidate.get("source") or candidate.get("anchor_type")
+                      or candidate.get("candidate_type") or candidate.get("provenance"))
+            if isinstance(origin, dict):
+                origin = origin.get("source") or origin.get("description")
+            if isinstance(origin, str) and re.match(r"user[ _-](?:supplied|provided)(?:\b|_)", origin, re.I):
+                supplied_inputs.append(candidate)
+            else:
+                candidates.append(cls._coerce_candidate_for_schema(candidate))
+        out["candidates"] = candidates
+        out["supplied_inputs"] = supplied_inputs
         note_parts = [out.get("notes"), out.get("caveats"), out.get("model_notes")]
         if out.get("marker_genes_consulted"):
             note_parts.append({"marker_genes_consulted": out["marker_genes_consulted"]})

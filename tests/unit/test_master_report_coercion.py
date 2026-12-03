@@ -37,6 +37,55 @@ def test_annotated_candidate_retains_locus_evidence(source: str) -> None:
     }
 
 
+def test_registry_check_and_user_input_survive_master_assembly(tmp_path: Path) -> None:
+    seed = {"sequence": "ACGT", "length": 4, "provenance": "user_supplied_deterministic_seed"}
+    checks = {
+        "checks": [{"tool": "list_celltypes", "found": True},
+                   {"tool": "filter_tasks", "found": False}],
+        "exact_target_timepoint_exists": True,
+    }
+    original = {
+        "organism": "zebrafish", "target_celltype": "target", "timepoint": "stage",
+        "candidates": [seed], "de_genes": [], "atac_available": False,
+        "notes": "Checked the target registry.", "no_genome_wide_discovery": True,
+        "registry_verification": checks,
+    }
+    role_path = tmp_path / "biologist_report.json"
+    role_path.write_text(json.dumps(original))
+    agent = AgenticCREAgent(log_dir=str(tmp_path), verbose=False)
+    agent._hooks.session_dir = tmp_path
+
+    master = agent._assemble_master_report("Check supplied input")
+
+    assert master is not None
+    assert "biologist" not in master.audit_json["missing_reports"]
+    report = json.loads((tmp_path / "master_report.json").read_text())["biologist"]
+    assert report["candidates"] == []
+    assert report["supplied_inputs"] == [seed]
+    assert report["registry_verification"] == checks
+    assert report["no_genome_wide_discovery"] is True
+    assert report["notes"] == original["notes"]
+    assert BiologistReport.from_dict(report).to_dict() == report
+    assert json.loads(role_path.read_text()) == original
+
+
+def test_textual_provenance_on_an_annotated_locus_preserves_anchor_requirement() -> None:
+    row = {"provenance": "unspecified origin", "sequence": "ACGT"}
+    data = {"candidates": [row]}
+    with pytest.raises(ValueError, match="explicit source"):
+        AgenticCREAgent._coerce_biologist_report_data(data)
+
+    row.update(source="annotated_cre", provenance="user_supplied_citation")
+    with pytest.raises(ValueError, match="no anchor gene"):
+        BiologistReport.from_dict(AgenticCREAgent._coerce_biologist_report_data(data))
+
+    row["gene"] = "GeneA"
+    report = BiologistReport.from_dict(AgenticCREAgent._coerce_biologist_report_data(data))
+    assert report.supplied_inputs == []
+    assert report.candidates[0].source == "annotated_cre"
+    assert report.candidates[0].provenance == {"description": "user_supplied_citation"}
+
+
 def test_master_report_assembly_coerces_live_agent_report_aliases(tmp_path: Path) -> None:
     """Rich live-run report JSON should assemble instead of being marked missing.
 
