@@ -25,6 +25,7 @@ signature proves nothing: the end-to-end defect survives it going green.
 
 import inspect
 import json
+import re
 import sys
 
 import pytest
@@ -458,10 +459,73 @@ def test_the_one_estimator_claim_matches_the_implementation():
         "'1 - ood_percentile/100' claim must be re-derived")
 
 
-def test_the_prompt_never_names_a_compute_qc_score_field_that_does_not_exist():
-    """Check the naturalness step's QC call instructions against the live schema."""
-    import re
+# Verbs that mark a sentence as an instruction about what goes INTO a
+# compute_qc_score call. A sentence that only refers to the result of an
+# earlier call ("if the last ``compute_qc_score`` returned FAIL, write a
+# ``gate_cleared_reason`` line") carries none of them, and the identifiers it
+# names belong to the report, not to the tool's argument list.
+#
+# "call" is deliberately absent: the prompt heading "Never disagree silently
+# with your own last tool call" would drag the gate sentence back in.
+_ARGUMENT_CUE = re.compile(
+    r"\b(pass|passes|passed|passing"
+    r"|omit|omits|omitted|omitting"
+    r"|forward|forwards|forwarded|forwarding"
+    r"|supply|supplies|supplied|supplying"
+    r"|provide|provides|provided|providing)\b",
+    re.IGNORECASE,
+)
 
+# Sentence boundary, kept from #607. A terminator followed by whitespace does
+# not fire inside a decimal ("GC outside [0.30, 0.70]") or inside a dotted
+# identifier, both of which the earlier ``[^.]*\.`` span split on.
+_SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+")
+
+# A markdown heading carries no terminator, so it merges into the sentence
+# below it and donates its identifiers to that sentence. Headings in this
+# prompt are labels, not instructions, so dropping them loses no instruction
+# and removes a false positive. The cost is that an argument instruction
+# written entirely inside a heading would go unread.
+_MARKDOWN_HEADING = re.compile(r"^[ \t]*#{1,6}[ \t].*$", re.MULTILINE)
+
+
+def _compute_qc_score_argument_instructions(prompt: str) -> list:
+    """Sentences of ``prompt`` that instruct the agent on compute_qc_score args.
+
+    A sentence qualifies when it names ``compute_qc_score`` AND carries an
+    argument-passing verb. The whole prompt is read, not one section: an
+    instruction that claims a parameter is wrong wherever it is written.
+    """
+    body = _MARKDOWN_HEADING.sub("", prompt)
+    return [
+        sentence
+        for sentence in _SENTENCE_SPLIT.split(body)
+        if re.search(r"\bcompute_qc_score\b", sentence)
+        and _ARGUMENT_CUE.search(sentence)
+    ]
+
+
+def test_the_prompt_never_names_a_compute_qc_score_field_that_does_not_exist():
+    """Check the prompt's QC call instructions against the live schema.
+
+    The upstream version told the agent to forward the refusal reason to
+    ``compute_qc_score`` as a parameter the tool did not have, which would
+    send the agent at an argument the tool rejects.
+
+    Derived from the live schema rather than asserted as a constant: any
+    ``compute_qc_score`` field the prompt names must be one the tool accepts.
+    That identifier is no longer a reproduction case: commit 358aec49 added
+    ``naturalness_unavailable_reason`` to the tool, after this test landed.
+    Construct a field the tool genuinely lacks to exercise this guard.
+
+    Scoped by MEANING, not by location. #607 read only the Step 4 section,
+    because the Step 5 gate sentence names ``compute_qc_score`` and
+    ``gate_cleared_reason`` in one sentence (issue #604). That excluded the
+    gate sentence by where it sits, so a result-referencing sentence written
+    inside Step 4 failed the same way, and an argument instruction written
+    outside Step 4 went unread. Selecting on the argument-passing verb closes
+    both.
+    """
     from agenticcre.mcp import analysis_server
     from agenticcre import sdk_agents
 
@@ -469,18 +533,21 @@ def test_the_prompt_never_names_a_compute_qc_score_field_that_does_not_exist():
         analysis_server.compute_qc_score_mcp.input_schema["properties"])
     assert accepted, "compute_qc_score advertises no properties"
 
-    # Step 4 describes inputs to the tool. Step 5 uses the tool's verdict to
-    # fill in the report, including its own gate_cleared_reason field.
-    _, _, after_heading = sdk_agents.COMP_BIOLOGIST_AGENT_PROMPT.partition(
-        "### Step 4 — Naturalness (OOD detection)\n")
-    step, _, _ = after_heading.partition("\n### ")
-    instructions = [
-        sentence for sentence in re.split(r"(?<=[.!?])\s+", step)
-        if re.search(r"\bcompute_qc_score\b", sentence)
-    ]
+    instructions = _compute_qc_score_argument_instructions(
+        sdk_agents.COMP_BIOLOGIST_AGENT_PROMPT)
+    # Non-vacuity, first half: a filter that matches nothing cannot guard
+    # anything. If a rewrite drops every argument instruction, or rewords one
+    # past _ARGUMENT_CUE, this goes red instead of passing on an empty loop.
+    assert instructions, (
+        "no compute_qc_score argument instruction found in the prompt; "
+        "either the instruction was removed or _ARGUMENT_CUE no longer "
+        "matches how it is worded")
+
     fields = set(re.findall(r"``([a-z_][a-z_0-9]*)``", "\n".join(instructions)))
     fields.discard("compute_qc_score")
-    assert fields, "the naturalness step should name a compute_qc_score input"
+    # Non-vacuity, second half, kept from #607: an instruction that names no
+    # field at all would satisfy the subset check below for free.
+    assert fields, "the argument instructions should name a compute_qc_score input"
     assert fields <= accepted, (
-        f"the naturalness step names unsupported compute_qc_score inputs "
+        f"the prompt names unsupported compute_qc_score inputs "
         f"{sorted(fields - accepted)}. The tool accepts {sorted(accepted)}")
