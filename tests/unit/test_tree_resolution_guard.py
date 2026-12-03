@@ -16,6 +16,7 @@ false assurance.
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -24,12 +25,18 @@ REPO = Path(__file__).resolve().parents[2]
 GUARD = REPO / "scripts" / "assert_agenticcre_tree.sh"
 
 
-def _run(env_overrides=None, cwd=None):
-    env = dict(os.environ)
-    env.update(env_overrides or {})
+def _run(tmp_path, src=None):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    if git := shutil.which("git"):
+        (bin_dir / "git").symlink_to(git)
+    env = {"PATH": str(bin_dir)}
+    if src is not None:
+        (bin_dir / "python").symlink_to(sys.executable)
+        env["PYTHONPATH"] = str(src)
     return subprocess.run(
-        ["bash", str(GUARD)],
-        cwd=str(cwd or REPO),
+        [shutil.which("bash"), str(GUARD)],
+        cwd=REPO,
         env=env,
         capture_output=True,
         text=True,
@@ -43,23 +50,21 @@ def test_the_guard_exists_and_is_executable():
     assert os.access(GUARD, os.X_OK), f"{GUARD} is not executable"
 
 
-@pytest.mark.skipif(shutil.which("python") is None, reason="needs an activated env")
-def test_it_passes_when_the_tree_resolves_here():
-    r = _run()
+def test_it_passes_when_the_tree_resolves_here(tmp_path):
+    r = _run(tmp_path, src=REPO / "src")
     assert r.returncode == 0, (
         f"guard failed in a correctly activated tree:\n{r.stdout}\n{r.stderr}")
     assert "OK: agenticcre ->" in r.stdout
     assert str(REPO) in r.stdout
 
 
-@pytest.mark.skipif(shutil.which("python") is None, reason="needs an activated env")
 def test_it_fails_when_agenticcre_resolves_to_another_tree(tmp_path):
     """The exact mistake: another worktree's src shadowing this one."""
     decoy = tmp_path / "decoy" / "src" / "agenticcre"
     decoy.mkdir(parents=True)
     (decoy / "__init__.py").write_text("# a different tree's agenticcre\n")
 
-    r = _run({"PYTHONPATH": str(tmp_path / "decoy" / "src")})
+    r = _run(tmp_path, src=decoy.parent)
     assert r.returncode == 1, (
         "guard PASSED while agenticcre resolved to a decoy tree, so it cannot "
         f"detect the mistake it exists for:\n{r.stdout}\n{r.stderr}"
@@ -95,10 +100,9 @@ def test_activate_warns_when_the_shadow_is_another_tree(tmp_path):
     assert str(REPO) in r.stderr
 
 
-def test_it_fails_when_the_env_was_never_activated():
+def test_it_fails_when_the_env_was_never_activated(tmp_path):
     """Covers exports lost to a pipe or to $( ): no python in the calling shell."""
-    stripped = [p for p in os.environ.get("PATH", "").split(os.pathsep)
-                if "conda" not in p and "envs" not in p]
-    r = _run({"PATH": os.pathsep.join(stripped) or "/usr/bin:/bin", "PYTHONPATH": ""})
+    r = _run(tmp_path)
     assert r.returncode == 1, f"guard passed with no activated env:\n{r.stdout}\n{r.stderr}"
-    assert "not sourced in THIS shell" in r.stderr or "cannot import agenticcre" in r.stderr
+    assert "no 'python' on PATH" in r.stderr
+    assert "not sourced in THIS shell" in r.stderr
