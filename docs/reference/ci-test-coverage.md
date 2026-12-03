@@ -141,7 +141,7 @@ silent there.
 | module | skipped / ran | needs |
 |---|---|---|
 | `tests/unit/test_build_provenance.py` | 5 / 7 | an activatable gReLu env |
-| `tests/unit/test_tree_resolution_guard.py` | 1 / 5 | an activated env |
+| `tests/unit/test_tree_resolution_guard.py` | 1 / 8 | an activatable gReLu env |
 
 ### A live API (2 tests)
 
