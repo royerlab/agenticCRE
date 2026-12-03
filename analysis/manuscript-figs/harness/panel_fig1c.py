@@ -396,7 +396,13 @@ import math
 import os
 import sys
 
-sys.path.insert(0, "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/harness")
+#: The harness resolves its own location, so a build run from a git worktree reads
+#: that worktree's assets and writes that worktree's figures. Before 2026-10-30 these
+#: were absolute paths into the main checkout, so every worktree build silently wrote
+#: into it and `assemble.py` could compose a panel another branch had just rebuilt.
+_HERE = os.path.dirname(os.path.abspath(__file__))      # .../manuscript-figs/harness
+_MFIGS = os.path.dirname(_HERE)                         # .../manuscript-figs
+sys.path.insert(0, _HERE)
 sys.path.insert(0, "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/src")
 
 import matplotlib
@@ -516,7 +522,12 @@ METHODS_TEX = f"{MANUSCRIPT}/sections/methods.tex"
 VARIANT = os.environ.get("AGCRE_FIG1C_VARIANT", "v1").strip().lower()
 assert VARIANT in ("v1", "v2", "v3"), (
     f"AGCRE_FIG1C_VARIANT is {VARIANT!r}; it is one of v1, v2, v3")
-OUT_STEM = (f"{AGENTICCRE}/analysis/manuscript-figs/figures/panel_fig1c"
+#: The OUTPUT follows this file, while ``AGENTICCRE`` above still names the main checkout
+#: because what it reads from there is data and a git object store, not this build's own
+#: product: a worktree may not hold the gitignored campaign scratch, and the blob pin is
+#: resolved by content from any clone. Writing was the part that had to move, or a build
+#: run from a worktree silently overwrites the main checkout's panel with its own.
+OUT_STEM = (os.path.join(_MFIGS, "figures/panel_fig1c")
             + ("" if VARIANT == "v1" else f"_{VARIANT}"))
 
 #: The job-34667012 session tree.  It is gitignored scratch, so every fact taken from it

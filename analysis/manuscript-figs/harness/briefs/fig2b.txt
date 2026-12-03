@@ -7,6 +7,16 @@ The table form reached about 400 visible text tokens and an independent reviewer
 carrying a code, a label, a condition, a count and two interval-bearing columns is ninety
 cells, and the finding was left for a reader to infer by comparing two columns.
 
+*** TEXT MOVED TO THE LEGEND 2026-11-07. *** This overrides "WHAT STAYS ON THE PANEL",
+"TWO CAVEATS THAT MUST BE ON THE PANEL", the bootstrap footer and the independence limit
+below. The author ruled on 2026-11-03 that text leaves the figure for the legend, and on
+2026-11-04 that the independence limit appears in the legend only. The panel keeps the
+points, their item codes, the group key, the group medians, the overall rate, the two
+p values and the short axis names ("Gwet's AC1", "judged pass rate"). The panel draws no
+letter and no title: the assembly sets "b" and the short label "Human grading". The two
+caveats, the test name, the formula, the bootstrap recipe and the independence limit are in
+fig2_legend_draft.md. Do not flag them as missing from the panel.
+
 DRAW A SCATTER INSTEAD. One point per rubric item, fifteen points:
     x = Gwet's AC1            how well five experts agreed
     y = judged pass rate      how often the agent passed

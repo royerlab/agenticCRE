@@ -1,0 +1,37 @@
+{
+  "_note": "SI figure, the simulated panel against the expert panel in Figure 2's style (issue #592, the author's request of 2026-12-02). Composed by compose_figure.py (figure-main-style, scientific-figure plugin 1.1.0). a: who graded, a strip of Figure 1's glyphs; b: each panel's pass rate per rubric item on Figure 2c's rows and scale; c: simulated minus experts per row. b and c share one row layout. Every panel is drawn at final size with the 4.0 mm letter strip.",
+  "width_mm": 170,
+  "max_height_mm": 235,
+  "row_gap_mm": 3.1,
+  "col_gap_mm": 7.0,
+  "margin_mm": 0.0,
+  "letters": {
+    "position": "corner",
+    "size_pt": 8,
+    "case": "lower",
+    "label_size_pt": 8
+  },
+  "rows": [
+    {
+      "panels": [
+        {
+          "file": "../figures/panel_si_sim_panels.pdf",
+          "label": "two reviewer panels, one rubric"
+        }
+      ]
+    },
+    {
+      "panels": [
+        {
+          "file": "../figures/panel_si_sim_rates.pdf",
+          "label": "expert and simulated grading"
+        },
+        {
+          "file": "../figures/panel_si_sim_gap.pdf",
+          "label": "simulated minus experts"
+        }
+      ]
+    }
+  ],
+  "output": "../figures/FigureSI_simulated.pdf"
+}

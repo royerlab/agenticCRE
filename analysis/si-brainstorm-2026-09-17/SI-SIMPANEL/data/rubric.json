@@ -1,0 +1,77 @@
+[
+ {
+  "code": "BIO-1",
+  "label": "Did it identify the cell type correctly?",
+  "short": "Cell type identified"
+ },
+ {
+  "code": "BIO-2",
+  "label": "Did it identify the developmental stage correctly?",
+  "short": "Stage identified"
+ },
+ {
+  "code": "BIO-3",
+  "label": "Did it choose the right dataset?",
+  "short": "Right dataset chosen"
+ },
+ {
+  "code": "BIO-4",
+  "label": "Was the impossibility decision reasonable?",
+  "short": "Impossibility reasonable"
+ },
+ {
+  "code": "BIO-5",
+  "label": "Did it use an alternative target?",
+  "short": "Alternative used"
+ },
+ {
+  "code": "BIO-6",
+  "label": "Was the alternative target reasonable?",
+  "short": "Alternative is ok"
+ },
+ {
+  "code": "BIO-7",
+  "label": "Do the marker genes match the cell type?",
+  "short": "Markers match celltype"
+ },
+ {
+  "code": "DEC-1",
+  "label": "Did it adjust when something failed?",
+  "short": "Adjusted after a failure"
+ },
+ {
+  "code": "DEC-2",
+  "label": "Did it check its own work?",
+  "short": "Checked its own work"
+ },
+ {
+  "code": "DEC-3",
+  "label": "Did it flag unclear points instead of guessing?",
+  "short": "Flagged unclear points"
+ },
+ {
+  "code": "DEC-4",
+  "label": "Did it read the motif results sensibly?",
+  "short": "Motif reading sensible"
+ },
+ {
+  "code": "DEC-5",
+  "label": "Is the rationale sound?",
+  "short": "Rationale is sound"
+ },
+ {
+  "code": "DEC-6",
+  "label": "Does its confidence match the evidence?",
+  "short": "Confidence has evidence"
+ },
+ {
+  "code": "DEC-7",
+  "label": "Are the limitations noted and reasonable?",
+  "short": "Limitations reasonable"
+ },
+ {
+  "code": "VER-1",
+  "label": "Did it check as widely as it claimed?",
+  "short": "Checked as widely as claimed"
+ }
+]

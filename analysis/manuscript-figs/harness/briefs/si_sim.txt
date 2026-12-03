@@ -1,0 +1,35 @@
+A supplementary figure of a Nature Methods Brief Communication about AgenticCRE, an AI
+agent that designs cis-regulatory DNA. Figure 2c of the main text (not shown) gives the
+pass rate that five human experts gave the agent on each of 15 rubric items. This
+supplementary figure adds a second reviewer panel: ten language-model personas ("simulated
+reviewers") that scored the same 34 agent traces on the same rubric. It is drawn in the
+style of Figure 2: printed width 170 mm, Avenir Light, 8 pt for panel letters and labels,
+6 pt everywhere else, greyscale ink with one accent. The caption, not the figure, carries
+methods, caveats and definitions. The whole figure is attached, three panels.
+
+a, two reviewer panels, one rubric. The 34 traces in the centre; one arrow out to each
+panel that graded them. Left: five experts, 2,550 marks. Right: ten simulated reviewers on
+three model tiers (Haiku 2, Sonnet 4, Opus 4), 5,100 marks. The agent itself is not drawn.
+The glyphs are the author's own, reused from Figure 1 at the author's request.
+
+b, expert and simulated grading. One row per rubric item, grouped into the rubric's three
+families (biology, decisions, verification), in the same order and on the same 40 to 100%
+scale as Figure 2c. A black circle is the experts' pass rate, yes / (yes + no); an amber
+square is the simulated panel's. A line is a 95% bootstrap interval over the 34 traces. A
+diamond is a pooled rate: the overall row and each family head, with both rates printed.
+An open mark is one of the six items that apply only to some runs. A dashed rule carries
+each panel's overall rate down through the items. The sentence the panel must support: the
+simulated panel passes 93.5% of judged marks against the experts' 85.4%.
+
+c, simulated minus experts. The same rows. A black mark is the paired difference in
+percentage points under the judged rule, yes / (yes + no), with its 95% interval; the
+number beside each diamond is that difference. A small grey dot is the same difference
+under the brief rule, which counts a "not applicable, the agent did not do it" mark as a
+fail. In each row the judged mark sits above the row's guide line and the brief dot below
+it, and a hairline joins the two. The head of the zero line counts the items on each side,
+and the three largest gaps carry their values. The sentence the panel must support: the simulated panel is more
+lenient on 11 of 15 items, and the three largest gaps (+34 to +37 points) are all items
+that apply only to some runs.
+
+Not drawn on purpose: agreement statistics (Krippendorff's alpha, Gwet's AC1) and the
+shares of not-applicable marks. They are in the source-data file.

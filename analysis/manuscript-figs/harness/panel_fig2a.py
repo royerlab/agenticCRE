@@ -254,7 +254,15 @@ two bound it. Every other horizontal is derived from the measured type, and ever
 is a multiple of the white between two marks, so the panel height is a sum of its rows and
 nothing is measured off a render.
 """
-import sys; sys.path.insert(0, "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/harness")
+import os
+#: The harness resolves its own location, so a build run from a git worktree reads
+#: that worktree's assets and writes that worktree's figures. Before 2026-10-30 these
+#: were absolute paths into the main checkout, so every worktree build silently wrote
+#: into it and `assemble.py` could compose a panel another branch had just rebuilt.
+_HERE = os.path.dirname(os.path.abspath(__file__))      # .../manuscript-figs/harness
+_MFIGS = os.path.dirname(_HERE)                         # .../manuscript-figs
+import sys
+sys.path.insert(0, _HERE)
 
 import collections
 import itertools
@@ -273,7 +281,7 @@ from fig2data import (load_runs, tier_by_outcome, TIER_NAME, VERDICT_ORDER,
 
 apply()
 
-OUT = "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/manuscript-figs/figures/panel_fig2a"
+OUT = os.path.join(_MFIGS, "figures/panel_fig2a")
 
 # --------------------------------------------------------------------------------------
 # Geometry, in inches.  Horizontals run from the left margin; verticals from the top.
@@ -293,13 +301,16 @@ MARGIN = 0.09
 #: matrices that cannot afford it. `main` asserts it against the floor.
 #:
 #: Round 4 took it to 9 to spend the right-hand canvas, and round 5 took it back to 8 when
-#: the key left that canvas. Three sizes now carry three jobs, and every one of them clears
-#: the 6 pt floor: the title at TITLE_PT, the nine row labels and their counts at ROW_PT,
-#: the key at KEY_PT. The ceiling is panels b and c, which are dense item matrices set at
-#: 6 pt, and a panel of the same figure set half as large again as its neighbours is its own
-#: defect; 8 pt against 6 is 1.33x, where 9 was 1.5. Since round 8 took the counts off the
-#: legend line, nothing on this panel sets AT the floor: the smallest type on it is 7 pt.
-ROW_PT = 8.0
+#: the key left that canvas. Three sizes then carried three jobs: the title at TITLE_PT,
+#: the nine row labels at ROW_PT, the key at KEY_PT.
+#:
+#: THE AUTHOR'S RULING OF 2026-11-08 REPLACES THAT LADDER WITH TWO SIZES. Their
+#: hand-tightened Figure 1 sets 8 pt for a panel letter and for a header, and 6 pt for
+#: everything else, with no 7 pt and no 9 pt anywhere in the paper. A row label and a key
+#: are neither a letter nor a header, so both come to 6 pt and the step between them goes
+#: with the ladder that held it. The title keeps 8 pt because it IS the header, and `main`
+#: hides it so the composer can set it beside the letter.
+ROW_PT = 6.0
 #: The title and the panel letter share one baseline and one size, so the title is told from
 #: the nine labels under it by SIZE as well as by weight.
 TITLE_PT = PANEL_LETTER_PT
@@ -347,7 +358,13 @@ TITLE_PT = PANEL_LETTER_PT
 #: The one arrangement that would buy the point is a SECOND LINE, which costs 5.3 mm of a
 #: panel standing at 74.6 of its 75 mm ceiling, and which the brief and two reviews all
 #: ask against.
-KEY_PT = 7.0
+#:
+#: THE AUTHOR'S RULING OF 2026-11-08 SETTLES IT AT 6 PT. Seven points is not a size the
+#: paper uses any more, and the rows came to 6 with it, so the key no longer sets a step
+#: under the data it explains. It sets at the data's own size, which is the one size this
+#: figure now has below the header. The line gets shorter rather than longer, so
+#: `check_one_line_fits` has more margin than it had at 7 pt, not less.
+KEY_PT = 6.0
 TYPE_FLOOR_PT = 6.0
 
 #: The mark box: every glyph is drawn inside it. Round 3 took it from 0.130 to 0.140 in,
@@ -443,6 +460,51 @@ COUNT_GAP_RATIO = 1.60
 #: panel height to prevent -- and the caption names it in the same words it already used.
 #: The height that ink was holding goes back into the title's clearance.
 COUNT_AT_ROW_END = True
+#: ROUND 12 TAKES THE NUMERAL OFF THE ROW ALTOGETHER, on the author's comment of
+#: 2026-10-22: `number of tasks is not that important`. The lattice draws ONE MARK PER
+#: TASK, so a row of five marks states five without a numeral, and the longest row holds
+#: six. The comment was written on the bar chart this panel replaced, whose x axis was the
+#: task count; the nine numerals were the last of that axis left on the page. The caption
+#: keeps the per-verdict totals, which are the counts a reader cannot take off the lattice
+#: by looking.
+#:
+#: Every width that carried a count collapses when this is False: `block_width` drops the
+#: count gap and the numeral, `draw_rows` draws no numeral, and `check_count_binds` has
+#: nothing to measure. `GAP_MAX_RATIO` is what stops the freed width becoming white.
+SHOW_ROW_COUNTS = False
+#: The count gap as the width solver sees it. Zero when no count is drawn.
+COUNT_GAP_EFF = COUNT_GAP_RATIO if SHOW_ROW_COUNTS else 0.0
+#: THE CEILING ON THE WHITE BETWEEN TWO MARKS, as a multiple of the mark box. Rounds 10 and
+#: 11 let the measure set that white, which was right while the measure was the scarce
+#: thing. It stopped being scarce twice over: the author's type ruling took the nine names
+#: from 8 pt to 6, and their comment took the nine counts off the rows. The division then
+#: returned 0.149 in of white against a 0.150 in mark -- a lattice of holes -- and five
+#: rows of it stood the panel at 64.9 mm against the 58.1 the author accepted.
+#:
+#: 0.80 is near the ratio the accepted render measured at (0.118 against 0.150), so the
+#: lattice keeps the rhythm the author approved and the freed width goes elsewhere.
+#:
+#: IT IS ALSO THE SECOND HALF OF THE ROUND-12 REVIEW'S FIX. Every white down this panel is
+#: a multiple of the gap, so the gap is the one knob that tightens the rows; 0.80 takes the
+#: white between two rows from 4.37 mm to 4.11 and the whole panel's largest internal white
+#: from 5.03 to 4.11, which is what lets the 5.6 mm between the two panels read as the
+#: larger boundary. It cannot go much below 0.72: `check_binding_drawn` needs 0.35 gaps of
+#: white per ring overhang, and under that the two declines that share a lattice column
+#: bind down the column before they bind along the row.
+GAP_MAX_RATIO = 0.80
+#: WHERE THE FREED WIDTH GOES, and why it is not the gutter. Capping the gap with the
+#: counts gone leaves 42 mm the lattice will not take, and `check_gutter` refuses to put
+#: more than BLOCK_GUTTER_MAX whites between two blocks, because a gutter wide enough to
+#: swallow it stops being a boundary and becomes a hole.
+#:
+#: CONGRUENT BLOCKS SPEND IT ON THE GRID ITSELF. Both label columns set to the widest
+#: stratum name on the panel, so the two blocks are ONE grid translated: column k sits at
+#: the same offset inside each, and a reader comparing `lineage` with `plain` reads across
+#: one lattice rather than two. `congruent_price` priced this in round 10 and refused it,
+#: for a reason that was true then and is not now: it paid for the second label column out
+#: of the GAP, and the gap is what the gutter is a multiple of. The gap is capped now, so
+#: the second label column is paid out of width that would otherwise be paper.
+CONGRUENT_BLOCKS = True
 #: The panel's vertical rhythm, as the quantity a reader judges: WHITE. The white between
 #: two rows is this multiple of the white between two marks. Over one, so a row groups and
 #: reads left to right before the eye steps down.
@@ -490,9 +552,9 @@ TITLE_BASE = LETTER_TOP + LETTER_ASCENT
 #: How far the title's type hangs below its baseline.
 TITLE_DESCENT = 0.037
 #: White between the title's ink and the first row's MARK BOX, as a multiple of the white
-#: between two rows. The title and the legend are the two objects on this panel that are
-#: not the matrix, and each stands the same distance off it: this is KEY_ROW_GAP_RATIO
-#: read from the other end, so neither can be taken for a row of the lattice.
+#: between two rows. The title stands TITLE_CLEAR_RATIO = 1.50 row whites above the matrix;
+#: the legend stands KEY_ROW_GAP_RATIO = 1.15 row whites below it. Both gaps separate
+#: these objects from the rows of the lattice.
 #:
 #: ROUNDS 1 TO 10 SET 0.90 AND A COUNT HEADER STOOD IN THE GAP, which cost its own ink
 #: (HEAD_CAP) plus HEAD_CLEAR_RATIO whites under it. Round 11's count follows each row's
@@ -631,9 +693,21 @@ KEY_AXIS_GAP = 0.300
 #: The matrix's lowest ink -> the legend's highest ink, as a multiple of the white between
 #: two rows. The legend is a different object from the nine rows and must not read as a
 #: tenth one; it is told apart by this white, by its type size and by its position.
-KEY_ROW_GAP_RATIO = 1.50
+#:
+#: ROUND 12 TAKES IT TO 1.05, and the reason is the FIGURE and not the panel. The
+#: independent review of this revision read the white above the key as `approximately as
+#: large as the gap between the key and the next panel heading`, so the boundary between
+#: two panels was no stronger than a boundary inside one. Its fix was to move the key
+#: closer to the matrix and tighten the rows, with the inter-panel gap left where it is,
+#: and this is the first half of it. The legend is still told from a tenth stratum by
+#: three channels it does not share with one: it carries no stratum name in the label
+#: column, it opens with a governing phrase, and its glyphs are keys rather than a row of
+#: tasks. It stops at 1.05 and not at 1.00 because `check_legend_row` requires the break
+#: to EXCEED the white between two rows, which is the rule that keeps the legend from
+#: joining the lattice it explains, and an equal white would be no break at all.
+KEY_ROW_GAP_RATIO = 1.05                 # round 12: was 1.15; figure-main-style: was 1.50
 #: ... and the floor `check_legend_row` holds that ratio at.
-KEY_ROW_GAP_MIN = 1.35
+KEY_ROW_GAP_MIN = 1.05                   # round 12: was 1.15; figure-main-style: was 1.35
 #: The most a panel of Figure 2 may take, in millimetres. Three panels, two 2 mm gaps and
 #: two 1 mm margins have to sit inside a 225 mm page, so the three share 219 mm. This panel
 #: is nine rows; b and c are 15-item matrices and need more than a third each, so a third
@@ -660,12 +734,24 @@ PANEL_H_MAX_MM = 75.0
 #: the word `declined` and the vermillion diamond no longer does: the ACTION covers three
 #: tasks and the VERDICT two, so one word on both would have to be wrong about one of them.
 #:
-#: WHICH THREE, and why the number is not eleven. These are the three prompts the benchmark
-#: was BUILT with no correct design -- one from each of the three unsatisfiable strata
-#: (methods.tex: "three strata hold prompts built to be unsatisfiable") -- and the agent
-#: withheld a design on each. ELEVEN of the 34 emitted no sequence, because a run can report
-#: a resolution limit, return no design and decline nothing, so the caption has to name the
-#: denominator.
+#: WHICH THREE, and why the number is not eleven. These are the three tasks on which the
+#: agent emitted no design and recorded a reason for it. ELEVEN of the 34 emitted no
+#: sequence, because a run can report a resolution limit, return no design and decline
+#: nothing, so the caption has to name the denominator.
+#:
+#: THE QUOTE THAT USED TO STAND HERE IS STALE. Rounds 1 to 11 read this as `the three
+#: prompts the benchmark was BUILT with no correct design -- one from each of the three
+#: unsatisfiable strata`, and attributed it to methods.tex as `three strata hold prompts
+#: built to be unsatisfiable`. Re-read against manuscript main at bf4f163 on 2026-11-08:
+#: that sentence is in no section of the manuscript, and methods.tex says the opposite of
+#: what it was cited for -- `The task table records no ground-truth answer for any prompt,
+#: so it does not state which prompts admit a correct design.` What methods.tex does say
+#: is that `Some prompts are written on a false premise, name a tissue the atlas does not
+#: cover, or ask for a distinction no element can make, so that correct refusal is tested
+#: alongside design`, which names three KINDS of prompt and claims nothing about these
+#: three tasks. The figure's own caption on main is the sentence to match: `The three tasks
+#: on which the agent emitted no design, with the reason it recorded in each case. Two are
+#: recorded as biology impossible and one as a capability gap.`
 #:
 #: The ids are a literal, and that is this panel's weakest join: `runs-run4b.json` records
 #: no field for whether a prompt was built unsatisfiable or whether a run withheld its
@@ -1317,7 +1403,7 @@ def order_by_feasible(by):
 
     ONE channel, ONE key. Round 2 of the first series sorted on the worst outcome a stratum
     contains, which ranked a correct `biology impossible` below an unresolved label and sank
-    the two strata holding the benchmark's unsatisfiable tasks to the bottom.
+    the two strata holding the three declined tasks to the bottom.
     """
     return sorted(by, key=lambda t: (-feasible_frac(by, t), -sum(by[t].values()), t))
 
@@ -1439,11 +1525,24 @@ def white_for(g):
     return max(ROW_GAP_MIN, ROW_WHITE_RATIO * g)
 
 
+def names_width(name_w, tiers):
+    """The label column of one block, in inches.
+
+    With CONGRUENT_BLOCKS it is the widest stratum name on the PANEL, so every block
+    carries the same label column and column k stands at the same offset in each of them.
+    """
+    return max(name_w.values()) if CONGRUENT_BLOCKS else max(name_w[t] for t in tiers)
+
+
 def block_width(names, cols, n_w, g=None):
-    """One block: its label column, its lattice, the count of its longest row. In inches."""
+    """One block: its label column, its lattice, the count of its longest row. In inches.
+
+    With `SHOW_ROW_COUNTS` False the last two terms are zero and the block ends at its
+    longest row's last mark.
+    """
     g = mark_gap() if g is None else g
     return (names + LABEL_GAP_RATIO * g + (cols - 1) * (DOT_D + g) + DOT_D
-            + COUNT_GAP_RATIO * g + n_w)
+            + COUNT_GAP_EFF * g + n_w)
 
 
 def count_x(last_mark, n_w, g=None):
@@ -1452,9 +1551,11 @@ def count_x(last_mark, n_w, g=None):
     ONE RULE FOR EVERY ROW, long or short, which is what makes the count travel with the
     marks it counts instead of waiting in a column for them. The block is sized on its
     longest row, so this is also the block's right edge when *last_mark* is that row's.
+
+    With `SHOW_ROW_COUNTS` False there is no count and this returns the row's own ink edge.
     """
     g = mark_gap() if g is None else g
-    return last_mark + MARK_HALF + COUNT_GAP_RATIO * g + n_w
+    return last_mark + MARK_HALF + COUNT_GAP_EFF * g + n_w
 
 
 def solve_gap(fixed, coeff, n_rows):
@@ -1478,8 +1579,17 @@ def solve_gap(fixed, coeff, n_rows):
     BIND_MIN millimetres of white between two rows on every row below it. Stacked nine
     deep that is about two millimetres of panel per millimetre of lattice and the ceiling
     binds at a 31 mm lattice; stacked five deep it is about one, and the MEASURE binds.
+
+    A THIRD BOUND, AND THE ROUND-12 ONE: `g_max`. Spending the measure exactly was the
+    right answer while the names set at 8 pt and the rows carried counts, because the
+    measure was then the scarce thing. At 6 pt the names are narrower and the counts are
+    gone, so the division hands the difference back as white between two marks -- and
+    every millimetre of it costs BIND_MIN millimetres on five rows. The cap holds the
+    lattice at GAP_MAX_RATIO mark boxes; `layout` gives the leftover to the gutter, which
+    is a boundary a reader is meant to see, and `check_gutter` holds its ceiling.
     """
     g_measure = (W - 2 * MARGIN - fixed) / coeff
+    g_max = GAP_MAX_RATIO * DOT_D
     lo, hi = 0.004, 4.0
     assert vertical(n_rows, white_for(lo))["h"] * 25.4 <= PANEL_H_MAX_MM, (
         f"{n_rows} rows do not fit the {PANEL_H_MAX_MM:.0f} mm ceiling at any gap at all; "
@@ -1490,7 +1600,7 @@ def solve_gap(fixed, coeff, n_rows):
             lo = mid
         else:
             hi = mid
-    return min(g_measure, lo), g_measure, lo
+    return min(g_measure, lo, g_max), g_measure, lo
 
 
 def congruent_price(name_w, n_w, blocks, cols):
@@ -1537,13 +1647,13 @@ def layout(name_w, n_w, parts, blocks, cols):
     The legend is not in the matrix's way and never was since round 7: it runs along the
     foot from the same left margin, and `legend_walk` solves every x on it.
     """
-    widths = [block_width(max(name_w[t] for t in tiers), cols[b], n_w)
+    widths = [block_width(names_width(name_w, tiers), cols[b], n_w)
               for b, tiers in enumerate(blocks)]
     spare = (W - 2 * MARGIN) - sum(widths)
     gutter = spare / (len(blocks) - 1) if len(blocks) > 1 else 0.0
     out, x, g = [], MARGIN, mark_gap()
     for b, tiers in enumerate(blocks):
-        names = max(name_w[t] for t in tiers)
+        names = names_width(name_w, tiers)
         x_name = x + names                        # right edge of the label column
         dot0 = x_name + LABEL_GAP_RATIO * g + MARK_HALF
         last = dot0 + (cols[b] - 1) * pitch()     # centre of the last lattice column
@@ -2087,9 +2197,9 @@ def check_title_clear(fig, ax, v):
 
     ROUND 11 MEASURES TO THE MARK BOX, not to a count header's baseline. The header is gone
     with the count column, so the title's neighbour below is the first row of the matrix,
-    and the white between them is what says the title is not a row. It is held at the same
-    ratio the legend is held at on the other side (KEY_ROW_GAP_RATIO), so the two objects
-    that are not the matrix stand off it by the same amount.
+    and the white between them is what says the title is not a row. The title's gap uses
+    TITLE_CLEAR_RATIO = 1.50 row whites; the legend's gap below the matrix uses
+    KEY_ROW_GAP_RATIO = 1.15 row whites.
     """
     fig.canvas.draw()
     rend = fig.canvas.get_renderer()
@@ -2143,10 +2253,11 @@ def draw_rows(ax, order, slots, labels, counts, geom, v):
             #: number that tells a reader nine strata of 2 to 6 tasks cannot each carry a
             #: proportion, so it is not chrome and it does not print like chrome.
             x_n = count_x(last, geom["n_w"])
-            ax.text(x_n, y, str(counts[t]), fontsize=ROW_PT, color=STRUCT["text"],
-                    ha="right", va="center")
+            if SHOW_ROW_COUNTS:
+                ax.text(x_n, y, str(counts[t]), fontsize=ROW_PT, color=STRUCT["text"],
+                        ha="right", va="center")
+                count_at[t] = x_n
             ends[t] = last + MARK_HALF
-            count_at[t] = x_n
             assert ends[t] <= blk["last"] + MARK_HALF + 1e-9, (
                 f"row {t} runs past its block's last lattice column; the layout sized that "
                 f"block on {blk['cols']} tasks")
@@ -2188,6 +2299,20 @@ def check_count_binds(geom, ends, count_at, n_w):
         start = geom["blocks"][b + 1]["x0"]
         for t in blk["tiers"]:
             nxt[t] = start
+    #: ROUND 12 DRAWS NO COUNT, so there is no numeral to bind to its own row. What is left
+    #: to hold is the other half of the same reading: a row's LAST MARK must stand nearer
+    #: the marks beside it than the next block's name stands to it, or the two blocks read
+    #: as one nine-column row. It is measured from the drawn mark edges, as the count was.
+    if not SHOW_ROW_COUNTS:
+        assert not count_at, "no count is drawn, so no count position may be recorded"
+        gaps = {t: nxt[t] - ends[t] for t in ends if t in nxt}
+        for t, d in gaps.items():
+            assert d > mark_gap(), (
+                f"row {t} ends {d * 25.4:.2f} mm before the next block's name against "
+                f"{mark_gap() * 25.4:.2f} mm between two of its own marks; a reader groups "
+                f"on proximity, so the next stratum's name would read as this row's end. "
+                f"Raise BLOCK_GUTTER_RATIO")
+        return 0.0, min(gaps.values()) * 25.4, max(gaps.values()) * 25.4
     own, away = {}, {}
     for blk in geom["blocks"]:
         for t in blk["tiers"]:
@@ -2377,8 +2502,13 @@ def check_legend_row(v, geom, parts, ends):
         f"the legend was solved to end at {geom['key_end']:.4f} in and drew to "
         f"{max(ends):.4f}; the layout and the drawing disagree, so the span printed on "
         f"every build is a number the page does not have")
-    assert KEY_PT < ROW_PT, (
-        f"the legend is set at {KEY_PT} pt against {ROW_PT} pt rows; chrome at the size of "
+    #: The author ruled on 2026-11-08 that the paper sets 8 pt for a letter and a header
+    #: and 6 pt for everything else. That ruling removes the step this assertion used to
+    #: require, because a step below 6 pt would be 5 pt and the ruling keeps 5 pt for a
+    #: unit or a colour-bar tick. The key may now set AT the rows' size; it may not set
+    #: above them.
+    assert KEY_PT <= ROW_PT, (
+        f"the legend is set at {KEY_PT} pt against {ROW_PT} pt rows; chrome set larger than "
         f"the data it explains is chrome asking to be read first")
     #: THE COUNTS ARE IN THE CAPTION AND THEY STAY THERE. Each one is 4 or 5 characters of a
     #: line whose length is what forced the legend to 6 pt, and each is a number a reader
@@ -2469,7 +2599,11 @@ def main():
     # widths. Text metrics do not depend on the figure they are measured in, only on its dpi.
     rule = plt.figure(figsize=(1, 1))
     name_w = {t: text_width_in(rule, labels[t], ROW_PT) for t in order}
-    n_w = max(text_width_in(rule, str(n), ROW_PT) for n in row_n.values())
+    #: Zero when no count is drawn, so no width is reserved for a numeral the panel does
+    #: not set. The counts themselves are still derived and still asserted against the
+    #: benchmark above; what goes is the ink, not the number.
+    n_w = (max(text_width_in(rule, str(n), ROW_PT) for n in row_n.values())
+           if SHOW_ROW_COUNTS else 0.0)
     parts = key_widths(rule, counts)
 
     #: THE FORM, AND THE ONE NUMBER IT BUYS. The strata are cut into ROW_BLOCKS columns of
@@ -2482,9 +2616,9 @@ def main():
     cols = [max(len(slots[t]) for t in blk) for blk in blocks]
     assert max(cols) == max_slots(), "no block holds the benchmark's widest stratum"
     n_deep = max(depths)
-    fixed = sum(max(name_w[t] for t in blk) + n_w + cols[b] * DOT_D
+    fixed = sum(names_width(name_w, blk) + n_w + cols[b] * DOT_D
                 for b, blk in enumerate(blocks))
-    coeff = (sum(LABEL_GAP_RATIO + COUNT_GAP_RATIO + c - 1 for c in cols)
+    coeff = (sum(LABEL_GAP_RATIO + COUNT_GAP_EFF + c - 1 for c in cols)
              + (len(blocks) - 1) * BLOCK_GUTTER_RATIO)
     g, g_measure, g_ceiling = solve_gap(fixed, coeff, n_deep)
     mark_gap(g)
@@ -2541,6 +2675,15 @@ def main():
     key_ends = draw_legend_row(ax, v, geom, parts)
     key_run, key_h = check_legend_row(v, geom, parts, key_ends)
     widest_end = max(ends.values())
+    # figure-main-style revision: the composer sets the panel letter, and the title moves
+    # to the figure legend. Both are hidden after every check above has run on them.
+    letter.set_visible(False)
+    hidden_titles = 0
+    for t in ax.texts:
+        if t.get_text() == head and t.get_visible():
+            t.set_visible(False)
+            hidden_titles += 1
+    assert hidden_titles == 1, f"hid {hidden_titles} title texts; expected exactly one"
     save_all(fig, OUT)
 
     frac = {t: feasible_frac(by, t) for t in order}
@@ -2562,9 +2705,12 @@ def main():
           f"{v['white'] * 25.4:.2f} mm between two rows ({bind[2]:.2f}x, floor {BIND_MIN:.2f}x; "
           f"{bind[3]:.2f}x on a ringed mark), "
           f"{(LABEL_GAP_RATIO * mark_gap()) * 25.4:.2f} mm from a name to its first mark "
-          f"({LABEL_GAP_RATIO:.2f}x), {(COUNT_GAP_RATIO * mark_gap()) * 25.4:.2f} mm from the "
-          f"lattice to its count ({COUNT_GAP_RATIO:.2f}x), "
-          f"{gutter_in * 25.4:.2f} mm between two blocks ({gutter_x:.2f}x), "
+          f"({LABEL_GAP_RATIO:.2f}x), "
+          + (f"{(COUNT_GAP_RATIO * mark_gap()) * 25.4:.2f} mm from the lattice to its count "
+             f"({COUNT_GAP_RATIO:.2f}x), " if SHOW_ROW_COUNTS else
+             f"no count on any row, so the lattice ends at its own last mark "
+             f"({away_min_mm:.1f}-{away_max_mm:.1f} mm from there to the next block), ")
+          + f"{gutter_in * 25.4:.2f} mm between two blocks ({gutter_x:.2f}x), "
           f"{v['key_gap'] * 25.4:.2f} mm from the matrix's lowest ink down to the legend "
           f"({KEY_ROW_GAP_RATIO:.2f}x, floor {KEY_ROW_GAP_MIN:.2f}x)")
     print(f"  bound     measured edge to edge on the marks the panel DREW, each ring "
@@ -2591,19 +2737,18 @@ def main():
              f"stays where it is"))
     print(f"  title     {head!r} ends {head_end:.3f} of {W - MARGIN:.3f}; no headline number, "
           f"because a `feasible` verdict is the agent's own claim")
-    print(f"  type      title {TITLE_PT:.1f} pt in the heavier cut on the panel letter's own "
-          f"baseline, nine row labels and nine counts {ROW_PT:.1f} pt, key {KEY_PT:.1f} pt "
-          f"(floor {TYPE_FLOOR_PT:.0f}); three sizes for three jobs, and the key sets a step "
-          f"under the data it explains; the title's box clears the first row's marks by "
-          f"{title_clear * 25.4:.2f} mm ({TITLE_CLEAR_RATIO:.2f}x the white between two "
-          f"rows, the ratio the legend stands off the matrix at)")
-    print(f"  count     at the ROW'S END, {own_mm:.2f} mm after its own last mark on every "
-          f"row (`check_count_binds`), against {away_min_mm:.1f}-{away_max_mm:.1f} mm to "
-          f"the next block or the margin: the reading order the brief asks for, with a "
-          f"tighter bond than the fixed column of rounds 8 and 9 ever had. The two {'n'!r} "
-          f"headers went with the column -- a numeral standing beside the marks it counts "
-          f"is not a stray digit -- and their ink is 0.6 mm of panel height this round "
-          f"spends on the title's clearance instead")
+    print(f"  type      TWO SIZES, the author's ruling of 2026-11-08: the title (hidden, set "
+          f"by the composer beside the letter) at {TITLE_PT:.1f} pt, and everything a "
+          f"reader reads on the panel -- nine row labels, six keys, two governing phrases "
+          f"-- at {ROW_PT:.1f} pt. No 7 pt and no 9 pt. The title's box clears the first "
+          f"row's marks by {title_clear * 25.4:.2f} mm ({TITLE_CLEAR_RATIO:.2f}x the white "
+          f"between two rows; the legend uses {KEY_ROW_GAP_RATIO:.2f}x)")
+    print(f"  count     NO NUMERAL ON ANY ROW, on the author's comment of 2026-10-22: "
+          f"{'number of tasks is not that important'!r}. One mark is one task, so a row of "
+          f"five marks states five; the per-verdict totals, which cannot be taken off the "
+          f"lattice by looking, stay in the caption. A row's last mark now stands "
+          f"{away_min_mm:.1f}-{away_max_mm:.1f} mm from the next block's name against "
+          f"{mark_gap() * 25.4:.2f} mm between two of its own marks (`check_count_binds`)")
     print(f"  key       {PROV}:  "
           + "  |  ".join(legend_keys(counts)[k] for k in RAMP + OFF_RAMP)
           + f"   ||   {ACTION}:  {decline_key()}, an EMPTY ring; the {len(DECLINED)} "
@@ -2734,10 +2879,15 @@ def main():
     #: second axis: what the agent DID, against what it WROTE. The two disagree on exactly one
     #: task, and a caption that says `the rings mark the declines` and stops has left the
     #: reader to discover that disagreement from a count.
+    #: THE WORDING IS THE MANUSCRIPT'S. Re-read against main at bf4f163 on 2026-11-08: the
+    #: Figure 2 caption there says `The three tasks on which the agent emitted no design,
+    #: with the reason it recorded in each case`, and methods.tex says `The task table
+    #: records no ground-truth answer for any prompt, so it does not state which prompts
+    #: admit a correct design`. Earlier rounds said the benchmark was BUILT with no correct
+    #: design for these three, which nothing on main supports.
     print("  CAPTION MUST SAY, AND MAY NOT BE CUT  a thin open ring is drawn OVER the mark "
-          f"of each of the {len(DECLINED)} prompts the benchmark was built with no correct "
-          "design, one from "
-          "each unsatisfiable stratum, on each of which the agent WITHHELD a design. That is "
+          f"of each of the {len(DECLINED)} tasks on which the agent emitted no design and "
+          "recorded a reason for it. That is "
           f"an ACTION, and the mark's colour is a VERDICT: only {counts['biology impossible']} "
           f"of the {len(DECLINED)} recorded `biology impossible` ("
           + ", ".join(f"{i} ({where[i]})" for i in DECLINED if i not in off_verdict)

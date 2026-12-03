@@ -7,10 +7,13 @@ their printed letters. A co-author opening `Fig_agent_eval/panels/panel_b.pdf` s
 panel b of Figure 2 without having to know that the builder called it `panel_fig2b`.
 
 Nothing here overwrites a hand-made file. An existing figure PDF is moved into `_archive/`
-with the date it was replaced, so the Affinity-assembled version stays recoverable.
+with the date it was replaced, so the Affinity-assembled version stays recoverable, and a
+figure the author has taken over by hand is listed in `HAND_ASSEMBLED` and refused outright.
 
     python install.py            # report what would change, write nothing
     python install.py --apply    # do it
+    python install.py --only Figure2 --apply          # one figure
+    python install.py --force-over-hand-assembled Figure1 --apply
 """
 from __future__ import annotations
 
@@ -40,7 +43,7 @@ TARGETS = {
     "Figure2": dict(
         dirname="Fig_agent_eval",
         basename="Fig_agent_eval",
-        panels={"a": "panel_fig2a", "b": "panel_fig2b", "c": "panel_fig2c"},
+        panels={"a": "panel_fig2_bench", "b": "panel_fig2_tasks", "c": "panel_fig2_items"},
         title="Figure 2 - decision quality at scale on CRE-DesignBench",
     ),
     "FigureSI": dict(
@@ -52,6 +55,25 @@ TARGETS = {
 }
 
 EXTS = ("pdf", "png", "svg")
+
+#: Figures the author now assembles BY HAND, and when they took that over. install.py
+#: refuses to touch these.
+#:
+#: A generated figure and a hand-assembled one cannot share a path. On 2026-11-07 Yang-Joon
+#: started composing Figure 1 in Illustrator, on the Dropbox copy of the Overleaf project,
+#: using these panels as placed art. An install would still have "worked": it moves the old
+#: composite into `_archive/` and copies the build over it, so nothing is destroyed and
+#: nothing reports an error. The figure in the manuscript would simply go back to the script
+#: composite, and the next person to look would see a figure they did not recognise with no
+#: record of why. The panels are listed with the composite because a linked placement reads
+#: the panel file at open time, so overwriting `panels/panel_b.pdf` edits the author's
+#: document from outside it.
+#:
+#: Rebuild freely. The build directory is not the manuscript. What stops here is the copy
+#: INTO the manuscript repo.
+HAND_ASSEMBLED = {
+    "Figure1": "2026-11-07, assembled in Illustrator on the Dropbox/Overleaf copy",
+}
 
 
 def git_sha(repo: Path) -> str:
@@ -66,11 +88,19 @@ def readme(spec, stem, sha, today):
         f"- `panels/panel_{L}.pdf` - built by `analysis/manuscript-figs/harness/{s}.py`"
         for L, s in sorted(spec["panels"].items())
     ) or "- this figure is drawn by one script; it has no separate panel files"
+    # A forced install over a hand-assembled figure must not leave a README claiming the
+    # figure is generated. The reader would believe it and rebuild over the author's work.
+    if stem in HAND_ASSEMBLED:
+        standing = f"""This figure was hand-assembled by the author ({HAND_ASSEMBLED[stem]}) and has just been
+overwritten by a forced install. The hand-assembled version is in `_archive/` under today's
+date. Restore it, or say here which version the manuscript is meant to carry."""
+    else:
+        standing = """Generated, not hand-assembled. Do not edit these files in Illustrator or Affinity: the edit
+will be lost on the next rebuild, and the figure will stop agreeing with the data it came
+from. Change the script and rebuild."""
     return f"""# {spec['title']}
 
-Generated, not hand-assembled. Do not edit these files in Illustrator or Affinity: the edit
-will be lost on the next rebuild, and the figure will stop agreeing with the data it came
-from. Change the script and rebuild.
+{standing}
 
 ## How to rebuild
 
@@ -158,6 +188,34 @@ def guard_provenance_roots():
               "(an _archive/ name install.py never writes), and record source_pdf_sha256.")
 
 
+def guard_hand_assembled(targets, forced):
+    """Refuse to install over a figure the author now assembles by hand.
+
+    See :data:`HAND_ASSEMBLED` for why this exists. The check runs in the dry run too,
+    because the dry run prints a plan a reader then follows.
+
+    *forced* holds the stems the caller named on the command line. Forcing is per figure on
+    purpose: there is no flag that waves the whole set through, so forcing Figure 1 cannot
+    quietly carry Figure 2 with it.
+    """
+    blocked = [s for s in targets if s in HAND_ASSEMBLED and s not in forced]
+    if not blocked:
+        return
+    lines = [f"  {s} -> figures/{TARGETS[s]['dirname']}/  ({HAND_ASSEMBLED[s]})"
+             for s in sorted(blocked)]
+    raise SystemExit(
+        "refusing to install: the author assembles this figure by hand, so an install "
+        "would replace their composite with the script's.\n"
+        + "\n".join(lines)
+        + "\n  The build in " + str(BUILD) + " is unaffected; open the panels from there.\n"
+        "  To install the OTHER figures, name them: "
+        + " ".join(f"--only {s}" for s in sorted(set(targets) - set(blocked))) + "\n"
+        "  To install anyway, name the figure: "
+        + " ".join(f"--force-over-hand-assembled {s}" for s in sorted(blocked))
+        + "\n  To hand a figure back to the script, drop its entry from HAND_ASSEMBLED "
+          "in install.py.")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--apply", action="store_true", help="write; otherwise report only")
@@ -167,7 +225,16 @@ def main():
     ap.add_argument("--only", action="append", metavar="STEM",
                     help="install just this figure; repeatable. One of: "
                          + ", ".join(sorted(TARGETS)))
+    ap.add_argument("--force-over-hand-assembled", action="append", default=[],
+                    metavar="STEM", dest="forced",
+                    help="install over a figure the author assembles by hand, naming it. "
+                         "Currently hand-assembled: "
+                         + (", ".join(sorted(HAND_ASSEMBLED)) or "none"))
     args = ap.parse_args()
+
+    bad_force = [s for s in args.forced if s not in TARGETS]
+    if bad_force:
+        ap.error(f"unknown figure(s) {bad_force}; known: {sorted(TARGETS)}")
 
     targets = dict(TARGETS)
     if args.only:
@@ -178,6 +245,7 @@ def main():
         held = sorted(set(TARGETS) - set(targets))
         print(f"installing {', '.join(sorted(targets))}; holding {', '.join(held) or 'nothing'}")
 
+    guard_hand_assembled(targets, set(args.forced))
     guard_provenance_roots()
 
     today = datetime.date.today().isoformat()

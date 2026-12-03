@@ -1,0 +1,72 @@
+key,caption_text,value,source_file,source_field,frozen_counterpart,how_checked
+n_traces,34,34.0,data/human_marks.csv,distinct run,,asserted: 34 runs in both panels
+n_items,15,15.0,data/human_marks.csv,distinct item,,asserted: 15 items in both panels
+n_human,5,5.0,data/human_marks.csv,distinct reviewer,,asserted: E1 to E5
+n_sim,10,10.0,data/sim_marks.csv,distinct persona,,asserted: R1 to R10
+human_marks,"2,550",2550.0,data/human_marks.csv,row count,data/human_stats.json: n_marks,asserted equal
+simulated_marks,"5,100",5100.0,data/sim_marks.csv,row count,data/sim_stats.json: overall.n_marks,asserted equal
+ci_level,95,95.0,panelstats.py,pct(): 2.5th and 97.5th percentile,,by construction
+bootstrap_reps,"4,000",4000.0,panelstats.py,B,,by construction
+bootstrap_seed,20261130,20261130.0,panelstats.py,SEED,,by construction
+n_bands,5,5.0,data/sim_marks.csv,band,,asserted: bands 1 to 5
+reviewers_per_band,2,2.0,data/sim_marks.csv,persona per band,,asserted by the tier map check
+mean_gap_points,9.4,9.398829904628519,data/human_marks.csv + data/sim_marks.csv,mean over items of judged(sim) - judged(human),data/human_stats.json: vs_simulated.mean_gap,asserted equal; literal 9.4
+n_more_lenient,11,11.0,data/human_marks.csv + data/sim_marks.csv,items with positive judged gap,data/human_stats.json: vs_simulated.n_items_sim_more_lenient,asserted equal
+gap_judged_BIO-5,37,37.42960579243765,data/human_marks.csv + data/sim_marks.csv,100*(judged(sim)-judged(human)),data/human_stats.json: vs_simulated.gap_sim_minus_human,asserted within 0.5 of literal
+gap_judged_BIO-6,34,33.79934210526315,data/human_marks.csv + data/sim_marks.csv,100*(judged(sim)-judged(human)),data/human_stats.json: vs_simulated.gap_sim_minus_human,asserted within 0.5 of literal
+gap_judged_DEC-1,36,35.61951126384116,data/human_marks.csv + data/sim_marks.csv,100*(judged(sim)-judged(human)),data/human_stats.json: vs_simulated.gap_sim_minus_human,asserted within 0.5 of literal
+gap_brief_BIO-5,9,9.004759476457592,data/human_marks.csv + data/sim_marks.csv,100*(brief(sim)-brief(human)),data/sim_stats.json: itemstats[item].pass_rate (sim brief) with human_stats.json performance.items brief,asserted within 0.5 of literal
+gap_brief_BIO-6,27,26.73102298770748,data/human_marks.csv + data/sim_marks.csv,100*(brief(sim)-brief(human)),data/sim_stats.json: itemstats[item].pass_rate (sim brief) with human_stats.json performance.items brief,asserted within 0.5 of literal
+gap_brief_DEC-1,18,18.20998429045209,data/human_marks.csv + data/sim_marks.csv,100*(brief(sim)-brief(human)),data/sim_stats.json: itemstats[item].pass_rate (sim brief) with human_stats.json performance.items brief,asserted within 0.5 of literal
+gap_brief_BIO-4,43,43.384115029099625,data/human_marks.csv + data/sim_marks.csv,100*(brief(sim)-brief(human)),data/sim_stats.json: itemstats[item].pass_rate (sim brief) with human_stats.json performance.items brief,asserted within 0.5 of literal
+r_all,0.012,0.011764624200726978,data/human_marks.csv + data/sim_marks.csv,"Pearson r of per-item judged pass rate, 15 items",data/human_stats.json: vs_simulated.r_item_pass,asserted equal; literal 0.012
+r_rest,0.477,0.47730266109373604,data/human_marks.csv + data/sim_marks.csv,"Pearson r, 12 items without the three largest gaps",data/human_stats.json: vs_simulated.r_item_pass_without_largest_gaps,asserted equal; literal 0.477
+n_rest_items,12,12.0,data/human_marks.csv + data/sim_marks.csv,items left after dropping three,,asserted
+r_rest_p,0.117,0.11661329965200742,data/human_marks.csv + data/sim_marks.csv,"scipy.stats.pearsonr p, 12 items",manuscript methods.tex: p = 0.117,asserted within 0.0006 of literal 0.117
+r_rest_ci_lo,-0.13,-0.13304262670581737,data/human_marks.csv + data/sim_marks.csv,"Fisher z interval, 12 items, low",manuscript methods.tex: -0.13,asserted within 0.006 of literal
+r_rest_ci_hi,0.83,0.8251698245302681,data/human_marks.csv + data/sim_marks.csv,"Fisher z interval, 12 items, high",manuscript methods.tex: 0.83,asserted within 0.006 of literal
+naA_inscope_human_BIO-4,0.417,0.41732283464566927,data/human_marks.csv,"na_agent/(Y+N+na_agent), item BIO-4",,tally equals human_stats.json dist
+naA_inscope_sim_BIO-4,0.043,0.043478260869565216,data/sim_marks.csv,"na_agent/(Y+N+na_agent), item BIO-4",,tally equals sim_stats.json dist
+judged_human_BIO-5,0.558,0.5575221238938053,data/human_marks.csv,"Y/(Y+N), item BIO-5",data/human_stats.json: performance.items[item].judged,asserted equal
+judged_human_BIO-6,0.609,0.609375,data/human_marks.csv,"Y/(Y+N), item BIO-6",data/human_stats.json: performance.items[item].judged,asserted equal
+judged_human_DEC-1,0.639,0.6391752577319587,data/human_marks.csv,"Y/(Y+N), item DEC-1",data/human_stats.json: performance.items[item].judged,asserted equal
+judged_sim_BIO-5,0.932,0.9318181818181818,data/sim_marks.csv,"Y/(Y+N), item BIO-5",data/human_stats.json: vs_simulated.per_item_pass_sim,asserted equal
+judged_sim_BIO-6,0.947,0.9473684210526315,data/sim_marks.csv,"Y/(Y+N), item BIO-6",data/human_stats.json: vs_simulated.per_item_pass_sim,asserted equal
+judged_sim_DEC-1,0.995,0.9953703703703703,data/sim_marks.csv,"Y/(Y+N), item DEC-1",data/human_stats.json: vs_simulated.per_item_pass_sim,asserted equal
+human_judged,0.854,0.8541247484909457,data/human_marks.csv,pooled Y/(Y+N),data/human_stats.json: performance.overall.judged,asserted equal
+human_judged_lo,0.827,0.8272727272727273,data/human_stats.json,performance.overall.judged_ci[0],,read from frozen file; recomputed value within 0.006
+human_judged_hi,0.879,0.8785046728971962,data/human_stats.json,performance.overall.judged_ci[1],,read from frozen file; recomputed value within 0.006
+human_brief,0.746,0.7457180500658761,data/human_marks.csv,pooled Y/(Y+N+na_agent),data/human_stats.json: performance.overall.brief,asserted equal
+human_brief_lo,0.705,0.7054642381163927,data/human_stats.json,performance.overall.brief_ci[0],,read from frozen file; recomputed value within 0.006
+human_brief_hi,0.785,0.7854984894259819,data/human_stats.json,performance.overall.brief_ci[1],,read from frozen file; recomputed value within 0.006
+sim_judged,0.935,0.9352385946512848,data/sim_marks.csv,pooled Y/(Y+N),none; the pooled simulated pass rate is not in the frozen files,asserted within 0.0006 of literal
+sim_brief,0.850,0.8502979737783075,data/sim_marks.csv,pooled Y/(Y+N+na_agent),none; the pooled simulated pass rate is not in the frozen files,asserted within 0.0006 of literal
+human_alpha,0.303,0.30311336421277224,data/human_marks.csv,pooled Krippendorff alpha,data/human_stats.json: reliability.pooled_alpha,asserted equal
+human_alpha_lo,0.259,0.25925399507841906,data/human_stats.json,reliability.pooled_alpha_ci[0],,read from frozen file; recomputed value within 0.006
+human_alpha_hi,0.342,0.3418225913015055,data/human_stats.json,reliability.pooled_alpha_ci[1],,read from frozen file; recomputed value within 0.006
+human_ac1,0.575,0.5746538658372969,data/human_marks.csv,pooled Gwet AC1,data/human_stats.json: reliability.pooled_ac1,asserted equal
+sim_alpha,0.635,0.6352090310642704,data/sim_marks.csv,pooled Krippendorff alpha,data/sim_stats.json: overall.alpha,asserted equal
+sim_ac1,0.812,0.8116528689881654,data/sim_marks.csv,pooled Gwet AC1,none; vectorised code equals the copied reference on every item,asserted within 0.0006 of literal 0.812
+alpha_human_BIO-3,-0.041,-0.04128157732593962,data/human_marks.csv,"Krippendorff alpha, item BIO-3",data/human_stats.json: reliability.items[item].alpha,asserted equal
+ac1_human_BIO-3,0.878,0.8777769789345029,data/human_marks.csv,"Gwet AC1, item BIO-3",data/human_stats.json: reliability.items[item].ac1,asserted equal
+alpha_human_DEC-7,0.317,0.31738148984198644,data/human_marks.csv,"Krippendorff alpha, item DEC-7",data/human_stats.json: reliability.items[item].alpha,asserted equal
+ac1_human_DEC-7,0.885,0.8852157487909761,data/human_marks.csv,"Gwet AC1, item DEC-7",data/human_stats.json: reliability.items[item].ac1,asserted equal
+alpha_human_BIO-5,0.274,0.27415307402760347,data/human_marks.csv,"Krippendorff alpha, item BIO-5",data/human_stats.json: reliability.items[item].alpha,asserted equal
+ac1_human_BIO-5,0.312,0.3120434084088635,data/human_marks.csv,"Gwet AC1, item BIO-5",data/human_stats.json: reliability.items[item].ac1,asserted equal
+alpha_human_BIO-6,0.088,0.0881294964028777,data/human_marks.csv,"Krippendorff alpha, item BIO-6",data/human_stats.json: reliability.items[item].alpha,asserted equal
+ac1_human_BIO-6,0.113,0.11334106020862565,data/human_marks.csv,"Gwet AC1, item BIO-6",data/human_stats.json: reliability.items[item].ac1,asserted equal
+alpha_human_DEC-1,0.081,0.08126122719107487,data/human_marks.csv,"Krippendorff alpha, item DEC-1",data/human_stats.json: reliability.items[item].alpha,asserted equal
+ac1_human_DEC-1,0.105,0.10520855582339128,data/human_marks.csv,"Gwet AC1, item DEC-1",data/human_stats.json: reliability.items[item].ac1,asserted equal
+naA_inscope_human_DEC-1,0.287,0.2867647058823529,data/human_marks.csv,"na_agent/(Y+N+na_agent), item DEC-1",,tally equals human_stats.json dist
+naA_inscope_sim_DEC-1,0.359,0.3590504451038576,data/sim_marks.csv,"na_agent/(Y+N+na_agent), item DEC-1",,tally equals sim_stats.json dist
+naA_inscope_human_BIO-6,0.462,0.46218487394957986,data/human_marks.csv,"na_agent/(Y+N+na_agent), item BIO-6",,tally equals human_stats.json dist
+naA_inscope_sim_BIO-6,0.372,0.371900826446281,data/sim_marks.csv,"na_agent/(Y+N+na_agent), item BIO-6",,tally equals sim_stats.json dist
+naI_human_BIO-5,0.129,0.12941176470588237,data/human_marks.csv,"na_item/(all marks except abstain), item BIO-5",,tally equals human_stats.json dist
+naI_sim_BIO-5,0.531,0.5309734513274337,data/sim_marks.csv,"na_item/(all marks except abstain), item BIO-5",,tally equals sim_stats.json dist
+judged_n_sim_BIO-5,88,88.0,data/sim_marks.csv,"Y+N, item BIO-5",,tally equals sim_stats.json dist
+marks_sim_per_item,340,340.0,data/sim_marks.csv,"marks per item, simulated",,10 reviewers x 34 traces
+judged_n_human_BIO-5,113,113.0,data/human_marks.csv,"Y+N, item BIO-5",,tally equals human_stats.json dist
+marks_human_per_item,170,170.0,data/human_marks.csv,"marks per item, human",,5 reviewers x 34 traces
+n_grey_items,3,3.0,data/human_marks.csv + data/sim_marks.csv,items with the largest judged gap,,asserted: DIVERGENT equals the data-derived top 3
+n_model_tiers,3,3.0,data/sim_marks.csv,distinct model,,"asserted: haiku, sonnet, opus"
+n_ceiling_items,2,2.0,data/human_marks.csv + data/sim_marks.csv,BIO-3 and DEC-7,,named in the caption

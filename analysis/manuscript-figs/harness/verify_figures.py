@@ -5,9 +5,14 @@ journal's floor, a colour nobody can name, a path pointing at an AI mock-up, tex
 so the author cannot edit it. Each check below exists because that failure is cheap to make
 and expensive to find in proof.
 
-Run it with no arguments to check everything:
+Run it with no arguments to check the three main files:
 
     python verify_figures.py
+
+Name the composed figures to check a different set (issue #592 added this, because the
+simulated-panel SI figure is not one of the three):
+
+    python verify_figures.py Figure2 FigureSI_simulated
 
 It exits non-zero if any check fails, so it can gate a build.
 """
@@ -198,6 +203,9 @@ def check_raster_budget():
 
 
 def main():
+    global MAIN
+    if len(sys.argv) > 1:
+        MAIN = sys.argv[1:]
     print("=" * 74)
     print("AgenticCRE figure verification")
     print("=" * 74)

@@ -257,6 +257,14 @@ AGENT_INK = {
     "comp": "#A36185",
 }
 
+#: Figure 2b's two groups of rubric items: the six with a stated precondition and the nine
+#: with none. Panel a colours verdicts with blue and vermillion, so panel b takes one accent
+#: panel a does not use, the Okabe-Ito purple, and dark grey for the comparison group. The
+#: purple is ``WONG["purple"]`` darkened at the same hue to about 5.3:1 against white,
+#: because an independent review read the item codes, set at 7 pt in ``#CC79A7``, as pale.
+#: It colours the marks and their codes alike.
+GATING_INK = {"gated": "#A84A82", "free": "#555555"}
+
 # ---------------------------------------------------------------------------
 # Names.  The manuscript, Figure 1 and Figure 2 all read these.
 # ---------------------------------------------------------------------------

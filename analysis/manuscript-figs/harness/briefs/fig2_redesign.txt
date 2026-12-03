@@ -1,0 +1,29 @@
+Figure 2 of a Nature Methods Brief Communication about AgenticCRE, an AI agent that designs
+cis-regulatory DNA (an orchestrator coordinating three domain-expert sub-agents). Figure 1
+(not shown) presents the agent and one worked design. Figure 2 presents its evaluation on a
+benchmark. Printed width 170 mm. Type: 8 pt for panel letters and labels, 6 pt everywhere
+else, Avenir Light, by the author's ruling. The caption, not the figure, carries methods,
+caveats and definitions. The author asked for less white space and fewer words inside the
+figure, and asked that Figure 2 (1) describe the benchmark, CRE-DesignBench, and (2) show
+the key result of the human evaluation.
+
+a, CRE-DesignBench. How the benchmark was run and graded: 34 design prompts in 9
+strata and 3 species; each prompt ran once through the agent with no
+human present; the agent wrote a trace; five experts
+graded every trace on the same 15 rubric items. Procedural detail is in the caption.
+
+b, agent verdicts. One row per stratum: its name, what the stratum requires of the agent,
+and one mark per task coloured by the verdict the agent recorded (feasible,
+resolution-limited, label unresolved, biology impossible, or no verdict). A ring marks the
+three tasks on which the agent emitted no design and recorded its reason. A sub-head groups
+the three strata the manuscript says were written so that refusal is tested alongside
+design. The task table records no correct answer for any prompt, so no mark is scored as
+right or wrong.
+
+c, expert grading. The key human result: experts passed 85.4% of judged items overall,
+89.2% on the nine rubric items that apply to every run and 75.6% on the six that apply only
+when the run did a particular thing; the three lowest items are all of the second kind.
+A dot is an item's pass rate, yes / (yes + no) over all five experts; its line is the 95%
+bootstrap interval over the 34 traces. The vertical rule through each block is that block's
+pooled rate, printed at its head; the dashed rule is the rate over all 15 items, which heads the panel as its own row. Rates are printed as percentages, as the manuscript text gives them. Labels are the rubric's own abbreviated wording.
+Agreement among the experts is deliberately not drawn; it goes to the SI.
