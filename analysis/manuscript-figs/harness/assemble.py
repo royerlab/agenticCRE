@@ -84,9 +84,11 @@ FIGURES = {
     # agreement among the experts now goes to the SI by the author's ruling.
     "fig2": (["panel_fig2_bench", "panel_fig2_strata", "panel_fig2_items"], "Figure2"),
     "figSI": (["panel_figSI"], "FigureSI"),
-    # The ten simulated graders in Figure 2c's style (author's request, 2026-11-08):
-    # a, their pass rate per item; b, simulated minus experts. Built by panel_si_sim.py.
-    "figSIsim": (["panel_si_sim_rates", "panel_si_sim_gap"], "FigureSI_simulated"),
+    # The simulated panel against the experts, in Figure 2's style (issue #592): a, who
+    # graded; b, each panel's pass rate per item; c, simulated minus experts. Built by
+    # panel_si_sim.py.
+    "figSIsim": (["panel_si_sim_panels", "panel_si_sim_rates", "panel_si_sim_gap"],
+                 "FigureSI_simulated"),
 }
 PASSTHROUGH = {"figSI"}               # copied unchanged, not re-composed
 

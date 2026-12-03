@@ -317,10 +317,14 @@ def panel_comparison(reps=4000, seed=20261005):
         s, ns = _rate(S, runs, codes)
         hb, _ = _rate(H, runs, codes, "brief")
         sb, _ = _rate(S, runs, codes, "brief")
-        out[g] = dict(hum=h, hum_n=nh, sim=s, sim_n=ns, diff=s - h, brief_diff=sb - hb)
+        out[g] = dict(hum=h, hum_n=nh, sim=s, sim_n=ns, diff=s - h, brief_diff=sb - hb,
+                      hum_brief=hb, sim_brief=sb)
 
     rng = random.Random(seed)
-    boots = collections.defaultdict(lambda: ([], []))
+    # Lists per group: simulated rate, judged difference, expert rate, brief difference.
+    # The last two were added for the three-panel SI figure (issue #592). They draw nothing
+    # from the random stream, so every interval the first two give is unchanged.
+    boots = collections.defaultdict(lambda: ([], [], [], []))
     for _ in range(reps):
         rs = [rng.choice(runs) for _ in runs]
         for g, codes in groups.items():
@@ -330,6 +334,12 @@ def panel_comparison(reps=4000, seed=20261005):
                 boots[g][0].append(s)
                 if h is not None:
                     boots[g][1].append(s - h)
+            if h is not None:
+                boots[g][2].append(h)
+            hb, _ = _rate(H, rs, codes, "brief")
+            sb, _ = _rate(S, rs, codes, "brief")
+            if hb is not None and sb is not None:
+                boots[g][3].append(sb - hb)
 
     def pct(v):
         v = sorted(v)
@@ -337,6 +347,7 @@ def panel_comparison(reps=4000, seed=20261005):
 
     for g in groups:
         out[g]["sim_ci"], out[g]["diff_ci"] = pct(boots[g][0]), pct(boots[g][1])
+        out[g]["hum_ci"], out[g]["brief_diff_ci"] = pct(boots[g][2]), pct(boots[g][3])
 
     # Each figure below is stated in methods.tex l.96 and l.98 at bf4f163, or in stats.json.
     st = load_stats()["vs_simulated"]
@@ -353,6 +364,8 @@ def panel_comparison(reps=4000, seed=20261005):
     assert all(0.335 <= out[c]["diff"] <= 0.375 for c in top3), "methods: 34 to 37 points"
     # methods.tex l.98: "Under the brief rule the same three gaps fall to 9, 27 and 18 points".
     assert [round(100 * out[c]["brief_diff"]) for c in ("BIO-5", "BIO-6", "DEC-1")] == [9, 27, 18]
+    # methods.tex l.134 at 30a774f: "on BIO-4 it opens a 43-point gap".
+    assert round(100 * out["BIO-4"]["brief_diff"]) == 43, out["BIO-4"]["brief_diff"]
     clean, _ = _rate(_marks_by_cell(SIM_MARKS, skip_contaminated=True), runs, ITEMS)
     assert abs(clean - out["all"]["sim"]) < 0.002, clean
     out["_clean_sim_overall"] = clean
