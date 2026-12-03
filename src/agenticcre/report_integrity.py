@@ -59,10 +59,11 @@ def validated_metrics(row):
     return raw
 
 
-def validate_claims(text, ranked):
+def validate_claims(text, ranked, *, optimized_sequence=None):
     """Validate explicit claims, not natural language or contract completeness.
 
     All metrics are pinned to parent ranking; log_gap uses epsilon=0.1.
+    The caller may supply a tool-confirmed ML report's optimized_sequence.
     Claims: {metric, seq_ids, comparison: eq|all_gt, threshold,
              baseline_ids?: [...]}. Baselines subtract their maximum metric.
     """
@@ -82,10 +83,23 @@ def validate_claims(text, ranked):
         return result
     by_id = {}
     for row in ranked:
-        if not isinstance(row, dict) or not isinstance(row.get('seq_id'), str):
+        if not isinstance(row, dict) or not isinstance(row.get('seq_id'), str) or not row['seq_id']:
             result['error'] = 'malformed ranked evidence or sequence ID'
             return result
         by_id.setdefault(row['seq_id'], []).append(row)
+        reported_id = row.get('reported_seq_id')
+        if isinstance(reported_id, str) and reported_id and reported_id != row['seq_id']:
+            by_id.setdefault(reported_id, []).append(row)
+    if optimized_sequence is not None:
+        matches = []
+        if isinstance(optimized_sequence, str) and re.fullmatch('[ACGTacgt]+', optimized_sequence):
+            matches = [row for row in ranked
+                       if not row.get('sequence_error') and not row.get('error')
+                       and isinstance(row.get('sequence'), str)
+                       and row['sequence'].upper() == optimized_sequence.upper()]
+        # A literal/report ID can collide with the ML field name.
+        literal = by_id.get('optimized_sequence', [])
+        by_id['optimized_sequence'] = matches if not literal or literal == matches else []
     for claim in claims:
         check = {'claim': claim, 'status': 'failed'}
         try:
@@ -96,21 +110,30 @@ def validate_claims(text, ranked):
             metric = claim['metric']
             if metric not in ('target_mean', 'background_mean', 'log_gap', 'simple_gap'):
                 raise ValueError('unsupported metric')
-            def values(ids):
+            def values(field):
+                ids = claim[field]
                 if not isinstance(ids, list) or not ids or any(not isinstance(s, str) for s in ids) or len(set(ids)) != len(ids):
                     raise ValueError('IDs must be a non-empty unique string list')
                 vals = []
+                resolved_ids = []
                 for sid in ids:
                     if len(by_id.get(sid, [])) != 1:
                         raise ValueError('unknown or ambiguous sequence ID: ' + sid)
                     row = by_id[sid][0]
+                    if len(by_id[row['seq_id']]) != 1:
+                        raise ValueError('ambiguous ranked sequence ID: ' + row['seq_id'])
+                    resolved_ids.append(row['seq_id'])
                     t, b = validated_metrics(row)
                     vals.append({'target_mean': t, 'background_mean': b,
                                  'simple_gap': t-b, 'log_gap': math.log(t+0.1) - math.log(b+0.1)}[metric])
+                if len(set(resolved_ids)) != len(ids):
+                    raise ValueError('IDs refer to the same ranked record more than once')
+                if resolved_ids != ids:
+                    check['resolved_' + field] = resolved_ids
                 return vals
-            actual = values(claim['seq_ids'])
+            actual = values('seq_ids')
             if 'baseline_ids' in claim:
-                baseline = max(values(claim['baseline_ids']))
+                baseline = max(values('baseline_ids'))
                 actual = [v-baseline for v in actual]
             if not all(math.isfinite(v) for v in actual):
                 raise ValueError('nonfinite recomputed evidence')
@@ -146,8 +169,9 @@ def claim_banner(result):
                          (i, json.dumps(check['claim']), check.get('recomputed', 'unavailable'), check.get('error', 'threshold not met')))
     lines.extend(['', '### Deterministic structured-claim results', ''])
     for i, check in enumerate(result['claims'], 1):
+        ids = check['claim'].get('seq_ids', []) if isinstance(check['claim'], dict) else []
+        label = f"{ids} (ranked as {check['resolved_seq_ids']})" if 'resolved_seq_ids' in check else str(ids)
         lines.append('- Claim %d: **%s**, values=%s; IDs=%s.' % (
-            i, check['status'], check.get('recomputed', 'unavailable'),
-            check['claim'].get('seq_ids', []) if isinstance(check['claim'], dict) else []))
+            i, check['status'], check.get('recomputed', 'unavailable'), label))
     lines.extend(['', '### Unverified narrative', ''])
     return '\n'.join(lines) + '\n\n'

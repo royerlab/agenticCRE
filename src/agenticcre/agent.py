@@ -2718,7 +2718,12 @@ class AgenticCREAgent:
             if key in self._result.metadata:
                 audit_json[key] = self._result.metadata[key]
         from agenticcre.report_integrity import validate_claims, claim_banner
-        claims = validate_claims(summary_md, ranked_candidates)
+        declared = raw_ml.get("optimized_sequence") if isinstance(raw_ml, dict) else None
+        selected = self._result.designed_sequence
+        tool_confirmed = (self._result.sequence_is_tool_derived and selected
+                          and isinstance(declared, str) and declared.upper() == selected.upper())
+        claims = validate_claims(summary_md, ranked_candidates,
+                                 optimized_sequence=selected if tool_confirmed else None)
         summary_md = claim_banner(claims) + summary_md
         audit_json["report_claims"] = claims
         ranking_requested = bool(union or getattr(interp, "per_sequence", None)

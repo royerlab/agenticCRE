@@ -22,6 +22,51 @@ def test_pinned_regularized_value_not_unregularized():
     assert check(claim)['status'] == 'failed'
 
 
+def test_claims_bind_ml_field_to_tool_result_and_ranked_id(tmp_path):
+    reported = dict(target_mean=1.1971150636672974, background_mean=0.730181872844696)
+    (tmp_path / 'ml_prediction_report.json').write_text(json.dumps({
+        'model_used': 'test', 'objective_function': 'test', 'optimized_sequence': 'tgca',
+        'ism_designs': [dict(id='ranked_winner', sequence='TGCA', **reported)],
+    }))
+    agent = AgenticCREAgent(log_dir=str(tmp_path), verbose=False)
+    agent._hooks.session_dir = tmp_path
+    agent._result.tool_calls = [dict(tool_name='ledidi_optimize', tool_output={'best_sequence': 'TGCA'})]
+    rounded = dict(target_mean=1.197, background_mean=0.730, simple_gap=0.467, log_gap=0.446)
+    claims = [dict(metric=k, seq_ids=['optimized_sequence'], comparison='eq', threshold=v)
+              for k, v in rounded.items()]
+    agent._final_text = '```report_claims\n' + json.dumps(claims) + '\n```'
+    gate = agent.get_design_result().master_report.audit_json['report_claims']
+    assert gate['status'] == 'passed' and gate['prose_status'] == 'unverified'
+    assert [c['resolved_seq_ids'] for c in gate['claims']] == [['ranked_winner']] * 4
+    assert "ranked as ['ranked_winner']" in claim_banner(gate)
+
+    # An unrelated ML field must never redirect a claim onto the tool's result.
+    report_path = tmp_path / 'ml_prediction_report.json'
+    report = json.loads(report_path.read_text())
+    report['optimized_sequence'] = 'ACGT'
+    report_path.write_text(json.dumps(report))
+    assert agent.get_design_result().master_report.audit_json['report_claims']['status'] == 'failed'
+
+
+def test_claim_aliases_require_unambiguous_evidence_and_correct_thresholds():
+    row = dict(seq_id='ranked', reported_seq_id='old', sequence='ACGT', target_mean=2, background_mean=1)
+
+    def evaluate(ids, rows, threshold=2, *, optimized='ACGT'):
+        claim = dict(metric='target_mean', seq_ids=ids, comparison='eq', threshold=threshold)
+        text = '```report_claims\n' + json.dumps([claim]) + '\n```'
+        return validate_claims(text, rows, optimized_sequence=optimized)['claims'][0]
+
+    assert evaluate(['old'], [row])['resolved_seq_ids'] == ['ranked']
+    assert evaluate(['optimized_sequence'], [row], 99)['status'] == 'failed'
+    assert evaluate(['optimized_sequence'], [row], optimized=None)['status'] == 'failed'
+    assert evaluate(['optimized_sequence'], [dict(row, sequence_error='conflicting evidence')])['status'] == 'failed'
+    assert evaluate(['old', 'ranked'], [row])['status'] == 'failed'
+    assert evaluate(['optimized_sequence'], [row, dict(row, seq_id='second')])['status'] == 'failed'
+    literal = dict(seq_id='optimized_sequence', sequence='TGCA', target_mean=2, background_mean=1)
+    assert evaluate(['optimized_sequence'], [row, literal])['status'] == 'failed'
+    assert evaluate(['old'], [row, dict(literal, seq_id='old')])['status'] == 'failed'
+
+
 def test_false_universal_margin_and_prose_never_certified():
     claim = dict(metric='log_gap', seq_ids=['design'], baseline_ids=['base'], comparison='all_gt', threshold=2)
     result = check(claim)
