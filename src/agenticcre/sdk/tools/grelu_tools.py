@@ -95,7 +95,11 @@ def grelu_predict(
         {
             "model": ..., "organism": ..., "total_tracks": int,
             "aggregate_length": str,
-            "provenance": {"repo_id": ..., "filename": ...,
+            "provenance": {"source": ..., "registry_key": "<model>/<organism>",
+                           # the fields below depend on "source":
+                           #   huggingface -> "repo_id", "filename"
+                           #   checkpoint  -> "path"
+                           #   factory     -> "factory" (+ "tasks_csv" if set)
                            "model_task_count": int, "module_file": ...},
             "summary": {"mean": ..., "max": ..., "min": ..., "std": ...},
             "filtered": {track_label: value, ...},  # only if celltypes given

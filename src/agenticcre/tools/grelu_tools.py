@@ -228,6 +228,24 @@ MODEL_REGISTRY: Dict[Tuple[str, str], Dict[str, Any]] = {
 }
 
 
+#: Per source, the config fields that identify the weights: ``(required,
+#: optional)``. Only a model-zoo entry has a ``repo_id``, so reading that key
+#: for every source crashed on a custom model and reading it with ``.get``
+#: would record ``None`` as the origin of exactly the models whose origin is
+#: least obvious. A local checkpoint is identified by its path and a factory by
+#: its dotted path, and that is what the record names.
+#:
+#: The required fields are indexed directly. ``custom_models._normalise_entry``
+#: refuses an entry that lacks them and ``load_model_from_config`` could not
+#: open one either, so a missing required field is a broken registration rather
+#: than a provenance gap to paper over.
+_SOURCE_IDENTITY_FIELDS: Dict[str, Tuple[Tuple[str, ...], Tuple[str, ...]]] = {
+    "huggingface": (("repo_id", "filename"), ()),
+    "checkpoint": (("path",), ()),
+    "factory": (("factory",), ("tasks_csv",)),
+}
+
+
 def list_registered_models(include_custom: bool = True) -> List[Dict[str, Any]]:
     """Return the model registry as a list of dicts for introspection.
 
@@ -268,14 +286,39 @@ class GReLUTools:
         self._tasks_df = None
         self._torch = None
 
-    def _source_phrase(self) -> str:
-        """Name where this model's weights come from, for the load message."""
+    def weights_provenance(self) -> Dict[str, Any]:
+        """Name where this model's weights came from.
+
+        Every source reports ``source`` and ``registry_key``, plus the fields
+        that identify the weights for that source: ``repo_id`` and ``filename``
+        for the gReLU model zoo, ``path`` for a local checkpoint, ``factory``
+        (and ``tasks_csv`` when one is declared) for a factory. A key that does
+        not apply to the source is absent rather than ``None``: a null
+        ``repo_id`` reads as "origin unknown", which is false and harder to
+        notice than a missing key.
+
+        ``registry_key`` is not redundant with ``factory`` or ``path``. Two
+        registered models may share one factory and differ only in their task
+        tables, so the dotted path alone does not say which model ran.
+        """
         source = self.config.get("source", "huggingface")
-        if source == "huggingface":
-            return f"repo_id={self.config['repo_id']}, filename={self.config['filename']}"
-        if source == "checkpoint":
-            return f"checkpoint={self.config['path']}"
-        return f"factory={self.config.get('factory')}"
+        record: Dict[str, Any] = {
+            "source": source,
+            "registry_key": f"{self.model_name}/{self.organism}",
+        }
+        required, optional = _SOURCE_IDENTITY_FIELDS.get(source, ((), ()))
+        for key in required:
+            record[key] = self.config[key]
+        for key in optional:
+            if self.config.get(key) is not None:
+                record[key] = self.config[key]
+        return record
+
+    def _source_phrase(self) -> str:
+        """Render :meth:`weights_provenance` for a log line or an error message."""
+        return ", ".join(
+            f"{key}={value}" for key, value in self.weights_provenance().items()
+        )
 
     def _load_model(self):
         if self._model is not None:
@@ -482,8 +525,7 @@ class GReLUTools:
             f"the model's task count. Refusing to guess the axis order, because "
             f"a wrong guess returns a plausible score for the wrong quantity. "
             f"Check that the loaded checkpoint is the one you meant "
-            f"(repo_id={self.config['repo_id']}, "
-            f"filename={self.config['filename']}) and that the serving module is "
+            f"({self._source_phrase()}) and that the serving module is "
             f"{os.path.abspath(__file__)}."
         )
 
@@ -518,6 +560,7 @@ class GReLUTools:
         ``_pool_length_axis``). ``provenance`` names the checkpoint and the
         module file that produced the numbers, because a shape check alone
         cannot tell a correct block from an incorrect one of the same shape.
+        Its shape follows the model's source: see :meth:`weights_provenance`.
 
         Celltype queries that match no track are listed in
         ``unresolved_celltypes`` and the queries that did resolve are still
@@ -539,8 +582,7 @@ class GReLUTools:
             "total_tracks": int(len(pooled)),
             "aggregate_length": aggregate_length,
             "provenance": {
-                "repo_id": self.config["repo_id"],
-                "filename": self.config["filename"],
+                **self.weights_provenance(),
                 "model_task_count": int(len(self._tasks_df)),
                 "module_file": os.path.abspath(__file__),
             },
