@@ -9,6 +9,7 @@ from typer.testing import CliRunner
 
 from agenticcre.cli import main as cli_main
 from agenticcre.construct import build_scaffold
+from tests.cli_color import assert_color_state
 
 
 pytestmark = pytest.mark.unit
@@ -93,8 +94,9 @@ def test_interactive_collects_interval_and_site(cassette_file, stub_result, monk
 
     assert result.exit_code == 0, (result.output, result.exception)
     assert run.await_args.kwargs["cassette_ledidi_objective"] == "log_gap"
-    assert result.output.index("203-331") < result.output.index("Editable interval")
-    assert "mNeonGreen" in result.output
+    text = unstyle(result.output)
+    assert text.index("203-331") < text.index("Editable interval")
+    assert "mNeonGreen" in text
     cassette = run.await_args.kwargs["reporter_cassette"]
     assert cassette.metadata["editable_interval"] == "8-197"
     assert cassette.insertion_site == "pIGLET14a"
@@ -111,29 +113,32 @@ def test_unsupported_modes_fail_before_running(cassette_file, options):
     path, _ = cassette_file
     result = runner.invoke(cli_main.app, ["design", "test", "--cassette-fasta", str(path), *options])
     assert result.exit_code == 2
-    assert "Editable interval in the record" not in result.output
+    assert "Editable interval in the record" not in unstyle(result.output)
 
 
-def test_batch_requires_interval_and_site(cassette_file, monkeypatch):
+def test_batch_requires_interval_and_site(cassette_file, monkeypatch, typer_color):
     path, _ = cassette_file
     monkeypatch.delenv("AGENTICCRE_DEFAULT_OPTIMIZER", raising=False)
     result = runner.invoke(cli_main.app, ["design", "test", "--cassette-fasta", str(path), "--no-ui"])
     assert result.exit_code == 2
+    assert_color_state(result, typer_color)
     output = unstyle(result.output)
     assert "--editable-interval" in output
     assert "--cassette-site" in output
 
 
-def test_objective_requires_an_imported_reporter():
+def test_objective_requires_an_imported_reporter(typer_color):
     result = runner.invoke(cli_main.app, ["design", "test", "--optimizer", "ledidi",
                                           "--cassette-ledidi-objective", "log_gap"])
     assert result.exit_code == 2
+    assert_color_state(result, typer_color)
     assert "--cassette-file" in unstyle(result.output)
 
 
-def test_interval_without_fasta_is_rejected():
+def test_interval_without_fasta_is_rejected(typer_color):
     result = runner.invoke(cli_main.app, ["design", "test", "--editable-interval", "1-200"])
     assert result.exit_code == 2
+    assert_color_state(result, typer_color)
     assert "--cassette-fasta" in unstyle(result.output)
 
 
@@ -156,7 +161,7 @@ def test_output_hard_link_to_input_is_rejected_before_run(tmp_path, cassette_fil
             "--editable-interval", "8-197", "--cassette-site", "pIGLET14a",
         ])
     assert result.exit_code == 2
-    assert "directory separate from the input record" in result.output
+    assert "directory separate from the input record" in unstyle(result.output)
     run.assert_not_awaited()
     assert path.read_bytes() == original
 

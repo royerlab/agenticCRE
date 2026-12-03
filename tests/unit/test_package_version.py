@@ -30,6 +30,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from click import unstyle
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -79,14 +80,18 @@ def declared_version():
 
 
 def cli_output(args):
-    """Invoke the real typer app and return what it printed."""
+    """Invoke the real typer app and return what it printed, without colour escapes.
+
+    With ``FORCE_COLOR`` set, Rich colours the version number. The escapes can fall
+    inside the number, so a raw substring search for the version fails.
+    """
     from typer.testing import CliRunner
 
     from agenticcre.cli.main import app
 
     outcome = CliRunner().invoke(app, args)
     assert outcome.exit_code == 0, outcome.output
-    return outcome.output
+    return unstyle(outcome.output)
 
 
 def banner_oneliner_output():

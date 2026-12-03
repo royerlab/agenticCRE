@@ -564,6 +564,29 @@ def isolate_default_optimizer_lever():
             os.environ[key] = before
 
 
+@pytest.fixture(params=[False, True], ids=["plain", "forced-color"])
+def typer_color(request, monkeypatch):
+    """Run a test once with Typer colour forced off and once with it forced on.
+
+    Typer decides at import time whether Rich treats the output as a terminal. It
+    reads ``GITHUB_ACTIONS``, ``FORCE_COLOR`` and ``PY_COLORS`` once, into
+    ``typer.rich_utils.FORCE_TERMINAL``. The CI runner sets ``GITHUB_ACTIONS``, so
+    Typer usage errors carry ANSI escapes there and not on a workstation. A test
+    that matches option names in that output passed locally and failed on CI.
+
+    This fixture sets ``FORCE_TERMINAL`` for the test, so the result no longer
+    depends on the host environment. Typer reads the value each time it builds a
+    console, and ``monkeypatch`` restores it afterwards. The fixture returns the
+    value it set. Pair it with ``tests.cli_color.assert_color_state`` to confirm the
+    run took the intended path. Strip the escapes with ``click.unstyle`` before you
+    match text.
+    """
+    import typer.rich_utils
+
+    monkeypatch.setattr(typer.rich_utils, "FORCE_TERMINAL", request.param)
+    return request.param
+
+
 # =============================================================================
 # PYTEST HOOKS FOR CONFIGURATION
 # =============================================================================
