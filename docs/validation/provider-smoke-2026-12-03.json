@@ -1,0 +1,217 @@
+{
+  "date_utc": "2026-12-03",
+  "source_revision": "ba7e5abc2ddd3c338dc79fd0f161bca4700336c6",
+  "environment": {
+    "python": "3.11.3",
+    "claude_agent_sdk": "0.2.165",
+    "bundled_claude_code": "2.1.294",
+    "mcp": "2.3.0",
+    "architecture": "x86_64",
+    "tracked_source_files_verified": 167
+  },
+  "protocol": {
+    "entrypoint": "AgenticCREAgent.run_once",
+    "network_interface": "Anthropic Messages gateway",
+    "tool": "mcp__analysis__pareto_rank",
+    "transport": "MCP stdio",
+    "fixed_arguments": {
+      "population": [
+        {
+          "seq_id": "ivory",
+          "target_mean": 9,
+          "background_mean": 8
+        },
+        {
+          "seq_id": "umber",
+          "target_mean": 6,
+          "background_mean": 1
+        },
+        {
+          "seq_id": "cyan",
+          "target_mean": 0.2,
+          "background_mean": 0.1
+        }
+      ],
+      "target_floor": 0.5
+    },
+    "expected_final_json": {
+      "max_activity": "ivory",
+      "max_log_gap": "umber",
+      "max_simple_gap": "umber",
+      "n_above_floor": 2
+    },
+    "runtime_options": {
+      "use_harness": false,
+      "execution_profile": "tool-only",
+      "max_turns": 3,
+      "thinking": {
+        "type": "disabled"
+      },
+      "effort": null,
+      "builtins": 0,
+      "specialists": 0,
+      "mcp_tools": 1,
+      "fallback_model": null,
+      "small_fast_model": "same requested model"
+    },
+    "procedure": "An isolated prompt requested one tool call with the fixed arguments and a four-field JSON response. A guard restricted dispatch to the fixture and recorded handler input and output. The verifier checked the actual call, tool response, independently predeclared final JSON, and both Pareto fronts.",
+    "operator_credentials": "No personal provider credentials entered either diagnostic subprocess. The gateway handled upstream access."
+  },
+  "runs": [
+    {
+      "run": "first",
+      "backend": "openai/gpt-5.4-mini",
+      "sdk_model_labels": [
+        "gpt-5.4-mini"
+      ],
+      "prompt_caching": "default",
+      "turns": 2,
+      "tool_calls": 1,
+      "actual_handler_returns": 1,
+      "final_fields_matching": 4,
+      "elapsed_seconds": 34.13,
+      "status": "pass",
+      "raw_receipt_sha256": "f0add674fb54c9eccc43d99f2a5f0458436eba079ecc3b24dbaf3e059c9826f8"
+    },
+    {
+      "run": "repeat",
+      "backend": "openai/gpt-5.4-mini",
+      "sdk_model_labels": [
+        "gpt-5.4-mini"
+      ],
+      "prompt_caching": "default",
+      "turns": 2,
+      "tool_calls": 1,
+      "actual_handler_returns": 1,
+      "final_fields_matching": 4,
+      "elapsed_seconds": 7.65,
+      "status": "pass",
+      "raw_receipt_sha256": "fc9136dd7fa88bf0e644d44abab025e9d607fbf8e9cb1926fcea0cb8da8c895a"
+    },
+    {
+      "run": "first",
+      "backend": "gemini/gemini-2.5-flash",
+      "sdk_model_labels": [
+        "gemini-2.5-flash"
+      ],
+      "prompt_caching": "DISABLE_PROMPT_CACHING=1",
+      "turns": 2,
+      "tool_calls": 1,
+      "actual_handler_returns": 1,
+      "final_fields_matching": 4,
+      "elapsed_seconds": 16.01,
+      "status": "pass",
+      "raw_receipt_sha256": "b69fe5da0b55f9a5f29e29d696e5985dbd8af0f633ff1f3a12bb689429564479"
+    },
+    {
+      "run": "repeat",
+      "backend": "gemini/gemini-2.5-flash",
+      "sdk_model_labels": [
+        "gemini-2.5-flash"
+      ],
+      "prompt_caching": "DISABLE_PROMPT_CACHING=1",
+      "turns": 2,
+      "tool_calls": 1,
+      "actual_handler_returns": 1,
+      "final_fields_matching": 4,
+      "elapsed_seconds": 14.31,
+      "status": "pass",
+      "raw_receipt_sha256": "cf43a43da10afef53a36a1aedfa4353930a6394f735d1d24d25d88fce5f81b33"
+    }
+  ],
+  "fixture_source_sha256": {
+    "fixture.py": "181474bd0969872917cdbcfab88fe0586d176024782fd925a3e06d17c1303ec9",
+    "server.py": "c9861135c44cdced3d2fbebfdf429271309d0b0c72f60a6ca316cc2adb2c0fc4",
+    "client.py": "36f8d8221757d8da75618dddde26aa1f349372a576a8fa1d598679ae6c29639a",
+    "client-nocache.py": "e27071248e321807af0105b06c98676d1ecd02571e59fb0210f18a579925d958",
+    "run.sh": "fe4bc460064ec0a0d1c9e7055e2ce02515c00f76343bf025b6d1f51c2e6cf8ac",
+    "run-nocache.sh": "bc3a53e38d4391226d97d857009aeab5e70c1c148780e5532d4462d0288b8dc1"
+  },
+  "separate_initial_gemini_attempt": {
+    "prompt_caching": "default",
+    "status": "failed before tool dispatch",
+    "http_status": 400,
+    "gateway_message": "Cached content is too small. total_token_count=252, min_total_token_count=1024",
+    "tool_calls": 0,
+    "receipt_sha256": "007ee5090828b3d0a964e0595c2d0f346e5992022aef268dd119154180cdbb37"
+  },
+  "portable_check": {
+    "script": "scripts/validation/check_llm_provider.py",
+    "script_sha256": "e3560035be0006d5da0dcaa99b6f478afce6b34bc382bee0fa8f960a50416446",
+    "invocations": [
+      {
+        "model_requested": "openai/gpt-5.4-mini",
+        "pass": true,
+        "calls": [
+          "mcp__analysis__pareto_rank"
+        ],
+        "handler_matches": true,
+        "answer_matches": true,
+        "turns": 2
+      },
+      {
+        "model_requested": "gemini/gemini-2.5-flash",
+        "pass": true,
+        "calls": [
+          "mcp__analysis__pareto_rank"
+        ],
+        "handler_matches": true,
+        "answer_matches": true,
+        "turns": 2
+      },
+      {
+        "model_requested": "openai/gpt-5",
+        "pass": true,
+        "calls": [
+          "mcp__analysis__pareto_rank"
+        ],
+        "handler_matches": true,
+        "answer_matches": true,
+        "turns": 2
+      },
+      {
+        "model_requested": "ollama/gpt-oss:20b",
+        "pass": false,
+        "calls": [],
+        "handler_matches": false,
+        "answer_matches": false,
+        "turns": 2
+      }
+    ]
+  },
+  "additional_route": {
+    "requested": "ollama/qwen2.5-coder:32b",
+    "sdk_model_labels": [
+      "ollama/qwen2.5-coder:32b"
+    ],
+    "turns": 1,
+    "tool_calls": 0,
+    "handler_returns": 0,
+    "expected": {
+      "max_activity": "ivory",
+      "max_log_gap": "umber",
+      "max_simple_gap": "umber",
+      "n_above_floor": 2
+    },
+    "reported": {
+      "max_activity": "ivory",
+      "max_log_gap": "cyan",
+      "max_simple_gap": "cyan",
+      "n_above_floor": 1
+    },
+    "status": "answered without invoking the requested tool",
+    "raw_receipt_sha256": "e4b0c26276a06cb2c332c6acba299acdadab8e8343f44201bb0e3a549b2f533a"
+  },
+  "alias_note": "Gemini model IDs are gateway request/response labels. The upstream model snapshot was not independently identified.",
+  "standard_cli_connection": {
+    "invocation": "agenticcre design --no-ui --max-turns 1 --execution direct --execution-profile tool-only",
+    "model": "openai/gpt-5.4-mini",
+    "sdk_turns": 1,
+    "exit_code": 0,
+    "reported_status": "completed",
+    "design_success": false,
+    "task": "Return READY with no design or tools",
+    "final_text": "READY",
+    "tool_observations": 0
+  }
+}
