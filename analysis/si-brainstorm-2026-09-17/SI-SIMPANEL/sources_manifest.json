@@ -1,0 +1,51 @@
+{
+ "human_marks.csv": {
+  "from": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-expert-eval/analysis/expert-reviewer-panel/outputs/marks_long.csv",
+  "source_sha256": "9c7fb9c1b2dc6984494d7c430676da426676f885fadaf6e3111a78fe68e66c50",
+  "rows": 2550,
+  "columns_kept": [
+   "reviewer",
+   "run",
+   "item",
+   "value"
+  ],
+  "agrees_on_all_values_with": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-reviewer-key/analysis/expert-reviewer-panel/outputs/marks_long.csv",
+  "frozen_sha256": "0f0eec453cf75c9667b41c3a1e5534fc4d5c2e9c02b2703055d2b20a85ca7ddf"
+ },
+ "sim_marks.csv": {
+  "from": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/simulated-reviewer-panel/findings/v2/marks_long.csv",
+  "source_sha256": "4e48fc4357a9f598cfe7ba7e9a8772033dd01db7905c6ee95791995d651ed697",
+  "rows": 5100,
+  "columns_kept": [
+   "persona",
+   "band",
+   "model",
+   "run",
+   "item",
+   "value",
+   "scored",
+   "contaminated"
+  ],
+  "frozen_sha256": "e0e30e9fbc255bc94564d0a7d6f3b23bd99be01bc012f2415ccaec2327a74b6a"
+ },
+ "human_stats.json": {
+  "from": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-expert-eval/analysis/expert-reviewer-panel/outputs/stats.json",
+  "source_sha256": "aedb79aa14834ba6f5d11f21693988f654d62b68bb015727cc37a86201baec3e",
+  "frozen_sha256": "aedb79aa14834ba6f5d11f21693988f654d62b68bb015727cc37a86201baec3e"
+ },
+ "sim_stats.json": {
+  "from": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/simulated-reviewer-panel/findings/v2/stats.json",
+  "source_sha256": "f2790468fbf961bf1a3a075d74d536194b9e0c3133cbb0cd655c6d20731f8945",
+  "frozen_sha256": "f2790468fbf961bf1a3a075d74d536194b9e0c3133cbb0cd655c6d20731f8945"
+ },
+ "rubric.json": {
+  "from": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-cre-designbench/analysis/designbench-review/runs-run4b.json",
+  "source_sha256": "fb1a3b4c4baea9f7f6482a1dc3cec2963ab0bce75aa63f988bd7f6f4c8b276e6",
+  "keys_kept": [
+   "code",
+   "label",
+   "short"
+  ],
+  "frozen_sha256": "5efbb58dec3a3a45f8020450dbbfbae2aac4f8b560e218940de755d7f82d55d5"
+ }
+}
