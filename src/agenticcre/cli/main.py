@@ -260,6 +260,11 @@ def design(
         "tool-only", "--execution-profile",
         help="SDK tools: 'tool-only' (default) or 'trusted-shell' (unrestricted shell access).",
     ),
+    cassette_ledidi_objective: Optional[str] = typer.Option(
+        None, "--cassette-ledidi-objective", metavar="simple|log_gap",
+        help="Training objective for Ledidi on an imported reporter. Defaults to simple. "
+             "log_gap uses natural logs and epsilon 0.1.",
+    ),
 ):
     """
     Design a cis-regulatory element from a natural language goal.
@@ -281,6 +286,9 @@ def design(
         raise typer.BadParameter("--no-ui requires a goal")
     reporter_cassette = None
     if cassette_file is None:
+        if cassette_ledidi_objective is not None:
+            raise typer.BadParameter("Requires --cassette-file and the Ledidi optimizer.",
+                                     param_hint="--cassette-ledidi-objective")
         if any(value is not None for value in (editable_interval, cassette_interval, cassette_site)):
             raise typer.BadParameter("Cassette coordinates and site require --cassette-file (or --cassette-fasta).")
     else:
@@ -295,6 +303,14 @@ def design(
             optimizer = resolve_default_optimizer(None if optimizer.strip().lower() == "auto" else optimizer)
         except ValueError as exc:
             raise typer.BadParameter(str(exc), param_hint="--optimizer") from exc
+        from agenticcre.construct.reporter_import import resolve_cassette_ledidi_objective
+
+        try:
+            cassette_ledidi_objective = resolve_cassette_ledidi_objective(
+                cassette_ledidi_objective, enabled=optimizer == "ledidi",
+            )
+        except ValueError as exc:
+            raise typer.BadParameter(str(exc), param_hint="--cassette-ledidi-objective") from exc
         reporter_cassette = _load_design_cassette(
             cassette_file, editable_interval, cassette_interval, cassette_site, batch=no_ui,
         )
@@ -356,10 +372,12 @@ def design(
         _run_dry_run(goal, organism, model, max_turns, output, verbose, use_ui=not no_ui)
     elif no_ui:
         _run_plain(goal, organism, model, max_turns, output, verbose, execution, slurm_poll, engine, optimizer,
-                   execution_profile=execution_profile, reporter_cassette=reporter_cassette)
+                   execution_profile=execution_profile, reporter_cassette=reporter_cassette,
+                   cassette_ledidi_objective=cassette_ledidi_objective)
     else:
         _run_with_ui(goal, organism, model, max_turns, output, verbose, execution, slurm_poll, engine, optimizer,
-                     execution_profile=execution_profile, reporter_cassette=reporter_cassette)
+                     execution_profile=execution_profile, reporter_cassette=reporter_cassette,
+                     cassette_ledidi_objective=cassette_ledidi_objective)
 
 
 def _run_demo_mode(
@@ -582,10 +600,12 @@ def _exit_for_result(result):
         raise typer.Exit(code)
 
 
-def _optimizer_summary(optimizer: str, reporter_cassette: Optional["ReporterCassette"]) -> str:
+def _optimizer_summary(optimizer: str, reporter_cassette: Optional["ReporterCassette"],
+                       cassette_ledidi_objective: Optional[str] = None) -> str:
     """Pin the default optimizer before constructing the SDK agent's prompt."""
     if reporter_cassette is not None:
-        return f"Optimizer: {optimizer} (imported reporter cassette)"
+        objective = f", objective {cassette_ledidi_objective or 'simple'}" if optimizer == "ledidi" else ""
+        return f"Optimizer: {optimizer} (imported reporter cassette{objective})"
     from .compute_policy import apply_compute_policy
 
     return apply_compute_policy(optimizer).summary_line()
@@ -604,6 +624,7 @@ def _run_with_ui(
     optimizer: str = "auto",
     execution_profile: str = "tool-only",
     reporter_cassette: Optional["ReporterCassette"] = None,
+    cassette_ledidi_objective: Optional[str] = None,
 ):
     """Run design with rich UI.
 
@@ -624,7 +645,7 @@ def _run_with_ui(
         if execution_mode != "auto":
             os.environ["AGENTICCRE_EXECUTION_MODE"] = execution_mode
 
-        console.print(f"[dim]{_optimizer_summary(optimizer, reporter_cassette)}[/dim]")
+        console.print(f"[dim]{_optimizer_summary(optimizer, reporter_cassette, cassette_ledidi_objective)}[/dim]")
 
         log_dir = str(output) if output else None
 
@@ -645,6 +666,7 @@ def _run_with_ui(
                 execution_profile=execution_profile,
                 reporter_cassette=reporter_cassette,
                 cassette_optimizer=optimizer if reporter_cassette else "ism",
+                cassette_ledidi_objective=cassette_ledidi_objective,
             ))
         except KeyboardInterrupt:
             console.print("\n[yellow]Design cancelled by user[/yellow]")
@@ -722,6 +744,7 @@ def _run_plain(
     optimizer: str = "auto",
     execution_profile: str = "tool-only",
     reporter_cassette: Optional["ReporterCassette"] = None,
+    cassette_ledidi_objective: Optional[str] = None,
 ):
     """Run design without rich UI.
 
@@ -746,7 +769,7 @@ def _run_plain(
         if execution_mode != "auto":
             os.environ["AGENTICCRE_EXECUTION_MODE"] = execution_mode
 
-        console.print(_optimizer_summary(optimizer, reporter_cassette))
+        console.print(_optimizer_summary(optimizer, reporter_cassette, cassette_ledidi_objective))
 
         log_dir = str(output) if output else None
 
@@ -762,6 +785,7 @@ def _run_plain(
             execution_profile=execution_profile,
             reporter_cassette=reporter_cassette,
             cassette_optimizer=optimizer if reporter_cassette else "ism",
+            cassette_ledidi_objective=cassette_ledidi_objective,
         ))
 
         if result is None:

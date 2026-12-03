@@ -38,6 +38,7 @@ _pending_seed_tasks: Dict[str, List[asyncio.Task]] = {}
 _pending_seed_meta: Dict[str, Dict[str, Any]] = {}  # run_id -> metadata
 
 from claude_agent_sdk import tool
+from agenticcre.construct.reporter_import import CASSETTE_LEDIDI_SCORES
 from agenticcre.mcp.server_factory import create_sdk_mcp_server
 
 from agenticcre.mcp.dispatch_args import (
@@ -62,6 +63,7 @@ from agenticcre.tools.custom_models import (
 # green zero-target/zero-background result rather than as an error. See the
 # "Stage defaults and stage validation are CHECKPOINT-AWARE" block there.
 from agenticcre.sdk.tools.decima_tools import (
+    LOG_GAP_EPSILON,
     STAGE_UNSET,
     default_ratio_epsilon,
     ratio_epsilon_schema_field,
@@ -1215,6 +1217,16 @@ async def ledidi_edit_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             "element_length": {
                 "type": "integer",
                 "description": "Editable interval length for an imported reporter. Random starts default to 200 bp.",
+            },
+            "objective_mode": {
+                "type": "string",
+                "enum": list(CASSETTE_LEDIDI_SCORES),
+                "description": "Imported reporters use the approved Ledidi objective. log_gap uses epsilon 0.1.",
+            },
+            "ratio_epsilon": {
+                "type": "number",
+                "enum": [LOG_GAP_EPSILON],
+                "description": "Optional confirmation of the fixed epsilon for an imported reporter's log_gap.",
             },
             "max_iter": {
                 "type": "integer",

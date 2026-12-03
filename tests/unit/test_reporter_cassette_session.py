@@ -10,7 +10,9 @@ from agenticcre.agent import AgenticCREAgent
 from agenticcre.cli.stream import StreamingUI
 from agenticcre.cli.theme import make_console
 from agenticcre.construct import build_scaffold
-from agenticcre.construct.reporter_import import REPORTER_CASSETTE_ENV, load_reporter_cassette
+from agenticcre.construct.reporter_import import (
+    CASSETTE_LEDIDI_OBJECTIVE_ENV, REPORTER_CASSETTE_ENV, load_reporter_cassette,
+)
 
 
 @pytest.fixture
@@ -21,37 +23,63 @@ def cassette(tmp_path):
     return load_reporter_cassette(path, "5-6", "pIGLET14a")
 
 
-@pytest.mark.parametrize("optimizer", ["ism", "ledidi"])
-def test_plan_uses_imported_interval_and_per_session_context(cassette, monkeypatch, optimizer):
+@pytest.mark.parametrize(("optimizer", "explicit_mode", "expected"), [
+    ("ism", None, None),
+    ("ledidi", None, "simple"),
+    ("ledidi", "log_gap", "log_gap"),
+])
+def test_plan_uses_imported_interval_and_per_session_context(cassette, monkeypatch, optimizer, explicit_mode, expected):
     monkeypatch.setenv("AGENTICCRE_DEFAULT_OPTIMIZER", "ledidi")
+    monkeypatch.setenv(CASSETTE_LEDIDI_OBJECTIVE_ENV, "log_gap")
     monkeypatch.setenv(REPORTER_CASSETTE_ENV, "unrelated-parent-context")
     output = io.StringIO()
     ui = StreamingUI(console=make_console(file=output, force_terminal=False, width=140), interactive=True)
     agent = AgenticCREAgent(reporter_cassette=cassette, cassette_optimizer=optimizer,
-                            interactive=True, can_use_tool=ui._can_use_tool)
+                            cassette_ledidi_objective=explicit_mode, interactive=True, can_use_tool=ui._can_use_tool)
     ui._agent = agent
     options = agent._build_options("Design with my reporter")
     assert f"Optimizer pinned for this run: `{optimizer}`" in options.system_prompt
     if optimizer == "ledidi":
-        assert "State the objective in the plan as simple" in options.system_prompt
+        assert f"State the objective in the plan as {expected}" in options.system_prompt
+        assert f"objective_mode={expected}" in options.agents["ai-ml-scientist-agent"].prompt
+        assert agent._result.metadata["cassette_ledidi_objective"] == expected
         assert "Objective:         {objective_mode} (default: log_gap)" not in options.system_prompt
     assert options.mcp_servers["optimization"]["env"]["AGENTICCRE_DEFAULT_OPTIMIZER"] == optimizer
+    assert options.mcp_servers["optimization"]["env"][CASSETTE_LEDIDI_OBJECTIVE_ENV] == (expected or "")
     assert "5-6" in options.agents["ai-ml-scientist-agent"].prompt
     assert options.mcp_servers["optimization"]["env"][REPORTER_CASSETTE_ENV] == cassette.to_env()
     other = AgenticCREAgent()._build_options("Another run")
     assert other.mcp_servers["optimization"]["env"][REPORTER_CASSETTE_ENV] == ""
+    assert other.mcp_servers["optimization"]["env"][CASSETTE_LEDIDI_OBJECTIVE_ENV] == ""
 
-    monkeypatch.setattr("rich.prompt.Prompt.ask", lambda *args, **kwargs: "1")
-    asyncio.run(ui._can_use_tool("AskUserQuestion", {"questions": [{
-        "question": "Approve design?", "options": [{"label": "Proceed"}, {"label": "Decline"}],
+    choices = iter(["1"])
+    monkeypatch.setattr("rich.prompt.Prompt.ask", lambda *args, **kwargs: next(choices))
+    response = asyncio.run(ui._can_use_tool("AskUserQuestion", {"questions": [{
+        "question": "Approve design?", "options": [{"label": "Proceed (Recommended)"}, {"label": "Decline"}],
     }]}, None))
+    assert response.updated_input["answers"]["Approve design?"] == "Proceed (Recommended)"
     assert "editable bases 5-6" in output.getvalue()
     assert "mNeonGreen" in output.getvalue() and "SV40_polyA (+)" in output.getvalue()
     assert agent._result.metadata["approved_cassette_sha256"] == cassette.metadata["cassette_sha256"]
     assert agent._result.metadata["approved_cassette_optimizer"] == optimizer
-    assert ("target_mean − background_mean" in output.getvalue()) == (optimizer == "ledidi")
-    assert agent._result.metadata.get("approved_cassette_objective_mode") == (
-        "simple" if optimizer == "ledidi" else None)
+    assert ("target_mean − background_mean" in output.getvalue()) == (expected == "simple")
+    assert ("ln(target_mean + 0.1) − ln(background_mean + 0.1)" in output.getvalue()) == (expected == "log_gap")
+    assert agent._result.metadata.get("approved_cassette_objective_mode") == expected
+
+
+@pytest.mark.parametrize("reported,epsilon,verified", [
+    ("log_gap", 0.1, True), ("log_gap", 0.01, False), ("log_gap", None, False), ("simple", 0.1, False),
+])
+def test_log_gap_export_requires_the_selected_training_mode_and_epsilon(cassette, reported, epsilon, verified):
+    agent = AgenticCREAgent(reporter_cassette=cassette, cassette_optimizer="ledidi",
+                            cassette_ledidi_objective="log_gap")
+    entry = {"best_sequence": "AC", "best_score": 0.5, "objective_mode": reported, "ratio_epsilon": epsilon,
+             "reporter_cassette": cassette.metadata, "optimized_cassette_sequence": cassette.with_element("AC")}
+    agent._result.tool_calls.append({"tool_name": "mcp__optimization__ledidi_optimize", "tool_output": entry})
+    result = agent.get_design_result("Optimize the imported enhancer")
+    assert result.success is verified
+    assert ("optimized_cassette_sequence" in result.metadata) is verified
+    assert result.metadata.get("cassette_objective_modes", []) == (["log_gap"] if verified else [])
 
 
 @pytest.mark.parametrize("alter_fixed_base", [False, True])

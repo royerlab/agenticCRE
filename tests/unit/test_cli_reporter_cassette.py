@@ -34,14 +34,19 @@ def stub_result():
     )
 
 
-@pytest.mark.parametrize(("flag", "expected"), [("ism", "ism"), ("auto", "ledidi")])
-def test_headless_passes_import_without_environment_leak(cassette_file, stub_result, monkeypatch, flag, expected):
+@pytest.mark.parametrize(("flag", "expected", "mode", "expected_mode"), [
+    ("ism", "ism", None, None), ("auto", "ledidi", None, "simple"),
+    ("ledidi", "ledidi", "log_gap", "log_gap"),
+])
+def test_headless_passes_import_without_environment_leak(
+        cassette_file, stub_result, monkeypatch, flag, expected, mode, expected_mode):
     path, cassette_span = cassette_file
     monkeypatch.setenv("AGENTICCRE_DEFAULT_OPTIMIZER", "ledidi")
     with patch("agenticcre.agent.AgenticCREAgent.run", new_callable=AsyncMock) as run:
         run.return_value = stub_result
         result = runner.invoke(cli_main.app, [
             "design", "my notochord reporter", "--no-ui", "--optimizer", flag,
+            *(["--cassette-ledidi-objective", mode] if mode is not None else []),
             "--cassette-fasta", str(path), "--cassette-interval", cassette_span,
             "--editable-interval", "8-197", "--cassette-site", "pIGLET14a",
         ])
@@ -49,6 +54,7 @@ def test_headless_passes_import_without_environment_leak(cassette_file, stub_res
     assert result.exit_code == 0, (result.output, result.exception)
     cassette = run.await_args.kwargs["reporter_cassette"]
     assert run.await_args.kwargs["cassette_optimizer"] == expected
+    assert run.await_args.kwargs["cassette_ledidi_objective"] == expected_mode
     assert cassette.metadata["editable_interval"] == "8-197"
     assert cassette.metadata["cassette_interval"] == cassette_span
     assert len(cassette.element) == 190
@@ -81,9 +87,11 @@ def test_interactive_collects_interval_and_site(cassette_file, stub_result, monk
         run.return_value = stub_result
         result = runner.invoke(cli_main.app, [
             "design", "notochord reporter", "--cassette-file", str(path),
+            "--optimizer", "ledidi", "--cassette-ledidi-objective", "log_gap",
         ], input=f"{cassette_span}\n8-197\npIGLET14a\n")
 
     assert result.exit_code == 0, (result.output, result.exception)
+    assert run.await_args.kwargs["cassette_ledidi_objective"] == "log_gap"
     assert result.output.index("203-331") < result.output.index("Editable interval")
     assert "mNeonGreen" in result.output
     cassette = run.await_args.kwargs["reporter_cassette"]
@@ -95,6 +103,8 @@ def test_interactive_collects_interval_and_site(cassette_file, stub_result, monk
 @pytest.mark.parametrize("options", [
     ["--engine", "legacy"], ["--dry-run"], ["--demo"], ["--optimizer", "unknown"],
     ["--organism", "human"], ["--execution-profile", "trusted-shell"],
+    ["--optimizer", "ism", "--cassette-ledidi-objective", "log_gap"],
+    ["--optimizer", "ledidi", "--cassette-ledidi-objective", "custom"],
 ])
 def test_unsupported_modes_fail_before_running(cassette_file, options):
     path, _ = cassette_file
@@ -110,6 +120,13 @@ def test_batch_requires_interval_and_site(cassette_file, monkeypatch):
     assert result.exit_code == 2
     assert "--editable-interval" in result.output
     assert "--cassette-site" in result.output
+
+
+def test_objective_requires_an_imported_reporter():
+    result = runner.invoke(cli_main.app, ["design", "test", "--optimizer", "ledidi",
+                                          "--cassette-ledidi-objective", "log_gap"])
+    assert result.exit_code == 2
+    assert "--cassette-file" in result.output
 
 
 def test_interval_without_fasta_is_rejected():

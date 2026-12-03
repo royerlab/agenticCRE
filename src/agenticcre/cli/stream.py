@@ -144,6 +144,7 @@ class StreamingUI:
         execution_profile: str = "tool-only",
         reporter_cassette: Optional["ReporterCassette"] = None,
         cassette_optimizer: str = "ism",
+        cassette_ledidi_objective: Optional[str] = None,
     ):
         """Run the agent with streaming UI, Claude-Code-style.
 
@@ -217,6 +218,7 @@ class StreamingUI:
             execution_profile=execution_profile,
             reporter_cassette=reporter_cassette,
             cassette_optimizer=cassette_optimizer,
+            cassette_ledidi_objective=cassette_ledidi_objective,
         )
 
         self._agent = agent
@@ -516,9 +518,14 @@ class StreamingUI:
         return topics
 
     @staticmethod
-    def _is_plan_question(item: Dict[str, Any]) -> bool:
+    def _plan_choice(label: str) -> str:
+        """Normalize the SDK's recommendation suffix when matching plan decisions."""
+        return label.strip().casefold().removesuffix(" (recommended)")
+
+    @classmethod
+    def _is_plan_question(cls, item: Dict[str, Any]) -> bool:
         labels = {
-            str(option.get("label", "")).casefold()
+            cls._plan_choice(str(option.get("label", "")))
             for option in item.get("options", [])
             if isinstance(option, dict)
         }
@@ -575,7 +582,7 @@ class StreamingUI:
                     else:
                         chosen.append(next((label for label in labels if label.casefold() == choice.casefold()), choice))
                 answer = ", ".join(chosen)
-                if self._is_plan_question(item) and answer.casefold() not in {"proceed", "modify", "decline", "no", "cancel"}:
+                if self._is_plan_question(item) and self._plan_choice(answer) not in {"proceed", "modify", "decline", "no", "cancel"}:
                     self.console.print("[agcre.warn]Choose Proceed, Modify, or Decline.[/agcre.warn]")
                     continue
                 break
@@ -626,10 +633,12 @@ class StreamingUI:
             cassette = getattr(agent, "reporter_cassette", None)
             if cassette is not None and any(self._is_plan_question(q) for q in self._question_items(input_data)):
                 settings = cassette.metadata
+                from agenticcre.construct.reporter_import import CASSETTE_LEDIDI_SCORES
+
+                objective = agent.cassette_ledidi_objective
                 ledidi_score = (
-                    "Ledidi scores the simple gap (target_mean − background_mean). "
-                    "Any log_gap is a separate rescore.\n"
-                    if agent.cassette_optimizer == "ledidi" else ""
+                    f"Ledidi objective: {objective} ({CASSETTE_LEDIDI_SCORES[objective]}).\n"
+                    if objective else ""
                 )
                 self.console.print(Text(
                     f"Imported reporter • {settings['insertion_site']} • {agent.cassette_optimizer}\n"
@@ -653,16 +662,17 @@ class StreamingUI:
             question = str(item.get("question") or "The agent has a question:")
             answer = answers.get(question, "")
             if self._is_plan_question(item):
-                if answer.casefold() in {"decline", "no", "cancel"}:
+                choice = self._plan_choice(answer)
+                if choice in {"decline", "no", "cancel"}:
                     agent._result.metadata["user_declined_plan"] = True
                     return PermissionResultDeny(message="User declined the design plan", interrupt=True)
-                if answer.casefold() == "proceed":
+                if choice == "proceed":
                     agent._result.metadata["user_approved_plan"] = True
                     if cassette is not None:
                         agent._result.metadata["approved_cassette_sha256"] = cassette.metadata["cassette_sha256"]
                         agent._result.metadata["approved_cassette_optimizer"] = agent.cassette_optimizer
-                        if agent.cassette_optimizer == "ledidi":
-                            agent._result.metadata["approved_cassette_objective_mode"] = "simple"
+                        if agent.cassette_ledidi_objective is not None:
+                            agent._result.metadata["approved_cassette_objective_mode"] = agent.cassette_ledidi_objective
         questions = self._question_items(input_data)
         if (len(questions) == 4 and
                 self._startup_topics(questions) ==

@@ -14,12 +14,37 @@ from pathlib import Path
 from agenticcre.construct.registry import _get_registry
 
 REPORTER_CASSETTE_ENV = "AGENTICCRE_REPORTER_CASSETTE"
+CASSETTE_LEDIDI_OBJECTIVE_ENV = "AGENTICCRE_CASSETTE_LEDIDI_OBJECTIVE"
+CASSETTE_LEDIDI_SCORES = {
+    "simple": "target_mean − background_mean",
+    "log_gap": "ln(target_mean + 0.1) − ln(background_mean + 0.1)",
+}
 MAX_REGULATORY_BP = 2000
 MAX_SPACER_BP = 100
 _MAX_FILE_BYTES = 16 * 1024 * 1024
 _MAX_CONTEXT_BYTES = 32768
 _DNA = re.compile("[ACGT]+")
 _COMPLEMENT = str.maketrans("ACGT", "TGCA")
+
+
+def resolve_cassette_ledidi_objective(
+    value: str | None, *, enabled: bool = True, ratio_epsilon: float | None = None,
+) -> str | None:
+    """Choose the objective for this imported reporter session."""
+    if not enabled:
+        if value is not None or ratio_epsilon is not None:
+            raise ValueError("A cassette Ledidi objective requires an imported reporter and the Ledidi optimizer.")
+        return None
+    if value is None:
+        value = "simple"
+    if value not in CASSETTE_LEDIDI_SCORES:
+        raise ValueError("Choose simple or log_gap for the cassette Ledidi objective.")
+    if ratio_epsilon is not None:
+        from agenticcre.sdk.tools.decima_tools import LOG_GAP_EPSILON
+
+        if value != "log_gap" or ratio_epsilon != LOG_GAP_EPSILON:
+            raise ValueError(f"ratio_epsilon is fixed at {LOG_GAP_EPSILON} for the log_gap objective.")
+    return value
 
 
 def _digest(seq: str) -> str:

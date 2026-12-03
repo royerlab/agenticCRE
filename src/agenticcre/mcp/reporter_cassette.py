@@ -1,7 +1,13 @@
 """Apply the run's imported reporter to agent-facing scoring and design calls."""
 from __future__ import annotations
 
-from agenticcre.construct.reporter_import import reporter_cassette_from_env
+import os
+
+from agenticcre.construct.reporter_import import (
+    CASSETTE_LEDIDI_OBJECTIVE_ENV,
+    reporter_cassette_from_env,
+    resolve_cassette_ledidi_objective,
+)
 from agenticcre.sdk.prompts import resolve_default_optimizer
 
 
@@ -21,6 +27,10 @@ def prepare_cassette_call(server: str, tool: str, args: dict) -> None:
         return
     cassette = reporter_cassette_from_env()
     if cassette is None:
+        if tool == "ledidi_optimize":
+            resolve_cassette_ledidi_objective(
+                args.get("objective_mode"), enabled=False, ratio_epsilon=args.get("ratio_epsilon"),
+            )
         return
 
     # Lookups and comparisons do not place a sequence in genomic context.
@@ -46,8 +56,16 @@ def prepare_cassette_call(server: str, tool: str, args: dict) -> None:
     if args.get("element_length", len(cassette.element)) != len(cassette.element):
         raise ValueError("element_length must match the editable interval of the imported cassette.")
     args["element_length"] = len(cassette.element)
-    if tool == "ledidi_optimize" and args.get("n_restarts", 1) != 1:
-        raise ValueError("Use one Ledidi start for the imported editable interval.")
+    if tool == "ledidi_optimize":
+        if args.get("n_restarts", 1) != 1:
+            raise ValueError("Use one Ledidi start for the imported editable interval.")
+        objective = resolve_cassette_ledidi_objective(
+            os.environ.get(CASSETTE_LEDIDI_OBJECTIVE_ENV), ratio_epsilon=args.get("ratio_epsilon"),
+        )
+        if args.get("objective_mode", objective) != objective:
+            raise ValueError(f"The imported reporter pins the Ledidi objective to {objective}.")
+        # Persist the approved mode in the job payload, including for queued workers.
+        args["objective_mode"] = objective
     starts = args["seeds"] if tool == "decima_optimize_seeds" else [args]
     for start in starts:
         if start is not args:
