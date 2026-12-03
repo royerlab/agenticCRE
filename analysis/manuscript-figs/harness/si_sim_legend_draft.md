@@ -11,7 +11,7 @@ Draft for the author. It is not in the manuscript. The author applies it to
 ## Caption
 
 ```latex
-\begin{figure}[p]
+\begin{figure}[htbp]
   \centering
   \includegraphics[width=\textwidth]{supp_figures/Fig2_evaluation/FigS_simulated_eval/FigS_simulated_eval.pdf}
   \caption{\textbf{Simulated reviewers grade the same traces more leniently than the experts.}
