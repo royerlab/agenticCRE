@@ -1,0 +1,56 @@
+{
+  "scope": "Private Linux amd64 base CLI packaging and offline CPU acceptance",
+  "completed_at_utc": "2026-12-03T01:05:43Z",
+  "package_source_commit": "4ef30213353178070c1477409525c3fc8f7babd1",
+  "packaging_and_smoke_commit": "dced2823ffa5e7c30417de3a71a354157a1d09d2",
+  "inputs": {
+    "python_base": "docker.io/library/python:3.11-slim-bookworm@sha256:0f6686ddd2ccdb042d2b5b15f1cc6f015b2fdf5dc159fcccd9d4ad9d70904898",
+    "context_files": 4,
+    "wheel": "agenticcre-0.1.0-py3-none-any.whl",
+    "wheel_sha256": "efb712715f9d258a8fd19b634a775a943be7317c4445d09bdd0e813be812a74b",
+    "independent_wheel_rebuild": "Byte-identical at the recorded package source commit",
+    "locked_runtime_wheels": 133,
+    "lock_sha256": "d931f3e2b1cdb6c4a0b7acdd13a710abd517f00898806705f363d5b77321605a",
+    "wheel_members": { "python": 148, "resources": 27, "license_and_notice_files": 8, "metadata": 5 }
+  },
+  "oci": {
+    "builder": "Rootless Buildah 1.33.14",
+    "slurm_job": 39027843,
+    "manifest_digest": "sha256:d6abdb73c80487df4edf24e895bcc86eb467f1e890db11a0273c8017e9470629",
+    "config_digest": "sha256:bad956677e63730c1cac3b534fa65769561f7e556cf0d9c92a9d246490966fe1",
+    "archive": "agenticcre-base-linux-amd64.oci.tar",
+    "bytes": 698098688,
+    "archive_sha256": "55d1e1871197dd892f790abd101d898d2ed134f90072f5ca0eff13e9ea59d1f0",
+    "configured_user": "65534:65534",
+    "smoke_user": "Namespace root mapped to submitting user (single-ID HPC mapping)",
+    "pip_check": "No broken requirements found.",
+    "offline_smoke": "Passed CLI help, version, addition-record review to CSV, and CPU tensor sum"
+  },
+  "sif": {
+    "converter": "Apptainer 1.4.5-3.el8",
+    "conversion_slurm_job": 39027870,
+    "conversion_input": "Checksummed local OCI archive",
+    "file": "agenticcre-base-linux-amd64.sif",
+    "bytes": 658964480,
+    "sha256": "185f955850b169dca3f246c9913f11fbee9a5719d84d3026cf2b385b673a74e9",
+    "smoke_slurm_job": 39027887,
+    "smoke": {
+      "exit_code": 0,
+      "elapsed_seconds": 34,
+      "execution_user": "Unprivileged submitting user",
+      "network_interfaces": ["lo"],
+      "cli_help": "Usage rendered",
+      "cli_and_runscript_version": "AgenticCRE v0.1.0",
+      "synthetic_review": "CSV row contained step 1, add_numbers, and sum=5",
+      "torch": "2.6.0+cpu returned 5 for the sum of the CPU tensor [2, 3]"
+    },
+    "runtime_inventory": {
+      "os": "Debian GNU/Linux 12 (bookworm)",
+      "machine": "x86_64",
+      "python": "3.11.18",
+      "python_distributions": 136,
+      "debian_packages": 105
+    }
+  },
+  "redistribution": "Private artifacts pending review of embedded sequences and mappings, attributed code, the SDK's Claude Code binary, and all applicable dependency notices."
+}

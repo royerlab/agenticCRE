@@ -32,6 +32,13 @@ Keep the locally generated SIF checksum with that SIF. On a later host or
 after copying the pair, run `sha256sum --check agenticcre-base-linux-amd64.sif.sha256`
 from their directory.
 
+Use the SIF runscript to print the installed CLI version offline.
+
+```bash
+env -i "PATH=$PATH" apptainer run --no-eval --cleanenv --containall \
+    --no-mount cwd,hostfs,bind-paths --pwd / --net --network none "$sif" --version
+```
+
 ## Acceptance on a compute node
 
 From the checkout on Slurm, use the local SIF on a CPU node. Substitute the

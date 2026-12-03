@@ -1,6 +1,6 @@
 # Private CPU container for the AgenticCRE CLI
 
-This optional, post-beta build targets Linux x86-64. It installs the official AgenticCRE wheel from a selected Git commit and its declared base dependencies, including CPU-only PyTorch. It uses the Debian Bookworm slim Python 3.11 image pinned by its amd64 manifest digest. Building requires network access to the base image and Python wheel publishers. The acceptance run uses local files and an isolated network namespace.
+This optional, post-beta build targets Linux x86-64. It installs the AgenticCRE wheel built from a selected Git commit and its declared base dependencies, including CPU-only PyTorch. It uses the Debian Bookworm slim Python 3.11 image pinned by its amd64 manifest digest. Building requires network access to the base image and Python wheel publishers. The acceptance run uses local files and an isolated network namespace.
 
 ## Build a local OCI archive
 
@@ -51,6 +51,8 @@ archive=$out/agenticcre-base-linux-amd64.oci.tar
 ```
 
 `oci-archive:` writes a local tar file. After the build, release the temporary graph store according to your node's scratch policy. For conversion, checksum verification and the offline Slurm acceptance command, see the [Apptainer instructions](APPTAINER.md).
+
+The [December 2 build receipt](../../docs/validation/container-base-2026-12-02.json) records both artifact hashes and the offline OCI and SIF results. The tests used AgenticCRE source `4ef30213` and packaging revision `dced2823`.
 
 ## Contents and redistribution
 
