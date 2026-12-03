@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from click import unstyle
 from typer.testing import CliRunner
 
 from agenticcre.cli import main as cli_main
@@ -118,21 +119,22 @@ def test_batch_requires_interval_and_site(cassette_file, monkeypatch):
     monkeypatch.delenv("AGENTICCRE_DEFAULT_OPTIMIZER", raising=False)
     result = runner.invoke(cli_main.app, ["design", "test", "--cassette-fasta", str(path), "--no-ui"])
     assert result.exit_code == 2
-    assert "--editable-interval" in result.output
-    assert "--cassette-site" in result.output
+    output = unstyle(result.output)
+    assert "--editable-interval" in output
+    assert "--cassette-site" in output
 
 
 def test_objective_requires_an_imported_reporter():
     result = runner.invoke(cli_main.app, ["design", "test", "--optimizer", "ledidi",
                                           "--cassette-ledidi-objective", "log_gap"])
     assert result.exit_code == 2
-    assert "--cassette-file" in result.output
+    assert "--cassette-file" in unstyle(result.output)
 
 
 def test_interval_without_fasta_is_rejected():
     result = runner.invoke(cli_main.app, ["design", "test", "--editable-interval", "1-200"])
     assert result.exit_code == 2
-    assert "--cassette-fasta" in result.output
+    assert "--cassette-fasta" in unstyle(result.output)
 
 
 def test_flat_output_uses_completed_cassette_from_result(tmp_path, stub_result):

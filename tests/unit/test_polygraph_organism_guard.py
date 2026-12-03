@@ -459,14 +459,7 @@ def test_the_one_estimator_claim_matches_the_implementation():
 
 
 def test_the_prompt_never_names_a_compute_qc_score_field_that_does_not_exist():
-    """The upstream version of this prompt told the agent to forward the
-    refusal reason to ``compute_qc_score`` as ``naturalness_unavailable_reason``.
-    That parameter does not exist on this surface, so the instruction would
-    send the agent at an argument the tool rejects.
-
-    Derived from the live schema rather than asserted as a constant: any
-    ``compute_qc_score`` field the prompt names must be one the tool accepts.
-    """
+    """Check the naturalness step's QC call instructions against the live schema."""
     import re
 
     from agenticcre.mcp import analysis_server
@@ -476,13 +469,18 @@ def test_the_prompt_never_names_a_compute_qc_score_field_that_does_not_exist():
         analysis_server.compute_qc_score_mcp.input_schema["properties"])
     assert accepted, "compute_qc_score advertises no properties"
 
-    flat = " ".join(sdk_agents.COMP_BIOLOGIST_AGENT_PROMPT.split())
-    # The sentence that mentions compute_qc_score, and the ``double-backquoted``
-    # identifiers inside it.
-    for sentence in re.findall(r"[^.]*compute_qc_score[^.]*\.", flat):
-        for ident in re.findall(r"``([a-z_]+)``", sentence):
-            if ident in ("compute_qc_score",):
-                continue
-            assert ident in accepted, (
-                f"the prompt names ``{ident}`` in a compute_qc_score "
-                f"instruction, but the tool accepts only {sorted(accepted)}")
+    # Step 4 describes inputs to the tool. Step 5 uses the tool's verdict to
+    # fill in the report, including its own gate_cleared_reason field.
+    _, _, after_heading = sdk_agents.COMP_BIOLOGIST_AGENT_PROMPT.partition(
+        "### Step 4 — Naturalness (OOD detection)\n")
+    step, _, _ = after_heading.partition("\n### ")
+    instructions = [
+        sentence for sentence in re.split(r"(?<=[.!?])\s+", step)
+        if re.search(r"\bcompute_qc_score\b", sentence)
+    ]
+    fields = set(re.findall(r"``([a-z_][a-z_0-9]*)``", "\n".join(instructions)))
+    fields.discard("compute_qc_score")
+    assert fields, "the naturalness step should name a compute_qc_score input"
+    assert fields <= accepted, (
+        f"the naturalness step names unsupported compute_qc_score inputs "
+        f"{sorted(fields - accepted)}. The tool accepts {sorted(accepted)}")
