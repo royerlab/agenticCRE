@@ -448,12 +448,15 @@ both use the same fixed cassette and genomic site for optimization and rescoring
 For a verified design with a selected sequence, `--output` writes
 `optimized_cassette.fasta` containing the modeled cassette with the edit.
 
-Internal cassette tests currently select Ledidi. Its reported `simple` score is
-target activity minus mean background activity. Its training loss also accounts
-for distance from the requested specificity setpoint and the cost of edits.
-Before launch, switch the test
-back to ISM and verify the optimizer call and exported FASTA again.
-[Run the agent dry-run](docs/construct-provenance.md#internal-agent-dry-run-and-launch-check)
+Internal cassette tests currently select Ledidi. Its default objective is
+`simple` (target activity minus mean background). Add `--optimizer ledidi
+--cassette-ledidi-objective log_gap` to train on
+`ln(target + 0.1) − ln(background + 0.1)`. The approval screen names the score.
+Ledidi trains toward a specificity setpoint and applies a penalty for edits.
+[Matched P1 and L2 results](docs/validation/ledidi-cassette-objectives-2026-12-02/README.md)
+
+Before launch, switch the internal test back to ISM and verify the optimizer
+call and exported FASTA again. [Run the agent dry-run](docs/construct-provenance.md#internal-agent-dry-run-and-launch-check)
 
 The viewers below read files that an earlier run wrote. The paths are examples; this repository
 ships no `results/` or `logs/` directory. Point `agenticcre watch` at a file that does not exist

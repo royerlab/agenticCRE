@@ -96,7 +96,10 @@ The dry-run uses an agent session and simulated activity scores. It checks the
 optimizer call and the exported cassette against the supplied editable interval.
 For internal runs of `agenticcre design`, select `--optimizer ledidi` explicitly.
 Ledidi starts once from the imported interval. The optimizer returns its hard
-sequence score as `objective_mode=simple` (target minus mean background).
+sequence score as `objective_mode=simple` (target minus mean background) by default.
+For a log-gap run, add `--cassette-ledidi-objective log_gap` to either the
+agent dry-run above or the `design` command. The optimizer uses
+`ln(target + 0.1) − ln(background + 0.1)` for gradient updates and final scoring.
 During training, its loss combines a squared deviation from the specificity
 setpoint with an edit penalty. Compare the baseline and edited sequence using
 the same score.
