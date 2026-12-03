@@ -192,6 +192,34 @@ and digests for the supported workflows.
 **Phase 4 (optional) — remote inference** for GPU-less users via a serverless
 endpoint behind the prediction tool (Tier 2b).
 
+### Planned Zebrahub ATAC deposit
+
+One post-launch Zenodo Dataset record will collect the GRCz11 ATAC peak catalog
+and the supporting files used to interpret those peaks. The exact files are
+still being inventoried. Cite BioProject PRJNA1164307 for the raw reads and
+record which processed samples, stages and filters produced the deposited peak
+set. GRCz11 promoter and enhancer embeddings have their own planned record.
+[Deposit checklist](https://github.com/royerlab/agenticCRE/issues/571#post-launch-dataset-deposits) · [Upstream file map](https://github.com/czbiohub-sf/zebrahub-multiome-analysis/blob/5d095ee3ce57099291a5808a162b601a84c92d67/README.md#data-availability)
+
+| Proposed files | What they let a user reproduce |
+| --- | --- |
+| Coordinate-sorted peak BED with stable peak IDs and the score definition | Which accessible regions lie near a gene's transcription start site (`atac_peaks_near_tss`). Record the coordinate convention and the meaning of BED column 5 when present. |
+| Peak accessibility matrix and group dictionary | Accessibility by source cell type and stage. Record the peak IDs, sample and cell counts per group, and whether values are counts or normalized summaries. |
+| Keyed peak annotations and V3 linked-peak Parquet (`peak_metadata_cache_v3`) | Gene-linked peak retrieval with `peaks_from_de_genes`. Document the peak-to-gene links and the comparison used to compute the 31 cell-type z-scores. Verify the joins against the BED. Identify the `all_peaks_annotated.csv` used to derive the [Polygraph CRE reference windows](../../scripts/build_cre_catalog_reference.py). |
+| Coarse-cluster CisBP v2 consensus CSV (`cisbp_danio_consensus_csv`) | Optional zebrafish `score_motif_windows` analysis. Each of the 115 rows gives a motif ID, consensus pattern and TF annotations. The Biologist used this table to rank 500-bp windows near *pax2a*. |
+
+For the consensus CSV, match the staged file to the 38,127-byte entry and
+SHA-256 in the manifest, and confirm redistribution terms for this derived
+table before uploading it. [Manifest](../../src/agenticcre/data/data_manifest.yaml) · [Consensus export](https://github.com/czbiohub-sf/zebrahub-multiome-analysis/blob/5d095ee3ce57099291a5808a162b601a84c92d67/notebooks/Fig_peak_umap/export_consensus_motifs.py#L64-L92) · [Window-ranking example](../../scripts/biologist_peaks_distal/01_validate_mhb_pax2a.py)
+
+The Computational Biologist's `fimo_scan` uses two upstream CellOracle files.
+Cite their pinned versions in the deposit metadata. [Zebrafish PFM](https://raw.githubusercontent.com/morris-lab/CellOracle/23c8fcad13da531a6201187dbc1a7baa7697b266/celloracle/data/motif_data/CisBP_ver2_Danio_rerio.pfm) · [Matching factor map](https://raw.githubusercontent.com/morris-lab/CellOracle/23c8fcad13da531a6201187dbc1a7baa7697b266/celloracle/data/motif_data/CisBP_ver2_Danio_rerio.motif2factors.txt)
+
+For each deposited file, record its source, producing code revision, format,
+reuse terms, byte count and checksum. After publication, pin the version DOI
+and filenames in the manifest and verify the supported lookups from an empty
+cache. [Data availability](https://github.com/royerlab/agenticCRE/issues/349) · [Asset terms](https://github.com/royerlab/agenticCRE/issues/455)
+
 ## RNA expression sources
 
 | Atlas | Access for expression analysis |
@@ -222,9 +250,6 @@ atlas) into the `zebrahub` subdirectory of the AgenticCRE data cache.
   and peak annotations.
 - **Genome pinning** — lab Cellranger FASTAs vs vanilla Ensembl/GENCODE; verify
   whether Borzoi/Decima expect **mm10 vs GRCm39** (both appear in the code).
-- **Consensus motif table** — confirm redistribution terms for the derived
-  115-matrix CSV before bundling it. Users with the file can set
-  `AGENTICCRE_CISBP_DANIO_CONSENSUS`.
 - **CODA/Malinois** (deprecated) — Zenodo for benchmark reproducibility, or leave
   HPC-only?
 - **Checksums** — extend digest coverage to the remaining published artifacts.
