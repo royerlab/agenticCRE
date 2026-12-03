@@ -1,0 +1,209 @@
+{
+  "date": "2026-12-02",
+  "software": {
+    "agenticcre_base_commit": "9f84aa44d6f19929dd3ec32a716efd6cabd31617",
+    "danio_source_commit": "4fdf4eee7a86eab14abe040b6e6263fe906af76e",
+    "simple_runtime": "base commit",
+    "log_gap_runtime": "base commit with run-local objective forwarding and gradient observer",
+    "python": "3.10.16",
+    "torch": "2.6.0+cu124",
+    "ledidi": "2.1.0",
+    "device": "NVIDIA H200"
+  },
+  "checkpoint": {
+    "name": "Zebrahub DanioDecima",
+    "weights": "epoch=5-step=5514.ckpt",
+    "sha256": "e31a2f2c96da4f1e9493139847e40d2d91fd352e3825b9fbae5ab9d119d56642",
+    "bytes": 2062750524,
+    "md5": "c15bb5c184ac8685253dde9b1fc01388"
+  },
+  "reporter": {
+    "assembly": "GRCz11",
+    "chromosome": "14",
+    "site_position": 32826253,
+    "insertion_site": "pIGLET14a",
+    "minimal_promoter": "beta_globin_min",
+    "spacer_bp": 6,
+    "fluorescent_protein": "mNeonGreen",
+    "polyadenylation_signal": "SV40_polyA",
+    "cassette_length_bp": 1181,
+    "editable_interval_1_based_inclusive": [
+      1,
+      200
+    ],
+    "input_fasta_id": "input",
+    "input_element_sha256": "b0877fabb7cd1274bb6997eef111400c0733a3f5a1e1f1e2a7005ff75599b6a8",
+    "input_cassette_sha256": "e6b284de82ed8d5de3458b9c30cc3a37e4ea86ad1b09431ba026d0a818e25d84",
+    "protected_bp": 981,
+    "protected_sequence_sha256": "50e294dd48fa2e733c716a94567351478bf9ef4ed61f8e7e5a8dfb0bd2b2197a"
+  },
+  "settings": {
+    "starting_sequence_seed": 42,
+    "torch_seed": 42,
+    "n_restarts": 1,
+    "iterations": 60,
+    "canonical_log_gap_epsilon": 0.1,
+    "target_specificity": 5.0,
+    "l": 0.001,
+    "learning_rate": 1.0,
+    "eps": 0.01,
+    "tau": 1.0,
+    "batch_size": 2
+  },
+  "cases": {
+    "P1": {
+      "target": "notochord",
+      "stage": "16hpf",
+      "target_head_count": 1,
+      "same_stage_background_head_count": 24,
+      "independent_start_prediction": {
+        "target_mean": 0.11768653243780136,
+        "background_mean": 0.06946108490228653,
+        "simple": 0.04822544753551483,
+        "log_gap": 0.2504327905220649
+      },
+      "arms": {
+        "simple": {
+          "approved_objective": "simple",
+          "executed_objective": "simple",
+          "optimizer": {
+            "iterations": 60,
+            "start_score": 0.04822544753551483,
+            "best_score": 1.5384130477905273,
+            "score_guard": null,
+            "selection_guard": null,
+            "scores_are_measurements": true,
+            "floor_fired_restarts": 0,
+            "floor_fired_reasons": [],
+            "native_gradient_observer": null
+          },
+          "independent_final_prediction": {
+            "target_mean": 3.5278587341308594,
+            "background_mean": 1.989445686340332,
+            "simple": 1.5384130477905273,
+            "log_gap": 0.5517437848716887
+          },
+          "export": {
+            "fasta_id": "P1_simple",
+            "edits_in_interval": 66,
+            "edits_outside_interval": 0,
+            "element_sha256": "6e52f6d29d086ea8a9935e314b25a8a652bc7d35e1e2ed6ee7589eea9480e1f6",
+            "cassette_sha256": "bae0a3b4dcd45ae581ec429e6edb4f586b4e9cbd4d5838b10d2ebeebcb318c23"
+          }
+        },
+        "log_gap": {
+          "approved_objective": "log_gap",
+          "executed_objective": "log_gap",
+          "optimizer": {
+            "iterations": 60,
+            "start_score": 0.2504327905220649,
+            "best_score": 0.9504845365925388,
+            "score_guard": null,
+            "selection_guard": null,
+            "scores_are_measurements": true,
+            "floor_fired_restarts": 0,
+            "floor_fired_reasons": [],
+            "native_gradient_observer": {
+              "objective_mode": "log_gap",
+              "gradient_calls": 62,
+              "floor_fired_forward_passes": 0,
+              "start_score_guard": null,
+              "final_score_guard": null,
+              "ratio_epsilon": 0.1
+            }
+          },
+          "independent_final_prediction": {
+            "target_mean": 0.882289707660675,
+            "background_mean": 0.2797077000141144,
+            "simple": 0.6025820076465607,
+            "log_gap": 0.9504845365925388
+          },
+          "export": {
+            "fasta_id": "P1_log_gap",
+            "edits_in_interval": 58,
+            "edits_outside_interval": 0,
+            "element_sha256": "54f70f2bf1111622815b0ee56b628f4696b1994024996be00ae8ccdc13b49e40",
+            "cassette_sha256": "72bc6edb5014fd27cbd4f9b6fdaf54c1cb3dcf66ad494fe62ccc850e4c0c2ca5"
+          }
+        }
+      }
+    },
+    "L2": {
+      "target": "primordial germ cell",
+      "stage": "12hpf",
+      "target_head_count": 1,
+      "same_stage_background_head_count": 22,
+      "independent_start_prediction": {
+        "target_mean": 0.14849315583705902,
+        "background_mean": 0.06774073839187622,
+        "simple": 0.0807524174451828,
+        "log_gap": 0.39299573970527635
+      },
+      "arms": {
+        "simple": {
+          "approved_objective": "simple",
+          "executed_objective": "simple",
+          "optimizer": {
+            "iterations": 60,
+            "start_score": 0.0807524174451828,
+            "best_score": 1.5300018787384033,
+            "score_guard": null,
+            "selection_guard": null,
+            "scores_are_measurements": true,
+            "floor_fired_restarts": 0,
+            "floor_fired_reasons": [],
+            "native_gradient_observer": null
+          },
+          "independent_final_prediction": {
+            "target_mean": 3.590301036834717,
+            "background_mean": 2.0602991580963135,
+            "simple": 1.5300018787384033,
+            "log_gap": 0.5354613252982283
+          },
+          "export": {
+            "fasta_id": "L2_simple",
+            "edits_in_interval": 79,
+            "edits_outside_interval": 0,
+            "element_sha256": "01ab3733db3123de5e02ae797abf5e8d7a0b1387a8587c81d2648f1a9a826316",
+            "cassette_sha256": "f595203937dc1b50bdf56e65ad9e36496eacdc8879d2ac41b985c848a2ae6aa9"
+          }
+        },
+        "log_gap": {
+          "approved_objective": "log_gap",
+          "executed_objective": "log_gap",
+          "optimizer": {
+            "iterations": 60,
+            "start_score": 0.39299573970527635,
+            "best_score": 0.9044518985846013,
+            "score_guard": null,
+            "selection_guard": null,
+            "scores_are_measurements": true,
+            "floor_fired_restarts": 0,
+            "floor_fired_reasons": [],
+            "native_gradient_observer": {
+              "objective_mode": "log_gap",
+              "gradient_calls": 62,
+              "floor_fired_forward_passes": 0,
+              "start_score_guard": null,
+              "final_score_guard": null,
+              "ratio_epsilon": 0.1
+            }
+          },
+          "independent_final_prediction": {
+            "target_mean": 0.8174742460250854,
+            "background_mean": 0.27136024832725525,
+            "simple": 0.5461139976978302,
+            "log_gap": 0.9044518985846013
+          },
+          "export": {
+            "fasta_id": "L2_log_gap",
+            "edits_in_interval": 92,
+            "edits_outside_interval": 0,
+            "element_sha256": "b1d212551c76be9aa4b4ed6d4b0296ea1545fc1363bb16a5d50b4e5f6a8d35ec",
+            "cassette_sha256": "7b05998436a12d0616676fde67fd511bb7b4c820ec12538d2fd0591c93aa3d58"
+          }
+        }
+      }
+    }
+  }
+}

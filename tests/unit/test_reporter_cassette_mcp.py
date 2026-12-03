@@ -6,7 +6,9 @@ from mcp.types import CallToolRequest, CallToolRequestParams
 
 from agenticcre.mcp import optimization_server, prediction_server, reporter_cassette, slurm_wrapper
 from agenticcre.construct import build_scaffold
-from agenticcre.construct.reporter_import import REPORTER_CASSETTE_ENV, load_reporter_cassette
+from agenticcre.construct.reporter_import import (
+    CASSETTE_LEDIDI_OBJECTIVE_ENV, REPORTER_CASSETTE_ENV, load_reporter_cassette,
+)
 
 
 async def _call(server, name, args):
@@ -108,3 +110,53 @@ def test_run_without_cassette_can_clear_stale_inherited_context(monkeypatch):
     args = {"target_celltype": "notochord"}
     reporter_cassette.prepare_cassette_call("optimization", "ledidi_optimize", args)
     assert args == {"target_celltype": "notochord"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("pinned", "requested", "expected"), [
+    (None, {}, "simple"),
+    ("log_gap", {}, "log_gap"),
+    ("log_gap", {"objective_mode": "log_gap", "ratio_epsilon": 0.1}, "log_gap"),
+])
+async def test_ledidi_carries_approved_objective_into_worker_payload(
+        imported, monkeypatch, pinned, requested, expected):
+    monkeypatch.setenv("AGENTICCRE_DEFAULT_OPTIMIZER", "ledidi")
+    if pinned is None:
+        monkeypatch.delenv(CASSETTE_LEDIDI_OBJECTIVE_ENV, raising=False)
+    else:
+        monkeypatch.setenv(CASSETTE_LEDIDI_OBJECTIVE_ENV, pinned)
+
+    class RecordingRouter:
+        def execute(self, name, payload):
+            assert name == "ledidi_optimize"
+            assert payload["objective_mode"] == expected
+            assert payload["_reporter_cassette"] == imported.to_env()
+            assert payload["start_sequence"] == imported.element
+            return {"num_edits": 1}
+
+    monkeypatch.setattr(slurm_wrapper, "get_router", RecordingRouter)
+    monkeypatch.setattr(optimization_server, "resolve_stage", lambda stage, **kwargs: stage)
+    server = optimization_server.create_optimization_server()["instance"]
+    response = await _call(server, "ledidi_optimize", {
+        "target_celltype": "notochord", "timepoint": "16hpf", **requested,
+    })
+    assert not response["isError"], response
+
+
+@pytest.mark.asyncio
+async def test_ledidi_objective_conflict_fails_before_scheduling(imported, monkeypatch):
+    monkeypatch.setenv("AGENTICCRE_DEFAULT_OPTIMIZER", "ledidi")
+    monkeypatch.setenv(CASSETTE_LEDIDI_OBJECTIVE_ENV, "log_gap")
+    monkeypatch.setattr(slurm_wrapper, "get_router", lambda: pytest.fail("unexpected dispatch"))
+    server = optimization_server.create_optimization_server()["instance"]
+    response = await _call(server, "ledidi_optimize", {
+        "target_celltype": "notochord", "objective_mode": "simple",
+    })
+    assert response["isError"]
+    assert "pins the Ledidi objective to log_gap" in response["content"][0]["text"]
+
+
+def test_ordinary_ledidi_rejects_a_cassette_objective(monkeypatch):
+    monkeypatch.delenv(REPORTER_CASSETTE_ENV, raising=False)
+    with pytest.raises(ValueError, match="requires an imported reporter"):
+        reporter_cassette.prepare_cassette_call("optimization", "ledidi_optimize", {"objective_mode": "log_gap"})

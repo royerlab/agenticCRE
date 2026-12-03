@@ -48,7 +48,13 @@ from agenticcre.tool_results import parse_tool_output, tool_call_error, tool_cal
 from agenticcre.task_outcome import goal_requests_design
 from agenticcre.sdk.sequence_evidence import PREDICTION_TOOLS, final_answer_sequence, sequence_evidence
 from agenticcre.data import paths
-from agenticcre.construct.reporter_import import REPORTER_CASSETTE_ENV, ReporterCassette
+from agenticcre.construct.reporter_import import (
+    CASSETTE_LEDIDI_OBJECTIVE_ENV,
+    CASSETTE_LEDIDI_SCORES,
+    REPORTER_CASSETTE_ENV,
+    ReporterCassette,
+    resolve_cassette_ledidi_objective,
+)
 from agenticcre.sdk_agents import (
     get_all_agents,
     get_baseline_prompt_for_sdk,
@@ -230,7 +236,10 @@ class AgenticCREAgent:
             Neither profile is an OS sandbox for the scientific implementations.
         reporter_cassette: Parsed local reporter from
             ``agenticcre.construct.load_reporter_cassette``, with the editable
-            interval and zebrafish site pinned for prediction and ISM.
+            interval and zebrafish site pinned for prediction and optimization.
+        cassette_optimizer: Optimizer for the imported reporter, either "ism" or "ledidi".
+        cassette_ledidi_objective: Training score for Ledidi on an imported reporter.
+            Defaults to "simple". "log_gap" uses natural logs and epsilon 0.1.
         confirm_design_plan: When True (default), the orchestrator prompt
             includes the DESIGN_PLAN_CONFIRMATION block — the agent must
             present its plan via AskUserQuestion before launching
@@ -280,6 +289,7 @@ class AgenticCREAgent:
         execution_profile: str = "tool-only",
         reporter_cassette: Optional[ReporterCassette] = None,
         cassette_optimizer: str = "ism",
+        cassette_ledidi_objective: Optional[str] = None,
     ):
         from agenticcre.sdk.execution_profile import EXECUTION_PROFILES
         if execution_profile not in EXECUTION_PROFILES:
@@ -293,6 +303,9 @@ class AgenticCREAgent:
                 raise ValueError("Interactive reporter cassette design requires a plan approval callback.")
         self.reporter_cassette = reporter_cassette
         self.cassette_optimizer = cassette_optimizer
+        self.cassette_ledidi_objective = resolve_cassette_ledidi_objective(
+            cassette_ledidi_objective, enabled=reporter_cassette is not None and cassette_optimizer == "ledidi",
+        )
         self.execution_profile = execution_profile
         self.organism = organism
         self.model = model
@@ -569,6 +582,7 @@ class AgenticCREAgent:
                 confirm_design_plan=self.confirm_design_plan,
                 clarify_at_start=self.clarify_at_start,
                 cassette_optimizer=cassette_optimizer,
+                cassette_ledidi_objective=self.cassette_ledidi_objective,
             )
             role_agents = get_all_agents(self.organism, optimizer=cassette_optimizer)
             if self.role_agent_model:
@@ -640,14 +654,17 @@ class AgenticCREAgent:
             imported = self.reporter_cassette.metadata
             self._result.metadata["reporter_cassette"] = imported
             self._result.metadata["cassette_optimizer"] = self.cassette_optimizer
-            optimizer_plan = (
-                "Run ledidi_optimize once from the supplied editable interval with n_restarts=1 "
-                "and report the returned objective_mode. Its simple specificity score is target_mean "
-                "minus background_mean. The training loss is squared distance to a specificity "
-                "setpoint plus a linear edit penalty. A separately reported log_gap is a rescore."
-                if self.cassette_optimizer == "ledidi"
-                else "Use Decima ISM for every requested objective."
-            )
+            if self.cassette_ledidi_objective is None:
+                optimizer_plan = "Use Decima ISM for every requested objective."
+            else:
+                objective = self.cassette_ledidi_objective
+                self._result.metadata["cassette_ledidi_objective"] = objective
+                optimizer_plan = (
+                    "Run ledidi_optimize once from the supplied editable interval with n_restarts=1 "
+                    f"and objective_mode={objective}. Its score is {CASSETTE_LEDIDI_SCORES[objective]}. "
+                    "The training loss is squared distance to a specificity setpoint plus a linear "
+                    "edit penalty. Record the returned objective_mode and report other metrics separately."
+                )
             cassette_context = (
                 "\n\n## Imported zebrafish reporter cassette\n"
                 f"Verified run settings (file coordinates are 1-based inclusive): {json.dumps(imported)}\n"
@@ -722,18 +739,22 @@ class AgenticCREAgent:
                 agent_def.prompt += "\n\n" + HEADLESS_DELEGATION_INSTRUCTION
 
         mcp_servers = get_stdio_mcp_configs()
-        if REPORTER_CASSETTE_ENV in os.environ:
-            # An SDK child overlays its environment on the parent's: omitting
-            # this key alone would leave an unrelated inherited import active.
-            env[REPORTER_CASSETTE_ENV] = ""
-        payload = self.reporter_cassette.to_env() if self.reporter_cassette else None
-        for config in mcp_servers.values():
-            # File access belongs to the invoking user. Only the validated run
-            # payload travels to the scientific subprocesses.
-            if isinstance(config, dict) and (payload is not None or REPORTER_CASSETTE_ENV in os.environ):
-                config["env"] = {**config.get("env", {}), REPORTER_CASSETTE_ENV: payload or ""}
-                if payload is not None:
-                    config["env"]["AGENTICCRE_DEFAULT_OPTIMIZER"] = self.cassette_optimizer
+        # The SDK overlays the parent environment. Keep imported settings local
+        # to this session's MCP workers and mask any inherited session values.
+        cassette_env = {}
+        for name in (REPORTER_CASSETTE_ENV, CASSETTE_LEDIDI_OBJECTIVE_ENV):
+            if name in os.environ:
+                env[name] = ""
+                cassette_env[name] = ""
+        if self.reporter_cassette is not None:
+            cassette_env[REPORTER_CASSETTE_ENV] = self.reporter_cassette.to_env()
+            cassette_env["AGENTICCRE_DEFAULT_OPTIMIZER"] = self.cassette_optimizer
+            if self.cassette_ledidi_objective is not None:
+                cassette_env[CASSETTE_LEDIDI_OBJECTIVE_ENV] = self.cassette_ledidi_objective
+        if cassette_env:
+            for config in mcp_servers.values():
+                if isinstance(config, dict):
+                    config["env"] = {**config.get("env", {}), **cassette_env}
         if session_dir is not None:
             # Per-client snapshots avoid cross-session process-global routing,
             # including when another FileLoggingHooks session owns os.environ.
@@ -986,6 +1007,7 @@ class AgenticCREAgent:
         execution_profile: str = "tool-only",
         reporter_cassette: Optional[ReporterCassette] = None,
         cassette_optimizer: str = "ism",
+        cassette_ledidi_objective: Optional[str] = None,
     ) -> DesignResult:
         """Run a one-shot design workflow and return results. (See run_once.)"""
         """
@@ -1035,6 +1057,7 @@ class AgenticCREAgent:
             execution_profile=execution_profile,
             reporter_cassette=reporter_cassette,
             cassette_optimizer=cassette_optimizer,
+            cassette_ledidi_objective=cassette_ledidi_objective,
         )
         return await agent.run_once(goal)
 
@@ -2399,7 +2422,7 @@ class AgenticCREAgent:
             "organism": self.organism,
             "experiment": "transgenic_reporter",
             "specificity_tolerance": "balanced",
-            "objective": "simple" if self.reporter_cassette and self.cassette_optimizer == "ledidi" else "log_gap",
+            "objective": self.cassette_ledidi_objective or "log_gap",
         }
 
     @staticmethod
@@ -2608,6 +2631,7 @@ class AgenticCREAgent:
                     "sequence": entry["best_sequence"],
                     "source": self.cassette_optimizer,
                     "objective": entry.get("objective_mode"),
+                    **({"ratio_epsilon": entry["ratio_epsilon"]} if "ratio_epsilon" in entry else {}),
                     "checkpoint_provenance": entry.get("checkpoint_provenance"),
                     "target_mean": entry.get("target_mean"),
                     "background_mean": entry.get("background_mean"),
@@ -2832,6 +2856,12 @@ class AgenticCREAgent:
     def _verified_cassette_designs(self):
         """Yield completed runs of the selected optimizer with exact fixed sequence."""
         cassette = self.reporter_cassette
+        objective = self.cassette_ledidi_objective
+        required_epsilon = None
+        if objective == "log_gap":
+            from agenticcre.sdk.tools.decima_tools import LOG_GAP_EPSILON
+
+            required_epsilon = LOG_GAP_EPSILON
         optimizer_tools = ({"ledidi_optimize"} if self.cassette_optimizer == "ledidi" else
                            {"optimize_sequence", "decima_optimize", "decima_optimize_seeds_wait"})
         for call in self._result.tool_calls:
@@ -2845,6 +2875,10 @@ class AgenticCREAgent:
             for entry in entries:
                 if (not isinstance(entry, dict) or tool_call_error({"tool_output": entry})
                         or entry.get("status", "completed") != "completed"):
+                    continue
+                if objective is not None and entry.get("objective_mode") != objective:
+                    continue
+                if required_epsilon is not None and entry.get("ratio_epsilon") != required_epsilon:
                     continue
                 seq = entry.get("best_sequence")
                 if not isinstance(seq, str) or entry.get("reporter_cassette") != cassette.metadata:

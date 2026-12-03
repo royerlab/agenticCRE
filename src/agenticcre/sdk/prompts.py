@@ -266,9 +266,8 @@ _LEDIDI_ROUTING_SUBS = (
 # The ai-ml-scientist's Step 2 mandates ONE `decima_optimize_seeds` call and a
 # blocking `_wait`. That mandate, not prompt weight, is why the Phase D pilot
 # logged 206 `decima_optimize_seeds` + 193 `_seeds_wait` calls and zero Ledidi
-# calls: the role agent was obeying an explicit instruction. Ledidi cannot honour
-# the same shape -- `ledidi_optimize` is synchronous and has no `objective_mode`
-# -- so the block is REPLACED rather than contradicted.
+# calls. For Ledidi, replace that mandate with one synchronous optimizer call
+# per requested start. Imported reporter sessions pin the scoring objective.
 _ISM_STEP2_ANCHOR = "### Step 2 \u2014 Objective sweep at fixed seed(s) (independent of Step 1)"
 _STEP3_ANCHOR = "### Step 3 \u2014 Write the report"
 
@@ -298,11 +297,10 @@ checkpoint is loaded, and it is not a record of what you optimized.
 Leave `max_iter` and `n_restarts` at their defaults unless the brief says
 otherwise or a call errors.
 
-`ledidi_optimize` takes no `objective_mode` argument. Record one `ism_designs`
-entry per run. For an imported reporter, copy the
-returned `objective_mode` into `objective` and identify the seed as
-`"imported_reporter"`. Its `simple` score is target minus background.
-For other Ledidi runs, use the existing `"ledidi_specificity"` label.
+Record one `ism_designs` entry per run. For an imported reporter, use the
+session's selected `objective_mode`, copy the returned mode into `objective`
+and identify the seed as `"imported_reporter"`.
+For other Ledidi runs, omit `objective_mode` and use the existing `"ledidi_specificity"` label.
 Record the `checkpoint` and `timepoint` you scored at and the provenance of
 the start: `seed_source` (`"atac_peak"` for a start from an
 accessible endogenous region, `"endogenous_warmstart"` for any other

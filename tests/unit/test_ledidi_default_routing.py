@@ -98,11 +98,12 @@ def test_ledidi_removes_the_mandatory_ism_sweep_from_the_ml_scientist(monkeypatc
 
 
 def test_ledidi_step2_does_not_promise_an_objective_sweep(monkeypatch):
-    """``ledidi_optimize`` has no ``objective_mode``; the prompt must not claim one."""
+    """A Ledidi cassette uses the selected objective for a single run per start."""
     _, ml = _fresh(monkeypatch, "ledidi")
     i = ml.find(LEDIDI_STEP2)
-    step2 = ml[i:i + 2000]
-    assert "objective_mode" not in step2 or "no `objective_mode`" in step2
+    step2 = ml[i:ml.index("### Step 3", i)]
+    assert "session's selected `objective_mode`" in step2
+    assert "For other Ledidi runs, omit `objective_mode`" in step2
     assert "ledidi_specificity" in step2
 
 

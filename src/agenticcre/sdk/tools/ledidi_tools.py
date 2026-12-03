@@ -56,7 +56,11 @@ if TYPE_CHECKING:
     import torch
 
 from agenticcre.data import paths
-from agenticcre.construct.reporter_import import reporter_cassette_from_env
+from agenticcre.construct.reporter_import import (
+    CASSETTE_LEDIDI_SCORES,
+    reporter_cassette_from_env,
+    resolve_cassette_ledidi_objective,
+)
 
 # Path to local ledidi installation (env / configs/paths.yaml; may be None)
 LEDIDI_PATH = paths.resolve("ledidi_repo")
@@ -1180,6 +1184,7 @@ def ledidi_edit(
         # stops near this value has hit its target rather than its ceiling.
         "target_specificity": float(target_specificity),
         "objective_mode": objective_mode,
+        **({"ratio_epsilon": ratio_epsilon} if objective_mode == "log_gap" else {}),
         "history": history_records,
         "output_csv": output_csv,
     }
@@ -1219,6 +1224,9 @@ def ledidi_optimize(
     verbose: bool = True,
     output_csv: Optional[str] = None,
     _reporter_cassette: Optional[str] = None,
+    *,
+    objective_mode: Optional[str] = None,
+    ratio_epsilon: Optional[float] = None,
 ) -> Dict[str, Any]:
     """
     Optimize a DNA sequence for cell-type specificity using Ledidi.
@@ -1234,6 +1242,10 @@ def ledidi_optimize(
         timepoint: Developmental timepoint (e.g., '16hpf')
         element_length: Length of random sequence (default 200), or the length
             of the editable interval when a reporter cassette is imported.
+        objective_mode: Imported reporter score used during gradient updates
+            and final scoring. Defaults to simple (target minus background).
+            log_gap uses the canonical Decima epsilon of 0.1.
+        ratio_epsilon: Optional confirmation of the fixed log_gap epsilon.
         max_iter: Maximum gradient descent iterations per restart
         learning_rate: Gradient descent learning rate
         tau: Gumbel-Softmax temperature (default: 1.0)
@@ -1268,9 +1280,12 @@ def ledidi_optimize(
         ... )
         >>> print(f"Best score: {result['best_score']:.4f}")
     """
-    from agenticcre.sdk.tools.decima_tools import generate_random_sequence
+    from agenticcre.sdk.tools.decima_tools import LOG_GAP_EPSILON, generate_random_sequence
 
     cassette = reporter_cassette_from_env(_reporter_cassette)
+    objective = resolve_cassette_ledidi_objective(
+        objective_mode, enabled=cassette is not None, ratio_epsilon=ratio_epsilon,
+    )
     if cassette is not None:
         if n_restarts != 1 or seed is not None:
             raise ValueError("The imported reporter requires one Ledidi start from its editable interval.")
@@ -1352,6 +1367,8 @@ def ledidi_optimize(
                 insertion_site=insertion_site,
                 minimal_promoter_seq=minimal_promoter_seq,
                 allow_zero_edits=allow_zero_edits,
+                objective_mode=objective or "simple",
+                ratio_epsilon=LOG_GAP_EPSILON,
                 verbose=verbose,
                 output_csv=restart_csv,
                 _reporter_cassette=_reporter_cassette,
@@ -1451,6 +1468,8 @@ def ledidi_optimize(
             optimized_cassette_sequence=optimized,
             optimized_cassette_sha256=hashlib.sha256(optimized.encode("ascii")).hexdigest(),
         )
+        if best_result["objective_mode"] == "log_gap":
+            output["ratio_epsilon"] = best_result["ratio_epsilon"]
     return output
 
 
@@ -1658,6 +1677,15 @@ LEDIDI_TOOL_SCHEMAS = [
                 "element_length": {
                     "type": "integer",
                     "description": "Editable interval length for an imported reporter. Random starts default to 200 bp."
+                },
+                "objective_mode": {
+                    "type": "string",
+                    "enum": list(CASSETTE_LEDIDI_SCORES),
+                    "description": "Imported reporters use the approved Ledidi objective. log_gap uses epsilon 0.1."
+                },
+                "ratio_epsilon": {
+                    "type": "number", "enum": [0.1],
+                    "description": "Optional confirmation of the fixed epsilon for an imported reporter's log_gap."
                 },
                 "max_iter": {
                     "type": "integer",

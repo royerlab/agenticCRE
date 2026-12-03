@@ -29,6 +29,8 @@ from typing import Dict, Optional
 
 from claude_agent_sdk import AgentDefinition
 
+from agenticcre.construct.reporter_import import CASSETTE_LEDIDI_SCORES, resolve_cassette_ledidi_objective
+
 from agenticcre.sdk.prompts import (
     ORGANISM_CONTEXT,
     TIERED_REASONING_REQUIREMENTS,
@@ -1583,6 +1585,7 @@ def get_orchestrator_prompt_for_sdk(
     clarify_at_start: bool = True,
     *,
     cassette_optimizer: Optional[str] = None,
+    cassette_ledidi_objective: Optional[str] = None,
 ) -> str:
     """
     Build the orchestrator system prompt for the SDK agent.
@@ -1637,9 +1640,12 @@ def get_orchestrator_prompt_for_sdk(
         "genuinely ambiguous requests.\n"
     )
 
+    objective_mode = resolve_cassette_ledidi_objective(
+        cassette_ledidi_objective, enabled=cassette_optimizer == "ledidi",
+    )
     default_objective = (
-        "simple (target minus background) for imported-reporter Ledidi scoring"
-        if cassette_optimizer == "ledidi" else
+        f"{objective_mode} ({CASSETTE_LEDIDI_SCORES[objective_mode]}) for imported-reporter Ledidi scoring"
+        if objective_mode is not None else
         "log_gap for zebrafish Decima; difference for mammalian gReLU (per the table in REGULATORY_DESIGN_KNOWLEDGE)"
     )
     clarify_section = CLARIFICATION_AT_START if clarify_at_start else (
@@ -1655,12 +1661,12 @@ def get_orchestrator_prompt_for_sdk(
         "- tolerance = balanced\n"
         f"- objective = {default_objective}\n"
     )
-    if cassette_optimizer == "ledidi":
+    if objective_mode is not None:
         ledidi_score = (
             "The imported reporter uses one Ledidi start. State the objective in the plan "
-            "as simple (target_mean minus background_mean). Ledidi trains against its specificity "
-            "setpoint with an edit penalty. A requested log_gap can be reported as a separate "
-            "evaluation metric. The ISM experiment-to-objective table applies only to ISM designs."
+            f"as {objective_mode} ({CASSETTE_LEDIDI_SCORES[objective_mode]}). Ledidi trains against "
+            "its specificity setpoint with an edit penalty. Report other evaluation metrics "
+            "separately. The ISM experiment-to-objective table applies only to ISM designs."
         )
         if clarify_at_start:
             clarify_section = CLARIFICATION_QUESTIONS + "\nEcho the four answers. " + ledidi_score

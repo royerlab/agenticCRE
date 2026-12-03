@@ -50,7 +50,7 @@ class FixtureOperator(StreamingUI):
         return answers
 
 
-async def run(output, optimizer, model):
+async def run(output, optimizer, model, cassette_ledidi_objective=None):
     output.mkdir(parents=True, exist_ok=False)
     scaffold = build_scaffold()
     fasta = output / "fixture.fa"
@@ -62,12 +62,14 @@ async def run(output, optimizer, model):
     operator = FixtureOperator(interactive=True)
     agent = AgenticCREAgent(
         reporter_cassette=cassette, cassette_optimizer=optimizer,
+        cassette_ledidi_objective=cassette_ledidi_objective,
         model=model, role_agent_model=model, interactive=True,
         can_use_tool=operator._can_use_tool, max_turns=32, effort="low",
         thinking={"type": "disabled"}, log_dir=str(output), verbose=False,
     )
     operator._agent = agent
-    arm = ("one ledidi_optimize call with n_restarts=1 and max_iter=60"
+    expected_ledidi_score = cassette_ledidi_objective or "simple"
+    arm = (f"one ledidi_optimize call with n_restarts=1, max_iter=60 and objective_mode={expected_ledidi_score}"
            if optimizer == "ledidi" else "one single-start ISM run with max_iterations=1")
     goal = (
         "Design a zebrafish notochord reporter at 16hpf from the imported editable "
@@ -143,7 +145,7 @@ async def run(output, optimizer, model):
     approved_objective = result.metadata.get("approved_cassette_objective_mode")
     checkpoint = ranked_row.get("checkpoint_provenance") or {}
     objective_verified = (bool(objective) and objective in result.metadata.get("cassette_objective_modes", [])
-                          and (optimizer != "ledidi" or objective == approved_objective == "simple"))
+                          and (optimizer != "ledidi" or objective == approved_objective == expected_ledidi_score))
     verified = bool(edited and result.designed_sequence and
                     edited == cassette.with_element(result.designed_sequence))
     passed = bool(result.success and approved and designed and baseline and rescored and objective_verified
@@ -171,10 +173,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, type=Path, help="New artifact directory")
     parser.add_argument("--optimizer", choices=["ledidi", "ism"], default=INTERNAL_TEST_OPTIMIZER)
+    parser.add_argument("--cassette-ledidi-objective", choices=("simple", "log_gap"),
+                        help="Score to use for Ledidi training (default: simple)")
     parser.add_argument("--model", default="sonnet", help="Live Claude model")
     args = parser.parse_args()
+    if args.cassette_ledidi_objective and args.optimizer != "ledidi":
+        parser.error("--cassette-ledidi-objective requires --optimizer ledidi")
     os.environ["AGENTICCRE_ZEBRAFISH_CHECKPOINT"] = "zebrahub"
-    raise SystemExit(0 if asyncio.run(run(args.output.resolve(), args.optimizer, args.model)) else 1)
+    passed = asyncio.run(run(args.output.resolve(), args.optimizer, args.model, args.cassette_ledidi_objective))
+    raise SystemExit(0 if passed else 1)
 
 
 if __name__ == "__main__":
