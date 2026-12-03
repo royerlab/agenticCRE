@@ -22,9 +22,9 @@ a suitable PyTorch build. For a published release that includes the extra, use
 `python -m pip install 'agenticcre[grelu]'`. The extra pins gReLU 1.1.0 but does not lock its full native
 environment; a successful install does not establish that model loading or inference works.
 `make env-laptop` installs development extras only. On CZ Biohub HPC, `make env-hpc` checks the
-shared `gReLu` environment and refreshes the editable package; it does not create that
-environment. See [runtime and data availability](docs/reference/model-runtime-availability.md)
-for limits and DanioDecima setup status.
+existing `gReLu` environment and refreshes the editable package. For a new environment,
+follow the [tested HPC wheel installation](docs/validation/hpc-install-2026-12-02/README.md#rebuilding-the-environment).
+See [runtime and data availability](docs/reference/model-runtime-availability.md) for limits and DanioDecima setup status.
 
 The public `catlas` and `mpra-gosai` checkpoints are downloaded from Hugging Face on first use,
 and neither model reads a reference genome. These are model data sources, not evidence that a
@@ -92,11 +92,11 @@ AgenticCREAgent (Claude Agent SDK)
     +-- ai-ml-scientist-agent  --> prediction + optimization             (MLPredictionReport)
     +-- comp-biologist-agent   --> analysis + (read-only) prediction     (InterpretationReport)
     |
-    +-- 6 MCP servers (64 registered tools)
-    |   +-- prediction (8):    decima_predict, grelu_predict, predict_activity, list_celltypes
+    +-- 6 MCP servers (68 registered tools)
+    |   +-- prediction (9):    decima_predict, grelu_predict, predict_activity, list_celltypes
     |   +-- optimization (13): optimize_sequence, decima_optimize, grelu_optimize, ledidi_optimize
     |   +-- analysis (17):     fimo_scan, jaspar_scan, tfmodisco_discover, compute_qc_score
-    |   +-- discovery (17):    census_browse, de_analysis, peaks_from_de_genes, extract_promoters
+    |   +-- discovery (20):    census_browse, de_analysis, peaks_from_de_genes, extract_promoters
     |   +-- synthesis (5):     report_subagent, verification_subagent, record_step, scoped report I/O
     |   +-- mammalian (4):     mammalian_predict, mammalian_optimize, mammalian_list_celltypes,
     |                          mammalian_known_cres
@@ -113,8 +113,8 @@ DesignResult
                         interpretation_report.json) persisted to the session dir
 ```
 
-The server and tool counts above are registrations reported by each live `tools/list` handler;
-they do not mean all 64 scientific behaviors have been validated. To reproduce the inventory:
+Each server’s live `tools/list` handler reports the registrations above. The
+[HPC installation results](docs/validation/hpc-install-2026-12-02/README.md) record which tools were called. To list the registrations, run
 
 ```bash
 python -c "

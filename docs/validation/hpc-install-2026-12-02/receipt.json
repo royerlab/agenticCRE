@@ -1,0 +1,343 @@
+{
+  "source_revision": "23e2d0397d09b012d0db08ca943bb46d6a200d3f",
+  "package_version": "0.1.0",
+  "date": "2026-12-02",
+  "platform": {
+    "os": "Rocky Linux 8.10",
+    "architecture": "x86_64",
+    "glibc": "2.28",
+    "scheduler": "Slurm 24.05.4"
+  },
+  "wheels": {
+    "filename": "agenticcre-0.1.0-py3-none-any.whl",
+    "base_build_sha256": "e93e27648f3e822a04199b7ad8d8c59987db8f522bbdcec33068db477a0d0698",
+    "optimizer_build_sha256": "8a428e107536be8aea6bf54c85bdf07bc1c04901154e2076a0e242fc4e9abaae",
+    "zip_members_compared": 188,
+    "different_member_payloads": 0,
+    "different_zip_timestamps": true,
+    "content_index_sha256": "aeaa7c66fe38da64faf0a58f920c9a13ec063b6a6b87914cdd593343ce53ce0f",
+    "content_index_method": "For each sorted member name, hash its UTF-8 bytes, a NUL, and its binary SHA-256 digest into the aggregate SHA-256.",
+    "fixed_time_only": {
+      "job": 39024025,
+      "same_zip_timestamps": true,
+      "different_member_modes": 186,
+      "equal_archive_hashes": false
+    },
+    "fixed_time_and_modes": {
+      "job": 39024181,
+      "source_date_epoch": 1796252605,
+      "build_umask": "0022",
+      "input": "Git-tracked packaging inputs extracted using git tar.umask=0022 and tar --same-permissions from both clones",
+      "archive_sha256": "99e3b4e1aa909e254a2716ba249d4f413a48db5098d2fc4985cf0c6e92153095",
+      "identical_to_each_other": true,
+      "same_payloads_as_tested_wheels": true
+    }
+  },
+  "base_cpu": {
+    "status": "passed",
+    "job": 39017620,
+    "elapsed": "00:03:57",
+    "python": "3.10.20",
+    "torch": "2.6.0+cpu",
+    "resolved_packages": 133,
+    "versions_file": "base-cpu-py310.txt",
+    "isolation": "fresh venv, system site-packages disabled",
+    "commands_passed": [
+      "pip check",
+      "agenticcre --help",
+      "agenticcre --version",
+      "agenticcre design --help",
+      "agenticcre fetch-data --list"
+    ],
+    "mcp_registered": {
+      "analysis": 17,
+      "discovery": 20,
+      "mammalian": 4,
+      "optimization": 13,
+      "prediction": 9,
+      "synthesis": 5
+    },
+    "mcp_call": "analysis.pareto_rank over stdio",
+    "absent_runtimes": "actionable unavailable errors",
+    "source_receipt_sha256": "dfcda748b50962d69c1bd55d87048da07d241577e646c36f75dc7aee13b1f37e"
+  },
+  "cli_flag": {
+    "status": "passed",
+    "job": 39019729,
+    "prior_default": "ism",
+    "explicit_option": "ledidi",
+    "observed_at_agent_entry": "ledidi",
+    "llm": "stubbed in this flag propagation check"
+  },
+  "cli_authentication": {
+    "status": "completed",
+    "execution": "direct; tool-only; one turn; fresh home; no-tool response",
+    "configured_model": "claude-opus-4-7",
+    "explicit_option": "ledidi",
+    "expected_response": "READY",
+    "actual_response": "READY",
+    "exit_code": 0,
+    "cost_usd": 0.165965
+  },
+  "ledidi_cpu": {
+    "status": "passed",
+    "installation_job": 39017717,
+    "direct_library_job": 39019796,
+    "mcp_job": 39021158,
+    "versions": {
+      "agenticcre": "0.1.0",
+      "claude-agent-sdk": "0.2.165",
+      "grelu": "1.1.0",
+      "ledidi": "2.2.0",
+      "mcp": "2.3.0",
+      "numpy": "2.4.6",
+      "python": "3.11.3",
+      "torch": "2.6.0+cpu"
+    },
+    "versions_file": "ledidi-cpu-py311.txt",
+    "resolved_packages": 190,
+    "dependency_check": "passed",
+    "scoring_fixture": "Fixed small differentiable tensor scorer and context substituted at the model factory. Real installed MCP server, SDK handlers and public Ledidi fitting code.",
+    "methods": {
+      "ledidi_edit": {
+        "status": "passed",
+        "start_score": 0.0,
+        "final_score": 1.0,
+        "winner_iterations": 18,
+        "winner_num_edits": 1,
+        "restarts_verified": 1,
+        "observed_calls": {
+          "agenticcre.ledidi_edit": 1,
+          "ledidi.Ledidi.fit_transform": 1,
+          "ledidi.ledidi": 1
+        },
+        "observed_ism_calls": 0,
+        "loss_histories": [
+          {
+            "first_output_loss": 25.0,
+            "iterations": 18,
+            "last_output_loss": 16.0,
+            "sha256": "43494765c0bba5efbce22cfaaf6c08b84fc8ad568f9c0bcc78ce9ad8e8392cb2"
+          }
+        ]
+      },
+      "ledidi_optimize": {
+        "status": "passed",
+        "start_score": 0.0,
+        "final_score": 1.0,
+        "winner_iterations": 40,
+        "winner_num_edits": 1,
+        "restarts_verified": 2,
+        "observed_calls": {
+          "agenticcre.ledidi_edit": 2,
+          "agenticcre.ledidi_optimize": 1,
+          "ledidi.Ledidi.fit_transform": 2,
+          "ledidi.ledidi": 2
+        },
+        "observed_ism_calls": 0,
+        "loss_histories": [
+          {
+            "first_output_loss": 25.0,
+            "iterations": 40,
+            "last_output_loss": 16.0,
+            "sha256": "1ad3be0134c23325d3abde32f9ee5890aedccfa0e6ff8c0105c9dba463020b2c"
+          },
+          {
+            "first_output_loss": 25.0,
+            "iterations": 40,
+            "last_output_loss": 16.0,
+            "sha256": "8b3da3a2d2dd223a5577590be33eaa8a2896d67256af555764ba681cdad55900"
+          }
+        ]
+      }
+    },
+    "source_receipt_sha256": "62b792fdf7cf3eba48cc224e4f9c8b33e3d673bbbda28d296cf639f3a073f7da",
+    "diagnostic_files_sha256": {
+      "toy_server.py": "65b93974980c858873c771065593f8ae500337dbfdf37c3a97d95ab576faa4a1",
+      "traced_toy_server.py": "24ba3341dc381f34cc4bf84c82e4bd2b9ef82d430a11b7bc3c7178db87b73672",
+      "check_ledidi_methods.py": "6db0adca589fc6737bfdef3ab1f651fd6f9c53357e923e967286deaa87fc620b",
+      "methods.sbatch": "48cfe0f4af5ef41dabec15d6040da5abf83f56ba78a775dc1ae224a9c919724c"
+    }
+  },
+  "ledidi_cuda_library": {
+    "status": "passed",
+    "installation_job": 39020586,
+    "gpu_job": 39022786,
+    "driver": "580.126.20",
+    "visible_devices": 1,
+    "versions_file": "ledidi-cuda-library-py311.txt",
+    "resolved_packages": 151,
+    "details": {
+      "check": "direct public Ledidi numerical objective",
+      "agenticcre_wheel": "0.1.0",
+      "ledidi": "2.2.0",
+      "torch": "2.6.0+cu124",
+      "torch_cuda": "12.4",
+      "python": "3.11.13",
+      "device": "cuda:0",
+      "device_name": "NVIDIA RTX A6000",
+      "compute_capability": [
+        8,
+        6
+      ],
+      "kernel_sum": 512.0,
+      "start_score": 0.0,
+      "final_score": 1.0,
+      "iterations": 17
+    },
+    "source_receipt_sha256": "abff8846ef65b8159e053158385ab859572e8a15c8bc4dc63e82791b249bf7c1"
+  },
+  "apptainer": {
+    "version": "1.4.5-3.el8",
+    "fixture": "Minimal locally built SIF, without AgenticCRE or PyTorch",
+    "cpu_bind_mount_job": 39017830,
+    "gpu_probe_job": 39023518,
+    "gpu": "NVIDIA RTX A6000",
+    "driver": "580.126.20",
+    "visible_devices": 1,
+    "cuda_driver_api": 13000,
+    "gpu_byte_written_and_read": 42,
+    "sif_sha256": "ac067577eeae2fe54347fd90c1fb83c635d2d595162bf1bed4af2fb848f6e207",
+    "gpu_probe_source_sha256": "cb80aedbda28fd9e8d10f56dc39345b6377fdc09aba0a7c4b489e1915a24b85d",
+    "first_gpu_attempt": "Shared allocation 39022786: fixture lacked libm.so.6. Job 39023501 stopped before launching the image due to a batch-script working-directory assumption."
+  },
+  "ledidi_cuda_mcp": {
+    "status": "passed",
+    "installation_job": 39023503,
+    "gpu_job": 39024180,
+    "gpu_elapsed": "00:01:01",
+    "versions": {
+      "agenticcre": "0.1.0",
+      "claude-agent-sdk": "0.2.165",
+      "grelu": "1.1.0",
+      "ledidi": "2.2.0",
+      "mcp": "2.3.0",
+      "numpy": "2.4.6",
+      "python": "3.11.3",
+      "torch": "2.6.0+cu124"
+    },
+    "versions_file": "ledidi-cuda-mcp-py311.txt",
+    "resolved_packages": 204,
+    "wheel_sha256": "8a428e107536be8aea6bf54c85bdf07bc1c04901154e2076a0e242fc4e9abaae",
+    "dependency_check": "passed",
+    "method": "ledidi_optimize",
+    "gpu": {
+      "compute_capability": [
+        8,
+        6
+      ],
+      "name": "NVIDIA RTX A6000",
+      "runtime": "12.4",
+      "visible_device_count": 1
+    },
+    "fit_devices": {
+      "ledidi.Ledidi.fit_transform": [
+        "cuda:0",
+        "cuda:0"
+      ],
+      "ledidi.ledidi": [
+        "cuda",
+        "cuda"
+      ]
+    },
+    "observed_calls": {
+      "agenticcre.ledidi_edit": 2,
+      "agenticcre.ledidi_optimize": 1,
+      "ledidi.Ledidi.fit_transform": 2,
+      "ledidi.ledidi": 2
+    },
+    "observed_ism_calls": 0,
+    "start_score": 0.0,
+    "final_score": 1.0,
+    "restarts_verified": 2,
+    "loss_histories": [
+      {
+        "first_output_loss": 25.0,
+        "iterations": 40,
+        "last_output_loss": 16.0,
+        "sha256": "1df76c7cf4d8ca8b6be26af9027f319863977cd1c25657aade155c3ae578f07d"
+      },
+      {
+        "first_output_loss": 25.0,
+        "iterations": 40,
+        "last_output_loss": 16.0,
+        "sha256": "b48515f87a7332c37623ba944ccf78832786ea8fa4e71fb3ca4b641ec3685b77"
+      }
+    ],
+    "source_receipt_sha256": "2793aaef6adf9e6c18a3104386f8cc25c721ff21957793cdcfa36e9ffbe3482f",
+    "first_attempt": "Job 39023580 timed out during MCP initialization with a 90-second diagnostic client timeout. The same installation passed with a 240-second timeout on retry.",
+    "diagnostic_files_sha256": {
+      "toy_server.py": "b2387acc65564364acbb6c0be3527472c41cf4d762775a5722312db326147433",
+      "traced_toy_server.py": "f703de3518c4a177dc825900bfd9f8420f0b0854ce3eaa1e7d7b736a2b5b1078",
+      "check_ledidi_methods.py": "9028a33012858deb3336d126199156d0867d0b3187c2fbc234d0510b4a3222b9",
+      "methods-cuda.sbatch": "330f50aaef4a6d8fa95e89e89b5b63666a573cb1d8aaacbc053b75b4ee659cf0"
+    }
+  },
+  "cli_scalar_control": {
+    "job": 39024240,
+    "model": "claude-sonnet-4-6",
+    "sdk_turns": 2,
+    "cost_usd": 0.0113219,
+    "tool": "mcp__optimization__ledidi_optimize",
+    "observed_tool_calls": 1,
+    "tool_success": true,
+    "assistant_echo_verified": true,
+    "fixture_scores": [
+      0.0,
+      1.0
+    ],
+    "iterations": 40,
+    "cli_exit_code": 1,
+    "sequence_exported": false,
+    "result": "CLI rejected the scalar-only diagnostic response because the optimizer contract expects a sequence.",
+    "source_summary_sha256": "bd8c2beed656ea4c663e54e09ddafed5b7724554919f6feb895502ea072adff6"
+  },
+  "cli_authenticated_optimizer": {
+    "job": 39024904,
+    "scheduler_status": "COMPLETED",
+    "scheduler_exit": "0:0",
+    "elapsed": "00:00:29",
+    "model": "claude-sonnet-4-6",
+    "sdk_turns": 2,
+    "cost_usd": 0.0104519,
+    "tool": "mcp__optimization__ledidi_optimize",
+    "observed_tool_calls": 1,
+    "tool_success": true,
+    "tool_duration_seconds": 2.306,
+    "fixture_scores": [
+      0.0,
+      1.0
+    ],
+    "iterations": 40,
+    "device": "cpu",
+    "cli_exit_code": 0,
+    "cli_status": "designed",
+    "sequence_provenance": "tool",
+    "files_matching_handler_output": [
+      "design_result.json",
+      "sequence.txt"
+    ],
+    "loss_history_rows": 40,
+    "fixture_scope": "Fixed diagnostic prompt, role/tool grants and one registered MCP diagnostic endpoint wrapping the installed handler. Only the fixed numerical scorer, context and input were available.",
+    "earlier_positive_job": {
+      "job": 39024798,
+      "cli_exit_code": 0,
+      "scheduler_exit": "1:0",
+      "detail": "Post-CLI verifier expected a missing diagnostic sidecar. Offline verification of existing CLI artifacts succeeded, then the full run passed with the corrected verifier in job 39024904."
+    },
+    "source_summary_sha256": "89bd74678d2a114e68524078d38cc566e0be89897f10fe24db4cea853e6f77b3",
+    "source_receipt_sha256": "50a68fabe026f7629162d26274b9c2f0555b57d5ac82c91d4b20c2ff00ac5f1b",
+    "diagnostic_files_sha256": {
+      "run.sbatch": "f28b0ace1dff4b72244cdcd50afb84c2c0d489bb0c47d110864f73b79433162a",
+      "run_diagnostic.py": "75cf51762b32ab75f2d2e12817fd14114ad132a865259ce2348f585f34434bf7",
+      "fixture_server.py": "90734f7a333e5a939bf9cd511cccf099d75634842e5501691208026ebbd6913e",
+      "verify.py": "36ae31a30b781444ef154c4fd3fc71b69676eda455e53108b5df9e0674f8c7ba"
+    }
+  },
+  "maintainer_evidence_archive": {
+    "filename": "hpc-install-ledidi-evidence-20261202.tar.gz",
+    "sha256": "966df54527c835e11e9279046752edf671241c938a85511878080b19fa825791",
+    "files": 38,
+    "scope": "Private site-specific diagnostic drivers and receipts retained on HPC, including original job scripts. Environment bootstrap and package snapshots are documented here."
+  }
+}
