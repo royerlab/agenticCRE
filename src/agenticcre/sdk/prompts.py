@@ -902,6 +902,9 @@ Whether or not revise rounds occurred, assemble the master report:
      optionally include ``baseline_ids`` to subtract the maximum baseline.
      Supported metrics: target_mean, background_mean, simple_gap, log_gap.
      Comparisons: eq (rounded to 3 decimals), all_gt (strict).
+     Use the sequence IDs from the per-sequence records. The ML report's
+     ``optimized_sequence`` field can identify a single tool-confirmed
+     optimized sequence when its DNA matches exactly one ranked record.
      Evidence is pinned to the parent's ranked_candidates, whose log_gap is
      ln((target_mean+0.1)/(background_mean+0.1)), NOT unregularized ln(T/B).
      Read quantitative claims from structured evidence, name its file, and

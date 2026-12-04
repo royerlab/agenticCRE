@@ -86,3 +86,64 @@ def test_candidate_sequence_from_dict_tolerates_v2_schema():
     from agenticcre.sdk.result import CandidateSequence
     c = CandidateSequence.from_dict({"sequence":"A"*200,"anchor_gene":"pax2a","candidate_type":"atac_peak"})
     assert c.source == "atac_peak" and c.gene == "pax2a"
+
+
+def test_ranked_exports_reconcile_supplied_seed_and_optimizer(tmp_path):
+    import csv
+    import json
+    from agenticcre.sdk.result import InterpretationReport
+
+    seed, winner = "ACGT", "AGGT"
+    report = InterpretationReport(per_sequence=[
+        make_per_sequence_entry("candidate_0", "endogenous", 1, 1, sequence=seed),
+        make_per_sequence_entry("ism_0", "ism", 3, 1, sequence=winner),
+    ])
+    (tmp_path / "interpretation_report.json").write_text(report.to_json())
+    agent = AgenticCREAgent(log_dir=str(tmp_path), verbose=False)
+    agent._hooks.session_dir = tmp_path
+    agent._result.tool_calls.append({
+        "tool_name": "mcp__optimization__ledidi_optimize",
+        "tool_input": {"start_sequence": seed},
+        "tool_output": [{"text": json.dumps({"best_sequence": winner})}],
+    })
+    master = agent._assemble_master_report(f"Use this starting sequence: {seed}.")
+    by_id = {row["seq_id"]: row for row in master.ranked_candidates}
+    assert by_id["candidate_0"]["source"] == "user_supplied"
+    assert by_id["ledidi_0"]["source"] == "ledidi"
+    assert by_id["ledidi_0"]["reported_seq_id"] == "ism_0"
+    assert by_id["ledidi_0"]["sequence"] == winner
+    assert {pick["seq_id"] for pick in master.final_picks} == {"ledidi_0"}
+    fasta = (tmp_path / "final_sequences.fasta").read_text()
+    assert ">candidate_0 source=user_supplied" in fasta
+    assert ">ledidi_0 source=ledidi" in fasta
+    with (tmp_path / "ranked_candidates.csv").open() as handle:
+        assert {r["seq_id"]: r["source"] for r in csv.DictReader(handle)} == {
+            "candidate_0": "user_supplied", "ledidi_0": "ledidi",
+        }
+    assert json.loads((tmp_path / "interpretation_report.json").read_text()) == report.to_dict()
+
+
+def test_provenance_requires_unambiguous_successful_tool_evidence():
+    from agenticcre.sdk.sequence_evidence import reconcile_candidate_sources
+
+    base = {"tool_input": {"start_sequence": "ACGT"}, "tool_output": {"best_sequence": "AGGT"}}
+    rows = [{"seq_id": "ism_0", "sequence": "AGGT", "source": "ism"},
+            {"seq_id": "seed", "sequence": "ACGT", "source": "endogenous"}]
+    ledidi = dict(base, tool_name="ledidi_optimize")
+    reconcile_candidate_sources(rows, [dict(ledidi, is_error=True)], "Seed ACGT")
+    assert [(r["seq_id"], r["source"]) for r in rows] == [("ism_0", "ism"), ("seed", "endogenous")]
+    # Two optimizers returned the same sequence. The seed is a substring of
+    # the user's longer sequence, which cannot establish its supplied origin.
+    reconcile_candidate_sources(rows, [ledidi, dict(base, tool_name="decima_optimize")], "Seed AACGTA")
+    assert [(r["seq_id"], r["source"]) for r in rows] == [("ism_0", "ism"), ("seed", "endogenous")]
+
+
+def test_reconciled_sources_preserve_reserved_candidate_ids():
+    from agenticcre.sdk.sequence_evidence import reconcile_candidate_sources
+
+    rows = [{"seq_id": "ism_0", "sequence": "AGGT", "source": "ism"},
+            {"seq_id": "ledidi_0", "sequence": "TTTT", "source": "ledidi"}]
+    call = {"tool_name": "ledidi_optimize", "tool_output": {"best_sequence": "AGGT"}}
+    reconcile_candidate_sources(rows, [call], "")
+    assert [(r["seq_id"], r["source"]) for r in rows] == [("ism_0", "ledidi"), ("ledidi_0", "ledidi")]
+    assert all("reported_seq_id" not in r for r in rows)

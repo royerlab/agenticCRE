@@ -25,6 +25,7 @@ Usage (interactive mode):
 
 import json
 import math
+import re
 import tempfile
 import time
 import uuid
@@ -46,7 +47,10 @@ from claude_agent_sdk import (
 
 from agenticcre.tool_results import parse_tool_output, tool_call_error, tool_call_outcome
 from agenticcre.task_outcome import goal_requests_design
-from agenticcre.sdk.sequence_evidence import PREDICTION_TOOLS, final_answer_sequence, sequence_evidence
+from agenticcre.sdk.sequence_evidence import (
+    OPTIMIZER_SOURCES, PREDICTION_TOOLS, final_answer_sequence,
+    reconcile_candidate_sources, sequence_evidence,
+)
 from agenticcre.data import paths
 from agenticcre.construct.reporter_import import (
     CASSETTE_LEDIDI_OBJECTIVE_ENV,
@@ -175,17 +179,7 @@ BASELINE_TOOLS = [
 # call returned a sequence or raised an error. Keep in sync with the branches
 # of ``AgenticCREAgent._extract_tool_result`` that call
 # ``_set_designed_sequence``.
-SEQUENCE_PRODUCING_TOOLS = frozenset({
-    "decima_optimize",
-    "ledidi_optimize",
-    "similarity_optimize",
-    "multi_init_optimize",
-    "ledidi_edit",
-    "optimize_sequence",
-    "grelu_optimize",
-    "mammalian_optimize",
-    "decima_optimize_seeds_wait",
-})
+SEQUENCE_PRODUCING_TOOLS = frozenset(OPTIMIZER_SOURCES)
 
 # Keys in ml_prediction_report.json that hold the AI/ML role's design runs.
 # The role writes one of these only when the plan sent it to design a
@@ -1985,7 +1979,14 @@ class AgenticCREAgent:
         should preserve these reports rather than treating them as missing.
         """
         c = dict(candidate)
-        provenance = dict(c.get("provenance") or {})
+        raw_provenance = c.get("provenance")
+        source = c.get("source") or c.get("anchor_type") or c.get("candidate_type")
+        if isinstance(raw_provenance, str) and raw_provenance and not source:
+            raise ValueError("A candidate with descriptive provenance needs an explicit source")
+        provenance = (
+            {"description": raw_provenance} if isinstance(raw_provenance, str)
+            else dict(raw_provenance or {})
+        )
 
         gene = (
             c.get("gene")
@@ -2007,7 +2008,7 @@ class AgenticCREAgent:
         if not coords and all(k in c for k in ("chrom", "start", "end")):
             coords = f"chr{str(c['chrom']).removeprefix('chr')}:{c['start']}-{c['end']}"
 
-        source = c.get("source") or c.get("anchor_type") or c.get("candidate_type") or "literature"
+        source = source or "literature"
         if source in {"encode_screen", "ncbi_rfe"}:
             provenance.setdefault("annotation_provider", source)
             source = "annotated_cre"
@@ -2057,11 +2058,23 @@ class AgenticCREAgent:
         out["timepoint"] = out.get("timepoint") or out.get("stage") or "unknown"
         out["de_genes"] = list(out.get("de_genes") or [])
         out["atac_available"] = bool(out.get("atac_available", False))
-        out["candidates"] = [
-            cls._coerce_candidate_for_schema(c)
-            for c in out.get("candidates", [])
-            if isinstance(c, dict)
-        ]
+        # Older role reports put the input seed in the discovery list. Keep
+        # its stated provenance without counting it as an endogenous locus.
+        candidates = []
+        supplied_inputs = list(out.get("supplied_inputs") or [])
+        for candidate in out.get("candidates", []):
+            if not isinstance(candidate, dict):
+                continue
+            origin = (candidate.get("source") or candidate.get("anchor_type")
+                      or candidate.get("candidate_type") or candidate.get("provenance"))
+            if isinstance(origin, dict):
+                origin = origin.get("source") or origin.get("description")
+            if isinstance(origin, str) and re.match(r"user[ _-](?:supplied|provided)(?:\b|_)", origin, re.I):
+                supplied_inputs.append(candidate)
+            else:
+                candidates.append(cls._coerce_candidate_for_schema(candidate))
+        out["candidates"] = candidates
+        out["supplied_inputs"] = supplied_inputs
         note_parts = [out.get("notes"), out.get("caveats"), out.get("model_notes")]
         if out.get("marker_genes_consulted"):
             note_parts.append({"marker_genes_consulted": out["marker_genes_consulted"]})
@@ -2267,7 +2280,7 @@ class AgenticCREAgent:
         delta_parts: List[str] = []
         if new_ml is not None:
             delta_parts.append(
-                f"{len(new_ml.ism_designs)} ISM run(s)"
+                f"{len(new_ml.ism_designs)} optimization run(s)"
             )
             if new_ml.objective_function:
                 delta_parts.append(f"objective={new_ml.objective_function}")
@@ -2374,7 +2387,7 @@ class AgenticCREAgent:
         if ml is not None:
             lines.append(
                 f"**AI/ML scientist:** ran {len(ml.ism_designs)} "
-                f"ISM design(s) with objective `{ml.objective_function}` "
+                f"optimization run(s) with objective `{ml.objective_function}` "
                 f"using model `{ml.model_used}`. "
                 f"{len(ml.candidate_predictions)} candidate "
                 "prediction(s)."
@@ -2621,6 +2634,7 @@ class AgenticCREAgent:
                     sequence_sources.extend(row for row in rows if isinstance(row, dict))
         if self.reporter_cassette is None:
             union = self._build_candidate_union(ml, interp, sequence_sources)
+            reconcile_candidate_sources(union, self._result.tool_calls, user_goal)
         else:
             # The imported seed and protected context are authoritative. A role
             # report can describe the result with other labels or include the
@@ -2698,7 +2712,12 @@ class AgenticCREAgent:
             if key in self._result.metadata:
                 audit_json[key] = self._result.metadata[key]
         from agenticcre.report_integrity import validate_claims, claim_banner
-        claims = validate_claims(summary_md, ranked_candidates)
+        declared = raw_ml.get("optimized_sequence") if isinstance(raw_ml, dict) else None
+        selected = self._result.designed_sequence
+        tool_confirmed = (self._result.sequence_is_tool_derived and selected
+                          and isinstance(declared, str) and declared.upper() == selected.upper())
+        claims = validate_claims(summary_md, ranked_candidates,
+                                 optimized_sequence=selected if tool_confirmed else None)
         summary_md = claim_banner(claims) + summary_md
         audit_json["report_claims"] = claims
         ranking_requested = bool(union or getattr(interp, "per_sequence", None)

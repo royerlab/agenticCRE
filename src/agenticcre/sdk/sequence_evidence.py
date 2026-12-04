@@ -1,6 +1,7 @@
 """Tie a sequence quoted in the final answer to structured tool records."""
 
 import re
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from math import isfinite
 
@@ -14,6 +15,71 @@ _OOD_ROWS = {
     "polygraph_score": ("scores", "sequence_id", "naturalness"),
     "quick_ood_score": ("per_sequence", "sequence_idx", "ood_percentile"),
 }
+
+
+# Native optimizers whose completed result can supply a candidate sequence.
+OPTIMIZER_SOURCES = {
+    "ledidi_edit": "ledidi",
+    "ledidi_optimize": "ledidi",
+    "decima_optimize": "ism",
+    "decima_optimize_seeds_wait": "ism",
+    "optimize_sequence": "ism",
+    "multi_init_optimize": "ism",
+    "similarity_optimize": "ism",
+    "grelu_optimize": "ism",
+    "mammalian_optimize": "ism",
+}
+
+
+def reconcile_candidate_sources(rows, calls, user_goal):
+    """Correct ranking labels using identical DNA from completed optimizer calls."""
+    winners = defaultdict(set)
+    supplied_starts = set()
+    quoted = {s.upper() for s in re.findall(r"(?<![a-z])[acgt]+(?![a-z])", user_goal, re.I)}
+    for call in calls:
+        name = _strip_mcp_prefix(call.get("tool_name", ""))
+        if name not in OPTIMIZER_SOURCES or tool_call_error(call):
+            continue
+        output = parse_tool_output(call.get("tool_output"))
+        if not output or output.get("ok") is False:
+            continue
+        args = call.get("tool_input") or {}
+        start = args.get("start_sequence") if isinstance(args, dict) else None
+        entries = output.get("seeds") if name == "decima_optimize_seeds_wait" else [output]
+        for entry in entries or ():
+            if not isinstance(entry, dict) or tool_call_error({"tool_output": entry}):
+                continue
+            if entry.get("ok") is False or entry.get("status", "completed") not in ("completed", "success", "ok"):
+                continue
+            best = entry.get("edited_sequence" if name == "ledidi_edit" else "best_sequence")
+            if isinstance(best, str) and re.fullmatch("[ACGTacgt]+", best):
+                winners[best.upper()].add(OPTIMIZER_SOURCES[name])
+                if isinstance(start, str) and start.upper() in quoted:
+                    supplied_starts.add(start.upper())
+
+    ids = Counter(r["seq_id"] for r in rows if isinstance(r.get("seq_id"), str))
+    for row in rows:
+        dna = row.get("sequence")
+        if row.get("sequence_error") or not dna:
+            continue
+        methods = winners.get(dna, set())
+        if dna in supplied_starts and (not methods or row.get("source") in ("endogenous", "user_supplied")):
+            source = "user_supplied"
+        elif len(methods) == 1:
+            source = next(iter(methods))
+        else:
+            # Multiple optimizers can return identical DNA. Keep the role's
+            # original identity when exact DNA alone cannot distinguish them.
+            continue
+        row["source"] = source
+        sid = row["seq_id"]
+        generic_id = re.fullmatch(r"(ism|ledidi|endogenous)_(\d+)", sid)
+        if generic_id and generic_id[1] != source and ids[sid] == 1:
+            corrected_id = f"{source}_{generic_id[2]}"
+            if corrected_id not in ids:
+                row["reported_seq_id"] = sid
+                row["seq_id"] = corrected_id
+                ids[corrected_id] = 1
 
 
 def final_answer_sequence(text):

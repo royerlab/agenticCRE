@@ -1146,6 +1146,12 @@ class BiologistReport:
             count falls outside ``[10, 20]`` so reviewers see the gap.
         notes: Free-form caveats (e.g. ``"ATAC was missing for this
             timepoint, falling back to TSS-proximal"``).
+        supplied_inputs: Inputs explicitly supplied by the caller, retained
+            with their original provenance separately from discovered loci.
+        registry_verification: Role-supplied target-registry evidence in its
+            original JSON form, when present.
+        no_genome_wide_discovery: Whether the role explicitly scoped out
+            genome-wide discovery. Omitted when the role did not specify.
 
     Validation (in ``__post_init__``, per D-14):
         - Every candidate with ``source != "literature"`` MUST have a
@@ -1163,6 +1169,9 @@ class BiologistReport:
     candidates: List[CandidateSequence]
     notes: str = ""
     motif_db_used: Optional[str] = None  # e.g. "cisBP_v2_danio_rerio" or "JASPAR2024_CORE_vertebrates"
+    supplied_inputs: List[Dict[str, Any]] = field(default_factory=list)
+    registry_verification: Any = None
+    no_genome_wide_discovery: Optional[bool] = None
 
     def __post_init__(self) -> None:
         # D-14: every non-literature candidate must be anchored to a gene.
@@ -1200,6 +1209,12 @@ class BiologistReport:
         }
         if self.motif_db_used is not None:
             out["motif_db_used"] = self.motif_db_used
+        if self.supplied_inputs:
+            out["supplied_inputs"] = [dict(row) for row in self.supplied_inputs]
+        if self.registry_verification is not None:
+            out["registry_verification"] = self.registry_verification
+        if self.no_genome_wide_discovery is not None:
+            out["no_genome_wide_discovery"] = self.no_genome_wide_discovery
         return out
 
     def to_json(self, indent: int = 2) -> str:
@@ -1225,6 +1240,9 @@ class BiologistReport:
                 candidates=candidates,
                 notes=data.get("notes", ""),
                 motif_db_used=data.get("motif_db_used"),
+                supplied_inputs=[dict(row) for row in data.get("supplied_inputs", [])],
+                registry_verification=data.get("registry_verification"),
+                no_genome_wide_discovery=data.get("no_genome_wide_discovery"),
             )
 
     @classmethod
