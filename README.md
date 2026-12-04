@@ -511,7 +511,8 @@ make test                 # pre-commit sweep, excludes e2e and slow
 make test-e2e             # full GPU E2E, submitted as a SLURM job (HPC only)
 ```
 
-This branch changes only `README.md`, so these figures describe the code as it already stands.
+A PR shows the checks for its last tested revision. To check the code after a merge, see the [CI runs on `main`](https://github.com/royerlab/agenticCRE/actions/workflows/CI.yaml?query=branch%3Amain+event%3Apush).
+
 Measured on one CZ Biohub HPC login node with no GPU, after `source scripts/activate_grelu.sh`:
 `env TEST_MODE=fast pytest tests/unit -q` gave 1401 passed and 4 skipped, and
 `env TEST_MODE=fast pytest tests/ -m 'not e2e and not slow' -q` gave 1707 passed, 3 skipped and
