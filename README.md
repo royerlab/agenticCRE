@@ -306,22 +306,36 @@ pip install -e .'[dev]'
 # --- On a laptop (CPU) ---
 make env-laptop         # creates the 'agenticcre-local' conda env + dev extras + pre-commit
 
-# `agenticcre design` (default `--engine sdk`) and `agenticcre stream` reach the model through
-# the Claude Agent SDK's bundled CLI. Use an authenticated Claude account or
-# ANTHROPIC_API_KEY. A global CLI install is optional for account-login management.
-
-# `design --dry-run` and `design --engine legacy` call the `anthropic` SDK directly, so they do
-# need a key. Without one they exit with "Could not resolve authentication method."
-export ANTHROPIC_API_KEY=sk-ant-...
 ```
 
 For a fresh, dependency-complete Linux wheel check outside the checkout, use the
 [clean-install acceptance script](docs/reference/clean-install-acceptance.md).
 
-The CLI accepts either a logged-in Claude account or `ANTHROPIC_API_KEY`. SDK runs
-use the bundled CLI by default. An explicit `AGENTICCRE_CLAUDE_BIN` executable
-overrides that selection and needs separate qualification. `agenticcre predict`, `list-celltypes`, `watch`,
-`ism-demo`, `seeds-demo`, `review` and `replay` call no language model and need no credential.
+### Set up access to the language model
+
+`agenticcre design` and `agenticcre stream` use Claude through the Claude Agent SDK
+by default. For a first installation, create an API key in [Claude Console](https://platform.claude.com/settings/keys).
+In the terminal where you will run AgenticCRE, enter the key at the hidden prompt below (Bash or zsh).
+The key is available for that shell session. If your environment already supplies
+`ANTHROPIC_API_KEY`, skip this step. [Agent SDK authentication](https://code.claude.com/docs/en/agent-sdk/quickstart#authenticate)
+
+```bash
+printf 'Anthropic API key (input hidden): ' >&2
+IFS= read -rs ANTHROPIC_API_KEY
+printf '\n' >&2
+export ANTHROPIC_API_KEY
+```
+
+The SDK includes the Claude CLI. An explicit `AGENTICCRE_CLAUDE_BIN` overrides the
+bundled executable. With their default Claude model, `design --dry-run` and
+`design --engine legacy` also make live API calls and use the Anthropic key.
+Local commands such as `agenticcre --version`, `review`, and `replay` work without LLM credentials.
+
+**Trying OpenAI or Gemini.** The provider compatibility check uses a gateway that
+implements Anthropic Messages. Ask your administrator for the gateway URL, its model
+aliases, and a gateway credential if required. The gateway handles upstream provider
+authentication. A personal OpenAI or Gemini key alone does not configure the SDK's
+transport. See the [one-tool check, commands and tested routes](docs/reference/llm-provider-compatibility.md).
 
 > The mammalian native HF Decima checkpoint uses a separate conda env, created with
 > `make env-decima-hf` (`gReLu-decima-hf`). See
@@ -363,8 +377,7 @@ source .venv/bin/activate
 uv pip install --python .venv/bin/python -e '.[dev]'
 ```
 
-On macOS put `ANTHROPIC_API_KEY` in `~/.zshrc`, not `~/.bashrc`, or store it in the Keychain and
-export it from there.
+For live Claude runs on macOS, use the [LLM setup instructions](#set-up-access-to-the-language-model) in the current terminal or export the key from your keychain.
 
 Verify the install:
 

@@ -1,0 +1,77 @@
+# Check an LLM provider
+
+The ordinary AgenticCRE installation uses Claude through the Claude Agent SDK.
+Use the [README instructions](../../README.md#set-up-access-to-the-language-model)
+to set an Anthropic Console API key for that path.
+
+For an alternative provider, use a gateway that implements the Anthropic Messages API and serves the model alias you want. The gateway authenticates to the upstream model provider. Ask your administrator which aliases and network connection to use and whether your gateway requires its own token. A laptop must be able to reach that endpoint.
+
+## Run the one-tool check
+
+From a source checkout, activate the Python environment where you installed AgenticCRE.
+The following diagnostic runs on Linux or macOS and makes live model requests.
+Each invocation offers one tool, `pareto_rank`, and three fixed numeric records. It
+exits successfully only when the agent calls the handler once and reports its four
+expected results. The diagnostic gives the SDK an isolated home directory and passes
+only the gateway configuration it needs. The MCP tool receives no gateway token.
+
+```bash
+export AGENTICCRE_GATEWAY_URL='https://your-gateway.example'
+# Only if your gateway requires a token, enter the gateway-issued credential:
+# printf 'Gateway token (input hidden): ' >&2
+# IFS= read -rs AGENTICCRE_GATEWAY_TOKEN
+# printf '\n' >&2
+# export AGENTICCRE_GATEWAY_TOKEN
+
+python scripts/validation/check_llm_provider.py --model openai/gpt-5
+python scripts/validation/check_llm_provider.py --model openai/gpt-5.4-mini
+python scripts/validation/check_llm_provider.py --model gemini/gemini-2.5-flash --no-prompt-cache
+```
+
+Replace the example URL with your gateway's base URL. The model strings above are
+aliases served by the gateway used for this check. An entry in its model catalog
+confirms that a route is advertised. The check exercises tool dispatch and the return
+of its result to the model.
+
+## Check the standard CLI connection
+
+The variables above belong to the diagnostic script. For the ordinary CLI, Claude
+Code uses `ANTHROPIC_BASE_URL` for routing, and `agenticcre design --model`
+selects the alias. In a fresh terminal, first set the diagnostic gateway variables as
+above. The following one-turn check asks the standard CLI to reply `READY`. It
+saves the response to a temporary directory. Use the placeholder only on gateways
+whose administrator confirms that individual users do not need a token.
+
+```bash
+(
+    unset ANTHROPIC_API_KEY CLAUDE_CODE_OAUTH_TOKEN
+    work_dir=$(mktemp -d)
+    export CLAUDE_CONFIG_DIR="$work_dir/claude"
+    export ANTHROPIC_BASE_URL="$AGENTICCRE_GATEWAY_URL"
+    export ANTHROPIC_AUTH_TOKEN="${AGENTICCRE_GATEWAY_TOKEN:-unused}"
+    export ANTHROPIC_SMALL_FAST_MODEL=openai/gpt-5.4-mini
+    agenticcre design 'Provider connection check. Reply with the single word READY. Do not call tools or perform a design.' \
+        --model openai/gpt-5.4-mini --no-ui --max-turns 1 \
+        --execution direct --execution-profile tool-only --output "$work_dir/result"
+)
+```
+
+This CLI check returned `READY` in one turn. The separate one-tool check above
+verifies tool dispatch. [Claude Code gateway configuration](https://code.claude.com/docs/en/llm-gateway)
+
+## Results on December 3, 2026
+
+| Requested gateway alias | Observed behavior |
+|---|---|
+| `openai/gpt-5` | Called the tool once and returned all four expected values in two turns. |
+| `openai/gpt-5.4-mini` | Same result in two runs and a replay with the script above. |
+| `gemini/gemini-2.5-flash` | Same result in two runs and a replay with prompt caching disabled. With caching enabled the gateway rejected the 252-token cached prefix because the reported minimum was 1,024 tokens. |
+| `ollama/qwen2.5-coder:32b` | Answered in one turn without invoking the tool. One of four reported fields matched the expected result. |
+| `ollama/gpt-oss:20b` | Answered across two turns without invoking the tool or returning the expected answer. |
+
+The test used the agent's `run_once` loop, Claude Agent SDK 0.2.165 and its bundled
+Claude Code 2.1.294, with a diagnostic prompt and specialist delegation disabled.
+Full scientific workflows and specialist delegation require separate validation.
+Model names here are gateway aliases. Google documents that its public
+`gemini-2.5-flash` alias began routing to `gemini-3.5-flash-lite` on December 1.
+The gateway exposed the responding alias. The upstream snapshot was unavailable. [Validation record](../validation/provider-smoke-2026-12-03.json) · [Google's model changelog](https://aistudio.google.com/docs/changelog)
