@@ -1,5 +1,4 @@
 """Regression tests for the standalone Census profiling watchdog."""
-import os
 import signal
 import subprocess
 import sys
@@ -7,6 +6,8 @@ import time
 from pathlib import Path
 
 import pytest
+
+from tests.process_cleanup import assert_child_stopped
 
 
 pytestmark = pytest.mark.skipif(sys.platform != "linux", reason="watchdog requires Linux /proc")
@@ -37,29 +38,13 @@ def _wait_for_pid_file(pid_file, proc):
     raise AssertionError("watchdog child did not start its descendant")
 
 
-def _assert_gone(pid):
-    deadline = time.monotonic() + 3
-    while time.monotonic() < deadline:
-        try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
-            return
-        time.sleep(0.05)
-    # Linux may retain a killed child as a zombie if its killed parent never
-    # reaped it; a zombie has no live work and cannot keep a Census query open.
-    stat = Path(f"/proc/{pid}/stat")
-    if stat.exists() and stat.read_text().split()[2] == "Z":
-        return
-    raise AssertionError(f"descendant PID {pid} survived watchdog cleanup")
-
-
 def test_timeout_kills_descendant_ignoring_term(tmp_path):
     code = "import signal,time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(60)"
     cmd, pid_file = _command(tmp_path, 0.5, code)
     proc = subprocess.Popen(cmd)
     descendant = _wait_for_pid_file(pid_file, proc)
     assert proc.wait(timeout=10) == 124
-    _assert_gone(descendant)
+    assert_child_stopped(descendant, timeout=3)
     assert "reason=timeout" in (tmp_path / "watchdog.log").read_text()
 
 
@@ -70,7 +55,7 @@ def test_external_sigterm_runs_cleanup_and_preserves_status(tmp_path):
     descendant = _wait_for_pid_file(pid_file, proc)
     proc.send_signal(signal.SIGTERM)
     assert proc.wait(timeout=10) == 143
-    _assert_gone(descendant)
+    assert_child_stopped(descendant, timeout=3)
     assert "reason=signal_15" in (tmp_path / "watchdog.log").read_text()
 
 
