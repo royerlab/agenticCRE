@@ -4,9 +4,10 @@ import json
 from pathlib import Path
 import stat
 import sys
-import time
 
 import pytest
+
+from tests.process_cleanup import assert_child_stopped
 
 
 SPEC = importlib.util.spec_from_file_location(
@@ -323,12 +324,7 @@ def test_timeout_kills_child_that_ignores_sigterm(tmp_path, monkeypatch):
     with pytest.raises(acceptance.ContractError, match="failed or timed out"):
         acceptance.run(case, output, interpreter)
     child_pid = int((output / "synthetic_child_pid.txt").read_text())
-    stat_file = Path(f"/proc/{child_pid}/stat")
-    # The signal is asynchronous; the adopted child may then remain a zombie.
-    deadline = time.monotonic() + 1
-    while stat_file.exists() and stat_file.read_text().split()[2] != "Z" and time.monotonic() < deadline:
-        time.sleep(0.02)
-    assert not stat_file.exists() or stat_file.read_text().split()[2] == "Z"
+    assert_child_stopped(child_pid, timeout=1)
 
 
 def test_interrupted_wait_kills_synthetic_process_and_records_interruption(tmp_path, monkeypatch):
