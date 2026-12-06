@@ -282,6 +282,60 @@ change no routing decision. `SLURM_ELIGIBLE_TOOLS` is the list that decides wher
 
 Read [Security](#security-what-a-live-run-grants) before the first live command.
 
+### Install the package
+
+This is the shortest route for a user who wants to run designs and does not want a source
+checkout. It needs Python 3.10, 3.11 or 3.12 on Linux.
+
+```bash
+python3 -m venv ~/agenticcre-env
+. ~/agenticcre-env/bin/activate
+python -m pip install --upgrade pip
+python -m pip install agenticcre
+```
+
+That command does not work yet. `https://pypi.org/pypi/agenticcre/json` returned 404 on
+2026-12-06, so the package has no PyPI release. Until it has one, install from one of the two
+sources below.
+
+```bash
+# From the GitHub repository. The repository is private today, so this needs access to it.
+python -m pip install "git+https://github.com/royerlab/agenticCRE.git@main"
+
+# From a wheel. The invited beta uses this route.
+python -m pip install ./agenticcre-0.1.0-py3-none-any.whl
+```
+
+Check the install, and ask what data your machine already resolves:
+
+```bash
+agenticcre --version
+agenticcre fetch-data --list      # prints the status of each artifact and downloads nothing
+```
+
+Measured on 2026-12-05 in a container with no lab filesystem and no source checkout: the wheel
+installed, `agenticcre --version` printed, and `agenticcre fetch-data` staged the DanioDecima
+checkpoint, the GRCz11 genome and the GTF from their public sources. The wheel carries the
+construct registry, the data manifest and the skill documents, so those need no checkout.
+
+An installed package gives you the command line, the Python API and the six MCP servers. It does
+not give you the unpublished zebrafish discovery data, and it does not install the optional gReLU
+runtime. Install a PyTorch build for your machine before that extra, because the extra pins gReLU
+and chooses no PyTorch build for you:
+
+```bash
+python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0   # CPU host
+python -m pip install 'agenticcre[grelu]'
+```
+
+From a source checkout, add `-c requirements/validation/grelu-bootstrap.txt` to that second
+command. It pins the three versions that the cross-platform inference check used.
+[Runtime and data availability](docs/reference/model-runtime-availability.md)
+
+Next, [set up access to the language model](#set-up-access-to-the-language-model). The sections
+after that describe the source checkout, which you need for development, for the HPC environment
+and for the tests.
+
 ### Environment setup
 
 `make doctor` reports what your machine has and never aborts.
@@ -502,6 +556,40 @@ The four names the code asks for are `biologist`, `ai-ml-scientist`, `comp-biolo
 read `status: production` are all model skills (`decima`, `daniodecima`, `grelu-borzoi`,
 `grelu-catlas`, `grelu-mpra-gosai`), and no call site asks for them. Every agent therefore runs on
 the prompt constants in `sdk/prompts.py` and `sdk_agents.py` alone. Skills are not slash commands.
+
+### Use the tools from your own agent harness
+
+Planned, and not qualified yet. The goal is that you keep your own harness, such as Claude Code
+or the Codex CLI, point it at an installed AgenticCRE, and call the scientific tools from the
+agent you already use. No receipt exists for that configuration.
+
+AgenticCRE serves its tools over the Model Context Protocol. Each of the six servers runs on
+stdio as its own process:
+
+```bash
+python -m agenticcre.mcp.server_runner prediction
+# prediction | optimization | analysis | discovery | synthesis | mammalian
+```
+
+That command works. Measured on 2026-12-06 on an HPC login node: an MCP `initialize` over stdio
+returned the server `prediction` version 1.0.0, and `tools/list` returned its 9 tools.
+
+A harness that reads an MCP server list starts that command itself. The registration below is
+untested; no third-party harness has driven these servers yet. In Claude Code it reads:
+
+```bash
+claude mcp add agenticcre-prediction -- ~/agenticcre-env/bin/python -m agenticcre.mcp.server_runner prediction
+```
+
+The Codex CLI reads the same kind of entry from `~/.codex/config.toml`. Both need the environment
+that the tools need: an interpreter that can import `agenticcre`, the staged data, and a GPU host
+for the model calls. `get_stdio_mcp_configs` in `src/agenticcre/mcp/server_runner.py:30` builds
+this list for AgenticCRE's own agent and is the reference for the arguments and the environment.
+
+What this section still owes you: a tested server list for each harness, a statement of which
+tools work without a GPU, and the credential and cost consequences of driving the tools from a
+harness that AgenticCRE does not control. Read
+[Security: what a live run grants](#security-what-a-live-run-grants) before you connect one.
 
 ### Running tests
 
