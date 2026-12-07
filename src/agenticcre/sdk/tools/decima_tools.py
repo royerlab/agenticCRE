@@ -784,6 +784,7 @@ def get_tools_instance(
     tss_location: Tuple[str, int] = _DEFAULT_TSS_LOCATION,
     device: str = "cuda",
     insertion_site: Optional[str] = None,
+    genome_fasta: Optional[str] = None,
     **kwargs
 ) -> Any:
     """
@@ -792,7 +793,15 @@ def get_tools_instance(
     Args:
         checkpoint_dir: Path to Decima checkpoint directory.
                        Defaults to DECIMA_CHECKPOINT_DIR env var.
-        genome: Genome assembly (default: GRCz11)
+        genome: Genome assembly NAME (default: GRCz11). It labels the assembly
+                the insertion-site coordinates belong to. It is NOT the file
+                gReLU reads; see genome_fasta.
+        genome_fasta: Path of the reference FASTA gReLU reads. Default None
+                resolves it on first use through
+                ``resolve_zebrafish_genome_fasta``, which reads
+                ``$AGENTICCRE_GRCZ11_FASTA``, ``configs/paths.yaml``, the shared
+                config, or what ``agenticcre fetch-data`` staged. An explicit
+                path here wins over all of them.
         tss_location: DEPRECATED AND IGNORED. The locus always comes from the
                       construct registry: ``insertion_site`` when given, else the
                       registry default (pIGLET14a, chr14:32826253). Passing a
@@ -866,11 +875,17 @@ def get_tools_instance(
                 hint="Point it at the DanioDecima checkpoint dir containing version_0/.",
             )
 
+        # The genome gets the same treatment as the checkpoint above, one step
+        # later: ZebrafishDecimaTools.genome_fasta resolves it on first read and
+        # raises the same actionable error when nothing is staged or configured.
+        # Resolving it here instead would make decima_filter_tasks and
+        # decima_list_celltypes require a genome they never read.
         _tools_instance = ZebrafishDecimaTools(
             checkpoint_dir=checkpoint_dir,
             genome=genome,
             tss_location=tss_location,
             device=device,
+            genome_fasta=genome_fasta,
             **kwargs
         )
 
