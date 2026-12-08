@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import stat
 import sys
+import tempfile
 
 import pytest
 
@@ -232,7 +233,11 @@ def test_synthetic_process_receives_bounded_flags_clean_python_path_and_temp_cwd
         acceptance.run(case, output, interpreter)
     observed = json.loads((output / "synthetic_observed.json").read_text())
     assert observed["pythonpath"] is None and observed["pythonhome"] is None
-    assert observed["cwd"].startswith("/tmp/agenticcre-design-acceptance-")
+    # The platform temp dir is not /tmp everywhere: on macOS TMPDIR is a per-user
+    # /var/folders path, and os.getcwd() reports it symlink-resolved.
+    child_cwd = Path(observed["cwd"])
+    assert child_cwd.name.startswith("agenticcre-design-acceptance-")
+    assert child_cwd.parent == Path(tempfile.gettempdir()).resolve()
     argv = observed["argv"]
     assert argv[:4] == ["-I", "-m", "agenticcre.cli", "design"]
     assert argv[argv.index("--optimizer") + 1] == "ledidi"

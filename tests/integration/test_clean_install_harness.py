@@ -34,7 +34,8 @@ def test_install_smoke_cwd_is_empty_and_outside_checkout():
     outside = HARNESS["make_outside_cwd"]()
     try:
         checkout = Path(__file__).resolve().parents[2]
-        assert outside.resolve().parent == Path("/tmp")
+        # Compare resolved to resolved: on macOS /tmp is a symlink to /private/tmp.
+        assert outside.resolve().parent == Path("/tmp").resolve()
         assert not outside.resolve().is_relative_to(checkout)
         assert not list(outside.iterdir())
     finally:
