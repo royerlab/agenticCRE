@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import collections
 import json
+import os
 from pathlib import Path
 
 from matplotlib.patches import Circle
@@ -73,6 +74,27 @@ EXAMPLE = {
     "N": ("N2", "skeletal bone and cartilage cells"),
     "F": ("F2", "zebrafish blastomeres at 1.5 hpf"),
 }
+#: COLOUR, 2026-12-08.  Loic, through the author: the dots carry no legend, a reader cannot
+#: tell whether a dot's size means difficulty ("I don't think so"), and "perhaps we can use
+#: some color codes for different strata".  Every dot is one graded prompt at one size, and
+#: the key under the panel now says so.  Two colourings are built so the author can choose:
+#:   strata  one colour per stratum, Paul Tol's "muted" scheme (nine qualitative colours,
+#:           made for colour-blind readers);
+#:   groups  one colour per block, design tests and refusal tests;
+#:   neutral grey dots in b, colour in c only (review 2026-12-08's suggestion);
+#:   none    the grey of the 2026-11-10 figure.
+#: ``AGCRE_FIG2_COLOUR`` picks one; panel c reads the same variable.
+COLOUR = os.environ.get("AGCRE_FIG2_COLOUR", "strata").strip().lower()
+assert COLOUR in ("strata", "groups", "neutral", "none"), COLOUR
+#: Tol's sand (#DDCC77) is darkened to #C2AE4E: review 2026-12-08 found the temporal dots
+#: too pale beside the others.
+STRATUM_INK = {"P": "#CC6677", "C": "#332288", "L": "#117733", "T": "#C2AE4E",
+               "X": "#88CCEE", "Z": "#882255", "S": "#44AA99", "N": "#999933",
+               "F": "#AA4499"}
+#: Refusal tests were Tol's wine (#882255) until review 2026-12-08 found it read as kin to
+#: the decisions pink in panel c; ochre shares no hue with any family colour.
+GROUP_INK = {"design tests": "#44AA99", "refusal tests": "#997700"}
+DOT_KEY = "one graded prompt"
 #: The cross-species row's species, printed beside its dots (methods.tex l.84: 3 human,
 #: 1 mouse among the graded prompts).
 X_SPECIES = "3 human, 1 mouse"
@@ -128,10 +150,14 @@ def build(outdir: Path):
     x_row = X_NAME + INDENT
     labels = {s: text(ax, x_row, ny, d.TIER_NAME[s], va="center") for s, ny in names.items()}
     x_dot = x_row + max(text_extent_mm(fig, a)[0] for a in labels.values()) + COL_GAP
+    block_of = {s: head for head, strata in BLOCKS for s in strata}
+    ink = {s: (STRATUM_INK[s] if COLOUR == "strata" else
+               GROUP_INK[block_of[s]] if COLOUR == "groups" else WHISKER) for s in names}
+    assert COLOUR != "strata" or len(set(ink.values())) == len(N_GRADED), ink
     for s, ny in names.items():
         for j in range(N_GRADED[s]):
             ax.add_patch(Circle((x_dot + DOT_R + j * DOT_STEP, ny), DOT_R,
-                                fc=WHISKER, ec="none"))
+                                fc=ink[s], ec="none"))
         if s == "X":
             x = x_dot + DOT_R + (N_GRADED[s] - 1) * DOT_STEP + DOT_R + 1.4
             text(ax, x, ny, X_SPECIES, color=MUTED, va="center")
@@ -139,6 +165,14 @@ def build(outdir: Path):
                  va="center")
         w = text_extent_mm(fig, q)[0]
         assert x_row + w <= W_MM - 0.3, f"{s}: the quote needs {x_row + w:.1f} mm"
+
+    # The key: one neutral dot in the dot column, on the first head's line, then what every
+    # dot is.  Neutral, because the colour says which stratum and the key says only that a
+    # dot is one prompt.  Under the last row it read as part of "false premise".
+    key_y = heads[0][1]
+    ax.add_patch(Circle((x_dot + DOT_R, key_y), DOT_R, fc=WHISKER, ec="none"))
+    kt = text(ax, x_dot + 2 * DOT_R + 1.2, key_y, DOT_KEY, color=MUTED, va="center")
+    assert x_dot + 2 * DOT_R + 1.2 + text_extent_mm(fig, kt)[0] <= W_MM - 0.3, "key runs off"
 
     stem = outdir / "panel_fig2_strata"
     agstyle.save_all(fig, stem)
