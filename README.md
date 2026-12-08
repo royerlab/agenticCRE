@@ -601,21 +601,70 @@ make test-e2e             # full GPU E2E, submitted as a SLURM job (HPC only)
 
 A PR shows the checks for its last tested revision. To check the code after a merge, see the [CI runs on `main`](https://github.com/royerlab/agenticCRE/actions/workflows/CI.yaml?query=branch%3Amain+event%3Apush).
 
-Measured on one CZ Biohub HPC login node with no GPU, after `source scripts/activate_grelu.sh`:
-`env TEST_MODE=fast pytest tests/unit -q` gave 1401 passed and 4 skipped, and
-`env TEST_MODE=fast pytest tests/ -m 'not e2e and not slow' -q` gave 1707 passed, 3 skipped and
-8 deselected.
+#### Reading the skips
 
-Check your skip count against those two figures. The suite skips a test whose data is not staged
-and still reports success. Point `AGENTICCRE_DATA_DIR` at an empty directory, so that mm10 does
-not resolve, and the same unit command gives 1394 passed and 11 skipped. The seven extra skips
-are mouse-reference tests: six in `tests/unit/test_promoter_reference_paths.py` and one in
-`tests/unit/test_construct_registry.py`. Run `agenticcre fetch-data --list` when your skip count
-is higher than 4.
+A skip is how the suite reports that your machine lacks an optional package or a staged dataset.
+It is the expected outcome on a correct install, not a warning. Hundreds of tests skip on a laptop
+with no lab filesystem and no gReLU, and that is fine.
 
-Wall time is not a stable figure. Two runs of the unit command above, on the same login node,
-took 214 s and 322 s and both gave 1401 passed and 4 skipped. The node is shared. Time the run
-on your own host before you budget for it.
+Do not compare your skip total against a number written down here. The total moves with every
+sprint and with whatever you happen to have installed, so it cannot tell you whether anything is
+wrong. Read the reasons instead:
+
+```bash
+env TEST_MODE=fast pytest tests/unit -q -rs
+```
+
+`-rs` prints one line per skipped test carrying the reason that test gave. Every benign skip falls
+into one of four families:
+
+| The reason reads like | What it means | What to do |
+|---|---|---|
+| `compares the stand-in against the gReLU package, which is not installed here`, `gReLU + pyjaspar not importable`, `could not import 'polygraph'` / `'modiscolite'` / `'ledidi'`, `figure_helpers not installed` | an optional analysis package is absent. `pip install -e '.[dev]'` installs none of them | nothing, unless you need that tool. gReLU has an extra, `pip install -e '.[grelu]'`; the others you install individually. |
+| `not available on this filesystem`, `not mounted on this host`, `not present on this host`, `not staged on this machine`, `absent from this checkout`, `env not activatable on this host` | a reference genome, a checkpoint or a lab dataset does not resolve | `agenticcre fetch-data --list` prints the status of each artifact and downloads nothing. Stage only what your work needs. |
+| `watchdog requires Linux /proc` | the test is Linux-only | nothing on macOS. |
+| `Slow tests skipped in current TEST_MODE` | `TEST_MODE=fast` skips the `slow`, `gpu` and `e2e` markers by design | nothing. Drop `TEST_MODE=fast` to run them. |
+
+A skip whose reason is not one of those four is the one worth reading. So is any failure: on a
+correct install the suite is not meant to fail.
+
+Measured on 2026-12-08 at commit `d0998893`, on macOS 27.2.1 arm64 with Python 3.12.13 in a `uv`
+venv, `pip install -e '.[dev]'`, no staged data and no gReLU runtime:
+
+| Command | Skips | Optional package | Unresolved data | Linux-only | `slow` marker |
+|---|---|---|---|---|---|
+| `env TEST_MODE=fast pytest tests/unit -q -rs` | 200 | 145 | 47 | 4 | 4 |
+| `env TEST_MODE=fast pytest tests/ -m 'not e2e and not slow' -q -rs` | 199 | 148 | 47 | 4 | deselected |
+
+Those totals describe that one machine on that one day. The shape is the durable part: every skip
+carried one of the four reasons above, and none carried anything else. That is what should also
+hold on your machine.
+
+#### The mouse-reference skips
+
+Seven tests skip whenever mm10 does not resolve — six in
+`tests/unit/test_promoter_reference_paths.py` and one in `tests/unit/test_construct_registry.py`.
+They are the clearest example of a data-driven skip, and they show why the reason text matters more
+than the count.
+
+On a host where mm10 *does* resolve, such as a CZ Biohub login node after
+`source scripts/activate_grelu.sh`, pointing `AGENTICCRE_DATA_DIR` at an empty directory makes
+those seven appear, and the skip total rises by seven. On a machine with no lab filesystem they are
+already skipping before you set anything, so the same trick changes nothing: on 2026-12-08 at
+`d0998893` the macOS run above gave 200 skips both with and without `AGENTICCRE_DATA_DIR` set to an
+empty directory, with identical skip lists. Both machines are healthy. Only the reasons distinguish
+them.
+
+Wall time is not a stable figure either. The unit command took 80 s and the broader command 123 s
+on the macOS machine above; two runs on one shared CZ Biohub login node took 214 s and 322 s for
+the same result. Time the run on your own host before you budget for it.
+
+A run on macOS currently also reports a small number of failures in the sandbox, subprocess and
+packaging tests. They are tracked in
+[#624](https://github.com/royerlab/agenticCRE/issues/624),
+[#625](https://github.com/royerlab/agenticCRE/issues/625),
+[#626](https://github.com/royerlab/agenticCRE/issues/626) and
+[#627](https://github.com/royerlab/agenticCRE/issues/627), and are not a problem with your install.
 
 ## References
 
