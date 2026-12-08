@@ -1,6 +1,6 @@
 """Unit tests for custom gReLU model registration and loading.
 
-Four groups of tests live here.
+Five groups of tests live here.
 
 **The four built-in entries must not change.** Their expected configurations are
 written out as literals in this file. They are not read from
@@ -18,6 +18,12 @@ are shown routing a custom name.
 **Loading, end to end.** No network and no GPU: a small ``nn.Module`` is
 adapted, written to a checkpoint, read back, and run through ISM evolution.
 Those tests need the real gReLU package and skip under ``tests/grelu_stub.py``.
+
+**Provenance.** What a prediction records about which model produced it. A
+custom model has no HuggingFace repository, so the record names its checkpoint
+path, its factory path or its registry key instead. These run with a fake
+forward pass and need no gReLU, because issue #610's six crashes were invisible
+on a runner that skips the group above.
 """
 
 from __future__ import annotations
@@ -545,6 +551,169 @@ def test_checkpoint_source_names_a_missing_file():
     tools = GReLUTools(model="absent", organism="human", device="cpu")
     with pytest.raises(FileNotFoundError, match="/nonexistent/model.ckpt"):
         tools.predict_activity("ACGT" * 5)
+
+
+# ---------------------------------------------------------------------------
+# Provenance names the real origin of every source
+# ---------------------------------------------------------------------------
+#
+# These do not carry ``requires_real_grelu``. Issue #610 was six crashes that a
+# hosted runner never saw, because every test that reached the provenance block
+# needed the real gReLU package and skipped there. A fake model injected into
+# ``GReLUTools._model`` short-circuits ``_load_model``, so the record under test
+# is reachable with no checkpoint, no network and no gReLU.
+
+
+class _FixedBlockModel:
+    """Stand-in whose ``predict_on_seqs`` returns a fixed per-track block."""
+
+    def __init__(self, block):
+        import numpy as np
+
+        self._block = np.asarray(block, dtype=np.float32)
+        self.transform = None
+
+    def predict_on_seqs(self, seqs, device=None):
+        return self._block
+
+
+def _tools_with_fake_model(model: str, organism: str = "human", n_tasks: int = 2):
+    """A ``GReLUTools`` for a registered entry, with the forward pass stubbed."""
+    import numpy as np
+    import pandas as pd
+
+    from agenticcre.tools.grelu_tools import GReLUTools
+
+    tools = GReLUTools(model=model, organism=organism, device="cpu")
+    tools._tasks_df = pd.DataFrame({"name": [f"cell{i}" for i in range(n_tasks)]})
+    tools._model = _FixedBlockModel(
+        np.arange(n_tasks, dtype=np.float32).reshape(1, n_tasks, 1)
+    )
+    tools.config["seq_len"] = 20
+    return tools
+
+
+def test_provenance_of_a_factory_model_names_the_factory():
+    """A factory model has no HuggingFace repo. Its origin is the dotted path."""
+    cm.register_custom_model(
+        "tiny-prov", "human", "factory",
+        factory="tests.unit.test_custom_models:build_tiny_model",
+        seq_len=20, tasks=TINY_TASKS,
+    )
+    prov = _tools_with_fake_model("tiny-prov").predict_activity("ACGT" * 5)["provenance"]
+
+    assert prov["source"] == "factory"
+    assert prov["factory"] == "tests.unit.test_custom_models:build_tiny_model"
+    assert prov["registry_key"] == "tiny-prov/human"
+    # Absent, not null. A null repo_id reads as "origin unknown", which is false.
+    assert "repo_id" not in prov
+    assert "filename" not in prov
+    assert None not in prov.values()
+
+
+def test_provenance_of_a_factory_model_records_a_tasks_csv(tmp_path):
+    """``tasks_csv`` decides the track names, so it belongs in the record."""
+    csv_path = tmp_path / "tasks.csv"
+    csv_path.write_text("name,assay\ncellA,MPRA\ncellB,MPRA\n", encoding="utf-8")
+    cm.register_custom_model(
+        "tiny-prov-csv", "human", "factory",
+        factory="tests.unit.test_custom_models:build_tiny_model",
+        seq_len=20, tasks_csv=str(csv_path),
+    )
+    prov = _tools_with_fake_model("tiny-prov-csv").predict_activity("ACGT" * 5)[
+        "provenance"
+    ]
+
+    assert prov["tasks_csv"] == str(csv_path)
+
+
+def test_provenance_of_a_checkpoint_model_names_the_path():
+    """A local checkpoint's origin is its path, and nothing else names it."""
+    cm.register_custom_model(
+        "ckpt-prov", "human", "checkpoint", path="/data/lab/tiny.ckpt",
+    )
+    prov = _tools_with_fake_model("ckpt-prov").predict_activity("ACGT" * 5)["provenance"]
+
+    assert prov["source"] == "checkpoint"
+    assert prov["path"] == "/data/lab/tiny.ckpt"
+    assert prov["registry_key"] == "ckpt-prov/human"
+    assert "repo_id" not in prov
+    assert None not in prov.values()
+
+
+def test_provenance_of_a_custom_huggingface_model_names_the_repo():
+    cm.register_custom_model(
+        "hf-prov", "human", "huggingface", repo_id="lab/cnn", filename="best.ckpt",
+    )
+    prov = _tools_with_fake_model("hf-prov").predict_activity("ACGT" * 5)["provenance"]
+
+    assert prov["source"] == "huggingface"
+    assert prov["repo_id"] == "lab/cnn"
+    assert prov["filename"] == "best.ckpt"
+
+
+def test_provenance_of_a_builtin_still_names_its_repo_and_filename():
+    """The built-in record must not change. These are literals, as above."""
+    import os
+
+    import agenticcre.tools.grelu_tools as mod
+
+    prov = _tools_with_fake_model("mpra-gosai").predict_activity("ACGT" * 5)[
+        "provenance"
+    ]
+
+    assert prov["repo_id"] == "Genentech/human-mpra-gosai-2024-model"
+    assert prov["filename"] == "model.ckpt"
+    assert prov["source"] == "huggingface"
+    assert prov["model_task_count"] == 2
+    assert prov["module_file"] == os.path.abspath(mod.__file__)
+
+
+def test_provenance_separates_two_models_that_share_one_factory():
+    """Why ``registry_key`` is in the record and the factory path is not enough."""
+    for name in ("share-a", "share-b"):
+        cm.register_custom_model(
+            name, "human", "factory",
+            factory="tests.unit.test_custom_models:build_tiny_model",
+            seq_len=20, tasks=TINY_TASKS,
+        )
+    first = _tools_with_fake_model("share-a").predict_activity("ACGT" * 5)["provenance"]
+    second = _tools_with_fake_model("share-b").predict_activity("ACGT" * 5)["provenance"]
+
+    assert first["factory"] == second["factory"]
+    assert first["registry_key"] == "share-a/human"
+    assert second["registry_key"] == "share-b/human"
+    assert first != second
+
+
+def test_the_unlocatable_axis_error_names_a_custom_models_origin():
+    """That message asked the reader to check which checkpoint had loaded.
+
+    It read ``repo_id`` unconditionally, so for a custom model it raised
+    ``KeyError: 'repo_id'`` and the reader never saw the question.
+    """
+    import numpy as np
+    import pandas as pd
+
+    from agenticcre.tools.grelu_tools import GReLUTools
+
+    cm.register_custom_model(
+        "axis-prov", "human", "factory",
+        factory="tests.unit.test_custom_models:build_tiny_model",
+        seq_len=20, tasks=TINY_TASKS,
+    )
+    tools = GReLUTools(model="axis-prov", organism="human", device="cpu")
+    tools._tasks_df = pd.DataFrame({"name": ["cellA", "cellB"]})
+    # No axis of this block has length 2, the task count.
+    tools._model = _FixedBlockModel(np.ones((1, 3, 7), dtype=np.float32))
+    tools.config["seq_len"] = 20
+
+    with pytest.raises(ValueError) as excinfo:
+        tools.predict_activity("ACGT" * 5)
+
+    message = str(excinfo.value)
+    assert "Cannot locate the task axis" in message
+    assert "tests.unit.test_custom_models:build_tiny_model" in message
 
 
 # ---------------------------------------------------------------------------
