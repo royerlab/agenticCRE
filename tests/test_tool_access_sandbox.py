@@ -6,6 +6,7 @@ import importlib.util
 import json
 from pathlib import Path
 import socket
+import sys
 import threading
 
 import pytest
@@ -17,7 +18,14 @@ sandbox = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(sandbox)
 REPO = Path(__file__).resolve().parents[1]
 
+# ``sandbox_exec.run_python`` is Linux-only by construction: unshare, bind mounts,
+# PR_SET_NO_NEW_PRIVS. Mark the tests that actually enter the sandbox, not the whole
+# module -- the cleanup test below stubs ``run_python`` out and is portable.
+requires_linux_namespaces = pytest.mark.skipif(
+    sys.platform != "linux", reason="sandbox_exec requires Linux mount/pid/net namespaces")
 
+
+@requires_linux_namespaces
 def test_general_python_workspace_and_public_read_only(tmp_path):
     work = tmp_path / "work"
     docs = tmp_path / "docs"
@@ -51,6 +59,7 @@ print(json.dumps({'artifact': Path('artifact.txt').read_text(),
     assert set(attestation["namespaces"]) == {"user", "mnt", "pid", "net"}
 
 
+@requires_linux_namespaces
 def test_repo_history_home_secret_and_outside_write_are_inaccessible(tmp_path):
     work = tmp_path / "work"
     secret_dir = tmp_path / "secret"
@@ -88,6 +97,7 @@ print(json.dumps({{'probes': probes, 'outside_write': outside_write,
     assert secret_file.read_text() == "hidden reference"
 
 
+@requires_linux_namespaces
 def test_network_namespace_has_no_route(tmp_path):
     work = tmp_path / "work"
     work.mkdir()
@@ -112,6 +122,7 @@ print(json.dumps({'connected': connected,
     assert data["interfaces"] == ["lo"]
 
 
+@requires_linux_namespaces
 def test_inherited_scientific_rpc_fd_without_network(tmp_path):
     work = tmp_path / "work"
     work.mkdir()
