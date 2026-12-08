@@ -59,6 +59,15 @@ dependencies = [
     "anthropic>=0.39.0,<1",
     "openai>=1.0",
     "claude-agent-sdk==0.2.165",
+    # `mcp` arrived only transitively, through claude-agent-sdk's `mcp<3.0.0,>=1.23.0`,
+    # so a fresh install silently picked up whatever was newest. All four
+    # requirements/validation/2026-10-08/*.txt lockfiles already name 2.3.0; pin it here
+    # too so the installed version matches the validated one and a rename shows up as a
+    # resolver conflict rather than an AttributeError at runtime. mcp 2.x renamed
+    # `Server.request_handlers` to `_request_handlers` and rekeyed it, which broke the
+    # README's tool-inventory snippet (issue #628). Raise this pin only with a rerun of
+    # that snippet and tests/ -m "not e2e and not slow".
+    "mcp==2.3.0",
     "jupytext>=1.14",
     "h5py>=3.7",
     "tqdm>=4.65",

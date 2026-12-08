@@ -117,18 +117,50 @@ Each server’s live `tools/list` handler reports the registrations above. The
 [HPC installation results](docs/validation/hpc-install-2026-12-02/README.md) record which tools were called. To list the registrations, run
 
 ```bash
-python -c "
-import asyncio, mcp.types as t
-from agenticcre.mcp import create_all_servers
+python - <<'PY'
+import asyncio, sys
+from mcp import ClientSession, StdioServerParameters, stdio_client
+
+SERVERS = ["prediction", "optimization", "analysis", "discovery", "synthesis", "mammalian"]
+
+async def count(name):
+    params = StdioServerParameters(
+        command=sys.executable,
+        args=["-m", "agenticcre.mcp.server_runner", name],
+    )
+    async with stdio_client(params) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            return len((await session.list_tools()).tools)
+
 async def main():
     total = 0
-    for name, cfg in create_all_servers().items():
-        h = cfg['instance'].request_handlers[t.ListToolsRequest]
-        n = len((await h(t.ListToolsRequest(method='tools/list'))).root.tools)
-        print(f'{name:14s} {n}'); total += n
-    print('total', total)
-asyncio.run(main())"
+    for name in SERVERS:
+        n = await count(name)
+        print(f"{name:14s} {n}")
+        total += n
+    print(f"{'total':14s} {total}")
+
+asyncio.run(main())
+PY
 ```
+
+Run on `mcp` 2.3.0 (macOS, Python 3.12, a `uv` venv at `d0998893`), this prints
+
+```
+prediction     9
+optimization   13
+analysis       17
+discovery      20
+synthesis      5
+mammalian      4
+total          68
+```
+
+The snippet speaks the protocol over stdio through the public `mcp` client API, so it exercises the
+same path a third-party harness uses, and it reads the inventory the servers actually serve rather
+than any in-process handler table. Recount rather than quoting these numbers: they drift as tools
+are added.
 
 Counting `^@tool(` across the server files and `session_reports.py` gives the same total. This
 inventory check does not exercise each tool's scientific behavior.
