@@ -33,6 +33,91 @@ from collections import deque
 from agenticcre.construct.reporter_import import ReporterCassette
 from agenticcre.data import paths
 
+
+# --- Reference genome resolution (issue #617) --------------------------------
+#
+# gReLU 1.1.0 `get_genome` (grelu/io/genome.py:86) reads a FILE when
+# `os.path.isfile(genome)` holds. For anything else it asks genomepy for an
+# assembly by NAME, and downloads it when genomepy holds no copy. Handing it
+# the name 'GRCz11' therefore started a multi-gigabyte download inside a
+# running design job, and the FASTA `agenticcre fetch-data` stages at
+# `genomes/GRCz11/genome.fa` was never read. The two layouts cannot meet by
+# accident: genomepy looks under `<genomes_dir>/GRCz11/GRCz11.fa`, so the root
+# and the file name both differ.
+#
+# Resolving to a path here makes the download branch unreachable.
+_ZEBRAFISH_ASSEMBLY_NAMES = frozenset({"GRCz11", "danRer11"})
+
+_GENOME_HINT = (
+    "Set $AGENTICCRE_GRCZ11_FASTA to an existing GRCz11 genome.fa, or stage "
+    "one with `agenticcre fetch-data`. The zebrafish design path reads that "
+    "FASTA directly and never downloads a genome."
+)
+
+
+def _manifest_zebrafish_fasta() -> Optional[str]:
+    """The manifest's GRCz11 FASTA, or ``None``.
+
+    Second leg of the two-resolver idiom ``extract_promoters`` already uses
+    (``sdk/tools/promoter_tools.py``). ``agenticcre.paths`` adds the manifest's
+    own environment names and the lab legacy default, and returns only paths
+    that exist, so a checkout with lab mounts and no ``configs/paths.yaml``
+    keeps resolving with no setup.
+    """
+    try:
+        from agenticcre import paths as manifest_paths
+
+        resolved = manifest_paths.resolve("zebrafish_grcz11_fasta")
+    except Exception:  # noqa: BLE001 - a manifest miss must never break a design
+        return None
+    return str(resolved) if resolved else None
+
+
+def resolve_zebrafish_genome_fasta(genome: Optional[str] = None) -> str:
+    """Resolve the reference FASTA that gReLU reads for the zebrafish path.
+
+    Precedence:
+
+    1. ``genome`` when it names an existing file. An explicit caller path wins
+       over everything else.
+    2. ``agenticcre.data.paths`` key ``zebrafish_fasta``:
+       ``$AGENTICCRE_ZEBRAFISH_FASTA``, this worktree's ``configs/paths.yaml``,
+       the user-level shared config, the ``agenticcre fetch-data`` cache, then
+       ``$AGENTICCRE_GRCZ11_FASTA``.
+    3. The data manifest artifact ``zebrafish_grcz11_fasta``.
+
+    Raises ``FileNotFoundError`` when a value is configured and does not exist,
+    and ``RuntimeError`` naming ``agenticcre fetch-data`` and
+    ``AGENTICCRE_GRCZ11_FASTA`` when nothing resolves at all.
+    """
+    if genome:
+        if os.path.isfile(genome):
+            return genome
+        if genome not in _ZEBRAFISH_ASSEMBLY_NAMES:
+            raise FileNotFoundError(
+                f"genome={genome!r} is neither an existing file nor one of the "
+                f"zebrafish assembly names {sorted(_ZEBRAFISH_ASSEMBLY_NAMES)}. "
+                f"Pass the path of the GRCz11 FASTA. {_GENOME_HINT}"
+            )
+
+    configured = paths.resolve("zebrafish_fasta")
+    if configured:
+        if not os.path.isfile(configured):
+            raise FileNotFoundError(
+                f"The configured zebrafish genome FASTA does not exist: "
+                f"{configured}. {_GENOME_HINT}"
+            )
+        return str(configured)
+
+    staged = _manifest_zebrafish_fasta()
+    if staged:
+        return staged
+
+    # resolve() returned nothing above, so require() raises here. It carries the
+    # same actionable shape the checkpoint uses in sdk/tools/decima_tools.py.
+    return paths.require("zebrafish_fasta", hint=_GENOME_HINT)
+
+
 # Objective modes the ISM cascade in optimize_sequence() actually implements.
 # Derived from the `use_*` assignments in optimize_sequence(); "simple" has no
 # `use_*` flag because it is the cascade's final else-branch. Validated once
@@ -445,10 +530,11 @@ class ZebrafishDecimaTools:
         )
     """
 
-    # Class-level default so the counter also works on instances built with
-    # __new__ (several tests and probes bypass __init__). __init__ shadows it
-    # with a per-instance zero.
+    # Class-level defaults so these also work on instances built with __new__
+    # (several tests and probes bypass __init__). __init__ shadows them with
+    # per-instance values.
     _oracle_calls: int = 0
+    _genome_fasta: Optional[str] = None
 
     def __init__(
         self,
@@ -457,21 +543,28 @@ class ZebrafishDecimaTools:
         tss_location: Tuple[str, int] = ('4', 29480218),
         window_size: int = 524288,
         tss_offset: int = 163840,
-        device: str = 'cuda'
+        device: str = 'cuda',
+        genome_fasta: Optional[str] = None,
     ):
         """
         Initialize zebrafish Decima tools.
 
         Args:
             checkpoint_dir: Path to Decima experiment directory
-            genome: Genome assembly (default: GRCz11 for zebrafish)
+            genome: Genome assembly NAME (default: GRCz11 for zebrafish), or the
+                path of a FASTA to read. The name labels the assembly the TSS
+                coordinates belong to; the FASTA that gReLU reads is resolved
+                separately, by ``genome_fasta``.
             tss_location: Tuple of (chromosome, TSS position)
             window_size: Genomic window size in bp (default: 524288)
             tss_offset: Offset from window start to TSS (default: 163840)
             device: Device to use ('cuda' or 'cpu')
+            genome_fasta: Path of the reference FASTA. Default ``None`` resolves
+                it on first use through ``resolve_zebrafish_genome_fasta``.
         """
         self.checkpoint_dir = checkpoint_dir
         self.genome = genome
+        self._genome_fasta = genome_fasta
         self.chrom, self.tss_start = tss_location
         self.window_size = window_size
         self.tss_offset = tss_offset
@@ -502,6 +595,25 @@ class ZebrafishDecimaTools:
     def oracle_calls(self) -> int:
         """Sequences scored through predict_activity / predict_activity_batch."""
         return self._oracle_calls
+
+    @property
+    def genome_fasta(self) -> str:
+        """The reference FASTA path handed to gReLU, resolved on first use.
+
+        ``self.genome`` stays the assembly NAME, because the reporter-cassette
+        guard in ``sdk/tools/decima_tools.py`` compares it against
+        ``cassette.assembly``. gReLU needs a FILE, so the two are separate
+        values.
+
+        Resolution is lazy on purpose. ``decima_filter_tasks`` and
+        ``decima_list_celltypes`` read ``task_df`` only, so they must not be
+        made to require a genome.
+        """
+        resolved = getattr(self, "_genome_fasta", None)
+        if resolved is None:
+            resolved = resolve_zebrafish_genome_fasta(self.genome)
+            self._genome_fasta = resolved
+        return resolved
 
     @property
     def checkpoint_provenance(self) -> Dict[str, str]:
@@ -663,7 +775,11 @@ class ZebrafishDecimaTools:
                 columns=['chrom', 'start', 'end']
             )
 
-            self.full_sequence = intervals_to_strings(seq_df, genome=self.genome)[0]
+            # A PATH, never the assembly name: a name sends gReLU into
+            # genomepy.install_genome and downloads a genome mid-run (#617).
+            self.full_sequence = intervals_to_strings(
+                seq_df, genome=self.genome_fasta
+            )[0]
 
             print(f"✓ Loaded genomic sequence")
             print(f"  Region: chr{self.chrom}:{sequence_start}-{sequence_end}")
