@@ -28,6 +28,7 @@ questions, abbreviated.
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from matplotlib.patches import Circle, RegularPolygon
@@ -129,12 +130,48 @@ def summaries(items, blocks):
     return out
 
 
-def summary_mark(ax, rate, ci, y):
+#: COLOUR, 2026-12-08.  Loic, through the author: "there's no color - for the rubric, we can
+#: also add some 'color' based on category".  Each family's head, pooled diamond, item dots
+#: and their intervals take the family's colour, ``agstyle.FAMILY`` (Okabe-Ito blue, purple
+#: and vermillion, the house palette for the three families since the October figure).  The
+#: overall row stays in ink, because it pools all three.  ``AGCRE_FIG2_COLOUR=none`` keeps
+#: the grey figure; panel b reads the same variable.
+COLOUR = os.environ.get("AGCRE_FIG2_COLOUR", "strata").strip().lower()
+assert COLOUR in ("strata", "groups", "neutral", "none"), COLOUR
+#: Text in a family colour is darkened until it reaches this contrast on white (WCAG 2), so
+#: 6 pt Light stays legible.  Review 2026-12-08 found the pink "decisions" head too faint at
+#: a fixed quarter shade.
+TEXT_CONTRAST = 4.5
+#: How far an item's interval is tinted from its family colour toward white.
+CI_TINT = 0.2
+
+
+def _contrast_on_white(rgb):
+    def lin(v):
+        return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+    lum = 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2])
+    return 1.05 / (lum + 0.05)
+
+
+def family_ink(key):
+    """(mark colour, text colour, interval colour) for a family, or ink for the rest."""
+    if COLOUR == "none" or key not in agstyle.FAMILY:
+        return INK, INK, WHISKER
+    import matplotlib.colors as mcolors
+    c = agstyle.FAMILY[key]
+    dark, k = mcolors.to_rgb(c), 0
+    while _contrast_on_white(dark) < TEXT_CONTRAST:
+        dark, k = tuple(v * 0.95 for v in dark), k + 1
+        assert k < 60, key
+    return c, dark, agstyle.tint(c, CI_TINT)
+
+
+def summary_mark(ax, rate, ci, y, color=INK):
     """A filled diamond at the pooled rate, on a dark interval line."""
-    ax.plot([xmm(ci[0]), xmm(ci[1])], [y, y], color=INK, lw=0.9, solid_capstyle="butt",
+    ax.plot([xmm(ci[0]), xmm(ci[1])], [y, y], color=color, lw=0.9, solid_capstyle="butt",
             zorder=4)
     ax.add_patch(RegularPolygon((xmm(rate), y), 4, radius=DIAMOND_R, orientation=0,
-                                fc=INK, ec="white", lw=0.3, zorder=5))
+                                fc=color, ec="white", lw=0.3, zorder=5))
 
 
 def build(outdir: Path, grouping: str = GROUPING):
@@ -195,14 +232,15 @@ def build(outdir: Path, grouping: str = GROUPING):
 
     for key, head, head_y, ys in rows:
         r = rate[key]
+        mark_c, text_c, ci_c = family_ink(key)
         if grouping == "family":
-            text(ax, X_HEAD, head_y, head, va="center")
-            text(ax, X_LABEL, head_y, f"{r:.1%}", ha="right", va="center")
+            text(ax, X_HEAD, head_y, head, va="center", color=text_c)
+            text(ax, X_LABEL, head_y, f"{r:.1%}", ha="right", va="center", color=text_c)
         else:
             text(ax, X_LABEL, head_y, f"{head}  {r:.1%}", ha="right", va="center")
         if key in summ:
             assert abs(summ[key][0] - r) < 1e-9, f"{key}: two rates for one group"
-            summary_mark(ax, *summ[key], head_y)
+            summary_mark(ax, *summ[key], head_y, color=mark_c)
         y_top, y_bot = ys[0][1] - 1.2, ys[-1][1] + 1.2
         if grouping == "gating":
             ax.plot([xmm(r), xmm(r)], [y_top, y_bot], color=INK, lw=0.6, zorder=2)
@@ -212,13 +250,13 @@ def build(outdir: Path, grouping: str = GROUPING):
             t = text(ax, X_LABEL, yy, lab, color=MUTED, ha="right", va="center")
             assert X_LABEL - text_extent_mm(fig, t)[0] > 0.3, f"{k}: label runs off the page"
             lo, hi = v["ci"]
-            ax.plot([xmm(lo), xmm(hi)], [yy, yy], color=WHISKER, lw=0.7, solid_capstyle="butt",
+            ax.plot([xmm(lo), xmm(hi)], [yy, yy], color=ci_c, lw=0.7, solid_capstyle="butt",
                     zorder=2)
             if k in hollow:
-                ax.add_patch(Circle((xmm(v["judged"]), yy), DOT_R - 0.12, fc="white", ec=INK,
-                                    lw=0.8, zorder=3))
+                ax.add_patch(Circle((xmm(v["judged"]), yy), DOT_R - 0.12, fc="white",
+                                    ec=mark_c, lw=0.8, zorder=3))
             else:
-                ax.add_patch(Circle((xmm(v["judged"]), yy), DOT_R, fc=INK, ec="white",
+                ax.add_patch(Circle((xmm(v["judged"]), yy), DOT_R, fc=mark_c, ec="white",
                                     lw=0.3, zorder=3))
 
     if hollow:
