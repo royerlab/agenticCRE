@@ -124,6 +124,21 @@ Tests can be marked for selective running:
 @pytest.mark.slow        # Takes >10 seconds
 ```
 
+### Live, billed LLM API tests
+
+A test that sends a real request to a paid provider API carries `@pytest.mark.e2e` **and** is
+gated on `AGENTICCRE_LIVE_LLM_TESTS=1`, so an exported `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`
+alone never spends money. The pre-commit sweep (`-m "not e2e and not slow"`) stays offline.
+
+```bash
+# Opt in explicitly; the key is still required on top of this.
+AGENTICCRE_LIVE_LLM_TESTS=1 TEST_MODE=full pytest tests/test_llm_backends.py -m e2e -k Integration
+```
+
+Model ids for those tests live in one module-level constant per provider
+(`CLAUDE_LIVE_MODEL`, `OPENAI_LIVE_MODEL` in `tests/test_llm_backends.py`), each overridable via
+`AGENTICCRE_LIVE_CLAUDE_MODEL` / `AGENTICCRE_LIVE_OPENAI_MODEL`.
+
 Run specific markers:
 
 ```bash

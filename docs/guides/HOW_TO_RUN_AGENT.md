@@ -78,7 +78,9 @@ Arguments:
 
 Options:
   -o, --organism TEXT      Target organism (default: zebrafish)
-  -m, --model TEXT         Claude model to use (default: claude-sonnet-4-5-20250929)
+  -m, --model TEXT         Claude model to use (default: claude-opus-4-7 for
+                           --engine sdk; claude-opus-4-6 for --engine legacy
+                           and --dry-run)
   --max-turns INTEGER      Maximum conversation turns (default: 20)
   -O, --output PATH        Output directory for results
   -i, --interactive        Interactive mode (prompt for goal)
@@ -223,7 +225,7 @@ from agenticcre.sdk import AgenticCREClient
 # Initialize client
 client = AgenticCREClient(
     organism="zebrafish",
-    model="claude-sonnet-4-5-20250929",
+    model="claude-opus-4-6",
     execution_mode="auto",  # or "slurm" or "direct"
     verbose=True
 )

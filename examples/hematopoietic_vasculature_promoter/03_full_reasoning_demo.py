@@ -69,7 +69,7 @@ if use_api:
     print("=" * 80)
     print()
 
-    meta = MetaAgent(organism="zebrafish", model="claude-sonnet-4-5-20250929", verbose=True)
+    meta = MetaAgent(organism="zebrafish", model="claude-opus-4-6", verbose=True)
 
     try:
         result = meta.design(query, max_replanning_attempts=1)

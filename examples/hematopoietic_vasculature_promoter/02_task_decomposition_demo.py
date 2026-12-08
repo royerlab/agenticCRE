@@ -75,7 +75,7 @@ print()
 if use_api:
     print("Calling Claude API for task decomposition...")
     print()
-    planner = TaskPlanner(model="claude-sonnet-4-5-20250929")
+    planner = TaskPlanner(model="claude-opus-4-6")
 
     try:
         plan = planner.create_plan(goal)
