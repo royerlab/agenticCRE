@@ -1,6 +1,7 @@
 """Build and install real distributions without relying on a source checkout."""
 
 import ast
+import importlib.util
 import os
 from pathlib import Path
 import shutil
@@ -42,13 +43,39 @@ LICENSE_FILES = (
 )
 
 
-def _run(args, cwd, env):
+def _run_argv(argv, cwd, env):
     result = subprocess.run(
-        [sys.executable, *args], cwd=cwd, env=env,
+        argv, cwd=cwd, env=env,
         text=True, capture_output=True, timeout=180,
     )
     assert result.returncode == 0, result.stdout + result.stderr
     return result.stdout
+
+
+def _run(args, cwd, env):
+    return _run_argv([sys.executable, *args], cwd, env)
+
+
+def _install_argv(artifact, target):
+    """Pick an installer that can put *artifact* into *target* with no index.
+
+    `python -m pip` is used whenever this interpreter has pip, so the Linux CI
+    venv runs exactly the command this test has always run. A `uv` venv ships
+    no pip module at all (README, "macOS (Apple Silicon) with `uv`"), and there
+    the install fell over with "No module named pip" (issue #625). Fall back to
+    `uv pip` against this same interpreter: `--offline` is uv's PIP_NO_INDEX,
+    and uv writes no .pyc unless asked, so `--no-compile` needs no counterpart.
+    """
+    if importlib.util.find_spec("pip") is not None:
+        return [sys.executable, "-m", "pip", "install", "--no-deps",
+                "--no-build-isolation", "--no-compile",
+                "--target", str(target), str(artifact)]
+    uv = shutil.which("uv")
+    if uv is not None:
+        return [uv, "pip", "install", "--python", sys.executable, "--no-deps",
+                "--no-build-isolation", "--offline",
+                "--target", str(target), str(artifact)]
+    pytest.skip("installing the built distribution needs either pip or uv on PATH")
 
 
 @pytest.fixture(scope="module")
@@ -92,8 +119,7 @@ def test_installed_distribution_retains_runtime_resources(distributions, artifac
     unrelated = root / "configs" / "constructs.yaml"
     unrelated.parent.mkdir(exist_ok=True)
     unrelated.write_text("not_the_reporter_config: true\n")
-    _run(["-m", "pip", "install", "--no-deps", "--no-build-isolation", "--no-compile",
-          "--target", str(target), str(artifact)], outside, env)
+    _run_argv(_install_argv(artifact, target), outside, env)
     for filename in LICENSE_FILES:
         # Older setuptools flattens license paths. Each notice has a unique basename.
         installed, = target.glob(f"agenticcre-*.dist-info/**/{Path(filename).name}")
