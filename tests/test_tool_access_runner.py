@@ -7,6 +7,7 @@ import importlib.util
 import json
 import math
 from pathlib import Path
+import sys
 import threading
 
 from claude_agent_sdk import ResultMessage, SystemMessage
@@ -18,6 +19,12 @@ SPEC = importlib.util.spec_from_file_location("tool_access_runner", SCRIPT)
 runner = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(runner)
 DNA = "ACGT" * 50
+
+# Only the attempt that really executes arm code goes through sandbox_exec, which is
+# Linux-only (unshare, bind mounts, PR_SET_NO_NEW_PRIVS). The rest of this module is
+# budget/validation/SDK-stream logic and runs anywhere, so the mark stays per-test.
+requires_linux_namespaces = pytest.mark.skipif(
+    sys.platform != "linux", reason="sandbox_exec requires Linux mount/pid/net namespaces")
 
 
 class FakeBackend:
@@ -144,6 +151,7 @@ def fake_query_factory(arm):
     return fake_query
 
 
+@requires_linux_namespaces
 def test_paired_generalist_tools_public_visibility_and_validation(tmp_path):
     configs = {}
     for arm in ("B", "C"):
