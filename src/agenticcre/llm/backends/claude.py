@@ -109,9 +109,10 @@ class ClaudeBackend(LLMBackend):
 
         Args:
             model: Model identifier. For Anthropic API:
-                - "claude-opus-4-6" (default, most capable)
-                - "claude-sonnet-4-5-20250929" (balanced)
-                - "claude-haiku-3-5-20241022" (fastest)
+                - "claude-opus-4-6" (default; temperature-safe, used by the
+                  legacy CLI engine and AgenticCREClient)
+                - "claude-opus-4-7" (used by AgenticCREAgent / the SDK engine;
+                  rejects a raw `temperature`)
                 For HPC vLLM endpoints (with base_url):
                 - "meta-llama/Llama-3.1-70B-Instruct"
                 - "Qwen/Qwen2.5-72B-Instruct"

@@ -82,7 +82,7 @@ if use_api:
     print("  - What are the off-target considerations?)")
     print()
 
-    planner = TaskPlanner(model="claude-sonnet-4-5-20250929")
+    planner = TaskPlanner(model="claude-opus-4-6")
 
     try:
         goal = planner.parse_goal(query, organism="zebrafish")

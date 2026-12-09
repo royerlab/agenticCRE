@@ -530,20 +530,50 @@ class TestOllamaBackendMocked:
 
 
 # ============================================================================
-# Integration Tests (Optional - Require API Keys)
+# Integration Tests (live, BILLED API calls - opt-in only)
 # ============================================================================
+#
+# These send real requests to a paid provider API. A key alone is not consent:
+# the README's "Set up access to the language model" section leaves every user
+# with ANTHROPIC_API_KEY exported, and the pre-commit sweep
+# (`make test` / `pytest tests/ -m "not e2e and not slow"`) must stay offline.
+#
+# So they are gated twice:
+#   1. @pytest.mark.e2e  - pyproject.toml defines e2e as "requiring GPU and API
+#      access", which is exactly what these need. TEST_MODE=fast/standard also
+#      skip the marker (tests/conftest.py).
+#   2. AGENTICCRE_LIVE_LLM_TESTS=1 - an explicit opt-in on top of the key.
+#
+# To run them:
+#     AGENTICCRE_LIVE_LLM_TESTS=1 TEST_MODE=full pytest tests/test_llm_backends.py \
+#         -m e2e -k Integration
+#
+# One model constant per provider, overridable without editing this file.
+# Keep them pointed at a model the repo itself currently uses.
+LIVE_LLM_OPT_IN = os.getenv("AGENTICCRE_LIVE_LLM_TESTS", "").lower() in ("1", "true", "yes")
+LIVE_LLM_OPT_IN_REASON = (
+    "live, billed API test - set AGENTICCRE_LIVE_LLM_TESTS=1 to run"
+)
 
+# ClaudeBackend's own default (src/agenticcre/llm/backends/claude.py) and the
+# temperature-safe default the CLI picks for the legacy engine.
+CLAUDE_LIVE_MODEL = os.getenv("AGENTICCRE_LIVE_CLAUDE_MODEL", "claude-opus-4-6")
+OPENAI_LIVE_MODEL = os.getenv("AGENTICCRE_LIVE_OPENAI_MODEL", "gpt-4o-mini")
+
+
+@pytest.mark.e2e
+@pytest.mark.skipif(not LIVE_LLM_OPT_IN, reason=LIVE_LLM_OPT_IN_REASON)
 @pytest.mark.skipif(
     not os.getenv("ANTHROPIC_API_KEY"),
     reason="ANTHROPIC_API_KEY not set"
 )
 class TestClaudeBackendIntegration:
-    """Integration tests for Claude backend (requires API key)."""
+    """Integration tests for Claude backend (live API call - costs money)."""
 
     def test_real_chat(self):
         from agenticcre.llm.backends.claude import ClaudeBackend
 
-        backend = ClaudeBackend(model="claude-sonnet-4-5-20250929")
+        backend = ClaudeBackend(model=CLAUDE_LIVE_MODEL)
         response = backend.chat(
             messages=[{"role": "user", "content": "Say 'hello' and nothing else."}],
             max_tokens=10,
@@ -553,17 +583,19 @@ class TestClaudeBackendIntegration:
         assert response.usage.total_tokens > 0
 
 
+@pytest.mark.e2e
+@pytest.mark.skipif(not LIVE_LLM_OPT_IN, reason=LIVE_LLM_OPT_IN_REASON)
 @pytest.mark.skipif(
     not os.getenv("OPENAI_API_KEY"),
     reason="OPENAI_API_KEY not set"
 )
 class TestOpenAIBackendIntegration:
-    """Integration tests for OpenAI backend (requires API key)."""
+    """Integration tests for OpenAI backend (live API call - costs money)."""
 
     def test_real_chat(self):
         from agenticcre.llm.backends.openai import OpenAIBackend
 
-        backend = OpenAIBackend(model="gpt-4o-mini")
+        backend = OpenAIBackend(model=OPENAI_LIVE_MODEL)
         response = backend.chat(
             messages=[{"role": "user", "content": "Say 'hello' and nothing else."}],
             max_tokens=10,
