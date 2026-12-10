@@ -14,3 +14,8 @@ The package version in `pyproject.toml` is 0.1.0. The repository has no version 
 - `ACKNOWLEDGMENTS.md`.
 - The "How to contribute" workflow section in `CONTRIBUTING.md`.
 - The citation section and the badges in `README.md`.
+
+### Changed
+
+- `HANDOFF-2026-11-25.md` moved from the repository root to `docs/reviews/handoff-2026-11-25.md`.
+- The root `reviews/` directory moved to `docs/reviews/codebase-audit-2026-07-11/`.
