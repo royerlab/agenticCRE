@@ -6,7 +6,7 @@ This file provides context for AI assistants working on this codebase.
 
 AgenticCRE is an agentic toolkit for cis-regulatory element (CRE) design using Claude AI.
 - **SDK** (`src/agenticcre/sdk/`): Python client for programmatic access
-- **Skills** (`src/agenticcre/skills/`): 12 role/model SDK skills (biologist, comp-biologist, ai-ml-scientist + per-model: decima, daniodecima, borzoi, grelu-*, alphagenome, enformer, model-selection). Loaded by `agenticcre.skills.load_skill()`, which returns a body only when the SKILL.md frontmatter says `status: production`; four role skills are still `scaffold-pending-curation` and load as an empty string. *Note*: an older root-level `skills/` directory with task-typed slash commands was archived to `_archive/plugin-skills-2026-01/` on 2026-05-19 — no code depended on it.
+- **Skills** (`src/agenticcre/skills/`): 13 role/model SDK skills (biologist, comp-biologist, ai-ml-scientist + per-model: decima, daniodecima, borzoi, grelu-*, alphagenome, enformer, mammalian, model-selection). Loaded by `agenticcre.skills.load_skill()`, which returns a body only when the SKILL.md frontmatter says `status: production`; the three role skills and model-selection are still `scaffold-pending-curation` and load as an empty string. *Note*: an older root-level `skills/` directory with task-typed slash commands was archived to `_archive/plugin-skills-2026-01/` on 2026-05-19 — no code depended on it.
 - **Tools**: Decima predictions (zebrafish), gReLU predictions (human/mouse via Borzoi + ATAC-CATlas + MPRA-Gosai), CZ CELLxGENE Census discovery (celltype/tissue/DE genes), motif analysis, sequence optimization. (CODA/Malinois deprecated — use `grelu_optimize(model='mpra-gosai')`.)
 
 For changes or manuscript claims about Biologist data retrieval, consult the [retrieval criteria](scripts/biologist_eval/retrieval.md) and [dated validation evidence](docs/validation/).
@@ -207,13 +207,13 @@ Test modes (`TEST_MODE` env var): `fast` (mock everything, default), `standard` 
 | 2026-05 | Repo refactor pass (PRs #140, #141, #143–#147, #149, #155, #160): REPL+log-dir CLI; docs reorg; scripts archive (13 dormant subdirs → `_archive/scripts-2026-05/` with sub-agent role grouping in READMEs); plugin-skills archive (root `skills/` + `plugin-manifest.json` → `_archive/plugin-skills-2026-01/`); CLAUDE.md trim 795→~250 lines + accuracy fixes; worktree-doc rule | `_archive/scripts-2026-05/README.md`, `_archive/plugin-skills-2026-01/README.md` |
 | 2026-05 | M6 review pipeline (PR #137 + #139): `agenticcre review` with tight-loop collapse (27%→96% effective visibility on the production MHB bundle), deterministic `has_blocking_issues` gate, "Reasoning visibility ≠ scientific performance" framing + Scientific output section. Default model bumped to `claude-opus-4-7` for the 3 active role agents. | `src/agenticcre/cli/review.py`, `src/agenticcre/sdk_agents.py` |
 | 2026-05 | Role-based agent refactor (PR-C): biologist / ai-ml-scientist / comp-biologist; D-1 tool dispatchers (`predict_activity`, `filter_celltypes`, `list_celltypes`, `optimize_sequence`); D-6 clarification gate | `docs/design/role-based-agent-refactor-DECISIONS.md` |
-| 2026-05 | Pareto-Master MHB: 146 candidates × 4 schemes; 3 wet-lab picks | (none in this repository) |
+| 2026-05 | Pareto-Master MHB: 146 candidates × 4 schemes; 3 wet-lab picks | `analysis/pareto_master_mhb/`, `scripts/pareto_master_mhb/` |
 | 2026-04 | gReLU mammalian support (PR #90, merged): Borzoi human/mouse, ATAC-CATlas, MPRA-Gosai. CODA/Malinois deprecated. | `docs/reference/grelu-doc.md` |
 | 2026-04 | CZ CELLxGENE Census tools (PR #91/#92): `census_browse`, `census_validate_expression`, `census_de_genes` | `docs/reference/census-doc.md` |
 | 2026-03 | Multi-Seed ISM Viewer (PR #48): parallel seed submission + live multi-viewer terminal UI | `docs/architecture/execution-model.md` |
 | 2026-03 | Objective Function Benchmark: 8-way comparison; log_gap is best for lightsheet imaging | `docs/research/MHB-benchmark.md`, `docs/lessons/objective-function-evaluation-protocol.md` |
 | 2026-03 | Claude Agent SDK migration: replaced 1300-line custom loop with `claude-agent-sdk>=0.1.45` | `docs/architecture/sdk-architecture.md` |
-| 2026-03 | AutoDesign V3 → V9 (worktree `agenticCRE-auto-design`): LLM fanout + ISM, 2-phase pipeline | (none in this repository) |
+| 2026-03 | AutoDesign V3 → V9 (worktree `agenticCRE-auto-design`): LLM fanout + ISM, 2-phase pipeline | `auto_design/program_mhb.md`, `analysis/autodesign-mhb/README.md` |
 | 2026-03 | ATAC peak seeds — negative result (PR #75): ATAC specificity ≠ Decima expression specificity | `docs/design/peak-seed-analysis.md` |
 | 2026-03 | Bug fixes (PR #50, merged): `DesignResult.scores`, hook IPC, `AskUserQuestion` turn-loop | `docs/architecture/hook-ipc-modes.md` |
 | 2026-02 | LLM Backend Abstraction (`src/agenticcre/llm/`): Claude, OpenAI, Ollama; HPC vLLM via `ANTHROPIC_BASE_URL` | (none in this repository) |
@@ -472,7 +472,6 @@ When wrapping up a feature worktree / opening a PR, run the finish-worktree skil
 Heavy regenerable data (npz / h5ad / large CSV / SLURM logs) stays gitignored in the worktree under `analysis/<theme>/outputs/` (rule: `analysis/*/outputs/`) and is recorded in the theme README with a regen command.
 
 Promotion **copies** (never moves) artifacts; worktrees are **never** deleted.
-
 
 ### Artifact centralization & public-repo hygiene
 
