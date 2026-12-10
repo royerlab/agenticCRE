@@ -1,0 +1,39 @@
+name: Feature request
+description: Propose a change or an addition to AgenticCRE.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem you want to solve
+      description: Describe what you cannot do today, and why it matters for your work.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: The change you propose
+      description: Describe the behaviour you want. A sketch of a command or API call helps.
+    validations:
+      required: false
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+      description: List other ways to solve the problem, including workarounds you use now.
+    validations:
+      required: false
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Zebrafish design (DanioDecima)
+        - Human or mouse models (gReLU, Borzoi)
+        - CELLxGENE Census discovery
+        - Command-line interface or terminal UI
+        - Installation or data fetch
+        - Documentation
+        - Other
+    validations:
+      required: false
