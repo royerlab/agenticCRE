@@ -68,7 +68,7 @@ Effort values, weakest to strongest: `low` · `medium` · `high` · `xhigh` · `
 ## Run
 
 ```bash
-cd /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-cre-designbench
+cd <path/to/agenticCRE>
 
 TASKS=scripts/cre-designbench/tasks/tasks.jsonl
 OUT=results/cre-designbench/run1

@@ -36,8 +36,8 @@ The six tasks use actual 200-bp sequences recovered from prior tool inputs. The 
 Use the configured gReLu Python with its library directory; no inference runs during the focused unit tests:
 
 ```bash
-LD_LIBRARY_PATH=/home/yang-joon.kim/.conda/envs/gReLu/lib \
-/home/yang-joon.kim/.conda/envs/gReLu/bin/python -B -m pytest -q tests/test_tool_access_*.py
+LD_LIBRARY_PATH=$CONDA_PREFIX/lib \
+python -B -m pytest -q tests/test_tool_access_*.py
 ```
 
 The frozen study manifest and submission receipts are indexed in `analysis/tool-access-evaluation/20261109/`. Live execution requires a separate manifest-bound readiness receipt after reference parity, runtime isolation, API smoke, and independent review pass. This is an internal launch gate; the user has already authorized autonomous execution under the recorded envelope.
