@@ -37,7 +37,7 @@ def daniocell(monkeypatch):
     """Pin the CONFIGURED checkpoint to DanioCell and hand back its vocabulary.
 
     ``_detect_checkpoint`` is the seam the runtime documents for exactly this
-    (``decima_tools.py:226-236``): replacing it needs no checkpoint file. The
+    (in ``decima_tools.py``): replacing it needs no checkpoint file. The
     test then reads the stage it passes OUT of that vocabulary, so it pins
     "the configured checkpoint's own stage", not a literal that is right on one
     checkpoint and refused on the other.
@@ -106,7 +106,7 @@ def test_log_gap_is_the_natural_log_definition_the_optimizer_uses(daniocell):
 
     Until 2026-09-24 this field held ``np.log2(max(T, 1e-8) / max(B, 1e-8))``
     while carrying the name ``log_gap``. Four of the twelve cells in the
-    2026-09-18 Vera batch read their per-target gap from the predictor and the
+    2026-09-18 wet-lab batch read their per-target gap from the predictor and the
     other eight read it from the optimizer, so those four published gaps
     inflated by 1 / ln(2) = 1.442695 and could not be compared with the rest.
 

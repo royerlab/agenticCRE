@@ -10,6 +10,8 @@ Tests cover:
 - I/O operations
 """
 
+import importlib.util
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -365,7 +367,7 @@ class TestStandaloneFunctions:
 
     @pytest.mark.skipif(
         not any(
-            __import__("importlib").util.find_spec(pkg) is not None
+            importlib.util.find_spec(pkg) is not None
             for pkg in ("pyarrow", "fastparquet")
         ),
         reason="pyarrow or fastparquet required for parquet support",

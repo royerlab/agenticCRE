@@ -215,30 +215,6 @@ def test_panel_a_still_shows_the_ism_seed_distribution():
     assert "varied starts" in label
 
 
-def _unused_test_panel_a_shows_the_real_ism_and_gumbel_measurements():
-    m = _load_module()
-    import matplotlib.pyplot as plt
-    fig, ax = plt.subplots()
-    final = _fixture_final()
-    m._panel_a_final_points(ax, final, _fixture_seed_dist(), _fixture_gumbel(), _fixture_repro())
-    order = list(final.sort_values("final_log_gap", ascending=False)["method"])
-    pts = _points(ax)
-    ism = [p for p in pts if abs(p[0] - order.index("ISM")) < 0.45]
-    assert len(ism) == 1 + 4, "1 matched run + 4 fixture varied starts"
-    gum = [p for p in pts if abs(p[0] - order.index("FastSeqProp-Gumbel")) < 0.45]
-    assert len(gum) == 1 + 2, "1 default-HP run + 2 fixture sweep configs"
-    plt.close(fig)
-
-
-def _unused_test_panel_a_ste_extra_excludes_the_matched_run_itself():
-    """reproducibility_spread contains the matched run; only the re-run is 'extra'."""
-    m = _load_module()
-    extra, what = m._extra_measurements("FastSeqProp-STE", _fixture_seed_dist(),
-                                        _fixture_gumbel(), _fixture_repro(), 0.535186)
-    assert extra == pytest.approx([0.531841])
-    assert "re-run" in what
-
-
 def test_panel_a_flags_not_iso_compute():
     m = _load_module()
     import matplotlib.pyplot as plt

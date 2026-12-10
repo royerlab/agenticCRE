@@ -64,16 +64,6 @@ class TestCompatRouting:
 class TestCompatGoalConversion:
     """Tests for goal object to string conversion."""
 
-    def test_string_goal_not_converted(self):
-        compat = MetaAgentCompat()
-        # design() checks isinstance(goal, str) and skips _goal_to_string
-        # We test _goal_to_string directly with a non-string object
-        goal_str = "Design a muscle enhancer"
-        # _goal_to_string is only called for non-string goals; verify
-        # that a string passed to design() would pass straight through
-        # (we can't call design() without a real agent, but the conversion
-        # branch is tested below)
-
     def test_goal_object_with_all_fields(self):
         compat = MetaAgentCompat()
 

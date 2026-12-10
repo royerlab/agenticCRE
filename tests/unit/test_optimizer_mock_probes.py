@@ -590,7 +590,7 @@ def test_fastseqprop_ste_passes_gradient_through_the_argmax():
     """The straight-through estimator must deliver a non-zero input gradient.
 
     A discrete argmax has zero gradient. If the ``hard.detach() + soft -
-    soft.detach()`` term at zebrafish_decima_tools.py:2201 were dropped or
+    soft.detach()`` term in ``optimize_sequence_gradient`` were dropped or
     mis-signed, this gradient would be exactly zero and the optimizer could not
     move. Asserted against the real loop, not the mirror.
     """
@@ -610,7 +610,7 @@ def test_fastseqprop_hard_decode_uses_the_grelu_base_order():
     assert [b for b, _ in sorted(BASE_TO_INDEX_HASH.items(), key=lambda kv: kv[1])
             ][:4] == ["A", "C", "G", "T"]
 
-    # optimize_sequence_gradient decodes with this table at :2234
+    # optimize_sequence_gradient decodes with this table
     tools, _ = make_tools()
     from grelu.sequence.format import strings_to_one_hot
     rng = np.random.RandomState(11)
@@ -711,8 +711,8 @@ def test_gumbel_single_sample_gradient_is_high_variance():
 def test_fastseqprop_never_puts_the_oracle_in_train_mode():
     """Every forward pass, gradient and hard-eval alike, must run in eval().
 
-    Before 2026-08-12 the optimizer called ``self.model.train()`` at :2141 and did
-    not restore ``eval()`` until :2413, so dropout was active and BatchNorm used
+    Before 2026-08-12 the optimizer called ``self.model.train()`` and did
+    not restore ``eval()`` until the loop ended, so dropout was active and BatchNorm used
     batch statistics while mutating its running buffers — which
     ``requires_grad = False`` does not prevent. Two measured consequences:
 
@@ -720,8 +720,8 @@ def test_fastseqprop_never_puts_the_oracle_in_train_mode():
       cancels in log_gap only when T and B move together and did NOT cancel on the
       optimizer's own output (FSP-STE log_gap 0.535 -> 0.861 once re-measured);
     - eval-mode log_gap drifted -0.020359 after 40 train-mode forwards,
-      cumulatively, against a 0.01 threshold — so the periodic hard evaluation
-      at :2238, which runs inside that window, selected a best score against a
+      cumulatively, against a 0.01 threshold — so the periodic hard evaluation,
+      which runs inside that window, selected a best score against a
       moving target.
     """
     tools, _ = make_tools()

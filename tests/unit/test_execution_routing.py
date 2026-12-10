@@ -290,7 +290,7 @@ class TestCreateExecutionRouter:
             assert router_direct.mode == ExecutionMode.DIRECT
 
 
-class TestGetSlumConfig:
+class TestGetSlurmConfig:
     """Tests for SLURM configuration retrieval."""
 
     @pytest.fixture

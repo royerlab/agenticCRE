@@ -46,7 +46,7 @@ import pytest
 
 from agenticcre.tools.zebrafish_decima_tools import ZebrafishDecimaTools
 
-# Recommended for the 12-task Vera batch. NOT the package default, which stays
+# Recommended for the 12-task wet-lab batch. NOT the package default, which stays
 # at 0.1 so single-stage runs and every stored figure keep their scale.
 RECOMMENDED_EPSILON = 0.01
 PACKAGE_DEFAULT_EPSILON = 0.1
@@ -416,12 +416,11 @@ def test_nonzero_epsilon_is_what_makes_brightness_count():
 # ---------------------------------------------------------------------------
 # 4. a degenerate background is FLOORED, not turned into an infinity
 # ---------------------------------------------------------------------------
-# RE-POINTED 2026-09-18. The two tests below asserted the PRE-guard behaviour:
-# +inf for a zero background, nan when the target was zero too. That behaviour
-# is what the guard removed, and removing it is what makes ratio_epsilon 0
-# usable for this batch. They now pin the floor: finite, still inside the
-# soft-min, and flagged. See `_log_gap_guarded` in
-# `agenticcre/tools/zebrafish_decima_tools.py:243`.
+# Without the guard, a zero background gives +inf, and a zero target as well
+# gives nan. The guard removes that behaviour, which is what makes
+# ratio_epsilon 0 usable for this batch. The two tests below pin the floor:
+# finite, still inside the soft-min, and flagged. See `_log_gap_guarded` in
+# `agenticcre/tools/zebrafish_decima_tools.py`.
 
 def _zero_background_panel(target_level):
     """Two groups; the second has five background heads, all reading zero.

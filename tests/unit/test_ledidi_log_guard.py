@@ -3,7 +3,7 @@
 WHAT WAS WRONG. ``ledidi_tools.py`` took a raw log of ``mean + ratio_epsilon``
 in two places: ``_neg_specificity`` (``torch.log``, on the differentiable path)
 and ``_score`` (``np.log``, on the reporting path). Decima heads are
-unconstrained reals, so that argument can be zero or negative, and the Vera
+unconstrained reals, so that argument can be zero or negative, and the wet-lab
 batch runs at ``ratio_epsilon 0``, where there is no additive cushion at all.
 Measured on this tree before the guard landed, torch 2.6.0 / numpy 1.26.4:
 
@@ -15,8 +15,8 @@ Measured on this tree before the guard landed, torch 2.6.0 / numpy 1.26.4:
 and on the torch branch the nan survived ``backward()``: ``d/dT`` and ``d/dB``
 were both nan with zero warnings emitted across the whole forward and backward.
 ``ledidi_edit`` and ``ledidi_optimize`` are both in the batch's
-``OPTIMIZER_TOOLS`` (``scripts/vera-design-batch/run_design_task.py:410-414``),
-so the batch can reach this.
+``OPTIMIZER_TOOLS`` in the design-batch runner used for the wet-lab batch, which
+this repository does not track, so the batch can reach this.
 
 WHY THE PATH IS INERT TODAY, AND WHY THAT IS NOT A REASON TO LEAVE IT. The
 predictions ``ledidi_tools.py`` feeds in come from an exp-activated head
@@ -232,7 +232,7 @@ def test_batched_tensor_is_guarded_elementwise():
 WELL_CONDITIONED = [
     (0.5, 0.05),
     (0.2, 0.05),
-    (4.1e-4, 0.020379),   # the real worst group measured this session: pax2a,
+    (4.1e-4, 0.020379),   # worst group measured on the batch's tasks: pax2a,
                           # "optic cup @ 14-21", gap -3.9041 at ratio_epsilon 0
     (3.14159, 1.0),
     (1e-6, 1e-3),

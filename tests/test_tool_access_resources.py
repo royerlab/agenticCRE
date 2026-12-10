@@ -18,7 +18,7 @@ def test_slurm_counts_allocation_once_not_batch_and_extern():
     assert jobs[0]['gpu_reservation_hours'] == 1.5
     assert jobs[0]['cpu_reservation_hours'] == 12
     assert resources.elapsed_seconds('1-02:03:04.5') == 93784.5
-    cancelled = resources.allocation_rows(raw.replace('COMPLETED', 'CANCELLED by 5223'), {'10': 'study'})
+    cancelled = resources.allocation_rows(raw.replace('COMPLETED', 'CANCELLED by 1000'), {'10': 'study'})
     assert cancelled[0]['terminal'] is True
 
 

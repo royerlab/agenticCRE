@@ -1,4 +1,4 @@
-"""Tests for the mission-control dashboard streaming layout (Variation B).
+"""Tests for the mission-control dashboard streaming layout.
 
 Imports only ``rich`` + ``agenticcre.cli.dashboard`` / ``agenticcre.cli.theme``.
 No GPU / grelu / API-key dependencies. Mirrors ``tests/unit/test_ism_viewer.py``.
@@ -20,7 +20,7 @@ from agenticcre.cli.theme import make_console
 
 # ── Fixtures ──────────────────────────────────────────────────────────
 
-# Region names that build_dashboard() must expose (spec §4.4). These are
+# Region names that build_dashboard() must expose. These are
 # load-bearing: StreamingUI + render_dashboard() address regions by name.
 REGION_NAMES = [
     "goal",
@@ -248,7 +248,7 @@ class TestNoColor:
 
 class TestPanel:
     def test_returns_panel_with_title(self):
-        p = panel(Panel.fit("x") if False else "body-content", "My Title")
+        p = panel("body-content", "My Title")
         assert isinstance(p, Panel)
         # title is wrapped in the agcre.title markup by the helper
         assert "My Title" in str(p.title)

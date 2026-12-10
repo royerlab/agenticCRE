@@ -15,7 +15,7 @@ run_matrix = importlib.util.module_from_spec(_spec)
 sys.modules["run_matrix"] = run_matrix
 _spec.loader.exec_module(run_matrix)
 
-PROXY = "http://sam.clusternet:8000"
+PROXY = "http://llm-proxy.example:8000"
 
 
 class TestBuildConditions:
@@ -122,7 +122,7 @@ class TestDryRun:
             "--models", "claude-opus-4-8,gpt-5",
             "--harness", "on,off",
             "--out", str(tmp_path),
-            "--proxy-url", "http://sam.clusternet:8000",
+            "--proxy-url", "http://llm-proxy.example:8000",
             "--proxy-token", "sk-secret",
             "--dry-run",
         ])

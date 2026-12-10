@@ -1,4 +1,4 @@
-"""Every log the Vera batch executes at ratio_epsilon 0 goes through the guard.
+"""Every log the wet-lab batch executes at ratio_epsilon 0 goes through the guard.
 
 WHY THIS FILE EXISTS, AND WHY IT IS NOT tests/unit/test_background_positivity_guard.py.
 That file pins what the guard DOES. This one pins WHERE IT IS: a guard that
@@ -15,7 +15,7 @@ WHAT THE BATCH RUNS, which is what the scan is configured with:
 multi-target soft-min over the four DanioCell bins ' 10-12' ' 14-21' ' 24-34'
 ' 36-46', ``objective_mode="log_gap"``, in-process ISM, the start-sequence
 score, and the peak re-scoring pass. Every one of the 12 tasks resolves to at
-least 3 target groups (counted from scripts/vera-design-batch/tasks.jsonl:
+least 3 target groups (counted from the batch's tasks.jsonl (not tracked):
 3, 3, 7, 7, 7, 8, 8, 12, 15, 15, 17, 18), so ``use_multitarget`` is True for
 all of them and the single-target branches are dead code for this batch.
 
