@@ -76,7 +76,7 @@ from the other unless both name the checkpoint file.
 ## Where the local files are
 
 ```
-/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/
+<ZEBRAHUB_DECIMA_ROOT>/experiments/
   decima_experiments_20250618_111138/
     pretrained_decima-human_rep0_lr3e-05_seed42/
       version_0/
@@ -181,7 +181,7 @@ is a three-line edit: `record_id`, `filename`, `checksum`.
 Recorded so the check is repeatable.
 
 ```bash
-Z=/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/\
+Z=<ZEBRAHUB_DECIMA_ROOT>/experiments/\
 decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0
 md5sum "$Z/checkpoints/epoch=5-step=5514.ckpt" "$Z/checkpoints/last.ckpt"
 # compare against the `checksum` field in https://zenodo.org/api/records/20348536

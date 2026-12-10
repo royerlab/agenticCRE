@@ -2,7 +2,7 @@
 
 **Date Created:** December 1, 2025
 **Project:** Zebrafish Muscle Enhancer Optimization
-**Location:** `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/reports/muscle_promoters_decima_zf/`
+**Location:** `reports/muscle_promoters_decima_zf/`
 
 ---
 
@@ -18,11 +18,11 @@ This document provides comprehensive information about the Decima model checkpoi
 
 ### Original Optimization (Generated the base data)
 
-**Script:** `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/scripts/design_muscle_enhancer_zebrafish.py`
+**Script:** `scripts/design/design_muscle_enhancer_zebrafish.py`
 
 **Model Checkpoint:**
 ```
-/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0
+$DECIMA_CHECKPOINT_DIR
 ```
 
 **Key Configuration:**
@@ -34,7 +34,7 @@ This document provides comprehensive information about the Decima model checkpoi
 - Cargo: EBFP (717 bp)
 - Max iterations: 50
 
-**Core Tool Class:** `ZebrafishDecimaTools` (in `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/src/agenticcre/tools/zebrafish_decima_tools.py`)
+**Core Tool Class:** `ZebrafishDecimaTools` (in `src/agenticcre/tools/zebrafish_decima_tools.py`)
 
 **Original Output (from optimization):**
 - `zebrafish_muscle_enhancer_opt_history.csv` (50 rounds × sequence + metrics)
@@ -43,7 +43,7 @@ This document provides comprehensive information about the Decima model checkpoi
 
 ---
 
-### Analysis Scripts (Created during this session)
+### Analysis Scripts
 
 #### **Phase 1: Basic Visualization**
 **Script:** `visualize_optimization.py`
@@ -194,7 +194,7 @@ visualize_specificity_metrics.py
 
 **Model Type:** Decima (sequence-to-function model for regulatory elements)
 
-**Source:** `/hpc/mydata/REDACTED-USER/Projects/research/seq2fun/step/decima-main/src/decima/`
+**Source:** `<decima source checkout>/src/decima/`
 
 **Checkpoint Details:**
 - Pre-trained on human data (`pretrained_decima-human`)
@@ -219,7 +219,7 @@ All analysis scripts use the **same prediction function** (`ZebrafishDecimaTools
 
 **Full Path:**
 ```
-/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0/checkpoints/epoch=5-step=5514.ckpt
+$DECIMA_CHECKPOINT_DIR/checkpoints/epoch=5-step=5514.ckpt
 ```
 
 **File Size:** 2.0 GB
@@ -232,7 +232,7 @@ All analysis scripts use the **same prediction function** (`ZebrafishDecimaTools
 
 From `hparams.yaml` located at:
 ```
-/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0/hparams.yaml
+$DECIMA_CHECKPOINT_DIR/hparams.yaml
 ```
 
 #### **Model Configuration:**
@@ -264,7 +264,7 @@ From `hparams.yaml` located at:
 
 There's also a `last.ckpt` checkpoint:
 ```
-/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0/checkpoints/last.ckpt
+$DECIMA_CHECKPOINT_DIR/checkpoints/last.ckpt
 ```
 (Also 2.0 GB, created June 19, 2025)
 
@@ -277,10 +277,12 @@ However, the code specifically uses the **epoch=5** checkpoint by searching for 
 The `ZebrafishDecimaTools` class automatically finds and loads this checkpoint when you provide the experiment directory:
 
 ```python
+import os
+
 from agenticcre.tools.zebrafish_decima_tools import ZebrafishDecimaTools
 
 tools = ZebrafishDecimaTools(
-    checkpoint_dir="/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0",
+    checkpoint_dir=os.environ["DECIMA_CHECKPOINT_DIR"],
     genome='GRCz11',
     tss_location=('4', 29480218),
     window_size=524288,
@@ -302,7 +304,7 @@ The checkpoint contains the full model weights initialized from the human Decima
 ## Directory Structure
 
 ```
-/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0/
+$DECIMA_CHECKPOINT_DIR/
 ├── checkpoints/
 │   ├── epoch=5-step=5514.ckpt    (2.0 GB) ← Used by scripts
 │   └── last.ckpt                  (2.0 GB)
@@ -359,7 +361,7 @@ def _load_model(self):
 
 ## References
 
-- Decima source code: `/hpc/mydata/REDACTED-USER/Projects/research/seq2fun/step/decima-main/src/decima/`
+- Decima source code: `<decima source checkout>/src/decima/`
 - ZebraHub project: Related to zebrafish regulatory sequence analysis
 - Original human Decima: WandB project `grelu/borzoi`
 

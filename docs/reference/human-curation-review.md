@@ -122,7 +122,7 @@ kicked in, so downstream consumers know.
 - Native zebrafish coverage including OTX/EN/GBX/LMX/DMBX/IRX MHB
   drivers — exactly the JASPAR coverage gap memory documents.
 - Shipped with CellOracle on this HPC (path:
-  `/hpc/projects/data.science/yangjoon.kim/celloracle_data/motif_data/`).
+  `<celloracle data>/motif_data/`).
   Wire via env var `AGENTICCRE_CISBP_PWM_DIR`.
 - Two-file format: `CisBP_ver2_Danio_rerio.pfm` (FASTA-like PFM) +
   `CisBP_ver2_Danio_rerio.motif2factors.txt` (paralog/heterodimer
