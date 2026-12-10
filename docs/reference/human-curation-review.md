@@ -1,4 +1,4 @@
-# Human-Curation Review Queue
+# Human-Curation Review Policy
 
 > **Corrections before you read this.** This document ships because shipped code, a shipped
 > skill and a test cite it as the authority for their own behaviour, and they call parts of it
@@ -58,7 +58,8 @@ Three failure modes:
    motif found" does NOT mean "no TF binding here." See §3 below.
 
 The mitigation is **explicit human review** before any of these
-artifacts ship to a paper-grade run. This file is the queue.
+artifacts ship to a paper-grade run. This file sets the policy and
+the principles for that review.
 
 ---
 

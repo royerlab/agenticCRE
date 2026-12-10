@@ -22,7 +22,7 @@ START = (
 )
 
 # Bare element at the TSS, same locus, on both sides. ledidi_edit and
-# decima_predict spell this differently; see tests/e2e/test_ledidi_real_weights.py.
+# decima_predict spell this differently.
 LEDIDI_SCAFFOLD = dict(insertion_site="pIGLET14a", minimal_promoter_seq="", cargo_seq="")
 PREDICT_SCAFFOLD = dict(insertion_site="pIGLET14a", cargo_seq="", legacy_scaffold=True)
 

@@ -12,6 +12,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 from statistics import mean
 
@@ -21,12 +22,8 @@ ARCHIVE = Path(
     "agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged"
 )
 DEFAULT_OUT = Path("analysis/tool-access-evaluation/20261109/inputs")
-CHECKPOINT = Path(
-    "/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/"
-    "decima_experiments_20250618_111138/"
-    "pretrained_decima-human_rep0_lr3e-05_seed42/version_0/checkpoints/"
-    "epoch=5-step=5514.ckpt"
-)
+# Relative to DECIMA_CHECKPOINT_DIR, the Zebrahub Decima version_0 directory.
+CHECKPOINT_FILE = Path("checkpoints/epoch=5-step=5514.ckpt")
 GENOME = Path(
     "/hpc/projects/data.science/yangjoon.kim/zebrahub_multiome/data/"
     "Danio.rerio_ZebraBow_genome/fasta/genome.fa"
@@ -102,12 +99,20 @@ def source_candidate(source: tuple) -> tuple[str, dict, list[float] | None, dict
     return sequence, event, response["predictions"], response
 
 
-def checkpoint_heads() -> list[dict]:
+def checkpoint_path() -> Path:
+    root = os.environ.get("DECIMA_CHECKPOINT_DIR")
+    if not root:
+        raise SystemExit("ERROR: set DECIMA_CHECKPOINT_DIR to the Zebrahub Decima "
+                         "version_0 directory that holds checkpoints/.")
+    return Path(root) / CHECKPOINT_FILE
+
+
+def checkpoint_heads(checkpoint_file: Path) -> list[dict]:
     # mmap keeps the 2 GB state dict off RAM; only data_params metadata is read.
     import pandas as pd
     import torch
 
-    checkpoint = torch.load(CHECKPOINT, map_location="cpu", weights_only=False, mmap=True)
+    checkpoint = torch.load(checkpoint_file, map_location="cpu", weights_only=False, mmap=True)
     df = pd.DataFrame(checkpoint["hyper_parameters"]["data_params"]["tasks"])
     result = [
         {"index": i, "timepoint": str(row.timepoint).strip(),
@@ -122,15 +127,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUT)
     args = parser.parse_args()
+    checkpoint_file = checkpoint_path()
     output_dir = args.output_dir
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    heads = checkpoint_heads()
+    heads = checkpoint_heads(checkpoint_file)
     head_digest = sha_bytes(stable_bytes(heads))
     snapshot = ARCHIVE / "snapshot"
     repo = Path(__file__).resolve().parents[2]
     assets = {
-        "checkpoint": {"path": str(CHECKPOINT), "sha256": sha_file(CHECKPOINT)},
+        "checkpoint": {"path": str(checkpoint_file), "sha256": sha_file(checkpoint_file)},
         "genome_fasta": {"path": str(GENOME), "sha256": sha_file(GENOME)},
         "historical_paths_config": {"path": str(snapshot / "configs/paths.yaml"), "sha256": sha_file(snapshot / "configs/paths.yaml")},
         "historical_construct_config": {"path": str(snapshot / "configs/constructs.yaml"), "sha256": sha_file(snapshot / "configs/constructs.yaml")},

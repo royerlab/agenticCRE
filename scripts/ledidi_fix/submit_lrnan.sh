@@ -14,7 +14,7 @@ cd "$WT"
 source ./scripts/activate_grelu.sh
 ./scripts/assert_agenticcre_tree.sh
 
-export DECIMA_CHECKPOINT_DIR=/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0
+export DECIMA_CHECKPOINT_DIR="${DECIMA_CHECKPOINT_DIR:?set DECIMA_CHECKPOINT_DIR}"
 export DECIMA_SRC_DIR=/hpc/projects/data.science/yangjoon.kim/github_repos/DanioDecima/daniodecima-main/src/decima
 export AGENTICCRE_EXECUTION_MODE=direct
 export PROBE_OUT="$WT/results/ledidi_fix/lrnan_${SLURM_JOB_ID}.json"

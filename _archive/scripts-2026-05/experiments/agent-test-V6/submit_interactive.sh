@@ -49,7 +49,7 @@ echo "ANTHROPIC_API_KEY is set (length: ${#ANTHROPIC_API_KEY} chars)"
 echo ""
 
 # DanioDecima checkpoint path
-DECIMA_CHECKPOINT="/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
+DECIMA_CHECKPOINT="${DECIMA_CHECKPOINT_DIR:?set DECIMA_CHECKPOINT_DIR}"
 
 echo "Submitting interactive job with:"
 echo "  Memory: 64GB"

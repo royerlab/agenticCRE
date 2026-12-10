@@ -42,7 +42,7 @@ echo "  CONDA_PREFIX: $CONDA_PREFIX"
 echo ""
 
 # Set checkpoint directory
-export DECIMA_CHECKPOINT_DIR="/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
+export DECIMA_CHECKPOINT_DIR="${DECIMA_CHECKPOINT_DIR:?set DECIMA_CHECKPOINT_DIR}"
 
 # Output directory
 OUTPUT_DIR="/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/mhb_design_session_${SLURM_JOB_ID}"

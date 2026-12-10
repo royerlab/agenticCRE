@@ -33,11 +33,12 @@ jobs:
         run: |
           # Match `!` immediately followed by a backtick-quoted command.
           # This is the syntax that triggers the bwrap sandbox.
-          # .claude/skills/finish-worktree/SKILL.md names the pattern
-          # inside a prose warning (`` !`backtick` ``); that line is
-          # excluded.
+          # A prose warning may name the pattern as the code span
+          # `` !`backtick` ``. Lines that hold that exact span are
+          # excluded by content, so the check does not depend on a line
+          # number.
           if grep -rPn '\!`[^`]+`' src/agenticcre/skills/ .claude/skills/ \
-              | grep -vF '.claude/skills/finish-worktree/SKILL.md:30:'; then
+              | grep -vF '`` !`backtick` ``'; then
             echo ""
             echo "ERROR: Found !\`backtick\` patterns in SKILL.md files."
             echo ""

@@ -243,6 +243,7 @@ print("VALUE FOR RESEARCH/METHODS PAPERS")
 print("=" * 80)
 print()
 
+print('The paragraph below is canned illustration. It does not describe this run.')
 print("With this reasoning trace, you can write:")
 print()
 print('  "To design temporal control of hematopoietic vasculature expression,')

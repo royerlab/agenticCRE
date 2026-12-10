@@ -45,7 +45,10 @@ import seaborn as sns
 import scanpy as sc
 
 # Add the archived scripts directory to path (resolved from this file)
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+try:
+    PROJECT_ROOT = Path(__file__).resolve().parents[1]
+except NameError:  # run as a notebook cell: the kernel starts in notebooks/
+    PROJECT_ROOT = Path.cwd().resolve().parent
 sys.path.insert(0, str(PROJECT_ROOT / "_archive" / "scripts-2026-05" / "consolidation"))
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
