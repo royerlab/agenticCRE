@@ -4,8 +4,7 @@ Use the candidate wheel and its pinned Claude Agent SDK. Keep the SDK's bundled
 Claude executable. The default execution profile is `tool-only`.
 
 This procedure tests terminal control first. It does not qualify model predictions,
-an installed scheduler workflow, or a complete design. See the
-[launch check results](../reviews/v1-launch-2026-11-14/CHECK_RESULTS.md) for executed evidence.
+an installed scheduler workflow, or a complete design.
 
 ## 1. Check the installed CLI
 
