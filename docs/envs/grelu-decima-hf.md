@@ -46,7 +46,7 @@ imports.
 From the mammalian worktree root:
 
 ```bash
-cd /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-mammalian
+cd <path/to/agenticCRE>
 bash scripts/envs/create_grelu_decima_hf.sh
 ```
 

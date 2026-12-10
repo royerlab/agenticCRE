@@ -9,7 +9,7 @@
 > seed-strategy guidance it gives the agent.
 
 **Branch**: `seed-seq-init`
-**Worktree**: `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration`
+**Worktree**: `agenticCRE-seed-exploration`
 **PR**: https://github.com/royerlab/agenticCRE/pull/18
 
 ## Motivation

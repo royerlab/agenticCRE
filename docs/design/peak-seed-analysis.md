@@ -125,6 +125,6 @@ All 5 tissue types show strong ATAC accessibility specificity. Neuron/optic cup 
 
 ## Worktree
 
-- Path: `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-ATAC-peak-seeds`
+- Path: `agenticCRE-ATAC-peak-seeds`
 - Branch: `ATAC-peak-seeds`
 - Created from: `main` (commit d91f82a)

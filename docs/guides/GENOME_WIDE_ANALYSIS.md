@@ -14,7 +14,7 @@ The easiest way to run the entire pipeline:
 
 ```bash
 # Submit job with your GTF file
-sbatch scripts/submit_genome_wide_prediction.sh /hpc/reference/sequencing_alignment/alignment_references/zebrafish_genome_GRCz11/genes/genes.gtf.gz
+sbatch scripts/submit_genome_wide_prediction.sh <path/to/genes.gtf.gz>
 ```
 
 This will:
@@ -372,9 +372,8 @@ If you use this pipeline in your research, please cite:
 
 For questions or issues:
 1. Check this documentation
-2. Review plan file: `~/.claude/plans/hashed-giggling-finch.md`
-3. Check log files in `reports/`
-4. Open an issue on GitHub
+2. Check log files in `reports/`
+3. Open an issue on GitHub
 
 ## Advanced Usage
 

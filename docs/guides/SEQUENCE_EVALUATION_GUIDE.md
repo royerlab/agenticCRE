@@ -59,7 +59,7 @@ Scans a DNA sequence for transcription factor binding sites using position weigh
 
 **Motif Database**:
 - **Source**: J. Vierstra consensus PWMs (vertebrate TFs)
-- **Location**: `/hpc/mydata/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/grelu/resources/meme/jvierstra_consensus_pwms.meme`
+- **Location**: `$CONDA_PREFIX/lib/python3.10/site-packages/grelu/resources/meme/jvierstra_consensus_pwms.meme`
 - **Format**: MEME v4 format
 - **Size**: 637 vertebrate TF motifs
 - **Content**: Consensus PWMs derived from chromatin accessibility data
@@ -344,7 +344,7 @@ torch: 2.0+ (for ISM if needed)
 ### Conda Environment
 
 ```bash
-conda activate /hpc/mydata/yang-joon.kim/.conda/envs/gReLu
+conda activate gReLu
 ```
 
 **Key Packages**:
@@ -447,7 +447,7 @@ print(f"Motifs found: {len(results['motifs_df'])}")
 
 ```bash
 # Activate environment
-conda activate /hpc/mydata/yang-joon.kim/.conda/envs/gReLu
+conda activate gReLu
 
 # Run evaluation
 python scripts/evaluate_sequence.py \
@@ -613,22 +613,22 @@ The modular design allows:
 
 ### Core Script
 ```
-/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/scripts/evaluate_sequence.py
+scripts/evaluate_sequence.py
 ```
 
 ### Motif Database
 ```
-/hpc/mydata/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/grelu/resources/meme/jvierstra_consensus_pwms.meme
+$CONDA_PREFIX/lib/python3.10/site-packages/grelu/resources/meme/jvierstra_consensus_pwms.meme
 ```
 
 ### Evolved Sequences
 ```
-/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/directed_evo_celltypes_16hpf/designs/{celltype}_{approach}/optimized_sequence.txt
+results/directed_evo_celltypes_16hpf/designs/{celltype}_{approach}/optimized_sequence.txt
 ```
 
 ### Example Output
 ```
-/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/evaluation/{celltype}_{approach}/
+results/evaluation/{celltype}_{approach}/
 ```
 
 ---
@@ -684,7 +684,7 @@ motifs_df = scan_for_motifs(sequence, pval_threshold=0.01)  # Less stringent
 
 **Solution**: Ensure correct conda environment:
 ```bash
-conda activate /hpc/mydata/yang-joon.kim/.conda/envs/gReLu
+conda activate gReLu
 ```
 
 #### 4. Empty ISM Scores

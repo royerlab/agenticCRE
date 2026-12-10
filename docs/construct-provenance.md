@@ -7,7 +7,7 @@ The compatibility field `transcript_leader` names the spacer after the cloned
 promoter fragment; it does **not** establish the biological TSS or full 5′ UTR.
 
 Independent sequence extraction on 2026-10-01 from the seven returned GenBank
-maps under `/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-validation/constructs`
+maps under `<validation directory>/constructs`
 found six exact minP copies, each followed by `GCAAAC` then the exact registry FP.
 The three NOTO_v2 maps have minP at 2473–2601 and FP at 2608 (1-based).
 The Hs_T3 map has minP at 2682–2810 and FP at 2817; both MHB maps match

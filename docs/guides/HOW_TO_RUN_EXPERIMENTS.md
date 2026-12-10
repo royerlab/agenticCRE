@@ -7,7 +7,7 @@ This guide shows you how to run the agent to design a synthetic muscle enhancer 
 ## Quick Start
 
 ```bash
-cd /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE
+cd <path/to/agenticCRE>
 bash scripts/design/run_muscle_design.sh
 ```
 
@@ -406,7 +406,7 @@ The zebrafish-specific approach automatically saves:
 **Solution:** Check the checkpoint path in `src/agenticcre/tools/grelu_tools.py`:
 ```python
 checkpoint_paths = {
-    'human': '/hpc/scratch/group.data.science/REDACTED-USER/...'
+    'human': '<scratch directory>/...'
 }
 ```
 
@@ -429,7 +429,7 @@ device = 'cpu'
 **Solution:** Request GPU node:
 ```bash
 srun --gres=gpu:1 --pty bash
-cd /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE
+cd <path/to/agenticCRE>
 bash scripts/design/run_muscle_design.sh
 ```
 
