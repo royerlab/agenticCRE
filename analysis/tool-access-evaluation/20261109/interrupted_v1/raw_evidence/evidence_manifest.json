@@ -105,7 +105,7 @@
       "bytes": 1113,
       "derived": false,
       "path": "control-resume-v1/resume_ready.json",
-      "sha256": "aacfbc740f24ef3de4371cae810781790dcbe837f0e8b7b359d1259b23e84fcb"
+      "sha256": "e6b9e774c01075e920046b42aa360ed1ef39614aef40232c9c6bcbbc9ec134cd"
     },
     {
       "bytes": 1577,
@@ -135,7 +135,7 @@
       "bytes": 986,
       "derived": false,
       "path": "launch_ready.json",
-      "sha256": "8ee3097afdf1000db9d5af7b04852bac59672cb5b61aadf564407e08ac59095c"
+      "sha256": "55e64c3d6c1524f8cd7bfa75e1094756511bc89f83fec9495e68059f53bc704e"
     },
     {
       "bytes": 11427,

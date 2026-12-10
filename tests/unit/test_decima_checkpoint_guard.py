@@ -192,8 +192,7 @@ def test_runner_has_no_builtin_checkpoint_path():
         re.MULTILINE,
     ), "DEFAULT_CHECKPOINT_DIR must stay empty when nothing is configured"
 
-    # The placeholder is named in the comment that explains why it was removed.
-    # It must not come back as a value, so check the code lines only.
+    # The placeholder must not come back as a value, so check the code lines only.
     code = [ln for ln in text.splitlines() if not ln.lstrip().startswith("#")]
     assert not [ln for ln in code if "REDACTED-USER" in ln], (
         "REDACTED-USER is a placeholder, not a path. It must not appear in code."

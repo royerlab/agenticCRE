@@ -110,7 +110,7 @@ examples/drl/
 
 ## What this example implements
 
-1. `lateral_plate_mesoderm` is already in KNOWN_MARKERS (`src/agenticcre/sdk/tools/motif_validate_tools.py:203`)
+1. `lateral_plate_mesoderm` is already in KNOWN_MARKERS (`src/agenticcre/sdk/tools/motif_validate_tools.py:201`)
 2. Write `01_explore_target.py` (thin wrapper)
 3. Write `02_design_lpm_cre.py` (copy from tbxta, change 4 config lines)
 4. Write `03_motif_analysis.py` (copy from tbxta, change config + update expected motifs table)

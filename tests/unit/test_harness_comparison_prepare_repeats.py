@@ -134,7 +134,7 @@ def test_stage_manifest_has_exact_balanced_scope_and_aggregates_rep0_to_rep2(tmp
             assert "deferred_analysis/assessed_evaluations/" in row["evaluation_path"]
             assert row["assessment_state"] == "completed_review_artifact"
         else:
-            assert "followup_review/assessments/" in row["assessment_path"]
+            assert row["assessment_path"].startswith(str(review_root / "assessments") + "/")
             assert row["assessment_state"] == "not_yet_graded"
             assert row["evaluation_state"] == "not_yet_graded"
 

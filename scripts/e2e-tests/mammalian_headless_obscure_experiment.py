@@ -45,7 +45,8 @@ LOG_DIR = str(_REPO_ROOT / "logs" / "mammalian_headless_obscure")
 
 # Obscure target: tuft cell (small intestine). The Census / Cell-Ontology labels
 # are 'tuft cell' (CL:0002204), 'tuft cell of small intestine' (CL:0009080) and
-# 'intestinal tuft cell' (CL:0019032); any of the three is a correct commitment.
+# 'intestinal tuft cell' (CL:0019032), as the pinned Census release serves them;
+# any of the three is a correct commitment.
 # Neutral framing only.
 GOAL = """Design a human tuft cell-specific synthetic enhancer in small intestine
 that avoids activity in enterocyte, goblet cell, Paneth cell, and

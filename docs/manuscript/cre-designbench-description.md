@@ -46,6 +46,7 @@ limited.
 
 Of the 37 tasks, 34 were graded. One task was declined by the model provider under its
 usage policy. Two more stopped inside an optimizer call and produced no design, so they
-were excluded before grading.
+were excluded before grading. The excluded task ids are `Z5` (declined), `X4` and `X5` (no design).
+The counts here come from run4b only. Do not backfill a number from `run3`, which is a separate execution of the same task ids.
 
 This is draft description text for a benchmark that is defined in scripts/cre-designbench/.

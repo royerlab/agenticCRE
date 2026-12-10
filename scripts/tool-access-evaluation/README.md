@@ -8,6 +8,8 @@ This directory contains two separate studies: a read-only audit of historical ag
 
 `reproduce.sh` reads four archives that are not distributed with the repository: the recorded run4 output tree, the designbench portal JSON, the reviewer marks CSV and the harness-comparison pilot root. `inventory_run4b.py` requires `--marks`, `--portal` and `--portal-builder` inputs from those archives, so this stage cannot be rerun from a clean clone.
 
+The committed report under `analysis/tool-access-evaluation/20261108/` is the frozen 20261108 output. `build_report.py` has changed since then, so a new run emits different text, such as the status cell and the closing section.
+
 ## Matched access-layer comparison
 
 The 20261109 study has six tasks, two arms, and two repetitions (24 sessions): two single predictions, two ranking/composition tasks, and two supplied-start, one-round ISM workflows. Both arms receive the same generalist model, resource caps, scientific backend, ordinary sandboxed Python/files/shell, and output contract.

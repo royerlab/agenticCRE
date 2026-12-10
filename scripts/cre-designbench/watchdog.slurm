@@ -71,7 +71,7 @@ while true; do
     echo "Artifacts: $REPO_ROOT/$OUT   (traces/, runs.jsonl)"
   } > "$BODY"
 
-  if [ -n "$MAILTO" ] && [ -x "$SENDER" ]; then
+  if [ -n "$MAILTO" ] && [ -f "$SENDER" ]; then
     python3 "$SENDER" --to "$MAILTO" --subject "$SUBJECT" \
       --stage "$DONE_N/$TOTAL cells" --body-file "$BODY" \
       --thread-file .email-report-thread --lenient >> logs/credb_watchdog_mail.log 2>&1

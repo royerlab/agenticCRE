@@ -89,8 +89,8 @@ Override with the `AGENTICCRE_EXECUTION_MODE` environment variable:
 
 | Value | Behaviour |
 |-------|-----------|
-| `slurm` (default) | Always submit to SLURM (errors if unavailable) |
-| `auto` | SLURM on login nodes, direct on compute nodes |
+| `slurm` | Always submit to SLURM (errors if unavailable) |
+| `auto` (default) | SLURM on login nodes, direct on compute nodes |
 | `direct` | Always run in-process (use when already on a GPU node) |
 
 ## Multi-Seed Non-Blocking Design
