@@ -11,8 +11,6 @@ Python API for use in agenticCRE. Provides three primitives:
 - `de_genes` — Wilcoxon top-N marker genes for a target vs off-target celltypes
   (uses `get_anndata` + `scanpy.tl.rank_genes_groups`, ~30–120s for ≤50k cells).
 
-See `docs/design/census-integration-plan.md` for architecture decisions.
-
 Env requirements:
 - `pip install cellxgene-census` (≥1.17.0)
 - `pip install scanpy` (only needed for `de_genes`)
@@ -59,8 +57,7 @@ ORGANISM_MAP: Dict[str, Tuple[str, str]] = {
 # Census `development_stage` labels have very regular prefixes per organism.
 # A schema probe (2026-05-30) confirmed every prenatal stage label contains
 # one of these substrings; every postnatal label ends in "-old stage".
-# See docs/handoff/mammalian-track-review-handoff-2026-05-25.md for the
-# motivating cardiomyocyte case (84K prenatal vs 1K adult, all under
+# Motivating case: cardiomyocyte (84K prenatal vs 1K adult cells, all under
 # "cardiac muscle cell" not "cardiomyocyte").
 _PRENATAL_STAGE_TOKENS: Tuple[str, ...] = (
     "week post-fertilization",
@@ -316,9 +313,9 @@ def _stratified_cell_ids(
 
     Selection happens on an obs-only frame so the caller can restrict the
     expression fetch with ``obs_coords``.  Fetching first and subsampling after
-    materializes the full cells x genes matrix -- measured at 95 GB RSS for a
-    ``max_cells=4000`` request against human heart, because the "rest" strategy
-    matches every cell in the tissue.
+    materializes the full cells x genes matrix -- very large for a
+    ``max_cells=4000`` request, because the "rest" strategy matches every cell
+    in the tissue.
 
     Two balancing modes, because the two reference strategies group differently:
 

@@ -473,8 +473,8 @@ ATAC_TOOL_SCHEMAS = [
                 },
                 "timepoint": {
                     "type": "string",
-                    "description": "Developmental timepoint",
-                    "default": "16hpf"
+                    "description": "Zebrahub ATAC somite stage, not hpf: 0somites, 5somites, 10somites, 15somites, 20somites or 30somites",
+                    "default": "15somites"
                 },
                 "window": {
                     "type": "integer",

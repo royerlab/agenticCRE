@@ -135,7 +135,7 @@ def _get_builtin_registry() -> Dict[str, Any]:
                 "modalities": ["RNA", "ATAC"],
                 "species": "Danio rerio",
                 "n_cells": 500000,
-                "reference": "Farrell et al., Science 2018",
+                "reference": "Lange et al., Cell 2024",
                 "local_paths": {
                     **({"RNA": zebrahub_rna} if zebrahub_rna else {}),
                     "multiome": str(paths.repo_path("data", "atlases", "zebrahub_multiome_processed.h5ad"))
@@ -143,20 +143,15 @@ def _get_builtin_registry() -> Dict[str, Any]:
             },
             "daniocell": {
                 "name": "DanioCell",
-                "description": "Zebrafish single-cell atlas from Sanger Institute",
-                "url": "https://www.sanger.ac.uk/tool/daniocell/",
+                "description": "Zebrafish single-cell developmental atlas from the Farrell lab (NICHD)",
+                "url": "https://daniocell.nichd.nih.gov/",
                 "data_url": "https://www.ebi.ac.uk/arrayexpress/",
                 "stage_vocabulary": "daniocell-decima-v3",
                 "modalities": ["RNA"],
                 "species": "Danio rerio",
-                # UNVERIFIED placeholders: n_cells, reference, description and
-                # url were never checked against a source, and at least two are
-                # wrong (DanioCell is Sur et al. 2023 from the Farrell lab, not
-                # Wagner et al. 2018 from Sanger). Left as-is rather than
-                # replaced with a second unchecked guess. Only `timepoints`
-                # above is verified against the checkpoint.
-                "n_cells": 100000,
-                "reference": "Wagner et al., Science 2018",
+                # n_cells is not recorded.
+                "n_cells": None,
+                "reference": "Sur et al., 2023",
                 "local_paths": {}
             }
         },

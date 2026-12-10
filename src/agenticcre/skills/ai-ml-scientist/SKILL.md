@@ -3,9 +3,9 @@ role: ai-ml-scientist-agent
 loaded_when: "ai-ml-scientist-agent is delegated prediction + optimization (forward inference + ISM)"
 status: scaffold-pending-curation
 spec_anchors:
-  - DECISIONS.md D-1 (model-agnostic dispatchers — predict_activity / optimize_sequence)
-  - DECISIONS.md D-13 revised 2026-05-07 (forward-pass on candidates + 1–3 separate random-seed ISM runs; no warm-start coupling)
-  - DECISIONS.md D-14 (random seeds belong here, NOT to the biologist)
+  - docs/design/role-based-agent-refactor-DECISIONS.md D-1 (model-agnostic dispatchers — predict_activity / optimize_sequence)
+  - docs/design/role-based-agent-refactor-DECISIONS.md D-13 revised 2026-05-07 (forward-pass on candidates + 1–3 separate random-seed ISM runs; no warm-start coupling)
+  - docs/design/role-based-agent-refactor-DECISIONS.md D-14 (random seeds belong here, NOT to the biologist)
   - docs/reference/human-curation-review.md §4.2
 curation_source: docs/design/skill-drafts/ai-ml-scientist.md (PR #121, awaiting PI curation)
 ---

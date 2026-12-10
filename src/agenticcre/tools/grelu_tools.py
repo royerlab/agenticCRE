@@ -430,9 +430,8 @@ class GReLUTools:
         still raise, because both are caller errors rather than a vocabulary
         miss.
 
-        A run asked for six labels, ran an 8.06 s forward pass, and returned
-        only ``"No track matches celltype query 'T cell'"``. The five index
-        sets that had resolved were discarded with it.
+        Raising on the first miss would discard every index set that had
+        already resolved, after the forward pass had run.
         """
         if not names_or_idx:
             return [], []
@@ -712,11 +711,10 @@ class GReLUTools:
             off_idx = [i for i in off_idx if i not in set(target_idx)]
         else:
             # Implicit "every other track" background. Recorded because it can
-            # be degenerate: a CATlas run against all 202 non-target tracks on
-            # three seeds finished with T=0.9999895, B=0.9999983 and
-            # best_score -8.8e-06, which reads as a completed optimization. An
-            # explicit 8-track panel on the same target reached T=0.994 and a
-            # panel maximum of 0.023.
+            # be degenerate: a CATlas run against every non-target track can
+            # finish with T and B both near 1.0 and a best_score near zero,
+            # which reads as a completed optimization. An explicit small
+            # panel on the same target can separate T from the panel maximum.
             off_target_source = "all_other_tracks"
             off_idx = [i for i in range(len(self._tasks_df)) if i not in set(target_idx)]
 
@@ -827,15 +825,15 @@ class GReLUTools:
 
         best_seqs_per_iter = self._extract_best_per_iter(evolve_df, start_sequence)
 
-        # Release the VRAM the evolve loop cached before re-predicting.  The
-        # 2026-06-02 re-verify OOM'd here on a 40 GB GPU with ~37 GiB still
-        # held by the allocator after evolve, even though evolve itself fit.
+        # Release the VRAM the evolve loop cached before re-predicting.  A
+        # re-verify can OOM here on a 40 GB GPU when the allocator still holds
+        # most of the memory after evolve, even though evolve itself fit.
         self._free_cuda()
 
         # predict_on_seqs retains far more per-sequence activation than evolve's
         # inference path: a single 524 kb Borzoi forward needs ~9 GiB, so a
         # batch of 4 (~37 GiB) OOMs a 40 GB GPU during the attention einsum
-        # (observed 2026-06-02).  Re-predict one sequence at a time for
+        # (observed on a 40 GB GPU).  Re-predict one sequence at a time for
         # insertion-site models; the best-per-iter list is small.
         eval_batch_size = 1 if self.config.get("needs_insertion_site") else int(batch_size)
         pred_batch = self._predict_on_seqs_chunked(best_seqs_per_iter, batch_size=eval_batch_size)

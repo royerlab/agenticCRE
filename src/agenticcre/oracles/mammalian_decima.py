@@ -54,7 +54,7 @@ DEFAULT_DECIMA_REPO_ID = "Genentech/decima-model"
 #: so the safetensors replicate is the default.  ``.ckpt`` stays selectable.
 DEFAULT_DECIMA_FILENAME = "rep0.safetensors"
 LEGACY_DECIMA_FILENAME = "rep0.ckpt"
-# Backwards-compatible alias used by Phase 1/4 wrappers and docs.
+# Backwards-compatible alias used by the wrappers and docs.
 DEFAULT_DECIMA_CHECKPOINT = DEFAULT_DECIMA_REPO_ID
 SUPPORTED_ORGANISMS = frozenset({"human"})
 
@@ -243,8 +243,7 @@ def _validate_hg38_fasta(path: str) -> str:
 def resolve_hg38_fasta() -> str:
     """Locate an hg38 FASTA for sequence extraction.
 
-    genomepy's ``hg38`` install is *not* assumed -- on this cluster only GRCz11
-    and danRer11 are present, and Decima's default ``genome="hg38"`` would
+    genomepy's ``hg38`` install is *not* assumed, and Decima's default ``genome="hg38"`` would
     trigger a UCSC download.  gReLU's ``intervals_to_strings`` accepts a local
     FASTA path, so a configured path wins; ``"hg38"`` is the last resort.
     """

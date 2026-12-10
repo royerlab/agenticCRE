@@ -202,7 +202,7 @@ def design(
     demo_data: Optional[Path] = typer.Option(
         None,
         "--demo-data",
-        help="Directory with pre-run results for demo mode (default: results/muscle-enhancer-test/)"
+        help="Directory with pre-run results for demo mode. No demo bundle ships with the package; supply a directory from your own run."
     ),
     demo_speed: float = typer.Option(
         1.0,
@@ -1055,6 +1055,8 @@ def ism_demo(
     mutated positions light up in their nucleotide color as the
     optimization progresses.
 
+    No demo bundle ships with the package; supply a CSV from your own run.
+
     Examples:
         agenticcre ism-demo --csv results/evolved_promoter.csv
         agenticcre ism-demo --csv results/evolved_promoter.csv --speed 5 --metric log_gap
@@ -1247,6 +1249,8 @@ def seeds_demo(
     expands the best-scoring seed to full render while others stay compact.
     Demonstrates the lead-lock-at-round-N behaviour.
 
+    No demo bundle ships with the package; supply a directory from your own run.
+
     Examples:
         # Auto-discover trajectory.csv in subdirs
         agenticcre seeds-demo results/seed-exploration-log-gap-adaxial_cell/
@@ -1401,7 +1405,7 @@ def review(
     Produces three artifacts in ``session_dir``:
 
     * ``{role}_reasoning_review.md`` — one section per gradable tool
-      call with a 5-axis Likert rubric block to fill in.
+      call with a 4-axis Likert rubric block to fill in.
     * ``reasoning_summary.md`` — run-level coverage stats and gaps.
     * ``reasoning_grading.csv`` — same data, spreadsheet form, for
       inter-rater aggregation later.
@@ -1477,8 +1481,8 @@ def replay(
 
     Recommended speeds:
     \b
-    - ``--length-seconds 300`` (5 min) — talk demo, walkthrough
-    - ``--length-seconds 90``  (90 s) — Fig 1 / loop / social clip
+    - ``--length-seconds 300`` (5 min) — long walkthrough
+    - ``--length-seconds 90``  (90 s) — short looping clip
 
     Screen-record the terminal with asciinema or your tool of choice.
     """

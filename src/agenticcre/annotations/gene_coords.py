@@ -46,8 +46,8 @@ _LAST_ENTREZ_REQUEST = 0.0
 
 # Bound on one NCBI request, in seconds. ``Bio.Entrez._open`` calls
 # ``urlopen(request)`` with no timeout argument (Bio/Entrez/__init__.py:634,
-# biopython 1.85), so without this a stalled connection blocks forever: run3's
-# mammalian_known_cres("MYH7", sources=["ncbi_rfe"]) was killed by the 1800 s
+# biopython 1.85), so without this a stalled connection blocks forever: an earlier
+# evaluation run's mammalian_known_cres("MYH7", sources=["ncbi_rfe"]) was killed by the 1800 s
 # MCP idle limit having sent a request that neither returned nor errored.
 #
 # The worst case differs by phase, and the three phases are not one number.
@@ -63,13 +63,13 @@ _LAST_ENTREZ_REQUEST = 0.0
 #     neither HTTPError nor URLError. Bio.Entrez._open never sees it and never
 #     retries: 1 attempt observed, so 30 s, not 120 s.
 #   * deferred body read: same bare TimeoutError, and it happens after _open has
-#     returned (ncbi_rfe.py:81-83 runs SeqIO.read on the handle). 1 attempt, 30 s.
+#     returned (``fetch_ncbi_rfe_cres`` runs SeqIO.read on the handle). 1 attempt, 30 s.
 ENTREZ_TIMEOUT_SECONDS = 30.0
 ENTREZ_TIMEOUT_ENV = "AGENTICCRE_ENTREZ_TIMEOUT"
 
 # The bound for the request currently in flight ON THIS THREAD. A ContextVar,
 # not ``socket.setdefaulttimeout``: entrez_request runs inside
-# ``asyncio.to_thread`` (mcp/mammalian_server.py:277) and every MCP server here
+# ``asyncio.to_thread`` (in the mammalian MCP server) and every MCP server here
 # is ``create_sdk_mcp_server``, so all five share the agent's process with 54
 # to_thread sites under src/agenticcre/mcp/. A process-global default was
 # measured leaking two ways -- an unrelated socket created while an Entrez call
@@ -159,7 +159,7 @@ def _install_entrez_timeout_hook(entrez: Any) -> bool:
     module-level ``urlopen(request)`` with no timeout argument, so that name is
     the only place a bound can be injected. ``urlopen`` fixes the timeout on the
     socket when it creates it, so the bound covers the deferred read of the
-    returned handle as well -- ncbi_rfe.py:81-83 reads the body after
+    returned handle as well -- ``fetch_ncbi_rfe_cres`` reads the body after
     ``entrez_request`` has returned.
 
     Scope: this rebinds one attribute on ``Bio.Entrez`` and affects only the

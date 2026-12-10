@@ -472,8 +472,8 @@ def _zebrafish_anchors_apply(organism: Optional[str]) -> bool:
     The default is to KEEP them. They are suppressed only when the caller
     names a known organism that is not zebrafish. Gating on
     ``organism == "zebrafish"`` instead would strip them from every call that
-    declares no organism, which in Run3 was every call: the anchors were
-    emitted 9 times, 8 of them on zebrafish designs.
+    declares no organism, which in one earlier evaluation run was every call: the
+    anchors were emitted 9 times, 8 of them on zebrafish designs.
 
     An unrecognised name is not evidence the design is non-zebrafish, so it
     keeps the anchors too. The cost is that an organism typo reads as
@@ -618,8 +618,8 @@ def compute_qc(
         metrics.motifs_found = list(motifs_found) if motifs_found else []
         _found_lower = {m.lower() for m in metrics.motifs_found}
         # Case folding only. It does NOT bridge a PWM label to a gene symbol:
-        # JASPAR "MyoD" still will not match "myod1". In Run3 it changed 3 of
-        # 41 calls, all armA_F3 (MEF2 against Mef2), by one motif each.
+        # JASPAR "MyoD" still will not match "myod1". In one earlier evaluation run it
+        # changed 3 of 41 calls (MEF2 against Mef2), by one motif each.
         metrics.motifs_missing = [
             m for m in expected_motifs if m.lower() not in _found_lower
         ]

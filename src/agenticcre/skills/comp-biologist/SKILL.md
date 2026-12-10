@@ -3,8 +3,8 @@ role: comp-biologist-agent
 loaded_when: "comp-biologist-agent is delegated motif scanning + TF interpretation + off-target audit + revise-loop signaling"
 status: scaffold-pending-curation
 spec_anchors:
-  - DECISIONS.md D-4 (revise loop, capped at 2 rounds, gated by has_blocking_issues)
-  - DECISIONS.md D-7 (classify_tfs reads tf_roles.yaml; top-150 across zf/hu/mo)
+  - docs/design/role-based-agent-refactor-DECISIONS.md D-4 (revise loop, capped at 2 rounds, gated by has_blocking_issues)
+  - docs/design/role-based-agent-refactor-DECISIONS.md D-7 (classify_tfs reads tf_roles.yaml; top-150 across zf/hu/mo)
   - docs/reference/human-curation-review.md §3.1 revised 2026-05-08 (organism-aware default — zebrafish -> CisBP; human/mouse -> JASPAR2024; HOCOMOCO v12 secondary; Vierstra v2 additional option)
   - docs/reference/human-curation-review.md §3.2 (negative-evidence policy — BINDING regardless of curation status)
   - docs/reference/human-curation-review.md §3.3 (required propagation into role description / decision questions / pitfalls / worked example)

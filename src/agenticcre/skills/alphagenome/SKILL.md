@@ -34,7 +34,7 @@ Two reasons:
    in this project was finalized before AlphaGenome's public release.
    Adding it would require revisiting the model-selection decision
    tree and the agent prompts; the work was deferred to keep the
-   NeurIPS 2026 / Nature Methods milestone scope stable.
+   release scope stable.
 2. **API-only access pattern is different.** AlphaGenome is primarily
    API-served (cloud inference) rather than a local-weight model.
    The MCP execution-router design assumes local GPU inference for
@@ -53,7 +53,7 @@ If AlphaGenome becomes part of the project:
 3. Update ``model-selection/SKILL.md`` to add AlphaGenome with the
    1 Mb-context comparison tier — explicitly note that its main
    strength (long-range context, cross-species transfer) is orthogonal
-   to the lab's near-term 200 bp design needs.
+   to the 200 bp design scope of this project.
 4. Flip frontmatter to ``status: production`` and write Inputs /
    Outputs / Default parameters / Tool integration / Trade-offs /
    Citation sections matching ``grelu-borzoi/SKILL.md``, with the

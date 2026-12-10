@@ -141,8 +141,7 @@ STATISTICS_CAVEAT = (
 #:
 #: The caveat quotes two measured quantities, both produced by
 #: ``scripts/maintenance/verify_tf_roles_citations.py`` against the schema-v1
-#: file (``git show release/v1-public:src/agenticcre/data/tf_roles.yaml``).
-#: Run of 2026-09-17: 150 entries, 160 citation instances, 94 unique PMIDs;
+#: file. The run covered 150 entries, 160 citation instances, 94 unique PMIDs;
 #: 2 unique PMIDs return no PubMed record (11906410, 14595371, covering 5
 #: instances); 145 of the 160 instances cite a record that never names the
 #: citing gene. "Names the gene" is the script's stated rule: the gene
@@ -208,7 +207,7 @@ CITATION_FIELD_NAMES = frozenset(
     }
 )
 
-#: The ``motif_db`` label that claims a real JASPAR 2024 scan. Blocker B1b:
+#: The ``motif_db`` label that claims a real JASPAR 2024 scan.
 #: ``_scan_via_jaspar`` used to stamp this string on every result including
 #: ``jaspar_scan``'s consensus-regex fallback. It now assigns this label at
 #: exactly one place, downstream of the ``database_is_real`` and
@@ -404,7 +403,7 @@ def fimo_scan(
                 "n_matches":          int,
                 "sequence_length":    int,
                 "coverage_caveat":    str,    # §3.2 negative-evidence wording
-                # --- statistical provenance (blocker B1c) ---
+                # --- statistical provenance ---
                 "multiple_testing_correction": "none",  # always
                 # One hypothesis per (motif, start window, strand), summed
                 # over the scanned motifs using each one's own length.
@@ -536,7 +535,7 @@ def fimo_scan(
             "n_matches": len(matches),
             "sequence_length": len(seq),
             "coverage_caveat": COVERAGE_CAVEAT,
-            # --- statistical provenance (blocker B1c) ---
+            # --- statistical provenance ---
             "multiple_testing_correction": "none",
             "n_tests": n_tests,
             "n_tests_basis": (
@@ -583,7 +582,7 @@ def _scan_via_jaspar(
     """
     Thin adapter that reuses ``jaspar_tools.jaspar_scan``.
 
-    Blocker B1b: this adapter used to stamp ``motif_db="jaspar_2024"`` on
+    This adapter used to stamp ``motif_db="jaspar_2024"`` on
     whatever came back, including ``jaspar_scan``'s consensus-regex
     fallback, which at the time fired for every call and carried a
     hardcoded ``pvalue = 0.0001``. It now REFUSES a result that is not a
@@ -1519,8 +1518,8 @@ def _pubmed_fallback(
         organism: ``"zebrafish"`` / ``"human"`` / ``"mouse"``.
         celltype: Optional celltype context.
         webfetch: Callable ``(url: str) -> dict`` returning the PubMed
-            ESearch JSON. Tests inject a mock; production code injects
-            an SDK ``WebFetch`` wrapper.
+            ESearch JSON. Tests inject a mock. The PubMed fallback stays
+            disabled unless a caller passes ``webfetch``.
 
     Returns:
         ``{"hit_count": int, "raw": <esearch_json>}`` on success, or

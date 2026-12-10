@@ -257,7 +257,7 @@ def de_analysis(
         atlas_path: Path to single-cell atlas H5AD file. If None, uses default.
         top_n: Number of top DE genes to return (default: 10)
         method: Statistical test method ('wilcoxon', 't-test', 'logreg')
-        min_fold_change: Minimum log2 fold change threshold (default: 1.5)
+        min_fold_change: Minimum fold change as a linear ratio (default: 1.5)
         celltype_col: Column name for cell type annotations
         timepoint_col: Column name for timepoint annotations
 

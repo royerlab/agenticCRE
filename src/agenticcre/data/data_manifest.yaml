@@ -1,4 +1,4 @@
-# AgenticCRE external-data manifest  (DRAFT — see docs/reference/external-data-setup.md)
+# AgenticCRE external-data manifest. See docs/reference/external-data-setup.md.
 #
 # Consumed by:  agenticcre.paths.resolve()  and  `agenticcre fetch-data`.
 # Resolution precedence per artifact:  env override  >  AGENTICCRE_DATA_DIR/<dest>  >  legacy_default.
@@ -268,7 +268,7 @@ artifacts:
     tier: 1
     source: {type: unpublished}
     dest: "atlas/zebrahub_rna_for_decima.h5ad"
-    env_var: AGENTICCRE_ZEBRAHUB_RNA   # NEW (currently no override)
+    env_var: AGENTICCRE_ZEBRAHUB_RNA
     legacy_default: "/hpc/projects/data.science/yangjoon.kim/data/zebrahub/zebrahub_rna_for_decima.h5ad"
     license: "Unverified for this exact derived artifact. Obtain from the data owner."
   zebrahub_multiome:
@@ -276,7 +276,7 @@ artifacts:
     tier: 1
     source: {type: unpublished}
     dest: "atlas/zebrahub_multiome.h5ad"
-    env_var: AGENTICCRE_ZEBRAHUB_MULTIOME   # NEW
+    env_var: AGENTICCRE_ZEBRAHUB_MULTIOME
     legacy_default: "data/atlas/zebrahub_multiome.h5ad"   # NOTE: repo-relative; was referenced via absolute /hpc path to a worktree copy
     license: "Unverified for this exact derived artifact. Obtain from the data owner."
   zebrahub_atac_h5ad:
@@ -284,7 +284,7 @@ artifacts:
     tier: 1
     source: {type: unpublished}
     dest: "atlas/zebrahub_atac.h5ad"
-    env_var: AGENTICCRE_ZEBRAHUB_ATAC   # NEW
+    env_var: AGENTICCRE_ZEBRAHUB_ATAC
     legacy_default: "/hpc/projects/data.science/yangjoon.kim/data/zebrahub/zebrahub_atac.h5ad"
     license: "Unverified for this exact derived artifact. Obtain from the data owner."
   zebrahub_atac_peaks_bed:
@@ -301,7 +301,7 @@ artifacts:
     tier: 1
     source: {type: unpublished}
     dest: "peaks/peak_metadata_cache_v3.parquet"
-    env_var: AGENTICCRE_PEAK_CACHE   # NEW (currently only a function param)
+    env_var: AGENTICCRE_PEAK_CACHE
     legacy_default: "/hpc/projects/data.science/yangjoon.kim/zebrahub_multiome/zebrahub-multiome-analysis/notebooks/EDA_peak_parts_list/outputs/V3/peak_metadata_cache.parquet"
     sha256: c6f22715277b394efd531237d5d67b8d161e0afff61c0fae1c459c62283fae11
     size: 76879539
@@ -314,7 +314,7 @@ artifacts:
     tier: 1
     source: {type: unpublished}
     dest: "embeddings/zebrafish_promoter_embeddings.pkl"
-    env_var: AGENTICCRE_PROMOTER_EMB   # NEW
+    env_var: AGENTICCRE_PROMOTER_EMB
     legacy_default: "data/reference/zebrafish_promoter_embeddings.pkl"
     license: "Unverified for this exact derived artifact. Obtain from the data owner."
     notes: "Derived; alternatively ship a regeneration script instead of hosting."
@@ -323,7 +323,7 @@ artifacts:
     tier: 1
     source: {type: unpublished}
     dest: "embeddings/zebrafish_enhancer_embeddings.pkl"
-    env_var: AGENTICCRE_ENHANCER_EMB   # NEW
+    env_var: AGENTICCRE_ENHANCER_EMB
     legacy_default: "data/reference/zebrafish_enhancer_embeddings.pkl"
     license: "Unverified for this exact derived artifact. Obtain from the data owner."
 

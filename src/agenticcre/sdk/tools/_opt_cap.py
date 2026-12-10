@@ -8,34 +8,30 @@ harness-on/off arms. No env set = no clamp (production default behavior).
 - AGENTICCRE_MAX_OPT_INITS  caps the NUMBER of seeds a multi-init optimizer
                             runs (clamp_opt_inits). Total ISM cost for a
                             multi-init run is (#seeds x iters); the iters
-                            clamp alone leaves #seeds unbounded, which is what
-                            let job 33901511 run ~15 seeds x 100 iters (~1500
-                            rounds, ~5.75h) into the 6h wall. This clamp bounds
-                            the seed multiplier.
+                            clamp alone leaves #seeds unbounded. This clamp
+                            bounds the seed multiplier.
 
 WHY THIS MODULE REPORTS AND DOES NOT ONLY CLAMP
 ===============================================
 
 The arithmetic was never the bug. The silence was.
 
-Measured on this tree, 2026-09-18, with AGENTICCRE_MAX_OPT_ITERS=20:
+With AGENTICCRE_MAX_OPT_ITERS=20:
 
     clamp_opt_iterations(100) -> 20
     stdout ''   stderr ''   logging records []
 
 `sdk_agents.py` tells the agent that `max_iterations` comes "from the brief.
-100 is the usual production value, 25 a quick test". All twelve rendered
-dry-run briefs for this batch were grepped for "max_iter", "iteration" and
-"iters" on 2026-09-18: ZERO hits in 1,842 lines. The brief names neither a
-budget nor a fallback, so the agent asks for the production 100, twenty run,
+100 is the usual production value, 25 a quick test". A brief may name
+neither a budget nor a fallback, so the agent asks for the production 100, twenty run,
 and the count the agent writes into its report is the one it ASKED for. The
 returned bare int carried no way to tell those two runs apart.
 
 The start ceiling fails in the mirror-image way. Both call sites warn only
 inside `if _kept < len(...)` (`mcp/optimization_server.py`,
 `sdk/tools/multi_init_tools.py`, the latter also behind `verbose`), so a
-request BELOW the ceiling is silent. This batch requires four starts per task;
-a cell that ran two looks exactly like a compliant one. That is the `shortfall`
+request BELOW the ceiling is silent. A task may require four starts;
+a run that used two looks exactly like a compliant one. That is the `shortfall`
 flag below, and it is deliberately separate from `clipped`: one says the cap
 bit, the other says the caller never reached it.
 

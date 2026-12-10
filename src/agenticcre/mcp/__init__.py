@@ -4,11 +4,12 @@ MCP (Model Context Protocol) server wrappers for AgenticCRE tools.
 This package wraps all existing tool functions as MCP tools organized
 into 6 domain-specific servers:
 
-- prediction: Decima/gReLU prediction and lookup (8 tools)
+- prediction: Decima/gReLU prediction and lookup (9 tools)
 - optimization: Sequence optimization with SLURM routing (13 tools)
-- analysis: Motif scanning, validation, naturalness scoring + QC (13 tools)
-- discovery: Atlas data, ATAC-seq, DE analysis, promoter extraction (12 tools)
-- synthesis: report_subagent + verification_subagent (M3, 2026-05-04)
+- analysis: Motif scanning, validation, naturalness scoring + QC (17 tools)
+- discovery: Atlas data, ATAC-seq, DE analysis, promoter extraction (20 tools)
+- synthesis: report_subagent, verification_subagent, record_step (3 own tools),
+  plus the 2 session-report tools it serves
 - mammalian: Human/mouse CRE design wrappers (4 tools)
 
 Usage:

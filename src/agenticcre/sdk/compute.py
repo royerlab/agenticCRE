@@ -32,8 +32,8 @@ from agenticcre.sdk.environment import (
     is_slurm_available,
 )
 
-# Greedy ISM on an A40, 100 iterations, 200 bp element, from the Run4 pilot
-# per-call timings. Real runs that produced real designs.
+# Greedy ISM on an A40, 100 iterations, 200 bp element, from the per-call
+# timings of an earlier pilot. Real runs that produced real designs.
 _ISM_GPU_MINUTES = 16.0
 
 # Ledidi on a GPU is still NOT QUOTED. The 0.8 min figure that circulates (and
@@ -42,7 +42,7 @@ _ISM_GPU_MINUTES = 16.0
 # unchanged. It times a no-op, so it is not a speed anchor for a run that
 # actually edits.
 #
-# Post-fix GPU runs now exist (issue #517, job 38361302, NVIDIA L40S, 160 bp
+# Post-fix GPU runs now exist (issue #517, NVIDIA L40S, 160 bp
 # element, max_iter=200, batch_size=2): a run that EDITS takes 238.7 s (n=3,
 # spread 0.1 s), and a run that refuses takes 119.5 s because it early-stops at
 # 100 iterations. Those are two different events and a single mean over them

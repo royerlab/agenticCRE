@@ -1,13 +1,19 @@
-"""Synthesis MCP server (M3, 2026-05-04).
+"""Synthesis MCP server.
 
-Two MCP tools that read the on-disk artifacts of a design session and
-produce paper-ready outputs:
+Five MCP tools. The first two read the on-disk artifacts of a design session
+and produce paper-ready outputs:
 
 - ``report_subagent`` — writes ``design_report.md`` synthesizing the run's
   observation log + QC report + sequence + scores.
 - ``verification_subagent`` — adversarial QC review. Reads the same
   artifacts, runs heuristic checks, returns a verdict in
   ``{ACCEPT, REVISE, MAJOR_REVISION}`` plus rationale.
+
+Three more tools complete the server:
+
+- ``record_step`` — sub-agent reasoning capture.
+- ``read_session_report`` and ``write_session_report`` — served from
+  ``session_reports.py``.
 
 Design principles
 =================
@@ -19,7 +25,7 @@ Design principles
    compute_qc output, and design metadata — they do not propose new
    experiments or override the QC verdict.
 3. **Evaluation-friendly.** The reports include the agent's reasoning
-   trace verbatim so biologists can grade reasoning quality (M7).
+   trace verbatim so biologists can grade reasoning quality.
 """
 from __future__ import annotations
 
@@ -718,14 +724,14 @@ async def verification_subagent_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 
 
 # =============================================================================
-# record_step — sub-agent reasoning capture (PR #134 Option 1, 2026-05-10)
+# record_step — sub-agent reasoning capture
 # =============================================================================
 #
 # Background: the Claude Agent SDK's ``query()`` mode strips text/thinking
 # blocks from sub-agent assistant messages before forwarding to the parent
 # stream. The orchestrator (and therefore observation_log.jsonl) never
 # sees per-tool reasoning from inside a sub-agent. To make sub-agent
-# reasoning visible for biologist evaluation (M7), each sub-agent's
+# reasoning visible for biologist evaluation, each sub-agent's
 # prompt mandates calling ``record_step`` BEFORE every other tool call.
 # The session-end hook (``_split_observation_log_by_role``) strips
 # ``record_step`` entries from per-role logs and propagates their
@@ -842,7 +848,7 @@ async def record_step_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def create_synthesis_server():
-    """Create the synthesis MCP server (M3, 2026-05-04)."""
+    """Create the synthesis MCP server."""
     return create_sdk_mcp_server(
         "synthesis",
         version="1.0.0",

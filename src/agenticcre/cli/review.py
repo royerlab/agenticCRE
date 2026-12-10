@@ -1,11 +1,11 @@
 """``agenticcre review`` — generate biologist-gradable reasoning reports.
 
 The role-based pipeline now emits per-role observation logs with
-sub-agent reasoning attached (PR #134 Option 1). This module turns
-those logs into three artifacts suited for M7 biologist evaluation:
+sub-agent reasoning attached. This module turns
+those logs into three artifacts suited for biologist evaluation:
 
 * ``{role}_reasoning_review.md`` — one Markdown section per real
-  tool call, with reasoning + args + result + a five-axis Likert
+  tool call, with reasoning + args + result + a four-axis Likert
   grading block. Designed to be printed/emailed to a co-author who
   reads and fills in scores.
 * ``reasoning_summary.md`` — run-level overview: coverage stats per
@@ -34,9 +34,8 @@ ROLES_DEFAULT = ("biologist", "ai-ml-scientist", "comp-biologist")
 # the agent uses to shuttle JSON reports between roles.
 FILE_IO_TOOLS = {"Bash", "Read", "Write", "Edit"}
 
-# The rubric. Lock down before involving biologists — every M7
-# session should use the same axes so scores are comparable across
-# runs and across raters.
+# The rubric. Every review session uses the same axes so scores are
+# comparable across runs and across raters.
 RUBRIC_AXES = (
     ("justified",   "Did the agent explain why THIS tool over alternatives?"),
     ("predictive",  "Did the agent state an expected outcome before the call?"),
@@ -96,10 +95,10 @@ def filter_gradable(
 
 
 # ---------------------------------------------------------------------------
-# Tight-loop collapse (PR #135 follow-up, 2026-05-12)
+# Tight-loop collapse
 # ---------------------------------------------------------------------------
 #
-# The first M6 production bundle (job 32724163) showed sub-agents
+# An early production bundle showed sub-agents
 # eliding ``record_step`` for tight loops of identical tool calls
 # (e.g. ``predict_activity`` × 16 in one stretch). That is explicitly
 # permitted by the protocol prompt — "one record_step before the loop
@@ -339,13 +338,13 @@ def render_role_review(
 
 
 # ---------------------------------------------------------------------------
-# Scientific-output inspection (PR #137 follow-up, 2026-05-14)
+# Scientific-output inspection
 # ---------------------------------------------------------------------------
 #
 # The "reasoning visibility" stat (formerly "coverage") only measures
 # how much of the agent's per-tool rationale is exposed to a human
-# rater. It does NOT measure scientific output quality. After the
-# Opus 4.7 no-ISM dry-run (job 32797549) the comp-biologist scored
+# rater. It does NOT measure scientific output quality. In an
+# earlier no-ISM dry-run the comp-biologist scored
 # 53% visibility but produced an excellent interpretation_report.json
 # with 47 well-structured blocking issues across 4 types, full
 # negative-evidence caveats, and quantitative metadata. The two
