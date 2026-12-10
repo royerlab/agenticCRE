@@ -125,6 +125,9 @@ unpublished manuscript drafts — are not part of the public release. Every corr
 carried that still governs something you can read here is in
 [limitations.md](limitations.md).
 
+Some dated review records remain tracked under `reviews/`. Each record describes the code at
+its date.
+
 ## Elsewhere
 
 - [Top-level README](../README.md)
