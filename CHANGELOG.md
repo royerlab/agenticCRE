@@ -22,7 +22,7 @@ The package version in `pyproject.toml` is 0.1.0. The repository has no version 
 - `HANDOFF-2026-11-25.md` moved from the repository root to `docs/reviews/handoff-2026-11-25.md`.
 - The root `reviews/` directory moved to `docs/reviews/codebase-audit-2026-07-11/`.
 - 25 user-facing documents under `docs/`, `examples/` and `scripts/` now give a placeholder, a repository-relative path or an environment variable where they quoted a path on a maintainer's cluster account.
-- `docs/guides/GENOME_WIDE_ANALYSIS.md` no longer points to a private plan file, and `docs/reference/agent-harness.md` no longer describes itself as a session handoff.
+- `docs/guides/GENOME_WIDE_ANALYSIS.md` no longer points to a private plan file, and `docs/reference/agent-harness.md` no longer has the sentence that called it a handoff to a new session.
 
 ### Fixed
 
