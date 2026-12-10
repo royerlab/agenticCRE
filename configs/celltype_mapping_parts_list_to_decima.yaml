@@ -121,10 +121,11 @@ tissue_types:
 
 # Decima checkpoint paths per "version" of the model.
 decima_checkpoints:
-  zebrahub: "/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
+  # set $DECIMA_CHECKPOINT_DIR or decima_checkpoint in configs/paths.yaml
+  zebrahub: ""
   daniocell: "/hpc/scratch/group.data.science/yang-joon.kim/daniodecima-daniocell/experiments/daniocell_experiments_20260406_114453/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
 
-# V3 parts-list data files (all CSVs; see /hpc/scratch/.../peak-parts-list-motifs/)
+# V3 parts-list data files (all CSVs, under base_path)
 parts_list:
   base_path: "/hpc/scratch/group.data.science/yang-joon.kim/peak-parts-list-motifs"
   peaks_with_motifs: "V3_all_celltypes_top200_peaks_with_motifs.csv"
@@ -146,7 +147,7 @@ candidate_filter:
   window_strategy: "motif_centered"  # or "peak_midpoint" (ablation flag)
   min_enriched_hits: 3               # required number of enriched-TF motif hits in window; fallback to peak midpoint otherwise
 
-# Construct defaults (match the wet-lab constructs; see MEMORY.md cross-locus note)
+# Construct defaults (match the wet-lab constructs)
 construct:
   fp_name: "EBFP"
   insertion_site: "pIGLET14a"

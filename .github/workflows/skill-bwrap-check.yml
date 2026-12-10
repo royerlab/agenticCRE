@@ -16,11 +16,13 @@ on:
   pull_request:
     paths:
       - 'src/agenticcre/skills/**/SKILL.md'
+      - '.claude/skills/**/SKILL.md'
   push:
     branches:
       - main
     paths:
       - 'src/agenticcre/skills/**/SKILL.md'
+      - '.claude/skills/**/SKILL.md'
 
 jobs:
   check:
@@ -31,7 +33,11 @@ jobs:
         run: |
           # Match `!` immediately followed by a backtick-quoted command.
           # This is the syntax that triggers the bwrap sandbox.
-          if grep -rPln '\!`[^`]+`' src/agenticcre/skills/; then
+          # .claude/skills/finish-worktree/SKILL.md names the pattern
+          # inside a prose warning (`` !`backtick` ``); that line is
+          # excluded.
+          if grep -rPn '\!`[^`]+`' src/agenticcre/skills/ .claude/skills/ \
+              | grep -vF '.claude/skills/finish-worktree/SKILL.md:30:'; then
             echo ""
             echo "ERROR: Found !\`backtick\` patterns in SKILL.md files."
             echo ""
@@ -45,4 +51,4 @@ jobs:
             echo "for the full context."
             exit 1
           fi
-          echo "OK: no !\`backtick\` patterns found in src/agenticcre/skills/"
+          echo "OK: no !\`backtick\` patterns found in src/agenticcre/skills/ or .claude/skills/"

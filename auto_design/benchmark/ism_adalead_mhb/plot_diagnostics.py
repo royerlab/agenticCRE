@@ -2,11 +2,13 @@
 """
 Diagnostic figures for the two-step ISM → AdaLead experiment (MHB @ 16hpf).
 
-Generates 4 figures:
+Generates 6 figures:
   fig1_score_diversity.png  — best_score + pop_diversity over AdaLead generations
   fig2_ism_vs_adalead.png   — ISM trajectory (8 seeds) vs AdaLead (4 runs) side-by-side
   fig3_adalead_mutation_map.png — position × base heatmap of changes vs best ISM seed
   fig4_ism_mutation_map.png — ISM accepted mutation map (positive control, one seed)
+  fig5_hamming_distances.png — pairwise Hamming distances between the 8 ISM seeds
+  fig6_pareto_scatter.png   — log-gap vs target activity, ISM vs AdaLead
 """
 
 import os
@@ -22,6 +24,7 @@ from matplotlib.colors import LinearSegmentedColormap
 # ── Paths ─────────────────────────────────────────────────────────────────────
 BENCH_DIR = os.path.dirname(os.path.abspath(__file__))
 SWEEP_DIR  = os.path.join(BENCH_DIR, "recomb_sweep")
+# ISM_DIR points at a seed-exploration results tree that this repository does not ship; set it to your own run directory before use.
 ISM_DIR    = ("/hpc/projects/data.science/yangjoon.kim/github_repos/"
               "agenticCRE-seed-exploration/results/"
               "seed-exploration-log-gap-midbrain_hindbrain_boundary")

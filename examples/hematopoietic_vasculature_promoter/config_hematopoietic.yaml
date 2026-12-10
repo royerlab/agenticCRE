@@ -179,24 +179,4 @@ success_criteria:
 
 # Notes for methods paper
 methods_notes: |
-  Temporal control design rationale:
-
-  To achieve delayed activation (OFF until 20hpf, strongly ON at 24hpf onwards),
-  we designed a custom temporal trajectory loss function that operates across
-  multiple developmental timepoints. The loss penalizes promoter activity at
-  early timepoints (16-20 hpf) while rewarding strong activity at later
-  timepoints (24+ hpf), creating a step-function activation pattern.
-
-  Standard optimization objectives that maximize activity at a single timepoint
-  are insufficient for this temporal control requirement, as they do not
-  constrain activity at other timepoints. Our multi-timepoint loss ensures
-  the designed promoter exhibits the desired OFF→ON temporal transition.
-
-  Marker selection: Hematopoietic vasculature markers were identified from
-  Zebrahub atlas (Wagner et al. 2018) at 24hpf, including runx1, gata1, and
-  spi1, which are known regulators of blood cell differentiation.
-
-  Optimization: Due to the complexity of temporal control, we used Monte Carlo
-  Tree Search (MCTS) with 60 iterations, approximately 3x longer than typical
-  single-timepoint designs. The temporal loss function weighted temporal
-  objectives 1.5x higher than spatial specificity objectives.
+  Illustrative template. No run produced these settings or results, and the file is read by no code in this repository.

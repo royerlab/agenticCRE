@@ -119,6 +119,7 @@ if use_api:
 # ============================================================================
 
 if not use_api:
+    print('No API key or the call failed: the text below is canned illustration, not output of a run.')
     print("=" * 80)
     print("EXPECTED REASONING FLOW")
     print("=" * 80)
@@ -260,41 +261,6 @@ print('   alternatives. The agent estimated this task would require 50+')
 print('   optimization iterations due to the temporal control requirement.')
 print()
 print('   Complete reasoning trace is available in Supplementary Materials."')
-print()
-
-# ============================================================================
-# Comparison
-# ============================================================================
-
-print("=" * 80)
-print("MANUAL vs META-AGENT APPROACH")
-print("=" * 80)
-print()
-
-print("MANUAL APPROACH:")
-print("  Developer time: ~4-6 hours")
-print("    - 1 hour: Understanding requirements")
-print("    - 2 hours: Designing custom temporal loss")
-print("    - 1 hour: Setting up multi-timepoint optimization")
-print("    - 1 hour: Debugging and iteration")
-print("  Code: ~400 lines")
-print("  Documentation: Manual (often incomplete)")
-print("  Reproducibility: Medium (depends on documentation quality)")
-print()
-
-print("META-AGENT APPROACH:")
-print("  User time: ~5 minutes (write query + review plan)")
-print("  Agent time: ~2-3 hours (automatic execution)")
-print("  Code: 3 lines:")
-print('    meta = MetaAgent(organism="zebrafish")')
-print('    result = meta.design("your query here")')
-print('    meta.export_results(result, output_dir)')
-print("  Documentation: Automatic (complete reasoning trace)")
-print("  Reproducibility: High (reasoning trace + code)")
-print()
-
-print("Productivity gain: ~10-20x")
-print("Transparency gain: Complete reasoning vs partial notes")
 print()
 
 print("=" * 80)

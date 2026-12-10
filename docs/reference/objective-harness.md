@@ -448,9 +448,9 @@ State these in the Methods section.
    ratio keeps rising through the same range.
 
    **Which bins a batch task actually occupies matters less than it looks.** Nine of the 12
-   Vera tasks have no target head in ` 10-12` at all, the thinnest and dimmest bin, so they
+   wet-lab tasks have no target head in ` 10-12` at all, the thinnest and dimmest bin, so they
    score three groups rather than four (verified from `daniocell_target_heads` in
-   `scripts/vera-design-batch/tasks.jsonl`; the exceptions are G07-pacsin3, T02 and T03).
+   the batch's `tasks.jsonl` (not tracked); the exceptions are G07-pacsin3, T02 and T03).
    That only moves the ε=0.1 hit rate from 0.9458 to 0.9552 and the order rate from 0.8637 to
    0.9239, so the recommendation is the same for both shapes.
 
@@ -466,7 +466,7 @@ State these in the Methods section.
    head prediction is 5.999e-06, so neither case occurs on the endogenous table; ε=0 rests
    on the model head staying strictly positive for designed sequences, which is unguarded.
 
-   **Recommendation for the 12-task Vera batch: pass `ratio_epsilon=0.01`.** Do not change
+   **Recommendation for the 12-task wet-lab batch: pass `ratio_epsilon=0.01`.** Do not change
    the package default of 0.1, which single-stage and single-target runs and every stored
    figure depend on. Scores at ε=0.01 are not comparable with scores at ε=0.1, so state the
    epsilon beside every reported gap, the same way the checkpoint and the scaffold are

@@ -6,7 +6,7 @@
 #
 # USAGE:
 #   # Set environment variables
-#   export OPENAI_BASE_URL=http://sam.clusternet:8000/v1
+#   export OPENAI_BASE_URL=http://llm-proxy.example:8000/v1
 #   export AGENTICCRE_LLM_PROVIDER=openai
 #   export AGENTICCRE_LLM_MODEL=ollama/qwen2.5-coder:32b
 #
@@ -15,16 +15,16 @@
 #   backend = create_backend(
 #       provider="openai",
 #       model="ollama/qwen2.5-coder:32b",
-#       base_url="http://sam.clusternet:8000/v1",
+#       base_url="http://llm-proxy.example:8000/v1",
 #   )
 #
 # Check available models:
-#   curl http://sam.clusternet:8000/v1/models
+#   curl http://llm-proxy.example:8000/v1/models
 
 hpc:
   # LiteLLM proxy endpoint
-  endpoint: http://sam.clusternet:8000
-  api_base_url: http://sam.clusternet:8000/v1
+  endpoint: http://llm-proxy.example:8000
+  api_base_url: http://llm-proxy.example:8000/v1
 
   # Available models by provider (as of Feb 2025)
   # Use OpenAI backend with these model IDs
@@ -96,5 +96,5 @@ hpc:
 # - This is a LiteLLM proxy, use OpenAI backend (not Claude)
 # - Tool calling support varies by model
 # - Large models (70B+) may be slow or timeout
-# - Check endpoint status: curl http://sam.clusternet:8000/v1/models
+# - Check endpoint status: curl http://llm-proxy.example:8000/v1/models
 # - The endpoint may be intermittently slow under heavy load
