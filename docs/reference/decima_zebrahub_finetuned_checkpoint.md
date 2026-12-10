@@ -22,14 +22,13 @@ This document provides comprehensive information about the Decima model checkpoi
 
 **Model Checkpoint:**
 ```
-$DECIMA_CHECKPOINT_DIR
-```
-
-Set the variable to the Zebrahub run directory:
-
-```
 <ZEBRAHUB_DECIMA_ROOT>/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0
 ```
+
+`<ZEBRAHUB_DECIMA_ROOT>` stands for the directory that holds the Zebrahub Decima training runs.
+The script sets this path in its `CHECKPOINT_DIR` constant. Edit that line for your system.
+The package reads the same directory from the environment variable `DECIMA_CHECKPOINT_DIR`,
+and the later sections of this page use that variable.
 
 **Key Configuration:**
 - Zebrafish-specific Decima checkpoint (pretrained on human, fine-tuned for zebrafish)

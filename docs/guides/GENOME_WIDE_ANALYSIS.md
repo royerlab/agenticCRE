@@ -14,7 +14,7 @@ The easiest way to run the entire pipeline:
 
 ```bash
 # Submit job with your GTF file
-sbatch scripts/submit_genome_wide_prediction.sh <path/to/genes.gtf.gz>
+sbatch scripts/genome-wide/submit_genome_wide_prediction.sh <path/to/genes.gtf.gz>
 ```
 
 This will:

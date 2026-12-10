@@ -13,6 +13,7 @@ traces end-to-end, all the way to right before the ISM.
 ## How to reproduce
 
 ```bash
+mkdir -p logs/m6   # the script writes its SLURM log here
 sbatch scripts/m6_canonical/submit_m6.sh
 # Optional overrides:
 #   M6_PROMPT="..." M6_MAX_TURNS=30 M6_MODEL=claude-sonnet-4-5
