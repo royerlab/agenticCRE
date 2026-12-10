@@ -126,7 +126,7 @@ Some dated review records remain tracked under `docs/reviews/`. Each record desc
 its date.
 
 Retired guides, reference pages and scripts are in [`_archive/`](../_archive/README.md). Each
-retired page opens with a note that says what is stale in it.
+page archived in 2026-12 opens with a note that says what is stale in it.
 
 ## Elsewhere
 

@@ -544,6 +544,7 @@ print(tools.task_df['timepoint'].unique())
 ---
 
 **Questions? See:**
+- [`ORGANISM_NAMING_CLARIFICATION.md`](ORGANISM_NAMING_CLARIFICATION.md) - Zebrafish vs human confusion
 - `technical_details.md` - Comprehensive technical reference
 - `HOW_TO_RUN_MUSCLE_DESIGN.md` - Step-by-step guide
 
