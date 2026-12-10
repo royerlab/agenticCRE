@@ -4,6 +4,9 @@ Dev-only / one-off / superseded scripts moved out of `scripts/` during the
 2026-06 preprint-readiness cleanup. Preserved here (not deleted) for history;
 none are part of the paper-reproduction pipeline.
 
+The 2026-12 repository audit removed four slide generators and one vendored
+copy of a module from this directory. They remain in the repository history.
+
 | Item | Why archived |
 |------|--------------|
 | `inspection/` | Ad-hoc MCP/optimization debug + diagnose scripts (`diagnose_mcp*.py`, `debug_optimization.py`, `verify_ebfp_fix.py`). One referenced the retired `get_all_specialists()`. |

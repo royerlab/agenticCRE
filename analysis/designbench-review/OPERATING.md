@@ -50,8 +50,8 @@ DBRV2_EXCLUDE= python3 make_review_v2.py            # keep everything
 
 ## 3. Check the build
 
-The check scripts for this step were removed from the tree; they remain in the
-repository history.
+The check scripts for this step were in `scratchpad/engB/verify/`. That directory
+is no longer in the tree. It remains in the repository history.
 
 **No check here can tell you whether the rail fits on screen.** Headless Chrome
 times out on this node. The page reports it instead: a red bar names how many

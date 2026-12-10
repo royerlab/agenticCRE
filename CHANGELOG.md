@@ -38,7 +38,7 @@ The package version in `pyproject.toml` is 0.1.0. The repository has no version 
 
 - 145 internal working files left the public tree. Each one remains in the git history, and `git checkout <commit>^ -- <path>` restores it.
   - `docs/reviews/`: the session handoff of 2026-11-25 (first at the repository root as `HANDOFF-2026-11-25.md`), the codebase audit of 2026-07-11 (first the root `reviews/` directory), the publication-readiness gate, the launch-check directory and the expert-panel statistics review. The optimizer implementation audit of 2026-08-11 stays.
-  - `analysis/designbench-review/`: the `scratchpad/` directory, eleven prototype pages under `ux-prototypes/`, four handoff and pre-flight notes, one build spec and the superseded portal page.
+  - `analysis/designbench-review/`: the `scratchpad/` directory, eleven prototype files under `ux-prototypes/` (seven pages, their builder and three data files), four handoff and pre-flight notes, one build spec and the superseded portal page.
   - Handoff notes, agent briefs and working notes under `analysis/manuscript-figs/`, `analysis/manuscript-history-bundles/`, `analysis/mhb-optimizer-benchmark/`, `analysis/si-brainstorm-2026-09-17/` and `analysis/tool-access-evaluation/`.
   - `docs/manuscript/figure-principles.md`, three pages under `examples/`, and four slide generators and a vendored duplicate under `_archive/scripts-2026-06/`.
 

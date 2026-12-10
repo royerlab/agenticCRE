@@ -70,7 +70,7 @@ earlier versions offered three answers where the rubric has five.
 ```bash
 python3 make_review_v2.py      # -> designbench-review-v2.html
 python3 make_packet.py         # -> designbench-review-packet.html
-python3 make_portal.py         # -> designbench-scoring-portal.html
+python3 make_portal.py         # -> designbench-scoring-portal.html (superseded by v2; not tracked)
 ```
 
 System `python3` is enough (3.6-compatible; no conda, no `fromisoformat`).
