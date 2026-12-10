@@ -332,9 +332,7 @@ analysis/seed-exploration/figures/si1-pareto-sweep/*.pdf
 analysis/seed-exploration/figures/si1-pareto-sweep/*.png
 analysis/seed-exploration/figures/si1-pareto-sweep/*.svg
 
-# designbench-review: verification evidence is committed, but not regenerable duplicates
-analysis/designbench-review/scratchpad/**/*.bak
-analysis/designbench-review/scratchpad/**/*.good
+analysis/designbench-review/scratchpad/
 # Figure S7 (agent plan-quality eval): same rule as S1 above -- regenerable in
 # seconds from the committed score table by a committed script.
 # See analysis/eval-plan-quality/figures/si7-plan-quality/README.md (tracked).
@@ -347,19 +345,11 @@ analysis/eval-plan-quality/figures/si7-plan-quality/*.svg
 # win, so this negation must stay below the exclusion above.
 !analysis/mhb-optimizer-benchmark/figures/*_caption.txt
 
-# Manuscript git-history bundles: local insurance for the two sibling manuscript
-# repos, one of which has an unreachable Overleaf remote (401). ~134 MB. Never commit
-# these. Excluded by EXTENSION, not by directory -- git cannot re-include a file whose
-# parent directory is excluded, and the README beside them must stay tracked.
+# Local git bundles; never commit.
 analysis/manuscript-history-bundles/*.bundle
 
 # CI-only checkout of the figure-style plugin (see .github/workflows/CI.yaml)
 .ci-plugins/
-
-# Workstream B verification fixtures: 110 MB of derived negative controls.
-# Regenerate with scratchpad/engB/verify/make_nc.py -- never commit them.
-analysis/designbench-review/scratchpad/engB/verify/fixtures/
-analysis/designbench-review/scratchpad/engB/verify/__pycache__/
 
 # Generated beside the page by testrun/build_bundle.sh so the topbar link resolves.
 # Source of truth is testrun/REVIEWER-INSTRUCTIONS.html.
