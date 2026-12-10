@@ -41,7 +41,7 @@ and [runner pricing](https://docs.github.com/en/billing/reference/actions-runner
 This estimate applies to a private repository. The repository was public when this note was
 added on 2026-12-10, so the estimate does not describe the current billing of these jobs.
 
-The optional post-beta container uses a private Linux x86-64 CPU build. Its [OCI build and Apptainer acceptance procedure](../../containers/base/README.md) covers installation and offline CLI checks.
+The optional container uses a Linux x86-64 CPU build. Its [OCI build and Apptainer acceptance procedure](../../containers/base/README.md) covers installation and offline CLI checks.
 
 ## Historical runtime evidence
 

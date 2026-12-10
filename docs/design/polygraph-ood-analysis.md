@@ -412,11 +412,11 @@ data/references/
 
 ### MCP Integration
 
-Two new tools in the analysis MCP server (14 total, up from 12):
+Two tools in the analysis MCP server:
 - `quick_ood_score` — per-sequence fast scoring
 - `batch_ood_analysis` — comprehensive batch analysis
 
-Also registered in the SDK tool registry (`polygraph_ood` module, 42 total tools).
+Also registered in the SDK tool registry (`polygraph_ood` module).
 
 ## Dependencies
 
@@ -444,13 +444,6 @@ Already present in gReLu env: scanpy, anndata, torch, sklearn, pymemesuite, plot
 Key finding: ISM-designed sequences cluster **within** the ATAC reference cloud on UMAP,
 with distance-to-reference comparable to or lower than reference self-distances.
 
-## Paper Figure Plan
-
-- **Panel A**: UMAP of designed sequences (5 tissue types x N seeds) overlaid on reference
-- **Panel B**: Boxplot of distance-to-reference across tissue types
-- **Panel C**: ISM trajectory showing OOD distance over optimization rounds (does it diverge?)
-- **Panel D**: Per-tissue GC content and edit distance distributions
-
 ## Polygraph Package Reference
 
 Key functions from Genentech's polygraph used by this module:
@@ -476,7 +469,7 @@ polygraph.embedding.distribution_shift(ad, reference_group)
 polygraph.classifier.groupwise_svm(ad, reference_group, cv=5)
 ```
 
-Full API: see research agent notes or https://genentech.github.io/polygraph
+Full API: https://genentech.github.io/polygraph
 
 ## Rebuilding the Reference Sets
 
@@ -539,21 +532,3 @@ activity.
 6. **Endogenous seeds start closer to references than random seeds.** This is
    biologically expected — endogenous seeds are actual genomic sequences. This
    validates that the OOD metric has biological signal, not just noise.
-
-### What We Did Not Do (Future Work)
-
-- **Nucleotide Transformer embeddings**: Richer GPU-based embeddings that could
-  catch longer-range sequence grammar violations (e.g., unusual codon patterns,
-  splice-like motifs). Deferred — k-mer approach is sufficient for ISM-designed
-  sequences which preserve natural compositional properties.
-
-- **OOD penalty in ISM objective**: Polygraph's `evolve` module supports an
-  `alpha` parameter that penalizes distance from reference during optimization.
-  Could be integrated into ISM to actively prevent OOD drift. Not needed given
-  finding #1 (ISM doesn't drift), but could be useful for more aggressive
-  optimization methods (e.g., GAN-based sequence generation).
-
-- **Per-tissue reference sets**: Using tissue-specific ATAC peaks as reference
-  for tissue-specific designs. The current analysis uses a pan-tissue reference.
-  Tissue-specific references would answer a more targeted question: "does this
-  designed muscle enhancer look like a natural muscle regulatory element?"

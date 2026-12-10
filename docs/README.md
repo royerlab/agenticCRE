@@ -52,7 +52,7 @@ scaffold; its own header states the bounds.
 | File | What it covers |
 |---|---|
 | [architecture/sdk-architecture.md](architecture/sdk-architecture.md) | Agent SDK integration, MCP servers, role sub-agents, hooks, data model |
-| [reference/agent-harness.md](reference/agent-harness.md) | Shared infrastructure versus role-specific guidance; evaluation evidence and continuation guide |
+| [reference/agent-harness.md](reference/agent-harness.md) | Shared infrastructure versus role-specific guidance; evaluation evidence |
 | [architecture/execution-model.md](architecture/execution-model.md) | Login-node versus SLURM routing |
 | [architecture/hook-ipc-modes.md](architecture/hook-ipc-modes.md) | Hook IPC options and their workarounds |
 | [architecture/headless-delegation.md](architecture/headless-delegation.md) | One-shot runs: synchronous sub-agents, and a hook that rejects background launches |
@@ -67,7 +67,7 @@ Server and tool counts, with the command that reproduces them, are in the
 |---|---|
 | [reference/decima-checkpoints.md](reference/decima-checkpoints.md) | The DanioDecima checkpoints |
 | [reference/decima_zebrahub_finetuned_checkpoint.md](reference/decima_zebrahub_finetuned_checkpoint.md) | The Zebrahub-finetuned checkpoint |
-| [reference/daniodecima-zenodo-checkpoint-mismatch.md](reference/daniodecima-zenodo-checkpoint-mismatch.md) | **Open defect:** Zenodo publishes the wrong checkpoint file |
+| [reference/daniodecima-zenodo-checkpoint-mismatch.md](reference/daniodecima-zenodo-checkpoint-mismatch.md) | Why the superseded deposit must not be used |
 | [reference/ZEBRAFISH_DECIMA_OPTION.md](reference/ZEBRAFISH_DECIMA_OPTION.md) | The full genomic-context approach |
 | [reference/grelu-doc.md](reference/grelu-doc.md) | gReLU: Borzoi, ATAC-CATlas, MPRA-Gosai |
 | [reference/custom-models.md](reference/custom-models.md) | Registering a checkpoint outside the built-in four |

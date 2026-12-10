@@ -34,7 +34,7 @@ src/agenticcre/
 │   ├── display.py          # Rich display components
 │   ├── ism_viewer.py       # ISM optimization viewer (DNA coloring, metrics)
 │   └── stream.py           # Agent streaming bridge
-├── mcp/                    # 6 stdio MCP servers (60 tools)
+├── mcp/                    # 6 stdio MCP servers (68 tools)
 │   ├── prediction_server.py
 │   ├── optimization_server.py
 │   ├── analysis_server.py

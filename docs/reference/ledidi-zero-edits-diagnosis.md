@@ -1,10 +1,6 @@
 # Ledidi returns the input sequence unchanged
 
-**Status:** FIXED 2026-09-10 on `fix/ledidi-zero-edits`. Verified on CPU against
-the real DanioDecima checkpoint.
-**Found:** 2026-09-01, during the CRE-DesignBench Run4 Phase D campaign.
-**Branch:** `fix/ledidi-default-routing` (commits `9bbcf80`, `6b9dcdc`).
-**Worktree:** `agenticCRE-ledidi-default`
+**Status:** fixed 2026-09-10, verified on CPU against the real DanioDecima checkpoint. Found 2026-09-01.
 
 ## Verdict, in one paragraph
 
@@ -111,22 +107,21 @@ maximisation direction are not the problem.
 
 ## Reproduction
 
-Runtime is about 3 minutes on one GPU. Files are on scratch so both the login node
+Runtime is about 3 minutes on one GPU. Put the probe files on a shared scratch directory so both the login node
 and the compute node can read them.
 
 ```bash
-S=<scratch>/cre-designbench/ledidi_probe
-sbatch --exclude=gpu-i-1 $S/timing.slurm     # measures defaults and n_restarts=3
-sbatch --exclude=gpu-i-1 $S/probe.slurm      # compares batch_size 16 against 2
+S=<your scratch dir>/ledidi_probe
+sbatch $S/timing.slurm     # measures defaults and n_restarts=3
+sbatch $S/probe.slurm      # compares batch_size 16 against 2
 cat $S/timing.out $S/probe.out
 ```
 
 Two environment rules apply, and breaking either wastes a job.
 
-- `--exclude=gpu-i-1` is required. Its pro6000 (sm_120) fails the gReLu torch
-  build with `CUDA error: no kernel image is available for execution on the
-  device`. `scripts/cre-designbench/submit_bench.slurm:9` already excludes it; a
-  hand-written script must add it. A probe without the flag failed this way.
+- One GPU model fails the gReLu torch build with `CUDA error: no kernel image is
+  available for execution on the device`. Exclude nodes with that GPU from the job.
+  A probe that did not exclude it failed this way.
 - SLURM `--output` must point at scratch. A path under `/tmp` is node-local, so
   the log is written on the compute node and the login node sees an empty file.
   One probe failed in 7 seconds with no output for this reason.
@@ -155,7 +150,7 @@ mandatory `decima_optimize_seeds` sweep. Before it, the lever sat in
 `prompts.get_orchestrator_prompt`, which nothing calls, so 37 cells ran ISM while
 every log printed `default optimizer: ledidi`.
 
-## Open question for the manuscript
+## Open question
 
 The optimizer implementation audit ranks Ledidi last at 0.98 against ISM's 0.99 on
 the real-reporter scaffold. If Ledidi produced no edits in that experiment too,
@@ -191,13 +186,6 @@ window, or both. Note also that 5 iterations is not enough to converge: the
 8-thread run reached +0.00015 against the 15-iteration run's +0.05642.
 
 ## Artifacts
-
-| what | where |
-|---|---|
-| Run4 pilot cell (N1, timed out at 2 h) | `<scratch>/cre-designbench/run4_pilot_ledidi/N1/rep0/` |
-| per-step reasoning, args and results | that cell's `session_*/observation_log.jsonl` |
-| probe scripts, logs, job ids | `<scratch>/cre-designbench/ledidi_probe/` |
-| probe job ids | 35961782 (batch size), 35961811 (timing) |
 
 `observation_log.jsonl` is the only place that carries the tool arguments, the
 result payload and the agent's own reasoning together. `trace.json` is absent when

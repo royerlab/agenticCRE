@@ -43,7 +43,7 @@ imports.
 
 ## Create/update the environment
 
-From the mammalian worktree root:
+From the repository root:
 
 ```bash
 cd <path/to/agenticCRE>
@@ -138,10 +138,3 @@ Unit tests mock `huggingface_hub.hf_hub_download` and
 `decima.model.lightning.LightningModel`; they do not require network/GPU. A real
 Decima load should remain a manual/`TEST_MODE=full` smoke until the
 `gReLu-decima-hf` env is validated on the cluster.
-
-## Future model-zoo work
-
-The [Genentech gReLU model-zoo collection](https://huggingface.co/collections/Genentech/grelu-model-zoo)
-should eventually become a discoverable resource for the agent when selecting
-among mammalian models. For this patch, only the native Decima loader path is
-changed.

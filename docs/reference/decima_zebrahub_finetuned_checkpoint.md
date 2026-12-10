@@ -1,8 +1,6 @@
 # Decima ZebraHub Fine-tuned Checkpoint Documentation
 
-**Date Created:** December 1, 2025
-**Project:** Zebrafish Muscle Enhancer Optimization
-**Location:** `reports/muscle_promoters_decima_zf/`
+The report directory reports/muscle_promoters_decima_zf/ and its figures are not part of this repository.
 
 ---
 
@@ -12,9 +10,7 @@ This document provides comprehensive information about the Decima model checkpoi
 
 ---
 
-## Q&A: Analysis Pipeline and Scripts
-
-**Question:** Just to recap, what are the scripts used to get this output? For example, which model checkpoint was used, and which function/script was used for this?
+## Analysis pipeline
 
 ### Original Optimization (Generated the base data)
 
@@ -216,9 +212,7 @@ All analysis scripts use the **same prediction function** (`ZebrafishDecimaTools
 
 ---
 
-## Q&A: Checkpoint File Location
-
-**Question:** Where can I find the checkpoint file for "Checkpoint Details: Pre-trained on human data (pretrained_decima-human), Fine-tuned for zebrafish (rep0, lr=3e-05, seed=42), Date: 2025-06-18"?
+## Checkpoint file
 
 ### **Checkpoint File**
 

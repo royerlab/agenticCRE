@@ -360,28 +360,6 @@ The neural off-targets are biologically expected — MHB shares regulatory gramm
 
 ---
 
-## Proposed Next Steps
-
-### Optimization experiments
-
-1. **Two-phase optimization** *(completed)*: Simple for 50 rounds then hybrid ratio for 50 rounds. Successfully avoids the low-expression trap. Final: target=2.24, bg=0.87, ratio=2.59x. See analysis above.
-
-2. **Schema 2 (two-tier penalty)**: `target - λ_base * bg_mean - λ_similar * neural_bg_mean`. Keeps the simple gap's advantage while adding extra pressure on neural neighbors specifically. May be the sweet spot.
-
-3. **Test on non-neural celltypes**: MHB is the hardest case (neural target, mostly non-neural background). Celltypes like notochord or head mesenchyme may benefit more from similarity-aware objectives.
-
-4. **Increase Schema 5's epsilon**: Using ε=1.0 instead of 0.1 would make the ratio scoring behave more like additive scoring at low expression levels, potentially avoiding the phase transition.
-
-### Calibration (prerequisite for imaging-aware objectives)
-
-5. **Decima → fluorescence calibration**: Run Decima on known reporter constructs / endogenous genes and compare predictions to measured lightsheet fluorescence or in-situ data. Even a rough mapping (e.g., "Decima 2.0 ≈ moderate eGFP signal") would be valuable.
-
-6. **Detection threshold estimation**: Literature search on existing zebrafish transgenic eGFP/mCherry lines to estimate what promoter strengths produce visible vs. invisible signal in lightsheet. Cross-reference with Decima predictions for those regulatory elements.
-
-7. **Implement threshold-penalized objective**: Once we have a rough detection threshold, implement `score = target - λ * mean(max(bg - threshold, 0))` — directly optimizes for "bright target, invisible off-targets."
-
----
-
 ## File References
 
 | File | Description |
@@ -396,8 +374,6 @@ The neural off-targets are biologically expected — MHB shares regulatory gramm
 | `results/mhb_two_phase/trajectory.csv` | Two-phase trajectory (with `phase` column) |
 | `results/mhb_two_phase/summary.json` | Two-phase summary |
 | `results/mhb_similarity_weighted/trajectory.csv` | Similarity-weighted trajectory |
-| `docs/design/ISM_weighted_MHB_example.md` | Detailed MHB sim-weighted analysis |
-| `docs/design/obj-function-variant-ideas-Feb2026.md` | Original 5 schema proposals |
 | `scripts/run-ISM/plot_mhb_trajectory_comparison.py` | Plotting script |
 | `scripts/run-ISM/` | All MHB run scripts and SLURM submissions |
 | `results/mhb_log_gap/trajectory.csv` | Log-gap trajectory (100 rounds) |
@@ -405,3 +381,5 @@ The neural off-targets are biologically expected — MHB shares regulatory gramm
 | `results/mhb_bent_min_gap/trajectory.csv` | Bent min-gap trajectory (28 rounds, cancelled) |
 | `results/celltype_profile_comparison/` | Per-celltype prediction profiles for all objectives |
 | `src/agenticcre/tools/zebrafish_decima_tools.py` | `optimize_sequence()` with all 8 modes |
+
+Rows under results/ are run outputs that are not tracked in this repository.

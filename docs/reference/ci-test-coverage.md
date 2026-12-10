@@ -21,7 +21,7 @@ module of fourteen tests is counted as a single skip.
 
 ### How each number was produced
 
-CI: run `45689697005`, all three Python versions. They agree to the last digit, which
+CI: one run, all three Python versions. They agree to the last digit, which
 `fail-fast: false` made visible for the first time. The skip list is the 175 `SKIPPED` lines of
 the 3.10 job log plus one collection-time skip, and the count reconciles exactly:
 
@@ -32,9 +32,9 @@ collecting ... collected 5270 items / 14 deselected / 1 skipped / 5256 selected
 
 9 + 5072 + 175 = 5256 selected. The 176th skip never enters the selection; see §2.5.
 
-HPC: worktree `agenticCRE-skip-inventory`, `source ./scripts/activate_grelu.sh` then
+HPC: a checkout of the repository, `source ./scripts/activate_grelu.sh` then
 `./scripts/assert_agenticcre_tree.sh` as its own command, printing
-`OK: agenticcre -> .../agenticCRE-skip-inventory/src/agenticcre/__init__.py`. Then:
+`OK: agenticcre -> .../<checkout>/src/agenticcre/__init__.py`. Then:
 
 ```
 PYTHONPATH=$PWD/vendor/figure-style:$PWD/src MPLBACKEND=Agg TEST_MODE=fast \

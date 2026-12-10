@@ -37,13 +37,13 @@ export AGENTICCRE_CISBP_PWM_DIR=/path/to/celloracle/motif_data
 ## Datasets
 
 The processed Zebrahub ATAC peak catalog, accessibility summaries, linked-peak
-annotations and 115-motif consensus table are planned for one Zenodo record.
-The inventory lists the file needed for each lookup and its current release
-status. [Planned Zebrahub ATAC deposit](external-data-setup.md#planned-zebrahub-atac-deposit)
+annotations and 115-motif consensus table are not released as a Zenodo record.
+The inventory lists the file needed for each lookup and its release status.
+[Zebrahub ATAC data: not yet published](external-data-setup.md#zebrahub-atac-data-not-yet-published)
 
 | Key (`paths.yaml`) / env var | What it is | Where to get it |
 |---|---|---|
-| `decima_checkpoint` / `DECIMA_CHECKPOINT_DIR` | Decima model checkpoint directory (contains `version_0/`). Required for zebrafish Decima prediction/optimization. | Decima (Genentech) checkpoint; the zebrafish-finetuned checkpoint is lab-internal — see `docs/reference/decima-checkpoints.md`. |
+| `decima_checkpoint` / `DECIMA_CHECKPOINT_DIR` | Decima model checkpoint directory (contains `version_0/`). Required for zebrafish Decima prediction/optimization. | Decima (Genentech) checkpoint; the zebrafish-finetuned DanioDecima checkpoint is published at Zenodo version 23699899 and is staged by `agenticcre fetch-data -a daniodecima_checkpoint`; see `docs/reference/desktop-install.md` for the checkpoint identity note. |
 | `decima_src` / `DECIMA_SRC_DIR` | `daniodecima-main/src/decima` containing the custom `lightning.py`. | Pinned public DanioDecima checkout (see [runtime setup](model-runtime-availability.md)). |
 | `cisbp_pwm_dir` / `AGENTICCRE_CISBP_PWM_DIR` | CisBP v2 motif PWMs (`CisBP_ver2_<species>.pfm` + `.motif2factors.txt`) for comp-biologist motif scans. | CellOracle: <https://morris-lab.github.io/CellOracle.documentation/> |
 | `cisbp_danio_consensus` / `AGENTICCRE_CISBP_DANIO_CONSENSUS` | Zebrafish 115-matrix consensus CSV for Biologist motif-window summaries. | Stage the processed CSV locally. The manifest records its SHA-256. |

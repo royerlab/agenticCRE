@@ -346,20 +346,10 @@ checkout. It needs Python 3.10, 3.11 or 3.12 on Linux.
 python3 -m venv ~/agenticcre-env
 . ~/agenticcre-env/bin/activate
 python -m pip install --upgrade pip
-python -m pip install agenticcre
-```
-
-That command does not work yet. `https://pypi.org/pypi/agenticcre/json` returned 404 on
-2026-12-06, so the package has no PyPI release. Until it has one, install from one of the two
-sources below.
-
-```bash
-# From the GitHub repository.
 python -m pip install "git+https://github.com/royerlab/agenticCRE.git@main"
-
-# From a wheel. The invited beta uses this route.
-python -m pip install ./agenticcre-0.1.0-py3-none-any.whl
 ```
+
+There is no PyPI release yet; a wheel is distributed to beta participants and installs with `python -m pip install ./agenticcre-0.1.0-py3-none-any.whl`.
 
 Check the install, and ask what data your machine already resolves:
 
@@ -641,9 +631,7 @@ that the tools need: an interpreter that can import `agenticcre`, the staged dat
 for the model calls. `get_stdio_mcp_configs` in `src/agenticcre/mcp/server_runner.py:30` builds
 this list for AgenticCRE's own agent and is the reference for the arguments and the environment.
 
-What this section still owes you: a tested server list for each harness, a statement of which
-tools work without a GPU, and the credential and cost consequences of driving the tools from a
-harness that AgenticCRE does not control. Read
+Read
 [Security: what a live run grants](#security-what-a-live-run-grants) before you connect one.
 
 ### Running tests

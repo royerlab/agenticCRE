@@ -1,7 +1,5 @@
 # Temporal Objective Function Implementation
 
-**Branch**: `obj-functions`
-**PR**: #12
 **Date**: February 2026
 
 ## Overview
@@ -159,22 +157,14 @@ if temporal_pattern is not None:
 
 ```bash
 # Verify imports
-cd /path/to/agenticCRE-obj-functions
 PYTHONPATH="${PWD}/src:$PYTHONPATH" python3 -c "
 from agenticcre.design import create_temporal_objective, TemporalPattern
 print('Imports OK')
 "
 
 # Run unit tests
-pytest tests/test_temporal_objective.py -v
+pytest tests/unit/test_temporal_sdk_optimization.py -v
 ```
-
-## Future Enhancements
-
-1. **Time-weighted optimization**: Weight timepoints differently (e.g., emphasize later timepoints)
-2. **Multi-celltype temporal**: Different patterns for different celltypes
-3. **Learned patterns**: Extract typical trajectories from training data
-4. **Visualization**: Plot optimization trajectory over iterations
 
 ## References
 

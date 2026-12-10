@@ -4,9 +4,9 @@
 `Status: COMPLETED (analysis task)` after a suspiciously short wall time and
 produces a stub `master_report.md` with no `final_sequences.fasta` /
 `ranked_candidates.csv` — even though the ISM SLURM jobs it launched *do* finish
-later. Observed on MHB@16hpf (job 34667013: 1h34m, no assembly) and the earlier
-notochord cross-locus multisite run. Non-deterministic: the single-tissue
-notochord campaign (job 34667012) took the synchronous path and completed in 9h.
+later. Observed on MHB@16hpf (1h34m wall time, no assembly) and the earlier
+notochord cross-locus multisite run. Non-deterministic: a single-tissue
+notochord run took the synchronous path and completed in 9h.
 
 **Root cause.** `AgenticCREAgent.run` (headless) drives a bidirectional
 `ClaudeSDKClient` turn loop (`_run_once_bidirectional`) that ends as soon as a
@@ -24,7 +24,7 @@ those campaigns because `paths.resolve("decima_checkpoint")` was `None` (no
 `DECIMA_CHECKPOINT_DIR` and no `configs/paths.yaml`), which pushed the agent onto
 the fragile hand-rolled `sbatch` path in the first place.
 
-**Fix (this branch).** Two layers:
+**Fix.** Two layers:
 
 1. **Deterministic guard** (`agenticcre/ism_guard.py` +
    `_run_once_bidirectional`): `detect_uncollected_ism(tool_calls)` returns

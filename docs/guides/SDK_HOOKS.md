@@ -207,20 +207,20 @@ hooks = ToolCallHooks(pre_tool_use=show_start, post_tool_use=show_end)
 
 ## Where Hooks Get Triggered
 
-In the `design()` loop (`client.py:811-890`):
+In the `design()` loop in `client.py`:
 
 ```python
-# Before tool execution (line 812)
+# Before tool execution
 self.hooks.trigger_pre_tool_use(tool_name, tool_input, reasoning_step)
 
-# If deviation detected (line 816)
+# If deviation detected
 if reasoning_step.is_deviation and reasoning_step.deviation:
     self.hooks.trigger_deviation_detected(reasoning_step.deviation)
 
-# After tool execution (line 857)
+# After tool execution
 self.hooks.trigger_post_tool_use(tool_name, tool_output, success, duration)
 
-# After reasoning parsed (line 878)
+# After reasoning parsed
 self.hooks.trigger_reasoning_parsed(reasoning_step)
 ```
 
@@ -237,7 +237,7 @@ def trigger_pre_tool_use(self, tool_name, tool_input, reasoning_step):
             pass  # Don't let hook failures break the workflow
 ```
 
-This means a buggy hook won't crash your design run.
+This means a buggy hook won't crash your design run. The error is swallowed without a log entry, so a failing hook produces no output. Test a hook on its own.
 
 ## Integration with ReasoningLogger
 
@@ -299,6 +299,6 @@ class TestToolCallHooks:
 
 ## Related Files
 
-- `src/agenticcre/sdk/client.py` - `ToolCallHooks` class definition (line 68-140)
+- `src/agenticcre/sdk/client.py` - `ToolCallHooks` class definition
 - `src/agenticcre/sdk/result.py` - `ReasoningStep`, `DeviationRecord` types
 - `tests/test_reasoning.py` - Hook tests (`TestToolCallHooks` class)

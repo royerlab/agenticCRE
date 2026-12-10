@@ -31,7 +31,7 @@ score = weighted_target_mean - λ * weighted_offtarget_mean
 score = target_mean - λ * Σ(dissimilarity^p * offtarget)
 ```
 
-### Temporal Objectives (In Development)
+### Temporal Objectives (see [OBJECTIVE_FUNCTION_REFERENCE.md](OBJECTIVE_FUNCTION_REFERENCE.md))
 
 ```python
 # With smoothness regularization
@@ -52,7 +52,7 @@ score = specificity - λ_shape * SoftDTW(trajectory, template)
 | ZebrafishSpecificityLoss | `src/agenticcre/design/zebrafish_loss.py` |
 | SimilarityWeightedLoss | `src/agenticcre/design/similarity_weighted_loss.py` |
 | MultiTissueLoss | `src/agenticcre/design/multi_tissue_loss.py` |
-| TemporalObjective | `src/agenticcre/design/temporal_objective.py` (planned) |
+| TemporalObjective | `src/agenticcre/design/temporal_objective.py` |
 
 ## See Also
 

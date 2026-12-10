@@ -29,31 +29,21 @@ neg_control_1,NNNNNNNN...,myotome,16hpf,Generated,FALSE,Random sequence control
 
 ## Usage
 
-### Basic Evaluation with Benchmarks
+The benchmark CSV files described below are not distributed with the repository; create them in `benchmarks/` with the columns listed here.
+
+### Basic Evaluation
 
 ```bash
 python scripts/evaluation/batch_evaluate_designs.py \
-    --celltypes "myotome" \
-    --benchmark_file benchmarks/myotome_enhancers.csv \
-    --embedding_method expression
+    --celltypes "myotome"
 ```
-
-### Embedding Methods
-
-Distance to benchmarks computed using:
-
-- **`kmer`**: Nucleotide k-mer composition (fast, sequence-based)
-- **`latent`**: Decima model hidden representations (learned features)
-- **`expression`**: Predicted expression profile across 25 celltypes (recommended)
 
 ### Example: Compare All Cell Types
 
 ```bash
-# Evaluate all sequences and compare to cell-type-specific benchmarks
+# Evaluate all sequences
 python scripts/evaluation/batch_evaluate_designs.py \
-    --celltypes "all" \
-    --benchmark_file benchmarks/all_celltypes_enhancers.csv \
-    --compute_embeddings
+    --celltypes "all"
 ```
 
 ---
@@ -158,54 +148,6 @@ Known neural crest enhancers:
 ❌ Sequences with unknown cell-type activity
 ❌ Very short (<100bp) or very long (>500bp) sequences
 ❌ Sequences from distantly related organisms (unless conserved)
-
----
-
-## Benchmark Statistics
-
-After loading benchmarks, the pipeline reports:
-
-```
-Loaded 15 benchmark sequences for myotome:
-  - 12 validated enhancers
-  - 3 negative controls
-  - Mean expression level: 0.68 ± 0.12
-  - Mean specificity z-score: 3.2 ± 0.8
-```
-
----
-
-## Future Extensions
-
-### Tissue-Specific Benchmark Suites
-
-Create comprehensive benchmarks for all 25 cell types:
-
-```
-benchmarks/
-├── myotome_enhancers.csv
-├── neural_crest_enhancers.csv
-├── brain_enhancers.csv
-├── ...
-└── all_celltypes_enhancers.csv  # Combined
-```
-
-### Multi-Species Benchmarks
-
-Include validated enhancers from other model organisms:
-
-- Mouse muscle enhancers (orthologous to zebrafish)
-- Human neuron enhancers (conserved elements)
-- Xenopus developmental enhancers
-
-### Dynamic Benchmarks
-
-Update benchmarks as new enhancers are validated:
-
-```bash
-# Append newly validated sequence
-echo "new_enhancer,ATCG...,myotome,16hpf,PMID:99999999,TRUE,Newly validated" >> benchmarks/myotome_enhancers.csv
-```
 
 ---
 

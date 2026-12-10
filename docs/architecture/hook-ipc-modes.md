@@ -1,5 +1,7 @@
 # Hook IPC Modes
 
+Historical. This page records the 2026 choice between the one-shot `query()` path and the bidirectional client. `AgenticCREAgent.run_once()` now always drives a bidirectional `ClaudeSDKClient` (`src/agenticcre/agent.py`); see `docs/architecture/headless-delegation.md`.
+
 How the `AgenticCREAgent` captures reasoning traces and audit logs, and why
 the chosen implementation works reliably on HPC compute nodes.
 
@@ -42,7 +44,7 @@ stays alive for follow-up queries. Not used in one-shot `run()`.
 
 ---
 
-## Option B — One-shot `query()` + post-hoc trace rebuild ✅ **Chosen**
+## Option B — One-shot `query()` + post-hoc trace rebuild ✅ **Chosen in 2026, later superseded**
 
 ```python
 async for msg in query(prompt=goal, options=options):
@@ -119,7 +121,7 @@ reach.
 
 ## Summary
 
-| | Option A | Option B ✅ | Option C |
+| | Option A | Option B ✅ (chosen in 2026, later superseded) | Option C |
 |---|---|---|---|
 | Terminates cleanly | ✗ hangs | ✓ | ✓ |
 | IPC hooks fire | ✓ | ✗ (Stream closed) | ✓ |

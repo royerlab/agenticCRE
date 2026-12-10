@@ -23,7 +23,7 @@ the tool signatures.
 | Cell-type / tissue discovery | `src/agenticcre/data/mammalian_atlases.py` + `sdk/tools/census_tools.py` | [`cellxgene-census`](https://github.com/chanzuckerberg/cellxgene-census) (CZ CELLxGENE Census, LTS `2025-11-08`) |
 | Differential expression (markers) | `sdk/tools/census_tools.py` | `census_de_genes` — wraps a Wilcoxon top-N markers call on Census |
 | Expression validation | `sdk/tools/census_tools.py` | `census_validate_expression` — mean/var for gene lists from Census |
-| Known CREs — candidate regulatory elements | `src/agenticcre/annotations/encode_screen.py` | [ENCODE SCREEN v13](https://screen-v13.api.wenglab.org) REST API (cCRE registry) with fallback to ENCODE project API |
+| Known CREs — candidate regulatory elements | `src/agenticcre/annotations/encode_screen.py` | [ENCODE SCREEN v13](https://screen-v13.api.wenglab.org) REST API (cCRE registry) with fallback to ENCODE project API. Both shipped SCREEN endpoints failed when last checked on 2026-08-31: the primary refuses the connection and the fallback rejects the POST with HTTP 405. Set `AGENTICCRE_SCREEN_URLS` to a working endpoint, or expect this source to return no candidate elements. |
 | Known CREs — curated regulatory elements | `src/agenticcre/annotations/ncbi_rfe.py` | NCBI E-utilities (`esearch gene` → `efetch nuccore` → parse `regulatory` features in GenBank) |
 | Gene → genomic window resolution | `src/agenticcre/annotations/gene_coords.py` | Internal helper that hits Ensembl REST for gene coordinates (shared by ENCODE and NCBI lookups) |
 | Construct registry (FPs + insertion sites) | `src/agenticcre/construct/registry.py` | YAML/FASTA-driven; species/assembly are first-class fields |
@@ -70,8 +70,8 @@ nearest substitute (the agent's system prompt already does this).
 
 ## 4. Decima human requires a separate conda env
 
-The default `gReLu` env pins gReLU ≤ 1.0.10, which breaks loading from the
-HuggingFace zoo (the path used by `Genentech/decima-model`). A second env,
+The PyPI `decima` package pins gReLU ≤ 1.0.10, which is the pre-1.1.0 WandB API and cannot load from the
+HuggingFace zoo (the path used by `Genentech/decima-model`). The default `gReLu` env installs gReLU 1.1.0. A second env,
 **`gReLu-decima-hf`**, has gReLU unpinned + `huggingface_hub ≥ 0.23`.
 
 - Borzoi / ATAC-CATlas / MPRA-Gosai run fine in the default `gReLu` env.
@@ -211,15 +211,3 @@ Fixtures: `tests/fixtures/mammalian/encode_screen_sox2.json`,
 | Add a mammalian MCP tool | `src/agenticcre/mcp/mammalian_server.py` + register in `mcp/__init__.py` |
 | Adjust how the agent picks tools per organism | `src/agenticcre/sdk/prompts.py` HUMAN_CONTEXT / MOUSE_CONTEXT blocks and `src/agenticcre/sdk_agents.py` |
 | Reference docs | `docs/reference/grelu-doc.md`, `docs/reference/census-doc.md`, `docs/envs/grelu-decima-hf.md` |
-
----
-
-## 11. Outstanding follow-ups (v2 candidates)
-
-These are explicitly out of scope for v1 but worth tracking:
-
-- **Synthesize real 524 kb AAVS1 / Rosa26 flanks** for Borzoi inputs (§5).
-- **Decima mouse**: would require either a community checkpoint or fine-tuning. No Genentech-released mouse Decima as of writing.
-- **ENCODE-rE2G** integration for cell-type-specific enhancer→gene links.
-- **Cell Ontology IDs** as an alternative identifier layer (§6) — only if a downstream consumer needs it.
-- **Decima env unification** — eliminating the separate `gReLu-decima-hf` env will require gReLU upstream to support the HF Decima checkpoint without breaking the existing pinned-version users (§4).

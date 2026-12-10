@@ -1,10 +1,9 @@
 # gReLU Reference
 
-Internal reference for integrating [gReLU](https://genentech.github.io/gReLU/) into agenticCRE for human + mouse synthetic enhancer design.
+Reference for integrating [gReLU](https://genentech.github.io/gReLU/) into agenticCRE for human + mouse synthetic enhancer design.
 
 - Upstream docs: https://genentech.github.io/gReLU/index.html
 - GitHub: https://github.com/Genentech/gReLU
-- Local checkout: `<gReLU checkout>/`
 - Paper: Lal, Eraslan, et al. *Nature Methods* (2025)
 - Installed version in `gReLu` conda env: **1.1.0** (HuggingFace-based zoo; WandB is legacy)
 
@@ -28,7 +27,7 @@ Discovery: `grelu.resources.list_models()`. Canonical loader: `grelu.resources.l
 | `Genentech/human-mpra-gosai-2024-model` | `model.ckpt` | human | K562, HepG2, SKNSH log2FC | 200bp in ~15kb ctx | Replaces CODA/Malinois in agenticCRE |
 | `Genentech/human-atac-catlas-model` | `model.ckpt` | human | binary accessibility, **204 cell types** | — | 72M params, AUROC 0.905 |
 | `Genentech/enformer-model` | `human.ckpt`, `mouse.ckpt` | human 5,313 tracks; mouse 1,643 tracks | DNase/ATAC/ChIP/CAGE @ 128bp bins | 196,608 bp | Backup for Borzoi |
-| `Genentech/decima-model` | `rep0..3.ckpt` + `.safetensors` | **human only** (8,856 RNA pseudobulk tracks) | — | ~524kb | ⚠️ **Not wired**: decima PyPI pkg pins gReLU ≤1.0.10 which breaks HF zoo — deferred. |
+| `Genentech/decima-model` | `rep0..3.ckpt` + `.safetensors` | **human only** (8,856 RNA pseudobulk tracks) | — | ~524kb | Wired through `MammalianDecimaLoader.predict()`, which bridges to the `gReLu-decima-hf` env with `conda run`. |
 | `Genentech/human-chromhmm-fullstack-model` | `model.ckpt` | human | chromatin state classification | — | Not wired |
 | `Genentech/GM12878_dnase-model` | `model.ckpt` | human | DNase in GM12878 | — | Not wired |
 

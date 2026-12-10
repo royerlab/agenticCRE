@@ -7,23 +7,12 @@
 > gives as a description of the run that produced it.
 
 
-> **PR-A spike** — investigation that gates Phase 1 of the role-based agent
-> refactor. Determines how the orchestrator's `observation_log.jsonl`
-> captures sub-agent tool calls when sub-agents are spawned via the
-> built-in `Task` tool with `AgentDefinition`.
->
-> **Status:** ✅ COMPLETE — claims verified via SDK source review and
-> structural integration test (`tests/integration/test_hook_propagation.py`).
-> 4 of 4 structural tests pass; the slow black-box test is deferred to
-> after PR-C wires AgentDefinition into the orchestrator.
->
-> **SDK version:** `claude-agent-sdk==0.1.45`
-> **Author:** Claude Opus 4.7 (1M context), session 2026-05-07
-> **Spec anchor:** `docs/design/role-based-agent-refactor-DECISIONS.md` D-6
+**SDK version:** `claude-agent-sdk==0.1.45`
+**Spec anchor:** `docs/design/role-based-agent-refactor-DECISIONS.md` D-6
 
 ---
 
-## TL;DR (will be confirmed by test in next commit)
+## Summary
 
 - **`AgentDefinition` does NOT expose a `hooks` field.** Only the parent
   `ClaudeAgentOptions.hooks` registers callbacks.
@@ -185,9 +174,9 @@ Reading `src/agenticcre/hooks.py`:
 - `on_subagent_start` does record an entry in `_trace.metadata.delegations`,
   so the boundaries are captured — just not used to partition the tool log.
 
-This is fine for the current architecture (no role-based sub-agents in
-production yet). It becomes a problem for the role-based refactor where
-each role should have its own observable reasoning trace.
+This was acceptable before the role-based refactor, which has since landed.
+With role-based sub-agents, each role should have its own observable
+reasoning trace.
 
 ---
 

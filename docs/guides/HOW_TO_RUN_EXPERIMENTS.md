@@ -246,10 +246,10 @@ CSV with columns:
 
 ### 1. Adjust Optimization Intensity
 
-Edit `scripts/design_muscle_enhancer.py`:
+Edit `scripts/design/design_muscle_enhancer.py`:
 
 ```python
-# Line ~180: Change max_iterations
+# Change max_iterations
 max_iterations=20,  # Default (quick)
 # Increase for better results:
 max_iterations=50,  # Production
@@ -260,10 +260,10 @@ max_iterations=100, # High quality (longer runtime)
 
 ### 2. Adjust Off-Target Penalty
 
-Edit `scripts/design_muscle_enhancer.py`:
+Edit `scripts/design/design_muscle_enhancer.py`:
 
 ```python
-# Line ~160: Change lambda_offtarget
+# Change lambda_offtarget
 lambda_offtarget=0.5  # Default (balanced)
 # Increase to penalize off-targets more:
 lambda_offtarget=1.0  # Strong penalty
@@ -273,10 +273,10 @@ lambda_offtarget=0.2  # Weak penalty
 
 ### 3. Change Sequence Length
 
-Edit `scripts/design_muscle_enhancer.py`:
+Edit `scripts/design/design_muscle_enhancer.py`:
 
 ```python
-# Line ~130: Change start sequence length
+# Change start sequence length
 start_sequence = create_start_sequence(length=200, seed=42)
 # Options:
 length=500,   # Longer enhancer
@@ -287,10 +287,10 @@ length=1000,  # Very long enhancer
 
 ### 4. Add More Target Tissues
 
-Edit `scripts/design_muscle_enhancer.py`:
+Edit `scripts/design/design_muscle_enhancer.py`:
 
 ```python
-# Line ~85: Modify target_indices
+# Modify target_indices
 target_indices = primary_target_indices + secondary_target_indices
 
 # Include paraxial mesoderm as well:
@@ -318,10 +318,10 @@ start_sequence = "ATCG..." # Your promoter sequence here
 
 ### 1. Change Target Cell Type
 
-Edit `scripts/design_muscle_enhancer_zebrafish.py`:
+Edit `scripts/design/design_muscle_enhancer_zebrafish.py`:
 
 ```python
-# Line ~46-47: Change target cell type and timepoint
+# Change target cell type and timepoint
 TARGET_CELLTYPE = "myotome"  # Default: muscle tissue
 TIMEPOINT = "16hpf"          # Default: 16 hours
 
@@ -340,10 +340,10 @@ To see available cell types, run the script once and check the output.
 
 ### 2. Change Genomic Location
 
-Edit `scripts/design_muscle_enhancer_zebrafish.py`:
+Edit `scripts/design/design_muscle_enhancer_zebrafish.py`:
 
 ```python
-# Line ~50-54: Change genomic insertion location
+# Change genomic insertion location
 CHROMOSOME = "4"       # Chromosome
 TSS_START = 29480218   # TSS position
 TSS_OFFSET = 163840    # Where element is inserted (from window start)
@@ -356,10 +356,10 @@ TSS_START = 12345678
 
 ### 3. Change Cargo Sequence
 
-Edit `scripts/design_muscle_enhancer_zebrafish.py`:
+Edit `scripts/design/design_muscle_enhancer_zebrafish.py`:
 
 ```python
-# Line ~63-65: Use different reporter
+# Use different reporter
 
 # Option 1: GFP instead of EBFP
 GFP_seq = 'ATGGTGAGCAAGGGCGAGGAGCTGTTCACCGGGGTGGTGCCCATCCTGGTCGAGCTGGACGGC...'
@@ -373,10 +373,10 @@ cargo_seq = ''
 
 ### 4. Adjust Optimization Parameters
 
-Edit `scripts/design_muscle_enhancer_zebrafish.py`:
+Edit `scripts/design/design_muscle_enhancer_zebrafish.py`:
 
 ```python
-# Line ~59-60: Optimization settings
+# Optimization settings
 MAX_ITERATIONS = 50              # Default
 EARLY_STOPPING_PATIENCE = 10     # Default
 
@@ -503,12 +503,7 @@ Common cell type names: `'myotome'`, `'brain'`, `'heart'`, `'neural_tube'`, `'so
 
 ### Finding Tasks for Other Cell Types
 
-Use the inspection script:
-```bash
-python scripts/inspection/find_muscle_tasks.py
-```
-
-Then check:
+Check the task table:
 ```bash
 cat data/decima_all_tasks.csv
 ```
@@ -558,22 +553,12 @@ target_indices = [
 Design enhancers that activate:
 - Muscle at 14-19 hpf
 - AND another cell type at different time
-- This requires sophisticated loss functions (Priority 3.5)
 
 ---
 
 ## Citation
 
-If you use this tool in your research, please cite:
-
-```bibtex
-@software{agenticcre2025,
-  title={AgenticCRE: Autonomous Agent for Regulatory Sequence Design},
-  author={Your Name},
-  year={2025},
-  url={https://github.com/yourusername/agenticCRE}
-}
-```
+Cite the metadata in `CITATION.cff` at the repository root.
 
 ---
 
@@ -581,10 +566,7 @@ If you use this tool in your research, please cite:
 
 **Documentation:**
 - `ZEBRAFISH_DECIMA_OPTION.md` - Detailed comparison of both approaches
-- `MINIMAL_AGENT_COMPLETE.md` - System documentation
-- `technical_details.md` - Comprehensive technical reference
 - `ORGANISM_NAMING_CLARIFICATION.md` - Zebrafish vs human confusion explained
-- `core_architecture_design.md` - Architecture details
 
 **Support:**
 - Open a GitHub issue for DanioDecima model questions: https://github.com/royerlab/agenticCRE/issues
