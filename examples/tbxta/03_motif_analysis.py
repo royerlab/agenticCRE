@@ -277,8 +277,3 @@ if best_hits and "motifs" in best_hits:
 # 3. **Unexpected motifs**:
 #    - Any TFs not in the known notochord marker list that appear consistently?
 #    - These could reveal novel regulatory logic learned by Decima
-#
-# **Next steps**:
-# - If T-box motifs are enriched → strong evidence Decima learned auto-regulatory grammar
-# - If Fox motifs co-occur → suggests combinatorial TF logic is captured
-# - Run temporal optimization (`temporal_pattern="sustained"`) as follow-up

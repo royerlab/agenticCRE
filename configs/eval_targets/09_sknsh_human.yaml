@@ -23,6 +23,6 @@ acceptable_alternatives:
   objective: ["simple_gap"]
 
 rationale:
-  oracle: "Human cell line → CODA/Malinois. SKNSH is one of 3 CODA cell types."
+  oracle: "Human cell line → gReLU MPRA-Gosai (not DanioDecima); CODA/Malinois was deprecated 2026-04-23. SKNSH is one of the 3 MPRA-Gosai cell types."
   objective: "log_gap for neural vs liver/blood specificity"
   note: "Cross-species: SKNSH maps to zebrafish neural/neural_crest via NEUROD1, SOX2, ASCL1."

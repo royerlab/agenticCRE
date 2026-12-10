@@ -1,7 +1,6 @@
 # tbxta CRE Design Plan
 
-See the generalized per-gene design plan at:
-`docs/design/gene-examples/per-gene-design-plan.md` (in the main agenticCRE repo)
+Parameters for the tbxta example; the scripts in this directory read them.
 
 **Gene-specific parameters for tbxta**:
 - Gene: `tbxta`

@@ -30,21 +30,6 @@ This example breaks down the Meta-Agent's reasoning into discrete steps:
    - Chain-of-Thought reasoning about what's needed
    - Recognizing need for temporal trajectory modeling
 
-3. **Tool Selection** (`03_tool_selection_demo.py`)
-   - Choosing appropriate tools for each subtask
-   - Reasoning about tool capabilities and limitations
-   - Selecting alternatives when needed
-
-4. **Full Workflow** (`04_full_workflow_demo.py`)
-   - Complete execution with Meta-Agent
-   - Real-time reasoning trace
-   - Handling failures and replanning
-
-5. **Reasoning Analysis** (`05_reasoning_analysis.py`)
-   - Extracting key decisions from trace
-   - Annotating reasoning steps
-   - Creating visualizations
-
 ## Design Challenge: Temporal Dynamics
 
 The key challenge is the **delayed activation** pattern:
@@ -71,13 +56,9 @@ The Meta-Agent should reason:
 - `00_design_prompt.txt` - Original user query with analysis
 - `01_goal_parsing_demo.py` - Parse natural language → DesignGoal
 - `02_task_decomposition_demo.py` - DesignGoal → ExecutionPlan
-- `03_tool_selection_demo.py` - ExecutionPlan → Tool recommendations
-- `04_full_workflow_demo.py` - Complete Meta-Agent execution
-- `05_reasoning_analysis.py` - Analyze and visualize reasoning
 
 ### Documentation
 - `README.md` - This file
-- `comparison_manual_vs_meta.md` - Manual scripting vs Meta-Agent
 
 ### Configuration
 - `config_hematopoietic.yaml` - Task-specific config overrides
@@ -113,15 +94,6 @@ python 01_goal_parsing_demo.py
 
 # Step 2: Task decomposition
 python 02_task_decomposition_demo.py
-
-# Step 3: Tool selection
-python 03_tool_selection_demo.py
-
-# Step 4: Full workflow
-python 04_full_workflow_demo.py
-
-# Step 5: Analyze reasoning
-python 05_reasoning_analysis.py
 ```
 
 ### Run All Steps
@@ -281,9 +253,8 @@ result = meta.design(
 After running this example:
 
 1. **Examine outputs/** - See parsed goal, execution plan, reasoning trace
-2. **Read comparison_manual_vs_meta.md** - See detailed comparison
-3. **Modify prompt** - Try variations (different celltypes, timepoints)
-4. **Analyze reasoning** - See how Meta-Agent adapts to complexity
+2. **Modify prompt** - Try variations (different celltypes, timepoints)
+3. **Analyze reasoning** - See how Meta-Agent adapts to complexity
 
 ## Questions This Example Answers
 
@@ -296,7 +267,6 @@ After running this example:
 
 ## Learn More
 
-- Main reasoning system guide: `../../REASONING_SYSTEM_GUIDE.md`
 - Quick start: `../../QUICK_START_REASONING.md`
 - Task planner docs: `../../src/agenticcre/planning/task_planner.py`
 - Meta-Agent docs: `../../src/agenticcre/agents/meta_agent.py`

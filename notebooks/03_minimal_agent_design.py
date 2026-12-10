@@ -33,12 +33,9 @@
 # - Simple loss function (no similarity weighting yet)
 # - Single target cell type
 # - ISM optimization only
-#
-# **Future work (Priority 3.5):**
-# - Add similarity-based spatiotemporal loss
-# - Multi-target design
-# - MCTS optimization
-# - Motif interpretation
+
+# %% [markdown]
+# **Illustration only.** The `task_name_to_idx` mapping below is invented, not the Decima task table, so the scores this notebook prints carry no biological meaning. Resolve real indices with `decima_filter_tasks` before using any of this. The `DesignAgent` path it uses is also reported broken in issue #540.
 
 # %% [markdown]
 # ## Setup
@@ -528,46 +525,6 @@ print(summary.to_string(index=False))
 # - ✅ Integration with gReLU/Decima for predictions
 # - ✅ ISM-based optimization
 # - ✅ Validation and quality checks
-#
-# **Future enhancements (Priority 3.5):**
-#
-# ### 1. Sophisticated Loss Functions
-# - Add similarity-based spatiotemporal weighting
-# - Incorporate cell type relationships
-# - Add temporal dynamics constraints
-# - Multi-objective optimization
-#
-# ### 2. Advanced Optimization
-# - MCTS for larger sequence search space
-# - Multi-round directed evolution
-# - Ensemble predictions
-# - Constrained optimization (preserve motifs)
-#
-# ### 3. Interpretation
-# - TF-MoDISco for motif discovery
-# - Attribution analysis (what changed and why)
-# - Saturation mutagenesis
-# - Motif insertion/deletion
-#
-# ### 4. Multi-Agent System
-# - Specialist agents for different tasks
-# - Coordinator agent for complex workflows
-# - Critic agent for validation
-# - Explainer agent for interpretation
-#
-# ### 5. Production Features
-# - Batch processing multiple sequences
-# - GPU acceleration
-# - Checkpoint saving/loading
-# - Web API for agent access
-# - Integration with lab automation
-#
-# **For methods paper:**
-# - Document agent architecture
-# - Compare to non-agentic baseline
-# - Analyze reasoning traces
-# - Benchmark on multiple cell types
-# - Validate designs experimentally
 
 # %% [markdown]
 # ## Export Results
@@ -614,13 +571,6 @@ print("All results exported!")
 # 3. Integration with state-of-the-art genomic models (Decima)
 # 4. Validation that designed sequences improve on baseline
 #
-# **Next steps:**
-# 1. Add sophisticated spatiotemporal loss functions (Priority 3.5)
-# 2. Expand to multi-agent systems
-# 3. Validate designs experimentally
-# 4. Write methods paper documenting agent architecture
-#
 # **Questions? Issues?**
 # - Check documentation in `docs/`
 # - Review code in `src/agenticcre/`
-# - See architecture design in `core_architecture_design.md`

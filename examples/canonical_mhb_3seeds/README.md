@@ -1,11 +1,12 @@
-# Canonical MHB E2E Demo (M6, 2026-05-04)
+# Canonical MHB E2E Demo (2026-05-04)
+
+This bundle holds one recorded run (SLURM job 32058696, 5 tool calls); the session logs it quotes are gitignored and are not in the repository.
 
 End-to-end demonstration of the v1 zebrafish prototype on a SLURM GPU node.
 
 ## What this is
 
-Evidence bundle for the v1 prototype gate (M6 in
-`docs/strategy/workstream-priority-2026-05-02-master.md`).
+Evidence bundle for the first end-to-end prototype run.
 
 **Success metric:** launch a GPU node SLURM job and monitor reasoning
 traces end-to-end, all the way to right before the ISM.
@@ -33,7 +34,7 @@ tail -f ${M6_SCRATCH_BASE:-results/m6}/run_${JOBID}/session_*/observation_log.js
 | Item | Value |
 |---|---|
 | SLURM job | 32058696 |
-| Node | gpu-g-1 (NVIDIA L40S) |
+| GPU | NVIDIA L40S |
 | State | COMPLETED (exit 0) |
 | Wall time | 2:04 |
 | Tool calls | 5 |
@@ -96,7 +97,7 @@ mode. The CLAUDE.md notes this:
 - It self-corrected when "MHB" didn't match the model's celltype name —
   used `decima_list_celltypes` to discover the actual label, then re-ran
   `decima_filter_tasks` with the corrected name.
-- This is exactly what biologist colleagues will grade in M7.
+- This is exactly what reviewers will grade.
 
 ✅ **The substrate is in place.**
 

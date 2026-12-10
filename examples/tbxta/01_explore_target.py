@@ -113,14 +113,5 @@ if len(result.timepoint_results) > 1:
 # %% [markdown]
 # ## 4. Summary & Next Steps
 #
-# | Metric | Value |
-# |--------|-------|
-# | Endogenous specificity | (from above) |
-# | Notochord task count | (from above) |
-# | Background task count | (from above) |
-#
-# **Observations**:
-# - TODO: fill in after running
-#
-# **Next**: `02_design_notochord_enhancer.py` — run ISM optimization to design
+# **Next**: `02_design_notochord_cre.py` — run ISM optimization to design
 # a synthetic sequence with improved notochord specificity.
