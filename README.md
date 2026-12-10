@@ -1,10 +1,32 @@
 # AgenticCRE
 
-Agentic toolkit for data-driven cis-regulatory element design with Claude. AgenticCRE is in active development. The Royer Group at Chan Zuckerberg Biohub San Francisco maintains this project. The first invited beta is being qualified on Linux.
+[![CI](https://github.com/royerlab/agenticCRE/actions/workflows/CI.yaml/badge.svg?branch=main)](https://github.com/royerlab/agenticCRE/actions/workflows/CI.yaml?query=branch%3Amain)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.10 | 3.11 | 3.12](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue)](https://www.python.org/downloads/)
 
-AgenticCRE designs synthetic regulatory DNA (enhancers and promoters) for a target cell type and
-developmental timepoint. Claude orchestrates the run. It reasons about the biology, selects tools,
-and delegates to role-based specialist sub-agents for design, prediction, and interpretation.
+**AgenticCRE designs synthetic regulatory DNA (enhancers and promoters) for a target cell type and developmental timepoint.**
+
+Claude orchestrates the run, reasons about the biology, selects tools, and delegates to
+role-based specialist sub-agents for design, prediction, and interpretation. A run produces a
+designed sequence, its scores, a reasoning trace and a MasterReport. The Royer Group at Chan
+Zuckerberg Biohub San Francisco maintains this agentic toolkit for data-driven cis-regulatory
+element design. AgenticCRE is in active development, and the first invited beta is being
+qualified on Linux.
+
+The design has three main ideas:
+
+- **Role agents divide the work.** The Biologist retrieves candidate regulatory DNA, the AI/ML
+  Scientist scores and optimizes sequences, and the Computational Biologist analyzes the designs.
+- **Each choice has a named owner.** Runtime configuration selects the scoring oracle, the user
+  or the orchestrator names the objective function, and the CLI selects the optimizer.
+- **A run records what it did.** Hooks write an audit trail, and the session log records the
+  optimizer call and the objective mode of each ISM run.
+
+[Status and scope](#status-and-scope) · [Architecture](#architecture) · [Security](#security-what-a-live-run-grants) · [Model weights](#model-weights-and-access) · [Where each part runs](#where-each-part-runs) · [Quick Start](#quick-start) · [References](#references) · [Documentation](#documentation) · [Contributing](#contributing) · [Community and security](#community-and-security) · [Acknowledgments](#acknowledgments) · [Citation](#citation) · [License](#license)
+
+---
+
+## Status and scope
 
 **First-release scope:** DanioDecima and CZ CELLxGENE Census access.
 MPRA-Gosai inference is out of scope. The broader model registry below describes
@@ -331,7 +353,7 @@ That command does not work yet. `https://pypi.org/pypi/agenticcre/json` returned
 sources below.
 
 ```bash
-# From the GitHub repository. The repository is private today, so this needs access to it.
+# From the GitHub repository.
 python -m pip install "git+https://github.com/royerlab/agenticCRE.git@main"
 
 # From a wheel. The invited beta uses this route.
@@ -716,14 +738,12 @@ packaging tests. They are tracked in
 - [SECURITY.md](SECURITY.md): credential handling and vulnerability reporting
 - [CONTRIBUTING.md](CONTRIBUTING.md): developer guide (project structure, tools, CLI, testing)
 
-## License
+## Contributing
 
-The MIT license covers AgenticCRE’s original software. gReLU 1.1.0 also uses MIT.
-The zebrafish integration includes material attributed to DanioDecima. Its software
-and checkpoint terms restrict commercial use. The distribution retains the earlier
-BSD-3-Clause contributor notice and the upstream license texts. See the inventory
-for the terms of individual runtimes, checkpoints, datasets and published outputs.
-[Software license](LICENSE.md) · [Third-party notices and data attribution](THIRD_PARTY_NOTICES.md)
+[CONTRIBUTING.md](CONTRIBUTING.md) is the developer guide: project structure, tools, CLI,
+testing, and the terminal UI reference. Report a bug or request a feature with the forms
+under [.github/ISSUE_TEMPLATE/](.github/ISSUE_TEMPLATE/). [CHANGELOG.md](CHANGELOG.md) lists
+the changes in each release.
 
 ## Community and security
 
@@ -732,3 +752,25 @@ in issues, pull requests, and other project spaces. [Contributor Covenant and co
 
 Email security@biohub.org privately to report a suspected vulnerability.
 [Security reporting instructions](SECURITY.md#reporting-a-vulnerability)
+
+## Acknowledgments
+
+[ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md) credits the models, software and data that AgenticCRE
+builds on. [AUTHORS](AUTHORS) lists the contributors. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+holds the inventory of third-party runtimes, checkpoints, datasets and published outputs.
+
+## Citation
+
+Cite the software with the metadata in [CITATION.cff](CITATION.cff), which GitHub shows under
+"Cite this repository". A preprint is in preparation, and this section will carry its DOI once
+it is posted. If a result depends on the zebrafish oracle, also cite the DanioDecima checkpoint
+deposit, DOI [10.5281/zenodo.23699899](https://doi.org/10.5281/zenodo.23699899).
+
+## License
+
+The MIT license covers AgenticCRE’s original software. gReLU 1.1.0 also uses MIT.
+The zebrafish integration includes material attributed to DanioDecima. Its software
+and checkpoint terms restrict commercial use. The distribution retains the earlier
+BSD-3-Clause contributor notice and the upstream license texts. See the inventory
+for the terms of individual runtimes, checkpoints, datasets and published outputs.
+[Software license](LICENSE.md) · [Third-party notices and data attribution](THIRD_PARTY_NOTICES.md)
