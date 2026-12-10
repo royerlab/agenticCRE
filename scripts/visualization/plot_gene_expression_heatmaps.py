@@ -3,12 +3,9 @@
 Plot gene expression heatmaps across celltype-timepoint combinations.
 
 Usage:
-    python scripts/plot_gene_expression_heatmaps.py \
+    python scripts/visualization/plot_gene_expression_heatmaps.py \
         --genes meox1 myf5 pax6a \
         --output results/all_promoters_analysis/gene_heatmaps
-
-Author: Claude Code & Computational Biology Team
-Date: 2025-12-15
 """
 
 import argparse

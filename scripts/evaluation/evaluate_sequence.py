@@ -14,7 +14,7 @@ Usage:
     from evaluate_sequence import scan_for_motifs, evaluate_sequence
 
     # As a script
-    python scripts/evaluate_sequence.py \
+    python scripts/evaluation/evaluate_sequence.py \
         --sequence "ATCG..." \
         --ism_scores path/to/ism_scores.npy \
         --celltype "myotome" \
@@ -147,7 +147,6 @@ def scan_for_motifs(
     # Use default grelu motif database if not specified
     if motif_db is None:
         import grelu
-        import os
         grelu_path = os.path.dirname(grelu.__file__)
         motif_db = os.path.join(grelu_path, 'resources', 'meme',
                                 'jvierstra_consensus_pwms.meme')
@@ -158,7 +157,6 @@ def scan_for_motifs(
 
     # Scan for motifs using grelu (correct API)
     try:
-        import os
         motif_hits_df = scan_sequences(
             seqs=[sequence],  # Correct parameter name
             motifs=motif_db,  # Path to MEME file
@@ -248,7 +246,7 @@ def scan_for_motifs(
 
 
 # ==============================================================================
-# Core Function 2: Biological Pathway Annotation (Placeholder)
+# Core Function 2: Biological Pathway Annotation
 # ==============================================================================
 
 def annotate_motifs_with_pathways(
@@ -600,7 +598,7 @@ def compute_sequence_score(
     # Component 3: Mean significance (-log10 p-value)
     mean_significance = -np.log10(motifs_df['pvalue'].clip(lower=1e-300)).mean()
 
-    # Component 4: Pathway relevance (placeholder)
+    # Component 4: Pathway relevance
     if 'celltype_relevance' in motifs_df.columns:
         pathway_relevance = motifs_df['celltype_relevance'].mean()
     else:
@@ -779,9 +777,8 @@ def plot_motif_logos(
         motif_seq = row['sequence']
         motif_name = row['motif_name'].replace('/', '_').replace(' ', '_')
 
-        # Create position frequency matrix
-        # For single sequence, use uniform distribution
-        # (In real implementation, would use PWM from JASPAR)
+        # Build the count matrix from the single matched sequence.
+        # The logo shows that one match, not the PWM of the motif.
         try:
             counts_mat = logomaker.alignment_to_matrix([motif_seq])
 
@@ -882,7 +879,7 @@ def evaluate_sequence(
         return_top_n=motif_top_n
     )
 
-    # Step 2: Annotate with pathways (placeholder)
+    # Step 2: Annotate with pathways
     print("\nStep 2: Annotating with biological pathways...")
     motifs_df = annotate_motifs_with_pathways(
         motifs_df,

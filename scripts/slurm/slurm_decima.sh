@@ -15,10 +15,10 @@
 # ============================================================================
 #
 # Usage:
-#   sbatch scripts/slurm_decima.sh --action predict --sequence "ATCG..."
-#   sbatch scripts/slurm_decima.sh --action optimize --target myotome --timepoint 16hpf
-#   sbatch scripts/slurm_decima.sh --action list-celltypes --timepoint 16hpf
-#   sbatch scripts/slurm_decima.sh --action pipeline --goal "design myotome enhancer"
+#   sbatch scripts/slurm/slurm_decima.sh --action predict --sequence "ATCG..."
+#   sbatch scripts/slurm/slurm_decima.sh --action optimize --target myotome --timepoint 16hpf
+#   sbatch scripts/slurm/slurm_decima.sh --action list-celltypes --timepoint 16hpf
+#   sbatch scripts/slurm/slurm_decima.sh --action pipeline --goal "design myotome enhancer"
 #
 # Actions:
 #   predict         - Predict activity for a sequence
@@ -39,8 +39,14 @@ if command -v conda &> /dev/null; then
     conda activate agenticcre 2>/dev/null || conda activate gReLu 2>/dev/null || true
 fi
 
-# Set default checkpoint directory
-export DECIMA_CHECKPOINT_DIR="${DECIMA_CHECKPOINT_DIR:-/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0}"
+# Checkpoint directory. There is deliberately no built-in path: a default
+# that cannot resolve turns an unconfigured run into a run configured wrong,
+# which fails later and reads as a model problem. Set DECIMA_CHECKPOINT_DIR.
+if [ -z "${DECIMA_CHECKPOINT_DIR:-}" ]; then
+    echo "DECIMA_CHECKPOINT_DIR is not set; point it at the Decima checkpoint directory (see docs/reference/DATA.md)"
+    exit 1
+fi
+export DECIMA_CHECKPOINT_DIR
 
 # Parse command line arguments
 ACTION=""

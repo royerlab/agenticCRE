@@ -16,21 +16,11 @@ CPU-only, no GPU, runs in seconds.
              check that detected it, and what the agent actually wrote --
              plus the controls that make 5/5 more than a tautology.
 
-FRAMING -- REVISED 2026-08-11 (see the spec's Revision section)
----------------------------------------------------------------
-The first version of this figure reported "hard tier oracle accuracy 16.7%
-(1/6)", pooling 1 real oracle result with 5 behaviour checks because
-``oracle_score`` carried both. The second version split the columns and
-declared the behaviour axis an invalid test -- correctly, at the time: the
-detector demanded an ``AskUserQuestion`` TOOL CALL under a prompt that says
-"Do NOT call any tools", so it could not fire for any agent on any input.
-
-That detector was repaired in 8923050. All five behavioural failures were the
-same bug class -- the check demanded something the prompt forbids, or ignored
-the field the prompt mandates -- and the behaviour axis is now a real
-measurement that the agent passes 5/5. So this figure is no longer a pure
-benchmark-validity audit. It reports two measurements AND keeps the audit,
-because the three dead axes are what make the two live ones readable.
+FRAMING
+-------
+The figure reports two real measurements (oracle selection and behaviour) and
+shows the three axes that carry no information beside them, because those
+three dead axes are what make the two live ones readable.
 
 Of the five axes this eval records:
 
@@ -41,7 +31,7 @@ Of the five axes this eval records:
                targets and 4 mutation tests go red on removal, so it is not a
                check that cannot fail. But n = 5 and it was written AFTER
                seeing these responses. REAL BUT WEAK -- see panel c's controls
-               line and the confidence note in the spec.
+               line.
   objective    gold is log_gap on all 10 graded targets; the agent declared
                log_gap on all 15. Zero variance on both sides = zero
                discriminating information. The prompt template also lists
@@ -56,7 +46,8 @@ Of the five axes this eval records:
                agent disobey the prompt". NOT SCOREABLE.
 
 What this figure still cannot claim is harness *value*: there is no
-vanilla-LLM arm, and the hard-benchmark design note (not in this repository; see docs/README.md)
+vanilla-LLM arm, and the hard-benchmark design note
+(analysis/si-brainstorm-2026-09-17/SI-07/sources/docs/archive/evaluation/hard-benchmark-design-2026-05-28.md)
 concluded these targets are solvable by defaulting. The reasoning, the options
 rejected and the revision record are in
 analysis/eval-plan-quality/figures/si7-plan-quality/README.md
@@ -87,6 +78,7 @@ import pandas as pd
 
 # --- figure-style helpers ---------------------------------------------------
 _helpers_dirs = [
+    Path(__file__).resolve().parents[3] / "vendor" / "figure-style",
     *Path.home().glob(".claude/plugins/marketplaces/*/plugins/figure-style/scripts"),
     *Path.home().glob(".claude/plugins/cache/*/figure-style/*/scripts"),
 ]
@@ -95,7 +87,9 @@ for _d in _helpers_dirs:
         sys.path.insert(0, str(_d))
         break
 else:  # pragma: no cover
-    raise SystemExit("figure_helpers.py not found; install the figure-style plugin")
+    raise SystemExit(
+        "figure_helpers.py not found; expected vendor/figure-style/ in this repository"
+    )
 
 from figure_helpers import apply_style, get_palette, save_figure  # noqa: E402
 
@@ -153,10 +147,6 @@ PLAN_AXES = [
 # full chroma = a real measurement, pale = nominally correct but vacuous, grey =
 # nothing was measured.
 #
-# The "invalid test" category the previous version needed for the behaviour
-# column is GONE: the detector was repaired in 8923050 and those five cells are
-# now ordinary `correct`. Nothing on this run is an invalid test any more.
-#
 # correct/wrong use the Wong blue-orange pair -- the canonical colourblind-safe
 # two-colour contrast, deliberately NOT green/red.
 _QUAL = get_palette(2)
@@ -194,7 +184,7 @@ MISMATCH_LABEL = "detected ≠ declared"
 
 # Panel c. What the behaviour axis actually tested and what the agent wrote.
 # Every quotation is verbatim (elided with …) from
-# eval_run2_strict/target_NN/plan_result.json final_text; re-derive with the
+# the raw run's target_NN/plan_result.json final_text; re-derive with the
 # command in the README's "Regenerate" section.
 #
 # `via_forms` records WHICH detector scored the row:
@@ -232,7 +222,7 @@ GOLD_DISPLAY = {
 }
 
 # The controls that separate "the agent passed" from "the check cannot fail".
-# Both were re-verified on 2026-08-11 against the raw run; see the spec.
+# Both were checked against the raw run.
 BEHAVIOUR_CONTROLS = (
     "controls: fires on 0 of the 10 well-specified targets; 4 mutation tests "
     "go red on removal"
@@ -367,9 +357,8 @@ def assert_ground_truth(df):
           "-- did read_csv lose keep_default_na=False?")
 
     # Post-fix column semantics: one axis per column, behaviour separated out.
-    # behavior_score was 0/5/10 before 8923050 repaired the detector; it is now
-    # 5 correct. These counts are TIGHTENED, not loosened -- an unrepaired CSV
-    # trips this just as loudly as the repaired one tripped the old numbers.
+    # behavior_score is 5 correct. An older CSV with different counts trips
+    # this check.
     expected_counts = {
         "oracle_score": {"correct": 9, "wrong": 1, "n/a": 5},
         "objective_score": {"correct": 10, "wrong": 0, "n/a": 5},
@@ -729,13 +718,8 @@ def panel_b(df, ax):
 def panel_c(df, ax):
     """One row per behavioural target: gold, detector, and the agent's words.
 
-    This panel replaces the "why each check is not a valid test" table that the
-    2026-08-11 re-spec introduced. Those five checks WERE invalid -- each
-    demanded an interaction the plan-only prompt forbids, or ignored the
-    `caveat:` field the prompt mandates -- and all five were repaired in
-    8923050. What belongs in the figure now is the same thing that belonged in
-    it then: the actual evidence, rather than a bare verdict a reader has to
-    take on trust.
+    The panel shows the actual evidence, rather than a bare verdict a reader
+    has to take on trust.
 
     The controls line is not decoration. 5/5 from a detector written after
     seeing the responses is worth little on its own; it is worth something

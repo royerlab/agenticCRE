@@ -70,7 +70,7 @@ dump()
 
 from agenticcre.sdk.tools.decima_tools import decima_predict  # noqa: E402
 from agenticcre.sdk.tools.ledidi_tools import (  # noqa: E402
-    LedidiOptimizationError,
+    LedidiError,
     ledidi_edit,
     ledidi_optimize,
 )
@@ -136,8 +136,8 @@ def total_failure_raises():
             target_celltype="a cell type this checkpoint has never heard of",
             timepoint=TP, max_iter=1, verbose=False,
         )
-    except LedidiOptimizationError as exc:
-        return {"raised": "LedidiOptimizationError", "message": str(exc)[:300]}
+    except LedidiError as exc:
+        return {"raised": "LedidiError", "message": str(exc)[:300]}
     return {
         "DID_NOT_RAISE": True,
         "returned_num_edits": r.get("num_edits"),

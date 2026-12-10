@@ -1,9 +1,7 @@
 # No-Harness Baseline Matrix Runner
 
 Runs `{harness on/off} × {model}` over one fixed design task and writes
-comparable per-condition artifacts. No scoring (see the spec for the
-separate eval). Design:
-`docs/superpowers/specs/2026-06-02-no-harness-baseline-design.md`.
+comparable per-condition artifacts. No scoring: scoring is separate.
 
 ## Env
 ```bash
@@ -28,12 +26,12 @@ python scripts/no-harness-benchmark/run_matrix.py \
 python scripts/no-harness-benchmark/run_matrix.py \
   --task @my_task.txt --models claude-opus-4-8,gpt-5,gemini-2.5-pro \
   --harness on,off --out results/no-harness/run2 \
-  --proxy-url http://sam.clusternet:8000 --proxy-token sk-anything
+  --proxy-url http://localhost:4000 --proxy-token sk-anything
 
 # Inspect the matrix without running (writes a 'planned' manifest):
 python scripts/no-harness-benchmark/run_matrix.py --task "..." \
   --models claude-opus-4-8,gpt-5 --harness on,off --out /tmp/x --dry-run \
-  --proxy-url http://sam.clusternet:8000 --proxy-token sk-anything
+  --proxy-url http://localhost:4000 --proxy-token sk-anything
 ```
 
 Artifacts per condition: `<out>/<id>/{final_text.txt, design_result.json,

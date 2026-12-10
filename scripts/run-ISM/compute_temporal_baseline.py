@@ -2,8 +2,8 @@
 """
 Compute the model's null temporal baseline for MHB expression.
 
-Predicts MHB expression across all timepoints for N dinucleotide-shuffled
-random sequences, producing a baseline profile B(tp) that captures the
+Predicts MHB expression across all timepoints for N uniformly random
+sequences, producing a baseline profile B(tp) that captures the
 model's inherent temporal bias from training data cell abundance.
 
 Output: baseline_mhb_temporal.json with mean/std MHB expression per timepoint.
@@ -48,7 +48,7 @@ def main():
 
     # Generate shuffled sequences
     import grelu.sequence.utils
-    print(f"\nGenerating {N_SHUFFLES} dinucleotide-shuffled random sequences...", flush=True)
+    print(f"\nGenerating {N_SHUFFLES} uniformly random sequences...", flush=True)
     shuffled_seqs = []
     for i in range(N_SHUFFLES):
         seq = grelu.sequence.utils.generate_random_sequences(200, seed=i, output_format="strings")[0]

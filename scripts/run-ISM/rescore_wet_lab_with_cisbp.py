@@ -5,25 +5,15 @@ The branch ISM-design-daniocell is 191 commits behind main. Main now has
 `src/agenticcre/sdk/tools/comp_bio_tools.py` with organism-aware CisBP
 default for zebrafish (5,298 PWMs with explicit OTX/EN/GBX/LMX/DMBX/IRX —
 exactly the MHB drivers JASPAR2024 lacks).
-
-Rather than rebase 191 commits while wet-lab is pending, we vendor the
-production module into `scripts/run-ISM/_vendored_from_main/` and call
-it directly. This produces the gold-standard zebrafish motif annotation
-for the wet-lab synthesis order.
-
-This file should be deleted after a proper rebase onto main.
 """
 
 import json
 import os
-import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE / "_vendored_from_main"))
-
 # Production fimo_scan from main (PR #131, May 8 2026)
-import comp_bio_tools
+from agenticcre.sdk.tools import comp_bio_tools
 
 # CisBP data location on this HPC
 os.environ["AGENTICCRE_CISBP_PWM_DIR"] = (

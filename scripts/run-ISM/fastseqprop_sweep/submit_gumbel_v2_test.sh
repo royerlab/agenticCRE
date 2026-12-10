@@ -24,7 +24,7 @@
 #
 # All: seed=42, 1000 iterations, log_gap, patience=100
 #
-# Resource sizing (from gumbel v1 job 28155810):
+# Resource sizing (from the gumbel v1 run):
 #   Memory: peak 3.0G -> 4G
 #   Walltime: max 14 min -> 30 min
 #   CPU: 2 cores sufficient
@@ -81,8 +81,8 @@ cd "$PROJECT_DIR"
 # --- Run single task with retry logic ---
 for attempt in $(seq 1 $MAX_RETRIES); do
     echo ">>> Attempt $attempt of $MAX_RETRIES"
-    python scripts/run-ISM/fastseqprop_sweep/run_gumbel_v2_test.py --config-id "$SLURM_ARRAY_TASK_ID"
-    exit_code=$?
+    exit_code=0
+    python scripts/run-ISM/fastseqprop_sweep/run_gumbel_v2_test.py --config-id "$SLURM_ARRAY_TASK_ID" || exit_code=$?
 
     if [ $exit_code -eq 0 ]; then
         break

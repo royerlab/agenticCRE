@@ -18,7 +18,7 @@
 # Uses 1kb promoter sequences (upstream of TSS).
 #
 # Usage:
-#     sbatch scripts/submit_1kb_prediction.sh
+#     sbatch scripts/genome-wide/submit_1kb_prediction.sh
 #
 # Each job processes 512 genes (one batch) with independent checkpointing.
 # Jobs can be rerun individually if they fail.
@@ -56,7 +56,7 @@ mkdir -p "$GENOMEPY_CACHE_DIR" "$GENOMEPY_CONFIG_DIR"
 unset XDG_CACHE_HOME
 
 # Configuration
-CHECKPOINT_DIR="/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
+CHECKPOINT_DIR="${DECIMA_CHECKPOINT_DIR:?set DECIMA_CHECKPOINT_DIR}"
 OUTPUT_DIR="results/all_promoters_1kb_analysis"
 BATCH_IDX=$SLURM_ARRAY_TASK_ID
 
@@ -110,7 +110,7 @@ echo ""
 
 START_TIME=$(date +%s)
 
-python scripts/predict_single_batch.py \
+python scripts/genome-wide/predict_single_batch.py \
     --checkpoint "$CHECKPOINT_DIR" \
     --output "$OUTPUT_DIR" \
     --batch-idx "$BATCH_IDX" \

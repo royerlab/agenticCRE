@@ -39,7 +39,7 @@ python scripts/motif_scan/motif_scanner.py \
 
 ## motif_scanner.py
 
-Scans DNA sequences against the **637 Vierstra consensus PWMs** (FIMO via `grelu.interpret.motifs.scan_sequences`), compares against GC-matched dinucleotide-shuffled background, and computes per-motif enrichment via Fisher's exact test + Benjamini-Hochberg FDR.
+Scans DNA sequences against the database that `motif_db.resolve_motif_db` resolves; the default preference order starts with `jaspar_consensus` (about 182 motifs), then jaspar2026_vertebrates, then hocomoco_v13 (FIMO via `grelu.interpret.motifs.scan_sequences`), compares against GC-matched dinucleotide-shuffled background, and computes per-motif enrichment via Fisher's exact test + Benjamini-Hochberg FDR.
 
 ### Input formats
 
@@ -95,7 +95,7 @@ they are bundled with grelu.
 
 | File | Description |
 |------|-------------|
-| `motif_enrichment.csv` | 631 motifs with fold enrichment, p-value, FDR |
+| `motif_enrichment.csv` | One row per motif in the resolved database, with fold enrichment, p-value, FDR |
 | `motif_hits_per_sequence.csv` | Per-hit positions, strand, score, TF family |
 | `motif_report.md` | Markdown report with interpretation (if `--report`) |
 | stdout | Top enriched motifs + TF family summary |
@@ -103,7 +103,7 @@ they are bundled with grelu.
 ### Methodology
 
 - **Scanner**: FIMO (via pymemesuite) through `grelu.interpret.motifs.scan_sequences()`
-- **Database**: Vierstra consensus PWMs — 637 de-redundified motifs covering all major TF families
+- **Database**: the database that `motif_db.resolve_motif_db` resolves; the default preference order starts with `jaspar_consensus` (about 182 motifs), then jaspar2026_vertebrates, then hocomoco_v13
 - **Background**: Dinucleotide shuffle (Altschul-Erickson Eulerian path) preserving exact dinucleotide composition (GC within ~0.1%)
 - **Statistics**: Fisher's exact test (two-sided, presence/absence per sequence) + Benjamini-Hochberg FDR
 - **No GPU required**: Pure CPU, runs in seconds for 100 sequences

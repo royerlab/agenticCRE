@@ -6,14 +6,14 @@ Identifies tissue-specific gene modules by clustering genes based on their
 predicted promoter activity across 304 celltype-timepoint tasks.
 
 Usage:
-    python scripts/cluster_gene_expression.py \
+    python scripts/visualization/cluster_gene_expression.py \
         --input results/all_promoters_analysis \
         --output results/all_promoters_analysis/clustering \
         --n_clusters 15 \
         --normalization zscore
 
-Author: Claude Code & Computational Biology Team
-Date: 2025-12-16
+--input defaults to results/all_promoters_analysis, a gitignored run output
+that this repository does not ship.
 """
 
 import argparse

@@ -6,7 +6,9 @@ This module provides a Python interface for submitting and managing SLURM jobs
 for AgenticCRE tasks.
 
 Usage:
-    from scripts.slurm_submit import SLURMSubmitter
+    # Module file: scripts/genome-wide/slurm_submit.py. Put that directory on
+    # sys.path first; the hyphen in genome-wide blocks a package import.
+    from slurm_submit import SLURMSubmitter
 
     submitter = SLURMSubmitter()
 
@@ -82,10 +84,10 @@ class SLURMSubmitter:
             self.script_path = Path(script_path)
         else:
             # Try to find relative to this file
-            self.script_path = Path(__file__).parent / "slurm_decima.sh"
+            self.script_path = Path(__file__).resolve().parents[1] / "slurm" / "slurm_decima.sh"
             if not self.script_path.exists():
                 # Try from repo root
-                self.script_path = Path("scripts/slurm_decima.sh")
+                self.script_path = Path("scripts/slurm/slurm_decima.sh")
 
         if not self.script_path.exists():
             raise FileNotFoundError(

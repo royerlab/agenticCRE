@@ -3,28 +3,17 @@
 
 Reads two condition dirs, pulls design quality from design_result.json, runs the
 faithfulness scorer (score_faithfulness.score_cond_dir), and writes
-comparison_2a2b.{json,md}. See
-docs/superpowers/specs/2026-06-05-full-execution-benchmark-design.md.
+comparison_2a2b.{json,md}. Compares one harness-on and one harness-off run of
+the same design task.
 """
 from __future__ import annotations
 import argparse, importlib.util, json, math, sys
 from pathlib import Path
 
 #: Epsilon of the log gap this script computes. It is NOT the canonical 0.1 of
-#: agenticcre.sdk.tools.decima_tools.LOG_GAP_EPSILON, and the field it produces
-#: is named log_gap_eps1e6 for that reason. The value stays 1e-6 so a rerun
-#: reproduces the recorded comparison; only the label changes.
-#:
-#: Why the label changed. docs/research/no-harness-2a2b-2026-06.md rows 24 to
-#: 27 read this number under the heading "log_gap = ln T - ln B" and read the
-#: optimizer's own best_score under the heading "specificity". The two headings
-#: are the wrong way round: for the recorded run
-#: (T=2.414, B=0.359 harness-ON) the canonical log_gap ln(T+0.1) - ln(B+0.1) is
-#: 1.7006, which is the row the doc called "specificity", and 1.9057 is this
-#: 1e-6 form, which is the row the doc called "log_gap". The doc also dropped
-#: the epsilon from the formula it printed. That doc is removed from the tree by
-#: the internal-documents branch, so the label is corrected here, at the
-#: producer, rather than in a file that is going away.
+#: agenticcre.sdk.tools.decima_tools.LOG_GAP_EPSILON, which is why the field is
+#: named log_gap_eps1e6. The value stays 1e-6 so a rerun reproduces the recorded
+#: comparison.
 _EPS = 1e-6
 
 #: Written-out formula, for the rendered table to carry.
