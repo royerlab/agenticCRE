@@ -1,9 +1,9 @@
-"""D17 regression: MCP server prefixes, real tool names, honest grounding.
+"""Regression: MCP server prefixes, real tool names, honest grounding.
 
 Four defects, all in ``sdk/prompts.py``:
 
 1. MCP tools register as ``mcp__<server>__<name>``; the prompt never said so.
-   24 of 37 Run3 traces opened on "No matching deferred tools found" for a
+   24 of 37 benchmark traces opened on "No matching deferred tools found" for a
    tool that existed under its prefixed name (0 of 15 prefixed ``select:``
    calls failed).
 2. The prompt itself named two tools registered NOWHERE: ``motif_validate``
@@ -16,7 +16,7 @@ Four defects, all in ``sdk/prompts.py``:
    the Census vocabulary, then prescribed exactly that for the ORACLE
    (model-track) vocabulary. The substring block had no fix at all.
 4. The objective table's measured rationale rests on one zebrafish lightsheet
-   benchmark. armA_X5 (mouse hepatocyte, Borzoi RNA, no microscope) justified
+   benchmark. One benchmark run (mouse hepatocyte, Borzoi RNA, no microscope) justified
    its objective by quoting that benchmark's "4/24 off-targets" numbers.
 
 The server map below is checked against the REAL ``@tool()`` registry parsed
@@ -79,7 +79,7 @@ def test_the_prefix_rule_is_stated():
 
 
 def test_the_rule_does_not_forbid_reporting_a_genuinely_absent_tool():
-    """Without this carve-out the prefix rule reproduces D17's own failure
+    """Without this carve-out the prefix rule reproduces its own failure
     mode under a different label: the agent would be told to retry forever on
     a name that really is unregistered."""
     flat = _collapse(prompts.REASONING_PATTERNS)
@@ -464,7 +464,7 @@ def test_the_objective_table_names_its_single_benchmark():
 
 
 def test_the_mhb_imaging_numbers_may_not_justify_a_mammalian_objective():
-    """armA_X5 was a mouse hepatocyte Borzoi RNA task with no microscope."""
+    """One benchmark run was a mouse hepatocyte Borzoi RNA task with no microscope."""
     flat = _collapse(prompts.EXPERIMENT_OBJECTIVE_TABLE)
     assert 'Do NOT justify a mammalian objective with the MHB numbers' in flat
     assert '"4/24 off-targets"' in flat

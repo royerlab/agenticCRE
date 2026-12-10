@@ -127,7 +127,7 @@ class TestRecord:
 
 class TestPromptIsActuallyRouted:
     """The lever is invisible unless the built prompt changes. A pilot once ran
-    ISM on all 37 tasks while every log printed 'default optimizer: ledidi'."""
+    ISM on every task while every log printed 'default optimizer: ledidi'."""
 
     def test_pinning_ledidi_removes_the_ism_route_from_the_built_prompt(self):
         apply_compute_policy("ledidi", profile=_laptop())

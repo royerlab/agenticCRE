@@ -1,21 +1,21 @@
-"""Regression tests for D22 — unrecognised Census tissue strings.
+"""Regression tests for unrecognised Census tissue strings.
 
 Two mechanical defects, both confirmed against live Census 2025-11-08 and
-against the byte-exact run3 payloads:
+against the byte-exact payloads of an earlier benchmark run:
 
 1. `browse_celltypes(tissue="muscle")` matched zero cells because
    `tissue_general` has no value "muscle" (the real value is "musculature").
    The tool reported `n_cells_in_tissue: 0` and blamed the `contains` filter,
-   which the caller had left null (`census_tools.py:453-459` branches on the
-   *celltype* count with no branch for `n_cells == 0`).
+   which the caller had left null (the guidance branched on the *celltype*
+   count with no branch for `n_cells == 0`).
 
 2. `tissue_to_celltypes` / `resolve_celltype` ended their return dicts with
    `"raw": result`, so the whole `census_browse` payload was emitted a
    second time. A 171-celltype liver query reached 98,903 characters and
    crossed the tool-result cap.
 
-What this file does NOT claim (see the D22 ruling's narrative_corrections):
-armA_X6's 1800s MCP_IDLE_TIMEOUT_ABORT is NOT shown to be caused by the
+What this file does NOT claim: the 1800s MCP_IDLE_TIMEOUT_ABORT of one
+earlier benchmark run is NOT shown to be caused by the
 guidance text above. Two calls intervene between the zero-cell read and the
 abort, and the guidance never told the agent to drop the tissue — the
 agent's next census call matched the tissue-free `contains=`-only shape that
@@ -110,7 +110,7 @@ def empty_obs_with_tissue_vocab():
 @pytest.fixture
 def liver_obs_171_celltypes():
     """171 distinct celltypes in liver — the shape that crossed the token cap
-    on armA_X4 (98,903 chars observed, unpatched)."""
+    in an earlier run (98,903 chars observed, unpatched)."""
     names = [f"liver cell type {i:03d}" for i in range(171)]
     rows = [
         {
@@ -150,7 +150,7 @@ class TestUnrecognisedTissueIsReportedAsSuch:
         assert result["n_cells_in_tissue"] == 0
         guidance = result.get("guidance", "")
         # It must NOT blame a filter the caller never set. This is the exact
-        # text armA_X6 acted on (contains was null in that call).
+        # text an earlier run acted on (contains was null in that call).
         assert "Broaden or revise the `contains` term" not in guidance
         # It must say the tissue string itself is the problem.
         assert "muscle" in guidance
@@ -191,7 +191,7 @@ class TestUnrecognisedTissueIsReportedAsSuch:
 
 
 class TestSuggesterHandlesTheMotivatingTerm:
-    """Verification check 2. armA_X6's own ToolSearch query (call [1]) reads
+    """Verification check 2. The ToolSearch query of an earlier run reads
     "mammalian human celltypes skeletal muscle census" — "skeletal muscle" is
     the term the failing run actually wanted, not the bare word "muscle".
     Against the real 70-value vocabulary, `difflib.get_close_matches` alone
@@ -268,7 +268,7 @@ class TestTissueToCelltypesDoesNotDuplicateThePayload:
     def test_unrecognised_tissue_surfaces_through_the_wrapper(
         self, empty_obs_with_tissue_vocab
     ):
-        """The agent-facing wrapper is where armA_X6 read the bad advice."""
+        """The agent-facing wrapper is where an earlier run read the bad advice."""
         from agenticcre.data import mammalian_atlases
 
         open_soma_p, get_obs_p = _patch_census(empty_obs_with_tissue_vocab)
@@ -314,7 +314,7 @@ class TestResolveCelltypeDoesNotDuplicateThePayload:
 
 
 class TestModeDBoundsTheUnscopedRead:
-    """D22 item F. Mode D's shared `get_obs` call had no row bound at all
+    """Mode D's shared `get_obs` call had no row bound at all
     when neither `tissue` nor `cell_type` narrowed the query — it read the
     whole organism primary-data obs table before `top_n` was ever applied.
     This is the unbounded read reached from `mammalian_tools.py` whenever
@@ -370,11 +370,11 @@ class TestModeDBoundsTheUnscopedRead:
 class TestPayloadSizeCeiling:
     """Verification check 4. Serialise the agent-facing return of
     `mammalian_list_celltypes(model="census", tissue=<tissue>, max_rows=200)`
-    for the 171-celltype liver shape that actually crossed the cap on
-    armA_X4 (98,903 chars observed, unpatched) and assert the character
+    for the 171-celltype liver shape that actually crossed the cap in
+    an earlier run (98,903 chars observed, unpatched) and assert the character
     count is below 65,803 — the smallest oversized return recorded anywhere
-    in the run3 corpus (results/run4-triage/digests holds 12 oversized
-    returns, min 65,803, max 296,484). Key absence alone (`"raw" not in
+    in the benchmark corpus (12 oversized returns, min 65,803, max 296,484;
+    the corpus is run output and is not tracked). Key absence alone (`"raw" not in
     result`) does not measure the defect — this asserts the size directly.
     """
 

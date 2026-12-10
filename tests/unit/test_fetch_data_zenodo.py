@@ -2,7 +2,8 @@
 
 Offline. The 2 GB transfer is replaced by a monkeypatched ``_stream_to`` that
 writes a few bytes, and the Zenodo REST response by a fixture built from the
-real record 20348536 (trimmed to three files).
+superseded record 20348536 (trimmed to three files). The manifest now points
+at record 23699899.
 
 The load-bearing test here is ``test_download_raises_and_deletes_on_corruption``:
 a verification step that cannot fail is not verification. It writes bytes whose

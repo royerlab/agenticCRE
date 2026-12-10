@@ -35,14 +35,12 @@ from claude_agent_sdk import (
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BENCH_SCHEMA = REPO_ROOT / "scripts" / "cre-designbench" / "bench_schema.py"
 
-# Read-only run3 corpus. Never written to by these tests.
+# Read-only recorded corpus. Never written to by these tests.
 #
-# Set AGENTICCRE_RUN3_CORPUS to point at it. The fallback is DERIVED from this
-# worktree's own location — the sibling worktree beside it — so no account
-# name is written into this repository, which is going public (#461).
-# Everything that depends on the corpus skips when it is not there, and CI
-# has no such path, so the corpus-backed checks never run off this lab's
-# filesystem. See the synthetic checks below for the portable coverage.
+# Set AGENTICCRE_RUN3_CORPUS to point at it. The fallback is derived from this
+# checkout's own location (a sibling checkout beside it), so the file holds no
+# absolute path. Everything that depends on the corpus skips when it is not
+# there. The synthetic checks below give the portable coverage.
 _SIBLING_CORPUS = (
     REPO_ROOT.parent
     / "agenticCRE-cre-designbench"

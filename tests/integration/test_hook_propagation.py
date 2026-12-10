@@ -1,5 +1,5 @@
 """
-PR-A — Hook propagation integration test.
+Hook propagation integration test.
 
 This test verifies the structural claims documented in
 ``docs/architecture/hook-propagation.md`` about how the
@@ -21,8 +21,7 @@ sub-agent tool calls is to:
     sequence comes from the SDK's documented hook event types
     (``types.py`` lines 160–283).
 
-This file uses approach (c). The slower black-box test (b) lives at the
-bottom, marked ``@pytest.mark.slow`` and skipped if no API key.
+This file uses approach (c). It has no black-box test (b).
 
 Acceptance criteria from ``docs/architecture/hook-propagation.md``:
 
@@ -42,7 +41,6 @@ existing ``FileLoggingHooks``. No SDK changes needed.
 from __future__ import annotations
 
 import json
-import os
 import tempfile
 from pathlib import Path
 
@@ -256,7 +254,8 @@ class TestHookEventSequence:
         (per-agent observation log files keyed off SubagentStart/Stop)
         is implementable today as a thin wrapper around FileLoggingHooks.
 
-        This isn't shipping the wrapper here — that's PR-C / PR-F's job.
+        This test does not ship the wrapper. The shipped wrapper lives in
+        src/agenticcre/hooks.py.
         We're proving the design works.
         """
 
@@ -264,8 +263,9 @@ class TestHookEventSequence:
             """Minimal demonstration of per-agent log routing using the
             SubagentStart/Stop boundary markers exposed by the SDK.
 
-            Real implementation in PR-C should wrap FileLoggingHooks and
-            extend pre_tool_use / post_tool_use to choose the log file.
+            The shipped wrapper lives in src/agenticcre/hooks.py. It should
+            wrap FileLoggingHooks and extend pre_tool_use / post_tool_use
+            to choose the log file.
             """
 
             def __init__(self, session_dir: Path):
@@ -321,33 +321,3 @@ class TestHookEventSequence:
 
             assert orch_tools == ["orchestrator_tool", "orchestrator_tool_2"]
             assert bio_tools == ["biologist_tool_a", "biologist_tool_b"]
-
-
-# ---------------------------------------------------------------------------
-# Slow black-box test (Approach B from the docstring)
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.slow
-@pytest.mark.skipif(
-    not os.environ.get("ANTHROPIC_API_KEY"),
-    reason="real SDK run requires ANTHROPIC_API_KEY",
-)
-@pytest.mark.asyncio
-async def test_real_sdk_subagent_hook_propagation():
-    """Optional black-box verification: actually run the SDK with a
-    sub-agent and observe what hooks see.
-
-    Skipped by default in CI; run locally with:
-
-        TEST_MODE=full pytest tests/integration/test_hook_propagation.py \\
-            -m slow -v
-
-    This test is intentionally minimal; it just confirms the SDK fires
-    the events in the order the structural tests above assume.
-    """
-    pytest.skip(
-        "Real SDK black-box test is a follow-up after PR-C wires "
-        "AgentDefinition into the orchestrator. Until then we cannot "
-        "spawn sub-agents through the production codepath."
-    )

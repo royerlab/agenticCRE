@@ -540,12 +540,8 @@ def isolate_default_optimizer_lever():
     test that caused it. Every later prompt builder then reads the pinned value,
     and the role prompts render the other optimizer's branch.
 
-    The value written depends on the hardware, which is why this surfaced only on
-    CI. ``recommend_optimizer`` returns "ledidi" on a machine with no GPU and no
-    SLURM, which is a GitHub runner, and "ism" on a host that can reach a GPU,
-    which is the development cluster. On the cluster the leaked value equals the
-    default and nothing changes; on CI it does not, and four prompt-contract
-    cases in tests/unit failed on every run on main.
+    The value written depends on the hardware, so a leaked value can change a
+    later prompt on one machine and leave it unchanged on another.
 
     Snapshot the variable around every test and put it back. Absent stays absent:
     ``monkeypatch.delenv(..., raising=False)`` records nothing to undo when the

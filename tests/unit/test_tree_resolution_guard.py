@@ -1,10 +1,9 @@
 """The resolution guard must fail when agenticcre resolves to the wrong tree.
 
-On 2026-08-31 roughly 450 test failures were reported as real regressions across
-six branches. Every one was an artifact: the suite had been run after sourcing a
-DIFFERENT worktree's activate_grelu.sh, so each branch's tests ran against
+A large count of test failures can be an artifact: the suite ran after sourcing
+a DIFFERENT worktree's activate_grelu.sh, so each branch's tests ran against
 another tree's source. The counts were stable and reproduced exactly on a second
-run, which is why they looked credible -- the same wrong PYTHONPATH was wrong the
+run, which made them look credible -- the same wrong PYTHONPATH was wrong the
 same way every time.
 
 scripts/assert_agenticcre_tree.sh exists so that condition is detectable before

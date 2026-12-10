@@ -2,8 +2,8 @@
 
 Two failure modes this pins down, both previously observed in this repo:
 
-1. A lever that is set but never reaches the prompt. A pilot ran ISM on all 37
-   tasks while every log printed "default optimizer: ledidi".
+1. A lever that is set but never reaches the prompt. A pilot ran ISM on every
+   task while every log printed "default optimizer: ledidi".
 2. A headless agent that asks its clarifying question as *prose* instead of
    calling `AskUserQuestion`. The sentinel keys on the tool call, so prose
    bypasses it entirely and the run stalls with nothing committed. The headless
@@ -56,9 +56,7 @@ class TestFactsArePresent:
         override that only exists on hardware where the probe recommends
         something other than the pin. On a CI runner -- no GPU, no SLURM --
         recommend_optimizer returns "ledidi", which equals the pin, so no
-        override is rendered and the assertion below failed. That is one of the
-        ten failures that took main red at 9c11580; it has nothing to do with
-        gReLU, despite arriving in the same CI log."""
+        override is rendered and the assertion below failed. The failure has nothing to do with gReLU."""
         monkeypatch.setenv(DEFAULT_OPTIMIZER_ENV, "ledidi")
         block = get_compute_environment_block(interactive=True, profile=_gpu_machine())
 

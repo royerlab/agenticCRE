@@ -182,9 +182,8 @@ def test_shell_guard_ignores_tools_that_do_not_use_the_checkpoint(last_ckpt_only
 def test_runner_has_no_builtin_checkpoint_path():
     """A default that cannot resolve turns "unconfigured" into "configured wrong".
 
-    The old default held the literal placeholder REDACTED-USER, which exists on
-    no machine. It made the unset branch unreachable and reported the fault in
-    the wrong vocabulary.
+    A built-in path makes the unset branch unreachable and reports the fault
+    in the wrong vocabulary.
     """
     text = RUNNER.read_text()
     assert re.search(

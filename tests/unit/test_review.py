@@ -105,7 +105,7 @@ class TestLoaders:
 class TestIdentifyTightLoops:
     """Tight-loop coverage logic — a leader with reasoning + the SAME
     tool covers consecutive followers with empty reasoning. The
-    motivating case is the production M6 run (job 32724163) where
+    motivating case is a production run where
     the biologist ran 16 consecutive `predict_activity` calls with a
     single `record_step` before the batch."""
 
@@ -326,7 +326,7 @@ class TestScientificOutputSection:
     """The summary now includes a 'Scientific output' section that
     pulls structural signals from the role reports on disk —
     orthogonal to the reasoning-visibility stat. PR #137 follow-up
-    after the no-ISM dry-run (job 32797549) made it clear the two
+    after a dry-run without ISM made it clear the two
     signals are independent: comp-biologist hit 53% visibility but
     produced a richly structured interpretation_report with 47
     blocking issues across 4 types."""

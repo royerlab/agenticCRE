@@ -19,7 +19,7 @@ def inputs(tmp_path):
     attempt.mkdir(parents=True)
     evidence = attempt/'raw.json'
     save(evidence, {'items': [{'value': 1}]})
-    review = tmp_path/'review/deferred_analysis/astra_review.json'
+    review = tmp_path/'review/deferred_analysis/review.json'
     resources = review.with_name('resource_summary.json')
     annotations = tmp_path/'review/implementation/annotations.json'
     original = {

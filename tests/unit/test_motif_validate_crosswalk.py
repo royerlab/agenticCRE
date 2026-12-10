@@ -1,14 +1,14 @@
 """Unit tests for the marker-panel crosswalk in ``motif_validate_tools``.
 
-Regression guard for D15: the curated marker tables spoke a vocabulary
+Regression guard: the curated marker tables spoke a vocabulary
 disjoint from the oracles, so the exact labels the Decima panels and CZ
 CELLxGENE Census hand back returned an error, agents hand-guessed a
 substitute panel, and ``validate_motifs`` shaped that failure exactly like a
 completed validation.
 
-The nine labels in ``ORACLE_LABELS`` are the ones observed in CRE-DesignBench
-run3 (``results/run4-triage/defect_register.json``: 11 register events over 9
-runs).
+The nine labels in ``ORACLE_LABELS`` are the ones observed in a benchmark
+(11 register events over 9 benchmark runs; the register file is run
+output and is not tracked).
 
 Two things this file deliberately does NOT claim.
 
@@ -50,17 +50,17 @@ def _norm(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", str(name).lower()).strip()
 
 
-# (requested label, species) exactly as the run3 traces passed them.
+# (requested label, species) exactly as the benchmark traces passed them.
 ORACLE_LABELS = [
-    ("hatching gland cell", "zebrafish"),   # armA_C3
-    ("spinal cord neural tube", "zebrafish"),  # armA_C3, armA_L4
-    ("cardiac muscle cell", "zebrafish"),   # armA_F3, armA_P3
-    ("adaxial_cell", "zebrafish"),          # armA_P2
-    ("blood island", "zebrafish"),          # armA_P4
-    ("primitive erythroid", "zebrafish"),   # armA_P4
-    ("intestine", "zebrafish"),             # armA_Z2
-    ("pronephros", "zebrafish"),            # armA_Z4
-    ("type B pancreatic cell", "human"),    # armA_X1
+    ("hatching gland cell", "zebrafish"),
+    ("spinal cord neural tube", "zebrafish"),
+    ("cardiac muscle cell", "zebrafish"),
+    ("adaxial_cell", "zebrafish"),
+    ("blood island", "zebrafish"),
+    ("primitive erythroid", "zebrafish"),
+    ("intestine", "zebrafish"),
+    ("pronephros", "zebrafish"),
+    ("type B pancreatic cell", "human"),
 ]
 
 
@@ -97,7 +97,7 @@ class TestOracleVocabularyResolves:
 
 
 class TestKnownPanelSubstitutions:
-    """The panels the run3 agents hand-guessed are now declared, with scope."""
+    """The panels the benchmark agents hand-guessed are now declared, with scope."""
 
     @pytest.mark.parametrize(
         "label,species,panel,scope",
@@ -121,11 +121,10 @@ class TestKnownPanelSubstitutions:
 class TestHumanTier:
     """The human tier covered exactly one cell type ('muscle').
 
-    'pancreatic beta cell' closes the one human hole the run3 defect register
-    names (type B pancreatic cell, armA_X1 idx 80). 'cardiomyocyte' and
-    'hepatocyte' cover CRE-DesignBench items X3 (human cardiomyocytes) and X4
-    (human hepatocytes), which never reached this tool in run3 and so never
-    entered the register. X2 and X5 stay uncovered.
+    'pancreatic beta cell' closes the one human hole the defect register names
+    (type B pancreatic cell). 'cardiomyocyte' and 'hepatocyte' cover two
+    benchmark items (human cardiomyocytes and human hepatocytes) that never
+    reached this tool and so never entered the register.
     """
 
     # NOT EVIDENCE for the fix in the [muscle] case: that panel already

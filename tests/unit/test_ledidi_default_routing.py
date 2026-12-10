@@ -1,7 +1,7 @@
 """The default-optimizer lever must reach the prompt the live agent actually uses.
 
-The Phase D pilot logged 616 optimizer calls and ZERO Ledidi calls while every
-cell log printed "default optimizer: ledidi". Two causes, both covered here:
+An earlier pilot logged many optimizer calls and ZERO Ledidi calls while every
+run log printed "default optimizer: ledidi". Two causes, both covered here:
 
 1. ``agent.py`` calls ``sdk_agents.get_orchestrator_prompt_for_sdk``, but the
    lever had been wired into ``prompts.get_orchestrator_prompt`` -- a function

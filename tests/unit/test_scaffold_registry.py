@@ -1,4 +1,4 @@
-"""Registry-level tests for the realistic reporter scaffold (Tasks 1, 2, 5).
+"""Registry-level tests for the realistic reporter scaffold.
 
 Covers the mouse beta-globin minimal promoter, the Scaffold builder, and the
 default flip to pIGLET14a + mNeonGreen. GPU-free.
@@ -16,7 +16,7 @@ from agenticcre.construct.registry import (
 LEADER = "GCAAAC"
 
 
-# --- Task 1: minimal-promoter registry ---
+# --- Minimal-promoter registry ---
 
 def test_beta_globin_min_loads():
     reg = ConstructRegistry()
@@ -26,7 +26,7 @@ def test_beta_globin_min_loads():
     assert "beta_globin_min" in reg.list_minimal_promoters()
 
 
-# --- Task 2: Scaffold builder + defaults ---
+# --- Scaffold builder + defaults ---
 
 def test_default_scaffold_is_promoter_anchored():
     s = build_scaffold()
@@ -51,7 +51,7 @@ def test_scaffold_no_promoter_keeps_modern_fp():
     assert s.minimal_promoter_seq == ""
 
 
-# --- Task 5: default insertion site flipped to pIGLET14a ---
+# --- Default insertion site flipped to pIGLET14a ---
 
 def test_registry_default_site_is_piglet14a():
     assert _get_registry().get_default_insertion_site_name() == "pIGLET14a"
@@ -248,10 +248,8 @@ def _pin_zebrahub_checkpoint(monkeypatch):
 
     These tests need A checkpoint, not a particular one. Without one,
     `default_stage()` returns None and every call below raises
-    StageCheckpointUndeterminedError, which is the PR #436 guard working
-    correctly on a request that never said which checkpoint it meant. CI
-    configures no checkpoint, so this file passed only on a machine that
-    happened to have one. Zebrahub is the vocabulary this file's stage
-    literals are written in.
+    StageCheckpointUndeterminedError, which is the guard working
+    correctly on a request that never said which checkpoint it meant.
+    Zebrahub is the vocabulary this file's stage literals are written in.
     """
     monkeypatch.setenv("AGENTICCRE_ZEBRAFISH_CHECKPOINT", "zebrahub")

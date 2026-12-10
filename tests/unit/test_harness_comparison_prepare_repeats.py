@@ -66,9 +66,9 @@ def frozen_fixture(tmp_path: Path):
         "not_authorized": "Replicates1-4; automatic retries; protocol changes",
         "frozen_manifest_sha256": study["snapshot_manifest_sha256"],
     }
-    approval_path = tmp_path / "reviews" / "six_job_user_approval.json"
+    approval_path = tmp_path / "reviews" / "user_approval.json"
     write_json(approval_path, approval)
-    review_root = tmp_path / "reviews" / "implementation_followup_review"
+    review_root = tmp_path / "reviews" / "followup_review"
     deferred = approval_path.parent / "deferred_analysis"
     for task in ("P1", "L3", "Z3"):
         for arm in ("on", "off"):
@@ -134,7 +134,7 @@ def test_stage_manifest_has_exact_balanced_scope_and_aggregates_rep0_to_rep2(tmp
             assert "deferred_analysis/assessed_evaluations/" in row["evaluation_path"]
             assert row["assessment_state"] == "completed_review_artifact"
         else:
-            assert "implementation_followup_review/assessments/" in row["assessment_path"]
+            assert "followup_review/assessments/" in row["assessment_path"]
             assert row["assessment_state"] == "not_yet_graded"
             assert row["evaluation_state"] == "not_yet_graded"
 

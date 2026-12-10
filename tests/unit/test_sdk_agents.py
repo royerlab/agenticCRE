@@ -260,9 +260,8 @@ class TestBiologistToolBoundaryD11:
     ``filter_celltypes`` and ``mammalian_predict`` under a comment reading
     "read-only prediction for pre-screening candidates before handoff",
     which is the act D-11 removed. Live runs used the grant: the biologist
-    made 17 ``predict_activity`` calls in the
-    ``examples/mhb_16hpf_demo_run`` session and wrote seven
-    ``decima_prescreen_*`` keys into its report provenance. See issue #252.
+    called ``predict_activity`` and wrote ``decima_prescreen_*`` keys into
+    its report provenance. See issue #252.
 
     Lookup tools stay. Confirming that a label exists in the oracle
     vocabulary is the biologist's need; resolving which of the 304 task
@@ -272,10 +271,9 @@ class TestBiologistToolBoundaryD11:
     composition of the tool list the SDK hands to the CLI. They do NOT
     prove the biologist cannot call ``predict_activity`` — that depends on
     whether the CLI enforces ``AgentDefinition.tools``, which this repo
-    cannot test without a live session. Evidence in the PR body: across
-    7997 recorded sub-agent calls no role ever landed an out-of-grant MCP
-    call, but the built-in ``Edit`` leaked three times, so built-in grants
-    are advisory and the MCP case is unproven rather than confirmed. The
+    cannot test without a live session. Recorded sub-agent calls showed no
+    out-of-grant MCP call, but the built-in ``Edit`` leaked, so built-in
+    grants are advisory and the MCP case is unproven rather than confirmed. The
     biologist also keeps ``Bash``, which no tool grant can fence.
     """
 
@@ -363,10 +361,9 @@ class TestBiologistToolBoundaryD11:
         Python SDK does no filtering of its own.
 
         What happens after that is the Node CLI's business and is NOT
-        verified by this test. See the PR body for the evidence on whether
-        MCP grants are enforced: 7997 recorded sub-agent calls show no
-        out-of-grant MCP call, while the built-in ``Edit`` leaked three
-        times, so built-in grants are demonstrably advisory.
+        verified by this test. Recorded sub-agent calls show no
+        out-of-grant MCP call, while the built-in ``Edit`` leaked, so
+        built-in grants are demonstrably advisory.
         """
         from dataclasses import asdict
         agent_def = get_all_agents(organism)["biologist-agent"]
@@ -474,7 +471,7 @@ class TestStepLogProtocol:
     """The record_step protocol prompt block injected into each role.
 
     PR #137 follow-up: tightened the tight-loop exemption boundary
-    after the Opus 4.7 no-ISM dry-run (job 32797549) showed the
+    after a dry-run without ISM showed the
     comp-biologist treating per-candidate motif scans as a tight loop
     and dropping coverage to 53%.
     """
@@ -513,8 +510,7 @@ class TestStepLogProtocol:
 
 class TestCompBiologistVerdictLogic:
     """Verdict-divergence fix: two prompt clauses added to the
-    comp-biologist after the two no-ISM dry-runs (jobs 32797549 and
-    32956440) produced opposite has_blocking_issues verdicts on the
+    comp-biologist after two dry-runs without ISM produced opposite has_blocking_issues verdicts on the
     same task. Tests document the deterministic-gate intent."""
 
     def _prompt(self):

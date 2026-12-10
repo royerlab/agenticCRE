@@ -1,8 +1,9 @@
 """The turn-completion invariant must be present in every delegating prompt.
 
-Why this file exists. SLURM job 36363954 element 0 (task G01-pax2a) ended after
-59 s with ONE tool call. The orchestrator called the ``Agent`` tool once, the
-CLI launched the sub-agent in the background (CLI 2.1.275 treats an omitted
+Why this file exists. A scheduler job ended after
+about one minute with ONE tool call. The orchestrator called the ``Agent``
+tool once, the CLI launched the sub-agent in the background (the CLI build
+in use treated an omitted
 ``run_in_background`` as background), and the tool result told the orchestrator
 to "continue other work or respond to the user in the meantime". The
 orchestrator ended its turn with the text "Biologist agent launched. Waiting
@@ -126,7 +127,7 @@ STOP_WORDS = (
     "launched",
 )
 
-# Verbatim from run_36363954 element 0, final_text.txt (132 bytes).
+# Verbatim final text of the observed stalled run.
 PILOT_FINAL_TEXT = (
     "Biologist agent launched. Waiting for it to complete before delegating "
     "to the ML scientist (Step 3 depends on the biologist report)."

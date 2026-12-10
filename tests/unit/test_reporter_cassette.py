@@ -323,7 +323,7 @@ def test_unlocatable_plasmid_cds_outside_selected_cassette(tmp_path, reporter):
     dna = "G" * 40 + insert + "C" * 50
     path = _genbank(tmp_path, dna)
     text = path.read_text()
-    # Like the archived NOTO map, an accessory AmpR CDS extends across the
+    # An accessory AmpR CDS extends across the
     # origin but the LOCUS line has no topology field for the parser.
     text = text.replace("linear", "      ").replace(
         "ORIGIN", f"     CDS             {len(dna) - 25}..25\n                     /gene=\"AmpR\"\nORIGIN",

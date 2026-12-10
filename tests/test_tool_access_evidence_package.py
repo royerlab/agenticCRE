@@ -18,6 +18,7 @@ SPEC.loader.exec_module(packer)
 
 
 def fixture_study(tmp_path):
+    # Synthetic study. Every run id, date and file name below is made up for the test.
     root = tmp_path / "study"
     root.mkdir()
     (root / "code").mkdir()

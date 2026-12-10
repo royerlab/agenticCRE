@@ -1,6 +1,6 @@
 """Zebrahub atlas resolution for the DE discovery tools (defect D09).
 
-Three Run3 zebrafish runs (armA_C2_rep00, armA_L1_rep00, armA_L2_rep00) lost
+Three zebrafish benchmark runs lost
 ``de_analysis`` and ``list_available_celltypes`` because the atlas lookup had one
 reachable path and four names for it:
 
@@ -12,7 +12,7 @@ reachable path and four names for it:
   (``zebrahub_rna_master``), so the one copy that exists was unreachable.
 * With nothing configured the lookup returns ``None`` and ``Path(None)`` raises a
   bare ``TypeError`` before the actionable message can be built. That is the
-  state of a worktree with no ``configs/paths.yaml``; Run3 itself failed with
+  state of a worktree with no ``configs/paths.yaml``; the benchmark runs failed with
   ``FileNotFoundError`` on a stale ``configs/paths.yaml`` string.
 * ``data/paths.py`` accepted only ``$AGENTICCRE_ZEBRAHUB_MASTER`` while the
   manifest and the tool's own error message name ``$ZEBRAHUB_ATLAS_PATH``.
@@ -189,7 +189,7 @@ def test_worktree_config_outranks_an_env_alias(real_configs, tmp_path, monkeypat
     resolve()'s docstring declares env var -> per-worktree configs/paths.yaml ->
     shared config. An alias table consulted before the config files inverts that:
     a stale $ZEBRAHUB_ATLAS_PATH exported by the host would beat a correct
-    worktree config and re-arm the Run3 failure shape.
+    worktree config and re-arm that failure shape.
     """
     cfg_dir = tmp_path / "configs"
     cfg_dir.mkdir()

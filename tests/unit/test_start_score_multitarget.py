@@ -19,7 +19,7 @@ Measured before the change, on the real rep0 DanioCell head table (1047 heads,
     improvement  = None
     single stage = 1.5163474893680886   (the path that never took the branch)
 
-That is the headline number of every report in the 12-design batch. After the
+That is the headline number of every affected report. After the
 change the same call returns ``start_score = 1.096006657411127`` and
 ``improvement = 0.9039933425888731``, and the single-stage number is unchanged
 to the last digit.
@@ -31,8 +31,8 @@ no reason attached reads exactly like a run that was never scored. And an
 ``AttributeError`` must propagate: it is a bug, not a refusal, and catching it
 is what let a signature mismatch report itself as "no start score available".
 
-The last five fields the runtime attaches (``zebrafish_decima_tools.py``
-:1875-1880) must also survive into the agent-facing dict. The agent cannot
+The last five fields the runtime attaches in
+``ZebrafishDecimaTools.optimize_sequence`` must also survive into the agent-facing dict. The agent cannot
 report a thin-background caveat it is never shown, and a gap measured against
 two off-target heads reads exactly like a good gap.
 
@@ -109,7 +109,7 @@ class _Probe(ZebrafishDecimaTools):
     """Real target resolution and real objective; stand-in oracle and ISM loop.
 
     `optimize_sequence` attaches exactly the fields the runtime attaches when
-    `resolution is not None` (zebrafish_decima_tools.py:1875-1880), so what the
+    `resolution is not None` (in `optimize_sequence`), so what the
     output dict drops is the wrapper's doing and not the fixture's.
     """
 
@@ -170,7 +170,7 @@ def probe(monkeypatch) -> _Probe:
 
 
 def _optimize(timepoint, **kw):
-    """The batch's own call shape: the DEFAULT scaffold, so no fp_name/cargo."""
+    """The typical call shape: the DEFAULT scaffold, so no fp_name/cargo."""
     return decima_tools.decima_optimize(
         target_celltype=TARGET,
         timepoint=timepoint,
@@ -251,7 +251,7 @@ def test_the_start_score_is_the_same_stage_number_not_the_pooled_one(probe):
 
 
 def test_single_stage_start_score_is_unchanged(probe):
-    """The K=1 path must not move: it is the number the batch's controls use."""
+    """The K=1 path must not move: it is the number single-stage controls use."""
     out = _optimize(" 24-34")
     res = probe.resolve_targets(TARGET, " 24-34")
 

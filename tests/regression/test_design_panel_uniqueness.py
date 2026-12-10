@@ -11,7 +11,7 @@ campaign, and the Fig 1c and SI harnesses both assert it on every build. The two
 data files did not carry it: a reader of
 ``sequences/notochord_final_sequences.fasta`` met six records with six score
 headers and nothing to say that two of them are one plasmid. That is the shape
-of the error this module exists to stop, and it reached a collaborator once.
+of the error this module exists to stop.
 
 Both files now carry a ``duplicate_of`` field. The tests below check the
 annotation against the sequences rather than trusting it, so an annotation that

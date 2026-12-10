@@ -7,7 +7,7 @@ only ever run that path.
 
 A bare element is not a weaker reporter construct. On it the whole specificity
 objective spans about 4e-04, the per-edit penalty costs more than any edit can
-buy, and zero edits is the optimum. Measured on GPU job 38509573: the default
+buy, and zero edits is the optimum. Measured on a GPU node: the default
 call returns the input unchanged with ``improvement 0.0``, and the same call
 with the reporter cargo makes 84 edits with ``improvement 2.485``.
 

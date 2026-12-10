@@ -132,8 +132,8 @@ class _Tools:
         # these buffers to cuda in place. Building the input on CPU then raised
         # "Expected all tensors to be on the same device, but found at least two
         # devices, cuda:0 and cpu!" in 5 of these tests. They were written and
-        # verified on CPU, where the bug cannot appear; measured on GPU job
-        # 38252299, where TEST_MODE=full would actually exercise them.
+        # verified on CPU, where the bug cannot appear; measured on a GPU
+        # node, where TEST_MODE=full would actually exercise them.
         dev = self.model.w.device
         with torch.no_grad():
             out = self.model(torch.cat([oh, mt], dim=1).to(dev))

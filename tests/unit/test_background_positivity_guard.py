@@ -14,8 +14,8 @@ swallowed by pytest) or, on the torch path, as nothing at all.
    UNOPTIMIZED start sequence and target_mean / background_mean of 0.0 --
    placeholder zeros presented as measurements.
 
-2. EPSILON 0. The PI is choosing ratio_epsilon between 0.1 and 0.01 and may ask
-   about 0. At 0 the epsilon stops protecting the log, and a group whose
+2. EPSILON 0. The ratio_epsilon default is one named constant, and 0 is a
+   supported value. At 0 the epsilon stops protecting the log, and a group whose
    background mean is exactly 0 produced gap = +inf. exp(-beta * inf) is
    exactly 0.0, so in `soft_min` that group left the score WITHOUT A TRACE --
    the bin stopped being penalisable at all. With the target mean 0 as well the
@@ -659,11 +659,11 @@ def test_a_non_finite_prediction_mean_raises_instead_of_training_on_nan():
 
 
 # ---------------------------------------------------------------------------
-# The two batch parameters the PI has not settled
+# The epsilon default is one named constant
 # ---------------------------------------------------------------------------
 
 def test_the_epsilon_default_is_one_named_constant():
-    """Applying the PI's epsilon answer must be a one-line edit.
+    """Changing the epsilon default must be a one-line edit.
 
     Pins the wiring, not the value: whatever DEFAULT_RATIO_EPSILON says is what
     every optimizer's signature default says.

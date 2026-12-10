@@ -2,18 +2,16 @@
 
 The benchmark harness scores Ledidi with its own directly-constructed
 ``ZebrafishDecimaTools`` pinned to the legacy chr4 MHB locus
-(``run_optimizer.py:56-65``), while ``ledidi_edit`` obtained its tools from
-``get_tools_instance()``. Since 0826546 (PR #218) that resolves to the registry
+(in ``run_optimizer.py``), while ``ledidi_edit`` obtained its tools from
+``get_tools_instance()``. Since PR #218 that resolves to the registry
 default, pIGLET14a on chr14. So the optimiser and the scorer sat on different
 chromosomes:
 
     optimiser  get_tools_instance()          -> ('14', 32826253)
     scorer     _make_tools() in the harness  -> ('4',  29480218)
 
-That is a property of the harness rather than of ``ledidi_tools``, and it did not
-affect the retracted -0.0174 because the worktree that produced it still had the
-old ``if insertion_site is not None`` guard. It would silently invalidate any
-rerun on current main, so ``ledidi_edit`` now takes an explicit
+That is a property of the harness rather than of ``ledidi_tools``. It would
+silently invalidate any rerun on the current code, so ``ledidi_edit`` now takes an explicit
 ``insertion_site``.
 """
 from __future__ import annotations

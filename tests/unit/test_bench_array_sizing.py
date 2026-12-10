@@ -1,11 +1,11 @@
-"""The bench array's resources are sized from the pilot's own seff.
+"""The bench array's resources are sized from the seff output of a pilot.
 
-Measured on the pilot, all three cells agreeing:
+Measured on the pilot, all cells agreeing:
 
   mem   96G -> 16G   peak RSS 7.73 GB, 8.1% of the request; 16G is 2x the worst
   cpus    8 -> 4     best CPU efficiency 19.1% of 8 cores, about 1.5 cores
-  time   6h -> 8h    the one request too SMALL: X3 timed out at 6h, and P1
-                     used 5h35m, which leaves 25 minutes of headroom
+  time   6h -> 8h    the one request too SMALL: one cell timed out at 6h, and
+                     the longest completed cell used 5h35m, which leaves 25 minutes of headroom
 
 The memory cut is what buys concurrency; memory was the binding constraint,
 not the GPU.
@@ -23,8 +23,8 @@ SUBMIT = REPO_ROOT / "scripts" / "cre-designbench" / "submit_bench.slurm"
 
 # The pilot measurements this sizing is derived from.
 PEAK_RSS_GB = 7.73
-LONGEST_CELL_H = 5.0 + 35.0 / 60.0   # P1, 5h35m
-TIMED_OUT_AT_H = 6.0                 # X3 hit the old wall
+LONGEST_CELL_H = 5.0 + 35.0 / 60.0   # longest completed cell, 5h35m
+TIMED_OUT_AT_H = 6.0                 # one cell hit the old wall
 
 
 @pytest.fixture(scope="module")
@@ -44,7 +44,7 @@ def _wall_hours(script: str) -> float:
 
 
 def test_the_wall_clears_the_longest_measured_cell(script):
-    """The one request that was too SMALL. X3 needed 7.2 h of optimizer against
+    """The one request that was too SMALL. One cell needed 7.2 h of optimizer against
     a 6 h wall, so it could never have finished."""
     wall = _wall_hours(script)
     assert wall == 8.0, f"expected an 8 h wall, got {wall} h"

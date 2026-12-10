@@ -3,15 +3,14 @@
 THE DEFECT THIS FILE IS THE MISSING FAILURE FOR. The ai-ml-scientist system
 prompt used to prescribe its own optimizer plan: "Default grid (2 seeds x 3
 objectives = 6 parallel SLURM jobs)", with a named "Seed R" (random) and "Seed
-E" (warm start from the biologist's top candidate). A batch that asked for
+E" (warm start from the biologist's top candidate). A task that asked for
 three ATAC-peak starts plus one random start therefore got two starts swept
-over three objectives, because the agent was obeying its system prompt. The
+over three objectives, because the agent obeyed its system prompt. The
 per-run start ceiling `AGENTICCRE_MAX_OPT_INITS=4` then CLIPPED that six-entry
-grid back to four entries, so a start-count check read 4, agreed with the four
-starts the batch asked for, and reported success. The money went on the wrong
-four starts and nothing in the run said so.
+grid back to four entries, so a start-count check read 4, agreed with the
+requested count, and reported success while the starts were the wrong ones.
 
-Nothing failed, which is why it survived a whole pilot. The Ledidi replacement
+Nothing failed, which is why the defect survived. The Ledidi replacement
 block carried the same shape one number down ("Run TWO `ledidi_optimize`
 calls", Run R and Run E).
 
@@ -29,7 +28,7 @@ are structural:
   * `named_start_slots` catches the enumerated-slot shape ("Seed R" / "Seed
     E" / "Start 1"), which is how a fixed plan hides without a grid.
 
-The positive half asserts the prompt can express the batch's actual plan:
+The positive half asserts the prompt can express a plan of that shape:
 three starts from endogenous accessible chromatin plus one random start, each
 labelled with the provenance value a downstream reader keys on.
 """
@@ -249,7 +248,7 @@ def test_the_optimizer_step_takes_its_plan_from_the_brief(which, request):
 
 @pytest.mark.parametrize("which", ["ml_prompt", "ml_prompt_ledidi"])
 def test_three_atac_starts_plus_one_random_is_expressible_and_labelled(which, request):
-    """The batch's actual plan: 3 endogenous-accessible starts + 1 random.
+    """A typical plan: 3 endogenous-accessible starts + 1 random.
 
     Mechanism, not prose: the prompt must carry the three `seed_source` values
     a downstream reader keys on, and require a per-start provenance line. A
@@ -321,7 +320,7 @@ def test_reported_scores_must_name_the_checkpoint_and_the_stage(ml_prompt):
 # --------------------------------------------------------------------------
 
 def test_the_headless_rules_survived_the_rewrite(ml_prompt):
-    """These three lines are load-bearing and sit in the span I edited.
+    """These three lines are load-bearing.
 
     Each one has its own incident behind it: the commit-never-defer rule cut
     ungrounded NONE returns from 5/15 to 1/15, the prose-question line closed
