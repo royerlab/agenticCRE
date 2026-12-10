@@ -613,7 +613,7 @@ The modular design allows:
 
 ### Core Script
 ```
-scripts/evaluate_sequence.py
+scripts/evaluation/evaluate_sequence.py
 ```
 
 ### Motif Database

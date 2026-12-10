@@ -25,6 +25,12 @@ This document provides comprehensive information about the Decima model checkpoi
 $DECIMA_CHECKPOINT_DIR
 ```
 
+Set the variable to the Zebrahub run directory:
+
+```
+<ZEBRAHUB_DECIMA_ROOT>/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0
+```
+
 **Key Configuration:**
 - Zebrafish-specific Decima checkpoint (pretrained on human, fine-tuned for zebrafish)
 - Genome: GRCz11 (zebrafish)
