@@ -14,7 +14,7 @@ AgenticCRE builds on models, software and data that other groups made and shared
 - **gReLU.** Genentech's [gReLU](https://github.com/Genentech/gReLU/blob/v1.1.0/LICENSE.txt) supplies the sequence-modeling toolkit. The preprint is on [bioRxiv](https://www.biorxiv.org/content/10.1101/2024.09.18.613778v1).
 - **Claude Agent SDK.** Anthropic's [Claude Agent SDK](https://docs.claude.com/en/agent-sdk/overview) runs the agents. Anthropic sets separate usage terms for Claude Code.
 - **Polygraph and Ledidi.** The project uses [Genentech/polygraph](https://github.com/Genentech/polygraph/blob/v0.1/LICENSE.txt) and [Ledidi](https://github.com/jmschrei/ledidi/blob/master/LICENSE).
-- **Motif tools.** The motif scans use [memelite](https://github.com/jmschrei/memesuite-lite/blob/v0.5.0/LICENSE) and [modisco-lite](https://pypi.org/project/modisco-lite/2.4.0/#files).
+- **Motif tools.** The motif scans use [memelite](https://github.com/jmschrei/memesuite-lite/blob/v0.5.0/LICENSE), and TF-MoDISco discovery uses [modisco-lite](https://pypi.org/project/modisco-lite/2.4.0/#files).
 - **CELLxGENE Census client.** The [cellxgene-census client](https://pypi.org/project/cellxgene-census/1.18.0/) reads the Census.
 
 ## Data resources

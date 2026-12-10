@@ -8,7 +8,8 @@
 
 Claude orchestrates the run, reasons about the biology, selects tools, and delegates to
 role-based specialist sub-agents for design, prediction, and interpretation. A run produces a
-designed sequence, its scores, a reasoning trace and a MasterReport. The Royer Group at Chan
+designed sequence, its scores, a reasoning trace and, when the role reports persist, a
+MasterReport. The Royer Group at Chan
 Zuckerberg Biohub San Francisco maintains this agentic toolkit for data-driven cis-regulatory
 element design. AgenticCRE is in active development, and the first invited beta is being
 qualified on Linux.
@@ -742,8 +743,8 @@ packaging tests. They are tracked in
 
 [CONTRIBUTING.md](CONTRIBUTING.md) is the developer guide: project structure, tools, CLI,
 testing, and the terminal UI reference. Report a bug or request a feature with the forms
-under [.github/ISSUE_TEMPLATE/](.github/ISSUE_TEMPLATE/). [CHANGELOG.md](CHANGELOG.md) lists
-the changes in each release.
+under [.github/ISSUE_TEMPLATE/](.github/ISSUE_TEMPLATE/). [CHANGELOG.md](CHANGELOG.md) records
+the changes. No release is tagged yet.
 
 ## Community and security
 
