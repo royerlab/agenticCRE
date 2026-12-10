@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Cross-Locus ISM — Publication-Quality Panel Figures for Loic.
+Cross-Locus ISM — Publication-Quality Panel Figures for the project lead.
 
 Generates 4 panels:
   A: Paired slope plot (scores across loci, colored by seed)

@@ -130,7 +130,7 @@ def summaries(items, blocks):
     return out
 
 
-#: COLOUR, 2026-12-08.  Loic, through the author: "there's no color - for the rubric, we can
+#: COLOUR, 2026-12-08.  The project lead, through the author: "there's no color - for the rubric, we can
 #: also add some 'color' based on category".  Each family's head, pooled diamond, item dots
 #: and their intervals take the family's colour, ``agstyle.FAMILY`` (Okabe-Ito blue, purple
 #: and vermillion, the house palette for the three families since the October figure).  The

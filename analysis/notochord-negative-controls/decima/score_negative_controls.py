@@ -1,7 +1,7 @@
 #!/usr/bin/env python
-"""DanioDecima forward pass for Gordon's scrambled notochord negative controls.
+"""DanioDecima forward pass for the wet-lab collaborator's scrambled notochord negative controls.
 
-WHAT THIS ANSWERS. Gordon shuffled a validated 200 bp synthetic notochord
+WHAT THIS ANSWERS. The wet-lab collaborator shuffled a validated 200 bp synthetic notochord
 enhancer into five candidate negative controls and wants to know, before
 ordering, whether DanioDecima still predicts notochord activity from them. The
 number that matters is not a scramble's score on its own; it is the scramble's

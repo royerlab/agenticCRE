@@ -1,12 +1,10 @@
 # MHB optimizer-benchmark figures — what they are and how to rebuild them
 
-Four figures live here. **`si3_specificity` is the current SI-3 manuscript figure**; it re-derives
-every arm from its own run artifact and replaces `si3_optimizer_choice` for the manuscript.
-The remaining two are provenance (E0 / E0b).
+Four figures are documented here. `si3_replication` is the current SI-3 figure (see the RETIRED note below); `si3_specificity` and `si3_optimizer_choice` are retired n=1 audit records. The remaining two are provenance (E0 / E0b).
 
 | Figure | Role | Generator | Panels |
 |---|---|---|---|
-| `si3_specificity.{png,pdf}` | **SI-3, manuscript** | `../make_si3_specificity.py` | 6 (a–f) |
+| `si3_specificity.{png,pdf}` | retired audit record | `../make_si3_specificity.py` | 6 (a–f) |
 | `si3_optimizer_choice.{png,pdf,svg}` | SI-3 predecessor, superseded | `../make_si3_panel.py` | 4 (a–d) |
 | `unified_optimizer_mhb.{png,pdf}` | E0 — 6-method head-to-head, superseded | `../make_panel.py` | 4 (a–d) |
 | `budget_vs_score_mhb.{png,pdf}` | E0b — budget ladder, folded into SI-3 panel b | `../budget_sweep/make_budget_panel.py` | 1 |

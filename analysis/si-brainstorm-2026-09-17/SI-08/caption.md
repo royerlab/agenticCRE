@@ -5,10 +5,3 @@ Both models reach the same 15 modal answers. The figure measures agreement with 
 `log_gap` appears here as a token in the prompt's menu, not as a computed quantity; no ε is bound to it and no log-gap value appears in this figure, so nothing in it is comparable with the log-gap panels elsewhere in this supplement, where ε is 0 (SI-X3), 0.01 (SI-06, and upstream of SI-04) or 0.1 (SI-01, SI-02, SI-03, SI-05, SI-X1, SI-X2), with SI-01 running both. The insertion-site tokens are likewise plan text: `MHB_default` names the legacy chr4 locus and `pIGLET14a` the reporter vector. Nothing was built and no activity was measured, so no value from this figure may be set beside a target activity from any other panel. "16 hpf" and "24 hpf" are the prompts' own wording, not an atlas checkpoint.
 
 **Corrections and open checks.** The archived 27/30 Sonnet run-level figure is wrong; re-derived from the frozen records, Sonnet matches on all five listed-option fields in 26 of 30 runs. Menu order and the chosen value coincide in 14 of 15 modal answers, and this run set cannot say whether the order caused the agreement; a repeat with the menu shuffled would. Model identifiers are as recorded in the May 2026 run summaries (`claude-sonnet-4-5`, `claude-opus-4-7`) and were not re-run. Every number is re-derived at build time from the frozen run summaries and the archived 60-row decision table, which are compared value by value; the prompt menu is parsed from the frozen runner snapshot. Rebuild with `SI-08/build.py`. Source acquisition and historical prompt limitations are documented in `audit.md`.
-
-**Figure text, as of the 2026-11-08 restyle.** The figure carries no title, no header
-block and no footer. The claims they held are in this caption and, verbatim, in
-`figure-restyle-2026-11/out/SI-08/legend.md`. The "Unverified" flag is one of them, so
-`supplementary.tex` l.127 at manuscript commit bf4f163, which says that question "is
-marked unverified on the figure", now points at text the figure no longer prints. The
-claim itself is unchanged.

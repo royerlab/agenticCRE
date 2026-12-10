@@ -3,7 +3,7 @@
   "scope": "Exactly the 34 human-cohort tasks and each unique portal-matched session in the inventory",
   "inventory": {
     "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/tool-access-evaluation-20261108/analysis/tool-access-evaluation/20261108/run4b_inventory.json",
-    "sha256": "a990d636bdd9d9339b19526a6cd08be501810be6b0d8ce5bc1436f8bf90e2281"
+    "sha256": "0c17405102c5b0dd70b2b946d1873aa714297b68a38746209ec5a7c9803faaf1"
   },
   "scorer_sha256": "29e0988d2a46083fa530da2d482aa8bfd020df91d9daf384d101078c237b1955",
   "scientific_quality": "not_assessed",

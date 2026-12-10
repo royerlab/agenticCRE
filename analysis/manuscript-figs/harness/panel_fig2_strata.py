@@ -74,7 +74,7 @@ EXAMPLE = {
     "N": ("N2", "skeletal bone and cartilage cells"),
     "F": ("F2", "zebrafish blastomeres at 1.5 hpf"),
 }
-#: COLOUR, 2026-12-08.  Loic, through the author: the dots carry no legend, a reader cannot
+#: COLOUR, 2026-12-08.  The project lead, through the author: the dots carry no legend, a reader cannot
 #: tell whether a dot's size means difficulty ("I don't think so"), and "perhaps we can use
 #: some color codes for different strata".  Every dot is one graded prompt at one size, and
 #: the key under the panel now says so.  Two colourings are built so the author can choose:

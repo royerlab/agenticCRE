@@ -395,19 +395,8 @@ _SCRUB_FORBIDDEN = ("yang-joon", "yangjoon", "group.data.science",
 # leaves Export CSV working, so the instrument is usable before a backend exists.
 ENDPOINT = _os.environ.get("DBRV2_ENDPOINT") or "__ENDPOINT__"
 # Export-only, by decision: the builds are shared as files and graders export a
-# CSV. The Apps Script endpoint is deployed and verified, and setting
-# DBRV2_ENDPOINT to its /exec URL turns posting back on without a code change.
+# CSV. Setting DBRV2_ENDPOINT to the /exec URL turns posting back on without a code change.
 # endpointReady() gates on this exact placeholder string.
-#
-# The deployed URL, kept here as a record rather than as code:
-#   https://script.google.com/macros/s/
-#   AKfycbw7y3hOxBqLzndddBn-KwZhWW-aq5LfWwoq1Sn9_V-QCAbb7PVAFgsULPoEAL7nzeSF
-#   /exec
-# Verified live 2026-09-08: GET returns ok:true bound to "CRE-DesignBench
-# scoring - PILOT (self-test)", and a two-row POST created both sheets with
-# header_ok true. Access is "Anyone", so anyone holding this URL can post
-# marks -- see HOSTING-SETUP.md. Override with DBRV2_ENDPOINT, or set it to
-# __ENDPOINT__ to go back to export-only.
 
 # What `prescore` does to the reviewer's answers. Named for its effect on the DATA
 # rather than for the audience, because a flag called "solo" would be wrong the

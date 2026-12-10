@@ -11,10 +11,9 @@ information.
 
 - 5 reviewers × 34 traces × 15 items = 2,550 cells, **all present (100%)** as of
   2026-10-06. An earlier pass (2026-10-05) had 2,528/2,550 (99.1%); all 5 reviewers
-  re-exported, and 2 cells that still had no row in any export were recovered from a direct
-  reviewer message instead (E1's P2/VER-1, E2's L2/VER-1 — both
-  "forgot to click the button," confirmed by the reviewer, recorded in `parse_reviews.py`'s
-  `RECOVERED` dict with the exact message quoted, never edited into the raw file). The parser
+  re-exported, and 2 cells that still had no row in any export were recovered from direct
+  reviewer confirmations instead (recorded in `parse_reviews.py`'s
+  `RECOVERED` dict, never edited into the raw file). The parser
   also skipped 5 metadata rows and moved 1 free-text note into its comment field; the Excel
   date-mangling repair (237 cells, previous pass) no longer applies — the one reviewer who had
   submitted an `.xlsx` re-exported as `.csv`.
@@ -158,24 +157,3 @@ moderate r = 0.48 — useful for triage, not a replacement for human review on t
 2026-10-06 re-export: E1 wrote 269 (74% of all comments), E3 43, E2 29, E4 22, E5 0.
 `findings/COMMENT-THEMES.md` themes the original 359 and has not been re-run against the 4
 new ones; its counts and coverage note are accurate for 359, not yet for 363.
-
-## Connecting to the manuscript
-
-`manuscript-agentic-reg-seq-design/sections/results.tex` and `methods.tex` (commit `e48a795`,
-frozen 2026-06-16) carry an unfilled "process quality" paragraph: `\red{k = XX}` expert
-raters score `\red{N = XX}` reasoning traces, inter-rater agreement reported as
-`\red{Krippendorff's alpha = X.XX}`. This panel fills in real numbers for two of those three
-placeholders — k = 5, N = 34 — and gives a real α (pooled 0.303 across the full 15-item
-rubric; no single-number α exists per the four axes the draft names, since this rubric is
-organised as 3 families of 7/7/1 items, not 4 axes of reasoning-soundness /
-tool-selection / retrieval / evidence-integration).
-
-**This panel does not satisfy the draft's full claim as written**, and the gap matters for
-anyone drafting from it: `methods.tex` line 207–211 specifies that raters compare the full
-agent against a no-harness baseline, blinded to which trace is which, and report the mean
-difference on each axis. This panel scored only full-agent traces — there is no no-harness
-baseline in this data, and reviewers were not blinded to anything because there was nothing
-to blind against. The draft's claim "the agent scored higher than the baseline on all four
-axes" cannot be filled from this panel; it needs a second panel that includes the no-harness
-condition. The α and k/N values, and the honest human-vs-simulated comparison above, are
-what this panel can responsibly contribute now.

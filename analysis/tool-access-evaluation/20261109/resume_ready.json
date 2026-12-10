@@ -1,7 +1,7 @@
 {
   "schema_version": "tool-access-resume-approval-v1",
   "study_sha256": "01c508af2fdd4ee7a3f3c725ccf4c28e09a72674abcc59d5a323804e71576c39",
-  "launch_receipt_sha256": "55e64c3d6c1524f8cd7bfa75e1094756511bc89f83fec9495e68059f53bc704e",
+  "launch_receipt_sha256": "8ee3097afdf1000db9d5af7b04852bac59672cb5b61aadf564407e08ac59095c",
   "frozen_runner_sha256": "70aa0f09e172f6e3dae4e294b684c770af723cb742dd7f4e754636e12b4c704a",
   "resume_controller_sha256": "7751d3ba034c6d64aed591346ffb151d75fa859a154203ff27a9e017476d739f",
   "authorization_kind": "user_autonomous",

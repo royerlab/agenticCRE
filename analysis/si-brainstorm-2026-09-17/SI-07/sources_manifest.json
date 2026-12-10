@@ -40,22 +40,22 @@
       "source": "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/docs/archive/evaluation/hard-benchmark-design-2026-05-28.md",
       "frozen": "sources/docs/archive/evaluation/hard-benchmark-design-2026-05-28.md",
       "tracked_at_source": true,
-      "sha256": "708b8e921ee97256df61fc4275699ab6fb36c7dca41f1199a7a3e97efc8e33b0",
-      "bytes": 17058
+      "sha256": "4c6db05f27874ea7dacf820394181070d166e0fc62768b617833d1115b437938",
+      "bytes": 17139
     },
     {
       "source": "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/01_mhb_16hpf.yaml",
       "frozen": "sources/configs/eval_targets/01_mhb_16hpf.yaml",
       "tracked_at_source": true,
-      "sha256": "b902ddd36c0a70cfde2a7d5b9ffd01e2e786acf591b3569ebcb8fea701687720",
-      "bytes": 1699
+      "sha256": "3b2b7ca2fbdb728eabd86cf50fdec172cd93b601de9caea501ef7207fcabb1f6",
+      "bytes": 1719
     },
     {
       "source": "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/02_adaxial_16hpf.yaml",
       "frozen": "sources/configs/eval_targets/02_adaxial_16hpf.yaml",
       "tracked_at_source": true,
-      "sha256": "dc0e25d193df19783f1c4a7d87a057eaeaa520fe7eaabac72cef5bd34dc8cfb8",
-      "bytes": 1134
+      "sha256": "6f447c6e399b494ef259842e4625a471271f81b822dad08a26412e9de6fb178f",
+      "bytes": 1154
     },
     {
       "source": "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/configs/eval_targets/03_notochord_16hpf.yaml",

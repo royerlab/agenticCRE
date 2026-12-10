@@ -9,8 +9,6 @@
 #SBATCH --output=%x_%j.out
 #SBATCH --error=%x_%j.err
 #
-# NOT YET SUBMITTED. Awaiting the user's clearance via the PI.
-#
 # Two forward passes. Re-measures the absolute T and B of the two committed
 # FastSeqProp sequences with the oracle in eval() mode, because
 # optimize_sequence_gradient measured them in train() (zebrafish_decima_tools.py

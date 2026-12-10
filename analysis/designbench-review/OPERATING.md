@@ -1,33 +1,12 @@
 # How to build the review page, send it out, and get the marks back
 
-Written for the organiser. Every command runs from
-`analysis/designbench-review` in the `agenticCRE-cre-designbench` worktree.
+Written for the organiser. Every command runs from `analysis/designbench-review`.
 
 ---
 
-## 1. Which worktree and branch
+## 1. Where to run
 
-| | |
-|---|---|
-| Worktree | `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-cre-designbench` |
-| Local branch | `designbench-rail-13rows` |
-| Pushed to | `designbench-review-run4` |
-| Pull request | #321 |
-
-⚠ **The local branch and the remote branch have different names.** The local
-branch is still called `designbench-rail-13rows` from an earlier round. Push
-with an explicit refspec, or you will create a second branch:
-
-```bash
-git push origin HEAD:designbench-review-run4
-```
-
-⚠ **This worktree cannot rebase or merge.** It holds 63 modified and untracked
-files from other efforts, and both commands abort on untracked paths that
-`main` also adds. `git push` works, because push does not need a clean tree.
-
-Point Claude Code at this worktree. Do not switch its branch while an agent
-works in it.
+Run every command from `analysis/designbench-review` in a clean checkout.
 
 ---
 

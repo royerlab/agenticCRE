@@ -32,8 +32,8 @@ Warm-started from *tbxta* (Brachyury) — the notochord master regulator. **T_me
 - **Motif shift**: bHLH E-box density dropped from 4 hits (Round-0 collapsed seq, drove paraxial off-target) → 2 hits (seedY_ihhb).
 
 ## Caveats & recommended next steps
-1. **Insertion-site**: all ISM ran at the Decima default MHB TSS (chr4:29480218), not pIGLET14a (chr14:32826253). Before cloning, re-predict the winning design at pIGLET14a to confirm target activity holds in the safe-harbor context (memory: `cross_locus_ism` — scores are consistent, but sequences diverge).
-2. **Motif DB gap**: install HOCOMOCO v12 / Vierstra archetype PWMs and re-scan; JASPAR2024 fallback_basic missed T-box/Fox/Sox9 which are the notochord-canonical grammar (memory: `feedback_jaspar_mhb_motif_gaps`).
+1. **Insertion-site**: all ISM ran at the Decima default MHB TSS (chr4:29480218), not pIGLET14a (chr14:32826253). Before cloning, re-predict the winning design at pIGLET14a to confirm target activity holds in the safe-harbor context (scores are consistent, but sequences diverge).
+2. **Motif DB gap**: install HOCOMOCO v12 / Vierstra archetype PWMs and re-scan; JASPAR2024 fallback_basic missed T-box/Fox/Sox9 which are the notochord-canonical grammar.
 3. **Endogenous baseline**: all 20 endogenous candidates peak at T ≈ 0.05 — do NOT substitute an endogenous peak for the ISM design in wet lab (~200× lower expected reporter signal).
 4. **Wet-lab validation**: submit `r1_seedY_ihhb` (+ `r1_seedX_col2a1b` as backup) to the wet lab for Tol2 injection with EBFP@pIGLET14a reporter; observe at 16–24hpf; expect strong notochord signal with residual adaxial/paraxial expression at ≤50% of notochord intensity.
 

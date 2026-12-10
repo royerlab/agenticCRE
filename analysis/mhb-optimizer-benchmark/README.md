@@ -214,7 +214,7 @@ Design and plan documents for this figure are not part of the public release.
 
 ---
 
-## SI-3 replication (in progress) — 5 shared starts × 5 optimizers on the real reporter
+## SI-3 replication — 5 shared starts × 5 optimizers on the real reporter
 
 The design document for this replication is not part of the public release.
 Replaces every n=1 arm above with n=5 on **matched random start sequences**, so the

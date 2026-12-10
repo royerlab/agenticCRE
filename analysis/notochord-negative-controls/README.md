@@ -1,6 +1,6 @@
 # Negative controls for the notochord reporter panel
 
-Gordon Leary sent five dinucleotide-shuffled versions of the validated notochord
+The wet-lab collaborator sent five dinucleotide-shuffled versions of the validated notochord
 enhancer and asked which one to order as the negative control. This directory holds
 the two tests that answer that, the inputs, and the raw output.
 
@@ -18,11 +18,11 @@ Do not order `scram3`.**
 `scram3` carries three T-box matches at positions 48, 81 and 174. T-box is the
 family the notochord design is built on, so a shuffle that rebuilt it is the one
 control that can fail for a reason the experiment cannot distinguish from a leak.
-Gordon excluded it on his own motif count; both databases agree.
+The collaborator excluded it on their own motif count; both databases agree.
 
 ## What ran
 
-Two independent passes over the same 10 sequences: Gordon's 6, plus the 4 committed
+Two independent passes over the same 10 sequences: the collaborator's 6, plus the 4 committed
 notochord designs as positives. The scan set is `sequences/scan_set.fa`.
 
 **FIMO**, MEME Suite 5.5.5 (`module load meme/5.5.5`), against CIS-BP v2
@@ -105,15 +105,15 @@ of the database. Keep only factors below ~5% database share — that keeps `ta` 
 scored the naive way, `ISM_NOTO16_C02_noto_v2` returns 33 hits on a pancreas panel
 against 13 on notochord, and `scram5` returns 27 on hindbrain against 5 on notochord.
 
-**One more caveat on selection.** Gordon's five scrambles are not a random draw from
+**One more caveat on selection.** The collaborator's five scrambles are not a random draw from
 the shuffle null — they sit at the 0.2nd to 19th percentile, which is the low tail.
 They were already filtered for being motif-poor. Their counts describe the filter as
 much as the sequences.
 
 ## Provenance
 
-Gordon's FASTA came from the Slack file itself (`F0CDJ4WBC8Y`), not from the PDF.
-All six records are 200 bp at 51.5% GC with 8 CpGs. His `original_synthetic_notochord
+The collaborator's FASTA came from the collaborator's file itself, not from the PDF.
+All six records are 200 bp at 51.5% GC with 8 CpGs. Their `original_synthetic_notochord
 _enhancer_200bp` is byte-identical to the committed `ISM_random_seed_42`
 (md5 `85c88ae60aa1ece866904eb9ba1d1e2a`); `sequences/scan_set.fa` asserts that rather
 than assuming it.
@@ -139,7 +139,7 @@ committed scores. Not fixed here — it needs its own decision about which name 
 ## Files
 
 ```
-sequences/gordon_controls.fa   Gordon's 6 records, verbatim from the Slack file
+sequences/gordon_controls.fa   the collaborator's 6 records, verbatim from the collaborator's file
 sequences/scan_set.fa          10 unique sequences with role annotations
 fimo/hits_uniform.tsv          FIMO, uniform background (the headline table)
 fimo/hits_nrdb.tsv             FIMO, database background — same ordering
