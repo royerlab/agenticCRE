@@ -8,6 +8,11 @@ Each agent has a specific role in the regulatory element design workflow:
 - ANALYSIS_AGENT: Motif interpretation and biological insights
 - VALIDATION_AGENT: Quality control and result verification
 
+Legacy path. The design, analysis and validation agents defined here were
+retired on 2026-05-07. The legacy client in sdk/client.py and
+get_tools_for_agent in sdk/tools/registry.py still use them. New code calls
+get_all_agents in sdk_agents.py.
+
 Enhanced with:
 - Coordination rules for when to delegate vs call tools directly
 - Structured handoff templates for subagent delegation
@@ -361,11 +366,9 @@ def to_sdk_agent_definition(agent: AgentDefinition) -> Dict[str, Any]:
     """
     Convert to Claude Agent SDK AgentDefinition format.
 
-    This can be used when the official SDK is available:
-
-        from anthropic.agents import AgentDefinition as SDKAgentDefinition
-
-        sdk_agent = SDKAgentDefinition(**to_sdk_agent_definition(DESIGN_AGENT))
+    The returned dict carries the fields of claude_agent_sdk.AgentDefinition
+    (description, prompt, tools, model) plus a "name" key, which that class
+    does not accept.
 
     Args:
         agent: Our AgentDefinition dataclass

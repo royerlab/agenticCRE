@@ -260,15 +260,11 @@ def _stage_mask(
 # ---------------------------------------------------------------------------
 # Objective epsilon defaults
 # ---------------------------------------------------------------------------
-# The epsilon every ratio/log objective in this module adds before dividing or
-# taking a log. It is named here, once, because the value is a batch decision
-# and not a property of the code: the Vera batch is choosing between 0.1 and
-# 0.01, and the measurement behind that choice (soft-min bin-ordering accuracy
-# against brightness preference) is in docs/reference/objective-harness.md
-# section 5 item 9. Applying the answer is an edit to this one line.
-#
-# NOT CHANGED HERE. 0.1 is what every optimizer except FastSeqProp already
-# shipped, and the number is the PI's to set.
+# The epsilon every ratio or log objective in this module adds before dividing
+# or taking a log. 0.1 is what every optimizer except FastSeqProp shipped. The
+# measurement behind the 0.1 versus 0.01 choice is in
+# docs/reference/objective-harness.md section 5 item 9; applying a different
+# answer is an edit to this one line.
 DEFAULT_RATIO_EPSILON = 0.1
 
 # FastSeqProp (`optimize_sequence_gradient`) shipped 0.01 while every other
@@ -2911,9 +2907,9 @@ class ZebrafishDecimaTools:
         # measured against. Those are the per-stage means in
         # per_target[key]["background_mean"], and for the batch's four-bin
         # request the pooled set is 270 heads while the four scoring backgrounds
-        # are 12 / 73 / 90 / 95 heads. For 9 of the 12 Vera batch tasks no
+        # are 12 / 73 / 90 / 95 heads. For 9 of the 12 tasks of that batch no
         # target label has a head in ' 10-12' at all (verified 2026-09-17 from
-        # daniocell_target_heads in scripts/vera-design-batch/tasks.jsonl; the
+        # daniocell_target_heads in the batch's tasks.jsonl (not tracked); the
         # exceptions are G07-pacsin3, T02 and T03), so for those 9 the pooled
         # value folds in 12 heads at a stage that no target group scores
         # against. It is a summary of the panel, not a term in the score. It is

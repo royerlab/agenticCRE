@@ -40,11 +40,11 @@ agent-level tool calls. This avoids two failure modes:
 2. Per-entry minimum display time alone makes long runs sprawl
    beyond the target length.
 
-Default budget: 35% for non-ISM agent events, 65% for the ISM
-animation. The 35/65 split is empirical: job 32724163 was 99%
-wall-time in optimize_sequence, but the agent's reasoning + tool
-calls are what carries the *narrative*, so the budget is biased
-toward the agent stream.
+The CLI default (``--ism-budget 0.65``) gives 65% of the budget to the
+ISM animation and 35% to the other agent events. ``ReplayConfig``
+defaults to 0.75. In a real run the optimizer call takes almost all of
+the wall time, but the agent's reasoning and tool calls carry the
+narrative, so the replay gives them a larger share than they had.
 """
 from __future__ import annotations
 
@@ -507,9 +507,6 @@ def build_header(config: ReplayConfig, metadata: Dict[str, Any]) -> Panel:
         v = metadata.get(k_meta)
         if v is not None:
             parts.append((label, str(v)))
-    # Add static known M6 attributes from the session name when metadata silent.
-    if not metadata.get("ism_rounds"):
-        parts.append(("ISM rounds", "100"))
 
     line = Text()
     for i, (k, v) in enumerate(parts):
@@ -972,7 +969,10 @@ def run_replay(config: ReplayConfig, console: Optional[Console] = None) -> None:
                     poll_interval=999.0,   # disabled; we drive state directly
                     console=console,
                     metric="log_gap",
-                    label="MHB ISM",
+                    label=(
+                        f"{metadata['celltype']} ISM"
+                        if metadata.get("celltype") else "ISM"
+                    ),
                     compact=False,
                 )
                 # Inject the first row's seed sequence so the viewer

@@ -42,7 +42,7 @@ LOG_GAP_EPSILON = 0.1
 RATIO_EPSILON = 0.01
 
 
-# DNA base colors — LOCKED to the shared handoff palette (red/green/amber/blue).
+# DNA base colors (red/green/amber/blue).
 # Kept in sync with agcre.{A,T,G,C} in cli/theme.py for sequence legibility.
 BASE_COLORS = {
     "A": "#ef5a60",  # red
@@ -211,7 +211,7 @@ class ISMViewer:
         background columns; it does not read the run's own score. So the
         epsilon here has to be the one the run is maximising, or the curve on
         screen can rank rounds differently from the optimizer that is producing
-        them. It used to be 0.01 against the optimizer's 0.1.
+        them.
         """
         if self.metric == "log_gap":
             return (
@@ -227,8 +227,8 @@ class ISMViewer:
     def _metric_label(self) -> str:
         """Human-readable label for the current metric.
 
-        The label carries the epsilon. A bare "log_gap" on screen read as the
-        paper's metric while the number was computed with a different epsilon.
+        The label carries the epsilon, so the reader can see which epsilon
+        the number on screen uses.
         """
         if self.metric == "simple":
             return "Specificity"
@@ -328,7 +328,6 @@ class ISMViewer:
                         )
                         # Derive initial_sequence from round 1 by reverting its mutation
                         if round_num == 1 and self.state.initial_sequence is None and old_base == "N":
-                            init_seq = list(sequence)
                             # We don't know the original base, but we can infer it:
                             # the sequence already has the new base applied. We'll
                             # just store the pre-round-1 sequence as unknown at that pos.

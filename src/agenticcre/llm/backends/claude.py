@@ -15,7 +15,7 @@ Usage:
     # HPC vLLM endpoint with open-source models
     backend = ClaudeBackend(
         model="meta-llama/Llama-3.1-70B-Instruct",
-        base_url="http://sam.clusternet:8000",
+        base_url="http://llm-proxy.example:8000",
     )
 
     response = backend.chat(
@@ -82,7 +82,6 @@ class ClaudeBackend(LLMBackend):
     Features:
     - Full tool calling support with parallel tool execution
     - Native system prompt support
-    - Streaming support (future)
 
     Example:
         backend = ClaudeBackend(model="claude-opus-4-6")
@@ -120,7 +119,7 @@ class ClaudeBackend(LLMBackend):
             timeout: Request timeout in seconds (default: 600s)
             api_key: Anthropic API key. If not provided, uses ANTHROPIC_API_KEY env var
             base_url: Custom API endpoint URL. Use for:
-                - HPC vLLM endpoints (e.g., http://sam.clusternet:8000)
+                - HPC vLLM endpoints (e.g., http://llm-proxy.example:8000)
                 - Local testing
                 Reads from ANTHROPIC_BASE_URL env var if not provided.
             **kwargs: Additional configuration passed to parent

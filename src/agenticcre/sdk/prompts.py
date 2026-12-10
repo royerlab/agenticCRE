@@ -205,23 +205,23 @@ genuinely not exist. Do not retry blindly, and say so.
 # Default-optimizer override
 #
 # REASONING_PATTERNS above routes de novo design to `decima_optimize`, i.e. ISM.
-# That routing is what the agent follows, and it is the reason a Phase D pilot
-# ran ISM even though the campaign had chosen Ledidi: prompts.py:435's
-# `{optimizer}` placeholder is display text inside an AskUserQuestion table and
-# has no caller, so there was nothing to set.
+# That routing is what the agent follows, and it is the reason a recorded
+# 37-task batch ran ISM even though Ledidi had been chosen: the `{optimizer}`
+# placeholder in the AskUserQuestion table is display text and has no caller,
+# so there was nothing to set.
 #
 # The choice is a cost decision, and the measured numbers are why it matters.
-# Per-call optimizer duration in the pilot:
-#     decima_optimize             ~33 min   (C2, 4 calls, 39% of its span)
-#     decima_optimize_seeds_wait  ~93 min   (P1, 3 calls, 84% of its span)
-#     mammalian_optimize         ~216 min   (X3, 2 calls, 92% -> wall timeout)
+# Per-call optimizer duration in that batch:
+#     decima_optimize             ~33 min   (one cell, 4 calls, 39% of its span)
+#     decima_optimize_seeds_wait  ~93 min   (one cell, 3 calls, 84% of its span)
+#     mammalian_optimize         ~216 min   (one cell, 2 calls, 92% -> wall timeout)
 # Ledidi's 60-110x budget advantage attacks exactly the term that dominates
 # 39-92% of a cell. Without it a large share of the 37 tasks cannot finish
 # inside any reasonable wall.
 #
-# It is also the WEAKEST arm measured on the real-reporter scaffold at n=5
-# (0.993 vs ISM 1.118), so a lower Run4 specificity is the expected consequence
-# of choosing it, not evidence that anything regressed.
+# It is also the WEAKEST optimizer measured on the real-reporter scaffold at n=5
+# (0.993 vs ISM 1.118), so a lower specificity in a batch that uses it is the
+# expected consequence of choosing it, not evidence that anything regressed.
 DEFAULT_OPTIMIZER_ENV = "AGENTICCRE_DEFAULT_OPTIMIZER"
 
 _LEDIDI_DIRECTIVE = """
@@ -264,7 +264,7 @@ _LEDIDI_ROUTING_SUBS = (
 )
 
 # The ai-ml-scientist's Step 2 mandates ONE `decima_optimize_seeds` call and a
-# blocking `_wait`. That mandate, not prompt weight, is why the Phase D pilot
+# blocking `_wait`. That mandate, not prompt weight, is why one recorded batch
 # logged 206 `decima_optimize_seeds` + 193 `_seeds_wait` calls and zero Ledidi
 # calls. For Ledidi, replace that mandate with one synchronous optimizer call
 # per requested start. Imported reporter sessions pin the scoring objective.
@@ -332,7 +332,7 @@ def get_reasoning_patterns(explicit: Optional[str] = None) -> str:
     """REASONING_PATTERNS with its optimizer routing rewritten when Ledidi is pinned.
 
     Substitutes rather than appends. An appended override lost to this section for
-    the whole Phase D pilot, and every substitution below raises if its anchor has
+    a whole recorded batch, and every substitution below raises if its anchor has
     drifted -- a silent no-op here reinstates ISM without any visible signal.
     """
     text = REASONING_PATTERNS
@@ -638,7 +638,7 @@ a default would likely produce a wrong design. Limit to 1 question per session.
 # =============================================================================
 #
 # Used by both CLARIFICATION_AT_START (the 4-question gate at session
-# start, D-6) and REGULATORY_DESIGN_KNOWLEDGE (M1-domain). Edit here and
+# start, D-6) and REGULATORY_DESIGN_KNOWLEDGE. Edit here and
 # both surfaces stay in sync.
 
 GRELU_OBJECTIVE_GUIDANCE = """
@@ -949,7 +949,7 @@ Whether or not revise rounds occurred, assemble the master report:
 # Turn-completion invariant (2026-09-18)
 # ---------------------------------------------------------------------------
 #
-# SLURM job 36363954 element 0 ended after 59 s with ONE tool call. The
+# One scheduler job ended after 59 s with ONE tool call. The
 # orchestrator called the ``Agent`` tool once; CLI 2.1.275 treats an omitted
 # ``run_in_background`` as background (the resolver tests ``h !== false``), so
 # the call returned "Async agent launched successfully" plus an instruction to
@@ -1132,7 +1132,7 @@ The reasoning trace should contain enough detail to write a Methods section:
 
 
 # =============================================================================
-# REGULATORY DESIGN DOMAIN KNOWLEDGE (M1-domain, 2026-05-04)
+# REGULATORY DESIGN DOMAIN KNOWLEDGE (2026-05-04)
 # =============================================================================
 #
 # Facts drawn from systematic benchmarks and published research already on
@@ -1140,7 +1140,6 @@ The reasoning trace should contain enough detail to write a Methods section:
 #
 # This is KNOWLEDGE, not RECIPES. The agent reasons about tool selection
 # from these facts; it does NOT pattern-match against pre-baked sequences.
-# The workstream priority document that scoped M1-domain is not part of the public release.
 
 REGULATORY_DESIGN_KNOWLEDGE = """
 ## Regulatory sequence design context
@@ -1369,7 +1368,7 @@ If tools are not available or fail:
 # --- Zebrahub Decima head space: SINGLE SOURCE OF TRUTH ---------------------
 # Read from the checkpoint's hyper_parameters['data_params']['tasks'] and
 # re-confirmed against the sibling data_out_*.h5ad obs (304/304 row-identical)
-# on 2026-08-11. tests/unit/test_zebrahub_timepoints.py asserts these against
+# on 2026-08-11. tests/unit/test_stage_vocabularies.py asserts these against
 # the live checkpoint whenever it is reachable.
 #
 # This replaced ["10hpf","14hpf","16hpf","18hpf","24hpf"], which was wrong in
@@ -1377,7 +1376,7 @@ If tools are not available or fail:
 # 2dpf, 3dpf, 5dpf, 10dpf) were invisible to the agent. Because
 # decima_filter_tasks matches timepoints by EXACT STRING, an agent asking for
 # "48hpf" or "120hpf" got zero heads where "2dpf"/"5dpf" would have matched —
-# so ~10 of 36 CRE-DesignBench items refused against a nonexistent "oracle
+# so benchmark items refused against a nonexistent "oracle
 # stops at 24hpf" ceiling. Never hardcode a capability surface again without a
 # test that fails when it drifts.
 from agenticcre.data.stage_vocabularies import ZEBRAHUB_DECIMA_TIMEPOINTS
@@ -1402,7 +1401,7 @@ ZEBRAHUB_DECIMA_N_LABELS = 154
 # these ten strings" plus "304 prediction heads", in the orchestrator prompt and
 # in all three role-agent prompts, and never named DanioCell. The checkpoint
 # that actually loads is chosen by the `decima_checkpoint` path key, NOT by any
-# CLI flag, and on this worktree it is the DanioCell (V3) arm. So every agent
+# CLI flag, and in that configuration it was the DanioCell (V3) checkpoint. So every agent
 # was instructed, in its system prompt, to use stage strings that match zero
 # heads in the model it was about to call. An agent that obeyed the prompt
 # produced nothing usable; one that ignored it was off-protocol.
@@ -2047,8 +2046,8 @@ ORGANISM_CONTEXT = {
         # refresh replaces them.
         #
         # They were PINNED to the Zebrahub literals until now, which made this
-        # dict a structured field that LIED: under the DanioCell config on this
-        # worktree, `timepoints` published ten strings that match zero heads
+        # dict a structured field that LIED: under the DanioCell config,
+        # `timepoints` published ten strings that match zero heads
         # and `default_timepoint` published "16hpf", which DanioCell cannot
         # express at all (its stage axis is padded hpf RANGES, and the bin
         # containing 16 hpf is " 14-21"). Switching the one agent-facing

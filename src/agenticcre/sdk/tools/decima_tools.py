@@ -48,8 +48,9 @@ from agenticcre.sdk.tools._opt_cap import clamp_opt_iterations
 # of the enhancer element. Predictions without EBFP cargo yield different per-celltype
 # scores and ISM trajectories, leading to non-reproducible results vs baseline.
 #
-# Source: 02_evolve_with_start_sequence.py (the baseline directed-evolution
-# scripts; contributor credit is in AUTHORS and CITATION.cff)
+# Source: the baseline directed-evolution scripts, archived at
+# _archive/scripts-2026-05/seed_exploration/ (contributor credit is in AUTHORS
+# and CITATION.cff)
 EBFP_CARGO_SEQ = (
     'ATGGCTAGCAAGGGCGAGGAGCTGTTCACCGGGGTGGTGCCCATCCTGGTCGAGCTGGACGGCGACGTAAAC'
     'GGCCACAAGTTCAGCGTGTCCGGCGAGGGCGAGGGCGATGCCACCTACGGCAAGCTGACCCTGAAGTTCATCT'
@@ -68,7 +69,7 @@ EBFP_CARGO_SEQ = (
 # ---------------------------------------------------------------------------
 # `target_celltype` and `timepoint` both accept a list now, and the auto-named
 # trajectory CSV used to f-string the argument raw. A stage list therefore
-# landed in the path as its Python repr. Measured on this tree 2026-09-17, the
+# landed in the path as its Python repr. Measured on 2026-09-17, a
 # four-bin DanioCell request produced a 116-character name carrying brackets,
 # quotes, commas and spaces:
 #
@@ -102,7 +103,7 @@ def _fs_token(
 
     A string returns itself minus padding. A list is de-duplicated in caller
     order, each element sanitised, and joined with '+', which stays readable
-    for this batch's four bins:
+    for four bins:
     [' 10-12', ' 14-21', ' 24-34', ' 36-46'] -> '10-12+14-21+24-34+36-46'.
     A join longer than `max_len` collapses to a count plus an md5 prefix of
     that same join, so the token stays short and stays identical for identical
@@ -142,7 +143,7 @@ STAGE_LIST_DESCRIPTION = (
 # ---------------------------------------------------------------------------
 # Stage defaults and stage validation are CHECKPOINT-AWARE
 # ---------------------------------------------------------------------------
-# THE DEFECT THIS SECTION EXISTS FOR, measured on this tree 2026-09-17 with the
+# THE DEFECT THIS SECTION EXISTS FOR, measured on 2026-09-17 with the
 # DanioCell checkpoint configured (configs/paths.yaml key `decima_checkpoint`,
 # hparams.yaml n_tasks=1047):
 #
@@ -469,7 +470,7 @@ def stage_schema_fields(
 
     The ``default`` key is OMITTED when the checkpoint is undetermined, so the
     schema cannot advertise a stage nobody has checked. The accepted type stays
-    ``["string", "array"]`` at every call site: all twelve tasks in this batch
+    ``["string", "array"]`` at every call site: all twelve tasks in one recorded batch
     pass a stage LIST, and a default change must never narrow the surface back
     to a single string.
 
@@ -681,12 +682,6 @@ def validate_stage_sequence(
 # `default_ratio_epsilon()` reads the runtime's own signature default, so this
 # module adds no second copy of the number. `$AGENTICCRE_RATIO_EPSILON`
 # overrides it for a whole run.
-#
-# KNOWN DISAGREEMENT, NOT FIXED HERE: cli/ism_viewer.py:199 and
-# cli/stream.py:748 hardcode eps=0.01 in the log_gap they recompute for the
-# display, while the objective default is 0.1. Those two files are outside this
-# module; the display and the score therefore disagree on epsilon in every run,
-# and the viewer number is a progress indicator, not the score.
 
 RATIO_EPSILON_ENV = "AGENTICCRE_RATIO_EPSILON"
 
@@ -757,7 +752,6 @@ def generate_random_sequence(length: int = 200, seed: int = 42) -> str:
 
     Uses the same RNG as the baseline optimization scripts to ensure
     starting sequences land in favorable regions of the fitness landscape.
-    See docs/design/muscle-enhancer-diagnosis.md for why this matters.
 
     Args:
         length: Length of sequence to generate (default: 200)
@@ -858,7 +852,7 @@ def get_tools_instance(
     if _tools_instance is None:
         import torch
         # Match baseline torch optimizations for ~3.5x speedup
-        # (see 02_evolve_with_start_sequence.py lines 402-407)
+        # (see _archive/scripts-2026-05/seed_exploration/02_evolve_with_start_sequence.py)
         torch.set_float32_matmul_precision("medium")
         torch.backends.cudnn.benchmark = True
         torch.backends.cuda.matmul.allow_tf32 = True
@@ -919,33 +913,24 @@ def reset_tools_instance():
 # reached fifteen by subtracting a sequence-entropy line that its own filter had
 # already excluded, so two errors cancelled.
 #
-# What the auditor reports, run against this tree and against the base commit
-# 9c11580 (--root on an extracted base tree):
-#
-#   base 9c11580   15 log-difference sites, 4 distinct written forms; plus this
-#                  module's log2-of-a-ratio, which is a log gap but not a
-#                  difference of logs, for 16 sites in total
-#   this branch    16 log-difference sites, 6 distinct written forms
-#
-# The written-form count went up because this branch replaced two hardcoded
-# 0.01 literals with named constants and named one of its own. No new quantity
-# appeared; the two CLI sites moved onto the canonical epsilon.
+# The auditor reports 16 log-difference sites in 6 distinct written forms.
+# Two hardcoded 0.01 literals became named constants, and the two CLI sites
+# use the canonical epsilon.
 #
 # A written form is not a quantity. Several sites write a parameter name, so
 # the quantity a run gets is fixed by the entry point and not by the call site.
 # Reading the entry-point defaults out of the signatures:
 #
-#   D1  log2(max(T,1e-8) / max(B,1e-8))   this module, before this change.
+#   D1  log2(max(T,1e-8) / max(B,1e-8))   this module, in an earlier version.
 #                                         Gone: no site computes it now.
 #   D2  ln(T+0.1)  - ln(B+0.1)            THE CANONICAL ONE. this module,
 #                                         optimize_sequence
-#                                         (zebrafish_decima_tools.py:798,
-#                                         ratio_epsilon=0.1),
-#                                         _compute_objective (:1687, 0.1),
+#                                         (ratio_epsilon=0.1),
+#                                         _compute_objective (0.1),
 #                                         pareto_tools.rank_pareto (EPS=0.1),
 #                                         ledidi_tools.py (0.1),
-#                                         result.py (0.1), and, after this
-#                                         change, cli/ism_viewer.py and
+#                                         result.py (0.1), and
+#                                         cli/ism_viewer.py and
 #                                         cli/stream.py, which recompute a
 #                                         displayed curve for a run the
 #                                         optimizer is scoring at 0.1
@@ -954,10 +939,10 @@ def reset_tools_instance():
 #                                         calibrated there, and it now declares
 #                                         the formula in its own report) and
 #                                         optimize_sequence_gradient
-#                                         (:2787, ratio_epsilon=0.01)
+#                                         (ratio_epsilon=0.01)
 #   D4  ln(T+1e-6) - ln(B+1e-6)           grelu_tools.py:591
 #
-# zebrafish_decima_tools.py:2999 is one source line that yields D2 or D3
+# One source line in zebrafish_decima_tools.py yields D2 or D3
 # depending on which entry point called it.
 #
 # D4 is only the trajectory-CSV fallback in grelu_tools.py. The gReLU optimizer
@@ -965,7 +950,7 @@ def reset_tools_instance():
 # compare_func="subtract" and off_aggfunc="max", and returns its
 # prediction_score at :468 — target mean minus the LARGEST background, with no
 # logarithm — under objective="log_gap". That is a fifth quantity shipped under
-# this name. It is not fixed here; it is in the PR body as open.
+# this name. It is not fixed here.
 #
 # Only D2 reproduces the published ``log_gap`` column. Check it against the
 # committed artifact, without a model or a GPU:
@@ -1062,8 +1047,8 @@ def log_gap_provenance(epsilon: float = LOG_GAP_EPSILON) -> Dict[str, Any]:
     ``pareto_tools.rank_pareto``. It is NOT merged everywhere a ``log_gap`` key
     appears. ``qc.py`` reports its own epsilon=0.01 variant and declares it with
     its own ``log_gap_*`` fields; ``grelu_tools.py`` reports an unrelated
-    quantity under ``objective="log_gap"`` and declares nothing. Both are in the
-    PR body as open.
+    quantity under ``objective="log_gap"`` and declares nothing. Neither is
+    fixed here.
 
     Args:
         epsilon: The epsilon the reported value actually used. Pass the run's
@@ -1086,9 +1071,9 @@ def log_gap_provenance(epsilon: float = LOG_GAP_EPSILON) -> Dict[str, Any]:
 #: ``improvement`` is their difference. A mode belongs here only when those two
 #: agree, which was checked line by line for each entry:
 #:
-#:   log_gap      loop :1390, helper :1703   both ln(T+eps) - ln(B+eps)
-#:   simple       loop :1400, helper :1705   both target_mean - background_mean
-#:   target_only  loop :1395, helper :1707   both target_mean
+#:   log_gap      both ln(T+eps) - ln(B+eps)
+#:   simple       both target_mean - background_mean
+#:   target_only  both target_mean
 #:
 #: A mode absent from this map reports ``objective_formula = None`` rather than
 #: a guess, and ``OBJECTIVE_FORMULA_CAVEATS`` says why when the reason is known.
@@ -1129,13 +1114,12 @@ OBJECTIVE_FORMULA_CAVEATS = {
 
 #: Formula for a temporal run, which does not score a target-vs-background gap
 #: at all. ``optimize_sequence`` sets ``use_temporal`` from ``temporal_pattern``
-#: (zebrafish_decima_tools.py:888) and then scores with the temporal objective
-#: at :1290, bypassing the objective_mode cascade entirely. Every
+#: and then scores with the temporal objective, bypassing the objective_mode cascade entirely. Every
 #: ``use_<mode>`` flag is defined with ``and not use_temporal``, so the
 #: cascade's stamping chain falls through to its else-branch, which echoes the
-#: REQUESTED objective_mode (:1673). With the default objective_mode="log_gap",
+#: REQUESTED objective_mode. With the default objective_mode="log_gap",
 #: a temporal run therefore returns objective_mode="log_gap" for a score that is
-#: not a log gap, and it reports background_mean=0.0 (:1293). Naming the
+#: not a log gap, and it reports background_mean=0.0. Naming the
 #: temporal objective here, and withholding the log_gap identity block, is what
 #: stops that echo becoming a false canonical claim.
 TEMPORAL_OBJECTIVE_FORMULA = (
@@ -1839,7 +1823,7 @@ def decima_optimize(
         # target group (cell type, stage), and `_compute_multitarget_objective`
         # raises on a per-stage key without it rather than answer the pooled
         # question. Omitting it turned that guard into a silent null: every run in
-        # the four-bin 10-48 hpf batch returned start_score=None and therefore
+        # one four-bin 10-48 hpf batch returned start_score=None and therefore
         # improvement=None, which is the headline number of the report.
         #
         # The catch is ValueError ONLY, and it records what it caught. A ValueError
@@ -1882,8 +1866,8 @@ def decima_optimize(
                         if v.get("background_degenerate") is not None
                     })
                     # The per-group head counts at the START sequence, in the same
-                    # block that names which group set the score. The PI's rule is
-                    # that a thin denominator is printed beside its gap, and the
+                    # block that names which group set the score. The reporting rule
+                    # is that a thin denominator is printed beside its gap, and the
                     # start score has denominators too.
                     from agenticcre.tools.zebrafish_decima_tools import (
                         ZebrafishDecimaTools as _ZDT,
@@ -1993,7 +1977,7 @@ def decima_optimize(
         ),
         # Why start_score is null, when it is. Absent on a successful scoring.
         # A null improvement with no reason attached is indistinguishable from
-        # a run that was never scored, which is how the four-bin batch shipped
+        # a run that was never scored, which is how one four-bin batch shipped
         # twelve reports with no headline number and no complaint.
         "start_score_error": start_score_error,
         # A FLOORED START SCORE IS NOT AN ERROR AND MUST NOT ARRIVE BARE.
@@ -2024,11 +2008,10 @@ def decima_optimize(
             )
         ),
         # The epsilon that produced every score in this run. Recorded because
-        # log_gap's ranking depends on it and because the live ISM display
-        # recomputes its own log_gap with a DIFFERENT hardcoded epsilon
-        # (cli/ism_viewer.py:199, cli/stream.py:748 use 0.01), so the displayed
-        # number and the score do not agree and only this field says which
-        # epsilon the score used.
+        # log_gap's ranking depends on it. The live ISM display in
+        # cli/ism_viewer.py and cli/stream.py recomputes log_gap with its own
+        # constant of 0.1, so this field is the record of the epsilon the
+        # score used.
         "ratio_epsilon": result.get("ratio_epsilon", ratio_epsilon),
         # Multi-target coverage. Present for every run so a summariser cannot
         # claim all K targets were optimized without contradicting these.
@@ -2047,7 +2030,7 @@ def decima_optimize(
         "multitarget": result.get("multitarget"),
         "softmin_beta": result.get("softmin_beta"),
         # Per-group background accounting, straight from the runtime
-        # (zebrafish_decima_tools.py:1875-1880). Without these the agent cannot
+        # (tools/zebrafish_decima_tools.py). Without these the agent cannot
         # report a thin-background caveat, because it is never shown one: a
         # (cell type, stage) gap measured against fewer than
         # MIN_GROUP_BACKGROUND_HEADS off-target heads is one head's noise, and
@@ -2055,7 +2038,7 @@ def decima_optimize(
         "background_sizes": result.get("background_sizes"),
         "background_thin": result.get("background_thin"),
         # WHY A SCORE MAY NOT BE A MEASUREMENT. Every field below is computed
-        # by the runtime (zebrafish_decima_tools.py:2101-2229) and used to stop
+        # by the runtime (tools/zebrafish_decima_tools.py) and used to stop
         # one hop short of here, so the agent was handed a score and no way to
         # learn that a group's gap is a finite SUBSTITUTE rather than a
         # measurement. An agent cannot caveat what it is not shown.
@@ -2064,7 +2047,7 @@ def decima_optimize(
         # floor, the degenerate groups with their reasons, and `score_set_by`
         # -- which group the soft-min followed and over how many background
         # heads. `per_target_background_heads` puts that denominator beside
-        # every gap, which is the PI's reporting rule for this batch: the
+        # every gap. In one four-bin request the
         # thinnest of the four 10-48 hpf bins carries 12 heads against 90-95
         # in the others, clears MIN_GROUP_BACKGROUND_HEADS, raises no flag,
         # and is still free to set the whole score.
@@ -2099,11 +2082,11 @@ def decima_optimize(
         "n_celltypes_optimized": result.get("n_celltypes_optimized"),
         # Which requested stages a cell type has no head at. Same omission
         # class as the five above, one layer further back: `resolve_targets`
-        # produces it (zebrafish_decima_tools.py:960-964) but the runtime never
+        # produces it (tools/zebrafish_decima_tools.py) but the runtime never
         # copies it onto its result, so it is taken from the resolution this
-        # wrapper already holds. It is not cosmetic for this batch:
-        # 'midbrain-hindbrain boundary' has no head in ' 10-12' on the rep0
-        # DanioCell table, so its four-bin request silently becomes a three-bin
+        # wrapper already holds. It is not cosmetic:
+        # 'midbrain-hindbrain boundary' has no head in ' 10-12' on one
+        # DanioCell checkpoint, so a four-bin request silently becomes a three-bin
         # one and the group counts alone do not say which bin went.
         "stages_missing": (
             result.get("stages_missing") or resolution.get("stages_missing")

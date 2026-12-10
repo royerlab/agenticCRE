@@ -123,7 +123,7 @@ def _check_ledidi_available() -> bool:
 # WHY THIS EXISTS. Both log_gap sites in this module took a raw log of
 # ``mean + ratio_epsilon``: the differentiable one in ``_neg_specificity`` and
 # the reporting one in ``_score``. Decima heads are unconstrained reals, so that
-# argument can be zero or negative, and the Vera batch runs at ratio_epsilon 0,
+# argument can be zero or negative, and the wet-lab batch runs at ratio_epsilon 0,
 # where there is no additive cushion left at all. Measured on this tree before
 # the guard landed (torch 2.6.0, numpy 1.26.4):
 #
@@ -525,7 +525,7 @@ def _resolve_scaffold(cargo_seq, minimal_promoter_seq, verbose=False):
 
     ``ledidi_edit`` defaulted both arguments to a bare element, which is the
     regime where the edit penalty exceeds the whole objective. That is issue
-    #517's zero-edit result, measured on GPU jobs 38509573 and 38361302.
+    #517's zero-edit result, measured on two GPU scheduler jobs.
     """
     if cargo_seq is not None or minimal_promoter_seq is not None:
         return cargo_seq, minimal_promoter_seq, "caller"
@@ -1205,7 +1205,7 @@ def ledidi_optimize(
     # overrode a limit that exists because the genomic context is 524 kb, and
     # every random-start call died with "RuntimeError: integer out of range"
     # while ledidi_edit at the default succeeded on the same target. Measured
-    # on gpu-f-1: bs=16 raises, bs=2 returns best_score=-0.00099.
+    # on one GPU node: bs=16 raises, bs=2 returns best_score=-0.00099.
     batch_size: int = 2,
     n_restarts: int = 1,
     # Base seed for the random starts of restarts 1..n-1. None keeps the
@@ -1249,7 +1249,7 @@ def ledidi_optimize(
         max_iter: Maximum gradient descent iterations per restart
         learning_rate: Gradient descent learning rate
         tau: Gumbel-Softmax temperature (default: 1.0)
-        l: Edit penalty weight (lambda) (default: 0.1)
+        l: Edit penalty weight (lambda) (default: 0.001)
         batch_size: Number of sequences to sample per iteration
         n_restarts: Number of random restarts (default: 1)
         verbose: Print progress
