@@ -161,8 +161,8 @@ lock stands at −942 (lr=0.1), −547 (lr=1.0) and −1.8 (lr=10). `lr=1.0`, th
 signature default, scored best of {0.1, 1.0, 10.0} in both objective modes, and
 no NaN appeared at any of them.
 
-Mammalian tasks still cannot complete. The note `mammalian-optimize-hangs.md` that recorded
-this is not in this repository.
+Mammalian tasks still cannot complete. The note that recorded this,
+`mammalian-optimize-hangs.md`, was not merged into the main branch.
 
 ## Adding a third optimizer
 
