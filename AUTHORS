@@ -11,11 +11,7 @@
 #   git grep -I -iE 'janssen|voges|mathias|giovanni' -- . ':!AUTHORS' ':!CITATION.cff'
 #   git grep -I -iwE 'vera|gordon'                   -- . ':!AUTHORS' ':!CITATION.cff'
 #
-# Emails are recorded only where the repository already records them. Two
-# contributors are listed by given name because no surname for them appears
-# anywhere in this repository, and guessing one would be worse than leaving it
-# open. A maintainer must complete those two lines, and confirm this whole list
-# with each person, before the repository is made public.
+# Emails are recorded only where the repository already records them.
 
 ## Software
 
@@ -46,10 +42,3 @@ Giovanni <surname not recorded in this repository>
                             `docs/manuscript/`; contribution not recorded in
                             this repository
 Loïc Royer (Royer lab)      project supervision
-
-## Open
-
-The manuscript author list is unresolved in the tree
-(`docs/manuscript/paper-plan.md`, open question 2, "authorship list and order ...
-collaborators TBD"), so this file records contributions and does not assert an
-author order.
