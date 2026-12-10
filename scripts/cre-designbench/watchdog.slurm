@@ -13,7 +13,7 @@
 # transient failures, recomputes cost attribution, and emails a threaded
 # report. Exits once every cell is terminal (or the wall runs out).
 #
-#   sbatch --export=ALL,ARRAY_JOB=35122172,OUT=results/cre-designbench/run1,\
+#   sbatch --export=ALL,ARRAY_JOB=<array job id>,OUT=<results dir>,\
 #     TASKS=scripts/cre-designbench/tasks/tasks.jsonl,REPS=1 \
 #     scripts/cre-designbench/watchdog.slurm
 set -uo pipefail   # NOT -e: a failed probe must never kill the watchdog
@@ -27,9 +27,10 @@ TASKS="${TASKS:-scripts/cre-designbench/tasks/tasks.jsonl}"
 REPS="${REPS:-1}"
 ARRAY_JOB="${ARRAY_JOB:-}"
 INTERVAL="${INTERVAL:-14400}"        # 4h
-MAILTO="${MAILTO:-yang-joon.kim@czbiohub.org}"
+# Mail is optional: set MAILTO and AGENTICCRE_REPORT_SENDER to enable it.
+MAILTO="${MAILTO:-}"
 SUBJECT="${SUBJECT:-CRE-DesignBench weekend run}"
-SENDER="/home/yang-joon.kim/.claude/plugins/cache/yangjun9095-plugins/email-report/1.0.0/scripts/send_report_email.py"
+SENDER="${AGENTICCRE_REPORT_SENDER:-}"
 
 source "$REPO_ROOT/scripts/activate_grelu.sh" "$REPO_ROOT" >/dev/null 2>&1
 
@@ -70,9 +71,11 @@ while true; do
     echo "Artifacts: $REPO_ROOT/$OUT   (traces/, runs.jsonl)"
   } > "$BODY"
 
-  python3 "$SENDER" --to "$MAILTO" --subject "$SUBJECT" \
-    --stage "$DONE_N/$TOTAL cells" --body-file "$BODY" \
-    --thread-file .email-report-thread --lenient >> logs/credb_watchdog_mail.log 2>&1
+  if [ -n "$MAILTO" ] && [ -x "$SENDER" ]; then
+    python3 "$SENDER" --to "$MAILTO" --subject "$SUBJECT" \
+      --stage "$DONE_N/$TOTAL cells" --body-file "$BODY" \
+      --thread-file .email-report-thread --lenient >> logs/credb_watchdog_mail.log 2>&1
+  fi
 
   echo "[cycle $cycle] done=$DONE_N/$TOTAL monitor_rc=$mon_rc cost_rc=$cost_rc"
   rm -f "$BODY" "$REPORT" "$COST"

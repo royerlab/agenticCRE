@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Design MHB enhancer using bent offtarget-gap objective (Option 4).
+Design MHB enhancer using bent offtarget-gap objective.
 
 One-sided bending: target stays LINEAR, off-target is BENT:
   score = α * target_mean - g(worst_offtarget_top_k)

@@ -11,7 +11,7 @@
 #SBATCH --array=0-2
 
 # ============================================================
-# Baseline-normalized temporal log-gap objective (Approach 1)
+# Baseline-normalized temporal log-gap objective
 # ============================================================
 # 3 temporal profiles, λ=0.3 (stronger than raw temporal_log_gap
 # because we're penalizing fold-change, not raw expression):

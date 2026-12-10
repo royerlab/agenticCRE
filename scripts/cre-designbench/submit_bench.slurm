@@ -4,7 +4,7 @@
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=4  # best pilot CPU efficiency 19.1% of 8 cores (~1.5 cores average)
 #SBATCH --mem=16G          # pilot peak RSS 7.73 GB = 8.1% of 96G; 16G is 2x the worst observed
-#SBATCH --time=08:00:00    # X3 timed out at 6h; P1 used 5h35m. The one request too SMALL
+#SBATCH --time=08:00:00    # One cell timed out at 6h; another used 5h35m. The one request too SMALL
 #SBATCH --requeue
 #SBATCH --exclude=gpu-i-1
 #SBATCH --output=logs/credb_%A_%a.out
@@ -72,7 +72,7 @@ export AGENTICCRE_EXECUTION_MODE=direct
 # The optimizer choice is the term that dominates a cell. Measured per
 # optimizer call in the pilot: decima_optimize about 33 min (39% of its cell's
 # span), decima_optimize_seeds_wait about 93 min (84%), mammalian_optimize
-# about 216 min (92%). X3 needed 7.2 h of optimizer against a 6 h wall, so it
+# about 216 min (92%). One cell needed 7.2 h of optimizer against a 6 h wall, so it
 # could never have finished. Pin the lever here rather than inheriting it:
 # prompts.resolve_default_optimizer RAISES on an unrecognised value, so a typo
 # stops the job instead of silently running the 216-minute optimizer.
@@ -110,7 +110,7 @@ echo "XDG_CACHE_HOME=$XDG_CACHE_HOME (node-local)  HF_HOME=$HF_HOME (shared)"
 
 # --- Mammalian reference genomes (Tier X). --------------------------------
 # Borzoi must materialise a 524 kb context around the safe-harbour site, which
-# needs an indexed FASTA. Unset, Tier X fails before any GPU work: X3 and X5
+# needs an indexed FASTA. Unset, Tier X fails before any GPU work: two cells
 # returned data_absent purely for this reason.
 #
 # ASSEMBLY SAFETY — set ONLY the assembly-specific vars. The species-level
@@ -141,9 +141,9 @@ export HDF5_USE_FILE_LOCKING=FALSE
 # The default idle timeout is 1800s, which is shorter than a real ISM run over
 # a 524 kb context. Two observed consequences:
 #   * decima_optimize_seeds_wait aborted mid-optimization, after which the
-#     agent hand-polled with dozens of Bash calls (64 calls, $23.08 one cell);
+#     agent hand-polled with dozens of Bash calls (64 calls in one cell);
 #   * mammalian_optimize / mammalian_predict (Borzoi mouse ISM) aborted the
-#     same way, which is the ONLY reason X5 emitted an unscored sequence.
+#     same way, which is the ONLY reason one cell emitted an unscored sequence.
 #
 # HISTORY — these were previously set to 21600000, then reverted because they
 # were blamed for tool calls failing with the garbage string "locking
@@ -159,7 +159,7 @@ export HDF5_USE_FILE_LOCKING=FALSE
 # SECONDS (reasoning only from the "1800s" default message). That did not
 # raise the timeout to 4h — it CUT it to 14.4s, a ~125x reduction below the
 # default, and produced 207 "timed out after 14s" errors across a 4-cell pilot
-# plus 36 in a single-cell test. One cell (X3) gave up after 7 probes and
+# plus 36 in a single-cell test. One cell gave up after 7 probes and
 # emitted a spurious data_absent for a target it had previously designed.
 #
 # The failures land on the FIRST call to each MCP server: server cold start

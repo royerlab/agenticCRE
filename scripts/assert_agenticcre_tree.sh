@@ -17,12 +17,11 @@
 # the parent shell has neither PYTHONPATH nor python. The check has to run in the
 # shell that will actually run the tests, which means a separate command.
 #
-# Both failure modes this catches, observed on 2026-08-31:
+# Both failure modes this catches:
 #   * `source /other/worktree/scripts/activate_grelu.sh` — the shadow defaults to
 #     the worktree containing the script, so another tree's source is tested.
-#     ~450 phantom failures were reported as real regressions this way, across
-#     six branches, twice each, with identical counts. Reproducibility proved
-#     nothing: the same wrong PYTHONPATH was wrong the same way every time.
+#     A wrong PYTHONPATH reproduces the same failures every time, so a repeat
+#     run does not show the error.
 #   * `source ./scripts/activate_grelu.sh | tail -3`, and
 #     `r=$(source ./scripts/activate_grelu.sh; python -m pytest ...)` — exports
 #     lost to a subshell, editable install wins silently.

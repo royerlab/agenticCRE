@@ -24,7 +24,7 @@ token match so a reader can judge each one. On the schema-v1 file 3 of the
 rule is generous and the count it reports is a floor.
 
 Usage:
-    git show release/v1-public:src/agenticcre/data/tf_roles.yaml > v1.yaml
+    git show 4455a444^:src/agenticcre/data/tf_roles.yaml > v1.yaml
     python scripts/maintenance/verify_tf_roles_citations.py v1.yaml
 
 Requires network access to https://eutils.ncbi.nlm.nih.gov.

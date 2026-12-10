@@ -4,9 +4,8 @@
 The SDK bills per token, not per tool call, so no tool has a true price tag.
 What IS measurable, and what actually drives the bill:
 
-  * Token classes, from ``metadata.usage``. Cache CREATION dominates — on one
-    $23.08 cell it was 621,436 tokens (~$11.6 at Opus cache-write rates)
-    against 330,353 cache reads (~$0.50). Every time a tool dumps a large
+  * Token classes, from ``metadata.usage``. Cache CREATION dominates: it costs
+    far more than cache reads. Every time a tool dumps a large
     result into context, the next turn re-caches the grown prefix.
   * Context bytes each tool pushes into that prefix — ``full_return`` size.
     This is the causal lever: it is what turns into cache-creation tokens.

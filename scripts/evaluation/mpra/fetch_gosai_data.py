@@ -56,9 +56,9 @@ ZENODO_BASE_URL = f"https://zenodo.org/records/{ZENODO_RECORD_ID}"
 CELL_TYPES = ["K562", "HepG2", "SKNSH"]
 
 # Chromosome splits as defined in boda2 training
-# Training: chr1-6, chr8, chr10-12, chr14-20, chr22
-# Validation: chr7, chr13 (used as test set in paper reporting)
-# Test: chr9, chr21, chrX (held out during hyperparameter tuning)
+# TEST_CHROMOSOMES (chr7, chr13): boda2's held-out split, reported as the test set in the paper.
+# VALIDATION_CHROMOSOMES (chr9, chr21, chrX): held out during hyperparameter tuning.
+# Training: chr1-6, chr8, chr10-12, chr14-20, chr22.
 TEST_CHROMOSOMES = ["chr7", "chr13"]
 VALIDATION_CHROMOSOMES = ["chr9", "chr21", "chrX"]
 

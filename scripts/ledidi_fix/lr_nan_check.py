@@ -4,7 +4,7 @@ Three sources disagree about ledidi_edit's learning rate (issue #517, item 3):
 
   signature            1.0
   docstring (pre-fix)  100.0, "High LR is needed because gradients are small"
-  run_optimizer.py:351 learning_rate=0.1, "# >=1.0 NaNs on the 524 kb context"
+  analysis/mhb-optimizer-benchmark/run_optimizer.py:351 learning_rate=0.1, "# >=1.0 NaNs on the 524 kb context"
 
 The benchmark comment was written 2026-06-16. The torch log guard
 (_torch_log_guarded) landed 2026-10-09, four months later, and the benchmark

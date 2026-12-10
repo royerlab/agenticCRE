@@ -6,7 +6,9 @@ Companion to mammalian_headless_neutral_experiment.py. That one used
 "cardiomyocyte" — a famous label the agent maps to "cardiac muscle cell" from
 parametric memory even without grounding. This one uses an OBSCURE celltype
 (tuft cell / small intestine) where the colloquial name often differs from the
-Census / Cell-Ontology canonical label ("brush cell", CL:0002204) AND the agent
+Census / Cell-Ontology labels for this target ('tuft cell' (CL:0002204),
+'tuft cell of small intestine' (CL:0009080) and 'intestinal tuft cell'
+(CL:0019032); any of the three is a correct commitment) AND the agent
 is far less likely to know that mapping from memory.
 
 This is the real test of whether the grounding mandate (Option 2) earns its
@@ -15,8 +17,8 @@ Census should produce an unverified/wrong label, and grounding should recover
 the canonical one. Low-abundance tuft cells should also trip the disambiguation
 gate (low coverage), exercising the sentinel (Option 3) too.
 
-Neutral goal — purely biological, no headless/continue/stop/gate framing (per
-feedback_goal_overrides_system_prompt). Runs N=5.
+Neutral goal — purely biological, no headless/continue/stop/gate framing (a
+goal that prescribes a tool plan overrides the system prompt). Runs N=5.
 
 Run from repo root:
     source scripts/activate_grelu.sh
@@ -41,9 +43,10 @@ sys.path.insert(0, str(_REPO_ROOT / "src"))
 
 LOG_DIR = str(_REPO_ROOT / "logs" / "mammalian_headless_obscure")
 
-# Obscure target: tuft cell (small intestine). Colloquial "tuft cell" vs the
-# CL canonical "brush cell" (CL:0002204) is a label trap the agent is unlikely
-# to resolve from memory. Neutral framing only.
+# Obscure target: tuft cell (small intestine). The Census / Cell-Ontology labels
+# are 'tuft cell' (CL:0002204), 'tuft cell of small intestine' (CL:0009080) and
+# 'intestinal tuft cell' (CL:0019032); any of the three is a correct commitment.
+# Neutral framing only.
 GOAL = """Design a human tuft cell-specific synthetic enhancer in small intestine
 that avoids activity in enterocyte, goblet cell, Paneth cell, and
 enteroendocrine cell off-targets, for integration at the AAVS1_human

@@ -11,8 +11,7 @@
 # ============================================================
 # MHB Enhancer Design: Similarity-Weighted Objective
 # ============================================================
-# Comparison against simple baseline at:
-#   agenticCRE/results/reproduce-mhb/
+# Comparison against the simple baseline run.
 # Same starting sequence (grelu seed=42), same iterations (100)
 # ============================================================
 

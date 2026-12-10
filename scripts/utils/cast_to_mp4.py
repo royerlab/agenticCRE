@@ -5,8 +5,8 @@ Convert asciinema .cast file to MP4 video.
 Uses pyte for terminal emulation and PIL + moviepy for video generation.
 
 Usage:
-    python scripts/cast_to_mp4.py videos/demo.cast videos/demo.mp4
-    python scripts/cast_to_mp4.py videos/demo.cast videos/demo.mp4 --resolution 1920x1080
+    python scripts/utils/cast_to_mp4.py videos/demo.cast videos/demo.mp4
+    python scripts/utils/cast_to_mp4.py videos/demo.cast videos/demo.mp4 --resolution 1920x1080
 
 Requirements:
     pip install pyte pillow moviepy

@@ -8,8 +8,8 @@ Loads trajectory CSVs from results/benchmark_similarity/ and produces:
 3. Cross-celltype heatmap (celltypes x settings, colored by final specificity)
 
 Usage:
-    python scripts/analyze_benchmark_results.py
-    python scripts/analyze_benchmark_results.py --results-dir results/benchmark_similarity
+    python scripts/run-ISM/analyze_benchmark_results.py
+    python scripts/run-ISM/analyze_benchmark_results.py --results-dir results/benchmark_similarity
 """
 
 import argparse
@@ -323,7 +323,7 @@ def main():
 
     if not results_dir.exists():
         print(f"Results directory not found: {results_dir}")
-        print("Run the benchmark first: sbatch scripts/submit_benchmark_similarity.sh")
+        print("Run the benchmark first: sbatch scripts/run-ISM/submit_benchmark_similarity.sh")
         sys.exit(1)
 
     # Create output directory for figures

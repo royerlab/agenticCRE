@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Design MHB enhancer using bent mean-gap objective (Option 1).
+Design MHB enhancer using bent mean-gap objective.
 
 Adapts the CODA bending function to use MEAN background instead of worst-case:
   score = α * g(target_mean) - g(background_mean)

@@ -39,23 +39,25 @@ Not role-specific — shared helpers, evaluation framework, and execution glue.
 
 | Dir | Purpose |
 |---|---|
-| [`e2e-tests/`](e2e-tests/) | End-to-end smoke tests (e.g., `zebrafish_16hpf_pre_ism.py`). |
+| [`e2e-tests/`](e2e-tests/) | End-to-end smoke tests (e.g., `mammalian_resolution_eval.py`). |
 | [`evaluation/`](evaluation/) | Evaluation framework — batch design evaluation, eval metrics, MPRA bench. Includes `evaluation/slurm/`. |
 | [`inspection/`](../_archive/scripts-2026-06/inspection/) | Archived. Debug/diagnose scripts for the agent + MCP servers. |
 | [`slurm/`](slurm/) | Shared SLURM wrappers and submission helpers (post-`module load data.science` retirement). |
+| [`biologist_eval/`](biologist_eval/) | Retrieval and assessment panel for the Biologist agent on Zebrahub RNA data. |
+| [`biologist_peaks_distal/`](biologist_peaks_distal/) | Validation script for distal-peak candidates (MHB, pax2a). |
+| [`census_seeds/`](census_seeds/) | Census differential-expression seed pipeline for promoter seeds. |
+| [`constructs/`](constructs/) | Checks for the reporter construct maps. |
+| [`cre-designbench/`](cre-designbench/) | Headless batch runner, scoring and cost reports for the CRE-DesignBench task set. |
+| [`eval/`](eval/) | Scoring for the mammalian cell-type resolution evaluation. |
+| [`envs/`](envs/) | Conda environment setup scripts. |
+| [`harness-comparison/`](harness-comparison/) | Harness comparison study: staging, audit and report scripts. |
+| [`ledidi_fix/`](ledidi_fix/) | Diagnostic scripts for the Ledidi unchanged-input defect (#517). |
+| [`maintenance/`](maintenance/) | Repository audit and citation-check helpers. |
+| [`no-harness-benchmark/`](no-harness-benchmark/) | Runner and scoring for the harness on/off baseline matrix. |
+| [`reproducibility/`](reproducibility/) | Scripts for the bounded-evidence replay studies. |
+| [`tool-access-evaluation/`](tool-access-evaluation/) | Historical audit and access-layer comparison of tool access. |
+| [`validation/`](validation/) | Cassette replay and LLM provider checks. |
+| [`wetlab_validation/`](wetlab_validation/) | Numbered pipeline for wet-lab imaging data (curate, convert, QC, quantify). |
 | [`utils/`](utils/) | Shared helpers used across pipelines. |
 | [`verify/`](../_archive/scripts-2026-06/verify/) | Archived. Verification scripts (e.g., for the M3 synthesis server, PR #107). |
 | [`visualization/`](visualization/) | Plotting helpers (lightsheet objective comparisons, etc.). |
-
-## Loose files at scripts/ root
-
-A few one-off scripts live at the root of `scripts/` rather than in a subdir:
-
-- `generate_slides_*.py` — `/generate-slides`-style PPTX generation for reports (2026-03-26, 04-04, Pareto MHB, preview).
-- `mhb_design_fixed_v2.sh` — SLURM template for MHB design using shared FS for output (supersedes a `/tmp`-using v1; salvaged in PR #141).
-
-## What changed in 2026-05-19
-
-13 dormant subdirectories were moved to [`_archive/scripts-2026-05/`](../_archive/scripts-2026-05/README.md). See that README for the full table of what was archived and how to revive a directory if needed.
-
-`cns_v1_tissue/` (gitignored content) remains on disk as a local-only working area but is not tracked.

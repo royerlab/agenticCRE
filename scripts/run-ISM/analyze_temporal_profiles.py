@@ -4,7 +4,7 @@ Analyze temporal expression profiles of MHB-optimized sequences.
 
 For each of the 4 temporally-optimized sequences:
 1. Run DanioCell model forward pass (all 1,047 tracks)
-2. Extract MHB expression across all 10 timepoints
+2. Extract MHB expression across all 14 timepoints
 3. Create temporal profile line plots
 4. Create cell-type × timepoint heatmaps
 

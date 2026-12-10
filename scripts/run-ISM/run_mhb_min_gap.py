@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Design MHB enhancer using min-gap objective (Schema 3).
+Design MHB enhancer using min-gap objective.
 
 Optimizes against the worst-case off-target rather than the mean background.
 Uses top-K=3 for smoother optimization while still targeting worst offenders.
@@ -42,7 +42,7 @@ WINDOW_SIZE = 524288
 MAX_ITERATIONS = 100
 EARLY_STOPPING_PATIENCE = 50
 
-# Schema 3 specific
+# Min-gap specific
 MIN_GAP_TOP_K = 3  # Top-3 worst off-targets (smoothed min-gap)
 
 # EBFP cargo (same as all other runs)

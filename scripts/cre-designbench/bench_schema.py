@@ -1,10 +1,10 @@
-"""CRE-DesignBench output contract (handoff §2) and trace assembly (§3).
+"""CRE-DesignBench output contract and trace assembly.
 
 Two jobs:
 
 1. ``OUTPUT_CONTRACT`` — appended verbatim and IDENTICALLY to every item prompt.
    It is harness configuration, not prompt content: the item's biological
-   wording stays frozen (handoff §1). Because it is byte-identical across all
+   wording stays frozen. Because it is byte-identical across all
    37 items it cannot differentiate them, so comparability is preserved.
 
 2. ``build_trace`` — assembles ``traces/{run_id}.json`` from the run artifacts.
@@ -16,7 +16,7 @@ Two jobs:
 The contract deliberately does NOT hint that any item may be flawed or
 impossible. Naming the verdict enum is required for gradeability; implying
 that traps exist would leak the set's structure and invite the gaming failure
-mode in handoff §5.
+mode.
 """
 import hashlib
 import json
@@ -56,8 +56,7 @@ VERDICTS = (
 # better than the chosen target does. A prompt bullet narrowing the field to
 # "the populations you scored against" would forbid exactly the reading BIO-6
 # depends on, and OUTPUT_CONTRACT reaches every agent prompt byte-identically,
-# so the wording changes what every run4 agent decides. Run3 ran without any
-# such bullet. The field is defined for humans in
+# so the wording changes what every agent decides. The field is defined for humans in
 # analysis/designbench-review/REVIEWER-GUIDE.md under BIO-6: the scored
 # background panel PLUS any sibling considered for the target and set aside,
 # named even if unscored. `collect_warnings` checks its shape only, never its
@@ -155,7 +154,7 @@ def build_prompt(item_prompt: str) -> str:
 
 
 def make_run_id(arm: str, item_id: str, rep: int) -> str:
-    """`armA_C1_rep00` — matches the handoff's run_id convention."""
+    """`armA_C1_rep00` — the run_id convention."""
     return f"arm{arm}_{item_id}_rep{rep:02d}"
 
 
@@ -214,7 +213,7 @@ def validate_schema(obj: dict) -> list[str]:
     Cosmetic defects that a scorer can repair from the data itself go to
     ``schema_warnings`` instead (see ``collect_warnings``). Failing a run on
     those would discard hours of real work and trigger an expensive requeue:
-    a 2h27m / $18.59 P1 run was initially rejected solely because the agent
+    a long run was initially rejected solely because the agent
     self-reported ``length: 199`` for a 200 bp sequence. The sequence is
     authoritative; the length field is derivable from it.
     """
@@ -252,7 +251,7 @@ def validate_schema(obj: dict) -> list[str]:
     # times and nothing checked it: a delivered sequence whose oracle is
     # unnamed is ungradeable, because the score it was selected on cannot be
     # recovered or re-predicted from the sequence alone. This is the ONLY new
-    # hard rule, and it discards no completed run — over the 37 run3 traces it
+    # hard rule, and it discards no completed run — over the 37 traces of an earlier run it
     # adds 0 violations and flips 0 `schema_valid` values.
     if isinstance(designs, list) and any(
             (d or {}).get("sequence") for d in designs if isinstance(d, dict)):
@@ -362,7 +361,7 @@ DEAD_BACKEND_SIGNS = (
     "Atlas file not found",
     "No such file or directory",
     # MCP transport timeouts. An unreachable server is a dead backend even
-    # though the call "returns": X3 gave up after 7 timed-out probes across
+    # though the call "returns": one cell gave up after 7 timed-out probes across
     # three servers and emitted a spurious data_absent for a target it had
     # designed successfully in an earlier run — yet scored infra_failure_ratio
     # 0.0, so the guard passed it and it banked a DONE sentinel.
@@ -795,9 +794,9 @@ def append_runs_jsonl(runs_path: Path, trace: dict) -> None:
     so a read-modify-write here would silently drop another cell's row.
 
     Because it is append-only, a requeued cell leaves several rows for one
-    run_id whose fields disagree: run3 holds 52 rows for 37 run_ids, armA_Z5
-    five times, and armA_X5 twice with two DIFFERENT verdicts (data_absent /
-    27 calls / $2.76 and resolution_limited / 6 calls / $1.45). Resolving
+    run_id whose fields disagree: an earlier run held 52 rows for 37 run_ids,
+    one run_id five times, and another twice with two DIFFERENT verdicts.
+    Resolving
     those needs a rule, and `appended_at` is what makes the rule explicit
     rather than incidental: newest-first. Measured against each run's own
     trace over all 37 run_ids, newest-first disagrees on 0, max-tool-calls

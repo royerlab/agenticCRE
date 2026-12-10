@@ -36,9 +36,9 @@ set +e; conda activate gReLu; set -e
 export LD_LIBRARY_PATH="$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-}"
 
 # DanioCell V3 task schema (`identity.super` celltype col, `stage.group` timepoint col)
-# is supported by the daniocell-branch agenticcre source. The gReLu env's editable
-# install currently points at agenticCRE-support-mammalian (older schema). Prepending
-# the daniocell src dir to PYTHONPATH overrides for this run only — does not modify
+# is supported by a newer agenticcre source tree. The gReLu env's editable
+# install can point at an older tree with an older schema. Prepending
+# the newer src dir to PYTHONPATH overrides for this run only — does not modify
 # the shared env. AGENTICCRE_SRC_OVERRIDE can be set externally to switch.
 AGENTICCRE_SRC_OVERRIDE="${AGENTICCRE_SRC_OVERRIDE:-$REPO_DIR/src}"
 if [ -d "$AGENTICCRE_SRC_OVERRIDE" ]; then

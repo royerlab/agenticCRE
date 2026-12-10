@@ -9,7 +9,7 @@
 #SBATCH --mem=64G
 
 # ============================================================
-# MHB Enhancer Design: Min-Gap Objective (Schema 3)
+# MHB Enhancer Design: Min-Gap Objective
 # ============================================================
 # score = target_mean - lambda * mean(top_3_background)
 # Same starting sequence (grelu seed=42), same iterations (100)
