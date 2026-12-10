@@ -54,8 +54,6 @@ python scripts/design/design_muscle_enhancer_zebrafish.py
 - Cargo sequences included (ready for cloning)
 - Slower: ~1-2 hours for 50 iterations
 
-**See `ZEBRAFISH_DECIMA_OPTION.md` for detailed comparison.**
-
 ---
 
 ## What This Does (Approach 1: gReLU)
@@ -75,10 +73,9 @@ The script will:
    - Detailed results with activity comparisons
    - Both saved to `reports/` directory
 
-> **⚠️ Important:** Despite loading "Human_Decima_0", you are designing for **zebrafish**! 🐟
+> **Important:** Despite loading "Human_Decima_0", you are designing for **zebrafish**.
 > The checkpoint name is misleading - it refers to pretraining on human data, but the model was
 > fine-tuned on zebrafish and predicts zebrafish tissue activities. All 304 tasks are zebrafish-specific.
-> See `ORGANISM_NAMING_CLARIFICATION.md` for full details.
 
 ---
 
@@ -563,10 +560,6 @@ Cite the metadata in `CITATION.cff` at the repository root.
 ---
 
 ## Questions?
-
-**Documentation:**
-- `ZEBRAFISH_DECIMA_OPTION.md` - Detailed comparison of both approaches
-- `ORGANISM_NAMING_CLARIFICATION.md` - Zebrafish vs human confusion explained
 
 **Support:**
 - Open a GitHub issue for DanioDecima model questions: https://github.com/royerlab/agenticCRE/issues

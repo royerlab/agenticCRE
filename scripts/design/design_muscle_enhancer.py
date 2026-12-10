@@ -134,7 +134,7 @@ print()
 # - Experimental validation should be done in ZEBRAFISH embryos
 #
 # Target organism: Zebrafish (Danio rerio) 🐟
-# See ORGANISM_NAMING_CLARIFICATION.md for full explanation.
+# See _archive/docs-2026-12/reference/ORGANISM_NAMING_CLARIFICATION.md for full explanation.
 #
 print("Initializing DesignAgent...")
 print("(Loading Decima model, this may take 30-60 seconds)")

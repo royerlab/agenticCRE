@@ -23,8 +23,7 @@ number. Read it before you quote any figure or score from `analysis/`.
 3. [guides/SEQUENCE_EVALUATION_GUIDE.md](guides/SEQUENCE_EVALUATION_GUIDE.md) — motif scanning and interpretation
 4. [lessons/objective-function-evaluation-protocol.md](lessons/objective-function-evaluation-protocol.md) — the per-cell-type protocol, mandatory after any run
 
-Also: [guides/WORKFLOW.md](guides/WORKFLOW.md) (the three-phase pipeline),
-[guides/GENOME_WIDE_ANALYSIS.md](guides/GENOME_WIDE_ANALYSIS.md),
+Also: [guides/GENOME_WIDE_ANALYSIS.md](guides/GENOME_WIDE_ANALYSIS.md),
 [guides/SDK_HOOKS.md](guides/SDK_HOOKS.md),
 [demos/mhb-16hpf-biologist-reasoning-trace.md](demos/mhb-16hpf-biologist-reasoning-trace.md)
 (an annotated run).
@@ -68,12 +67,10 @@ Server and tool counts, with the command that reproduces them, are in the
 | [reference/decima-checkpoints.md](reference/decima-checkpoints.md) | The DanioDecima checkpoints |
 | [reference/decima_zebrahub_finetuned_checkpoint.md](reference/decima_zebrahub_finetuned_checkpoint.md) | The Zebrahub-finetuned checkpoint |
 | [reference/daniodecima-zenodo-checkpoint-mismatch.md](reference/daniodecima-zenodo-checkpoint-mismatch.md) | Why the superseded deposit must not be used |
-| [reference/ZEBRAFISH_DECIMA_OPTION.md](reference/ZEBRAFISH_DECIMA_OPTION.md) | The full genomic-context approach |
 | [reference/grelu-doc.md](reference/grelu-doc.md) | gReLU: Borzoi, ATAC-CATlas, MPRA-Gosai |
 | [reference/custom-models.md](reference/custom-models.md) | Registering a checkpoint outside the built-in four |
 | [reference/mammalian-caveats.md](reference/mammalian-caveats.md) | Human and mouse support caveats |
 | [reference/census-doc.md](reference/census-doc.md) | CZ CELLxGENE Census discovery tools |
-| [reference/ORGANISM_NAMING_CLARIFICATION.md](reference/ORGANISM_NAMING_CLARIFICATION.md) | Zebrafish versus human model naming |
 | [reference/CELLTYPE_TISSUE_GROUPING_VALIDATION.md](reference/CELLTYPE_TISSUE_GROUPING_VALIDATION.md) | Literature validation of 14 proposed tissue groupings over 154 cell types |
 | [reference/optimizer-routing-map.md](reference/optimizer-routing-map.md) | Which optimizer each entry point reaches |
 
@@ -127,6 +124,9 @@ carried that still governs something you can read here is in
 
 Some dated review records remain tracked under `docs/reviews/`. Each record describes the code at
 its date.
+
+Retired guides, reference pages and scripts are in [`_archive/`](../_archive/README.md). Each
+retired page opens with a note that says what is stale in it.
 
 ## Elsewhere
 
