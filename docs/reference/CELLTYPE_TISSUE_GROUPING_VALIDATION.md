@@ -51,7 +51,7 @@ This report validates 14 proposed tissue groupings containing 154 zebrafish cell
 2. [Detailed Group Analysis](#detailed-group-analysis)
 3. [Ambiguous Cases & Decisions](#ambiguous-cases--decisions)
 4. [Recommended Changes Summary](#recommended-changes-summary)
-5. [Biological Principles](#biological-principles)
+5. [Biological Principles](#biological-principles-for-grouping)
 6. [References](#references)
 
 ---

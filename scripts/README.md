@@ -31,7 +31,7 @@ Scripts that handle motif scanning, TF cross-referencing, and biological interpr
 |---|---|
 | [`motif_scan/`](motif_scan/) | Reusable motif scanner with named DB resolution (JASPAR/CisBP/HOCOMOCO) and TF cross-reference. |
 | [`genome-wide/`](genome-wide/) | Genome-wide motif/expression analysis utilities. |
-| [`analysis/`](analysis/) | Cross-experiment analysis (cluster comparison, aggregation methods, simple-vs-weighted, muscle-promoter profile). |
+| [`analysis/`](../_archive/scripts-2026-06/analysis/) | Archived. Cross-experiment analysis (cluster comparison, aggregation methods, simple-vs-weighted, muscle-promoter profile). |
 
 ## Infrastructure (cross-cutting tooling)
 
@@ -41,10 +41,10 @@ Not role-specific — shared helpers, evaluation framework, and execution glue.
 |---|---|
 | [`e2e-tests/`](e2e-tests/) | End-to-end smoke tests (e.g., `zebrafish_16hpf_pre_ism.py`). |
 | [`evaluation/`](evaluation/) | Evaluation framework — batch design evaluation, eval metrics, MPRA bench. Includes `evaluation/slurm/`. |
-| [`inspection/`](inspection/) | Debug/diagnose scripts for the agent + MCP servers. |
+| [`inspection/`](../_archive/scripts-2026-06/inspection/) | Archived. Debug/diagnose scripts for the agent + MCP servers. |
 | [`slurm/`](slurm/) | Shared SLURM wrappers and submission helpers (post-`module load data.science` retirement). |
 | [`utils/`](utils/) | Shared helpers used across pipelines. |
-| [`verify/`](verify/) | Verification scripts (e.g., for the M3 synthesis server, PR #107). |
+| [`verify/`](../_archive/scripts-2026-06/verify/) | Archived. Verification scripts (e.g., for the M3 synthesis server, PR #107). |
 | [`visualization/`](visualization/) | Plotting helpers (lightsheet objective comparisons, etc.). |
 
 ## Loose files at scripts/ root
