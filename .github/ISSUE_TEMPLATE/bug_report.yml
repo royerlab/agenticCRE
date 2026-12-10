@@ -1,0 +1,75 @@
+name: Bug report
+description: AgenticCRE behaves differently from its documentation or your expectation.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste API keys or other credentials into this form.
+        To report a suspected vulnerability, follow the private process in
+        [SECURITY.md](https://github.com/royerlab/agenticCRE/blob/main/SECURITY.md#reporting-a-vulnerability).
+        Do not open a public issue for it.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Describe the behaviour you saw.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: Describe the behaviour you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Command or code that reproduces the problem
+      description: Give the smallest command or script that shows the problem.
+      render: shell
+    validations:
+      required: true
+  - type: dropdown
+    id: install-route
+    attributes:
+      label: Install route
+      options:
+        - Source checkout
+        - Wheel
+        - CZ Biohub HPC environment
+        - Container
+        - Other
+    validations:
+      required: false
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Zebrafish design (DanioDecima)
+        - Human or mouse models (gReLU, Borzoi)
+        - CELLxGENE Census discovery
+        - Command-line interface or terminal UI
+        - Installation or data fetch
+        - Documentation
+        - Other
+    validations:
+      required: false
+  - type: input
+    id: environment
+    attributes:
+      label: Version and environment
+      description: Give the output of `agenticcre --version`, the operating system and the Python version.
+      placeholder: "agenticcre version, operating system, Python version"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Paste the traceback or log lines. Remove any credentials first.
+      render: shell
+    validations:
+      required: false

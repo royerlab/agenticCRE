@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/royerlab/agenticCRE/security/policy
+    about: Report a suspected vulnerability privately. Do not open a public issue.
+  - name: Question about using AgenticCRE
+    url: https://github.com/royerlab/agenticCRE/blob/main/docs/README.md
+    about: Read the documentation index before you open an issue.

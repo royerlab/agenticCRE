@@ -7,6 +7,18 @@ privately to security@biohub.org. [Code of conduct](CODE_OF_CONDUCT.md) · [Secu
 
 ---
 
+## How to contribute
+
+1. Report a bug or request a feature with the issue forms. Report a vulnerability privately, as [SECURITY.md](SECURITY.md#reporting-a-vulnerability) describes.
+2. Search for earlier work first with `./scripts/check_prior_work.sh <keyword>`. Use an identifier as the keyword, such as a function, file or tool name.
+3. Open an issue before you create a branch.
+4. Name the branch `<type>/<slug>-<issue>`, for example `fix/ledidi-zero-edits-517`.
+5. Set up the environment and run the tests, as the [Testing](#testing) section describes.
+6. Before `git commit`, run `git diff --cached --name-only`. Check that the list matches the commit message.
+7. Open a pull request against `main` and fill in the template. Only a merge into `main` closes the issue.
+
+---
+
 ## Agent Backend
 
 ### Project Structure
@@ -42,15 +54,17 @@ src/agenticcre/
 └── _retired/               # Superseded infrastructure (reference)
 ```
 
-### Available Tools (60)
+### Available Tools (68)
+
+Recount before you quote a number: `grep -rh '@tool(' src/agenticcre/mcp/*.py | wc -l`.
 
 | Server | Tools | Count |
 |--------|-------|-------|
-| **prediction** | Decima/gReLU prediction plus `predict_activity`, `filter_celltypes`, `list_celltypes` dispatchers | 8 |
+| **prediction** | Decima/gReLU prediction plus `predict_activity`, `filter_celltypes`, `list_celltypes` dispatchers | 9 |
 | **optimization** | Decima seeds/ISM, similarity, Ledidi, gReLU, ranking, and `optimize_sequence` | 13 |
 | **analysis** | Motif/TF analyses, QC, legacy and current OOD scoring, Pareto ranking | 17 |
-| **discovery** | Atlas, ATAC, DE, promoter/sequence extraction, Census, peak discovery | 15 |
-| **synthesis** | `report_subagent`, `verification_subagent`, `record_step` | 3 |
+| **discovery** | Atlas, ATAC, DE, promoter/sequence extraction, Census, peak discovery | 20 |
+| **synthesis** | `report_subagent`, `verification_subagent`, `record_step`, `write_session_report`, `read_session_report` | 5 |
 | **mammalian** | Prediction, model-dependent optimization, cell types, known CREs | 4 |
 
 ### SLURM Integration
