@@ -17,10 +17,7 @@ zebrafish seed source.
 
 ## Conditions before execution
 
-For the launch rehearsal, explicitly select **ISM**. Internal reporter
-cassette testing temporarily uses Ledidi. Clear the internal optimizer override
-and rerun the cassette agent check with `--optimizer ism` before the installed
-pilot. Confirm the optimizer from the recorded tool call.
+Select ISM explicitly. The cassette dry-run script currently defaults to Ledidi; pass --optimizer ism and confirm the optimizer from the recorded tool call.
 [Reporter dry-run and launch check](../construct-provenance.md#internal-agent-dry-run-and-launch-check)
 
 1. Obtain the owner's corrected immutable checkpoint source or local file and

@@ -1207,8 +1207,7 @@ DESIGN_ELEMENT_LEN = 200
 # the same design element collide on this digest, whatever else differs between
 # them -- promoter, backbone, insertion site. A digest from this table identifies
 # a design element; it does not identify a plasmid. To tell two plasmids apart,
-# hash the insert; the insert digests are tabulated in
-# analysis/wetlab-validation-imaging/construct-md5-reference.md.
+# hash the insert.
 #
 # The live case is one design rebuilt on a second scaffold, which this project has
 # already done once in the V1-to-V2 transition. Checked 2026-08-22 against the

@@ -3,7 +3,7 @@
 # prune_worktrees.sh — remove worktrees that the 2026-08-11 disposition review
 # cleared as SUNSET, with every guard re-checked at run time.
 #
-# The worktree disposition decision record is not in this repository; see docs/README.md.
+# The worktree disposition decision record is not in this repository.
 #
 # WHAT THIS DOES NOT DO
 #   - It never deletes, renames, or force-updates a branch. Worktree removal only.

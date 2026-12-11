@@ -1,19 +1,6 @@
 # Manuscript Figure & Analysis Index
 
-> Catalog of **source** analysis figures/plots (.png/.pdf) for the NeurIPS 2026 / Nature Methods
-> manuscript. Built 2026-06-11 by sweeping all 45 `agenticCRE*` worktrees; **repointed 2026-06-12**
-> after the artifact-promotion backfill (PRs #190/#192) committed most of them into `main`.
->
-> **Two catalogs, two layers — don't confuse them:**
-> - **This file** = the broad catalog of *source analysis plots* (where each raw figure lives).
-> - The provenance log for the *final assembled manuscript PDFs* (the BioRender/Illustrator
->   composites) is kept in the manuscript workspace, which is not part of this repository.
->   See §F.
->
-> **Committed vs worktree-only:** most source figures are now committed in `main` under
-> `analysis/<theme>/figures/` (paths below are repo-relative). A few sets were deliberately **not**
-> promoted (broken runs, bulky exploratory sweeps, structured-output sessions, composites) — those
-> are marked **⚠ worktree-only** with their home worktree.
+> Catalog of the source analysis figures committed under `analysis/<theme>/figures/`. A few sets were not promoted and are marked "not in this repository".
 >
 > **Read the corrections first.** Several findings once printed in this index were withdrawn.
 > [`docs/limitations.md`](limitations.md) lists every one of them with the command that
@@ -25,21 +12,21 @@
 
 ## TL;DR — where the good stuff lives (committed paths)
 
-| Theme | Committed location (`main`) | Origin worktree |
-|-------|------------------------------|-----------------|
-| **MHB — final Pareto + picks** | `analysis/pareto_master_mhb/` | `pareto-mhb` |
-| **MHB — objective × seed sweep** | `analysis/seed-exploration/figures/pareto-sweep-midbrain_hindbrain_boundary/` | `seed-exploration` |
-| **Adaxial / muscle (seeds)** | `analysis/seed-exploration/figures/seed-exploration-log-gap-adaxial_cell/` | `seed-exploration` |
-| **Objective functions** | `analysis/seed-exploration/figures/sequence-length-mhb-{log,simple}-gap/` | `seed-exploration` |
-| **Optimizer head-to-head (6 methods, matched)** | `analysis/mhb-optimizer-benchmark/figures/unified_optimizer_mhb.{png,pdf}` | `mhb-optimizer-benchmark` |
-| **Optimizer compute-budget ladder (iso-compute)** | `analysis/mhb-optimizer-benchmark/figures/budget_vs_score_mhb.{png,pdf}` | `optimizer-deep-dive` |
-| **FastSeqProp** | `analysis/fastseqprop-optimization/figures/` | `agenticCRE` (main) |
-| **Ledidi** | `analysis/ledidi-vs-ism/figures/` | `agenticCRE` (main) |
-| **MHB Pareto landscape (MHB+adaxial)** | `analysis/mhb-pareto-landscape/figures/pareto-{landscape,analysis}/` | `agenticCRE` (main) |
-| **Eye / neuron enhancer** | `analysis/eye-enhancer-neuron/figures/` | `agenticCRE` (main) |
-| **Peaks parts-list (7 tissues)** | `analysis/peaks-parts-list/figures/` | `peaks-parts-list` |
-| **Bounded agent replay repeatability (v1/v2 separately)** | [`analysis/reproducibility-study/`](../analysis/reproducibility-study/README.md) | `reproducibility-20261108` |
-| **Assembled paper figures** | ⚠ not in this repository → see §F | `manuscript` |
+| Theme | Committed location (`main`) |
+|-------|------------------------------|
+| **MHB — final Pareto + picks** | `analysis/pareto_master_mhb/` |
+| **MHB — objective × seed sweep** | `analysis/seed-exploration/figures/pareto-sweep-midbrain_hindbrain_boundary/` |
+| **Adaxial / muscle (seeds)** | `analysis/seed-exploration/figures/seed-exploration-log-gap-adaxial_cell/` |
+| **Objective functions** | `analysis/seed-exploration/figures/sequence-length-mhb-{log,simple}-gap/` |
+| **Optimizer head-to-head (6 methods, matched)** | `analysis/mhb-optimizer-benchmark/figures/unified_optimizer_mhb.{png,pdf}` |
+| **Optimizer compute-budget ladder (iso-compute)** | `analysis/mhb-optimizer-benchmark/figures/budget_vs_score_mhb.{png,pdf}` |
+| **FastSeqProp** | `analysis/fastseqprop-optimization/figures/` |
+| **Ledidi** | `analysis/ledidi-vs-ism/figures/` |
+| **MHB Pareto landscape (MHB+adaxial)** | `analysis/mhb-pareto-landscape/figures/pareto-{landscape,analysis}/` |
+| **Eye / neuron enhancer** | `analysis/eye-enhancer-neuron/figures/` |
+| **Peaks parts-list (7 tissues)** | `analysis/peaks-parts-list/figures/` |
+| **Bounded agent replay repeatability (v1/v2 separately)** | [`analysis/reproducibility-study/`](../analysis/reproducibility-study/README.md) |
+| **Assembled paper figures** | ⚠ not in this repository → see §F |
 
 ---
 
@@ -58,8 +45,8 @@
 - 80 ISM runs = 20 seeds × 4 objectives (simple, log-gap ε0.1, log-gap ε0.01, target-only) on DanioDecima MHB@16hpf.
 - Best: `diag_02_pareto_by_objective.png` (objective dominates Pareto position), `diag_01_pareto_gap_vs_target_leakage.png` (log-gap ε0.1 = 18% leak vs simple 37%), `03_objective_comparison.png`, `04_dense_landscape.png`, `diag_03_celltype_heatmap_top20.png`.
 
-### A3. End-to-end 4-role agent demo — flagship — ⚠ worktree-only
-`agenticCRE-mhb-demo-followup/examples/mhb_16hpf_demo_run/session_20260609_222330_c69322ed/` (2026-06-09, PR #186). **Not promoted** (structured outputs, not figures).
+### A3. End-to-end 4-role agent demo — flagship — not in this repository
+Run of 2026-06-09, PR #186. **Not promoted** (structured outputs, not figures).
 - biologist→ai-ml-scientist→comp-biologist→orchestrator; en2b-anchored discovery + multi-objective ISM sweep + Pareto + 3 picks. `master_report.json/.md`, `ranked_candidates.csv`, 6× `ism_*.csv`, `run2_full_pipeline_trace.html`. **Render the Pareto/3-picks figure from `ranked_candidates.csv`.**
 
 ### A4. MHB seed-exploration trajectories
@@ -91,7 +78,7 @@
 ### B3. Myotome directed-evolution designs
 `analysis/directed-evo-celltypes/figures/directed_evo_celltypes_16hpf/` (origin: main; 2026-01-21 / 02-18)
 - `designs/myotome_simple/` (`celltype_heatmap`, `celltype_trajectories`, `optimization_history_trajectory`) + `designs/heart_weighted/`; motif logos under `evaluations/myotome_{simple,weighted}/motif_logos/`.
-- ⚠ worktree-only: the 28-celltype trajectory comparison panel (incl. `adaxial_cell_comparison.png`) lives in `agenticCRE/results/directed_evo_..._OLD_weighted_broken_similarity_20251206_221945/` — a **broken weighted-objective run**, deliberately not promoted.
+- Not in this repository: the 28-celltype trajectory comparison panel (incl. `adaxial_cell_comparison.png`). It comes from a **broken weighted-objective run**, deliberately not promoted.
 
 ---
 
@@ -103,9 +90,9 @@
   inflates log_gap. Treat all three as unverified until a committed table supports them.
 
 ## D. Seeds
-- **Dedicated seed worktree** `seed-exploration` → committed `analysis/seed-exploration/` (adaxial B1 + MHB A2/A7, Hamming matrices, per-seed trajectories).
+- **Seed exploration** → committed `analysis/seed-exploration/` (adaxial B1 + MHB A2/A7, Hamming matrices, per-seed trajectories).
 - **MHB seed trajectories**: A4. **Cross-oracle** AlphaGenome-vs-DanioDecima: `analysis/seed-exploration/figures/alphagen-decima-predict/pareto_alphagen_vs_decima.png` (r≈0.13 — designs oracle-specific).
-- ⚠ worktree-only: AutoDesign Phase-1 seed screening (28 seeds) `agenticCRE-auto-design/auto_design/v9/phase1/*/trajectory.csv` (CSV, no PNG).
+- Not in this repository: AutoDesign Phase-1 seed screening (28 seeds), trajectory CSVs (no PNG).
 
 ## E. Optimization-method comparison (ISM / FastSeqProp / Ledidi / AdaLead / SA)
 
@@ -129,7 +116,7 @@
   (`sequences/si3_replication_results.csv`, n=5 per arm), and the two are not separated
   (paired difference 0.0133, se 0.0134). What this set does show is the diversity collapse
   (`fig1_score_diversity.png`, 8→1 by generation 30) under single-objective elitist selection.
-  (Per-method trajectory CSVs `benchmark/seed42_mhb/` are ⚠ worktree-only.)
+  (Per-method trajectory CSVs `benchmark/seed42_mhb/` are not in this repository.)
 
 ### E2. FastSeqProp
 `analysis/fastseqprop-optimization/figures/` (origin: main; 2026-03-06/08) — `fastseqprop_sweep/` (`sweep_heatmap_lr_vs_anneal`, `sweep_ranking`, `sweep_trajectory_top5`, `sweep_hamming_heatmap`), `fastseqprop_multirestart/` (`multirestart_*`), + root `fastseqprop_summary.png`, `fastseqprop_comparison_{walltime,iteration}.png`.
@@ -144,9 +131,9 @@
 ---
 
 ## F. Assembled manuscript figures — ⚠ not in this repository
-The final composite PDFs live in `agenticCRE-manuscript/figures/` (`Fig_agent_overview.pdf`,
+The final composite PDFs live in the manuscript workspace (`Fig_agent_overview.pdf`,
 `Fig_hybrid_workflow.pdf`, `Fig_agent_architecture.pdf` + BioRender cartoons). They are **not** in
-`main` (`*.pptx`/large composite PDFs stay in the manuscript worktree).
+`main` (`*.pptx`/large composite PDFs are not committed here).
 **Their source and regeneration provenance is tracked in the manuscript workspace, not here.**
 This index does not duplicate it.
 
@@ -154,5 +141,5 @@ This index does not duplicate it.
 - **Eye / neuron enhancer** (#65): `analysis/eye-enhancer-neuron/figures/` — `eye_enhancer_24hpf{,_agentV2/comparison,_SDK_v5}` (v1-simple vs v2-weighted vs v5-SDK + motif logos).
 - **Peaks parts-list, 7 tissues**: `analysis/peaks-parts-list/figures/` (Pareto parts-list vs ISM, logap-by-timepoint DanioCell vs Zebrahub; cross-tissue `cross_tissue_*.png`) + `sequences/` (per-tissue `seeds.fasta`).
 - **Biologist distal-peak discovery**: `analysis/biologist-peaks-distal/figures/` (`overlay_pareto_endogenous{,_zoom}.{png,pdf}`; pax2a recovery Jaccard 0.81–0.92).
-- **Endogenous-promoter baseline** (#68, curated subset): `analysis/endogenous-promoter-baseline/figures/` — `results/-{6.3drl,2.8elavl3,1tbxta}_promotor/activity_heatmap.png`, `all_promoters_analysis/{marker_genes,olfactory_dominance}`, `all_promoters_analysis_comp/cluster_enrichment_2kb_summary` + a gene-UMAP. ⚠ worktree-only: the full clustering sweep (`agenticCRE/figures/all_promoters_analysis/clustering/`, `results/all_promoters_200bp_analysis/`).
+- **Endogenous-promoter baseline** (#68, curated subset): `analysis/endogenous-promoter-baseline/figures/` — `results/-{6.3drl,2.8elavl3,1tbxta}_promotor/activity_heatmap.png`, `all_promoters_analysis/{marker_genes,olfactory_dominance}`, `all_promoters_analysis_comp/cluster_enrichment_2kb_summary` + a gene-UMAP. Not in this repository: the full clustering sweep.
 - **Tissue design examples**: `analysis/design-seq-examples/` (`figures/specificity_landscape.png` LPM tiling + `sequences/top_tiles.fasta`); `analysis/crested/sequences/` (CREsted MHB designed seq). tbxta/notochord & hematopoietic are analysis-only (RESULTS.md, no plots, in `design-seq-examples`).

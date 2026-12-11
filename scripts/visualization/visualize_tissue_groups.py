@@ -9,7 +9,7 @@ This script creates multiple visualizations of the 14 validated tissue groups:
 4. Comparison tables (original vs refined)
 
 Usage:
-    python scripts/visualize_tissue_groups.py --output reports/figures/tissue_groups/
+    python scripts/visualization/visualize_tissue_groups.py --output reports/figures/tissue_groups/
 """
 
 import argparse
@@ -439,24 +439,6 @@ def create_summary_report(tissue_data: Dict, output_path: Path):
         "- Cranial skeleton (cranial cartilage, chondrocranium)",
         "- Peripheral glia (Schwann cells)",
         "- **Implication**: Diverse fates from common neural crest origin",
-        "",
-        "## Usage in Reward Functions",
-        "",
-        "These validated groupings can be used for:",
-        "",
-        "1. **Threshold-based clustering** (Section 3.1.3 in REWARD_FUNCTION_DESIGN_DEEP_DIVE.md)",
-        "   - Define 'similar' group as same tissue group",
-        "   - Define 'dissimilar' group as different tissue groups",
-        "",
-        "2. **Hierarchical penalty structures** (Section 4.4 in REWARD_FUNCTION_DESIGN_DEEP_DIVE.md)",
-        "   - Distance 1: Same tissue group",
-        "   - Distance 2: Same germ layer, different tissue",
-        "   - Distance 3: Different germ layer",
-        "",
-        "3. **Tiered optimization** (TIERED_OPTIMIZATION_STRATEGY.md)",
-        "   - Stage 1: Broad tissue specificity (germ layer level)",
-        "   - Stage 2: Tissue group specificity",
-        "   - Stage 3: Celltype-specific refinement",
         "",
         "## Files Generated",
         "",

@@ -10,8 +10,11 @@ AgenticCRE tools. These wrappers:
 
 Modules:
 - decima_tools: ZebrafishDecimaTools wrappers
-- grelu_tools: GReLUTools wrappers (Phase 1b - future)
-- atlas_tools: AtlasLoader wrappers (Phase 1b - future)
+- motif_tools: motif scanning wrappers
+- ledidi_tools: Ledidi optimization wrappers
+- census_tools: CZ CELLxGENE Census wrappers
+- grelu_tools: GReLUTools wrappers
+- atlas_tools: AtlasLoader wrappers
 - registry: Central tool registry and dispatcher
 
 Usage:

@@ -150,7 +150,7 @@ declining it, and it ships no AAV sequence.
 
 The one delivery method the repository records is a Tol2 transposon construct injected into
 zebrafish embryos at the 1-cell stage, producing F0 transgenics
-(`analysis/wetlab-validation-imaging/README.md:17,294`). The records say "injected" and name no
+(`analysis/wetlab-validation-imaging/README.md:17,294`) (wet-lab imaging bundle, not distributed with this repository). The records say "injected" and name no
 injection technique.
 
 What the software optimizes is cell-type specificity in a predicted activity profile. `SimpleLoss`
@@ -265,9 +265,9 @@ designs by model-derived quantities. They read no experimental measurement.
 One imaging batch exists. Its own README states that absolute fluorescence in a Tol2 F0
 transgenic measures the construct, its integration site, its copy number and the cell it is read
 in, all at once, so no absolute brightness carries construct-level meaning
-(`analysis/wetlab-validation-imaging/README.md:17`). The within-embryo specificity module ran on
+(`analysis/wetlab-validation-imaging/README.md:17`) (wet-lab imaging bundle, not distributed with this repository). The within-embryo specificity module ran on
 all 23 imaged series and returned no value: every row carries `value_status=REFUSED`
-(`analysis/wetlab-validation-imaging/README.md:197-198`). The batch supports one claim, that the
+(`analysis/wetlab-validation-imaging/README.md:197-198`) (wet-lab imaging bundle, not distributed with this repository). The batch supports one claim, that the
 rig, the reporter and the injection worked. It supports no cross-arm magnitude comparison.
 
 ### 5. A dry run still uses a live LLM

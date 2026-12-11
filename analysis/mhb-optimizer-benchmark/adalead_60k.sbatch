@@ -9,8 +9,6 @@
 #SBATCH --output=%x_%j.out
 #SBATCH --error=%x_%j.err
 #
-# NOT YET SUBMITTED. Awaiting the user's clearance via the PI.
-#
 # AdaLead rerun after implementing the greedy rollout and the adaptive
 # (1-kappa)*best parent threshold. You cannot implement a method's defining
 # mechanisms and keep a number produced without them, so the arm must be remeasured.

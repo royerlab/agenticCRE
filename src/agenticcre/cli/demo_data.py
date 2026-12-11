@@ -356,6 +356,7 @@ def get_default_demo_data_dir() -> Path:
     ``results/`` is a run-output tree, not a packaged resource, so an installed
     user points at it with ``$AGENTICCRE_REPO_ROOT``. Resolving through the
     central resolver keeps that one override working for every data read.
+    The ``results/`` directory is gitignored and absent in a fresh clone.
     """
     return paths.repo_path("results", "muscle-enhancer-test")
 

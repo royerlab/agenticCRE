@@ -3,7 +3,7 @@
 #SBATCH --partition=gpu
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=4
-# 16G headroom over observed peak 6.7G (job 32644217); ISM round count does not scale memory because ISM runs as a separate inner job.
+# 16G headroom over observed peak 6.7G; ISM round count does not scale memory because ISM runs as a separate inner job.
 #SBATCH --mem=16G
 #SBATCH --time=8:00:00
 # Logs go to a repo-relative dir (resolved relative to the submission cwd).
@@ -50,7 +50,7 @@ set -e
 # IMPORTANT: SLURM copies scripts to /var/spool/slurm; do NOT use $BASH_SOURCE
 # to find the repo root. Use SLURM_SUBMIT_DIR instead.
 REPO_ROOT="${SLURM_SUBMIT_DIR:-$(pwd)}"
-# Walk up to the agenticCRE-main worktree if SLURM_SUBMIT_DIR points elsewhere
+# Walk up to the repository root if SLURM_SUBMIT_DIR points elsewhere
 while [ ! -f "$REPO_ROOT/pyproject.toml" ] && [ "$REPO_ROOT" != "/" ]; do
     REPO_ROOT="$(dirname "$REPO_ROOT")"
 done

@@ -16,6 +16,7 @@ The package version in `pyproject.toml` is 0.1.0. The repository has no version 
 - The citation section and the badges in `README.md`.
 - `docs/validation/README.md`, an index of the dated validation evidence.
 - Index rows in `docs/README.md` for ten documents that the index did not reach.
+- `analysis/README.md`, which states that `analysis/` holds dated records, and a README in `scripts/reproducibility/` and in `scripts/wetlab_validation/`.
 
 ### Changed
 
@@ -23,6 +24,12 @@ The package version in `pyproject.toml` is 0.1.0. The repository has no version 
 - The root `reviews/` directory moved to `docs/reviews/codebase-audit-2026-07-11/`.
 - 25 user-facing documents under `docs/`, `examples/` and `scripts/` now give a placeholder, a repository-relative path or an environment variable where they quoted a path on a maintainer's cluster account.
 - `docs/guides/GENOME_WIDE_ANALYSIS.md` no longer points to a private plan file, and `docs/reference/agent-harness.md` no longer has the sentence that called it a handoff to a new session.
+- In 258 tracked files, comments and prose give a role where they named a person, and they no longer cite sibling working copies, scheduler job numbers or internal run labels. Where a manifest under `analysis/` pins the hash of an edited record, the pin changed with it.
+- Documents under `docs/` no longer list next steps for work outside this repository. Paths and commands that named a location from before a move give the current location.
+- `scripts/cre-designbench/watchdog.slurm` sends mail only when `MAILTO` and `AGENTICCRE_REPORT_SENDER` are set.
+- The atlas list tool cites Sur et al. 2023 for DanioCell and Lange et al. 2024 for Zebrahub, in place of two placeholder references.
+- The `timepoint` entry in the ATAC tool schema gives `15somites` as its default, which is the default of the function.
+- Evaluation targets 08, 09 and 15 name the MPRA-Gosai oracle where they named the deprecated CODA oracle.
 
 ### Fixed
 

@@ -605,7 +605,7 @@ class TestAnalysisServer:
 
     @pytest.mark.asyncio
     async def test_fimo_scan_mcp(self):
-        """PR-E.2: fimo_scan MCP wrapper returns canonical schema."""
+        """The fimo_scan MCP wrapper returns canonical schema."""
         mock_result = {
             "matches": [
                 {
@@ -646,7 +646,7 @@ class TestAnalysisServer:
 
     @pytest.mark.asyncio
     async def test_fimo_scan_mcp_handles_missing_data(self):
-        """PR-E.2: when fimo_scan raises FileNotFoundError, the MCP wrapper
+        """When fimo_scan raises FileNotFoundError, the MCP wrapper
         returns the canonical schema with the error in metadata (instead of
         crashing the agent)."""
         with patch("agenticcre.mcp.analysis_server._get_fimo") as mock_get:
@@ -672,7 +672,7 @@ class TestAnalysisServer:
 
     @pytest.mark.asyncio
     async def test_classify_tfs_mcp(self):
-        """PR-E.2: classify_tfs MCP wrapper returns the canonical schema."""
+        """The classify_tfs MCP wrapper returns the canonical schema."""
         mock_result = {
             "classifications": [
                 {
@@ -718,15 +718,14 @@ class TestAnalysisServer:
 
     def test_analysis_server_tool_count(self):
         """Verify tool count: 12 base + compute_qc_score (M4) + fimo_scan +
-        classify_tfs (PR-E.2) + score_motif_windows (biologist-peaks-distal)
-        + pareto_rank (MHB-demo) = 17."""
+        classify_tfs + score_motif_windows + pareto_rank = 17."""
         with patch("agenticcre.mcp.analysis_server.create_sdk_mcp_server") as mock_create:
             mock_create.return_value = MagicMock()
             from agenticcre.mcp.analysis_server import create_analysis_server
             create_analysis_server()
             args = mock_create.call_args
             assert args[0][0] == "analysis"
-            assert len(args[1]["tools"]) == 17  # +pareto_rank (MHB-demo 2026-06-09)
+            assert len(args[1]["tools"]) == 17  # includes pareto_rank
 
 
 # ---------------------------------------------------------------------------

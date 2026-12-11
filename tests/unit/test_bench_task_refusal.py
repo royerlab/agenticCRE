@@ -8,7 +8,7 @@ CLASSIFICATION. A refused cell's reply text was, verbatim,
 It is 165 bytes, so ``run_bench_task``'s empty-output guard did not fire; it
 carries no §2 object, so the schema guard labelled the cell ``schema_invalid``.
 ``schema_invalid`` is a member of ``monitor_bench.TRANSIENT``, so the cell was
-requeued: five session directories, five distinct request ids, one
+requeued: several session directories, each with a distinct request id and one
 byte-identical refusal body, 0 tool calls and 1 turn each.
 
 WHICH SET DECIDES. ``run_bench_task.TRANSIENT`` has no readers anywhere in the
@@ -37,11 +37,12 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BENCH_DIR = REPO_ROOT / "scripts" / "cre-designbench"
 
-# The verbatim reply text of the refused cell (165 bytes, no trailing newline).
+# The reply text of the refused cell, with a placeholder Request ID of the same
+# length (165 bytes, no trailing newline).
 REFUSAL_TEXT = (
     "API Error: Opus 4.8 can't help with this. Start a new session to "
     "continue.\n\nLearn more: https://www.anthropic.com/legal/aup\n\n"
-    "Request ID: req_011CdfH3ctk3Er45XG93RB9V"
+    "Request ID: req_000000000000000000000000"
 )
 
 
@@ -268,8 +269,7 @@ def test_run_bench_task_transient_has_no_code_readers(rbt):
     fails, ``run_bench_task.TRANSIENT`` became live and needs its own guard.
     Comment lines are excluded: monitor_bench.py still carries a "Kept in sync
     with run_bench_task.TRANSIENT" comment, and the two sets are already out of
-    sync on ``empty_output``. That comment is in a file this change does not
-    own; it is handed on as a residual.
+    sync on ``empty_output``. That comment is stale.
     """
     hits = subprocess.run(
         ["grep", "-rn", "--include=*.py", "--include=*.slurm", "--include=*.sh",
@@ -299,7 +299,7 @@ def _state_pair(mb, out: Path, task_id: str):
     return cell["state"], cell.get("failure_class")
 
 
-def _seed_stale_session(cell: Path, name="session_20260802_053302_64baaae5",
+def _seed_stale_session(cell: Path, name="session_20260101_000000_00000000",
                         duration=11.0):
     d = cell / name
     d.mkdir(parents=True, exist_ok=True)

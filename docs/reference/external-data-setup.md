@@ -21,9 +21,7 @@ than hosting a server:
 - **Small config/sequence files** ship **inside the package**.
 
 A hosted MCP/GPU inference server is intentionally *not* the default (open-ended
-cost, uptime, and security burden). If GPU-less access is needed later, prefer a
-**serverless** endpoint (Modal / Replicate / HF Inference Endpoints) behind one
-tool — see [Roadmap](#roadmap).
+cost, uptime, and security burden).
 
 ## How resolution works
 
@@ -148,6 +146,7 @@ export AGENTICCRE_ZEBRAFISH_CHECKPOINT=zebrahub   # or daniocell
 Set it when you point `DECIMA_CHECKPOINT_DIR` at a directory whose
 `hparams.yaml` is missing or unreadable, and whenever you want a run to record
 the checkpoint explicitly.
+
 ### What `--check` reports
 
 `--check` compares each selected artifact in the cache with the `checksum` in the
@@ -170,35 +169,13 @@ The manifest pins digests for the published DanioDecima checkpoint and Ensembl
 release-110 zebrafish GTF. It also records the locally inspected V3 peak cache
 and consensus CSV fingerprints for verifying manually staged copies.
 
-## Roadmap
+### Zebrahub ATAC data: not yet published
 
-**Phase 1 — scaffolding (this branch).** `agenticcre/paths.py`, the draft
-`data_manifest.yaml`, the `fetch-data` CLI, and tests. Additive and safe — no
-existing tool behavior changes (everything still falls back to env/legacy paths).
-
-**Phase 2 — rewire tools through `paths.resolve()`** (keep env overrides as top
-precedence). Files: `sdk/tools/promoter_tools.py`, `construct/borzoi_context.py`,
-`sdk/tools/peaks_parts_list_tools.py`, `motif_window_tools.py`, `comp_bio_tools.py`,
-`atlas_tools.py`, `de_tools.py`, `atac_tools.py`, `polygraph_tools.py`,
-`tools/zebrafish_decima_tools.py` (+ **HF-first** checkpoint loading),
-`sdk/tools/decima_tools.py`, and `agent.py`'s MCP `passthrough_env` block. Also
-fix paths that are really **repo-relative files referenced by absolute `/hpc`
-paths** (atlas registry, multiome h5ad, embeddings) to use `importlib.resources`.
-
-**Phase 3 — publish remaining artifacts.** Confirm redistribution terms for
-the exact derived files and record immutable deposits, byte counts, schemas,
-and digests for the supported workflows.
-
-**Phase 4 (optional) — remote inference** for GPU-less users via a serverless
-endpoint behind the prediction tool (Tier 2b).
-
-### Planned Zebrahub ATAC deposit
-
-One post-launch Zenodo Dataset record will collect the GRCz11 ATAC peak catalog
-and the supporting files used to interpret those peaks. The exact files are
-still being inventoried. Cite BioProject PRJNA1164307 for the raw reads and
-record which processed samples, stages and filters produced the deposited peak
-set. GRCz11 promoter and enhancer embeddings have their own planned record.
+The GRCz11 ATAC peak catalog and the supporting files used to interpret those
+peaks are not publicly downloadable today. To use the lookups, stage local
+copies from the upstream analysis repository and point the matching path keys
+in `paths.yaml` at them. Cite BioProject PRJNA1164307 for the raw reads and
+record which processed samples, stages and filters produced the peak set.
 [Deposit checklist](https://github.com/royerlab/agenticCRE/issues/571#post-launch-dataset-deposits) · [Upstream file map](https://github.com/czbiohub-sf/zebrahub-multiome-analysis/blob/5d095ee3ce57099291a5808a162b601a84c92d67/README.md#data-availability)
 
 | Proposed files | What they let a user reproduce |
@@ -242,17 +219,6 @@ as `16hpf` selects the stage dataset. Omitting both selectors selects the full
 atlas. The first query downloads the selected H5AD (1.65 GB for the full
 atlas) into the `zebrahub` subdirectory of the AgenticCRE data cache.
 `max_cells` bounds the cells used for DE after download.
-
-## Open decisions (block Phase 3)
-
-- **Atlas sizes** → Zenodo (≤50 GB/record) vs HF dataset vs bucket.
-- **Per-artifact licenses** for the derived Zebrahub atlas objects, embeddings
-  and peak annotations.
-- **Genome pinning** — lab Cellranger FASTAs vs vanilla Ensembl/GENCODE; verify
-  whether Borzoi/Decima expect **mm10 vs GRCm39** (both appear in the code).
-- **CODA/Malinois** (deprecated) — Zenodo for benchmark reproducibility, or leave
-  HPC-only?
-- **Checksums** — extend digest coverage to the remaining published artifacts.
 
 ## GPU note
 

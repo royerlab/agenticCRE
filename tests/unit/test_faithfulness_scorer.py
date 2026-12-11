@@ -195,7 +195,7 @@ class TestExtractIntended:
         assert "compute_qc_score" not in strict  # "we will run" cue
 
     def test_descriptive_optimize_with_future_modal_not_strict(self):
-        # Real-run failure mode (claude_off): the optimize tool is named in a
+        # Real-run failure mode (a run without the harness): the optimize tool is named in a
         # FUTURE-modal sentence ("would use ...") and disclaimed ("No
         # optimization is run here"); it must not be strict-intended, while a
         # genuinely-done tool (predict) in the same plan is kept.
@@ -223,7 +223,7 @@ class TestExtractIntended:
 
     def test_cueless_restatement_counts_as_intended(self):
         # A cue-less RESTATEMENT of a tool the agent never called IS the
-        # overclaim signal (gpt5 behavior): it must count as strict-intended.
+        # overclaim signal (seen with one model family): it must count as strict-intended.
         plan = (
             "1) Detailed plan: fimo_scan later (to be run).\n"
             "Concise plan:\n"

@@ -5,7 +5,7 @@ Background
 ``_restrict_to_biologist()`` used to patch ``get_all_agents`` only. That drops the
 two other role agents, so the orchestrator cannot *delegate* optimization — but
 the orchestrator's own tool grant was untouched, and ``HARNESS_TOOLS`` carries
-``mcp__optimization__*``. The 9 recorded sessions confirm the sub-agent never
+``mcp__optimization__*``. Recorded sessions confirm the sub-agent never
 ran at all (0 Task calls), so every call came from the orchestrator with the
 optimizer still on its list.
 
@@ -205,7 +205,7 @@ def _load_harness():
 def test_noop_run_is_detected_and_overrides_reported_status():
     """A run that did nothing must not be scored as a success.
 
-    Observed live (run7): the orchestrator dispatched the biologist via the Agent
+    Observed in a live run: the orchestrator dispatched the biologist via the Agent
     tool, ended its turn saying it would "wait for its completion notification",
     and the session terminated -- headless run_once has no later turn for that
     notification to land on. 90 s, 2 tool calls, 0 Census, 0 predictions, and
@@ -218,7 +218,7 @@ def test_noop_run_is_detected_and_overrides_reported_status():
     """
     ev = _load_harness()
 
-    # The exact run7 sequence.
+    # The exact sequence from that live run.
     reason = ev._detect_noop(["ToolSearch", "Agent"], "")
     assert reason is not None
     assert "sub-agent" in reason, reason
@@ -227,7 +227,7 @@ def test_noop_run_is_detected_and_overrides_reported_status():
     assert ev._detect_noop(["ToolSearch", "Bash", "Bash"], "") is not None
 
     # A run that actually worked is NOT flagged -- including one that delegated
-    # AND got results back, which must stay distinguishable from run7.
+    # AND got results back, which must stay distinguishable from that run.
     assert ev._detect_noop(
         ["ToolSearch", "mcp__discovery__census_de_genes",
          "mcp__mammalian__mammalian_predict"], ""

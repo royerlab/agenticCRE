@@ -20,37 +20,22 @@ Usage:
     for motif in result["motifs"]:
         print(f"{motif['tf_name']}: {motif['score']:.2f} at {motif['start']}")
 
-Which gReLU API this uses, and why it changed (blocker B1b, 2026-09-11)
-----------------------------------------------------------------------
-This module used to import ``get_motif_database`` from
-``grelu.interpret.motifs``. That function does not exist in any published
-gReLU release (checked against gReLU 1.1.0, whose ``motifs`` module exports
-``compare_motifs``, ``motifs_to_strings``, ``read_meme_file``,
-``run_tomtom``, ``scan_sequences``, ``score_motifs``, ``score_sites`` and
-``trim_pwm``). The import therefore raised ``ImportError`` on every call,
-every call fell through to ``_scan_with_fallback``, and that fallback
-regex-matched three hardcoded consensus strings and stamped every hit with
-``pvalue = 0.0001`` marked in-code as a stand-in. So 100% of users,
-authors included, received three fabricated p-values, and ``comp_bio_tools._scan_via_jaspar``
-relabelled the result ``jaspar_2024`` on the way out.
+Which gReLU API this uses
+-------------------------
+The module reads motifs with ``grelu.io.motifs.get_jaspar(release=,
+collection=, tax_group=)``, which returns ``{name: PPM}`` for a real JASPAR
+release from pyjaspar's bundled SQLite files, so it needs no network. It scans
+with ``grelu.interpret.motifs.scan_sequences(seqs=, motifs=, pthresh=)``, which
+returns a DataFrame of FIMO hits with the columns ``motif``, ``sequence``,
+``seq_idx``, ``start``, ``end``, ``strand``, ``fimo_score`` and
+``fimo_p-value``. gReLU's own docstring still advertises ``score`` / ``pval``,
+which the installed version does not emit.
 
-The real API is two calls:
-
-  * ``grelu.io.motifs.get_jaspar(release=, collection=, tax_group=)``
-    returns ``{name: PPM}`` for a real JASPAR release. It reads pyjaspar's
-    bundled SQLite releases, so it needs no network.
-  * ``grelu.interpret.motifs.scan_sequences(seqs=, motifs=, pthresh=)``
-    returns a DataFrame of FIMO hits with the columns ``motif``,
-    ``sequence``, ``seq_idx``, ``start``, ``end``, ``strand``,
-    ``fimo_score`` and ``fimo_p-value``. Note the column names: gReLU's own
-    docstring still advertises ``score`` / ``pval``, which the installed
-    version does not emit.
-
-Every result now carries ``database_is_real`` and ``p_values_available``.
+Every result carries ``database_is_real`` and ``p_values_available``.
 The consensus-regex fallback sets both to ``False``, reports
-``database="fallback_consensus_regex"``, and emits ``pvalue: None`` — it no
-longer invents a number. ``comp_bio_tools._scan_via_jaspar`` refuses a
-result with ``database_is_real=False`` rather than relabelling it.
+``database="fallback_consensus_regex"``, and emits ``pvalue: None``.
+``comp_bio_tools._scan_via_jaspar`` refuses a result with
+``database_is_real=False`` rather than relabelling it.
 """
 
 from functools import lru_cache

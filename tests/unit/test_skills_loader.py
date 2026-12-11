@@ -217,7 +217,7 @@ class TestBwrapSafety:
             f"{role}/SKILL.md contains !`backtick` pattern(s): {matches}. "
             f"These trigger bwrap pivot_root failures on RHEL8. "
             f"Use explicit Bash tool calls in a Step 0 instructions "
-            f"block instead. See CLAUDE.md feedback_skill_bwrap.md."
+            f"block instead."
         )
 
 

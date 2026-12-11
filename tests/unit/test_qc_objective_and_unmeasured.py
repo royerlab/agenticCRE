@@ -200,9 +200,9 @@ def _low_gap_report(**kw):
 
 
 def test_lightsheet_sentence_retained_when_no_organism_is_declared():
-    """In Run3 no call declared an organism and 8 of the 9 anchor emissions
-    were on zebrafish designs. Gating on organism == 'zebrafish' would have
-    removed all 9 to fix 1."""
+    """In an earlier benchmark no call declared an organism and most anchor
+    emissions were on zebrafish designs. Gating on organism == 'zebrafish'
+    would have removed nearly all of them."""
     assert any("lightsheet" in w for w in _low_gap_report().warnings)
 
 

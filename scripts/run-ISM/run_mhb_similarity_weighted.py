@@ -3,8 +3,7 @@
 Design MHB enhancer using similarity-weighted objective.
 
 Uses the exact same starting sequence (grelu seed=42) and parameters as
-the simple baseline run in:
-  results/reproduce-mhb/evolved_promoter_Human_Decima_0_seed42_midbrain_hindbrain_boundary_16hpf_single.csv
+the simple baseline run.
 
 This allows direct comparison of simple vs similarity-weighted objectives.
 """

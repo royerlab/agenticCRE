@@ -9,7 +9,7 @@
 #SBATCH --mem=64G
 
 # ============================================================
-# MHB Enhancer Design: Hybrid Weighted Ratio (Schema 5)
+# MHB Enhancer Design: Hybrid Weighted Ratio
 # ============================================================
 # score = target_mean / (weighted_bg + epsilon)
 # weights = max(dissimilarity^power, floor)

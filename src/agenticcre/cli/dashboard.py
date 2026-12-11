@@ -8,8 +8,8 @@ scores, and the live ISM optimizer all visible at once, driven by
 This module defines the *display* contract for the SDK-native ``stream`` path:
 
 * :class:`RunState` — the plain-data display state the panels read. ``StreamingUI``
-  owns one instance and populates it from SDK events (Phase 2 wiring).
-* :func:`build_dashboard` — the region tree (spec §4.4). Region names are
+  owns one instance and populates it from SDK events.
+* :func:`build_dashboard` — the region tree. Region names are
   load-bearing (tests + ``StreamingUI`` address regions by name).
 * :func:`panel` — the shared themed :class:`~rich.panel.Panel` factory.
 * :func:`bar` — horizontal fill bar (extracted from the ISM viewer's inline bar).
@@ -78,7 +78,7 @@ class RunState:
 
 
 # ---------------------------------------------------------------------------
-# Layout tree (spec §4.4). Region names are part of the shared contract.
+# Layout tree. Region names are part of the shared contract.
 # ---------------------------------------------------------------------------
 def build_dashboard() -> Layout:
     """Return the dashboard region tree.
@@ -144,7 +144,7 @@ def panel(renderable, title: str, *, accent: bool = False, ok: bool = False) -> 
 
 
 # ---------------------------------------------------------------------------
-# Small render helpers (ported from snippets/render_helpers.py)
+# Small render helpers
 # ---------------------------------------------------------------------------
 def bar(value: float, *, width: int = 22, style: str = "agcre.bar.target") -> Text:
     """Horizontal fill bar. ``value`` in ``[0, 1]``; fill clamps to ``[0, width]``."""
@@ -245,7 +245,7 @@ def scores_block(target: Optional[float], background: Optional[float],
     gap = (tval - bval) if gap is None else float(gap)
     # Compact layout: the Scores panel lives in the narrow right column
     # (~30-36 cols at 100-140 total width), so use a short bar + short labels
-    # (matches the handoff mock "Target ████░ .88") so the value never truncates.
+    # (for example "Target ████░ .88") so the value never truncates.
     t = Text()
     t.append("Target ", style="agcre.dim")
     t.append_text(bar(tval, width=8, style="agcre.bar.target"))

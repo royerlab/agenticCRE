@@ -55,7 +55,7 @@ results/genome_wide_promoters/
 ### Step 1: Run Predictions
 
 ```bash
-python scripts/run_genome_wide_prediction.py \
+python scripts/genome-wide/run_genome_wide_prediction.py \
     --gtf /path/to/Danio_rerio.GRCz11.110.gtf \
     --checkpoint /path/to/decima/checkpoint \
     --output results/genome_wide_promoters \
@@ -76,7 +76,7 @@ python scripts/run_genome_wide_prediction.py \
 ### Step 2: Run Clustering Analysis
 
 ```bash
-python scripts/analyze_promoter_clusters.py \
+python scripts/genome-wide/analyze_promoter_clusters.py \
     --activity-matrix results/genome_wide_promoters/promoter_activity_matrix.csv \
     --gene-metadata results/genome_wide_promoters/gene_metadata.csv \
     --output results/genome_wide_promoters/cluster_analysis \
@@ -126,35 +126,6 @@ predictor = GenomeWidePredictor(
     batch_size=512
 )
 activity_matrix = predictor.run_genome_wide()
-```
-
-### Clustering Pipeline
-
-```python
-from agenticcre.analysis.clustering_analyzer import PromoterClusterAnalyzer
-import pandas as pd
-
-# Load data
-activity_matrix = pd.read_csv('promoter_activity_matrix.csv', index_col=0)
-gene_metadata = pd.read_csv('gene_metadata.csv')
-
-# Initialize analyzer
-analyzer = PromoterClusterAnalyzer(
-    activity_matrix=activity_matrix,
-    gene_metadata=gene_metadata,
-    normalize=True
-)
-
-# Compare methods
-comparison = analyzer.compare_methods()
-print(comparison)
-
-# Visualize best method
-analyzer.visualize_clusters('hierarchical', output_dir='figures/')
-
-# Access cluster assignments
-hier_labels = analyzer.results['hierarchical']['labels']
-kmeans_labels = analyzer.results['kmeans']['labels']
 ```
 
 ## Architecture Details
@@ -226,6 +197,9 @@ ENSDARG00000000002,12,myod1
 ```
 
 ### Comparison Metrics (`cluster_comparison.json`)
+
+The numbers below are illustrative output, not a measurement.
+
 ```json
 {
   "comparison_table": [
@@ -338,7 +312,7 @@ Solution: Increase memory allocation:
 If job fails mid-prediction:
 ```bash
 # Resume from existing batches
-python scripts/run_genome_wide_prediction.py \
+python scripts/genome-wide/run_genome_wide_prediction.py \
     --gtf /path/to/zebrafish.gtf \
     --checkpoint /path/to/checkpoint \
     --output results/genome_wide_promoters \
@@ -348,6 +322,9 @@ python scripts/run_genome_wide_prediction.py \
 ## Expected Results
 
 ### Typical Output Statistics
+
+These figures are illustrative output, not a measurement.
+
 - **Genes after QC**: ~24,000 (from ~26,000 initial)
 - **Prediction success rate**: >99%
 - **Optimal cluster number**: 15-25 (varies by method)
@@ -359,14 +336,6 @@ Expected patterns:
 - Housekeeping genes (actb, gapdh, tubb) show ubiquitous activity
 - Tissue-specific TFs cluster by tissue type
 - Developmental genes show stage-specific patterns
-
-## Citation
-
-If you use this pipeline in your research, please cite:
-
-```
-[Your paper citation here]
-```
 
 ## Support
 
@@ -380,7 +349,7 @@ For questions or issues:
 ### Custom Promoter Length
 
 ```bash
-python scripts/run_genome_wide_prediction.py \
+python scripts/genome-wide/run_genome_wide_prediction.py \
     --gtf /path/to/zebrafish.gtf \
     --checkpoint /path/to/checkpoint \
     --promoter-length 500  # Use 500bp instead of 200bp
@@ -397,7 +366,7 @@ gene_metadata_chr1 = gene_metadata[gene_metadata['chromosome'] == '1']
 
 ```bash
 # Test wider K range
-python scripts/analyze_promoter_clusters.py \
+python scripts/genome-wide/analyze_promoter_clusters.py \
     --activity-matrix promoter_activity_matrix.csv \
     --gene-metadata gene_metadata.csv \
     --k-min 10 \
@@ -435,19 +404,7 @@ hier_clusters.to_csv('clusters_for_GO.txt', sep='\t', index=False)
 5. **Cluster interpretability**: Optimal K not always biologically obvious
    - Mitigation: Compare multiple methods, validate with GO enrichment
 
-## Future Enhancements
-
-Potential improvements for future versions:
-- [ ] Parallel GPU execution (multiple GPUs)
-- [ ] Alternative TSS selection strategies
-- [ ] GO term enrichment analysis per cluster
-- [ ] Motif analysis per cluster
-- [ ] Integration with expression data
-- [ ] Interactive visualization dashboard
-- [ ] Support for other organisms
-
 ---
 
 **Last updated**: 2025-12-10
 **Version**: 1.0.0
-**Authors**: Claude Code & Computational Biology Team

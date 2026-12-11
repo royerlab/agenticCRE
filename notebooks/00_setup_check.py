@@ -156,7 +156,7 @@ try:
     print("✓ agenticcre package found")
 
     # Check submodules
-    submodules = ["agents", "tools", "data", "similarity", "learning", "design", "utils"]
+    submodules = ["agents", "tools", "data", "similarity", "design", "utils"]
 
     for submodule in submodules:
         try:
@@ -262,9 +262,10 @@ else:
 # If all checks passed, you're ready to start development!
 #
 # ### Next Steps:
-# 1. **Load single-cell data**: See `01_data_preprocessing.py` (to be created)
-# 2. **Compute similarities**: See `02_similarity_computation.py` (to be created)
-# 3. **Design workflow**: See `03_design_workflow.py` (to be created)
+# 1. **Load single-cell data**: See `01_data_preprocessing.py`
+# 2. **Compute similarities**: See `02_similarity_computation.py`
+# 3. **Design workflow**: See `03_minimal_agent_design.py`
+# 4. **Meta-agent reasoning**: See `04_meta_agent_reasoning.py`
 #
 # ### If checks failed:
 # - Install missing packages

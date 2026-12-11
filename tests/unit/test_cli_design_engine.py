@@ -10,8 +10,7 @@ uses, without running a real agent (everything is mocked):
   - --dry-run and --demo ignore --engine.
 
 Background: prior to this, `agenticcre design` ran the legacy AgenticCREClient
-in every mode and produced ZERO eval-gradable artifacts. See
-docs/ and the cli-engine-split note.
+in every mode and produced ZERO eval-gradable artifacts.
 """
 
 from unittest.mock import patch, AsyncMock

@@ -1,6 +1,6 @@
 # AdaLead with 80-Seed Multi-Objective Population: MHB @ 16hpf
 
-**Status**: Experiment design complete — pending submission  
+**Status**: Completed 2026-04-08. Section 5 holds the results.  
 **Last updated**: 2026-04-08  
 **Authors**: Yang-Joon Kim  
 **Cell type**: Midbrain hindbrain boundary (MHB), 16hpf  
@@ -137,8 +137,8 @@ explore cross-objective combinations.
 auto_design/benchmark/ism_adalead_mhb/
 ├── pareto80_sequences.json          ← 80 sequences with obj, seed, spec, T, B
 ├── adalead_pareto80/
-│   ├── config.json                  ← to be written
-│   ├── job.sh                       ← to be written
+│   ├── config.json
+│   ├── job.sh
 │   └── trajectory.csv               ← output
 └── adalead-mhb-80seeds-4obj.md      ← this document
 ```

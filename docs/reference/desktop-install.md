@@ -14,7 +14,7 @@ agenticcre fetch-data --artifact daniodecima_checkpoint
 ```
 
 This downloads about 2 GB from Zenodo record
-[20348536](https://zenodo.org/records/20348536) (DOI `10.5281/zenodo.20348536`)
+[23699899](https://zenodo.org/records/23699899) (DOI `10.5281/zenodo.23699899`)
 into the local cache and verifies its MD5 before the download counts. The cache
 root is `$AGENTICCRE_DATA_DIR` when set, else the platform user-cache directory
 (`~/.cache/agenticcre` on Linux, `~/Library/Caches/agenticcre` on macOS).
@@ -26,27 +26,7 @@ agenticcre fetch-data --dry-run --artifact daniodecima_checkpoint
 agenticcre fetch-data --check   --artifact daniodecima_checkpoint
 ```
 
-On a stock install, the `--check` command exits 1 and prints a red `FAIL`:
-
-```text
-skipped daniodecima_checkpoint: no checksum recorded
-
-verified 0 of 1 artifacts: 0 failed, 1 skipped (no checksum recorded)
-FAIL: nothing was verified. None of the selected artifacts has a checksum recorded.
-```
-
-The command works as designed. The manifest records no digest for this artifact yet
-(`checksum: TBD`), so `--check` has nothing to compare the cached file with. A check
-that verifies nothing exits 1. The command never reports an unverifiable file as
-verified. The output is the same before and after the download, because the command
-skips an artifact with no digest before it looks for the file.
-
-At download time, `fetch-data` compares the file with the MD5 that the Zenodo record
-publishes. It prints `md5 ok (zenodo-published)` on a match. It prints `UNVERIFIED`
-when no digest is available. `--check` does not repeat that comparison. To check the
-file again, run `md5sum` on it and compare the result with the digests in
-[Which checkpoint is this](#which-checkpoint-is-this). `--check` exits 0 for this
-artifact only after the manifest records its digest and the cached file matches it.
+`--check` compares the cached file with the MD5 that the manifest pins.
 
 The license is the Genentech Non-Commercial Software License v1.0. Commercial
 use is prohibited.
@@ -117,16 +97,11 @@ spelling and you can paste it straight from the REST record:
 checksum: "md5:c15bb5c184ac8685253dde9b1fc01388"
 ```
 
-`sha256:<hex>` and the older bare-hex `sha256:` key both still work. While a
-record's `checksum` is `TBD`, the Zenodo backend verifies against the MD5 the
-REST API reports instead, so verification is never skipped quietly. A download
-that cannot be verified at all prints `UNVERIFIED`; one that fails verification
-raises and the bad file is deleted.
+`sha256:<hex>` and the older bare-hex `sha256:` key both still work. A download
+that fails verification raises and the bad file is deleted.
 
 `fetch-data --check` reads only the digest in the manifest. It does not use the MD5
-that the Zenodo REST API reports. While `checksum` is `TBD`, it skips the artifact.
-It then exits 1 if you named the artifact, if the file is in the cache, or if the run
-verified nothing. [Get the checkpoint](#get-the-checkpoint) shows the output.
+that the Zenodo REST API reports.
 
 ## Which checkpoint is this
 
@@ -135,12 +110,4 @@ zebrafish Decima checkpoint (V2 task schema, `zebrafish_anatomy_ontology_class_f
 + `timepoint`, 304 heads). It is **not** the DanioCell checkpoint, which uses the
 V3 schema and is a different model. See the checkpoint table in `CLAUDE.md`.
 
-> **Verify the file before trusting a number.** As of 2026-09-10 the published
-> `DanioDecima-Human_Decima_rep0.ckpt` has MD5 `46b73ffeba2469aabed01064bcc715c4`,
-> which is the HPC `last.ckpt` — the final training epoch, not the best one. The
-> record's own `MANIFEST.md` says so: "Each is the last training epoch (PyTorch
-> Lightning's `last.ckpt`)". The wanted file is epoch 5, best validation loss,
-> HPC `checkpoints/epoch=5-step=5514.ckpt`, MD5
-> `c15bb5c184ac8685253dde9b1fc01388`. A re-upload is in progress. Until it lands
-> and the manifest `checksum` is pinned to that MD5, a desktop run and an HPC run
-> use different weights.
+The manifest pins the epoch-5 checkpoint, MD5 c15bb5c1...388; verify the cached file against it.

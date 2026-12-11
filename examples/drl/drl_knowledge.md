@@ -54,7 +54,7 @@ Despite being a zebrafish-specific gene, the +2.0drl enhancer shows remarkable c
 
 ## Why drl Is a Demonstration/Utility Case (Not Just Benchmarking)
 
-As your colleague's slide emphasizes, drl serves a different purpose than tbxta and elavl3 — it's about **demonstrating the utility of the ML model**, not just validating against known biology:
+drl serves a different purpose than tbxta and elavl3. It is a case that **demonstrates the utility of the ML model**, not only one that validates against known biology:
 
 1. **Large and imperfect regulatory region (6.35 kb)**: The existing reporter construct produces extended and ectopic expression → can the ML model design a **shorter, more specific** sequence that faithfully recapitulates tissue specificity, timing, and restricts ectopic activity?
 2. **Time specificity**: Can the model capture the appearance *and disappearance* of reporter activity? This tests temporal dynamics modeling in both directions (up and down).
@@ -72,5 +72,5 @@ As your colleague's slide emphasizes, drl serves a different purpose than tbxta 
 - **Utility demonstration, not just benchmarking**: Design a synthetic regulatory element shorter than 6.35 kb that achieves cleaner LPM-specific expression with correct temporal dynamics
 - **Temporal dynamics challenge**: The "ramp-up → restriction → off" pattern requires modeling both activation and extinction — directly tests the temporal objective function with non-monotonic trajectories
 - **Multi-lineage specificity**: LPM is a multipotent progenitor domain; the pipeline must handle the complexity of a progenitor-state marker rather than a terminal differentiation marker
-- **Hypothesis generation**: Since regulatory grammar is not fully mapped, model predictions about key motifs/TFs would provide testable biological hypotheses — publishable beyond the methods paper itself
+- **Hypothesis generation**: Since regulatory grammar is not fully mapped, model predictions about key motifs/TFs would provide testable biological hypotheses
 - **Sequence shortening**: A concrete deliverable — if the model produces a <2 kb element that outperforms the 6.35 kb construct in specificity, this is a compelling demonstration of practical utility

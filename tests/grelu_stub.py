@@ -6,9 +6,7 @@ Eight unit test modules guarded themselves with
 ``pytest.importorskip("grelu")``. ``grelu`` is declared nowhere in
 ``pyproject.toml``, so CI never installed it and reported a green summary that
 did not name the tests it had dropped. Six of the eight carried the guard at
-module level and collected nothing. That is 120 tests, measured in this
-worktree as the difference between 1584 collected at 5a1ac91 and 1704 with
-those six restored, and they are the numeric core: the optimizers, the Ledidi
+module level and collected nothing. Those six modules hold the numeric core: the optimizers, the Ledidi
 encoder and the Decima cell-type guard. The other two,
 ``test_objective_strictness.py`` and ``test_scaffold_placement.py``, call
 ``importorskip`` inside a test body, so CI collected their 13 and 6 tests and
@@ -24,8 +22,7 @@ Fidelity
 The format, mutate and utils functions below are transcriptions of the gReLU
 implementations they replace. ``tests/unit/test_grelu_stub.py`` runs each one
 side by side with the installed gReLU package and compares the value, the shape
-and the dtype. Against ``grelu`` 1.1.0, the version in the gReLu conda env on
-this machine, all 79 gReLU-dependent tests in that module pass: 78 comparisons
+and the dtype. Against ``grelu`` 1.1.0, all 79 gReLU-dependent tests in that module pass: 78 comparisons
 and one check that the run is against gReLU and not this stand-in. The
 comparisons cover the strings "ACGT", "NNNN", "ACGTN", "AAAA", "TGCANACGT" and
 "ACGTACGTAC", the batch ["ACGTN", "NNNNN", "ACGTA"], both values of

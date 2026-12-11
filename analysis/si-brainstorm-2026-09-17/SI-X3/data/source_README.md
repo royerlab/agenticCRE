@@ -13,7 +13,7 @@ using the **CisBP** zebrafish motif database (not JASPAR).
 integrated at pIGLET14a (chr14:32,826,253)
 ```
 
-This is the ground-truth reporter from Vera's SnapGene plasmids (PR #218). Absolute Decima
+This is the ground-truth reporter from the wet-lab collaborator's SnapGene plasmids (PR #218). Absolute Decima
 target activity on this scaffold is **T ≈ 0.8–1.1** — the realistic pIGLET locus level, ~10×
 lower than the old inflated `element@chr4-TSS + EBFP` model (T ≈ 10.4). Do not compare across
 scaffolds.

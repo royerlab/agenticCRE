@@ -76,8 +76,8 @@ def _pareto_front(points: List[tuple]) -> List[int]:
 def rank_pareto(population: List[Dict[str, Any]], target_floor: float = 0.5,
                 ratio_epsilon: float = EPS) -> Dict[str, Any]:
     """Compute simple_gap/log_gap, Pareto-front membership on both planes, and
-    highlight picks. Applies a hard target_mean floor BEFORE ranking
-    (feedback_grammar_t_gate). Each population item needs seq_id, target_mean,
+    highlight picks. Applies a hard target_mean floor BEFORE ranking.
+    Each population item needs seq_id, target_mean,
     background_mean; optional sequence/source/objective/motif_hits."""
     floor = float(finite_real(target_floor, "target_floor", nonnegative=True))
     ratio_epsilon = float(finite_real(ratio_epsilon, "ratio_epsilon", positive=True))

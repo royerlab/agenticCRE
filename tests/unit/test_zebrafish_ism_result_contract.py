@@ -1,21 +1,20 @@
 """The zebrafish Decima ISM result contract must describe what it optimized.
 
-Ported from `c8e832b5` and `7c8965cd` on `origin/cre-designbench` (issue #531).
-The damage those commits recorded, re-read from the run4-triage digests:
+Guards against three recorded defects (issue #531):
 
-  * armA_L6 idx=89 hand-parsed the trajectory CSV, found no column matching the
+  * One run hand-parsed the trajectory CSV, found no column matching the
     objective it was told about ("log_gap"), fell back to `sort -t, -k2 -g`
     (field 2 is `position`), and mis-scored 4 of 6 seeds -- msc read 0.345
     where the objective column held 0.990.
-  * armA_P4 idx=90 read the first data row as "seed forward inference" under
+  * A second run read the first data row as "seed forward inference" under
     its own printed label `--- round0 (forward inference of seed) ---`. That
     row is round 1, already a one-base mutant, so seed-to-design improvement
     was measured from an optimised baseline.
-  * armA_S5 idx=62 called max_iterations=0 and got
+  * A third run called max_iterations=0 and got
     `{"error": "local variable 'best_mutation' referenced before assignment"}`.
 
-Nine of the ten affected runs reached the optimizer through
-decima_optimize_seeds plus decima_optimize_seeds_wait, and in four of those the
+Most affected runs reached the optimizer through
+decima_optimize_seeds plus decima_optimize_seeds_wait, and in some of those the
 wait payload never arrived (MCP idle-timeout abort at 1800 s), so the agent read
 the trajectory CSV from disk. The CSV is the path that ran, which is why the
 CSV-shaped checks below are the load-bearing ones.
@@ -166,7 +165,7 @@ def test_trajectory_row_names_the_objective_it_carries(monkeypatch, tmp_path):
     assert set(hist["objective_mode"]) == {"log_gap"}
 
     # A column named after the objective, so a consumer told "the objective is
-    # log_gap" does not fall back to a positional guess (armA_L6 idx=89).
+    # log_gap" does not fall back to a positional guess.
     assert "log_gap" in hist.columns
     np.testing.assert_allclose(
         hist["log_gap"].to_numpy(dtype=float),
@@ -217,7 +216,7 @@ def test_a_multitarget_row_does_not_claim_a_bare_gap(monkeypatch):
 
 
 def test_selecting_on_the_objective_column_beats_the_positional_fallback(monkeypatch):
-    """The armA_L6 failure, reproduced as an assertion: field 2 is `position`,
+    """The hand-parsed CSV failure, reproduced as an assertion: field 2 is `position`,
     not the score, so a positional sort picks the wrong row."""
     _, res = _run(monkeypatch, max_iterations=3)
     hist = res["history"]
@@ -382,7 +381,7 @@ def test_start_score_comparability_is_declared(monkeypatch):
 # ---------------------------------------------------------------------------
 
 def test_zero_iterations_returns_the_seed_instead_of_unboundlocalerror(monkeypatch):
-    """armA_S5 idx=62 ran with verbose=True, so the first unbound read is
+    """The zero-iteration failure ran with verbose=True, so the first unbound read is
     best_mutation at the post-loop "Final score" print, NOT current_element in
     the result dict. A verbose=False test alone cannot go red on that
     symptom."""
@@ -559,7 +558,7 @@ def test_rescue_source_data_keeps_a_step_column_producer_intact(tmp_path):
 
 
 def test_time_to_best_is_not_the_seed_row_timestamp(monkeypatch, tmp_path):
-    """The fifth consumer, which `7c8965cd` did not reach.
+    """The fifth consumer, which the first fix did not reach.
 
     derive_si3_specificity._time_to_best takes the max over the score column
     and reports the first row that reaches it. The seed row carries

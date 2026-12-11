@@ -91,8 +91,8 @@ Do these in order.
 
 ### Project configuration
 
-Commit a template and ignore the filled-in file. Commit `configs/config.template.yaml` and add
-`configs/config.yaml` to `.gitignore`. Document the copy step in the README.
+Commit a template and ignore the filled-in file. For example, `configs/paths.example.yaml` is
+tracked and `configs/paths.yaml` is in `.gitignore`. Document the copy step in the README.
 
 ## Data
 
@@ -101,7 +101,7 @@ collaborators.
 
 - Four `data/` subdirectories are in `.gitignore`: `data/raw/`, `data/processed/`,
   `data/profiles/` and `data/similarities/` (`.gitignore`). No other `data/` path is ignored, and
-  30 files under `data/` are tracked (`git ls-files data/ | wc -l`). Put new data in one of those
+  other files under `data/` are tracked (`git ls-files data/`). Put new data in one of those
   four directories, or add the path to `.gitignore` before the first commit. Do not assume a
   `data/` path is ignored because of where it sits.
 - Keep data outside the repository where you can. Use a symlink: `ln -s /path/to/data data/raw`.

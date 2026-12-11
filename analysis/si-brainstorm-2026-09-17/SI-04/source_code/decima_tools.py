@@ -43,7 +43,7 @@ import numpy as np
 # of the enhancer element. Predictions without EBFP cargo yield different per-celltype
 # scores and ISM trajectories, leading to non-reproducible results vs baseline.
 #
-# Source: 02_evolve_with_start_sequence.py (Mathias Voges baseline scripts)
+# Source: 02_evolve_with_start_sequence.py (the checkpoint author's baseline scripts)
 EBFP_CARGO_SEQ = (
     'ATGGCTAGCAAGGGCGAGGAGCTGTTCACCGGGGTGGTGCCCATCCTGGTCGAGCTGGACGGCGACGTAAAC'
     'GGCCACAAGTTCAGCGTGTCCGGCGAGGGCGAGGGCGATGCCACCTACGGCAAGCTGACCCTGAAGTTCATCT'
@@ -65,7 +65,7 @@ def generate_random_sequence(length: int = 200, seed: int = 42) -> str:
     """
     Generate random DNA sequence using grelu's sequence generator.
 
-    Uses the same RNG as Mathias' optimization scripts to ensure
+    Uses the same RNG as the checkpoint author's optimization scripts to ensure
     starting sequences land in favorable regions of the fitness landscape.
     See docs/design/muscle-enhancer-diagnosis.md for why this matters.
 

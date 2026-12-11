@@ -18,11 +18,13 @@ How a design task is distributed across the login node and SLURM compute nodes.
 │       │                 returns tool calls                       │
 │       │                                                         │
 │       ▼                                                         │
-│  4 MCP servers (in-process, same Python process)               │
+│  6 MCP servers (in-process, same Python process)               │
 │  ├── prediction_server  ── CPU tools → run HERE directly       │
 │  ├── analysis_server    ── CPU tools → run HERE directly       │
 │  ├── discovery_server   ── CPU tools → run HERE directly       │
-│  └── optimization_server                                        │
+│  ├── mammalian_server                                          │
+│  ├── synthesis_server                                          │
+│  └── optimization_server                                       │
 │         │                                                       │
 │         │  ExecutionRouter detects: "I'm on a login node"      │
 │         │                                                       │
@@ -63,9 +65,9 @@ How a design task is distributed across the login node and SLURM compute nodes.
 |-----------|------|-----|
 | `AgenticCREAgent` / Claude API calls | Login node | Pure HTTPS — no GPU needed |
 | `StreamingUI` / terminal display | Login node | UI process, asyncio event loop |
-| 4 MCP servers | Login node (in-process) | Same Python process as the agent |
+| 6 MCP servers | Login node (in-process) | Same Python process as the agent |
 | CPU tools (`jaspar_scan`, `decima_list_celltypes`, motif analysis, DE analysis, …) | Login node | Fast, no GPU requirement |
-| GPU tools (`decima_optimize`, `decima_predict`, `coda_optimize`, …) | SLURM GPU node | Auto-submitted via `sbatch` |
+| GPU tools (`decima_optimize`, `decima_predict`, …) | SLURM GPU node | Auto-submitted via `sbatch` |
 | ISM CSV files | Shared NFS | Both login node (polling) and GPU nodes (writing) access the same path |
 
 ## Routing Logic (`ExecutionRouter`)
@@ -87,8 +89,8 @@ Override with the `AGENTICCRE_EXECUTION_MODE` environment variable:
 
 | Value | Behaviour |
 |-------|-----------|
-| `auto` (default) | SLURM on login nodes, direct on compute nodes |
 | `slurm` | Always submit to SLURM (errors if unavailable) |
+| `auto` (default) | SLURM on login nodes, direct on compute nodes |
 | `direct` | Always run in-process (use when already on a GPU node) |
 
 ## Multi-Seed Non-Blocking Design
@@ -166,11 +168,10 @@ Configured in `src/agenticcre/sdk/execution.py` (`SLURM_TOOL_CONFIGS`):
 
 | Tool | Partition | GPUs | Memory | Time |
 |------|-----------|------|--------|------|
-| `decima_optimize` | gpu | 1 | 32 GB | 3 h |
+| `decima_optimize` | gpu | 1 | 32 GB | 6 h |
 | `decima_predict` | gpu | 1 | 16 GB | 30 min |
 | `multi_init_optimize` | gpu | 1 | 48 GB | 4 h |
 | `similarity_optimize` | gpu | 1 | 32 GB | 2 h |
-| `coda_optimize` | gpu | 1 | 16 GB | 1 h |
 | `ledidi_edit/optimize` | gpu | 1 | 32 GB | 1–2 h |
 
 `decima_optimize_seeds` submits one `decima_optimize` job per seed, each with

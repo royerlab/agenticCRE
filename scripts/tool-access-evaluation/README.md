@@ -6,6 +6,10 @@ This directory contains two separate studies: a read-only audit of historical ag
 
 `reproduce.sh` rebuilds the 20261108 reports from the recorded archive paths. Missing evidence is reported as unknown. Event-only logs do not establish successful tool execution; supplied `designed_sequence.txt` files are checked against actual selected sequences and predictor inputs. Original harness verdicts are preserved.
 
+`reproduce.sh` reads four archives that are not distributed with the repository: the recorded run4 output tree, the designbench portal JSON, the reviewer marks CSV and the harness-comparison pilot root. `inventory_run4b.py` requires `--marks`, `--portal` and `--portal-builder` inputs from those archives, so this stage cannot be rerun from a clean clone.
+
+The committed report under `analysis/tool-access-evaluation/20261108/` is the frozen 20261108 output. `build_report.py` has changed since then, so a new run emits different text, such as the status cell and the closing section.
+
 ## Matched access-layer comparison
 
 The 20261109 study has six tasks, two arms, and two repetitions (24 sessions): two single predictions, two ranking/composition tasks, and two supplied-start, one-round ISM workflows. Both arms receive the same generalist model, resource caps, scientific backend, ordinary sandboxed Python/files/shell, and output contract.
@@ -40,7 +44,7 @@ LD_LIBRARY_PATH=$CONDA_PREFIX/lib \
 python -B -m pytest -q tests/test_tool_access_*.py
 ```
 
-The frozen study manifest and submission receipts are indexed in `analysis/tool-access-evaluation/20261109/`. Live execution requires a separate manifest-bound readiness receipt after reference parity, runtime isolation, API smoke, and independent review pass. This is an internal launch gate; the user has already authorized autonomous execution under the recorded envelope.
+The frozen study manifest and submission receipts are indexed in `analysis/tool-access-evaluation/20261109/`. Live execution requires a separate manifest-bound readiness receipt after reference parity, runtime isolation, API smoke, and independent review pass.
 
 SLURM wrappers use one A100, eight CPUs, and 96 GB requested memory. The reference wrapper has a two-hour wall cap; the study wrapper has a six-hour wall cap and builds its report on completion. Report actual allocation time separately from these caps. SDK costs are recorded usage, not provider invoices or total development cost.
 

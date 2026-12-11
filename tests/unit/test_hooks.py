@@ -601,7 +601,7 @@ class TestFileLoggingHooks:
         assert not (hooks.session_dir / "reasoning_grading.csv").exists()
 
     def test_queue_path_does_not_leak_reasoning_across_tools(self, hooks):
-        """Regression for a bug surfaced by job 32644217: when an agent
+        """Regression for a bug seen in a scheduler job: when an agent
         records intent for tool A but ends up calling tool B before
         tool A, the recorded reasoning must NOT attach to tool B.
         With a queue file present, matching is strictly by

@@ -1,8 +1,8 @@
-"""Paging and per-gene coverage for ``peaks_from_de_genes`` (defect D07).
+"""Paging and per-gene coverage for ``peaks_from_de_genes``.
 
 The return was unbounded in rows and reported nothing per gene, so a cap --
 whether a row cap or the MCP result-size cap -- deleted whole query genes with
-nothing in the payload saying so. Measured on the armA_L3 16-gene call: 69 rows
+nothing in the payload saying so. Measured on one earlier 16-gene call: 69 rows
 pass every filter and cover 14 of the 16 query genes, while a flat top-25 covers
 10. aldh1a2, cdx1a, cdx4 and tcf15 contributed matched rows and zero returned
 rows, and the agent read their absence as "this gene has no qualifying peak".
@@ -43,7 +43,7 @@ def local_reference_files(monkeypatch, tmp_path):
 
 # Four genes with a deliberately lopsided peak count, and max_z chosen so a
 # flat rank order puts every one of gene "a"'s peaks ahead of the single peaks
-# belonging to "c" and "d". That is the armA_L3 shape in miniature: a flat
+# belonging to "c" and "d". That is the shape of that earlier call in miniature: a flat
 # top-N keeps one gene's tail and drops two genes entirely.
 _GENE_PEAKS = {
     "a": [9.0, 8.5, 8.0, 7.5, 7.0],
@@ -312,7 +312,7 @@ class TestTheSchemaDisclosesTheCap:
     """A cap the agent cannot see is a silent truncation.
 
     `limit` defaults to 25 where the return used to be unbounded, and 5 of the
-    23 accepted Run3 calls returned more than 25 rows. An agent reads the tool
+    23 accepted calls of an earlier benchmark returned more than 25 rows. An agent reads the tool
     schema before it reads a payload field it has never seen, so the schema has
     to say that the list is a page and how to ask for the whole thing. The
     payload fields `n_matched`, `per_gene_counts` and `genes_trimmed_out` only

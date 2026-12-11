@@ -143,9 +143,8 @@ def _with_resolved_stage(args: Dict[str, Any]) -> Dict[str, Any]:
     ``timepoint`` arrives as an ABSENT KEY. Every handler below forwards ``args``
     verbatim, and the tool function on the other side then applies its OWN
     signature default. Six of those still read ``timepoint: str = '16hpf'``
-    (`sdk/tools/ledidi_tools.py:313,805,937`,
-    `sdk/tools/similarity_optimize_tools.py:71,163`,
-    `sdk/tools/multi_init_tools.py:120`) and they are not in this agent's files.
+    (in `sdk/tools/ledidi_tools.py`, `sdk/tools/similarity_optimize_tools.py`
+    and `sdk/tools/multi_init_tools.py`) and they are not in this agent's files.
     Fixing only the schema default would therefore have changed what the agent
     READS and nothing about what runs.
 
@@ -629,8 +628,7 @@ async def decima_optimize_seeds_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
         raise ValueError("seeds must contain at least one seed configuration")
 
     # Benchmark guardrail: cap the number of seeds (total ISM cost scales with
-    # #seeds via GPU contention; in full_exec3 6 uncapped seeds timed out the
-    # harness arm). AGENTICCRE_MAX_OPT_INITS empty/unset => no cap (production
+    # #seeds via GPU contention; in one benchmark run, 6 uncapped seeds timed out). AGENTICCRE_MAX_OPT_INITS empty/unset => no cap (production
     # default). Keep the first N (agent-ordered: warmstart picks come first).
     _kept = clamp_opt_inits(len(seeds))
     if _kept <= 0:

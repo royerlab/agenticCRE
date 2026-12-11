@@ -14,8 +14,6 @@
 
 **Date:** 2026-05-06
 **Source:** Interview between the project maintainer and a reviewer agent
-**Supersedes:** Conflicting items in `role-based-agent-refactor.md` (handoff)
-**Companion:** `role-based-agent-refactor-REVIEW.md` (critical review with concerns)
 
 This document is the **source of truth for implementation**. The handoff
 doc is preserved for history; the review doc records concerns. Where this
@@ -373,26 +371,3 @@ Plus:
   one-release alias shim.
 - `examples/canonical_mhb_role_based/` holds the first run's bundle as
   the new canonical example for the manuscript.
-
----
-
-## 6. Implementation timeline (estimate)
-
-| PR | Estimate | Notes |
-|---|---|---|
-| PR-A | 0.5 day | Investigation + 1 test |
-| PR-B | 0.5 day | Pure schemas; trivial |
-| PR-C | 2-3 days | Big sweep; tool rename + agent rename + flag + tests |
-| PR-D | 1-1.5 days | 9 Skill files; biologist/SKILL.md is the deepest |
-| PR-E | 1-1.5 days | TF YAML curation + 2 new MCP tools |
-| PR-F | 1-2 days | Master report + revise loop + integration test |
-| **Total** | **~7-9 days** | One PR/day cadence is realistic with clean tests |
-
-Compatible with NeurIPS 2026 timeline (6 weeks); leaves ~5 weeks for
-M6.3 canonical run + 4 additional tissue designs + manuscript writing.
-
----
-
-**Status:** ready to begin PR-A (hook propagation spike) on a fresh branch
-off `main`. Docs branch `docs/role-based-refactor-handoff` carries this
-file + the handoff + the review.

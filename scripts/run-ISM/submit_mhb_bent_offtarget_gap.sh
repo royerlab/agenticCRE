@@ -9,7 +9,7 @@
 #SBATCH --mem=64G
 
 # ============================================================
-# MHB Enhancer Design: Bent Offtarget-Gap Objective (Option 4)
+# MHB Enhancer Design: Bent Offtarget-Gap Objective
 # ============================================================
 # score = α * target_mean - g(worst_offtarget_top_k)
 # g(x) = x - exp(-x) + 1  (only applied to off-target)

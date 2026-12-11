@@ -47,9 +47,8 @@ def get_router() -> ExecutionRouter:
     submissions fail because the input/output JSON files live in a
     node-local ``/tmp`` that the inner job can't read. Without this guard,
     a single missed env var on the coordinator turns into a "stuck" agent
-    that has to debug its own infrastructure (observed in M6.0 run
-    32154063, where the agent rediscovered the libstdc++ + /tmp issues
-    by reading our SLURM runner script).
+    that has to debug its own infrastructure (an agent once rediscovered the
+    libstdc++ + /tmp issues by reading the SLURM runner script).
 
     AGENTICCRE_SLURM_OUTPUT_DIR sets a shared NFS directory for SLURM job
     I/O files (input.json, output.json).  Required when the coordinator and

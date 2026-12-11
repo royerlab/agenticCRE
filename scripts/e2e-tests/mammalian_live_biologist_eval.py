@@ -58,10 +58,8 @@ enforcement as an observed runtime block.
 
 Where the earlier 9 sessions stand
 ----------------------------------
-The runs recorded under ``logs/mammalian_live_biologist/run{1..5}/`` predate
-point 2. They contain zero ``Task`` calls -- per session: 14, 21, 18, 15, 22,
-14, 15, 16, 8 tool calls with ``Task = 0`` in every one -- and all 143
-``tool_start`` events carry an empty ``agent_role``. The biologist sub-agent
+Earlier sessions, run before point 2, contained zero ``Task`` calls and every
+``tool_start`` event carried an empty ``agent_role``. The biologist sub-agent
 never ran. The orchestrator made every call, with the optimizer still on its
 list, and it called ``census_de_genes`` 15 times, a tool absent from the
 biologist's 26. Those sessions therefore measure orchestrator prompt obedience,

@@ -40,7 +40,7 @@ def test_inits_independent_of_iters(monkeypatch):
 
 def test_multi_init_wires_the_inits_clamp():
     # guard: the only inline multi-seed optimizer slices its seed list by the
-    # clamp (prevents the unbounded #seeds x iters cost that timed out 33901511).
+    # clamp (prevents the unbounded #seeds x iters cost that timed out a scheduler job).
     base = Path(__file__).resolve().parents[2] / "src/agenticcre/sdk/tools"
     src = (base / "multi_init_tools.py").read_text()
     assert "clamp_opt_inits(len(start_sequences))" in src

@@ -13,7 +13,7 @@ from pathlib import Path
 from agenticcre import paths as manifest_paths
 from agenticcre.data import paths
 
-# These are the eight unpublished discovery artifacts tracked by REL-06.
+# These are the eight unpublished discovery artifacts.
 # None of the embedding records should gate sequence-based k-mer references.
 ARTIFACT_KEYS = {
     "zebrahub_rna_master": "zebrahub_master",

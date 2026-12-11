@@ -106,7 +106,8 @@ def load_task_mappings(
     if not task_mapping_path.exists():
         raise FileNotFoundError(
             f"Task mapping not found at {task_mapping_path}. "
-            "Run scripts/create_task_celltype_mapping.py first."
+            "Reinstall agenticcre so setup.py copies it into agenticcre/_resources, "
+            "or run from a source checkout that keeps it under data/."
         )
     with open(task_mapping_path) as f:
         task_to_celltype = json.load(f)

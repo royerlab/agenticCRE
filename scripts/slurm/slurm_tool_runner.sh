@@ -26,18 +26,10 @@ set -e  # Exit on error
 # Default Configuration
 # ----------------------------------------------------------------------------
 
-# Default checkpoint directory.
-#
-# There is deliberately NO built-in path here. The value that used to sit in this
-# slot contained a colleague's username, and commit aed640a replaced that
-# username with the literal placeholder REDACTED-USER for the public release.
-# The placeholder then stayed in place AS A DEFAULT, so an unconfigured child job
-# exported a path that cannot exist on any machine and proceeded to load a model
-# from it. On 2026-11-09 that cost run 37980345 fifteen GPU allocations, every
-# one of which died on "No epoch checkpoint files found"; no ISM ran.
-#
-# A default that cannot resolve is worse than no default: it turns "unconfigured"
-# into "configured wrong", which fails later and reads as a model problem.
+# Default checkpoint directory. There is deliberately no built-in path: a
+# default that cannot resolve turns an unconfigured run into a run configured
+# wrong, which fails later and reads as a model problem. Set
+# AGENTICCRE_DECIMA_CHECKPOINT.
 DEFAULT_CHECKPOINT_DIR="${AGENTICCRE_DECIMA_CHECKPOINT:-}"
 
 # Conda environment to activate
@@ -168,11 +160,9 @@ fi
 
 # Verify the checkpoint exists, and REFUSE rather than warn.
 #
-# This was a warning until 2026-11-09. A decima_* tool with no checkpoint cannot
-# succeed, so continuing spends a GPU allocation to produce an error, and the
-# error it produces ("No epoch checkpoint files found") reads as a model or data
-# problem rather than as an unset path. Run 37980345 lost 15 child jobs this way
-# while this check printed the correct diagnosis 15 times and carried on.
+# A decima_* tool with no checkpoint cannot succeed. Continuing spends a GPU
+# allocation on an error ("No epoch checkpoint files found") that reads as a
+# model problem instead of an unset path, so the guard refuses instead of warning.
 #
 # The block between the two markers below is executed verbatim by
 # tests/unit/test_decima_checkpoint_guard.py, which extracts it from this file

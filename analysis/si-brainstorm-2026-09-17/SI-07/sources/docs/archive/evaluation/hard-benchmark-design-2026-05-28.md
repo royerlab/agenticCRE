@@ -3,7 +3,7 @@
 **Date**: 2026-05-28
 **Context**: The first 15-target eval saturated (~100% on standard targets, Opus 4.7 30/30 perfect on reproducibility). This proves the knowledge harness *fires* but not that it *adds value over a vanilla LLM*. We want a harder benchmark that fairly tests the reasoning model's ability to **recognize and retrieve the right tools, data, and oracles** — with emphasis on **reasoning-trace** evaluation.
 
-This doc synthesizes three external sources and proposes a concrete structure. To be developed with Vera Janssen + Gordon (wet-lab/comp biologists).
+This doc synthesizes three external sources and proposes a concrete structure. To be developed with the wet-lab collaborators.
 
 ---
 
@@ -23,7 +23,7 @@ This doc synthesizes three external sources and proposes a concrete structure. T
 
 5. **Reliability metric instead of trace-grading.** Each model runs **5 attempts per problem**. A 4/5 or 5/5 solve = "reliable method"; a 1/5 solve = "got lucky." Their finding: on human-difficult tasks, ~44% of Opus's *wins were brittle* (1–2 of 5) — "the reliability gap underneath the accuracy gap is the more interesting story." **This is a judge-free way to evaluate reasoning quality.**
 
-**Caveat for us**: BioMysteryBench is an *identification/analysis* benchmark ("what is true about this data?"), not a *generative design* benchmark. Principles 1–5 transfer cleanly to the **recognition/retrieval** half of our agent. For the **generative design** half we must supply our own orthogonal validator (a held-out predictor or, eventually, Vera's MPRA/reporter readout).
+**Caveat for us**: BioMysteryBench is an *identification/analysis* benchmark ("what is true about this data?"), not a *generative design* benchmark. Principles 1–5 transfer cleanly to the **recognition/retrieval** half of our agent. For the **generative design** half we must supply our own orthogonal validator (a held-out predictor or, eventually, the wet-lab collaborator's MPRA/reporter readout).
 
 ### 1B. Claude Opus 4.8 life-science benchmarks (System Card, May 2026)
 
@@ -115,9 +115,9 @@ We are unusually well-positioned because we have verifiable resources (the "cont
 | Genome assemblies (GRCz11/hg38/mm10) | R5 — coordinate/assembly correctness |
 | 8-way MHB objective benchmark | R4 — which objective is empirically best |
 | ATAC-seed negative result, cross-locus, seed exploration | R4 — which strategy is right |
-| Held-out Decima/Borzoi prediction OR Vera's MPRA | R7 — design quality (orthogonal validator) |
+| Held-out Decima/Borzoi prediction OR the wet-lab collaborator's MPRA | R7 — design quality (orthogonal validator) |
 
-Each task author (us + Vera + Gordon) submits a **validation note** proving the discriminating signal exists — exactly BioMysteryBench's notebook rule.
+Each task author (us + the wet-lab collaborators) submits a **validation note** proving the discriminating signal exists — exactly BioMysteryBench's notebook rule.
 
 ---
 
@@ -173,7 +173,7 @@ The per-prior knockout series the brief proposes (full / CLAUDE.md-only / prompt
 3. Build a **"signal-exists" validation template** (a notebook/script per task that proves the discriminating fact is retrievable).
 4. Pilot: 3 tasks × 3 conditions × N=5 = 45 runs before any full matrix (matches the brief's pilot-first plan).
 
-### For the Vera + Gordon working session (biology input — the bottleneck)
+### For the wet-lab collaborators working session (biology input — the bottleneck)
 The hard tasks (T1–T3) need biology that makes a vanilla LLM fail. Bring these prompts to the meeting:
 1. **Default-trap targets (R4)**: name 3–5 cell types where the *right* objective is NOT log_gap — i.e., one dominant near-neighbor cell type that demands min_gap/bent_offtarget. (Requires knowing the off-target structure.)
 2. **Conflicting-marker targets (R2)**: cell types where the literature disagrees on markers, so naive retrieval lands on the wrong identity.
@@ -182,13 +182,13 @@ The hard tasks (T1–T3) need biology that makes a vanilla LLM fail. Bring these
 5. For each: a one-line **objective ground truth** + how it's verified (the validation-note requirement).
 
 ### Rater logistics (brief item #4)
-M1/M3/M4 are automated → fewer human raters needed than the v3 rubric implied. Humans focus on M2 (grounding) and M5 (calibration) qualitative review. Rotation: task authors ≠ scorers per task. Internal (Royer Lab: Vera, Gordon, +1) is sufficient for Stage 1.
+M1/M3/M4 are automated → fewer human raters needed than the v3 rubric implied. Humans focus on M2 (grounding) and M5 (calibration) qualitative review. Rotation: task authors ≠ scorers per task. Internal (the lab: two wet-lab collaborators, +1) is sufficient for Stage 1.
 
 ---
 
-## Part 7 — One-paragraph summary for the brief/Loic
+## Part 7 — One-paragraph summary for the brief/the project lead
 
-> The first eval saturated because the 15 targets can be solved by defaulting, so they test whether the harness *fires*, not whether it *adds value*. BioMysteryBench shows the fix: build tasks whose objective, data-grounded answers **cannot be reached without genuine tool/data retrieval**, define difficulty by a human-solvability split, and evaluate reasoning *judge-free* via N=5 solve-consistency. Our system already holds the verifiable ground truth (oracle/atlas/assembly metadata) needed to author such tasks. We propose a capability × difficulty matrix (R1–R7 × T0–T3), five reasoning-trace metrics (retrieval correctness, grounding ratio, consistency, recovery, calibration-under-missing-data), and a 3-condition vanilla-LLM comparison (CellVoyager Fig 2 style) whose **T1/T2 delta is the strong-claim evidence**. The biology bottleneck is authoring T1–T3 tasks where a vanilla LLM plausibly fails — that's the Vera + Gordon working session.
+> The first eval saturated because the 15 targets can be solved by defaulting, so they test whether the harness *fires*, not whether it *adds value*. BioMysteryBench shows the fix: build tasks whose objective, data-grounded answers **cannot be reached without genuine tool/data retrieval**, define difficulty by a human-solvability split, and evaluate reasoning *judge-free* via N=5 solve-consistency. Our system already holds the verifiable ground truth (oracle/atlas/assembly metadata) needed to author such tasks. We propose a capability × difficulty matrix (R1–R7 × T0–T3), five reasoning-trace metrics (retrieval correctness, grounding ratio, consistency, recovery, calibration-under-missing-data), and a 3-condition vanilla-LLM comparison (CellVoyager Fig 2 style) whose **T1/T2 delta is the strong-claim evidence**. The biology bottleneck is authoring T1–T3 tasks where a vanilla LLM plausibly fails — that's the wet-lab collaborators working session.
 
 ---
 
@@ -198,4 +198,4 @@ M1/M3/M4 are automated → fewer human raters needed than the v3 rubric implied.
 - Opus 4.8 System Card (life sciences §8.16, biology-risk §2.2): https://www.anthropic.com/claude-opus-4-8-system-card
 - CellVoyager (Figure 2): `Agents-examples/CellVoyager/` — see `docs/evaluation/agent-eval-literature-review.md` and `agent-architecture-review.md`
 - Prior eval docs: `docs/evaluation/{scoring_rubric_v3,first-eval-results-2026-05-20,cross-model-reproducibility-2026-05-20}.md`
-- Eval strategy brief for Loic (two-stage path): provided 2026-05-20
+- Eval strategy brief for the project lead (two-stage path): provided 2026-05-20

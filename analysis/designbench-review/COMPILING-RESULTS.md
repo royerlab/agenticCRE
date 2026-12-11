@@ -49,7 +49,7 @@ Section 0 lists one line per file. Read it first, because everything after it
 inherits any mistake here.
 
 ```
-kim.csv     reviewer Yang-Joon Kim   45 marks, 0 notes, 0 flags | prescore: display
+reviewer-b.csv    reviewer Reviewer-B   45 marks, 0 notes, 0 flags | prescore: display
 reviewer-a.csv    reviewer Reviewer-A    45 marks, 0 notes, 0 flags | prescore: display
 rubric: 15 items | run set: 34 runs | metadata: runs-run4b.json
 ```
@@ -114,7 +114,7 @@ The most useful thing in this section is the override list:
 
 ```
 Reviewers who OVERRODE a pre-filled value (5) -- these are real findings:
-   Yang-Joon Kim  L5/DEC-2  pre-filled Y -> marked NA-item
+   Reviewer-B  L5/DEC-2  pre-filled Y -> marked NA-item
    Reviewer-A   P1/DEC-3  pre-filled NA-agent -> marked Y
 ```
 
@@ -200,7 +200,7 @@ The scorecards carry the **reviewer's real name**, because that is how files
 are told apart. A supplement needs pseudonyms instead.
 
 There is no mapping step yet. Add one to `score_report.py` when you have real
-files to test it against, so `Yang-Joon Kim` becomes `R1` on the way in. Do not
+files to test it against, so a real name becomes `R1` on the way in. Do not
 hand-edit the CSVs: the name appears in every row, and a partial rename
 produces two reviewers out of one, which is the failure this instrument was
 changed to prevent.

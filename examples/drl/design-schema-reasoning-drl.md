@@ -4,7 +4,6 @@
 **Gene**: drl (draculin)
 **Target tissue**: lateral plate mesoderm (16hpf), blood (24hpf)
 **Input**: `drl_knowledge.md` (literature review)
-**General design plan**: `docs/design/gene-examples/per-gene-design-plan.md`
 
 ---
 
@@ -109,14 +108,14 @@ examples/drl/
 | `SECONDARY_TP` | `"24hpf"` | Restricted to blood — tests lineage specificity |
 | `n_markers` | `5` | hand2, tbx5a, foxf1, eomesa, foxh1 |
 
-## Implementation order
+## What this example implements
 
-1. Add `lateral_plate_mesoderm` to KNOWN_MARKERS in `motif_validate_tools.py`
+1. `lateral_plate_mesoderm` is already in KNOWN_MARKERS (`src/agenticcre/sdk/tools/motif_validate_tools.py:201`)
 2. Write `01_explore_target.py` (thin wrapper)
 3. Write `02_design_lpm_cre.py` (copy from tbxta, change 4 config lines)
 4. Write `03_motif_analysis.py` (copy from tbxta, change config + update expected motifs table)
 
-## Deferred items
+## Not covered by this example
 
 - **Temporal pulse optimization**: `temporal_pattern="pulse"` run — follow-up after single-timepoint results
 - **Multi-lineage comparison**: compare LPM-optimized vs blood-optimized designs

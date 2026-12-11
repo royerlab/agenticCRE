@@ -100,7 +100,7 @@ class BiologicalAgent(Agent):
             expertise: Agent's domain expertise
             goal: Agent's primary objective
             role: Agent's role in the team
-            model: LLM model to use for reasoning (default: claude-sonnet-4)
+            model: LLM model to use for reasoning (default: claude-opus-4-6)
             tools: Optional dict of available tools
             provider: LLM provider ("claude", "openai", "ollama"). Auto-detected if None.
             backend: Pre-configured LLMBackend instance (for testing/advanced use)
@@ -352,6 +352,3 @@ if __name__ == "__main__":
     print("Available tools:")
     for name, desc in agent.get_available_tools().items():
         print(f"  {name}: {desc}")
-
-    # Note: reason_and_act() will raise NotImplementedError
-    # until LLM integration is complete

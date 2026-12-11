@@ -14,8 +14,8 @@ The Zebrahub literal in `sdk/prompts.py` was wrong in both directions for
 months: a phantom `18hpf`, and six real timepoints (`12hpf`, `19hpf`, `2dpf`,
 `3dpf`, `5dpf`, `10dpf`) missing. Because `decima_filter_tasks` matches
 timepoints by **exact string equality**, an agent asking for `"48hpf"` got zero
-heads where `"2dpf"` would have matched, so ~10 of 36 CRE-DesignBench items
-refused against a nonexistent "oracle stops at 24hpf" ceiling.
+heads where `"2dpf"` would have matched, so benchmark items refused against a
+nonexistent "oracle stops at 24hpf" ceiling.
 
 Nothing failed when that literal drifted, which is why it survived. These tests
 are the missing failure. The consistency checks run everywhere; the checkpoint
@@ -77,7 +77,7 @@ def test_organism_context_uses_the_single_source_of_truth(forced_checkpoint):
 
     This assertion used to be `== ZEBRAHUB_DECIMA_TIMEPOINTS`, unconditionally,
     and that pin is what kept the key wrong. Under the DanioCell checkpoint
-    configured in this worktree, `ORGANISM_CONTEXT["zebrafish"]["timepoints"]`
+    configured, `ORGANISM_CONTEXT["zebrafish"]["timepoints"]`
     published ten Zebrahub strings that match ZERO DanioCell heads, and
     `default_timepoint` published "16hpf", which DanioCell cannot express at
     all: its stage axis is padded hpf RANGES and the bin containing 16 hpf is

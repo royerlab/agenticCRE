@@ -12,7 +12,6 @@ This document narrates, step by step, how the AgenticCRE **biologist sub-agent**
 |---|---|
 | Model | `claude-opus-4-7` (orchestrator + biologist sub-agent) |
 | Wall time | ~13 min (2026-06-04 12:00:46 → 12:13:48) |
-| Cost | $5.26 |
 | Tool calls | 47 total; 15 substantive (non-Bash/Read/Write) graded |
 | Reasoning visibility | **15/15 (100%)** — every graded call carries a recorded rationale |
 | Status | completed (stopped before ISM, as instructed) |
@@ -88,7 +87,7 @@ Each biologist tool call is preceded by a recorded *"what am I trying to learn"*
 
 - **Independent rediscovery of the seed-exploration anchors:** the top-3 DE genes here (`mbd3b`, `si:ch211-212k18.5`, `sox19a`) are *exactly* the three endogenous seeds used in the PR #18 MHB seed-exploration study.
 - **pax2a panel agreement:** the chr13 pax2a peaks (−3.1 kb / −2.2 kb) line up with the pax2a-anchored MHB panel recovered by PR #166's biologist run.
-- **Continuity with the optimization track:** `her5` (chr14), `en2a/en2b`, `wnt1`, and `pax2a` are the same loci behind the AutoDesign her5/en2a basins and the wet-lab pick3.
+- **Continuity with the optimization track:** `her5` (chr14), `en2a/en2b`, `wnt1`, and `pax2a` are the same loci behind the AutoDesign her5/en2a basins.
 
 ---
 
@@ -97,12 +96,14 @@ Each biologist tool call is preceded by a recorded *"what am I trying to learn"*
 ```bash
 source scripts/activate_grelu.sh        # module + conda gReLu + LD_LIBRARY_PATH + PYTHONPATH + unset CLAUDECODE
 export ANTHROPIC_API_KEY=...            # required
-python scripts/e2e-tests/zebrafish_mhb_16hpf_pre_ism.py --model claude-opus-4-7 --max-turns 60
+python _archive/scripts-2026-06/e2e-tests/zebrafish_mhb_16hpf_pre_ism.py --model claude-opus-4-7 --max-turns 60
 
 # render the styled HTML walkthrough from a session dir
-python scripts/e2e-tests/render_mhb_trace_html.py \
+python _archive/scripts-2026-06/e2e-tests/render_mhb_trace_html.py \
     --session logs/zebrafish_mhb_16hpf_pre_ism/session_<ts>_<id> \
     --out     logs/zebrafish_mhb_16hpf_pre_ism/session_<ts>_<id>/biologist_reasoning_trace.html
 ```
+
+Both scripts were archived in the 2026-06 cleanup and are kept for the record; they are not maintained.
 
 CPU/login-node safe: the goal forbids all prediction + optimization tools, so the biologist does endogenous-anchored discovery only and stops before ISM.

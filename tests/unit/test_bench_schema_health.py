@@ -24,12 +24,12 @@ Three mechanisms, each with its own check below.
 WHAT THIS FILE DELIBERATELY DOES NOT CLAIM. The ``>=0.5`` abort gate in
 ``run_bench_task.py`` is NOT a consumer of a stale health field: :181 builds
 the trace and :207-213 reads it milliseconds later in the same process. And
-``armA_X5`` already reads 0.500 under the UNPATCHED sign list, so the added
-signs move no trace across that gate — the assertions below pin X5 at 0.500 in
-both controls precisely so that claim cannot be made from this file. The
-before-number for the sign list is 22 of 37 nonzero, measured by recomputing
+One trace (run id ``armA_X5_rep00``) already reads 0.500 under the UNPATCHED
+sign list, so the added signs move no trace across that gate — the assertions
+below pin it at 0.500 in both controls precisely so that claim cannot be made
+from this file. The before-number for the sign list is 22 of 37 nonzero, measured by recomputing
 with the pre-patch code; the corpus's own 34 zeros are a stale-field artifact
-of a sign list that predates commit 5568767, not a sign-list measurement.
+of an older sign list, not a sign-list measurement.
 
 The corpus-backed checks skip when the read-only run3 corpus is not mounted,
 so CI stays green without it. Nothing here writes into the corpus.
@@ -71,7 +71,7 @@ def _traces():
 
 # ---------------------------------------------------------------------------
 # The PRE-PATCH CONTROL: a verbatim transcription of the two functions as they
-# stood before this fix (bench_schema.py:251-282 at commit c0e7533). The point
+# stood before this fix (bench_schema.py as it stood before the fix). The point
 # of transcribing them is that the "before" number is then MEASURED over the
 # same 37 traces with the same denominator, instead of being read off the
 # health field the traces shipped, which was written by a still older sign
@@ -215,8 +215,8 @@ def test_v1_newly_nonzero_traces_are_exactly_c4_n2_z4():
 def test_v1_x5_reads_0_500_in_both_controls_so_no_trace_crosses_the_gate():
     """The added signs move NO run across the >=0.5 abort gate.
 
-    X5's two hits are both 'no response or progress for', a sign added in
-    5568767 — after all four run3 harness commits. Any claim that this patch
+    X5's two hits are both 'no response or progress for', a sign added after
+    the benchmark run's harness commits. Any claim that this patch
     makes a run trip the gate is false, and this test is what forbids it.
     """
     at_or_above_before, at_or_above_after = set(), set()

@@ -1,10 +1,8 @@
 # Pre-ISM Biologist Discovery — MHB @ 16 hpf
 
-**Report location:** `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/logs/zebrafish_mhb_16hpf_pre_ism/session_20260604_120046_19712fb3/biologist_report.json`
-
 **Atlas / data sources:**
 - RNA: Zebrahub developmental atlas (Lange et al. 2024), 16 hpf, label = `midbrain hindbrain boundary` (exact match, 667 cells; n_background = 5,630). No label substitution needed.
-- ATAC: Zebrahub-Multiome **V3 peaks-parts-list cache** (per `memory/peaks_parts_list.md`). The legacy `atac_peaks.bed` route was absent — V3 is the canonical zebrafish ATAC source in this codebase.
+- ATAC: Zebrahub-Multiome **V3 peaks-parts-list cache**. The legacy `atac_peaks.bed` route was absent — V3 is the canonical zebrafish ATAC source in this codebase.
 - Genome: GRCz11. NO prediction/optimization/motif-scoring tools were run (CPU-only pre-ISM scope respected).
 
 ---

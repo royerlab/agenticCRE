@@ -77,13 +77,10 @@ def load_reviewer_key(names):
 # which is gitignored. The codes are assigned in the pre-pass in main().
 RECOVERED = {
     # (E1, P2, VER-1) was here. The 2026-10-06 re-export carries that reviewer's own Y for
-    # the cell, so the entry became stale and its synthetic row overwrote her real one: same
-    # value, but her comment and both touch timestamps were replaced. Removed 2026-11-30.
-    # E2, by message to the organiser on 2026-10-06, after the 2026-10-06 re-export still
-    # showed this cell blank: "My L2/VER-1 can be set to Y! Looks like I forgot to click the
-    # button." Recorded here, not edited into the raw file.
-    ("E2", "L2", "VER-1"): ("Y", 'reviewer message, 2026-10-06: "can be set to Y! '
-                                 'Looks like I forgot to click the button."'),
+    # the cell, so the entry became stale and its synthetic row overwrote the reviewer's real one: same
+    # value, but the reviewer's comment and both touch timestamps were replaced. Removed 2026-11-30.
+    # E2 confirmed this cell to the organiser on 2026-10-06.
+    ("E2", "L2", "VER-1"): ("Y", "reviewer confirmation, 2026-10-06"),
 }
 
 

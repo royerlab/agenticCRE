@@ -23,16 +23,6 @@ would turn the study into agreement-with-an-agent, which is unrecoverable once n
 
 ## 1. The headline answer, revised
 
-I previously advised that Figure 2a "does not stand up as an expert-rated decision-quality figure
-within 20 days". **Specifying the key changed my estimate. It fits.**
-
-What changed: the key is not open-ended authoring. It is **37 rows × 5 judgement columns**, four
-of which draw on closed vocabularies already fixed by the benchmark (the 5-value verdict enum, the
-154-label checkpoint vocabulary, the 10-timepoint vocabulary, the 9 named objectives). One rater
-pass is a bounded task of roughly 2.5 hours, not weeks.
-
-The binding constraint is **three calendars, not three person-days of work.**
-
 Two figures are now available, and they are independent:
 
 | Figure | Needs a key? | Status |
@@ -162,32 +152,6 @@ Two flags I removed after checking, because my first implementation manufactured
   informational and excluded from the consistency verdict.
 - **X3** was flagged only because a `first-ok` row was paired with the last attempt's files.
   Consistency is now judged on the contract against its own verdict.
-
----
-
-## 5. Gap list — what a human must do, in order
-
-| # | Task | Who | Cost |
-|---|---|---|---|
-| 1 | Freeze the dedup rule as `last` in the methods text; state the X3/X5 retry caveat | either | 15 min |
-| 2 | Render **2a-refusal** from `--mode keyless` | either | 0.5 day |
-| 3 | Book three raters for a rating session | project lead | week 1 |
-| 4 | Each rater fills the 5 judgement columns for 37 items, **blind to the agent's output** | 3 raters | ~2.5 h each |
-| 5 | Reconcile disagreements into one frozen key; record `rater_id` | project lead | 0.5 day |
-| 6 | Implement Krippendorff α over the three independent passes | either | 0.5 day |
-| 7 | Run `--mode keyed`, render **2a-quality** | either | 0.5 day |
-
-Total non-human work ~2 days; human work ~2.5 h × 3 plus half a day of reconciliation.
-
-**Two ordering constraints.** The key must be frozen **before** anyone runs `--mode keyed`; a key
-edited after seeing a score is not a measurement. And the three raters must fill it
-**independently**, or α measures nothing.
-
-### Not in scope here, deliberately
-
-Authoring any `truth_value_hypothesis`. Deciding F1's verdict. Re-running the ~10 items affected by
-the timepoint-vocabulary bug — that is a separate compute ask and the scorer does not depend on it,
-though a re-run would change which verdicts the key is scored against.
 
 ---
 

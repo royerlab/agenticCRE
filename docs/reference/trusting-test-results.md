@@ -1,12 +1,9 @@
 # Before you believe a test result
 
 A wrong `PYTHONPATH` does not look like an error. It looks like a test suite with
-failures in it. On 2026-08-31 roughly **450 failures were reported as real
-regressions across six branches**, twice each with identical counts, and every
-one was an artifact of running the suite against a different worktree's source.
-Reproducibility proved nothing, because the same wrong path was wrong the same
-way every time. The true numbers were 0 to 3 failures per branch against a base
-of 0.
+failures in it. Running the suite against a different worktree's source produces
+large failure counts that are artifacts. Reproducibility proves nothing, because
+the same wrong path is wrong the same way every time.
 
 ## The rule
 
@@ -25,10 +22,7 @@ shell where it did not pass.
 **Sourcing another worktree's copy by absolute path.** `activate_grelu.sh`
 shadows `PYTHONPATH` with the worktree *containing the script*, by design. So
 `source /other/wt/scripts/activate_grelu.sh` shadows `/other/wt` while you sit in
-your own tree, and your tests exercise its source. This is the one that produced
-the 450 failures, and it entered through instructions handed to a fleet of 37
-agents, so it reached every one of them at once. One agent caught it, ignored the
-instruction, and was right to.
+your own tree, and your tests exercise its source.
 
 **Piping or redirecting the source line.** `source ./scripts/activate_grelu.sh |
 tail -3` and `r=$(source ./scripts/activate_grelu.sh; python -m pytest ...)` both
@@ -39,10 +33,9 @@ cannot detect this, which is why the assertion is a separate command.
 
 **Measuring against a stale or wrong ref.** The same class of error, one level
 up. A baseline is only a baseline if you check what it is: `git rev-parse HEAD`,
-and `git rev-list --count HEAD..origin/<base>`. A local branch name can sit 160
-commits behind its remote, or be a different branch entirely — one "baseline"
-here turned out to be a divergent feature branch, which invented five phantom
-inherited failures.
+and `git rev-list --count HEAD..origin/<base>`. A local branch name can sit many
+commits behind its remote, or be a different branch entirely. A divergent feature
+branch used as a baseline invents phantom inherited failures.
 
 ## How to tell an artifact from a regression
 

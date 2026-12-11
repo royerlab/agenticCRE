@@ -1,4 +1,4 @@
-"""Placement tests for the promoter-anchored scaffold (Tasks 3, 4).
+"""Placement tests for the promoter-anchored scaffold.
 
 The pure helper `assemble_scaffolded_window` is GPU-free. The instance-scaffold
 wiring test needs a one-hot encoder. Where gReLU is absent it gets the

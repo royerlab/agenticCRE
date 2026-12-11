@@ -1,11 +1,5 @@
 # Sequence Evaluation Pipeline: TF Motif Scanning & Biological Interpretation
 
-**Author**: Yang-Joon Kim
-**Date**: December 8, 2025
-**Status**: Phase A Complete ✅
-
----
-
 ## Overview
 
 This document describes a **modular evaluation pipeline** for analyzing synthetic regulatory DNA sequences optimized with the Decima zebrafish model. The pipeline identifies transcription factor (TF) binding motifs, quantifies their importance using In Silico Mutagenesis (ISM) scores, and generates human-interpretable quality scores.
@@ -29,7 +23,7 @@ This document describes a **modular evaluation pipeline** for analyzing syntheti
 The pipeline is implemented as a single modular Python script with independent, reusable functions:
 
 ```
-scripts/evaluate_sequence.py
+scripts/evaluation/evaluate_sequence.py
 ├── scan_for_motifs()               # Core motif scanning with grelu
 ├── annotate_motifs_with_pathways() # Biological pathway integration (placeholder)
 ├── compute_sequence_score()        # Multi-component sequence quality scoring
@@ -377,7 +371,7 @@ This ensures each process has an isolated cache, preventing SQLite locking error
 ### Example 1: Basic Motif Scanning
 
 ```python
-from scripts.evaluate_sequence import scan_for_motifs
+from scripts.evaluation.evaluate_sequence import scan_for_motifs
 
 # Load sequence
 sequence = "ATCGATCGATCG..." # 200bp regulatory element
@@ -397,7 +391,7 @@ print(motifs_df[['motif_name', 'start', 'end', 'pvalue']].head())
 
 ```python
 import numpy as np
-from scripts.evaluate_sequence import scan_for_motifs
+from scripts.evaluation.evaluate_sequence import scan_for_motifs
 
 # Load sequence and ISM scores
 sequence = "ATCGATCG..."
@@ -419,7 +413,7 @@ print(motifs_df[['motif_name', 'ism_weight', 'pvalue']].head())
 ### Example 3: Complete Evaluation Pipeline
 
 ```python
-from scripts.evaluate_sequence import evaluate_sequence
+from scripts.evaluation.evaluate_sequence import evaluate_sequence
 import numpy as np
 
 # Load data
@@ -450,7 +444,7 @@ print(f"Motifs found: {len(results['motifs_df'])}")
 conda activate gReLu
 
 # Run evaluation
-python scripts/evaluate_sequence.py \
+python scripts/evaluation/evaluate_sequence.py \
     --sequence results/directed_evo_celltypes_16hpf/designs/brain_simple/optimized_sequence.txt \
     --ism_scores results/ism_analysis/brain_simple/ism_scores.npy \
     --celltype "brain" \
@@ -462,7 +456,7 @@ python scripts/evaluate_sequence.py \
 ### Example 5: Custom Motif Database
 
 ```python
-from scripts.evaluate_sequence import scan_for_motifs
+from scripts.evaluation.evaluate_sequence import scan_for_motifs
 
 # Use custom MEME database (e.g., JASPAR)
 motifs_df = scan_for_motifs(
@@ -556,27 +550,6 @@ Execution time: ~15 seconds
 4. **Limited Motif Database**:
    - Uses vertebrate consensus PWMs (637 motifs)
    - Could expand to JASPAR2024 full database (~2000 motifs)
-
-### Planned Enhancements (Phase B & C)
-
-#### Phase B: Batch Processing
-- [ ] Create `batch_evaluate_designs.py` to process all 50 evolved sequences
-- [ ] Implement ISM score computation within the pipeline
-- [ ] Create SLURM array job script for parallel processing
-- [ ] Generate summary statistics across all sequences
-
-#### Phase C: Comparison Analysis
-- [ ] Create `compare_sequence_evaluations.py` for simple vs. weighted comparison
-- [ ] Implement Jaccard index for motif overlap quantification
-- [ ] Generate Venn diagrams showing motif differences
-- [ ] Create summary report with statistical comparisons
-
-#### Future: Biological Integration
-- [ ] Implement ZFIN API integration for TF function queries
-- [ ] Add FishEnrichR for pathway enrichment analysis
-- [ ] Create celltype-specific relevance scoring
-- [ ] Generate TF-pathway network visualizations
-- [ ] Add developmental stage-specific annotations
 
 ---
 
@@ -700,8 +673,6 @@ conda activate gReLu
 
 ## Contact & Support
 
-**Author**: Yang-Joon Kim
-**Institution**: EMBL Heidelberg
 **Project**: AgenticCRE - Agentic Cis-Regulatory Element Design
 
 **Questions?** Open an issue or contact the repository maintainer.
@@ -710,7 +681,7 @@ conda activate gReLu
 
 ## Changelog
 
-### v1.0 (December 8, 2025) - Phase A Complete
+### v1.0 (December 8, 2025)
 - ✅ Implemented `scan_for_motifs()` with gReLu integration
 - ✅ Added ISM weight calculation for motif importance
 - ✅ Implemented `compute_sequence_score()` with multi-component scoring
@@ -718,16 +689,3 @@ conda activate gReLu
 - ✅ Added genomepy cache isolation for parallel processing
 - ✅ Tested on evolved brain sequence (successful)
 - ✅ Documented complete pipeline in README
-
-### Planned (Phase B)
-- ⏳ Batch processing script for all 50 sequences
-- ⏳ SLURM array job integration
-- ⏳ ISM score computation within pipeline
-
-### Planned (Phase C)
-- ⏳ Cross-approach comparison analysis
-- ⏳ Statistical summaries and visualizations
-
----
-
-**Ready for Phase B: Batch Processing!** 🚀

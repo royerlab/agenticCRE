@@ -99,18 +99,6 @@ only if it means the same thing it already means elsewhere in the figure.
 
 ## Known open items
 
-- **Three editorial decisions, not yet resolved** (from a manuscript-editor review pass,
-  2026-10-07): (1) the project plan named `k=3` human raters (the paper's authors); the
-  panel that actually ran has `k=5`, external, pseudonymised — needs a decision on which
-  the paper states and whether author-as-rater grading is a separate round. (2) Whether
-  pooled Krippendorff's α and Gwet's AC1 belong in the Results paragraph or only in Methods
-  — recommendation is Methods, with an optional one-clause mention in Results. (3) Whether
-  the run4b-vs-run3 distinction (see above) needs a sentence in the manuscript body text,
-  not only in this figure's caption — recommendation is one sentence in Methods.
-- **Open design decisions (2026-10-09)**: tick marks on every panel or none; wrap the long
-  item labels in d and e onto two lines; more vertical room for panel c (about 3 pt between
-  its stages now). The figure caption and the Results text still use the old c/d lettering:
-  the old (c) and (d) are now d and e.
 - **Panel 2b's framing is deliberately narrow.** An earlier draft of this panel claimed 14
   declines across three causes, including a "zero fabricated designs" headline. That
   breakdown came from a withdrawn analysis (a timepoint-vocabulary harness bug invalidated

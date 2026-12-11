@@ -41,7 +41,7 @@ python -m scripts.biologist_eval.retrieval --gate results/retrieval \
   --reviews results/retrieval-reviews.json
 ```
 
-For a release-candidate review, save the tested commit SHA, dated session records, reviewer judgments, and full-panel gate result together under [docs/validation/](../../docs/validation/). Link that evidence and any unresolved cases from the release-tracking issue. [November 2026 sign-off checklist](https://github.com/royerlab/agenticCRE/issues/561)
+For a release-candidate review, save the tested commit SHA, dated session records, reviewer judgments, and full-panel gate result together under [docs/validation/](../../docs/validation/). Link that evidence and any unresolved cases from the release-tracking issue.
 
 ## Add new data or models
 

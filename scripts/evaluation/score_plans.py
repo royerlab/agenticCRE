@@ -448,10 +448,10 @@ def score_target(target: Dict[str, Any], result: Dict[str, Any]) -> Dict[str, An
     #     check requires the literal token "midbrain" while the agent used the
     #     standard abbreviation "MHB", so a correct decomposition scores wrong.
     #
-    # The detector is deliberately NOT repaired here: fixing it would silently
-    # re-score committed results rather than relabel a column. The detector was
-    # repaired later, in 8923050, and the repaired behaviour axis reads 5/5 with 0
-    # false positives on 10 controls. See
+    # The recorded run used the unrepaired detector; the branches below are the
+    # repaired version (alias-aware decomposition and `underspecification_forms`),
+    # which reads 5/5 with 0 false positives on 10 controls. The repair is in
+    # 8923050. See
     # analysis/eval-plan-quality/figures/si7-plan-quality/README.md.
     else:
         oracle_score = "n/a"

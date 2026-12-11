@@ -3,8 +3,8 @@ role: ai-ml-scientist-agent
 loaded_when: "ai-ml-scientist-agent (or the orchestrator on its behalf) needs to pick a model for predict_activity / optimize_sequence"
 status: scaffold-pending-curation
 spec_anchors:
-  - DECISIONS.md D-1 (model-agnostic dispatchers; gReLU is a family, not a single oracle)
-  - DECISIONS.md D-3 (stub Skills documented, not yet integrated — model-selection mentions them by status)
+  - docs/design/role-based-agent-refactor-DECISIONS.md D-1 (model-agnostic dispatchers; gReLU is a family, not a single oracle)
+  - docs/design/role-based-agent-refactor-DECISIONS.md D-3 (stub Skills documented, not yet integrated — model-selection mentions them by status)
   - docs/reference/human-curation-review.md §4.2
 curation_source: docs/design/skill-drafts/model-selection.md (PR #121, awaiting PI curation)
 ---
@@ -154,7 +154,7 @@ Per D-3, three models are documented but not yet integrated:
 |---|---|---|---|
 | Borzoi (standalone) | not-yet-integrated | ``borzoi/SKILL.md`` | Wrapped via gReLU; the gReLU-Borzoi integration is the active path. The standalone Skill exists as a forward-looking blueprint. |
 | Enformer | not-yet-integrated | ``enformer/SKILL.md`` | 200 kb context model; integration deferred behind the decoupled-locus design. Skill exists as a blueprint. |
-| AlphaGenome | not-yet-integrated | ``alphagenome/SKILL.md`` | Released after the design freeze for the NeurIPS / Nature Methods milestone. Skill exists as a blueprint. |
+| AlphaGenome | not-yet-integrated | ``alphagenome/SKILL.md`` | Released after this project's design freeze. Skill exists as a blueprint. |
 
 The agent must NOT route to these stubs at runtime. If a user prompt
 explicitly requests one of them, the agent acknowledges the request

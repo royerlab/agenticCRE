@@ -11,7 +11,7 @@
 #
 # Defaults: both versions if none specified. The pre-pipeline steps (01 + 02)
 # must already have been run for the tissue (so candidates.csv and seeds.json
-# exist); see scripts/peaks_parts_list/README or the design doc for ordering.
+# exist); run the numbered scripts 01 and 02 in scripts/peaks_parts_list/ first.
 
 set -e
 

@@ -28,6 +28,9 @@
 # 3. Replication Guide
 
 # %% [markdown]
+# This notebook reads logs, checkpoints and design scripts that live on the lab cluster and are not distributed with the repository. It documents an internal baseline run and cannot be reproduced from a clean clone. The paths in the cells below are the ones the run used.
+
+# %% [markdown]
 # ---
 # ## Section 1: Log Timeline & Checkpoint Mapping
 

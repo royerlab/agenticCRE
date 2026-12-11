@@ -1,9 +1,9 @@
-# TF roles knowledge base — consumed by the `classify_tfs` MCP tool (PR-E.2).
+# TF roles knowledge base - consumed by the `classify_tfs` MCP tool.
 #
 # Schema version : 2
 # Curation date  : 2026-05-07 (roles); 2026-09-11 (citations removed)
-# Decisions      : D-7 (top-150 across zebrafish + human + mouse)
-# Status         : DRAFT — pending expert curation (per D-15 SKILL/data review pattern)
+# Scope          : top-150 transcription factors across zebrafish, human and mouse.
+# Status         : curated priors, not expert-reviewed.
 #
 # ===========================================================================
 # EVIDENCE STATUS — READ THIS BEFORE YOU CITE ANYTHING FROM THIS FILE
@@ -25,7 +25,7 @@
 # were not mis-transcribed; they were never derived from the annotations.
 #
 # Reproduce those numbers:
-#   git show release/v1-public:src/agenticcre/data/tf_roles.yaml > v1.yaml
+#   git show 4455a444^:src/agenticcre/data/tf_roles.yaml > v1.yaml
 #   python scripts/maintenance/verify_tf_roles_citations.py v1.yaml
 #
 # The whole `citations` field was therefore removed in schema version 2
@@ -42,7 +42,7 @@
 #   - docs/research/MHB-benchmark.md            (MHB target tissue, 16hpf)
 #   - docs/design/peak-seed-analysis.md         (5 paper target tissues)
 #   - configs/celltype_mapping_atac_to_decima.yaml  (paper marker genes)
-#   - CLAUDE.md MEMORY snippets                 (MHB driver TFs, hematopoietic markers)
+#   - the project's own design notes            (MHB driver TFs, hematopoietic markers)
 #
 # Notes on conventions:
 #   - Zebrafish gene symbols are lowercase per ZFIN (e.g. `pax2a`, `gata1a`).
@@ -411,8 +411,7 @@
 # ============================================================================
 # HUMAN (Homo sapiens) — top 50
 # ============================================================================
-# Coverage emphasis: K562 / HepG2 / SKNSH cell lines used in the
-# CODA / Malinois MPRA model, plus general-purpose activators / repressors and
+# Coverage emphasis: K562 / HepG2 / SKNSH MPRA cell lines, plus general-purpose activators / repressors and
 # pluripotency / cardiac / muscle TFs that appear repeatedly in benchmark
 # motif scans.
 

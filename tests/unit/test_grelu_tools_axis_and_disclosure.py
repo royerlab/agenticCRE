@@ -2,7 +2,7 @@
 Regression tests for the gReLU wrapper's unenforced task-axis invariant, its
 undisclosed objective aggregation, and its silent truncation and clamping.
 
-Each test pins one behaviour that a cre-designbench armA run exercised.
+Each test pins one behaviour that an earlier benchmark run exercised.
 
 What those runs show, stated only as far as it was verified:
 
@@ -11,7 +11,7 @@ What those runs show, stated only as far as it was verified:
   ``std: 0.0``, ``success: true``), and every explicit track index then raised
   the bare ``"index 66 is out of bounds for axis 0 with size 1"``. The
   invariant ``len(pooled) == len(self._tasks_df)`` was never checked. Why the
-  block was wrong in that session is not established, and these tests do not
+  block was wrong in that run is not established, and these tests do not
   claim to explain it: they pin the invariant only.
 - The objective aggregation (``on_aggfunc="mean"`` / ``off_aggfunc="max"``)
   was hardcoded and appeared nowhere in the result, so a reported

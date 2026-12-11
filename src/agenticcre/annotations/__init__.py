@@ -135,20 +135,20 @@ def fetch_known_cres(
             fetch = fetch_ncbi_rfe_cres
         else:
             # A bad source name is a caller error, so it is raised before any
-            # request and never lands in ``failures``. armA_X3 guessed
-            # sources=["refseq"] at idx 20 and needs to be told it guessed.
+            # request and never lands in ``failures``. An agent that guesses
+            # sources=["refseq"] needs to be told it guessed.
             raise ValueError(
                 "Unsupported known-CRE source "
                 f"{source!r}; expected one of {DEFAULT_SOURCES}."
             )
 
-        # One source's outage must not take the others down with it. In run3 the
-        # ENCODE SCREEN RuntimeError propagated out of this loop before
-        # fetch_ncbi_rfe_cres was ever called, and armA_X2 then reported "ENCODE
-        # SCREEN / RefSeq Functional Elements endpoint was unreachable" for a
-        # service no request had been sent to. RefSeq was up the whole time:
-        # armA_X3 got 25/29/47/38 elements per gene from it at idx 26-29 after
-        # passing sources=["ncbi_rfe"] by hand.
+        # One source's outage must not take the others down with it. In an
+        # earlier evaluation run the ENCODE SCREEN RuntimeError propagated out
+        # of this loop before fetch_ncbi_rfe_cres was ever called, and the agent
+        # then reported "ENCODE SCREEN / RefSeq Functional Elements endpoint was
+        # unreachable" for a service no request had been sent to. RefSeq was up
+        # the whole time: another agent got elements for every gene from it
+        # after passing sources=["ncbi_rfe"] by hand.
         try:
             frames.append(
                 fetch(
@@ -180,7 +180,7 @@ def fetch_known_cres(
     if failures:
         # Partial coverage has to say so on the record itself, and it has to say
         # so where a 0-row result can still carry it. A surviving source that
-        # returns an empty frame is normal -- ncbi_rfe.py:92 does exactly that
+        # returns an empty frame is normal -- ``fetch_ncbi_rfe_cres`` does exactly that
         # for any window with no `regulatory` features -- so a per-row column
         # would vanish precisely when the note matters most, and the caller
         # would read the gap as "that source returned nothing", which is a

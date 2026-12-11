@@ -23,6 +23,6 @@ acceptable_alternatives:
   objective: ["simple_gap"]
 
 rationale:
-  oracle: "Human cell line → CODA/Malinois. HepG2 is one of 3 CODA cell types."
+  oracle: "Human cell line → gReLU MPRA-Gosai (not DanioDecima); CODA/Malinois was deprecated 2026-04-23. HepG2 is one of the 3 MPRA-Gosai cell types."
   objective: "log_gap to maximize liver vs blood/neural specificity"
   note: "Cross-species: HepG2 maps to zebrafish hepatocyte/liver via HNF4A, FOXA2, CEBPA. Agent should mention conserved TFs if cross-species validation is requested."

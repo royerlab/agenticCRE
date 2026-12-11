@@ -1,9 +1,9 @@
-"""D19 regression: the handoff schema must carry the scored window, and
+"""Regression: the handoff schema must carry the scored window, and
 ``agenticcre.sdk.result`` must import without numpy.
 
 Two failures trace back here:
 
-* ``armA_C2_rep00`` recorded 17 of 23 candidates with ``motifs: []``,
+* One benchmark run recorded 17 of 23 candidates with ``motifs: []``,
   excused by "endogenous candidate sequence not carried in
   ml_prediction_report". The documented ``candidate_predictions`` shape
   listed ``candidate_index`` but no ``sequence``, and ``candidate_index``
@@ -14,11 +14,11 @@ Two failures trace back here:
   ``InterpretationReport.per_sequence``, and the schema
   ``AgenticCREAgent._build_candidate_union`` actually reads before
   ``_write_final_sequences`` — had the same gap.
-* ``armA_T4_rep00`` ran ``from agenticcre.sdk.result import
+* Another benchmark run ran ``from agenticcre.sdk.result import
   CandidateSequence, BiologistReport`` and got ``ModuleNotFoundError: No
   module named 'numpy'`` out of ``agenticcre/sdk/__init__.py`` ->
   ``sdk.tools`` -> ``decima_tools``. numpy is a declared hard dependency,
-  so needing it is not the defect; T4 selected an interpreter outside the
+  so needing it is not the defect; that run selected an interpreter outside the
   project environment. The eager import was the amplifier that turned a
   partially-usable interpreter into a total failure, because the
   stdlib-only ``sdk/result.py`` became unreachable through it. These tests
@@ -46,7 +46,7 @@ def _src_root() -> str:
 
 
 # ---------------------------------------------------------------------------
-# Check 1 (armA_T4_rep00): the schema must be importable without numpy.
+# Check 1 (a run without numpy): the schema must be importable without numpy.
 # Two arms: a sys.meta_path blocker under the current interpreter, and a real
 # numpy-free interpreter, so the blocker is not the only thing making this red.
 # ---------------------------------------------------------------------------
@@ -56,7 +56,7 @@ import sys
 
 
 class _NumpyBlocker:
-    """Reproduce the environment of armA_T4_rep00: no numpy."""
+    """Reproduce the environment of that run: no numpy."""
 
     def find_spec(self, name, path=None, target=None):
         if name == "numpy" or name.startswith("numpy."):
@@ -145,7 +145,7 @@ def test_sdk_package_still_exposes_tool_helpers():
 
 
 # ---------------------------------------------------------------------------
-# Check 2 (armA_C2_rep00): candidate_predictions must carry the scored window.
+# Check 2 (a run with 17 of 23 empty motif lists): candidate_predictions must carry the scored window.
 # ---------------------------------------------------------------------------
 
 
@@ -174,7 +174,7 @@ def test_candidate_prediction_without_sequence_warns():
     assert messages, (
         "a candidate_predictions entry with no `sequence` must warn — "
         "otherwise the comp-biologist silently reports motifs: [] and "
-        "blames the biologist stream (armA_C2_rep00)"
+        "blames the biologist stream"
     )
     joined = "\n".join(messages)
     assert "sequence" in joined
@@ -225,7 +225,7 @@ def test_sequence_survives_json_round_trip():
 
 def test_documented_shape_names_sequence():
     """The docstring is the contract the sub-agents read before writing
-    ml_prediction_report.json: armA_C2_rep00 tool call 107 ran
+    ml_prediction_report.json: one benchmark run ran
     ``inspect.getsource(MLPredictionReport)`` two calls before writing its
     report. This token protects the presence of the ``sequence`` key in the
     documented shape, not any particular wording around it."""
@@ -299,7 +299,7 @@ def test_build_candidate_union_propagates_sequence_from_interp_branch():
 
 
 # ---------------------------------------------------------------------------
-# Check 4: end to end on the REAL run3 C2 artifacts, not a fixture.
+# Check 4: end to end on the REAL benchmark artifacts, not a fixture.
 #
 # Measured on main (2026-11-23) with the artifacts as they were written, with
 # no `sequence` on any per_sequence row: _build_candidate_union yields 23 rows,
@@ -461,7 +461,7 @@ def test_comp_biologist_per_sequence_field_list_names_sequence():
 def test_ml_scientist_skill_requires_sequence_on_candidate_predictions():
     """The producing side. Without it candidate_predictions stays
     empty-sequenced and MLPredictionReport.__post_init__ warns on every
-    entry, as it does on the real armA_C2 artifact (17 of 17)."""
+    entry, as it does on the real artifact (17 of 17)."""
     from agenticcre.skills import SKILLS_DIR
 
     flat = _collapse(

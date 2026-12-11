@@ -1,7 +1,7 @@
 """A gene symbol carried by two GTF gene records must not resolve to one of them.
 
-``gene_name`` is not a key in the GRCz11 GTF. Measured in this session on
-``/hpc/reference/sequencing_alignment/alignment_references/zebrafish_genome_GRCz11/genes/genes.gtf.gz``:
+``gene_name`` is not a key in the GRCz11 GTF. Measured on the Ensembl GRCz11 gene annotation
+(``genes.gtf.gz``):
 32,057 ``gene`` features carry 31,249 distinct ``gene_name`` values, and 545 of
 those names are carried by more than one gene record, covering 1,276 records.
 ``csmd3a`` is one of them:
@@ -31,7 +31,7 @@ import pytest
 from agenticcre.sdk.tools import peaks_parts_list_tools as ppl
 
 
-# The two real csmd3a gene records, read from the GRCz11 GTF in this session.
+# The two real csmd3a gene records, read from the GRCz11 GTF.
 AMBIGUOUS = "csmd3a"
 LOCUS_A = ("16", 47_531_516, 48_074_540, "-", "ENSDARG00000077905")
 LOCUS_B = ("19", 44_123_618, 44_955_710, "-", "ENSDARG00000077920")

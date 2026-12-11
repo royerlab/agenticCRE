@@ -2,7 +2,7 @@
 
 Unit-testing `apply_compute_policy` proves the policy is correct. It does not
 prove the CLI calls it. That gap is exactly how a previous campaign ran ISM on
-all 37 tasks while every log printed "default optimizer: ledidi" -- the lever
+every task while every log printed "default optimizer: ledidi" -- the lever
 was wired into a function nothing called.
 
 These tests drive the real Typer command with only the agent itself stubbed,

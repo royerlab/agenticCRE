@@ -59,8 +59,8 @@ EXTS = ("pdf", "png", "svg")
 #: Figures the author now assembles BY HAND, and when they took that over. install.py
 #: refuses to touch these.
 #:
-#: A generated figure and a hand-assembled one cannot share a path. On 2026-11-07 Yang-Joon
-#: started composing Figure 1 in Illustrator, on the Dropbox copy of the Overleaf project,
+#: A generated figure and a hand-assembled one cannot share a path. On 2026-11-07 the author
+#: started composing Figure 1 by hand,
 #: using these panels as placed art. An install would still have "worked": it moves the old
 #: composite into `_archive/` and copies the build over it, so nothing is destroyed and
 #: nothing reports an error. The figure in the manuscript would simply go back to the script

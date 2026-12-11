@@ -46,6 +46,5 @@ strand-oriented sequence hashes.
 
 This result covers the DE and extraction stages of [issue #98](https://github.com/royerlab/agenticCRE/issues/98).
 The mouse Borzoi checkpoint requires genomic context, and this pipeline rejects
-bare promoters for that checkpoint. The model-scored comparison with matched
-random and ATAC initializations is still outstanding. The ranking unit test
-uses synthetic trajectories.
+bare promoters for that checkpoint. The ranking unit test uses synthetic
+trajectories.

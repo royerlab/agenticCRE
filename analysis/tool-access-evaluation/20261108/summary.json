@@ -145,8 +145,8 @@
   "new_gpu_jobs": 0,
   "cost_scope": "Offline scripts make no API/model calls. This excludes the cost of this interactive Codex session and assisting agents; their charges were not available to these scripts.",
   "input_sha256": {
-    "run4b_inventory.json": "a990d636bdd9d9339b19526a6cd08be501810be6b0d8ce5bc1436f8bf90e2281",
-    "run4b_calls.json": "193580ef394dfe92fcf4ff0e58b758d71f8412ff98559caaf917fb421471bc3a",
+    "run4b_inventory.json": "0c17405102c5b0dd70b2b946d1873aa714297b68a38746209ec5a7c9803faaf1",
+    "run4b_calls.json": "f753a2b37abd4b4267fbff794c4e658e4928d9744e592ac974d2bac4129090b4",
     "pilot_calls.json": "6010f73b636cbfef1420e59dc1ec3eb1bb9062ec38aa680aebe565ee69dfe1ac",
     "pilot_artifacts.json": "031258f2b8d27e6f2f845a43968f0b43fced2fc4fd28f4008501dcab5df8243d",
     "pilot_prediction_arithmetic.json": "477c18f6372eccbf91ab30016e2710aacc6986f7fe60d5c816496ee86de61d8e",

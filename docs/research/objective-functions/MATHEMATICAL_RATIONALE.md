@@ -181,18 +181,6 @@ This explains the outcomes:
 
 ---
 
-## Implications for Future Objective Design
-
-1. **Inverse similarity weighting**: For neural targets, consider *inverting* the weights -- penalize similar celltypes MORE, since they're the ones that will rise. This is biologically "wrong" but optimization-correct.
-
-2. **Adaptive bending**: Instead of fixed bending factor, adjust based on number of off-targets. With 24 off-targets, `bending_factor` should be much smaller (~0.1) to avoid noise amplification.
-
-3. **Constrained formulation**: The most principled approach (Ctrl-DNA, Linder & Seelig 2024): `max E[target] subject to E[offtarget_i] <= delta for all i`. This sidesteps the entire reward-shaping problem by treating off-targets as constraints rather than penalties.
-
-4. **Log-gap with floor**: `score = log(T+e) - log(BG+e) + lambda * max(0, threshold - T)`. Adds explicit penalty when target drops below detection threshold, addressing log-gap's main weakness (moderate absolute expression).
-
----
-
 ## Appendix: Case Study — Muscle Enhancer (Simple Gap Failure)
 
 During muscle enhancer optimization (myotome @ 16hpf), both target AND background activity increased together, resulting in low absolute specificity despite 4.1x improvement from baseline:
@@ -214,4 +202,3 @@ During muscle enhancer optimization (myotome @ 16hpf), both target AND backgroun
 | `OBJECTIVE_FUNCTION_REFERENCE.md` | All 9 modes: formulas, parameters, when to use |
 | `../MHB-benchmark.md` | Full 8-way comparison with trajectory plots |
 | `../../lessons/objective-function-evaluation-protocol.md` | Mandatory per-celltype evaluation protocol |
-| `../objective-function-lit-search.md` | Literature review (13 papers) |

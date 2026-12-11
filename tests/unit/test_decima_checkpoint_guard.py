@@ -182,9 +182,8 @@ def test_shell_guard_ignores_tools_that_do_not_use_the_checkpoint(last_ckpt_only
 def test_runner_has_no_builtin_checkpoint_path():
     """A default that cannot resolve turns "unconfigured" into "configured wrong".
 
-    The old default held the literal placeholder REDACTED-USER, which exists on
-    no machine. It made the unset branch unreachable and reported the fault in
-    the wrong vocabulary.
+    A built-in path makes the unset branch unreachable and reports the fault
+    in the wrong vocabulary.
     """
     text = RUNNER.read_text()
     assert re.search(
@@ -193,8 +192,7 @@ def test_runner_has_no_builtin_checkpoint_path():
         re.MULTILINE,
     ), "DEFAULT_CHECKPOINT_DIR must stay empty when nothing is configured"
 
-    # The placeholder is named in the comment that explains why it was removed.
-    # It must not come back as a value, so check the code lines only.
+    # The placeholder must not come back as a value, so check the code lines only.
     code = [ln for ln in text.splitlines() if not ln.lstrip().startswith("#")]
     assert not [ln for ln in code if "REDACTED-USER" in ln], (
         "REDACTED-USER is a placeholder, not a path. It must not appear in code."

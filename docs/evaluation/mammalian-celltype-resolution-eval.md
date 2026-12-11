@@ -236,8 +236,8 @@ metric.
 
 ## Deterministic scorer
 
-`scripts/eval/score_mammalian_resolution.py` replaces the hand-authored scoring
-(previously inline JS in a Workflow). It computes, per `(mode, cell)`:
+`scripts/eval/score_mammalian_resolution.py` replaces the hand-authored scoring.
+It computes, per `(mode, cell)`:
 reproducibility = modal-CL agreement (equivalence-class-aware), accuracy =
 membership in `correct_cl ∪ acceptable_subtype_cl`, both with **Wilson 95% CIs**,
 plus abstention/`UNRESOLVED` counts.

@@ -395,7 +395,7 @@ class ReasoningCaptureHooks:
         """True iff at least one recorded tool call carries non-empty live
         reasoning text captured by ``AgenticCREAgent._process_message``.
 
-        This is the signal DEFECT-1 hinges on: in ``query()`` one-shot mode
+        This is the signal the final-text capture hinges on: in ``query()`` one-shot mode
         the SDK IPC hooks fire "Stream closed" so ``self._trace`` is empty,
         but the genuine per-call reasoning was still captured live and lives
         on each ``tool_calls[*]["reasoning"]``. When present we build a
@@ -472,7 +472,7 @@ class FileLoggingHooks:
     - metadata.json: Session metadata
     - tool_calls.jsonl: Streaming tool call event log (start/end events)
     - observation_log.jsonl: Structured per-tool-call records with reasoning
-      (M2, 2026-05-04). Each line is a fully-populated record:
+      Each line is a fully-populated record:
         {step, timestamp, tool, args_summary, result_summary, reasoning,
          risk_tier, success, duration_s, artifacts}
       The reasoning field captures the LLM's textual rationale immediately
@@ -492,12 +492,12 @@ class FileLoggingHooks:
         self.log_dir = Path(log_dir) if log_dir else None
         self.session_dir: Optional[Path] = None
         self.tool_calls_file: Optional[Path] = None
-        self.observation_log_file: Optional[Path] = None  # M2
+        self.observation_log_file: Optional[Path] = None
         self._previous_session_dir_env: Optional[str] = None
         self._had_previous_session_dir_env = False
         self._owns_session_dir_env = False
 
-        # DEFECT-1 (2026-06): the orchestrator's final SDK assistant text.
+        # The orchestrator's final SDK assistant text.
         # AgenticCREAgent pushes this via ``set_final_text`` before
         # ``end_session`` so the answer survives as ``final_text.md`` even
         # without the matrix runner (which previously was the only writer).
@@ -525,9 +525,9 @@ class FileLoggingHooks:
         self.session_dir = self.log_dir / f"session_{timestamp}_{session_id}"
         self.session_dir.mkdir(parents=True, exist_ok=True)
         self.tool_calls_file = self.session_dir / "tool_calls.jsonl"
-        self.observation_log_file = self.session_dir / "observation_log.jsonl"  # M2
+        self.observation_log_file = self.session_dir / "observation_log.jsonl"
 
-        # PR #134 Option 1: the `record_step` MCP tool reads this env
+        # The `record_step` MCP tool reads this env
         # var to locate where to append the per-role reasoning JSONL.
         # Setting it here means in-process MCP servers see the same dir
         # that observation_log lives in, even when the sub-agent runs in
@@ -634,7 +634,7 @@ class FileLoggingHooks:
         return await self._reasoning.on_subagent_stop(input_data, tool_use_id, context)
 
     def set_final_text(self, text: Optional[str]) -> None:
-        """Record the orchestrator's final SDK assistant text (DEFECT-1).
+        """Record the orchestrator's final SDK assistant text.
 
         Called by ``AgenticCREAgent`` right before ``end_session`` so the
         final answer is persisted as ``final_text.md``. Safe with None /
@@ -646,7 +646,7 @@ class FileLoggingHooks:
     def save_trace(self):
         """Save reasoning trace and summaries to session directory.
 
-        DEFECT-1 (2026-06): also writes a human-readable
+        Also writes a human-readable
         ``reasoning_trace.md``. Because ``get_reasoning_trace`` populates
         ``self._reasoning.trace`` from the LIVE per-call reasoning before
         ``end_session`` runs, both ``reasoning_trace.json`` and
@@ -662,7 +662,7 @@ class FileLoggingHooks:
 
         trace.save(self.session_dir / "reasoning_trace.json")
 
-        # Human-readable faithful trace (DEFECT-1). Reuses the existing
+        # Human-readable faithful trace. Reuses the existing
         # markdown renderer so each step shows its real ``tool_rationale``.
         with open(self.session_dir / "reasoning_trace.md", "w") as f:
             f.write(trace.to_transcript_markdown())
@@ -702,7 +702,7 @@ class FileLoggingHooks:
             with open(metadata_file, "w") as f:
                 json.dump(metadata, f, indent=2)
 
-        # DEFECT-1 (2026-06): persist the orchestrator's final SDK assistant
+        # Persist the orchestrator's final SDK assistant
         # text so it survives without the matrix runner. Written whenever a
         # non-empty final text was captured (via set_final_text).
         if self.final_text:
@@ -784,13 +784,13 @@ class FileLoggingHooks:
 
         Two complementary sources, in priority order:
 
-        1. **Live capture (PR #134 follow-up, 2026-05-10)** — preferred,
+        1. **Live capture** — preferred,
            always available in ``query()`` mode. ``AgenticCREAgent``
            tags observation records with ``agent_role`` + ``agent_id``
            based on each ``AssistantMessage.parent_tool_use_id``. We
            simply group ``observation_log.jsonl`` by that field.
 
-        2. **Transcript parsing (PR #134 original)** — used only when
+        2. **Transcript parsing** — used only when
            ``SubagentStop`` hooks captured an ``agent_transcript_path``
            (interactive Claude Code mode). Falls back to parsing the
            per-sub-agent transcript file. In ``query()`` one-shot mode
@@ -911,7 +911,7 @@ class FileLoggingHooks:
         are treated as orchestrator-level and skipped — they already
         live in the main log.
 
-        ``record_step`` entries (PR #134 Option 1) carry a sub-agent's
+        ``record_step`` entries carry a sub-agent's
         per-tool reasoning in their ``args_summary`` field. They are
         STRIPPED from per-role logs, and their reasoning is propagated
         into the next sibling tool call's ``reasoning`` field. This

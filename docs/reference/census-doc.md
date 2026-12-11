@@ -1,6 +1,6 @@
 # CZ CELLxGENE Census Reference
 
-Internal reference for the [`cellxgene_census`](https://chanzuckerberg.github.io/cellxgene-census/)-backed tools in agenticCRE.
+Reference for the [`cellxgene_census`](https://chanzuckerberg.github.io/cellxgene-census/)-backed tools in agenticCRE.
 
 - Upstream Python API: https://chanzuckerberg.github.io/cellxgene-census/python-api.html
 - Tutorials: https://chanzuckerberg.github.io/cellxgene-census/examples.html

@@ -1,7 +1,7 @@
 # How to change which optimizer the agent uses
 
 Every place the optimizer choice is decided, in the order it takes effect. Written
-after a Phase D pilot ran ISM on all 37 tasks while every log printed
+after a batch ran ISM while every log printed
 `default optimizer: ledidi`, because the switch had been wired into a function
 nothing calls.
 
@@ -18,8 +18,7 @@ export AGENTICCRE_DEFAULT_OPTIMIZER=ledidi
 ```
 
 `scripts/cre-designbench/submit_bench.slurm:67` defaults it to `ism`, echoes it,
-and passes it into the cell. `scripts/run4-triage/supervisor.py:154` forwards it
-per submitted array. `prompts.resolve_default_optimizer()` reads it and RAISES on
+and passes it into the cell. `prompts.resolve_default_optimizer()` reads it and RAISES on
 an unrecognised value rather than falling back to ISM, because a typo that quietly
 runs the expensive optimizer is the exact failure this lever exists to prevent.
 
@@ -137,8 +136,7 @@ print(c)"
 **Ledidi needs a cargo.** Issue #517 fixed the edit penalty that made it return
 its input sequence, and it now edits — but only when the construct carries a
 reporter. Measured on one GPU, Zebrahub 304-head checkpoint, MHB at 16hpf,
-160 bp element, `max_iter=200`, all other settings at their defaults
-(job 38361302):
+160 bp element, `max_iter=200`, all other settings at their defaults:
 
 | construct | runs | zero-edit | edits |
 |---|---|---|---|

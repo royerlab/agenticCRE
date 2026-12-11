@@ -206,7 +206,7 @@ async def run_cell(task: dict, rep: int, cell_dir: Path, model: str,
     """Run one headless agent design. Mirrors run_matrix.run_condition, but
     keyed on (task, replicate) with a DONE/FAILED sentinel for resumability.
 
-    Also emits the handoff's deliverables: the §2 schema object (extracted from
+    Also emits the deliverables: the §2 schema object (extracted from
     the reply) and the §3 trace at ``<out>/traces/{run_id}.json``, plus one
     append-only row in ``<out>/runs.jsonl``."""
     from agenticcre.agent import AgenticCREAgent  # lazy: heavy deps
@@ -249,7 +249,7 @@ async def run_cell(task: dict, rep: int, cell_dir: Path, model: str,
             # default and that default changes between CLI releases.
             effort=effort,
         )
-        # Frozen item wording + the identical output contract (handoff §1/§2).
+        # Frozen item wording + the identical output contract.
         result = await agent.run_once(bs.build_prompt(task["prompt"]))
         (cell_dir / "final_text.txt").write_text(agent.final_text or "")
         (cell_dir / "design_result.json").write_text(
@@ -258,8 +258,7 @@ async def run_cell(task: dict, rep: int, cell_dir: Path, model: str,
         meta["total_cost_usd"] = result.metadata.get("total_cost_usd")
         meta["n_tool_calls"] = len(result.tool_calls)
         # Token-level usage is the only way to see WHERE the money went;
-        # it cannot be reconstructed after the run. On a $23.08 P1 cell,
-        # cache_creation_input_tokens alone was 621,436.
+        # it cannot be reconstructed after the run.
         meta["usage"] = result.metadata.get("usage")
         meta["cost_breakdown"] = result.metadata.get("cost_breakdown")
         # Pinned model/effort/thinking + the CLI build that ran them, and how
@@ -314,7 +313,7 @@ async def run_cell(task: dict, rep: int, cell_dir: Path, model: str,
             # A run with no valid §2 object is UNGRADEABLE — the trace is the
             # deliverable, so this is a failure even though the agent replied
             # and exited 0. Without this, a stalled run banks a DONE sentinel
-            # and is never retried (observed: P1 backgrounded its sub-agent,
+            # and is never retried (observed: an agent backgrounded its sub-agent,
             # ended the turn in 27s "waiting for the completion notification",
             # and was recorded as success).
             if meta["status"] == "ok" and not trace["schema_valid"]:

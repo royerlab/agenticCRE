@@ -1,6 +1,6 @@
 # Canonical M6.3 Smoke-Test Bundle — MHB Enhancer Design
 
-> **Job 32573335**, run on 2026-05-09, gpu-f-1, wall time 22:17.
+> **Job 32573335**, run on 2026-05-09, wall time 22:17.
 > First clean end-to-end run of the **role-based agent pipeline** with
 > `master_report.json` produced from biologist + ML scientist + comp
 > biologist reports.
@@ -11,11 +11,6 @@ The first canonical artifact bundle from the AgenticCRE role-based
 architecture (PR-A through PR-F + #131 motif-DB priority + #132 P0
 fixes). Use as the reference example for:
 
-- **Manuscript Fig. 1**: pipeline trace from prompt → master report
-- **M7 reasoning evaluation**: biologist colleagues grading the agent's
-  reasoning quality on MHB design
-- **Reproducibility study (M8)**: re-run with same prompt to measure
-  variance
 - **Onboarding**: new contributors reading the bundle to understand the
   workflow shape
 
@@ -45,27 +40,35 @@ fixes). Use as the reference example for:
 | Clarification gate | suppressed (`M6_CLARIFY=0`) |
 | ISM iterations | 1 (smoke test; full = 100–200) |
 | ISM seeds | 1 random (smoke test; full = 1–3 random per revised D-13) |
-| GPU | NVIDIA L40S (gpu-f-1) |
+| GPU | NVIDIA L40S |
 | Wall time | 22:17 |
 
 ## Bundle inventory
 
 | File | Size | Purpose |
 |---|---|---|
+| `README.md` | — | This file |
 | `master_report.json` | 107 KB | Full audit JSON (biologist + ml + interpretation + audit_json + revise_history) |
 | `master_report.md` | 6.3 KB | **User-facing narrative** with verdict + recommendations |
+| `methods_summary.md` | 1.8 KB | Auto-generated methods section |
+| `result_summary.txt` | <1 KB | Top-line scores |
+| `ml_scientist_ism_random_seed_001.csv` | <1 KB | ISM trajectory (1 row: round=1, position=7, base→G, log_gap=0.074) |
+
+### Not in the repository (local run output, gitignored)
+
+These files stay on the machine that produced the run.
+
+| File | Size | Purpose |
+|---|---|---|
 | `biologist_report.json` | 24.7 KB | 20 endogenous candidates with atlas provenance + composite ranking (D-12) |
 | `ml_prediction_report.json` | 17.3 KB | Forward-pass on all 20 candidates + 1 random-seed ISM run (revised D-13) |
 | `interpretation_report.json` | 14.5 KB | Motif scan + classify_tfs + Polygraph naturalness + has_blocking_issues=True (D-4 signal) |
 | `qc_report.json` | 1.5 KB | QC composite=0.239 (FAIL) — expected for 1-iteration ISM |
 | `metadata.json` | <1 KB | Session ID, prompt, model, started_at |
-| `methods_summary.md` | 1.8 KB | Auto-generated methods section |
 | `observation_log.jsonl` | 101 KB | **82 tool calls with reasoning, args, results, success, durations** (M2; orchestrator-level) |
 | `tool_calls.jsonl` | 24.5 KB | Live event stream (start/end per tool) |
 | `reasoning_trace.json` | 46.8 KB | Legacy structured trace (per-tool ReasoningStep) |
 | `transcript.md` | 22.1 KB | Human-readable narrative |
-| `result_summary.txt` | <1 KB | Top-line scores |
-| `ml_scientist_ism_random_seed_001.csv` | <1 KB | ISM trajectory (1 row: round=1, position=7, base→G, log_gap=0.074) |
 
 ## Key findings (from `master_report.md`)
 
@@ -145,7 +148,7 @@ For evaluating the agent's reasoning quality, look at:
 ## Reproducing this run
 
 ```bash
-cd <agenticCRE-main worktree>
+cd <path/to/agenticCRE>   # the repository root
 M6_ISM_ROUNDS=1 sbatch --export=ALL scripts/m6_canonical/submit_m6.sh
 ```
 
@@ -202,4 +205,4 @@ Plus one bug surface that didn't block this run but is worth tracking:
   `cisbp` per PR #131. The `master_report.md` even notes "CisBP
   would provide higher resolution (unavailable in this environment)"
   — the agent thought CisBP wasn't available. Curation gap in
-  `comp-biologist/SKILL.md` (PI's other session).
+  `comp-biologist/SKILL.md` (not yet addressed).

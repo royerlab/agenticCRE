@@ -17,6 +17,9 @@
 #
 # See CLAUDE.md → "DanioCell Decima — V3 task schema PYTHONPATH override"
 # for the long-form gotcha.
+#
+# Requirements: an HPC with environment modules ('module load anaconda') and a
+# conda env named gReLu.
 
 # --- clear CLAUDECODE so launched agents don't think they're inside Claude Code ---
 # This sits ABOVE every guard below that can `return 1`. Real callers source
@@ -46,7 +49,7 @@ fi
 source "$("${CONDA_EXE}" info --base)/etc/profile.d/conda.sh"
 conda activate gReLu
 
-# --- libstdc++ pin (per CLAUDE.md feedback_slurm_libstdcpp) ---
+# --- libstdc++ pin: the env's libstdc++ must load before the system one ---
 export LD_LIBRARY_PATH="${CONDA_PREFIX}/lib:${LD_LIBRARY_PATH:-}"
 
 # --- PYTHONPATH shadow ---
@@ -173,8 +176,7 @@ echo "  agenticcre sha:   ${AGENTICCRE_BUILD_SHA}"
 # the tree you are standing in. Sourcing ANOTHER worktree's copy by absolute
 # path shadows that worktree, by design, so `source /other/wt/scripts/
 # activate_grelu.sh` makes your tests exercise its source while you sit in your
-# own tree. On 2026-08-31 that produced about 450 phantom test failures across
-# six branches, and it entered through instructions handed to 37 agents at once.
+# own tree. That produces test failures that come from the other tree's source.
 #
 # This is a WARNING, not a refusal: shadowing another tree on purpose is a valid
 # thing to do. It also only helps once every worktree carries it, because the

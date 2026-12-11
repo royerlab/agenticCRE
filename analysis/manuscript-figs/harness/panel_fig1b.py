@@ -1300,7 +1300,7 @@ _ITALIC_INK: list = []
 #: Blank vertical runs whose middle falls inside a column, for the grouping report.
 _WIDE: list = []
 #: Which drawn strings those are. The project terminology list sets *in silico* italic and
-#: Nature Methods italicises it.
+#: the journal style italicises it.
 ITALIC_WORDS = ("in silico",)
 
 

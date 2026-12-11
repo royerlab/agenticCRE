@@ -32,7 +32,7 @@ CACHE_TTL_SECONDS = 7 * 24 * 60 * 60
 # Comma-separated endpoint override, so a working URL does not need a release.
 # Both shipped defaults are dead as of 2026-08-31: the primary refuses the
 # connection, and the fallback answers our POST with HTTP 405 -- the method is
-# wrong, so it would fail with the service up. run3 reported the two as one
+# wrong, so it would fail with the service up. an earlier evaluation run reported the two as one
 # "failed for all endpoints" blob, which reads as a single outage.
 SCREEN_URLS_ENV = "AGENTICCRE_SCREEN_URLS"
 
@@ -126,7 +126,7 @@ def _classify_failure(exc: Exception) -> str:
     before the POST.
 
     The only job here is to keep the raw urllib3 object repr out of the
-    message. That repr is what made five identical failures in run3's armA_X3
+    message. That repr is what made five identical failures in one agent
     trace read as a broken pipeline rather than one unreachable host.
     """
     generic = f"{type(exc).__name__}: {' '.join(str(exc).split())[:120]}"

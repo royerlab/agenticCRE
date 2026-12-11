@@ -11,7 +11,7 @@
 #SBATCH --array=0-11
 
 # ============================================================
-# Joint cell-type + temporal specificity objective (Experiment B)
+# Joint cell-type + temporal specificity objective
 # ============================================================
 # 3 timepoints × 4 lambda values = 12 jobs
 #

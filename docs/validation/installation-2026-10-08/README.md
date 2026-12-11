@@ -1,6 +1,6 @@
 # Installation and pretrained inference evidence — 2026-10-08
 
-Three GPT-6-Luna specialists independently exercised installation, native Mac
+Three automated reviewers independently exercised installation, native Mac
 execution, and scientific-runtime loading, with cross-review and integration.
 The tested CPU installation paths pass. These are software acceptance results;
 biological accuracy and a complete agent design workflow remain separate checks.
@@ -41,9 +41,7 @@ loader ([output](torch241-numpy1264.txt)), without claiming restricted-loading
 support. The runnable [compatibility probe](probe_checkpoint_compat.py) records
 its helper hash. The full Python 3.10/3.11/3.12 suites passed in
 [CI run 37831005349](https://github.com/royerlab/agenticCRE/actions/runs/37831005349).
-CI is rerun for the final evidence commit. The separate Claude review workflow
-remains unavailable because its GitHub App returns 401; it is not counted as
-passing review.
+CI is rerun for the final evidence commit.
 
 MPRA input was deterministic 200-base synthetic DNA; Danio used synthetic DNA
 in a 524,288-base context. Raw reports preserve input hashes and numerical

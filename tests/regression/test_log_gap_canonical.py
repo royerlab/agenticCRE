@@ -190,7 +190,7 @@ def test_the_campaign_config_records_the_canonical_epsilon():
 def test_the_verification_script_passes_on_this_tree():
     """One command a maintainer can run, and it is covered here.
 
-    The PR body points a reader at
+    The documentation points a reader at
     ``scripts/maintenance/verify_published_log_gap.py``. If that script rots,
     the pointer is worse than no pointer, so its exit status is asserted.
     """
@@ -242,9 +242,8 @@ def test_the_log_gap_site_inventory_is_what_the_comments_claim():
     """Pin the count and every site's written form.
 
     A new log gap, or a changed epsilon at any existing one, fails here. That
-    is the point: a fifth quantity under this name is what the branch exists to
-    stop, and the audit record the owner decides from was wrong about this
-    count twice.
+    is the point: a fifth quantity under this name is what this test exists to
+    stop.
     """
     _auditor, sites = _audit_sites()
     # The gReLU trajectory fallback now uses its native-output difference,
@@ -565,7 +564,7 @@ def test_the_hybrid_modes_refuse_to_name_one_formula_and_say_why():
 def test_optimizer_objective_equals_canonical(arm, t, b, published):
     """The optimizer's log_gap objective is the canonical quantity.
 
-    This is the disagreement B10 exists to close: the agent-facing tool must
+    This test closes a disagreement: the agent-facing tool must
     return what the optimizer maximises. ``_compute_objective`` does not touch
     ``self``, so it is called unbound on a synthetic prediction vector whose
     target and background means are exactly t and b.

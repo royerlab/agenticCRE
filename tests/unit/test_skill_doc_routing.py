@@ -186,8 +186,8 @@ def test_the_catlas_substitution_is_declared_as_a_policy_change():
 
 
 def test_the_scaffold_status_is_not_flipped_by_this_doc_change():
-    """The CATlas row becomes live routing only if the PI flips the status.
-    That flip is not part of this change."""
+    """The CATlas row stays scaffold-only: the status is
+    scaffold-pending-curation and the skill loads as empty text."""
     info = list_skills()["model-selection"]
     assert info["status"] == "scaffold-pending-curation"
     assert load_skill("model-selection") == ""
@@ -285,8 +285,9 @@ def test_the_daniocell_entry_really_ships_no_local_artifact():
 
 
 def test_no_dead_claude_md_pointer():
-    """CLAUDE.md is gitignored, so a committed skill doc pointing at it sends
-    a reader to a file that is not in the repository."""
+    """The installed package ships the SKILL.md files but not CLAUDE.md, so a
+    skill doc that points at CLAUDE.md sends an installed user to a file
+    they do not have."""
     for path in (DANIODECIMA, MODEL_SELECTION):
         assert "CLAUDE.md" not in path.read_text(encoding="utf-8"), path.name
 

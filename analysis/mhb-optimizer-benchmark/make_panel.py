@@ -24,6 +24,7 @@ from pathlib import Path
 
 # --- figure-style helpers (skill Step 1) ---
 _helpers_dirs = [
+    Path(__file__).resolve().parents[2] / "vendor" / "figure-style",
     *Path.home().glob(".claude/plugins/marketplaces/*/plugins/figure-style/scripts"),
     *Path.home().glob(".claude/plugins/cache/*/figure-style/*/scripts"),
 ]

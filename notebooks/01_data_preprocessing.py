@@ -434,24 +434,6 @@ print(f"  - celltype_profiles_normalized.csv ({profiles_norm.shape})")
 # 9. ✓ Validated biological expectations
 # 10. ✓ Saved profiles for downstream analysis
 #
-# ## Next Steps
-#
-# Now that we have cell-type profiles, the next steps are:
-#
-# 1. **Compute similarity metrics** (notebook 02):
-#    - Expression-based similarity
-#    - ATAC-seq accessibility similarity
-#    - TF binding site similarity
-#    - Multi-modal integration
-#
-# 2. **Implement learning framework** (notebook 03):
-#    - Meta-learn optimal similarity weights
-#    - Learn spatiotemporal loss functions
-#    - Validate learned priors
-#
-# 3. **Design agent system** (notebook 04):
-#    - Implement Atlas Agent with reasoning
-#    - Test autonomous tool selection
-#    - Evaluate agent performance
+# Later notebooks in this directory: `02_similarity_computation.py`, `03_minimal_agent_design.py`, `04_meta_agent_reasoning.py`.
 
 # %%

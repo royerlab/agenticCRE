@@ -104,12 +104,7 @@ During training, its loss combines a squared deviation from the specificity
 setpoint with an edit penalty. Compare the baseline and edited sequence using
 the same score.
 
-**Before launch**, change `INTERNAL_TEST_OPTIMIZER` in
-`scripts/validation/cassette_agent_dry_run.py` back to **`ism`**. Clear any
-`AGENTICCRE_DEFAULT_OPTIMIZER=ledidi` override and repeat the cassette smoke
-test with the restored default. Run the installed DanioDecima optimization
-pilot on the intended checkpoint and verify the optimizer in the tool trace and
-the fixed bases in the export. [Installed pilot](reference/danio-optimization-pilot.md)
+`scripts/validation/cassette_agent_dry_run.py` takes `--optimizer {ledidi,ism}`; pass the optimizer the run is meant to exercise.
 
 ## TSS remains unvalidated (#342)
 

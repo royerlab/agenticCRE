@@ -9,7 +9,7 @@
 #SBATCH --mem=64G
 
 # ============================================================
-# MHB Enhancer Design: Bent Mean-Gap Objective (Option 1)
+# MHB Enhancer Design: Bent Mean-Gap Objective
 # ============================================================
 # score = α * g(target_mean) - g(background_mean)
 # g(x) = x - exp(-x) + 1  (bending_factor=1.0)

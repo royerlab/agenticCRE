@@ -75,9 +75,7 @@ ARTIFACT_INCOHERENT = {"first-ok"}
 
 # Deliberately unsupported. Cost correlates with abstention: an agent that
 # abstains early spends less, so selecting the cheapest attempt systematically
-# over-counts refusal verdicts. Three headline aggregates on record
-# ($309.95 / $8.61 / 88.5) came from this rule, and under it two items revert
-# from 'feasible' to 'data_absent'.
+# over-counts refusal verdicts.
 REFUSED_RULES = {
     "min-cost": "Selecting the cheapest attempt biases toward early abstention. "
                 "Cost is not independent of the quantity being measured.",

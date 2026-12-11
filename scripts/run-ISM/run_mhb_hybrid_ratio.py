@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Design MHB enhancer using hybrid weighted ratio objective (Schema 5).
+Design MHB enhancer using hybrid weighted ratio objective.
 
 Uses ratio-based scoring (target / (weighted_bg + epsilon)) with
 similarity-weighted off-target penalties and a weight floor to prevent
@@ -43,7 +43,7 @@ WINDOW_SIZE = 524288
 MAX_ITERATIONS = 100
 EARLY_STOPPING_PATIENCE = 50
 
-# Schema 5 specific
+# Hybrid-ratio specific
 SIMILARITY_POWER = 2.0
 SIMILARITY_FLOOR = 0.15
 RATIO_EPSILON = 0.1

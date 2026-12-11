@@ -29,16 +29,20 @@ One example connects all three observations in the same run. In the local Zebrah
 
 ## File guide (`session_20260609_222330_c69322ed/`)
 - `master_report.{json,md}` — the deliverable: Pareto front, `ranked_candidates`, `final_picks`, agent summary.
+- `ism_*.csv` — the 6 ISM optimization trajectories (one per seed × objective).
+- `ranked_candidates.csv` — the Pareto-ranked table.
+- `methods_summary.md`, `reasoning_summary.md`, `result_summary.txt` — short summaries of the run.
+
+### Not in the repository (gitignored run output)
 - `tool_calls.jsonl` — every tool call (tool, id, role). `observation_log.jsonl` — per-call reasoning + args + result + risk + role.
 - `{biologist,ai-ml-scientist,comp-biologist}_observation_log.jsonl` / `_reasoning.jsonl` / `_reasoning_review.md` — per-role traces (the `_reasoning.jsonl` is the untruncated `record_step` reasoning; `_reasoning_review.md` is the graded `agenticcre review` output).
 - `biologist_report.json` / `ml_prediction_report.json` / `interpretation_report.json` — per-role structured reports.
-- `ism_*.csv` — the 6 ISM optimization trajectories (one per seed × objective).
-- `ranked_candidates.csv` — the Pareto-ranked table. `reasoning_trace.json` / `transcript.md` — full trace / human-readable conversation.
+- `reasoning_trace.json` / `transcript.md` — full trace / human-readable conversation.
 
 ## Provenance
-- **Run:** SLURM job 33909994, 2026-06-10, model `claude-opus-4-7`, ~4h31m, $8.33. Scratch run dir: `…/mhb_16hpf_demo/20260609_222328_bd405893/`.
-- **Code:** branch `mhb-demo-followup` / PR #186 (multi-objective sweep + Pareto ranking + the 3 bug fixes + cost instrumentation).
-- Re-render the HTML for any session: `python scripts/e2e-tests/render_mhb_trace_html.py --session <dir> --out trace.html --log-file observation_log.jsonl --report master_report.json --all-roles`.
+- **Run:** 2026-06-10, model `claude-opus-4-7`, ~4h31m.
+- **Code:** PR #186 (multi-objective sweep + Pareto ranking + the 3 bug fixes + cost instrumentation).
+- Re-render the HTML for any session: `python _archive/scripts-2026-06/e2e-tests/render_mhb_trace_html.py --session <dir> --out trace.html --log-file observation_log.jsonl --report master_report.json --all-roles`.
 
 ## Caveats
 - **The biologist pre-screened by model score in this run, which D-11 forbids** (issue #252, fixed after this run). The biologist agent held `predict_activity` and called it 17 times on its own candidates. Its `record_step` reasoning names the act: "Pre-screen the 11 endogenous ATAC-anchored candidates with Decima", and "the audit-grade MHB-specific activity readout the ML scientist will use to rank warm-start seeds" — the second is the D-13 forward pass, run by the wrong role. `master_report.json` carries the residue: `decima_prescreen_{mean,max,min,std}` on the biologist candidates, plus `decima_task_idx_mhb_16hpf`, `decima_cargo` and `decima_target_track_value` in the gitignored `biologist_report.json`. None of those keys are in `RECOMMENDED_PROVENANCE_KEYS`.
@@ -46,8 +50,7 @@ One example connects all three observations in the same run. In the local Zebrah
   **The candidate ranking is unaffected.** `rank_formula` in this report is `0.40*de_rank_norm + 0.25*lit_norm + 0.15*atac_norm + 0.20*specificity_z_norm` — the prescreen values never entered `rank_score`, and no candidate was dropped on them (the one documented drop, fgf8a, cites V3 z-scores). So the D-12 claim that biological selection used DE rank, literature and ATAC/specificity holds for this run. What fails is D-11's role separation: the biologist should not have run the predictor at all. The tool grant is closed on `main`; the numbers above are left in place as the historical record.
 - **Polygraph naturalness/OOD values predate the fix** — any naturalness/OOD polygraph values in
   `run2_full_pipeline_trace.html` were produced by a synthetic-reference fallback (unseeded random
-  reference) and are INVALID; do not cite them. See
-  `docs/superpowers/specs/2026-07-23-polygraph-real-references-design.md`. The public correction
+  reference) and are INVALID; do not cite them. The public correction
   is `docs/limitations.md` section 3.
 
   **Widened 2026-09-17. The same values are in three more tracked files in this bundle** and were

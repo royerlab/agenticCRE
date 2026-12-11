@@ -358,15 +358,4 @@ Analysis script: `scripts/run-ISM/analyze_celltype_profiles.py`
 | `docs/lessons/objective-function-evaluation-protocol.md` | Mandatory per-celltype evaluation protocol |
 | `docs/research/objective-functions/MATHEMATICAL_RATIONALE.md` | Gradient analysis: why log-gap wins |
 | `docs/research/objective-functions/TEMPORAL_OBJECTIVE_IMPLEMENTATION.md` | Temporal multi-timepoint objective extensions |
-| `scripts/plotting/` | Publication figures visualizing the benchmark results |
 | `src/agenticcre/tools/zebrafish_decima_tools.py` | Canonical implementation of all 9 modes |
-
----
-
-## Open Questions
-
-1. **Multi-celltype generalization**: Does log_gap's superiority hold for non-neural targets (adaxial cell, blood, liver)?
-2. **Beam search**: Can AdaBeam rescue collapsed objectives (min_gap, bent variants)?
-3. **Detection threshold**: What is the actual autofluorescence floor in lightsheet? If >0.5, log_gap's target=1.68 may be marginal.
-4. **Temporal optimization**: How to extend log_gap to joint multi-timepoint specificity?
-5. **Seed sensitivity**: How much does the starting sequence (currently gReLu random seed=42) affect final outcome?

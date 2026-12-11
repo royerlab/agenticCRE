@@ -1,9 +1,6 @@
 # The published DanioDecima checkpoint is the wrong one
 
-**Status:** open. The fix is a Zenodo re-upload, which only the record owner can do.
-**Found:** 2026-09-10, while making the AgenticCRE CLI installable on a laptop.
-**Affects:** Zenodo record 20348536, and anyone who downloads a DanioDecima checkpoint from it.
-**Repo handing this off:** `royerlab/agenticCRE`, branch `feat/desktop-install`.
+Status: resolved. The current deposit, Zenodo record 23699899, publishes the epoch-5 checkpoint with MD5 c15bb5c184ac8685253dde9b1fc01388, and src/agenticcre/data/data_manifest.yaml pins it. Record 20348536 published different bytes under the same filename and is superseded.
 
 ## Summary
 

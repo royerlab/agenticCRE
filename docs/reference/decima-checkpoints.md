@@ -1,6 +1,6 @@
 # Model Checkpoints for Directed Evolution
 
-This document explains the model checkpoints used in the directed evolution pipeline (`9_design/`) and clarifies the relationship between pretrained weights and fine-tuned checkpoints.
+This document explains the model checkpoints used in the directed evolution work in this repository and clarifies the relationship between pretrained weights and fine-tuned checkpoints.
 
 ## Overview: The Checkpoint Chain
 
@@ -173,21 +173,6 @@ The actual checkpoint file will be in:
 version_0/checkpoints/epoch=N-step=M.ckpt
 ```
 
-## Attribution Analysis Checkpoints
-
-Attribution analysis (in `5_specificity/`) uses a different set of checkpoints from an earlier training run:
-
-```python
-ckpts = [
-    '/gstore/data/resbioai/grelu/decima/20240823/lightning_logs/kugrjb50/checkpoints/epoch=3-step=2920.ckpt',
-    '/gstore/data/resbioai/grelu/decima/20240823/lightning_logs/i68hdsdk/checkpoints/epoch=2-step=2190.ckpt',
-    '/gstore/data/resbioai/grelu/decima/20240823/lightning_logs/0as9e8of/checkpoints/epoch=7-step=5840.ckpt',
-    '/gstore/data/resbioai/grelu/decima/20240823/lightning_logs/i9zsp4nm/checkpoints/epoch=8-step=6570.ckpt',
-]
-```
-
-These are 4 training replicates from the **20240823** experiment, representing an ensemble of models for robust attribution calculation.
-
 ## Initial Zebrafish Tissue-Level Checkpoints (Historical)
 
 Before the cell-type-specific experiments documented above, the initial directed evolution and ISM work used **tissue-level** zebrafish models. These checkpoints predate the 16-model systematic experiments.
@@ -252,5 +237,3 @@ The `5ly2p4gy` checkpoint represents the transitional model between the original
 
 - Model initialization: `decima-main/src/decima/decima_model.py`
 - Fine-tuning script: `decima-main/scripts/finetune.py`
-- Evolution pipeline: `9_design/00_evolve_combined.py`
-- SLURM launcher: `9_design/00_submit_evolve_combined.sh`

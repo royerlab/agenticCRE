@@ -97,7 +97,7 @@ response = client.messages.create(model="test", messages=[])
 from agenticcre.sdk.tools.registry import handle_tool_call
 import json
 
-result = handle_tool_call("decima_filter_tasks", {"celltype": "myotome", "timepoint": "16hpf"})
+result = handle_tool_call("decima_filter_tasks", {"target_celltype": "myotome", "timepoint": "16hpf"})
 with open("tests/fixtures/tool_responses/decima_filter_tasks/myotome_16hpf.json", "w") as f:
     json.dump(result, f, indent=2)
 ```
@@ -171,15 +171,8 @@ tail -f logs/e2e_test_<jobid>_output.log
 
 ## What CI covers
 
-A hosted runner and the HPC login node run different parts of this suite, and eight tests run
-in neither. Measured 2026-11-25 at `b24f6bbe`:
-
-| | hosted runner (CI) | HPC login node |
-|---|---|---|
-| collected | 5270 | 5270 |
-| skipped | 176 | 11 |
-
-One of those 176 is a whole module of fourteen tests, skipped at collection and counted once.
+A hosted runner and the HPC login node run different parts of this suite, and some tests run
+in neither.
 
 Before you read a green CI as a clean suite, read
 [`docs/reference/ci-test-coverage.md`](../docs/reference/ci-test-coverage.md). It lists every

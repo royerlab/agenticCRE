@@ -15,10 +15,6 @@ The fix is normalized equality, widened only by a declared orthologue map,
 ``TF_ALIAS_GROUPS``. Equality alone would drop the cross-species matches that
 ``_normalize_tf_name`` cannot bridge, so the map carries them.
 
-This file is ported from ``eabc7380`` on ``origin/cre-designbench``. Only the
-``motif_validate_tools`` part of that commit is ported: ``main`` rewrote
-``jaspar_tools``, ``comp_bio_tools`` and ``motif_window_tools`` on its own.
-
 ANTI-VACUITY FLOOR. The end-to-end test asserts the scan ran and returned
 more than 20 motifs before it grades any name, and asserts that genuine
 markers that WERE scanned are still credited. Without both halves it passes
@@ -29,8 +25,8 @@ from __future__ import annotations
 
 import pytest
 
-#: The armA_L4 olig2 candidate, verbatim from that run's jaspar_scan call
-#: (digest tool_call index 116, args.sequence, 200 bp).
+#: An olig2 candidate, verbatim from a benchmark run's jaspar_scan call
+#: (200 bp).
 REAL_SEQ = (
     "GCCGCGGCAGCCCCCAGTAAGTTACTGGCTGACTGAGGATACTTTGCAGCCGGGTGGTCCTTT"
     "GTCAGCAGGGGCTTCGCCTTACAAGGGGCTTTGTATTTGTAATCTGGGTACTCCTTCATGTGC"

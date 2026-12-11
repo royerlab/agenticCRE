@@ -5,7 +5,7 @@
 > it rates 6 as needing no change and 8 as needing modification. It ships because
 > `data/celltype_tissue_groups_refined.json` names it as its `validation_source`, and that
 > JSON is loaded by `src/agenticcre/design/multi_tissue_loss.py` and
-> `src/agenticcre/utils/gene_lookup.py`. Three bounds apply.
+> `src/agenticcre/utils/gene_lookup.py`. Four bounds apply.
 >
 > - **The group memberships do not cover the 154 cell types.** The 14 group sizes printed
 >   below sum to 119, so 35 labels sit in no group. In the JSON the 14 groups hold 125
@@ -15,6 +15,8 @@
 > - **The 14 is a count of proposed groups, not of cell types.** Do not cite this file as
 >   support for a "14 cell types" framing. The cell-type numbers for this project are 154
 >   anatomical labels and 304 task heads.
+> - **The indented passages below are presented as quotations but were not checked against the cited
+>   papers.** Read them as paraphrase and verify any statement you rely on.
 >
 > No result in this release depends on these groupings. See
 > [`docs/limitations.md` §14](../limitations.md).
@@ -309,7 +311,7 @@ This is NOT a minor distinction - it reflects divergent mesodermal patterning, d
 **Separate Origins**:
 > "During early embryogenesis, heart and skeletal muscle progenitor cells derive from distinct regions of the mesoderm—the lateral plate mesoderm and paraxial mesoderm, respectively." (Buckingham & Meilhac, 2011)
 
-> "In zebrafish, cardiac progenitors are specified at 5 hpf in the lateral marginal zone, expressing nkx2.5 and gata5. These cells migrate anteriorly to form the cardiac disc, which fuses at the midline to form the primitive heart tube." (Stainer & Fishman, 1992)
+> "In zebrafish, cardiac progenitors are specified at 5 hpf in the lateral marginal zone, expressing nkx2.5 and gata5. These cells migrate anteriorly to form the cardiac disc, which fuses at the midline to form the primitive heart tube." (Stainier & Fishman, 1992)
 
 **Distinct Regulatory Networks**:
 > "Skeletal myogenesis is controlled by the MyoD family of myogenic regulatory factors (MyoD, Myogenin, Myf5, Mrf4). Cardiac myogenesis, in contrast, depends on GATA and NK-2 transcription factors (GATA4-6, Nkx2.5) and does not require MyoD factors." (Olson & Schneider, 2003)
@@ -1368,36 +1370,6 @@ This creates confusion about grouping logic:
 
 ---
 
-## Implementation Checklist
-
-### Phase 1: High Priority Changes (Clear developmental basis)
-
-- [ ] **Group 4 → 5**: Move cardiac muscle, cardiac muscle cell to Cardiac group
-- [ ] **Group 4**: Rename to "Skeletal Muscle"
-- [ ] **Group 6 → 7**: Move blood vasculature to Vascular group
-- [ ] **Group 7**: Rename to "Vascular/Endothelial"
-- [ ] **Group 9 → 2**: Move cranial cartilage, chondrocranium, head mesenchyme to Neural Crest
-- [ ] **Group 12 → 2**: Move immature Schwann cell to Neural Crest
-- [ ] **Group 2**: Expand neural crest derivatives
-- [ ] **Group 9**: Rename to "Appendicular/Fin Mesenchyme"
-- [ ] **Group 9**: Remove or separate "lateral plate mesoderm"
-
-### Phase 2: Medium Priority Changes (Some ambiguity)
-
-- [ ] **Group 10**: Decide on YSL (remove, annotate, or separate extraembryonic group)
-- [ ] **Group 12**: Distribute progenitor celltypes to lineage groups OR redefine inclusion criteria
-- [ ] **Group 9**: Check dermal bone origin (NC vs mesodermal), split accordingly
-
-### Phase 3: Validation
-
-- [ ] Verify all celltypes assigned to exactly one group
-- [ ] Check that revised groups maintain developmental coherence
-- [ ] Update similarity matrix analysis with new groupings
-- [ ] Document rationale for all changes
-- [ ] Get feedback from developmental biologists
-
----
-
 ## Biological Principles for Grouping
 
 Based on comprehensive literature review, these are the key principles for tissue grouping:
@@ -1472,7 +1444,7 @@ Groups should share transcription factor programs:
    - Development 128: 3477-3487
    - Detailed analysis of endoderm derivatives
 
-5. **Stainer & Fishman (1992)** "Patterning the zebrafish heart tube"
+5. **Stainier & Fishman (1992)** "Patterning the zebrafish heart tube"
    - Development 116: 373-382
    - Classic paper on cardiac development
 
@@ -1607,14 +1579,8 @@ These refined groupings will enable:
 - **Better alignment with developmental hierarchy** (for tiered optimization)
 - **More interpretable results** (groups match biological understanding)
 
-**Next Steps**:
-1. Review recommendations with team
-2. Implement high-priority changes
-3. Update similarity analysis with refined groupings
-4. Test reward functions with new tissue structure
-
 ---
 
 **Document Version**: 1.0
 **Last Updated**: 2025-12-08
-**Status**: Ready for implementation
+**Status**: Proposal

@@ -1,21 +1,20 @@
-"""Regression tests for run4 defect D18: known-CRE lookup fault isolation.
+"""Regression tests for known-CRE lookup fault isolation.
 
-In run3 the ENCODE SCREEN primary endpoint refused every connection and the
-fallback answered POST with HTTP 405. Three of the four mammalian runs
-(armA_X1, armA_X2, armA_X4) lost the endogenous-CRE warm-start arm outright.
-armA_X3 lost it at idx 12-16, guessed ``sources=["refseq"]`` at idx 20 and was
-rejected, then recovered 25/29/47/38 elements at idx 26-29 by passing
-``sources=["ncbi_rfe"]`` by hand -- which is also the proof that RefSeq was up
-the whole time. Four faults produced that:
+In an earlier benchmark the ENCODE SCREEN primary endpoint refused every
+connection and the fallback answered POST with HTTP 405. Three of the four
+mammalian runs lost the endogenous-CRE warm-start arm outright. The fourth lost
+it at first, guessed ``sources=["refseq"]`` and was rejected, then recovered
+elements by passing ``sources=["ncbi_rfe"]`` by hand -- which is also the proof
+that RefSeq was up the whole time. Four faults produced that:
 
 * ``fetch_known_cres`` had no per-source ``try``/``except``, so the ENCODE
   ``RuntimeError`` aborted the call before ``fetch_ncbi_rfe_cres`` ran --
-  armA_X2 then reported RefSeq Functional Elements as unreachable with no
+  one run then reported RefSeq Functional Elements as unreachable with no
   request sent;
 * the error text merged one outage and one method rejection into a single
   "failed for all endpoints" blob carrying the raw urllib3 object repr;
 * the endpoint list was hardcoded, so recovery needed a code change; and
-* ``entrez_request`` bounded nothing, so armA_X3's last call died on the
+* ``entrez_request`` bounded nothing, so the last call of one run died on the
   1800 s MCP idle limit instead of on a network error.
 
 Three mechanisms from the first submitted fix are tested against here, not for:
@@ -92,7 +91,7 @@ def _one_row_ncbi_frame() -> pd.DataFrame:
 
 
 def _refused() -> Exception:
-    """run3's primary-endpoint failure, verbatim in shape."""
+    """The primary-endpoint failure of the earlier benchmark, verbatim in shape."""
     import requests
 
     return requests.exceptions.ConnectionError(
@@ -105,7 +104,7 @@ def _refused() -> Exception:
 
 
 def _http_405() -> Exception:
-    """run3's fallback-endpoint failure: the URL does not accept POST."""
+    """The fallback-endpoint failure of the earlier benchmark: the URL does not accept POST."""
     import requests
 
     class _Resp:
@@ -146,7 +145,7 @@ def _screen_payload() -> dict[str, Any]:
 
 
 def _run3_encode_failure(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
-    """Make the ENCODE arm fail exactly as it did in run3, cache-free."""
+    """Make the ENCODE arm fail exactly as it did in the earlier benchmark, cache-free."""
     import requests
 
     from agenticcre.annotations import encode_screen
@@ -237,7 +236,7 @@ def test_partial_failure_note_is_absent_when_every_source_succeeds(
 
 
 def test_encode_outage_does_not_suppress_ncbi_rfe(monkeypatch: pytest.MonkeyPatch) -> None:
-    """armA_X2 reported RefSeq unreachable without a request being sent."""
+    """One run reported RefSeq unreachable without a request being sent."""
     from agenticcre import annotations
     from agenticcre.annotations import encode_screen, gene_coords, ncbi_rfe
 
@@ -368,7 +367,7 @@ def test_error_text_separates_unreachable_from_method_rejected(
     assert "urllib3" not in message
     assert "Max retries exceeded" not in message
     # And the source that still works has to be named, not rediscovered by hand
-    # the way armA_X3 rediscovered it at idx 20-26.
+    # the way an earlier run rediscovered it.
     assert 'sources=["ncbi_rfe"]' in message
 
 
@@ -602,7 +601,7 @@ def _within(limit: float, call):
     """Run ``call`` and fail if it outruns ``limit`` seconds.
 
     An unbounded request against a server that never answers hangs forever --
-    which is what killed armA_X3 on the 1800 s MCP idle limit. Running it on a
+    which killed an earlier run on the 1800 s MCP idle limit. Running it on a
     side thread turns that hang into a fast, readable failure instead of a
     stalled test session.
     """
@@ -670,7 +669,7 @@ def test_bound_bites_on_the_header_phase(monkeypatch: pytest.MonkeyPatch) -> Non
 
 
 def test_bound_bites_on_the_deferred_body_read(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The stall that killed armA_X3: headers arrive, the body never does.
+    """The stall that killed an earlier run: headers arrive, the body never does.
 
     ``entrez_request`` has already returned by then -- ncbi_rfe.py:81-83 reads
     the handle afterwards through ``SeqIO.read``. The bound has to be on the
@@ -717,8 +716,8 @@ def test_failure_reason_names_the_exception_type(
     ``fetch_known_cres`` now wraps each source in ``except Exception``, so a bug
     in a parser arrives on the same path as a network fault.
     ``KeyError("chrom")`` stringifies to ``"'chrom'"``, which named neither the
-    fault nor its kind: the note read ``ncbi_rfe: 'chrom'``. The run4 triage
-    asks for a loud, actionable failure, and a message the agent cannot act on
+    fault nor its kind: the note read ``ncbi_rfe: 'chrom'``. The benchmark triage
+    asked for a loud, actionable failure, and a message the agent cannot act on
     fails that whether or not it is loud.
     """
     from agenticcre import annotations

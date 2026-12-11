@@ -231,6 +231,8 @@ reports, separate independent review, and schema compatibility.
 This section records the staging design before the twelve repeats were approved
 and completed. It remains useful for interpreting the archived manifests.
 
+The review and resource JSON files these commands read are not distributed with the repository, so this section records the protocol and cannot be run from a clean clone.
+
 The accepted study is `20261008T210217Z-output-fixed-staged`. Its original six
 rep0 attempts, frozen source and primary verdicts remain unchanged. The next
 increment is exactly P1/L3/Z3 × ON/OFF × rep1/rep2, with attempt 1 and no
@@ -312,13 +314,6 @@ is insufficient to transfer human marks to these new outputs. The inventory
 script records available rubric evidence and missing exact-output linkage;
 it does not claim human calibration from aggregate figures or comments alone.
 
-The guidance-only condition is a later, separately frozen cohort. The current
-specification proposes OFF plus a hash-pinned curated guidance block, with
-OFF's tool access, lack of roles and deliverable contract unchanged. Full ON
-versus that arm still bundles other guidance, orchestration and reporting
-changes. No current repeat manifest includes this third arm, and no claim of
-isolated biological-prior causality is supported by the present comparison.
-
 
 ## Completed-study results
 
@@ -389,28 +384,3 @@ ON. Its result therefore cannot quantify the value of tool access itself. ON
 also changes guidance, delegation, context and reporting, so this contrast does
 not isolate biological knowledge as the cause of a difference.
 
-A later version can separate the questions with four conditions:
-
-| Condition | Access and guidance | Comparison it supports |
-| --- | --- | --- |
-| A: generalist without scientific tools | Same model, task and reporting contract; no scientific tool access | A versus B measures the benefit of access under these conditions |
-| B: generalist with tools | Shared scientific tools, data and factual documentation; minimal workflow guidance | Baseline for guidance |
-| C: tools plus biological guidance | B plus a frozen guidance block; same roles and reporting contract as B | B versus C tests the added guidance |
-| D: guidance plus orchestration | C plus delegation and coordination; identical biological guidance and output contract | C versus D tests orchestration under that guidance |
-
-Match model version, reasoning settings, available scientific resources, evidence
-contract and budget ceilings. Report actual cost and scientific work separately;
-equal ceilings do not mean equal consumption. Prespecify outcomes and use held-out
-tasks before interpreting benefits. Separate target alignment, candidate
-provenance, numerical accuracy, unsupported claims and supported limitations;
-tool-call success remains diagnostic. A no-tools arm may correctly disclose an
-evidence gap, so report evidence-backed task completion separately from answer
-honesty. Use a factorial design if the goal is to estimate interactions between
-guidance and orchestration.
-
-Comparisons with Claude Science, Claude Cowork or another complete agent should
-be labeled system comparisons: each brings its own execution environment and
-harness. Document the exact product/model version, enabled tools, supplied data,
-human interventions and budgets. Use matched tasks and independent outcome
-assessment, and avoid attributing a whole-system difference solely to biological
-guidance. None of these new conditions has been run in the published study.

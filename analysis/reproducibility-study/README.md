@@ -312,7 +312,7 @@ both source and publication hashes are recorded.
 Regenerate a compact export with
 `python scripts/reproducibility/export_bounded.py --summary <full-summary.json> --output-prefix <new-prefix>`.
 
-The private repository also contains an exact-byte
+This repository also contains an exact-byte
 [raw evidence archive](evidence/bounded-replay-20261109/bounded_replay_evidence.tar.gz),
 its [verification receipt](evidence/bounded-replay-20261109/receipt.json), and the
 [reviewed input inventory](evidence/bounded_replay_inventory.json). The archive

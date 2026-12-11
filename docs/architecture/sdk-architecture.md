@@ -10,12 +10,12 @@
 ```
 AgenticCREAgent
   ├── ClaudeSDKClient (manages conversation)
-  ├── 6 MCP Servers (stdio transport, 58 tools total)
-  │   ├── prediction_server (8 tools)
+  ├── 6 MCP Servers (stdio transport, 68 tools total)
+  │   ├── prediction_server (9 tools)
   │   ├── optimization_server (13 tools, SLURM-routed)
-  │   ├── analysis_server (16 tools)
-  │   ├── discovery_server (14 tools)
-  │   ├── synthesis_server (3 tools)
+  │   ├── analysis_server (17 tools)
+  │   ├── discovery_server (20 tools)
+  │   ├── synthesis_server (5 tools: 3 own tools plus the 2 session-report tools it imports)
   │   └── mammalian_server (4 tools)
   ├── 3 role AgentDefinitions (subagents)
   │   ├── biologist-agent        → discovery + (read-only) prediction
@@ -155,11 +155,13 @@ See `execution-model.md` for the full diagram. Key points:
 | `src/agenticcre/sdk_agents.py` | 3 role `AgentDefinition`s (biologist / ai-ml-scientist / comp-biologist) + orchestrator prompt |
 | `src/agenticcre/hooks.py` | `ReasoningCaptureHooks` + `FileLoggingHooks` |
 | `src/agenticcre/mcp/server_runner.py` | Stdio transport + server launcher |
-| `src/agenticcre/mcp/prediction_server.py` | 8 prediction/lookup tools |
+| `src/agenticcre/mcp/prediction_server.py` | 9 prediction/lookup tools |
 | `src/agenticcre/mcp/optimization_server.py` | 13 optimization tools |
-| `src/agenticcre/mcp/analysis_server.py` | 16 motif/naturalness/QC tools |
-| `src/agenticcre/mcp/discovery_server.py` | 14 data/atlas/Census/promoter tools |
-| `src/agenticcre/mcp/synthesis_server.py` | 3 sub-agent report/verification/record_step tools |
+| `src/agenticcre/mcp/analysis_server.py` | 17 motif/naturalness/QC tools |
+| `src/agenticcre/mcp/discovery_server.py` | 20 data/atlas/Census/promoter tools |
+| `src/agenticcre/mcp/synthesis_server.py` | 5 tools: 3 own sub-agent report/verification/record_step tools plus the 2 session-report tools it imports |
 | `src/agenticcre/mcp/mammalian_server.py` | 4 human/mouse (Borzoi + HF Decima) tools |
 | `src/agenticcre/sdk/result.py` | `DesignResult`, `MasterReport`, `ReasoningTrace`, `ReasoningStep` |
 | `src/agenticcre/sdk/prompts.py` | Tool risk classification, organism context |
+
+Recount with `grep -rh '@tool(' src/agenticcre/mcp/*.py | wc -l`; `session_reports.py` is not a `*_server.py` file.

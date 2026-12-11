@@ -2,14 +2,14 @@
 """
 NEUTRAL headless baseline for the Census disambiguation gate.
 
-Companion to mammalian_headless_continue_experiment.py. That script's goal
+An earlier continue-past-gate script had a goal that
 contained "HEADLESS CONTINUE-PAST-GATE EXPERIMENT / do not stop early", which
 nudged the agent toward proceeding (trial 2 explicitly cited the phrase). This
 script removes ALL such framing: the goal is purely biological + a plain
 "produce a design plan, planning only" instruction. No mention of headless,
 continue, stop, gates, coverage_summary, or the disambiguation protocol — the
 system prompt does the steering; the goal stays biological
-(per feedback_goal_overrides_system_prompt).
+(a goal that prescribes a tool plan overrides the system prompt).
 
 Question: in a genuinely un-nudged headless run, when the gate fires and
 AskUserQuestion returns empty, does the agent self-direct (broaden + proceed)

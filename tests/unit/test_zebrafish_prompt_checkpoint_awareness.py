@@ -12,7 +12,7 @@ Measured on this tree before the fix: the zebrafish orchestrator prompt was
 DanioCell stage bins.
 
 Which checkpoint loads is decided by the `decima_checkpoint` path key, not by a
-CLI flag. On the batch worktree that key names the DanioCell (V3) arm, whose
+CLI flag. When that key names the DanioCell (V3) checkpoint, its
 stage vocabulary shares NO string with Zebrahub's. So every agent was told, in
 its system prompt, to use stage strings that match zero heads in the model it
 was about to call.
@@ -68,8 +68,8 @@ from agenticcre.sdk.tools.atlas_tools import (
 # ---------------------------------------------------------------------------
 
 # `n_tasks` is what distinguishes the two head spaces (1047 vs 304). It does NOT
-# distinguish a pretrained arm from a random-init one — all eight DanioCell
-# siblings report 1047 — but the arm does not change the stage vocabulary, which
+# distinguish a pretrained model from a random-init one — all DanioCell
+# variants report 1047 — but that choice does not change the stage vocabulary, which
 # is all these prompts publish.
 _HPARAMS = "data_params: {{}}\nmodel_params:\n  init_mode: pretrained\n  n_tasks: {n}\n"
 
@@ -118,8 +118,8 @@ def _all_prompts():
 
     Both orchestrator builders are included on purpose: `agent.py` calls
     `sdk_agents.get_orchestrator_prompt_for_sdk`, not
-    `prompts.get_orchestrator_prompt`, and an earlier fix that wired only the
-    latter was dead code for a whole pilot.
+    `prompts.get_orchestrator_prompt`, and wiring only the
+    latter leaves the prompt the agent receives unchanged.
     """
     from agenticcre.sdk_agents import (
         get_ai_ml_scientist_agent,
@@ -561,7 +561,7 @@ def test_the_baseline_arm_publishes_the_configured_vocabulary(tmp_path):
 
     That key stays Zebrahub-pinned (tests/unit/test_stage_vocabularies.py owns
     that invariant), so the baseline printed the ten Zebrahub strings under a
-    DanioCell config — the very defect the arm is meant to measure against.
+    DanioCell config — the defect the baseline is meant to measure against.
     """
     _configure(tmp_path, 1047)
     from agenticcre.sdk_agents import get_baseline_prompt_for_sdk

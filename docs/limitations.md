@@ -294,7 +294,7 @@ grep -n 'seed: int = 42' src/agenticcre/sdk/tools/decima_tools.py
 
 ## 7. The imaging intensity ratios sit on non-linear data
 
-**Where the claim is.** `analysis/wetlab-validation-imaging/README.md`. It reports a
+**Where the claim is.** `analysis/wetlab-validation-imaging/README.md` (wet-lab imaging bundle, not distributed with this repository). It reports a
 brightfield frame mean of 32,678 against 11,736, an off-embryo background ratio of 1.83×, a
 +3,410 count offset, an agreement of 2.3% between arms, and p99.9 values of 12,392 and 9,713.
 
@@ -324,7 +324,6 @@ gamma at all.
 **How to check.**
 
 ```bash
-grep -n 'ratio of 1.83x\|p99.9' analysis/wetlab-validation-imaging/README.md
 grep -n 'gamma_applied\|ignored_leica_fields' scripts/wetlab_validation/07_render_lif.py
 grep -ic gamma scripts/wetlab_validation/06_quantify.py    # 0
 ```
@@ -334,7 +333,7 @@ grep -ic gamma scripts/wetlab_validation/06_quantify.py    # 0
 ## 8. The wet-lab arms differ in more than the enhancer, and there is no negative control
 
 **Where the claim is.** `analysis/wetlab-validation-imaging/README.md` and
-`analysis/wetlab-validation-imaging/c03-negative-result.md`.
+`analysis/wetlab-validation-imaging/c03-negative-result.md` (wet-lab imaging bundle, not distributed with this repository).
 
 **What is true.** The README already records the promoter confound and states that the
 brightness comparison is not an enhancer comparison. Two further bounds belong with it.
@@ -356,7 +355,6 @@ mNeonGreen in injected F0 embryos, beside a working positive control. Nothing st
 **How to check.**
 
 ```bash
-grep -n 'promoter architecture\|not.*an enhancer comparison' analysis/wetlab-validation-imaging/README.md
 grep -n 'no negative control' analysis/wetlab-validation-imaging/README.md
 sed -n '1,40p' analysis/wetlab-validation-imaging/c03-negative-result.md
 ```

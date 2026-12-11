@@ -1,4 +1,4 @@
-"""D21 regression: the revise gate's two inputs must have a stated source.
+"""Regression: the revise gate's two inputs must have a stated source.
 
 ``has_blocking_issues`` is declared a deterministic gate — True iff one
 ``blocking_issues`` entry is severity HIGH AND a redesign could plausibly fix
@@ -10,7 +10,7 @@ source the sub-agent could read:
 * ``severity`` did have a source (the mandated Step 3 per-celltype re-score)
   but the prompt never bound it to a number, so it too was judged.
 
-Consequence: armA_P1_rep00 closed round 1 at False with 3 off-targets above
+Consequence: one benchmark run closed round 1 at False with 3 off-targets above
 target and 8 of 8 above 50% of target, one revise round unspent, after
 stating its own <50%-of-target criterion and showing the violation.
 
@@ -56,7 +56,7 @@ def test_qc_pass_is_blind_to_the_band_the_gate_cares_about():
     The off-target hard fail triggers only ABOVE 1.0x target, and the
     >50%-of-target warning only above a count of 5. Making
     compute_qc_score the exclusive severity source would therefore make the
-    gate necessarily False on exactly armA_P1_rep00's band.
+    gate necessarily False on exactly that run's band.
     """
     report = compute_qc(
         sequence=SEQ,
@@ -80,7 +80,7 @@ def test_severity_is_bound_to_the_declared_tolerance_threshold():
     assert "ONLY source of ``severity``" in flat
     assert "strict < 25% of target, balanced < 50%, permissive < 75%" in flat
     # Protects: the fallback when the clarification gate was disabled, as it
-    # was in armA_S5_rep00. Without a named default the agent judges again.
+    # was in one benchmark run. Without a named default the agent judges again.
     assert "default to **balanced**" in flat
 
 
@@ -144,14 +144,14 @@ def test_the_reason_is_recorded_on_the_entry():
 def test_qc_precedence_is_one_directional():
     """Protects the loosening the measurement above rules out. A rejected
     draft said "A ``PASS`` contributes no entry", which would have made the
-    gate necessarily False on armA_P1_rep00's band."""
+    gate necessarily False on that run's band."""
     flat = _prompt()
     assert "A ``PASS`` or a ``WARN`` NEVER removes, clears or downgrades" in flat
     assert "A ``PASS`` contributes no entry" not in flat
 
 
 def test_the_gate_does_not_depend_on_a_qc_call():
-    """armA_C1_rep00 made zero compute_qc_score calls, and no step mandates
+    """One benchmark run made zero compute_qc_score calls, and no step mandates
     one."""
     flat = _prompt()
     assert "the gate must not depend on one" in flat
@@ -237,7 +237,7 @@ def test_the_revise_handoff_carries_the_two_gate_fields():
 # The naming note.
 # =====================================================================
 def test_the_naming_convention_is_not_a_scientific_limitation():
-    """armA_C1_rep00 shipped the naming-convention compliance as
+    """One benchmark run shipped the naming-convention compliance as
     limitations[5], describing a reference its report did not contain.
 
     Asserted on the built orchestrator prompt, because the NAMING NOTE lives

@@ -3,17 +3,16 @@ role: mammalian-design-blueprint
 loaded_when: "reference blueprint for human/mouse CRE workflows; not appended to agent prompts yet"
 status: not-yet-integrated
 spec_anchors:
-  - mammalian parallel track Phase 6
-  - PR stack Phases 2-5 (annotations, atlas helpers, SDK wrappers, Decima-HF loader)
+  - mammalian parallel track
+  - PR stack (annotations, atlas helpers, SDK wrappers, Decima-HF loader)
 ---
 
 # mammalian — SKILL blueprint
 
-This directory documents the Phase 6 mammalian design workflows for **human**
+This directory documents the mammalian design workflows for **human**
 and **mouse** CRE design. The file is intentionally marked
 ``not-yet-integrated``: the SDK skill loader discovers it, but ``load_skill``
-returns an empty string until we explicitly wire mammalian skills into the
-agent after the zebrafish wet-lab handoff.
+returns an empty string until mammalian skills are wired into the agent prompts.
 
 ## Available workflow documents
 
@@ -26,15 +25,15 @@ agent after the zebrafish wet-lab handoff.
 
 ## Current tool surface
 
-Phase 4 added SDK wrappers under ``agenticcre.sdk.tools.mammalian_tools``:
+The SDK wrappers live under ``agenticcre.sdk.tools.mammalian_tools``:
 
 - ``mammalian_predict``
 - ``mammalian_optimize``
 - ``mammalian_known_cres``
 - ``mammalian_list_celltypes``
 
-Phase 7 will expose these through a dedicated mammalian MCP server. Until then,
-these docs are workflow guidance for developers and reviewers, not prompt text
+`src/agenticcre/mcp/mammalian_server.py` serves these four tools (`mammalian_predict`, `mammalian_optimize`, `mammalian_list_celltypes`, `mammalian_known_cres`).
+These docs are workflow guidance for developers and reviewers, not prompt text
 loaded into an active agent.
 
 ## Guardrails

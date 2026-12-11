@@ -29,7 +29,7 @@ Both approaches use the same Decima checkpoint (zebrafish-fine-tuned), but diffe
 | **Loss Function** | SimpleLoss (target - λ × off-target) | Specificity (target - background) |
 | **ISM Implementation** | gReLU's `evolve()` (GPU batching) | Custom loop (position-by-position) |
 | **Early Stopping** | Fixed iterations | Convergence detection |
-| **Speed** | ~30-100x faster | Slower but more realistic |
+| **Speed** | Faster | Slower but more realistic |
 | **Use Case** | Quick design iterations | Experimental validation |
 
 ---
@@ -326,15 +326,9 @@ print(f"Total length: {len(full_construct)} bp")
 
 ## Performance Comparison
 
-### Speed Test: 200 bp Element, 20 Iterations
+### Speed
 
-| Metric | gReLU Approach | Zebrafish-Specific |
-|--------|----------------|-------------------|
-| Model loading | ~30 seconds | ~60 seconds |
-| Single prediction | ~0.1 seconds | ~0.5 seconds |
-| ISM iteration (600 variants) | ~3 seconds | ~5 minutes |
-| Total time (20 iterations) | ~1-2 minutes | ~1.5 hours |
-| **Speedup** | **~45x faster** | Baseline |
+The gReLU approach is faster. This document gives no measured timings.
 
 **Why is gReLU faster?**
 1. Batch prediction: All 600 variants predicted in parallel
@@ -518,28 +512,6 @@ print(tools.task_df['timepoint'].unique())
 
 ---
 
-## Future Improvements
-
-### Possible Enhancements:
-
-1. **Hybrid Approach:**
-   - Use gReLU for initial design (fast)
-   - Refine with zebrafish-specific (context-aware)
-
-2. **Batch Genomic Context:**
-   - Modify zebrafish-specific to support batching
-   - Maintain context while gaining speed
-
-3. **Multi-Cargo Support:**
-   - Design elements compatible with multiple reporters
-   - Test GFP, mCherry, EBFP simultaneously
-
-4. **DesignAgent Integration:**
-   - Add zebrafish tools to DesignAgent
-   - Support both approaches via single interface
-
----
-
 ## Summary
 
 ### Quick Reference
@@ -553,7 +525,7 @@ print(tools.task_df['timepoint'].unique())
 ### Key Takeaways
 
 1. **Both use same Decima checkpoint** (zebrafish-fine-tuned)
-2. **gReLU is ~45x faster** but lacks genomic context
+2. **gReLU is faster** but lacks genomic context
 3. **Zebrafish-specific adds realism** for experimental work
 4. **Cargo sequences** (EBFP, GFP) enable cloning and validation
 5. **Cell type name filtering** more intuitive than task indices

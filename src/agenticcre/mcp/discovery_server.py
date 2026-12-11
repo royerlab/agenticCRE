@@ -4,7 +4,7 @@ MCP server for discovery and data access tools.
 Wraps atlas data, ATAC-seq, differential expression, and promoter
 extraction tools as MCP tools for upstream analysis and sequence sourcing.
 
-Tools (12):
+Tools (20):
 - atlas_search: Search for available atlases
 - atlas_info: Get detailed atlas information
 - atlas_check_local: Check local atlas availability
@@ -16,7 +16,15 @@ Tools (12):
 - de_analysis: Differential expression analysis
 - list_available_celltypes: List cell types in an atlas
 - extract_promoters: Extract promoter sequences for genes
+- extract_genomic_sequences: Extract genomic sequences for given regions
 - get_tss_coordinates: Get TSS coordinates for genes
+- census_browse: Browse CZ CELLxGENE Census cell types
+- census_validate_expression: Validate gene expression in Census
+- census_de_genes: Differential expression genes from Census
+- zebrahub_list_datasets: Browse public Zebrahub RNA datasets
+- zebrahub_list_celltypes: List Zebrahub anatomical labels and counts
+- zebrahub_de_genes: Expression-only DE from a public Zebrahub dataset
+- peaks_from_de_genes: Find ATAC peaks near DE genes
 """
 
 import asyncio
@@ -918,8 +926,9 @@ async def peaks_from_de_genes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 def create_discovery_server():
     """Create the discovery MCP server.
 
-    Tools (17): 13 atlas/ATAC/DE/promoter/sequence tools + peaks-parts-list
-    discovery + 3 Census tools (browse / validate_expression / de_genes).
+    Tools (20): 13 atlas/ATAC/DE/promoter/sequence tools, 3 Census tools
+    (browse / validate_expression / de_genes), 3 zebrahub_* tools
+    (list_datasets / list_celltypes / de_genes) and peaks_from_de_genes.
     """
     return create_sdk_mcp_server(
         "discovery",
