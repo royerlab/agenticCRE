@@ -14,13 +14,6 @@ repository-code: "https://github.com/royerlab/agenticCRE"
 # Authors of the software. Every commit on `main` is by one author
 # (`git shortlog -sn main`, 2026-09-17: 1260 commits, first 2025-11-17). The
 # project lead is named as the second author for supervision.
-#
-# This list is NOT the manuscript author list. That list is unresolved in the
-# tree: `docs/manuscript/paper-plan.md` open question 2 reads, verbatim,
-# "Authorship list and order. Currently only Loic on the title; Yang-Joon,
-# Mathias, collaborators TBD." (the tree spells the first name Loic with a
-# diaeresis). A maintainer must settle that list before release, and must confirm
-# this one with each person named.
 authors:
   - given-names: Yang-Joon
     family-names: Kim

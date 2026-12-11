@@ -30,6 +30,8 @@ The package version in `pyproject.toml` is 0.1.0. The repository has no version 
 - The atlas list tool cites Sur et al. 2023 for DanioCell and Lange et al. 2024 for Zebrahub, in place of two placeholder references.
 - The `timepoint` entry in the ATAC tool schema gives `15somites` as its default, which is the default of the function.
 - Evaluation targets 08, 09 and 15 name the MPRA-Gosai oracle where they named the deprecated CODA oracle.
+- `AUTHORS` and `CITATION.cff` no longer carry the notes that asked a maintainer to complete the list before release. No name or credit changed.
+- `CLAUDE.md` no longer names a submission venue or a collaborator. Three table rows that pointed at files outside the repository now say so, and the MCP server count reads six.
 
 ### Fixed
 
