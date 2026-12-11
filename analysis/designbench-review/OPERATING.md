@@ -50,22 +50,8 @@ DBRV2_EXCLUDE= python3 make_review_v2.py            # keep everything
 
 ## 3. Check the build
 
-```bash
-for c in check_static check_sticky check_vocab check_one_writer; do
-  python3 scratchpad/engB/verify/$c.py designbench-review-v2.html
-done
-```
-
-Read the exit code, not the words:
-
-| Exit | Meaning |
-|---|---|
-| 0 | The check ran and passed. |
-| 1 | The check ran and something failed. |
-| 2 | **The check did not run.** Not a pass. |
-
-`check_terms` exits 2 today. The terms strip is deferred, so it has nothing to
-check.
+The check scripts for this step were in `scratchpad/engB/verify/`. That directory
+is no longer in the tree. It remains in the repository history.
 
 **No check here can tell you whether the rail fits on screen.** Headless Chrome
 times out on this node. The page reports it instead: a red bar names how many
@@ -170,8 +156,7 @@ marks. For named colleagues this is the trade
 **Two evidence blocks are absent.** The marker block and the turn grouping are
 not built. BIO-6, BIO-4a, BIO-4b and VER-1 rest on thinner evidence than
 designed. Reviewers are told to abstain and flag rather than guess, so where the
-abstentions land tells you which block to finish first. See
-`PASS-2-HANDOFF.md`.
+abstentions land tells you which block to finish first.
 
 **Whether the rail fits is unmeasured.** It was measured for 13 items and now
 carries 14.

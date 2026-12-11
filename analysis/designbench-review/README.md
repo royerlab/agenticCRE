@@ -9,7 +9,6 @@ built from stay gitignored on HPC.
 |---|---|---|
 | `designbench-review-v2.html` | **Current.** 4 runs (F2, L2, N1, S1), five blocks each: task, plan, execution lanes, per-decision reasoning, verdict. Live scoring for 4 reviewers. | current |
 | `designbench-review-packet.html` | 6 runs flattened for **print**, inline Y/N/NA grids. | usable |
-| `designbench-scoring-portal.html` | Earlier live portal, raw-ish trace rendering. | superseded by v2 |
 | `agent-log-scoring-bench.html` | The rubric itself — item definitions and guidance. | reference |
 
 Open any of them in a browser. Self-contained apart from Google Fonts.
@@ -66,19 +65,12 @@ project bound to a Sheet and run `buildForm()`. It collects email addresses, so 
 enforced rather than assigned. Regenerate the Form if you created one before 2026-08-26 —
 earlier versions offered three answers where the rubric has five.
 
-### Before any of this goes to reviewers
-
-`REAL-SHEET-PREFLIGHT.md` is a nine-step, roughly twenty-minute protocol that closes the
-six things nobody could verify from HPC — real Apps Script latency, quota, the 6-minute
-limit, `getLastRow()` after `clearContents`, CORS on error responses, and lock contention.
-It runs on a throwaway Sheet, so production cannot be left altered.
-
 ## Rebuild
 
 ```bash
 python3 make_review_v2.py      # -> designbench-review-v2.html
 python3 make_packet.py         # -> designbench-review-packet.html
-python3 make_portal.py         # -> designbench-scoring-portal.html
+python3 make_portal.py         # -> designbench-scoring-portal.html (superseded by v2; not tracked)
 ```
 
 System `python3` is enough (3.6-compatible; no conda, no `fromisoformat`).
@@ -208,6 +200,3 @@ Everything above that line — completeness, distributions, per-run summaries �
 since none of it compares files. A repeated `_META` key with conflicting values is an error;
 an unrecognised key is carried and reported so a later metadata row cannot break the reader
 the way the first one did.
-
-Evidence: `scratchpad/engA-score/` — `make_synthetic.py` builds test CSVs with planted
-defects, `mutate.py` breaks one thing at a time and asserts the report says so (33/33).

@@ -194,8 +194,8 @@ that was never measured; a single dot asserts a single measurement. Open markers
 additional runs genuinely exist: ISM (8 varied *start sequences* — a seed distribution, not a matched
 error bar), FastSeqProp-Gumbel (6 *hyperparameter* configs), FastSeqProp-STE (1 re-run of the
 identical config, which lands at 0.5318 vs 0.5352 — this method is not bit-reproducible).
-**Real error bars would need a multi-seed run across all six methods** (~24 GPU-h at a matched 20k
-budget); that is the standing follow-up in `../HANDOFF-optimizer-deep-dive.md` §5.3.
+**Real error bars would need a multi-seed run across all six methods** (about 24 GPU-h at a matched 20k
+budget).
 
 **Panel c's x-axis conversion is exact, not approximate.** Native steps are not comparable across
 methods (an ISM round costs 600 calls, an SA iteration 8), and plotting against them flatters ISM.

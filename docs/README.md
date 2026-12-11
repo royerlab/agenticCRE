@@ -122,8 +122,8 @@ unpublished manuscript drafts — are not part of the public release. Every corr
 carried that still governs something you can read here is in
 [limitations.md](limitations.md).
 
-Some dated review records remain tracked under `docs/reviews/`. Each record describes the code at
-its date.
+One dated review record remains tracked under `docs/reviews/`: the optimizer implementation
+audit of 2026-08-11. It describes the code at its date.
 
 Retired guides, reference pages and scripts are in [`_archive/`](../_archive/README.md). Each
 page archived in 2026-12 opens with a note that says what is stale in it.
