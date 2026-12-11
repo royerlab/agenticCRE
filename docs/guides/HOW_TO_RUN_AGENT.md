@@ -243,5 +243,4 @@ print(result.scores)
 ## See Also
 
 - [README.md](../../README.md) - Project overview
-- [SLURM_JOB_OFFLOADING.md](../design/SLURM_JOB_OFFLOADING.md) - SLURM architecture details
-- [RICH_CLI_DESIGN.md](../design/RICH_CLI_DESIGN.md) - CLI design documentation
+- [execution-model.md](../architecture/execution-model.md) - SLURM architecture details

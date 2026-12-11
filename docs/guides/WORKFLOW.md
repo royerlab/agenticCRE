@@ -482,8 +482,7 @@ print(f"Score difference: {stats['total_score']['mean_diff']:.2f}")
 
 ### Related Documentation
 
-- [SEQUENCE_EVALUATION_README.md](SEQUENCE_EVALUATION_README.md) - Detailed evaluation pipeline documentation
-- [PHASE2_MOTIF_ANALYSIS_PLAN.md](PHASE2_MOTIF_ANALYSIS_PLAN.md) - Original analysis plan
+- [SEQUENCE_EVALUATION_GUIDE.md](SEQUENCE_EVALUATION_GUIDE.md) - Detailed evaluation pipeline documentation
 
 ### Scientific Background
 

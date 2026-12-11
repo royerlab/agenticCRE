@@ -38,6 +38,7 @@ The code implements nine objective modes. The reference for them is
 - [MATHEMATICAL_RATIONALE.md](research/objective-functions/MATHEMATICAL_RATIONALE.md) — gradient behaviour
 - [TEMPORAL_OBJECTIVE_IMPLEMENTATION.md](research/objective-functions/TEMPORAL_OBJECTIVE_IMPLEMENTATION.md) — the temporal variant
 - [reference/objective-harness.md](reference/objective-harness.md) — what the harness computes and which choices are policy
+- [research/objective-functions/README.md](research/objective-functions/README.md) — directory index, and why the term is "objective function"
 
 Two objective definitions coexist in the code and they disagree. Read
 [limitations.md §2](limitations.md) before you compare one `log_gap` to another.
@@ -54,6 +55,8 @@ scaffold; its own header states the bounds.
 | [reference/agent-harness.md](reference/agent-harness.md) | Shared infrastructure versus role-specific guidance; evaluation evidence and continuation guide |
 | [architecture/execution-model.md](architecture/execution-model.md) | Login-node versus SLURM routing |
 | [architecture/hook-ipc-modes.md](architecture/hook-ipc-modes.md) | Hook IPC options and their workarounds |
+| [architecture/headless-delegation.md](architecture/headless-delegation.md) | One-shot runs: synchronous sub-agents, and a hook that rejects background launches |
+| [architecture/hook-propagation.md](architecture/hook-propagation.md) | Hook propagation across Task sub-agents; spec for two tests, numbers not re-derived |
 
 Server and tool counts, with the command that reproduces them, are in the
 [top-level README](../README.md).
@@ -86,6 +89,10 @@ all: [limitations.md §9](limitations.md).
 | [manuscript/cre-designbench-scoring-spec.md](manuscript/cre-designbench-scoring-spec.md) | What the benchmark scorer reads and who may fill each column |
 | [evaluation/mammalian-celltype-resolution-eval.md](evaluation/mammalian-celltype-resolution-eval.md) | The resolution-mode evaluation behind the agent's grounding rule |
 | [reviews/optimizer-implementation-audit-2026-08-11.md](reviews/optimizer-implementation-audit-2026-08-11.md) | Optimizer correctness audit; its own ranking was later retired, see its header |
+| [design/polygraph-ood-analysis.md](design/polygraph-ood-analysis.md) | Polygraph out-of-distribution scoring of designed sequences; header states its bounds and a removed fallback |
+| [reference/design-acceptance.md](reference/design-acceptance.md) | Opt-in check of a real design run; may incur LLM charges |
+| [reference/mcp-acceptance.md](reference/mcp-acceptance.md) | Stdio transport tests for the registered MCP tools; not model accuracy |
+| [validation/README.md](validation/README.md) | Index of the dated validation records |
 
 Benchmark item counts from different runs are not interchangeable:
 [limitations.md §13](limitations.md).
@@ -106,6 +113,10 @@ These public proposals describe possible extensions, not implemented capabilitie
 | [lessons/async-ism-fire-and-forget.md](lessons/async-ism-fire-and-forget.md) | Submitting ISM without blocking |
 | [research/seed-exploration.md](research/seed-exploration.md) | Start-sequence choice; see its header for the bounds |
 | [manuscript-figure-index.md](manuscript-figure-index.md) | Where each committed analysis figure lives |
+| [design/peak-seed-analysis.md](design/peak-seed-analysis.md) | ATAC peak seeds for DanioDecima ISM; negative result, legacy-scaffold numbers |
+| [reference/ci-test-coverage.md](reference/ci-test-coverage.md) | Which tests run on the hosted CI runner and on the HPC login node |
+| [reference/ledidi-zero-edits-diagnosis.md](reference/ledidi-zero-edits-diagnosis.md) | Why Ledidi returned the input unchanged: the edit penalty; header marks it fixed |
+| [reference/trusting-test-results.md](reference/trusting-test-results.md) | Check which source tree a test run used before you believe its failures |
 
 ## Not in this repository
 
@@ -113,6 +124,9 @@ Internal working records — session notes, dated handoffs, plans, reviews, retr
 unpublished manuscript drafts — are not part of the public release. Every correction they
 carried that still governs something you can read here is in
 [limitations.md](limitations.md).
+
+Some dated review records remain tracked under `reviews/`. Each record describes the code at
+its date.
 
 ## Elsewhere
 

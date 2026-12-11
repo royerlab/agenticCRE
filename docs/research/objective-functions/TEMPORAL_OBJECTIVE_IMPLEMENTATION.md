@@ -178,6 +178,4 @@ pytest tests/test_temporal_objective.py -v
 
 ## References
 
-- [TEMPORAL_OBJECTIVE_STRATEGIES.md](./TEMPORAL_OBJECTIVE_STRATEGIES.md) - Initial brainstorming
-- [OBJECTIVE_FUNCTIONS.md](./OBJECTIVE_FUNCTIONS.md) - Core objective function reference
-- [ISM_OPTIMIZATION_CAVEATS.md](./ISM_OPTIMIZATION_CAVEATS.md) - Diagnosis of simple objective issues
+- [OBJECTIVE_FUNCTION_REFERENCE.md](./OBJECTIVE_FUNCTION_REFERENCE.md) - Core objective function reference

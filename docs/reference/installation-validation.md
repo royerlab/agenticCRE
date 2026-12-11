@@ -38,6 +38,9 @@ of both lanes costs at most $2.04 at current rates before included minutes
 [hosted runner reference](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
 and [runner pricing](https://docs.github.com/en/billing/reference/actions-runner-pricing).
 
+This estimate applies to a private repository. The repository was public when this note was
+added on 2026-12-10, so the estimate does not describe the current billing of these jobs.
+
 The optional post-beta container uses a private Linux x86-64 CPU build. Its [OCI build and Apptainer acceptance procedure](../../containers/base/README.md) covers installation and offline CLI checks.
 
 ## Historical runtime evidence
