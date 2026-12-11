@@ -135,9 +135,9 @@ class TestEnvironmentLoading:
             assert env_config["extra"]["ollama_host"] == "http://custom:11434"
 
     def test_load_anthropic_base_url(self):
-        with patch.dict(os.environ, {"ANTHROPIC_BASE_URL": "http://sam.clusternet:8000"}, clear=False):
+        with patch.dict(os.environ, {"ANTHROPIC_BASE_URL": "http://llm-proxy.example:8000"}, clear=False):
             env_config = _load_from_env()
-            assert env_config["extra"]["anthropic_base_url"] == "http://sam.clusternet:8000"
+            assert env_config["extra"]["anthropic_base_url"] == "http://llm-proxy.example:8000"
 
 
 class TestConfigFilLoading:
@@ -235,10 +235,10 @@ class TestGetProviderKwargs:
     def test_claude_base_url(self):
         config = LLMConfig(
             provider="claude",
-            extra={"anthropic_base_url": "http://sam.clusternet:8000"}
+            extra={"anthropic_base_url": "http://llm-proxy.example:8000"}
         )
         kwargs = get_provider_kwargs(config)
-        assert kwargs["base_url"] == "http://sam.clusternet:8000"
+        assert kwargs["base_url"] == "http://llm-proxy.example:8000"
 
     def test_timeout_always_included(self):
         config = LLMConfig(timeout=300.0)
@@ -285,7 +285,7 @@ class TestHPCSetup:
     def test_hpc_base_url_from_env(self):
         """Test HPC endpoint configuration via environment variable."""
         env_vars = {
-            "ANTHROPIC_BASE_URL": "http://sam.clusternet:8000",
+            "ANTHROPIC_BASE_URL": "http://llm-proxy.example:8000",
             ENV_MODEL: "meta-llama/Llama-3.1-70B-Instruct",
         }
 
@@ -293,11 +293,11 @@ class TestHPCSetup:
             config = load_config()
 
             assert config.model == "meta-llama/Llama-3.1-70B-Instruct"
-            assert config.get_extra("anthropic_base_url") == "http://sam.clusternet:8000"
+            assert config.get_extra("anthropic_base_url") == "http://llm-proxy.example:8000"
 
             # Verify kwargs include base_url
             kwargs = get_provider_kwargs(config)
-            assert kwargs["base_url"] == "http://sam.clusternet:8000"
+            assert kwargs["base_url"] == "http://llm-proxy.example:8000"
 
 
 if __name__ == "__main__":

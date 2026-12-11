@@ -18,27 +18,14 @@ allowed-tools:
 
 You are generating a comprehensive git worktree status report for the agenticCRE project.
 
-## Context (auto-injected)
+## Step 0 - Gather context
 
-**All worktrees:**
-```
-!`git worktree list`
-```
+Run these four commands with the Bash tool before you start the report:
 
-**All branches with tracking info:**
-```
-!`git branch -vv --no-color 2>/dev/null`
-```
-
-**Open PRs:**
-```
-!`gh pr list --state open --json number,title,headRefName,state,isDraft,updatedAt --limit 50 2>/dev/null || echo "gh CLI not available or no PRs"`
-```
-
-**Recently merged PRs (last 10):**
-```
-!`gh pr list --state merged --json number,title,headRefName,mergedAt --limit 10 2>/dev/null || echo "gh CLI not available"`
-```
+1. All worktrees: `git worktree list`
+2. All branches with tracking info: `git branch -vv --no-color 2>/dev/null`
+3. Open PRs: `gh pr list --state open --json number,title,headRefName,state,isDraft,updatedAt --limit 50 2>/dev/null || echo "gh CLI not available or no PRs"`
+4. Recently merged PRs (last 10): `gh pr list --state merged --json number,title,headRefName,mergedAt --limit 10 2>/dev/null || echo "gh CLI not available"`
 
 ## Your Task
 

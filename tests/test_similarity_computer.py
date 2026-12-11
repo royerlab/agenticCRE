@@ -10,6 +10,8 @@ Tests cover:
 - I/O operations
 """
 
+import importlib.util
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -293,6 +295,22 @@ class TestCellTypeSimilarityComputer:
         assert validation["results"][("muscle", "somite")]["status"] == "PASS"
         assert validation["results"][("neuron", "glia")]["status"] == "PASS"
 
+    def test_validate_similarity_medium_failure_names_the_range(self, sample_profiles):
+        """A failed 'medium' expectation reports the 0.4-0.7 range."""
+        computer = CellTypeSimilarityComputer(sample_profiles)
+        similarity = computer.compute_expression_similarity()
+
+        # muscle-somite passes the 'high' check above, so it is outside 'medium'.
+        validation = computer.validate_similarity(
+            similarity,
+            expected_relationships={("muscle", "somite"): "medium"}
+        )
+
+        assert validation["results"][("muscle", "somite")]["status"] == "FAIL"
+        assert validation["passed"] is False
+        assert len(validation["issues"]) == 1
+        assert "expected medium (threshold: 0.4-0.7)" in validation["issues"][0]
+
     def test_validate_similarity_missing_celltype(self, sample_profiles):
         """Test validation with missing cell type."""
         computer = CellTypeSimilarityComputer(sample_profiles)
@@ -365,7 +383,7 @@ class TestStandaloneFunctions:
 
     @pytest.mark.skipif(
         not any(
-            __import__("importlib").util.find_spec(pkg) is not None
+            importlib.util.find_spec(pkg) is not None
             for pkg in ("pyarrow", "fastparquet")
         ),
         reason="pyarrow or fastparquet required for parquet support",

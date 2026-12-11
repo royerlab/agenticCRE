@@ -402,14 +402,6 @@ else:
 # - Configuration-based templates
 # - External API integration
 #
-# ## Next Steps
-#
-# To use in production:
-# 1. Set `ANTHROPIC_API_KEY` environment variable
-# 2. Integrate actual tools (ZebrafishDecimaTools, etc.)
-# 3. Configure tool registry for your environment
-# 4. Create custom task templates in `configs/design_tasks.yaml`
-#
 # ## Comparison: Before vs After
 #
 # ### Before (Manual Scripting)
@@ -443,7 +435,7 @@ print("=" * 70)
 print("NOTEBOOK COMPLETE")
 print("=" * 70)
 print()
-print("The Meta-Agent reasoning system is ready to use!")
+print('The planning path runs; MetaAgent._execute_subtask returns a mock result, so no tool is called and no sequence is produced.')
 print()
 print("Key components:")
 print("  ✓ TaskPlanner - Goal parsing and decomposition")

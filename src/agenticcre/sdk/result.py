@@ -904,8 +904,7 @@ class AgentSession:
 
 
 # Recommended provenance keys for ``CandidateSequence.provenance`` (D-12).
-# These mirror the example in ``docs/design/skill-drafts/biologist.md``;
-# missing keys produce warnings via ``validate_provenance()`` but are not
+# Missing keys produce warnings via ``validate_provenance()`` but are not
 # enforced at construction time (loose typing for forward compatibility).
 RECOMMENDED_PROVENANCE_KEYS: List[str] = [
     "atlas",
@@ -1057,8 +1056,7 @@ class CandidateSequence:
             (``peak_type``, ``side``, ``top1_celltype``, ``top1_z``,
             ``max_z``, ``distance_to_tss``, ``source_dataset``).
 
-    See ``docs/design/skill-drafts/biologist.md`` for an end-to-end
-    example.
+    See ``src/agenticcre/skills/biologist/SKILL.md`` for the field list this mirrors.
     """
 
     sequence: str

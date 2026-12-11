@@ -239,7 +239,7 @@ class AgenticCREAgent:
             present its plan via AskUserQuestion before launching
             optimization. In ``query()`` one-shot mode this returns an
             empty answer and the agent stops, so non-interactive runs
-            (M6 SLURM batch, autoresearch) should pass False. The
+            (SLURM batch, autoresearch) should pass False. The
             AMBIGUITY_TRIGGERS block stays either way so the agent can
             still clarify genuine ambiguity when needed.
         clarify_at_start: When True (default, per D-6 in
@@ -465,7 +465,7 @@ class AgenticCREAgent:
             self._hooks._trace.goal = goal
 
         # Resolve the session directory path so we can interpolate
-        # ${SESSION_DIR} in role agent prompts (M6.3 surfaced that
+        # ${SESSION_DIR} in role agent prompts (an earlier run showed that
         # leaving it as a literal placeholder caused role agents to
         # write their reports to cwd / the worktree root instead of
         # session_dir, which broke master-report assembly).
@@ -494,7 +494,7 @@ class AgenticCREAgent:
             env["AGENTICCRE_SESSION_DIR"] = str(session_dir)
 
         # Cross-provider routing: inject proxy env only when configured.
-        # Non-Claude conditions route through the sam.clusternet proxy via
+        # Non-Claude conditions route through the llm-proxy.example proxy via
         # these vars; Claude-native runs leave them unset (no routing).
         if self.base_url:
             env["ANTHROPIC_BASE_URL"] = self.base_url

@@ -39,9 +39,11 @@ def _manifest(name: str):
 
     Two path resolvers coexist in this repo. ``agenticcre.data.paths`` is keyed
     on configs/paths.yaml, which does not exist in a stock checkout, so it
-    returns None. ``agenticcre.paths`` is manifest-backed and falls through to
-    the lab/HPC ``legacy_default``, so it resolves the real genomes with zero
-    configuration.
+    returns None. ``agenticcre.paths`` is manifest-backed: it checks the env
+    override, then the local cache that ``agenticcre fetch-data`` fills, then
+    the manifest ``legacy_default``. An outside checkout resolves a genome only
+    after a fetch or an env override; the ``legacy_default`` path exists only
+    on the original deployment.
 
     A live mouse agent run hit exactly this seam: extract_promoters reported
     "mouse reference genome not configured" while the same FASTA resolved fine
@@ -55,9 +57,9 @@ def _manifest(name: str):
 
 
 # Default genome file paths resolved via env / configs/paths.yaml, falling back
-# to the data manifest (no personal or absolute lab paths baked in). Values may
-# be None; AGENTICCRE_* env-var overrides in GENOME_PATH_ENV_VARS still take
-# precedence at lookup time.
+# to the data manifest (see _manifest for its lookup order). Values are None
+# when nothing resolves; AGENTICCRE_* env-var overrides in GENOME_PATH_ENV_VARS
+# still take precedence at lookup time.
 DEFAULT_GENOME_PATHS = {
     "zebrafish": {
         "fasta": _paths.resolve("zebrafish_fasta") or _manifest("zebrafish_grcz11_fasta"),

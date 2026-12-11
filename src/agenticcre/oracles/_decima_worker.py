@@ -352,8 +352,6 @@ def build_one_hot(
         gene, variants=None, genome=genome_fasta
     )
 
-    import torch
-
     bases_changed = int(
         (one_hot.argmax(0) != reference_one_hot.argmax(0)).sum().item()
     )
@@ -366,7 +364,6 @@ def build_one_hot(
             "The variant was silently dropped -- refusing to return a "
             "reference prediction mislabelled as an edit."
         )
-    del torch
 
     provenance.update(
         {

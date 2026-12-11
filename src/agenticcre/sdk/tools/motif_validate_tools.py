@@ -25,8 +25,6 @@ import difflib
 import re
 from typing import Any, Dict, List, Optional
 
-import requests
-
 
 # Known cell-type marker TFs (curated from literature)
 # This serves as a fallback when ZFIN API is unavailable
@@ -174,8 +172,8 @@ KNOWN_MARKERS = {
             "evidence": "ZFIN expression patterns, Nusslein-Volhard/Kimmel pharyngeal arch literature"
         },
         # ---------- Pronephros / hatching gland ----------
-        # 'pronephros' is armA_Z4's own target label and 'hatching gland cell'
-        # is armA_C3's; both returned an error before this table carried them.
+        # 'pronephros' and 'hatching gland cell' are target labels of two
+        # benchmark tasks; both returned an error before this table carried them.
         #
         # lhx1a and wt1a are deliberately NOT in this panel even though they
         # are genuine pronephros markers. utils/gene_lookup.py reads
@@ -213,12 +211,12 @@ KNOWN_MARKERS = {
             "tf_families": ["bHLH", "MADS-box"],
             "evidence": "GTEx, ENCODE"
         },
-        # 'pancreatic beta cell' closes the one human hole the run3 defect
-        # register names (type B pancreatic cell, armA_X1 idx 80).
+        # 'pancreatic beta cell' closes the one human gap that an earlier
+        # evaluation run recorded (type B pancreatic cell).
         # 'cardiomyocyte' and 'hepatocyte' cover CRE-DesignBench items X3
         # (human cardiomyocytes) and X4 (human hepatocytes). Neither X3 nor X4
-        # ever reached this tool in run3, which is why neither appears in the
-        # register. X2 and X5 remain uncovered.
+        # reached this tool in that run, which is why neither appears in its
+        # record. X2 and X5 remain uncovered.
         "pancreatic beta cell": {
             "markers": ["PDX1", "NKX6-1", "NKX2-2", "PAX6", "PAX4", "MAFA", "NEUROD1",
                         "INSM1", "ISL1", "FOXA2", "RFX6", "HNF1A"],
@@ -611,7 +609,7 @@ def validate_motifs(
     if "error" in markers_info:
         # Can't validate without a marker panel. Return no per-motif rows: a
         # list of N stubs is indistinguishable from a completed validation, and
-        # that is exactly how run3 agents read it.
+        # that is exactly how agents in an earlier evaluation run read it.
         return {
             "ok": False,
             "error": markers_info["error"],
@@ -768,10 +766,6 @@ def _query_zfin_markers(
     would require more sophisticated queries.
     """
     try:
-        # ZFIN API endpoint for gene expression
-        # This is a placeholder - actual ZFIN API requires different approach
-        base_url = "https://zfin.org/action/marker/search"
-
         # For now, return placeholder
         return {
             "source": "ZFIN",

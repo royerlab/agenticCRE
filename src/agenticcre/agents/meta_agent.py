@@ -128,7 +128,7 @@ class MetaAgent(BiologicalAgent):
 
         Args:
             organism: Target organism (zebrafish, human, mouse)
-            model: Claude model for reasoning (default: claude-sonnet-4)
+            model: Claude model for reasoning (default: claude-opus-4-6)
             tool_registry: Optional ToolRegistry (creates default if None)
             verbose: Print progress messages
         """

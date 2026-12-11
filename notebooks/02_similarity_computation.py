@@ -32,7 +32,7 @@
 #
 # ## Prerequisites
 # - Zebrahub atlas with PCA computed (zebrahub_master.h5ad)
-# - Functions from scripts/compute_celltype_similarity.py
+# - Functions from _archive/scripts-2026-05/consolidation/compute_celltype_similarity.py
 
 # %%
 import sys
@@ -44,9 +44,12 @@ import pandas as pd
 import seaborn as sns
 import scanpy as sc
 
-# Add scripts directory to path (use absolute path for reliability)
-PROJECT_ROOT = Path("/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE")
-sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
+# Add the archived scripts directory to path (resolved from this file)
+try:
+    PROJECT_ROOT = Path(__file__).resolve().parents[1]
+except NameError:  # run as a notebook cell: the kernel starts in notebooks/
+    PROJECT_ROOT = Path.cwd().resolve().parent
+sys.path.insert(0, str(PROJECT_ROOT / "_archive" / "scripts-2026-05" / "consolidation"))
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 # Set plotting style
@@ -683,20 +686,6 @@ for target in sample_targets:
 # - **Cosine similarity**: Good for comparing direction, not magnitude
 # - **Biological validation**: Celltypes within same germ layer should be more similar
 # - **Loss weighting**: Similarity directly controls off-target penalties
-#
-# ## Next Steps
-#
-# 1. **Implement spatiotemporal loss function** (Priority 3):
-#    - Use similarity to weight off-target penalties
-#    - Add temporal dynamics
-#
-# 2. **Compare with expression-based similarity**:
-#    - Pearson correlation on gene expression
-#    - Multi-modal integration
-#
-# 3. **Refine keyword groups**:
-#    - Add more zebrafish-specific terms
-#    - Use ZFA ontology for hierarchical relationships
 
 # %%
 print("\n" + "=" * 70)

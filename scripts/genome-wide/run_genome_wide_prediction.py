@@ -14,7 +14,7 @@ Pipeline:
     5. Save activity matrix and metadata
 
 Usage:
-    python scripts/run_genome_wide_prediction.py \
+    python scripts/genome-wide/run_genome_wide_prediction.py \
         --gtf /path/to/Danio_rerio.GRCz11.110.gtf \
         --checkpoint /path/to/decima/checkpoint \
         --output results/genome_wide_promoters \
@@ -38,13 +38,13 @@ Outputs:
 
 Example:
     # Run full genome-wide prediction
-    python scripts/run_genome_wide_prediction.py \\
+    python scripts/genome-wide/run_genome_wide_prediction.py \\
         --gtf /data/Danio_rerio.GRCz11.110.gtf \\
         --checkpoint /path/to/checkpoint \\
         --output results/genome_wide_promoters
 
     # Resume from previous run
-    python scripts/run_genome_wide_prediction.py \\
+    python scripts/genome-wide/run_genome_wide_prediction.py \\
         --gtf /data/Danio_rerio.GRCz11.110.gtf \\
         --checkpoint /path/to/checkpoint \\
         --output results/genome_wide_promoters \\
@@ -60,7 +60,7 @@ from pathlib import Path
 from datetime import datetime
 
 # Add src to path
-repo_root = Path(__file__).parent.parent
+repo_root = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(repo_root / "src"))
 
 from agenticcre.analysis.genome_wide_predictor import (
@@ -259,7 +259,7 @@ def main():
 
     print(f"\nNext steps:")
     print(f"  Run clustering analysis:")
-    print(f"    python scripts/analyze_promoter_clusters.py \\")
+    print(f"    python scripts/genome-wide/analyze_promoter_clusters.py \\")
     print(f"      --activity-matrix {output_dir / 'promoter_activity_matrix.csv'} \\")
     print(f"      --gene-metadata {output_dir / 'gene_metadata.csv'} \\")
     print(f"      --output {output_dir / 'cluster_analysis'}")

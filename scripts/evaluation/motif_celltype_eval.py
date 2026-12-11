@@ -1,19 +1,4 @@
 #!/usr/bin/env python3
-# =============================================================================
-# CRITICAL: Set genomepy cache BEFORE any other imports
-# =============================================================================
-import os
-import sys
-import tempfile
-
-_temp_dir = tempfile.gettempdir()
-_cache_id = f"genomepy_cache_{os.getpid()}"
-os.environ['GENOMEPY_CACHE_DIR'] = os.path.join(_temp_dir, _cache_id)
-os.environ['GENOMEPY_CONFIG_DIR'] = os.path.join(_temp_dir, f"{_cache_id}_config")
-if 'XDG_CACHE_HOME' in os.environ:
-    del os.environ['XDG_CACHE_HOME']
-
-# =============================================================================
 """
 Simplified Motif-to-Celltype Evaluation Pipeline.
 
@@ -28,6 +13,19 @@ This module provides a streamlined evaluation for CRE designs:
 Author: Yang-Joon Kim
 Date: February 2026
 """
+# =============================================================================
+# CRITICAL: Set genomepy cache BEFORE any other imports
+# =============================================================================
+import os
+import sys
+import tempfile
+
+_temp_dir = tempfile.gettempdir()
+_cache_id = f"genomepy_cache_{os.getpid()}"
+os.environ['GENOMEPY_CACHE_DIR'] = os.path.join(_temp_dir, _cache_id)
+os.environ['GENOMEPY_CONFIG_DIR'] = os.path.join(_temp_dir, f"{_cache_id}_config")
+if 'XDG_CACHE_HOME' in os.environ:
+    del os.environ['XDG_CACHE_HOME']
 
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple

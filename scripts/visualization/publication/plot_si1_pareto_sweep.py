@@ -44,6 +44,7 @@ import pandas as pd
 
 # --- figure-style helpers ---------------------------------------------------
 _helpers_dirs = [
+    Path(__file__).resolve().parents[3] / "vendor" / "figure-style",
     *Path.home().glob(".claude/plugins/marketplaces/*/plugins/figure-style/scripts"),
     *Path.home().glob(".claude/plugins/cache/*/figure-style/*/scripts"),
 ]
@@ -52,7 +53,9 @@ for _d in _helpers_dirs:
         sys.path.insert(0, str(_d))
         break
 else:  # pragma: no cover
-    raise SystemExit("figure_helpers.py not found; install the figure-style plugin")
+    raise SystemExit(
+        "figure_helpers.py not found; expected vendor/figure-style/ in this repository"
+    )
 
 from figure_helpers import apply_style, get_palette, save_figure  # noqa: E402
 
@@ -125,11 +128,7 @@ CMAP_LEAK = ListedColormap(plt.cm.magma_r(np.linspace(0.05, 0.86, 256)))
 
 
 def compute_pareto(x, y):
-    """Indices on the Pareto front maximising both x and y, sorted by x.
-
-    Identical semantics to _compute_pareto in
-    _archive/scripts-2026-05/seed_exploration/14_pareto_diagnosis.py.
-    """
+    """Indices on the Pareto front maximising both x and y, sorted by x."""
     x = np.asarray(x, dtype=float)
     y = np.asarray(y, dtype=float)
     n = len(x)

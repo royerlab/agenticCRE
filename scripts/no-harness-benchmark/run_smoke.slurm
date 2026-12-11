@@ -24,7 +24,7 @@
 #   sbatch scripts/no-harness-benchmark/run_smoke.slurm
 #   # Per-provider tool-fidelity gate (proxy + deterministic task):
 #   MODELS=gpt-5 HARNESS=off TASK="@scripts/no-harness-benchmark/smoke_task.txt" \
-#     PROXY_URL=http://sam.clusternet:8000 PROXY_TOKEN=sk-anything \
+#     PROXY_URL=http://localhost:4000 PROXY_TOKEN=sk-anything \
 #     sbatch scripts/no-harness-benchmark/run_smoke.slurm
 set -euo pipefail
 
@@ -51,7 +51,7 @@ export AGENTICCRE_EXECUTION_MODE=direct
 # Benchmark ISM cap (default 100 iters/optimize call; clamps decima_optimize etc.)
 export AGENTICCRE_MAX_OPT_ITERS="${AGENTICCRE_MAX_OPT_ITERS:-100}"
 # Benchmark seed cap: number of multi-init seeds. Total ISM cost = #seeds x
-# iters, so the iters cap alone leaves #seeds unbounded (job 33901511 hung on
+# iters, so the iters cap alone leaves #seeds unbounded (one run hung on
 # ~15 seeds x 100 iters -> ~5.75h -> 6h wall). Empty = no cap (production default).
 export AGENTICCRE_MAX_OPT_INITS="${AGENTICCRE_MAX_OPT_INITS:-}"
 export AGENTICCRE_SLURM_OUTPUT_DIR="${AGENTICCRE_SLURM_OUTPUT_DIR:-$REPO_ROOT/results/no-harness}"

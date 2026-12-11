@@ -29,6 +29,7 @@ from pathlib import Path
 
 # --- figure-style helpers (repo convention; see analysis/mhb-optimizer-benchmark) ---
 _helpers_dirs = [
+    Path(__file__).resolve().parents[2] / "vendor" / "figure-style",
     *Path.home().glob(".claude/plugins/marketplaces/*/plugins/figure-style/scripts"),
     *Path.home().glob(".claude/plugins/cache/*/figure-style/*/scripts"),
 ]

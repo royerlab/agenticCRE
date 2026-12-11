@@ -19,7 +19,7 @@
 #
 # Target: adaxial cell @ 16hpf, log_gap objective, 1000 iterations
 #
-# Resource sizing (from job 28086463, 28 tasks):
+# Resource sizing (from a 28-task sweep run):
 #   Memory: peak 2.5G / requested 8G -> reduced to 4G
 #   Walltime: max 14 min / requested 1h -> reduced to 30 min
 #   CPU: 24% efficiency with 4 cores -> reduced to 2 cores
@@ -77,8 +77,8 @@ cd "$PROJECT_DIR"
 # --- Run single sweep task with retry logic ---
 for attempt in $(seq 1 $MAX_RETRIES); do
     echo ">>> Attempt $attempt of $MAX_RETRIES"
-    python scripts/run-ISM/fastseqprop_sweep/run_sweep_task.py --config-id "$SLURM_ARRAY_TASK_ID"
-    exit_code=$?
+    exit_code=0
+    python scripts/run-ISM/fastseqprop_sweep/run_sweep_task.py --config-id "$SLURM_ARRAY_TASK_ID" || exit_code=$?
 
     if [ $exit_code -eq 0 ]; then
         break

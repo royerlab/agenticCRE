@@ -65,7 +65,10 @@ def _load_endogenous_seeds(repo_root: Path, tissue_config: dict, n: int) -> list
     """
     celltype = tissue_config["decima_celltype"]
     slug = celltype.replace(" ", "_")
+    archived = repo_root / "_archive" / "scripts-2026-05" / "seed_exploration"
     candidates = [
+        archived / f"endogenous_sequences_{slug}.json",
+        archived / "endogenous_sequences.json",
         repo_root / "scripts" / "seed_exploration" / f"endogenous_sequences_{slug}.json",
         repo_root / "scripts" / "seed_exploration" / "endogenous_sequences.json",
     ]
@@ -81,8 +84,8 @@ def _load_endogenous_seeds(repo_root: Path, tissue_config: dict, n: int) -> list
                 continue
             return seqs[:n]
     print(f"  [endogenous] No prebuilt file for '{celltype}'. "
-          f"Run scripts/seed_exploration/01_prepare_endogenous_sequences.py --celltype "
-          f"\"{celltype}\" first.")
+          f"Run _archive/scripts-2026-05/seed_exploration/01_prepare_endogenous_sequences.py "
+          f"(archived; kept for the record) --celltype \"{celltype}\" first.")
     return []
 
 

@@ -58,7 +58,7 @@ mkdir -p $PROJECT_DIR/results/benchmark_similarity
 # Run benchmark for this array index
 cd $PROJECT_DIR
 
-$PYTHON scripts/benchmark_similarity_weighted.py \
+$PYTHON scripts/run-ISM/benchmark_similarity_weighted.py \
     --array-index $SLURM_ARRAY_TASK_ID
 
 exit_code=$?

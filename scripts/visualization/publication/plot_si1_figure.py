@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Figure S1 (composed): choice of objective function for CRE design.
 
-V2 layout, six panels in three narrative tiers, sized for Nature Methods
+Six panels in three narrative tiers, sized for Nature Methods
 double column. Reading order IS argument order:
 
     tier 1  DEFINE       a  the objective functions, as equations
@@ -22,24 +22,10 @@ rounds, 200 bp element, Zebrahub Decima checkpoint.
 
     analysis/seed-exploration/data/pareto-sweep-mhb/sweep_predictions_percelltype.csv
 
-CHANGES FROM V1, all author-directed:
-  - Panel a is new: the equations, because the curve panels alone did not
-    convey what the objectives ARE. Writing log-gap as ln((T+eps)/(B+eps))
-    makes eps's role legible -- it is a pseudocount on a RATIO, so a smaller
-    eps rewards crushing B far harder, which is why eps=0.01 collapses target
-    expression to 0.75.
-  - Panel b's three background curves are now LABELLED. In V1 they were
-    anonymous grey lines, so the one thing the panel encodes -- the separation
-    between background levels -- was undecodable.
-  - Panel e replaces V1's off-target-burden strip plot. That strip was a near
-    monotone restatement of panel d: log-gap and % leakage correlate at
-    r = -0.963 across the 80 runs. Plotting the correlation itself removes the
-    redundancy and supplies the actual justification for the objective.
-  - The V1 target-vs-background panel stays OUT, by decision. Consequence: no
-    panel shows un-transformed oracle output, so the caption must carry the
-    raw values. target_only lands at T = 5.81 +/- 0.53 with B = 5.31 +/- 0.44
-    -- background tracking target almost 1:1, i.e. no specificity at all --
-    against log-gap eps=0.1 at T = 1.57 +/- 0.34, B = 0.44 +/- 0.08.
+No panel shows un-transformed oracle output, so the caption carries the raw
+values. target_only lands at T = 5.81 +/- 0.53 with B = 5.31 +/- 0.44, so
+background tracks target almost 1:1 and there is no specificity. log-gap
+eps=0.1 lands at T = 1.57 +/- 0.34, B = 0.44 +/- 0.08.
 
 SCAFFOLD: legacy chr4:29,480,218 + inline EBFP cargo. Predates PR #218
 (realistic reporter). Absolute values are NOT comparable to post-#218 or

@@ -60,8 +60,8 @@ from agenticcre.sdk.prompts import (
     refresh_zebrafish_checkpoint_context,
     render_zebrafish_tokens,
     MASTER_REPORT_ASSEMBLY,  # PR-F (D-4 + D-5, 2026-05-07)
-    TURN_COMPLETION_INVARIANT,  # job 36363954: a turn ended on a live delegation
-    REGULATORY_DESIGN_KNOWLEDGE,  # M1-domain, 2026-05-04
+    TURN_COMPLETION_INVARIANT,  # a turn ended on a live delegation
+    REGULATORY_DESIGN_KNOWLEDGE,  # 2026-05-04
 )
 # PR-D (D-2 / D-3, 2026-05-08): SKILL.md-driven prompt augmentation.
 # load_skill() returns the curated body for a role iff its
@@ -743,7 +743,7 @@ def get_ai_ml_scientist_agent(organism: str = "zebrafish", *, optimizer: Optiona
     prompt = AI_ML_SCIENTIST_AGENT_PROMPT + "\n" + org_info["context"]
     prompt += "\n" + GRELU_OBJECTIVE_GUIDANCE
     # Step 2 mandates ONE decima_optimize_seeds call; under a Ledidi run that
-    # mandate is what put 399 ISM calls in the Phase D pilot. Replace it.
+    # mandate is what put 399 ISM calls in one recorded batch. Replace it.
     prompt = apply_optimizer_to_ml_prompt(prompt, optimizer)
 
     # PR-D: append curated SKILL.md content if status:production.
@@ -1533,17 +1533,14 @@ def get_baseline_prompt_for_sdk(organism: str = "zebrafish") -> str:
     "no-harness" baseline *and* contradict the "do not ask clarifying
     questions" instruction below. The structured fields are pure facts and
     uniform across organisms.
-
-    The design record for the no-harness baseline, including the gap-attribution
-    decision this paragraph implements, is not part of the public release.
     """
     _zf_facts = refresh_zebrafish_checkpoint_context()
     org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
     # Stage vocabulary comes from the CHECKPOINT-AWARE key, never from
     # `timepoints`. `timepoints` is pinned to the Zebrahub literals (see the
     # comment on it in sdk/prompts.py), so printing it here handed a DanioCell
-    # run the ten Zebrahub strings — the same defect this arm exists to
-    # measure against, planted in the baseline itself.
+    # run the ten Zebrahub strings — the same defect the no-harness baseline
+    # exists to measure against, planted in that baseline itself.
     _stages = org_info.get("stage_vocabulary") or org_info.get("timepoints") or []
     if organism == "zebrafish":
         _stage_line = (
@@ -1619,8 +1616,8 @@ def get_orchestrator_prompt_for_sdk(
     org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
 
     # agent.py calls THIS builder, not prompts.get_orchestrator_prompt. The
-    # default-optimizer lever was wired only into the latter, so for the whole
-    # Phase D pilot it was dead code and every cell ran ISM.
+    # default-optimizer lever was wired only into the latter, so for a whole
+    # recorded batch it was dead code and every cell ran ISM.
     _reasoning_patterns = get_reasoning_patterns(cassette_optimizer)
     _optimizer_directive = get_default_optimizer_directive(cassette_optimizer)
     # confirm_design_plan doubles as the interactivity signal: it already
@@ -1867,7 +1864,7 @@ def get_all_agents(organism: str = "zebrafish", *, optimizer: Optional[str] = No
 
     Active roles (D-3, 2026-05-07):
 
-    - ``biologist-agent``       — discovery + read-only prediction.
+    - ``biologist-agent``       — discovery + label grounding.
     - ``ai-ml-scientist-agent`` — prediction + optimization (code-only name).
     - ``comp-biologist-agent``  — analysis + read-only prediction.
 

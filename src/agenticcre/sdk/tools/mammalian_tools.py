@@ -117,9 +117,9 @@ def _resolve_borzoi_construct_metadata(
 ) -> dict[str, Any]:
     """Resolve construct-registry metadata for Borzoi safe-harbor context.
 
-    gReLU's Borzoi wrapper still expects a pre-built 524kb sequence. This helper
-    validates/reports the intended safe-harbor site but deliberately does not
-    synthesize genomic flanks in Phase 4.
+    gReLU's Borzoi wrapper expects a pre-built 524kb sequence. This helper
+    validates and reports the intended safe-harbor site only. The flanks are
+    synthesized in ``_prepare_borzoi_context_kwargs``.
     """
     from agenticcre.construct import build_construct
 
@@ -331,7 +331,7 @@ def mammalian_optimize(
 ) -> Dict[str, Any]:
     """Optimize a mammalian CRE with gReLU ISM.
 
-    Human Decima optimization is out of scope for Phase 4; use Decima as a
+    Human Decima optimization is not implemented; use Decima as a
     prediction oracle only once the HF env is available.
     """
     max_iterations = clamp_opt_iterations(max_iterations)

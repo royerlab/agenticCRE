@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pareto scatter: parts-list candidate peaks vs ISM-optimized baselines (MHB @ 16hpf).
 
-Extends the prior `scripts/peak_seeds/01B_peak_seeds_vs_ism_pareto.py` comparison
+Extends the prior `_archive/scripts-2026-05/peak_seeds/01B_peak_seeds_vs_ism_pareto.py` comparison
 but replaces the (deprecated) ATAC peak-seeds category with the V3 parts-list
 peaks and pulls forward-pass predictions from
 `results/peaks-parts-list/{tissue}/decima_validation.csv` instead of running
@@ -17,7 +17,9 @@ Usage:
 Required inputs (produced by the earlier pipeline steps):
   - results/peaks-parts-list/{tissue}/decima_validation.csv (from 03)
   - results/peaks-parts-list/{tissue}/seeds.json (from 02; used for gene labels)
-  - $AGENTICCRE_SEED_EXPLORATION_DIR/seed-exploration-log-gap-{celltype}/   (ISM baselines)
+  - $AGENTICCRE_SEED_EXPLORATION_ROOT/results/seed-exploration-log-gap-{celltype}/
+    (ISM baselines; --exploration-root overrides the root). The repository does
+    not ship these trajectories: results/ is gitignored.
 """
 
 import argparse

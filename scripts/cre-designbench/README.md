@@ -4,7 +4,7 @@ Runs the benchmark task set end-to-end through the **full harness**
 (`AgenticCREAgent`, harness on, no human present) and persists every log for
 later scoring. One SLURM array element == one `(task, replicate)` cell.
 
-Design context: `docs/evaluation/hard-benchmark-design-2026-05-28.md`
+Design context: `analysis/si-brainstorm-2026-09-17/SI-07/sources/docs/archive/evaluation/hard-benchmark-design-2026-05-28.md`
 (capability R1–R7 × difficulty T0–T3; metrics M1–M5).
 
 ## Layout
@@ -14,6 +14,10 @@ scripts/cre-designbench/
   run_bench_task.py            one cell; DONE/FAILED sentinels
   submit_bench.slurm           array element -> one cell
   monitor_bench.py             watchdog: triage + selective requeue
+  score_bench.py               aggregate scorer (keyless and keyed modes)
+  bench_schema.py              output contract and trace assembly
+  cost_report.py               per-run and per-tool API cost attribution
+  make_fig2a_refusal.py        keyless refusal panel (Figure 2a)
   tasks/tasks.jsonl            THE TASK SET (schema: tasks.example.jsonl)
 
 results/cre-designbench/<run>/
@@ -95,7 +99,7 @@ python scripts/cre-designbench/run_bench_task.py \
 `--effort` accepts `low|medium|high|xhigh|max` and rejects anything else.
 `EFFORT=` in the SLURM environment sets the same value for a whole array.
 
-> ⚠️ **Changing `effort` breaks comparability.** `run3`'s 36 completed cells ran at
+> **Warning: changing `effort` breaks comparability.** Cells from an earlier run used
 > the then-inherited **`high`**. Cells run at `xhigh` are a different condition —
 > do not pool them. Either re-run the full set at `xhigh`, or record effort as a
 > factor in the analysis.
@@ -150,7 +154,7 @@ Per-round ISM on DanioDecima over a 524 kb context is **~8–13 min**, so
 0.058 → 0.467 over 17 rounds).
 
 Both caps reach the path the agent actually takes: `clamp_opt_inits` is
-applied to `decima_optimize_seeds` in `mcp/optimization_server.py:344`, not
+applied to `decima_optimize_seeds` in `mcp/optimization_server.py`, not
 just to `multi_init_optimize`. An earlier benchmark timed out at a 6 h wall
 precisely because that tool was uncapped.
 

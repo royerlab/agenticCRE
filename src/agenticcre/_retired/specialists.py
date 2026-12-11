@@ -81,12 +81,10 @@ MEDIUM-risk tools need brief rationale, LOW-risk tools can be called directly.
 DESIGN_SPECIALIST_TOOLS = (
     _mcp_tools("prediction", [
         "decima_predict", "decima_filter_tasks", "decima_list_celltypes",
-        "coda_predict", "coda_list_celltypes",
     ])
     + _mcp_tools("optimization", [
         "decima_optimize", "similarity_optimize", "get_similarity_weights",
         "multi_init_optimize", "compare_candidates", "rank_candidates",
-        "coda_optimize",
         "ledidi_edit", "ledidi_optimize", "ledidi_compare_to_ism",
     ])
 )
@@ -153,10 +151,9 @@ ANALYSIS_SPECIALIST_TOOLS = (
         "tfmodisco_discover", "interpret_tfmodisco_results",
         "validate_motifs", "get_known_markers", "compare_to_literature",
         "polygraph_score", "compare_naturalness",
-        "motif_scan", "motif_interpret",
     ])
     + _mcp_tools("prediction", [
-        "decima_predict", "coda_predict",
+        "decima_predict",
     ])
 )
 
@@ -217,7 +214,7 @@ Follow tiered reasoning requirements.
 
 VALIDATION_SPECIALIST_TOOLS = (
     _mcp_tools("prediction", [
-        "decima_predict", "decima_filter_tasks", "coda_predict",
+        "decima_predict", "decima_filter_tasks",
     ])
     + _mcp_tools("analysis", [
         "jaspar_scan", "validate_motifs",

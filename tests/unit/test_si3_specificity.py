@@ -6,9 +6,9 @@ The derivation probes assert VALUES, against the numbers read out of the run art
 value drifts, the derivation changed and one of these goes red.
 
 The caption probes assert TOKENS, and a token is weaker than a claim. A token survives inside
-a sentence that retracts it. This bit us before: a probe asserted the string "524 kb" long
-after that diagnosis was declared void, and it kept passing against the retraction itself, so
-its only remaining effect was to block deleting the retraction. Every token below therefore
+a sentence that retracts it. A probe that asserts the token of a retracted claim keeps passing
+against the retraction itself, so its only remaining effect is to block deleting the
+retraction. Every token below therefore
 carries a comment naming what it protects, so a failure reads as "the prose regressed" rather
 than "the prose moved on". When a claim is retracted, DELETE its token here -- do not leave it
 to pass against the retraction.
@@ -94,7 +94,7 @@ def test_only_ism_survived_re_derivation(derived):
 
 
 def test_ism_ranks_third_at_the_matched_start(derived):
-    """Two arms sit above ISM, not three. Both the handoff brief and PR #244's body said
+    """Two arms sit above ISM, not three. An earlier draft said
     "fourth"; the re-derived table puts ISM third, and the caption now says third."""
     ordered = derived.sort_values("log_gap", ascending=False).reset_index(drop=True)
     assert ordered.loc[2, "short"] == "ISM"
@@ -208,8 +208,8 @@ def test_caption_prints_no_bare_speed_multiple():
     here and has to be justified.
 
     Note the shape of this check. An earlier draft asserted `"55x" not in caption`, which went
-    red against the sentence that RETRACTS the 55x claim -- the same failure mode as the old
-    "524 kb" probe, arrived at from the other direction. Absence of a token cannot distinguish
+    red against the sentence that RETRACTS the 55x claim -- the same failure mode as a token
+    probe for a retracted claim, arrived at from the other direction. Absence of a token cannot distinguish
     "the claim is gone" from "the retraction is gone". So 55x is allowed exactly once, and its
     retraction wording is asserted separately below.
     """
@@ -218,7 +218,7 @@ def test_caption_prints_no_bare_speed_multiple():
     multiples = set(re.findall(r"\b\d+(?:\.\d+)?x\b", caption))
     allowed = {
         "2.07x",  # one method, one nominal budget, two implementations -- panel (e)
-        "1.11x",  # identical array work, GPU node families -- job 35174049
+        "1.11x",  # identical array work, GPU node families
         "10x",    # the legacy-vs-real-reporter scaffold difference in absolute T
         "3.05x",  # ISM's start spread against the top-two gap (0.119009 / 0.039039)
         "55x",    # appears ONLY as a named retraction; the next assert enforces that
@@ -286,7 +286,7 @@ def test_committed_caption_matches_the_generator() -> None:
 
     and committing the result. Do NOT relax this to a substring or token check --
     a token assertion over prose cannot tell "the claim changed" from "the claim
-    was removed", which is the trap that let ``"524 kb"`` keep passing against a
+    was removed", which is the trap that lets a token keep passing against a
     sentence retracting it.
     """
     import subprocess
@@ -314,10 +314,8 @@ def test_provenance_paths_are_never_machine_absolute() -> None:
     """``source_file`` must be repo-relative, or ``../<worktree>/...`` at worst.
 
     An absolute ``/hpc/.../github_repos/agenticCRE-<x>/...`` string pins this CSV to
-    one machine and to sibling worktrees that get pruned. Two rows once cited
-    ``agenticCRE-figsi3``, a scratch worktree that no longer holds the data, so the
-    recorded provenance was already dead. ``_rel()`` in the derivation script keeps
-    the form portable.
+    one machine and to sibling worktrees that get pruned. ``_rel()`` in the
+    derivation script keeps the form portable.
 
     A failure means a new arm was added with ``str(path)`` instead of ``_rel(path)``.
     """

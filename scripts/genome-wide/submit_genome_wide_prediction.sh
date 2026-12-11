@@ -15,13 +15,13 @@
 # It runs both the prediction and clustering analysis steps sequentially.
 #
 # Usage:
-#     sbatch scripts/submit_genome_wide_prediction.sh /path/to/zebrafish.gtf
+#     sbatch scripts/genome-wide/submit_genome_wide_prediction.sh /path/to/zebrafish.gtf
 #
 # Arguments:
 #     $1: Path to zebrafish GTF annotation file (required)
 #
 # Example:
-#     sbatch scripts/submit_genome_wide_prediction.sh \
+#     sbatch scripts/genome-wide/submit_genome_wide_prediction.sh \
 #         /data/Danio_rerio.GRCz11.110.gtf
 #
 # Resources:
@@ -46,14 +46,14 @@ set -o pipefail  # Exit on pipe failure
 # Check for GTF argument
 if [ $# -lt 1 ]; then
     echo "Error: GTF file path required"
-    echo "Usage: sbatch scripts/submit_genome_wide_prediction.sh /path/to/zebrafish.gtf"
+    echo "Usage: sbatch scripts/genome-wide/submit_genome_wide_prediction.sh /path/to/zebrafish.gtf"
     exit 1
 fi
 
 GTF_PATH="$1"
 
 # Configuration
-CHECKPOINT_DIR="/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
+CHECKPOINT_DIR="${DECIMA_CHECKPOINT_DIR:?set DECIMA_CHECKPOINT_DIR}"
 OUTPUT_DIR="results/genome_wide_promoters"
 BATCH_SIZE=512
 DEVICE="cuda"
@@ -120,7 +120,7 @@ echo ""
 
 START_PREDICTION=$(date +%s)
 
-python scripts/run_genome_wide_prediction.py \
+python scripts/genome-wide/run_genome_wide_prediction.py \
     --gtf "$GTF_PATH" \
     --checkpoint "$CHECKPOINT_DIR" \
     --output "$OUTPUT_DIR" \
@@ -152,7 +152,7 @@ echo ""
 
 START_CLUSTERING=$(date +%s)
 
-python scripts/analyze_promoter_clusters.py \
+python scripts/genome-wide/analyze_promoter_clusters.py \
     --activity-matrix "$OUTPUT_DIR/promoter_activity_matrix.csv" \
     --gene-metadata "$OUTPUT_DIR/gene_metadata.csv" \
     --output "$OUTPUT_DIR/cluster_analysis" \

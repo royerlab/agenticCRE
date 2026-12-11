@@ -4,7 +4,7 @@ MCP server for analysis tools.
 Wraps motif scanning, de novo discovery, motif validation, and sequence
 naturalness scoring as MCP tools.
 
-Tools (15):
+Tools (17):
 - jaspar_scan: Scan for known TF binding motifs (JASPAR)
 - get_jaspar_motif_info: Get details for a specific JASPAR motif
 - summarize_motif_hits: Summarize motif hits by TF family
@@ -20,6 +20,8 @@ Tools (15):
 - compute_qc_score: Composite QC report (M4)
 - fimo_scan: Motif scan with HOCOMOCO v12 default (PR-E.2, D-7)
 - classify_tfs: TF role classifier (PR-E.2, D-7)
+- score_motif_windows: Rank sliding windows of a sequence by motif hits
+- pareto_rank: Rank candidates on a 2D Pareto front (gap vs target activity)
 """
 
 import asyncio
@@ -657,12 +659,6 @@ async def batch_ood_analysis_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     if per_seq is not None and hasattr(per_seq, "to_dict"):
         serializable["per_sequence"] = per_seq.to_dict(orient="records")
     return {"content": [{"type": "text", "text": json.dumps(serializable, indent=2, default=str)}]}
-
-
-# ---------------------------------------------------------------------------
-# Note: motif_scan and motif_interpret placeholders removed (Apr 2026).
-# For standalone motif scanning, use scripts/motif_scan/motif_scanner.py
-# ---------------------------------------------------------------------------
 
 
 # ---------------------------------------------------------------------------

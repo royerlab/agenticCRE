@@ -41,7 +41,7 @@ import json
 from datetime import datetime
 
 # Import evaluation module
-from evaluation.evaluate_sequence import evaluate_sequence
+from evaluate_sequence import evaluate_sequence
 
 # ==============================================================================
 # Constants

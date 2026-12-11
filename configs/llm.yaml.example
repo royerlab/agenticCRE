@@ -68,18 +68,18 @@ llm:
 # Provider-specific:
 #   OLLAMA_HOST=http://localhost:11434
 #   OPENAI_BASE_URL=https://your-endpoint.com
-#   ANTHROPIC_BASE_URL=http://sam.clusternet:8000  # HPC vLLM endpoint
+#   ANTHROPIC_BASE_URL=http://llm-proxy.example:8000  # HPC vLLM endpoint
 
 
 # HPC Open-Source Models Setup (LiteLLM Proxy)
 # =============================================
 #
-# The HPC cluster provides a LiteLLM proxy at sam.clusternet:8000
+# The HPC cluster provides a LiteLLM proxy at llm-proxy.example:8000
 # This is an OpenAI-compatible API (use provider: openai)
 #
 # To use open-source models on the HPC cluster:
 #
-#   export OPENAI_BASE_URL=http://sam.clusternet:8000/v1
+#   export OPENAI_BASE_URL=http://llm-proxy.example:8000/v1
 #   export AGENTICCRE_LLM_PROVIDER=openai
 #   export AGENTICCRE_LLM_MODEL=ollama/qwen2.5-coder:32b
 #
@@ -88,9 +88,9 @@ llm:
 #     provider: openai
 #     model: ollama/qwen2.5-coder:32b
 #     openai:
-#       base_url: http://sam.clusternet:8000/v1
+#       base_url: http://llm-proxy.example:8000/v1
 #
 # Check available models:
-#   curl http://sam.clusternet:8000/v1/models
+#   curl http://llm-proxy.example:8000/v1/models
 #
 # See configs/hpc_models.yaml for full model list and recommendations.

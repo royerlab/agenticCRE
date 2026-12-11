@@ -2,8 +2,7 @@
 """Matrix runner for the no-harness baseline benchmark.
 
 Runs {harness on/off} x {model} over a fixed task and dumps comparable
-per-condition artifacts + a manifest. No scoring. See
-docs/superpowers/specs/2026-06-02-no-harness-baseline-design.md.
+per-condition artifacts + a manifest. No scoring: scoring is separate.
 """
 from __future__ import annotations
 

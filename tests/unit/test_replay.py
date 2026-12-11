@@ -139,8 +139,8 @@ class TestLoaders:
 
 class TestJobIdFromPath:
     def test_extracts_from_canonical_layout(self):
-        p = Path("/hpc/scratch/.../m6/run_32724163/session_20260512_125831_abc")
-        assert _job_id_from_path(p) == "32724163"
+        p = Path("/scratch/example/run_1234567/session_20260512_125831_abc")
+        assert _job_id_from_path(p) == "1234567"
 
     def test_returns_none_when_no_run_dir(self):
         p = Path("/some/other/path/session_xyz")
@@ -505,7 +505,7 @@ class TestTopMotifs:
 class TestAgentTaskCap:
     def test_task_duration_does_not_dominate_budget(self):
         """Orchestrator's Task tool calls have duration_s = entire sub-agent
-        runtime (256-630s in the production run). Cap their effective
+        runtime (minutes in a long run). Cap their effective
         weight so they don't drown out the sub-agent steps."""
         entries = _entries(
             (1, "atlas_search", "biologist", 1.0, "r"),
@@ -526,3 +526,12 @@ class TestAgentTaskCap:
         # With cap at 3.0, the ratio is ~3:1, so atlas should be at
         # least 30% of Task's hold.
         assert atlas_hold > task_hold * 0.25
+
+
+def test_header_omits_ism_rounds_when_metadata_lacks_it():
+    """The header used to print a fixed ``ISM rounds: 100`` for every run."""
+    from agenticcre.cli.replay import build_header
+
+    cfg = ReplayConfig(session_dir=Path("/scratch/example/run_1234567/session_x"))
+    panel = build_header(cfg, {"model": "m"})
+    assert panel.renderable.plain == "Job: 1234567 · Model: m"

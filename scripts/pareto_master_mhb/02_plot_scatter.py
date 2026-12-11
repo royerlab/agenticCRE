@@ -10,8 +10,8 @@ scatter coloured by design scheme.
 Outputs (in analysis/pareto_master_mhb/):
   master_pareto_mhb_16hpf.png / .pdf
   metrics.csv
-  top3_simple_gap.fasta
-  top3_log_gap.fasta
+  top5_simple_gap.fasta
+  top5_log_gap.fasta
 """
 
 from __future__ import annotations

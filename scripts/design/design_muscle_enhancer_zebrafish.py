@@ -2,7 +2,7 @@
 """
 Design muscle enhancer using zebrafish-specific Decima with genomic context.
 
-This script uses the alternative approach based on colleague's implementation:
+This script uses an alternative approach:
 - Full genomic sequence (524kb) as biological context
 - Zebrafish-specific Decima checkpoint
 - Cell type name + timepoint filtering
@@ -16,14 +16,14 @@ Key differences from design_muscle_enhancer.py:
 4. Custom ISM implementation
 5. Specificity metric (target - background)
 
-Based on: /hpc/projects/data.science/yangjoon.kim/step/decima-applications-main/notebooks/9_design/
 """
 
+import os
 import sys
 from pathlib import Path
 
 # Add src to path
-repo_root = Path(__file__).parent.parent
+repo_root = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(repo_root / "src"))
 
 import numpy as np
@@ -39,15 +39,20 @@ print()
 # ============================================================================
 
 # Checkpoint directory
-# NOTE: Update this path to your actual Decima experiment directory
-CHECKPOINT_DIR = "/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
+# NOTE: Set DECIMA_CHECKPOINT_DIR to your Decima experiment directory
+CHECKPOINT_DIR = os.environ.get("DECIMA_CHECKPOINT_DIR")
+if not CHECKPOINT_DIR:
+    raise SystemExit(
+        "DECIMA_CHECKPOINT_DIR is not set. Point it at the Decima checkpoint "
+        "directory (the trained-weights folder). See docs/reference/DATA.md."
+    )
 
 # Target cell type and timepoint
 TARGET_CELLTYPE = "myotome"  # Muscle tissue
 TIMEPOINT = "16hpf"          # 16 hours post fertilization
 
 # Genomic location for insertion
-# Using chromosome 4 TSS as background (same as colleague's approach)
+# Using chromosome 4 TSS as background
 CHROMOSOME = "4"
 TSS_START = 29480218
 TSS_OFFSET = 163840  # Where element will be inserted

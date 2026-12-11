@@ -7,8 +7,7 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 
-# Core minimums retain the 2026-09-17 measured CI counts. The current
-# gReLu worktree collected 2755 selected tests on 2026-10-01; CI's exact current count will be checked on PR.
+# Each core minimum is the test count that CI measured for that module.
 # Minimums allow additions while detecting partial module loss.
 CORE_MINIMUMS = {
     'tests/unit/test_decima_predict_celltype_guard.py': 5,

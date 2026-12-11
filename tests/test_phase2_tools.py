@@ -609,8 +609,8 @@ class TestSchemaValidation:
             all_schema_modules.append(('promoter_tools', promoter_tools.PROMOTER_TOOL_SCHEMAS))
         if jaspar_tools and hasattr(jaspar_tools, 'JASPAR_TOOL_SCHEMAS'):
             all_schema_modules.append(('jaspar_tools', jaspar_tools.JASPAR_TOOL_SCHEMAS))
-        if motif_validate_tools and hasattr(motif_validate_tools, 'MOTIF_VALIDATE_SCHEMAS'):
-            all_schema_modules.append(('motif_validate_tools', motif_validate_tools.MOTIF_VALIDATE_SCHEMAS))
+        if motif_validate_tools and hasattr(motif_validate_tools, 'MOTIF_VALIDATE_TOOL_SCHEMAS'):
+            all_schema_modules.append(('motif_validate_tools', motif_validate_tools.MOTIF_VALIDATE_TOOL_SCHEMAS))
         if polygraph_tools and hasattr(polygraph_tools, 'POLYGRAPH_TOOL_SCHEMAS'):
             all_schema_modules.append(('polygraph_tools', polygraph_tools.POLYGRAPH_TOOL_SCHEMAS))
         if atlas_tools and hasattr(atlas_tools, 'ATLAS_TOOL_SCHEMAS'):
@@ -635,8 +635,8 @@ class TestSchemaValidation:
             all_schema_modules.append(('promoter_tools', promoter_tools.PROMOTER_TOOL_SCHEMAS))
         if jaspar_tools and hasattr(jaspar_tools, 'JASPAR_TOOL_SCHEMAS'):
             all_schema_modules.append(('jaspar_tools', jaspar_tools.JASPAR_TOOL_SCHEMAS))
-        if motif_validate_tools and hasattr(motif_validate_tools, 'MOTIF_VALIDATE_SCHEMAS'):
-            all_schema_modules.append(('motif_validate_tools', motif_validate_tools.MOTIF_VALIDATE_SCHEMAS))
+        if motif_validate_tools and hasattr(motif_validate_tools, 'MOTIF_VALIDATE_TOOL_SCHEMAS'):
+            all_schema_modules.append(('motif_validate_tools', motif_validate_tools.MOTIF_VALIDATE_TOOL_SCHEMAS))
         if polygraph_tools and hasattr(polygraph_tools, 'POLYGRAPH_TOOL_SCHEMAS'):
             all_schema_modules.append(('polygraph_tools', polygraph_tools.POLYGRAPH_TOOL_SCHEMAS))
         if atlas_tools and hasattr(atlas_tools, 'ATLAS_TOOL_SCHEMAS'):

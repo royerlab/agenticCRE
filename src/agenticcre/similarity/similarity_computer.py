@@ -369,8 +369,9 @@ class CellTypeSimilarityComputer:
             similarity_matrix: Similarity matrix to validate
             expected_relationships: Dict mapping cell type pairs to expected similarity
                 Example: {('muscle', 'somite'): 'high', ('muscle', 'neuron'): 'low'}
-            thresholds: Optional custom thresholds for 'high', 'medium', 'low'
-                Default: {'high': 0.7, 'medium': 0.4, 'low': 0.4}
+            thresholds: Optional custom thresholds with keys 'high',
+                'medium_min', 'medium_max' and 'low'
+                Default: {'high': 0.7, 'medium_min': 0.4, 'medium_max': 0.7, 'low': 0.4}
 
         Returns:
             Dict with validation results:
@@ -433,9 +434,15 @@ class CellTypeSimilarityComputer:
             }
 
             if not passed:
+                if expected_level == "medium":
+                    threshold_text = (
+                        f"{thresholds['medium_min']}-{thresholds['medium_max']}"
+                    )
+                else:
+                    threshold_text = f"{thresholds[expected_level]}"
                 issues.append(
                     f"{ct1}-{ct2}: expected {expected_level} "
-                    f"(threshold: {thresholds[expected_level]}), "
+                    f"(threshold: {threshold_text}), "
                     f"got {sim_value:.3f}"
                 )
 

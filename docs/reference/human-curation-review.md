@@ -1,20 +1,16 @@
-# Human-Curation Review Queue
+# Human-Curation Review Policy
 
 > **Corrections before you read this.** This document ships because shipped code, a shipped
 > skill and a test cite it as the authority for their own behaviour, and they call parts of it
 > binding: `src/agenticcre/sdk/prompts.py`, `src/agenticcre/sdk/tools/comp_bio_tools.py`,
 > `src/agenticcre/mcp/analysis_server.py`, `src/agenticcre/skills/comp-biologist/SKILL.md`,
 > `src/agenticcre/skills/biologist/SKILL.md`, `src/agenticcre/skills/ai-ml-scientist/SKILL.md`,
-> `src/agenticcre/skills/model-selection/SKILL.md` and `tests/unit/test_fimo_scan.py`. Two
-> bounds apply.
+> `src/agenticcre/skills/model-selection/SKILL.md` and `tests/unit/test_fimo_scan.py`. One
+> bound applies.
 >
 > - **Sections 3 and 4 are the live part.** §3.1, §3.2, §3.3 and §4.2 are what the citations
 >   above point at. §3.2 is the negative-evidence policy and it is binding on motif-scan
 >   reporting.
-> - **Sections 2 and 7 are a historical queue, not an open task list.** Their statuses, PR
->   numbers and owners describe May 2026 and were not maintained afterwards. §7's action item
->   naming a HOCOMOCO v12 default is older than §3.1's organism-aware revision, which
->   supersedes it. Do not read either section as current work.
 
 > **Purpose:** standing checklist of artifacts in the AgenticCRE codebase
 > that contain *human-curated knowledge* (Skills, prompts, TF roles,
@@ -62,31 +58,8 @@ Three failure modes:
    motif found" does NOT mean "no TF binding here." See §3 below.
 
 The mitigation is **explicit human review** before any of these
-artifacts ship to a paper-grade run. This file is the queue.
-
----
-
-## 2. The standing review queue
-
-| Artifact | Status | Owner | PR | Last reviewed | Next review trigger |
-|---|---|---|---|---|---|
-| `biologist/SKILL.md` (then an internal draft, not in the public release) | DRAFT awaiting curation | PI | [#114](https://github.com/royerlab/agenticCRE/pull/114) | — | before PR-D (move to `src/agenticcre/skills/`) |
-| `src/agenticcre/data/tf_roles.yaml` | MERGED but flagged for curation | PI | [#117](https://github.com/royerlab/agenticCRE/pull/117) | — | before PR-E.2 ships |
-| the TF-roles schema note (internal, not in the public release) | MERGED with PR #117 | PI | [#117](https://github.com/royerlab/agenticCRE/pull/117) | — | when adding new TF entries |
-| `src/agenticcre/sdk/prompts.py::REGULATORY_DESIGN_KNOWLEDGE` | LIVE in production (M1-domain, PR #104) | PI | [#104](https://github.com/royerlab/agenticCRE/pull/104) | 2026-05-04 | when DECISIONS.md adds new D-X entries that introduce new domain facts |
-| `ai-ml-scientist/SKILL.md` | NOT YET DRAFTED | PI to draft / Opus drafts → PI curates | — | — | will appear before PR-D |
-| `comp-biologist/SKILL.md` | NOT YET DRAFTED | same | — | — | will appear before PR-D, see §3 for motif policy that MUST appear |
-| `model-selection/SKILL.md` | NOT YET DRAFTED | same | — | — | will appear before PR-D |
-| Per-model Skills: `decima/`, `daniodecima/`, `grelu-borzoi/`, `grelu-catlas/`, `grelu-mpra-gosai/` | NOT YET DRAFTED | same | — | — | will appear before PR-D |
-| Stub Skills: `borzoi/`, `enformer/`, `alphagenome/` | NOT YET DRAFTED | same | — | — | will appear before PR-D; per D-3 each must include `status: not-yet-integrated` |
-
-**How to add an artifact to this queue:**
-
-1. When opening a PR that introduces or modifies a curated-knowledge file,
-   add a row to the table above in the same PR.
-2. Set `Status: DRAFT awaiting curation` until the PI reviews.
-3. Once reviewed, set `Status: REVIEWED YYYY-MM-DD` and update
-   `Last reviewed`.
+artifacts ship to a paper-grade run. This file sets the policy and
+the principles for that review.
 
 ---
 
@@ -120,9 +93,9 @@ kicked in, so downstream consumers know.
 - 5,298 PWMs (vs. ~few hundred zebrafish-relevant in JASPAR2024 by
   ortholog inference).
 - Native zebrafish coverage including OTX/EN/GBX/LMX/DMBX/IRX MHB
-  drivers — exactly the JASPAR coverage gap memory documents.
-- Shipped with CellOracle on this HPC (path:
-  `<celloracle data>/motif_data/`).
+  drivers — exactly the MHB-driver families that JASPAR2024 covers
+  poorly (see §3.2).
+- Shipped with CellOracle (path: `<celloracle data>/motif_data/`).
   Wire via env var `AGENTICCRE_CISBP_PWM_DIR`.
 - Two-file format: `CisBP_ver2_Danio_rerio.pfm` (FASTA-like PFM) +
   `CisBP_ver2_Danio_rerio.motif2factors.txt` (paralog/heterodimer
@@ -323,26 +296,3 @@ is more useful than one that says
 
 The first preserves auditability. The second creates a confident-looking
 output that may be wrong.
-
----
-
-## 7. Action items (open)
-
-Tracked here so they don't get lost between PRs.
-
-- [ ] PI curates `biologist/SKILL.md` (PR #114). Specifically: worked
-      example reasoning trace; domain knowledge facts; pitfalls list.
-- [ ] PI curates `tf_roles.yaml` (PR #117). Specifically: 7 open
-      issues flagged by the curation agent (notably: BCL6 / KLF15
-      borderline calls; LPM/drl coverage thin; cell-type names need
-      round-trip verification).
-- [ ] PR-D drafts `comp-biologist/SKILL.md` with the §3.2 negative-
-      evidence caveat baked into the role description, decision
-      questions, pitfalls, AND worked example.
-- [ ] PR-E.2 scopes `fimo_scan` with HOCOMOCO v12 default + Vierstra
-      fallback + database/threshold provenance in return schema (§3.1).
-- [ ] PR-D drafts `model-selection/SKILL.md` with future-models
-      paragraph (per D-3) and stub Skills with full structure.
-- [ ] After PR-D and PR-E.2 land: cross-check that every TF in
-      `tf_roles.yaml` resolves to a real motif PWM in HOCOMOCO v12 or
-      Vierstra (or is explicitly flagged as "no motif PWM available").

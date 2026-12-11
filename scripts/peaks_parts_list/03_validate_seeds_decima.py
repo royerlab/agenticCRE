@@ -53,6 +53,20 @@ def resolve_target(tissue_config: dict, decima_version: str) -> tuple[str, str]:
     raise ValueError(f"Unknown decima version '{decima_version}'")
 
 
+def resolve_checkpoint(checkpoints: dict, decima_version: str) -> str | None:
+    """Return the checkpoint directory for a version, or None.
+
+    A non-empty config value wins. An empty or missing value means "not
+    configured": the path resolver then reads DECIMA_CHECKPOINT_DIR, then the
+    decima_checkpoint key in configs/paths.yaml.
+    """
+    configured = checkpoints.get(decima_version)
+    if configured:
+        return configured
+    from agenticcre.data import paths
+    return paths.resolve("decima_checkpoint")
+
+
 def validate_tissue(tissue_name: str, tissue_config: dict, construct_cfg: dict,
                     input_dir: Path, output_dir: Path,
                     decima_version: str) -> pd.DataFrame | None:
@@ -241,13 +255,16 @@ def main() -> int:
     output_dir = Path(args.output_dir) if args.output_dir else input_dir
     construct_cfg = config.get("construct", {})
 
-    # Resolve and pin DECIMA_CHECKPOINT_DIR before any agenticcre import below.
-    checkpoints = config.get("decima_checkpoints", {})
-    if args.decima_version not in checkpoints:
-        print(f"ERROR: no checkpoint configured for version '{args.decima_version}'",
-              file=sys.stderr)
+    # Resolve and pin DECIMA_CHECKPOINT_DIR before validate_tissue imports the
+    # Decima tools. resolve_checkpoint imports only agenticcre.data.paths.
+    checkpoint = resolve_checkpoint(config.get("decima_checkpoints") or {},
+                                    args.decima_version)
+    if not checkpoint:
+        print(f"ERROR: no checkpoint for version '{args.decima_version}'. Set "
+              "DECIMA_CHECKPOINT_DIR, or give a path under decima_checkpoints "
+              "in the config.", file=sys.stderr)
         return 1
-    os.environ["DECIMA_CHECKPOINT_DIR"] = checkpoints[args.decima_version]
+    os.environ["DECIMA_CHECKPOINT_DIR"] = checkpoint
     print(f"Using DECIMA_CHECKPOINT_DIR={os.environ['DECIMA_CHECKPOINT_DIR']}")
 
     tissues = config["tissue_types"]

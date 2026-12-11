@@ -2,11 +2,13 @@
 """
 Compute the model's null temporal baseline for MHB expression.
 
-Predicts MHB expression across all timepoints for N dinucleotide-shuffled
-random sequences, producing a baseline profile B(tp) that captures the
+Predicts MHB expression across all timepoints for N uniformly random
+sequences, producing a baseline profile B(tp) that captures the
 model's inherent temporal bias from training data cell abundance.
 
 Output: baseline_mhb_temporal.json with mean/std MHB expression per timepoint.
+The JSON key n_shuffles counts these random sequences. No sequence is
+shuffled; the key keeps its old name for existing readers.
 Requires GPU.
 """
 
@@ -38,7 +40,7 @@ EBFP_SEQ = (
     'CCTGCTGGAGTTCGTGACCGCCGCCGGCATCACTCACGGCATGGACGAGCTGTACAAG'
 )
 
-N_SHUFFLES = 20
+N_RANDOM = 20
 
 
 def main():
@@ -46,13 +48,13 @@ def main():
     print("COMPUTING NULL TEMPORAL BASELINE FOR MHB")
     print("=" * 80)
 
-    # Generate shuffled sequences
+    # Generate uniformly random sequences
     import grelu.sequence.utils
-    print(f"\nGenerating {N_SHUFFLES} dinucleotide-shuffled random sequences...", flush=True)
-    shuffled_seqs = []
-    for i in range(N_SHUFFLES):
+    print(f"\nGenerating {N_RANDOM} uniformly random sequences...", flush=True)
+    random_seqs = []
+    for i in range(N_RANDOM):
         seq = grelu.sequence.utils.generate_random_sequences(200, seed=i, output_format="strings")[0]
-        shuffled_seqs.append(seq)
+        random_seqs.append(seq)
 
     # Load model
     print("Loading DanioCell model...", flush=True)
@@ -72,16 +74,16 @@ def main():
     all_tps = sorted(task_df[tp_col].unique(),
                      key=lambda s: float(s.split('-')[0]))
 
-    # Predict all shuffled sequences
-    print(f"\nRunning {N_SHUFFLES} forward passes...", flush=True)
+    # Predict all random sequences
+    print(f"\nRunning {N_RANDOM} forward passes...", flush=True)
     all_preds = []
-    for i, seq in enumerate(shuffled_seqs):
+    for i, seq in enumerate(random_seqs):
         t0 = time.time()
         preds = tools.predict_activity(seq, cargo_seq=EBFP_SEQ)
         all_preds.append(preds)
         if i == 0:
             print(f"  Prediction shape: {preds.shape}, time: {time.time()-t0:.1f}s")
-    all_preds = np.array(all_preds)  # (N_SHUFFLES, 1047)
+    all_preds = np.array(all_preds)  # (N_RANDOM, 1047)
     print(f"  All predictions: {all_preds.shape}")
 
     # Extract MHB expression at each timepoint
@@ -99,7 +101,7 @@ def main():
         if len(mhb_indices) == 0:
             continue
 
-        mhb_vals = all_preds[:, mhb_indices].mean(axis=1)  # (N_SHUFFLES,)
+        mhb_vals = all_preds[:, mhb_indices].mean(axis=1)  # (N_RANDOM,)
         bg_vals = all_preds[:, bg_indices].mean(axis=1)
 
         mhb_cells = int(task_df.loc[mhb_mask, 'n_cells'].values[0])
@@ -118,7 +120,7 @@ def main():
 
     # Save
     output = {
-        'n_shuffles': N_SHUFFLES,
+        'n_shuffles': N_RANDOM,  # key kept for readers of the JSON
         'checkpoint': DANIOCELL_CHECKPOINT_DIR,
         'baseline_by_timepoint': baseline,
         'all_timepoints': all_tps,

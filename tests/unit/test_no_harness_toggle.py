@@ -62,12 +62,12 @@ class TestProviderRouting:
     def test_env_injected_when_set(self):
         agent = AgenticCREAgent(
             model="openai/gpt-5",
-            base_url="http://sam.clusternet:8000",
+            base_url="http://llm-proxy.example:8000",
             auth_token="sk-anything",
             small_fast_model="openai/gpt-4o-mini",
         )
         options = _build(agent)
-        assert options.env["ANTHROPIC_BASE_URL"] == "http://sam.clusternet:8000"
+        assert options.env["ANTHROPIC_BASE_URL"] == "http://llm-proxy.example:8000"
         assert options.env["ANTHROPIC_AUTH_TOKEN"] == "sk-anything"
         assert options.env["ANTHROPIC_SMALL_FAST_MODEL"] == "openai/gpt-4o-mini"
         assert options.model == "openai/gpt-5"

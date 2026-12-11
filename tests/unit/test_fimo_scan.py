@@ -594,7 +594,6 @@ class TestFimoScanOrganismAwareDefault:
 
         # Set up HOCOMOCO so we can call it explicitly for zebrafish
         # (would normally default to cisbp).
-        from tests.unit.test_fimo_scan import _write_test_pwm
         _write_test_pwm(tmp_path)
         monkeypatch.setenv("AGENTICCRE_HOCOMOCO_V12_PWM_DIR", str(tmp_path))
 

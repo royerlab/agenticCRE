@@ -21,10 +21,12 @@ Environment Variables:
     OLLAMA_HOST: Ollama server URL (default: http://localhost:11434)
 
     HPC Setup (for using open-source models via vLLM):
-    export ANTHROPIC_BASE_URL=http://sam.clusternet:8000
+    export ANTHROPIC_BASE_URL=http://llm-proxy.example:8000
 
 Config File:
     Default location: configs/llm.yaml (or AGENTICCRE_LLM_CONFIG env var)
+    The repository ships only configs/llm.yaml.example. Copy it to
+    configs/llm.yaml to use it.
 
     Example config (DO NOT include API keys in config files):
     ```yaml
@@ -69,9 +71,12 @@ Usage:
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import TYPE_CHECKING, Any, Dict, Optional
 
 from agenticcre.data import paths
+
+if TYPE_CHECKING:
+    from .backend import LLMBackend
 
 # Try to import yaml, but make it optional
 try:
@@ -409,7 +414,7 @@ def get_provider_kwargs(config: LLMConfig) -> Dict[str, Any]:
 def create_backend_from_config(
     config: Optional[LLMConfig] = None,
     **override_kwargs: Any,
-) -> "LLMBackend":  # noqa: F821 - forward reference
+) -> "LLMBackend":
     """
     Create an LLM backend from configuration.
 

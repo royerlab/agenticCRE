@@ -1,19 +1,4 @@
 #!/usr/bin/env python3
-# =============================================================================
-# CRITICAL: Set genomepy cache BEFORE any other imports
-# =============================================================================
-import os
-import sys
-import tempfile
-
-_temp_dir = tempfile.gettempdir()
-_cache_id = f"genomepy_cache_{os.getpid()}"
-os.environ["GENOMEPY_CACHE_DIR"] = os.path.join(_temp_dir, _cache_id)
-os.environ["GENOMEPY_CONFIG_DIR"] = os.path.join(_temp_dir, f"{_cache_id}_config")
-if "XDG_CACHE_HOME" in os.environ:
-    del os.environ["XDG_CACHE_HOME"]
-
-# =============================================================================
 """
 Reusable motif scanning tool for ISM-optimized CRE sequences.
 
@@ -44,6 +29,22 @@ Usage:
     python motif_scanner.py --ism-dir results/seed-exploration-mhb/ \\
         --output-dir results/motifs/
 """
+
+# =============================================================================
+# CRITICAL: Set genomepy cache BEFORE any other imports
+# =============================================================================
+import os
+import sys
+import tempfile
+
+_temp_dir = tempfile.gettempdir()
+_cache_id = f"genomepy_cache_{os.getpid()}"
+os.environ["GENOMEPY_CACHE_DIR"] = os.path.join(_temp_dir, _cache_id)
+os.environ["GENOMEPY_CONFIG_DIR"] = os.path.join(_temp_dir, f"{_cache_id}_config")
+if "XDG_CACHE_HOME" in os.environ:
+    del os.environ["XDG_CACHE_HOME"]
+
+# =============================================================================
 
 import argparse
 import random
@@ -803,7 +804,7 @@ def generate_markdown_report(
     lines.append("")
     lines.append("```")
     lines.append("Scanner:    FIMO (via grelu.interpret.motifs.scan_sequences)")
-    lines.append("Database:   Vierstra consensus PWMs (637 motifs)")
+    lines.append("Database:   as resolved by motif_db.resolve_motif_db; the scan log line names it and the motif count")
     lines.append(f"Threshold:  p < {pthresh}, both strands")
     lines.append(f"Background: {n_background // n_designed}x dinucleotide shuffle per input (GC-matched)")
     lines.append("Statistics: Fisher's exact test (two-sided), Benjamini-Hochberg FDR")

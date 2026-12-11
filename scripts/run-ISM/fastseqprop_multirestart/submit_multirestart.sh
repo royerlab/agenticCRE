@@ -77,8 +77,8 @@ cd "$PROJECT_DIR"
 # --- Run with retry ---
 for attempt in $(seq 1 $MAX_RETRIES); do
     echo ">>> Attempt $attempt of $MAX_RETRIES"
-    python scripts/run-ISM/fastseqprop_multirestart/run_restart_task.py --config-id "$SLURM_ARRAY_TASK_ID"
-    exit_code=$?
+    exit_code=0
+    python scripts/run-ISM/fastseqprop_multirestart/run_restart_task.py --config-id "$SLURM_ARRAY_TASK_ID" || exit_code=$?
 
     if [ $exit_code -eq 0 ]; then
         break

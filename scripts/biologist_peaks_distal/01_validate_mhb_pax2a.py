@@ -1,10 +1,12 @@
 """End-to-end validation: pax2a → distal peaks → 500-bp windows → report.
 
-Recovers the two pax2a-anchored peaks in the May 2026 PI handoff design
-panel (chr13:29,766,363-29,766,863 distal and chr13:29,768,602-29,769,102
+Recovers the two pax2a-anchored peaks in a hand-curated reference panel
+(chr13:29,766,363-29,766,863 distal and chr13:29,768,602-29,769,102
 proximal, both 5' of TSS), scores 500-bp windows on each, and writes a
 ``BiologistReport`` plus a Markdown comparison vs the hand-curated 500-bp
 candidates.
+
+Requires pysam (pip install agenticcre[scripts]).
 
 Run::
 
@@ -40,7 +42,7 @@ OUT_DIR = REPO_ROOT / "analysis" / "biologist_peaks_distal_mhb"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
-# Hand-curated 500-bp candidates from the May 2026 PI design panel
+# 500-bp candidates from the hand-curated reference panel
 HAND_CURATED = {
     "Candidate1_distal": ("13", 29_766_363, 29_766_863),
     "Candidate2_proximal": ("13", 29_768_602, 29_769_102),

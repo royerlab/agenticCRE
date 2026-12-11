@@ -1,13 +1,16 @@
 """
 Zebrahub-Multiome peaks-parts-list query tool for the Biologist agent.
 
-Wraps the lab's ``marker_gene_peaks.py`` utility (lives on shared HPC FS)
-with side-awareness (strand-aware upstream/downstream), peak_type filtering,
-and a stable dict return shape suitable for MCP serialisation.
+Wraps the public ``marker_gene_peaks.py`` helper from
+czbiohub-sf/zebrahub-multiome-analysis, pinned at 7fdb4d25 (see
+docs/reference/external-data-setup.md), with side-awareness (strand-aware
+upstream/downstream), peak_type filtering, and a stable dict return shape
+suitable for MCP serialisation.
 
 Backed by a prebuilt 77 MB parquet cache covering 640 K Zebrahub-Multiome
 peaks × 31-celltype V3 leave-one-out z-scores × Cicero linked_gene + nearest
-TSS annotations.
+TSS annotations. The 77 MB V3 Parquet cache is the `peak_metadata_cache_v3`
+manifest entry and must be obtained from the data owner.
 
 Zebrafish-only as of 2026-05-26. ``organism != "zebrafish"`` raises
 ``NotImplementedError`` — no equivalent peak parts list exists for human/mouse
@@ -95,7 +98,7 @@ _DEFAULT_GTF = (
 #
 # WHAT THE OLD DEFAULTS ACTUALLY COST. An earlier version of this comment said
 # the previous defaults ["intergenic", "promoter"] plus side="upstream"
-# "returned zero peaks for 9 of 9 genes" in the Vera multicolor batch. That
+# "returned zero peaks for 9 of 9 genes" in the wet-lab multicolor batch. That
 # over-blamed the filters. Re-measured 2026-09-17 against the real 77 MB cache
 # and a WORKING GTF, the old defaults give 3 of 9 zeros, not 9 of 9:
 #   pax2a 4, rbm24a 2, map2 1, cldnb 3, postnb 0, six1b 3, pacsin3 0,
@@ -116,13 +119,14 @@ _VALID_SIDES = ("upstream", "downstream", "both")
 
 # Row budget for the serialised ``peaks`` list. An oversized MCP result is
 # rejected outright, so the rows are trimmed before that happens. Measured on
-# the armA_L3 16-gene call: side="both" with return_wide=True serialises to
+# one 16-gene benchmark call: side="both" with return_wide=True serialises to
 # 201,274 bytes uncapped, and 25 wide rows measure 44,087.
 _MAX_ROWS_BYTES = 40_000
 
 # Default row cap. The return was previously unbounded, so this CHANGES what
-# existing callers get: 5 of the 23 accepted Run3 calls returned more than 25
-# rows. ``per_gene_counts``, ``genes_trimmed_out``, ``n_trimmed_by_limit`` and
+# existing callers get: 5 of the 23 accepted calls of an earlier evaluation run
+# returned more than 25 rows. ``per_gene_counts``, ``genes_trimmed_out``,
+# ``n_trimmed_by_limit`` and
 # ``offset`` are what make that cut auditable and reversible. Pass
 # ``limit=None`` for the old unbounded behaviour; the byte budget still applies.
 _DEFAULT_LIMIT = 25
@@ -396,13 +400,10 @@ def _gtf_status(
     ``no_genes_resolved`` / ``tss_unusable`` / ``gene_name_ambiguous``.
 
     ``no_genes_resolved`` is the stub-file signature: the path exists but not
-    one query gene has any record in it. One real example is the 80-byte
-    one-gene stub at
-    ``.../zebrahub_multiome/data/processed_data/realignment_v4.3.2/zebrafish_genome_GRCz11_multiome/genes/genes.gtf``
-    (verified 2026-09-17: a single chr12 ``a1cf`` record). That stub sits under
-    ``realignment_v4.3.2``, NOT under ``reference_root`` — there is no
-    directory ending ``_multiome`` under ``reference_root`` at all, and its
-    ``zebrafish_genome_GRCz11_v4.3.2`` sibling holds a real 8.9 MB annotation.
+    one query gene has any record in it. One real example is an 80-byte
+    one-gene stub ``genes.gtf`` in a realignment output directory (verified
+    2026-09-17: a single chr12 ``a1cf`` record), while a sibling directory
+    held a real 8.9 MB annotation.
 
     ``tss_unusable`` means the file is readable and the record was found, but
     its strand is neither ``+`` nor ``-``, so no ``side`` can be computed.
@@ -467,7 +468,7 @@ def _coverage_first_priority(
 
     ``indexed_rows`` must already be in rank order. A flat row cap over a
     globally ranked list decides per-gene coverage inside the tool: on the
-    armA_L3 16-gene call at the tool's own defaults, 69 rows pass every filter
+    16-gene benchmark call at the tool's own defaults, 69 rows pass every filter
     covering 14 query genes, and the top 25 cover 10 -- aldh1a2, cdx1a, cdx4 and
     tcf15 disappear. Paging in this order makes ``limit`` and the byte budget
     drop a gene's extra peaks before they drop the gene.
@@ -899,7 +900,7 @@ def peaks_from_de_genes(
     # ------------------------------------------------------------------
     # Page the payload. Two mechanisms can cut rows and they are counted
     # separately, because attributing a row-limit trim to the size cap is
-    # false in the common case: the armA_L3 return is 37,306 bytes at the
+    # false in the common case: that 16-gene return is 37,306 bytes at the
     # defaults, far under any cap, and limit=25 alone cut 69 rows to 25.
     # ------------------------------------------------------------------
     n_matched = len(rows)

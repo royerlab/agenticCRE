@@ -36,11 +36,11 @@ HPC Open-Source Models:
     backend = create_backend(
         "claude",
         "meta-llama/Llama-3.1-70B-Instruct",
-        base_url="http://sam.clusternet:8000",
+        base_url="http://llm-proxy.example:8000",
     )
 
     # Or via environment variable:
-    # export ANTHROPIC_BASE_URL=http://sam.clusternet:8000
+    # export ANTHROPIC_BASE_URL=http://llm-proxy.example:8000
 
 Configuration:
     from agenticcre.llm import get_default_config, create_backend_from_config

@@ -6,7 +6,7 @@ This script is called by each SLURM array task to predict activity
 for a single batch of genes (512 genes).
 
 Usage:
-    python scripts/predict_single_batch.py \
+    python scripts/genome-wide/predict_single_batch.py \
         --checkpoint /path/to/checkpoint \
         --output results/all_promoters_analysis \
         --batch-idx 0 \
@@ -22,7 +22,7 @@ from pathlib import Path
 from datetime import datetime
 
 # Add src to path
-repo_root = Path(__file__).parent.parent
+repo_root = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(repo_root / "src"))
 
 from agenticcre.analysis.genome_wide_predictor import (

@@ -15,7 +15,7 @@ Pipeline:
     6. Generate visualizations
 
 Usage:
-    python scripts/analyze_promoter_clusters.py \
+    python scripts/genome-wide/analyze_promoter_clusters.py \
         --activity-matrix results/genome_wide_promoters/promoter_activity_matrix.csv \
         --gene-metadata results/genome_wide_promoters/gene_metadata.csv \
         --output results/genome_wide_promoters/cluster_analysis
@@ -37,7 +37,7 @@ Outputs:
     - figures/: Visualization suite for each method
 
 Example:
-    python scripts/analyze_promoter_clusters.py \\
+    python scripts/genome-wide/analyze_promoter_clusters.py \\
         --activity-matrix results/genome_wide_promoters/promoter_activity_matrix.csv \\
         --gene-metadata results/genome_wide_promoters/gene_metadata.csv \\
         --output results/genome_wide_promoters/cluster_analysis \\
@@ -61,7 +61,7 @@ warnings.filterwarnings('ignore', category=UserWarning)
 warnings.filterwarnings('ignore', category=FutureWarning)
 
 # Add src to path
-repo_root = Path(__file__).parent.parent
+repo_root = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(repo_root / "src"))
 
 from agenticcre.analysis.clustering_analyzer import PromoterClusterAnalyzer

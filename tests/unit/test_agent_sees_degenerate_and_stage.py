@@ -7,7 +7,7 @@ A. THE REASON A SCORE IS NOT A MEASUREMENT DIED ONE HOP BEFORE THE AGENT.
    ``background_degenerate``, ``per_target_gap``,
    ``per_target_background_heads``, ``floor_fired_rounds``,
    ``floor_fired_reasons`` and ``score_uses_degenerate_background``
-   (zebrafish_decima_tools.py:2101-2229). ``sdk/tools/decima_tools.py``
+   (in zebrafish_decima_tools.py). ``sdk/tools/decima_tools.py``
    rebuilt the result as a dict literal and forwarded none of them: measured
    on the pre-change file, a four-bin run whose ``' 10-12'`` background mean is
    exactly zero at ``ratio_epsilon=0`` returned 43 keys, and all eight of those
@@ -82,13 +82,12 @@ REPORTING_FIELDS = (
 )
 
 
-def _panel(extra_target: bool = False) -> pd.DataFrame:
+def _panel() -> pd.DataFrame:
     rows = []
     for stage in FOUR_BINS:
         rows.append((TARGET, stage))
         for i in range(REAL_BACKGROUND_HEADS[stage]):
             rows.append((f"offtarget_{i:03d}", stage))
-    del extra_target  # SECOND_TARGET is already one of the off-target labels
     return pd.DataFrame(rows, columns=["identity.super", "stage.group"])
 
 
@@ -235,7 +234,7 @@ def test_a_floored_group_is_visible_in_the_agent_facing_result(
 
 
 def test_the_head_count_arrives_beside_every_gap(degenerate, tmp_path):
-    """The PI's reporting rule: a thin denominator is printed beside its gap.
+    """Reporting rule: a thin denominator is printed beside its gap.
 
     ' 10-12' carries 12 background heads against 90-95 in the other bins,
     clears MIN_GROUP_BACKGROUND_HEADS (5), and raises no thin flag, so the

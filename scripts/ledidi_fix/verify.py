@@ -22,7 +22,7 @@ START = (
 )
 
 # Bare element at the TSS, same locus, on both sides. ledidi_edit and
-# decima_predict spell this differently; see tests/e2e/test_ledidi_real_weights.py.
+# decima_predict spell this differently.
 LEDIDI_SCAFFOLD = dict(insertion_site="pIGLET14a", minimal_promoter_seq="", cargo_seq="")
 PREDICT_SCAFFOLD = dict(insertion_site="pIGLET14a", cargo_seq="", legacy_scaffold=True)
 
@@ -70,7 +70,7 @@ dump()
 
 from agenticcre.sdk.tools.decima_tools import decima_predict  # noqa: E402
 from agenticcre.sdk.tools.ledidi_tools import (  # noqa: E402
-    LedidiOptimizationError,
+    LedidiError,
     ledidi_edit,
     ledidi_optimize,
 )
@@ -136,8 +136,8 @@ def total_failure_raises():
             target_celltype="a cell type this checkpoint has never heard of",
             timepoint=TP, max_iter=1, verbose=False,
         )
-    except LedidiOptimizationError as exc:
-        return {"raised": "LedidiOptimizationError", "message": str(exc)[:300]}
+    except LedidiError as exc:
+        return {"raised": "LedidiError", "message": str(exc)[:300]}
     return {
         "DID_NOT_RAISE": True,
         "returned_num_edits": r.get("num_edits"),

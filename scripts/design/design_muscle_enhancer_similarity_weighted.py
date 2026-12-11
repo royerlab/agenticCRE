@@ -21,15 +21,14 @@ Compared to design_muscle_enhancer_zebrafish.py:
 2. Penalizes dissimilar celltypes (brain, heart) more than similar ones (somite, adaxial)
 3. Provides detailed analysis of dissimilarity weights
 4. Generates comparison plots
-
-Based on: Priority 3.5 implementation plan
 """
 
+import os
 import sys
 from pathlib import Path
 
 # Add src to path
-repo_root = Path(__file__).parent.parent
+repo_root = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(repo_root / "src"))
 
 import json
@@ -52,7 +51,12 @@ sys.stdout.flush()
 # ============================================================================
 
 # Checkpoint directory
-CHECKPOINT_DIR = "/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
+CHECKPOINT_DIR = os.environ.get("DECIMA_CHECKPOINT_DIR")
+if not CHECKPOINT_DIR:
+    raise SystemExit(
+        "DECIMA_CHECKPOINT_DIR is not set. Point it at the Decima checkpoint "
+        "directory (the trained-weights folder). See docs/reference/DATA.md."
+    )
 
 # Target cell type and timepoint
 TARGET_CELLTYPE = "myotome"  # Muscle tissue
@@ -111,8 +115,9 @@ except FileNotFoundError as e:
     print(f"✗ Error: {e}")
     print()
     print("Please run these scripts first:")
-    print("  1. scripts/compute_zebrahub_similarity.py")
-    print("  2. scripts/create_task_celltype_mapping.py")
+    print("  1. _archive/scripts-2026-05/consolidation/compute_zebrahub_similarity.py")
+    print("  2. _archive/scripts-2026-06/inspection/create_task_celltype_mapping.py")
+    print("Both generators were archived; they are kept for the record and are not maintained.")
     sys.exit(1)
 
 # ============================================================================

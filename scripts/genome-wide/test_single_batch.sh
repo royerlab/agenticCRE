@@ -6,7 +6,7 @@
 # to validate the workflow before submitting the full 49-job array.
 #
 # Usage:
-#     bash scripts/test_single_batch.sh
+#     bash scripts/genome-wide/test_single_batch.sh
 #
 # Expected output:
 #     results/all_promoters_analysis/batches/batch_000.npz
@@ -17,7 +17,7 @@
 
 set -e  # Exit on error
 
-CHECKPOINT_DIR="/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
+CHECKPOINT_DIR="${DECIMA_CHECKPOINT_DIR:?set DECIMA_CHECKPOINT_DIR}"
 OUTPUT_DIR="results/all_promoters_analysis"
 
 echo "================================================================================"
@@ -51,7 +51,7 @@ echo ""
 echo "Running prediction for batch 0..."
 echo ""
 
-/home/yang-joon.kim/.conda/envs/gReLu/bin/python3 scripts/predict_single_batch.py \
+/home/yang-joon.kim/.conda/envs/gReLu/bin/python3 scripts/genome-wide/predict_single_batch.py \
     --checkpoint "$CHECKPOINT_DIR" \
     --output "$OUTPUT_DIR" \
     --batch-idx 0 \
@@ -73,7 +73,7 @@ if [ $EXIT_CODE -eq 0 ]; then
     echo ""
     echo "Next steps:"
     echo "  1. Verify batch file was created"
-    echo "  2. Submit full 49-job array: sbatch scripts/submit_parallel_prediction.sh"
+    echo "  2. Submit full 49-job array: sbatch scripts/genome-wide/submit_parallel_prediction.sh"
 else
     echo "❌ Test failed with exit code $EXIT_CODE"
     echo ""

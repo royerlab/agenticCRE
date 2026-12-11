@@ -28,3 +28,8 @@ The package version in `pyproject.toml` is 0.1.0. The repository has no version 
 
 - Twelve broken links in `docs/` and `scripts/README.md`.
 - The CI cost note in `docs/reference/installation-validation.md` now says that it applies to a private repository.
+- `agenticcre replay` printed a fixed `ISM rounds: 100` in its header for every run. The header now names the cell type when the metadata has one.
+- `CellTypeSimilarityComputer.validate_similarity` raised `KeyError` when a `medium` expectation failed. It now reports the medium range.
+- `from agenticcre.cli import *` failed on two names that the package does not import.
+- Scripts under `scripts/` that computed the repository root or a usage path for their old location now use their current location. Scripts that held a placeholder checkpoint path now read `DECIMA_CHECKPOINT_DIR` and stop with a message when it is unset.
+- The retry loops of four SLURM scripts under `scripts/run-ISM/` ended at the first failed attempt. They now retry.

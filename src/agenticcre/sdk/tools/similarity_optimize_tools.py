@@ -170,7 +170,6 @@ def similarity_optimize(
     target_celltype: str,
     start_sequence: Optional[str] = None,
     timepoint: str = "16hpf",
-    similarity_matrix_path: Optional[str] = None,
     similarity_power: float = 2.0,
     lambda_offtarget: float = 1.0,
     max_iterations: int = 100,
@@ -196,7 +195,6 @@ def similarity_optimize(
         target_celltype: Target cell type to optimize for
         start_sequence: Starting DNA sequence. If None, generates random sequence.
         timepoint: Developmental timepoint (e.g., '16hpf')
-        similarity_matrix_path: Path to similarity matrix CSV. If None, uses default.
         similarity_power: Exponent for dissimilarity weighting (default: 2.0)
                          Higher values amplify differences between similar/dissimilar
         lambda_offtarget: Weight for off-target penalty term (default: 1.0)

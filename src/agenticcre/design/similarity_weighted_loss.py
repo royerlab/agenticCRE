@@ -54,11 +54,9 @@ import pandas as pd
 from agenticcre.data import paths
 
 
-# data/similarities/ is git-ignored and has no published source, so the three
-# call sites that need it must say that instead of naming a build step the
-# reader cannot run. Two of them named scripts/compute_zebrahub_similarity.py,
-# which moved to _archive/scripts-2026-05/consolidation/ and is no longer a
-# runnable instruction. See issue #450.
+# data/similarities/ is git-ignored and has no published source, so the call
+# sites that need it say that instead of naming a build step the reader cannot
+# run. See issue #450.
 SIMILARITY_MATRIX_HINT = (
     "data/similarities/celltype_similarity_cosine.csv is not distributed: it is "
     "git-ignored and has no public source yet. notebooks/02_similarity_computation.py "
@@ -242,8 +240,8 @@ class SimilarityWeightedLoss:
             # NORMALIZE similarity from [-1, 1] to [0, 1]
             # PCA-based cosine similarity can be negative (opposite transcriptional states)
             # Without normalization, negative similarities produce weights > 1.0 which breaks optimization
-            # Example: similarity = -0.3 → dissim = 1.3 → weight = 1.69 (BROKEN!)
-            # After normalization: similarity = 0.35 → dissim = 0.65 → weight = 0.42 (FIXED!)
+            # Example (power=2): similarity = -0.3 → dissim = 1.3 → weight = 1.69 (above 1.0)
+            # After normalization: similarity = 0.35 → dissim = 0.65 → weight = 0.42
             similarity_normalized = (avg_similarity + 1.0) / 2.0
 
             # Apply power transformation to DISSIMILARITY (1 - similarity)
@@ -252,8 +250,8 @@ class SimilarityWeightedLoss:
             #          somite (similar to myotome)
             #
             # Similarity power controls strength of differentiation:
-            #   power=1.0: Linear (4× difference between sim=0.8 and sim=0.2)
-            #   power=2.0: Quadratic (16× difference, current default)
+            #   power=1.0: Linear (4× difference between sim=0.8 and sim=0.2, default)
+            #   power=2.0: Quadratic (16× difference)
             #   power=0.5: Square root (2× difference, less aggressive)
             dissimilarity = 1.0 - similarity_normalized
             weight = dissimilarity ** self.similarity_power
