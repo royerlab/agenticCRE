@@ -451,7 +451,7 @@ OFFTARGET_TASKS = [61, 67, 74, 73, 75]  # Brain, heart, neural
 
 ```python
 # Checkpoint directory
-CHECKPOINT_DIR = "/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/..."
+CHECKPOINT_DIR = "<ZEBRAHUB_DECIMA_ROOT>/experiments/..."
 
 # Genomic location
 CHROMOSOME = "4"
@@ -565,7 +565,7 @@ print(tools.task_df['timepoint'].unique())
 - **gReLU Documentation:** https://github.com/Genentech/gReLU
 - **Decima Paper:** (preprint/paper link if available)
 - **Zebrafish Genome:** GRCz11 (Ensembl)
-- **Colleague's Scripts:** `/hpc/projects/data.science/yangjoon.kim/step/decima-applications-main/notebooks/9_design/`
+- **Colleague's Scripts:** `<decima-applications checkout>/notebooks/9_design/`
 
 ---
 

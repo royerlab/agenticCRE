@@ -453,7 +453,7 @@ print(f"Score difference: {stats['total_score']['mean_diff']:.2f}")
 4. **Module Not Found Errors**
    - **Solution**: Ensure conda environment is activated:
      ```bash
-     conda activate /hpc/mydata/yang-joon.kim/.conda/envs/gReLu
+     conda activate gReLu
      ```
 
 ---

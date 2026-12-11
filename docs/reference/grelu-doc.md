@@ -4,7 +4,7 @@ Internal reference for integrating [gReLU](https://genentech.github.io/gReLU/) i
 
 - Upstream docs: https://genentech.github.io/gReLU/index.html
 - GitHub: https://github.com/Genentech/gReLU
-- Local checkout: `/hpc/projects/data.science/yangjoon.kim/github_repos/gReLU/`
+- Local checkout: `<gReLU checkout>/`
 - Paper: Lal, Eraslan, et al. *Nature Methods* (2025)
 - Installed version in `gReLu` conda env: **1.1.0** (HuggingFace-based zoo; WandB is legacy)
 

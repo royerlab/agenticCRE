@@ -7,7 +7,7 @@ separate eval). Design:
 
 ## Env
 ```bash
-cd /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-no-harness-baseline
+cd <path/to/agenticCRE>
 source scripts/activate_grelu.sh   # module + conda + PYTHONPATH shadow (this worktree's src)
 ```
 Pass the proxy config via CLI args (preferred) so it is applied only to

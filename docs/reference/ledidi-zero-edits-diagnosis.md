@@ -4,7 +4,7 @@
 the real DanioDecima checkpoint.
 **Found:** 2026-09-01, during the CRE-DesignBench Run4 Phase D campaign.
 **Branch:** `fix/ledidi-default-routing` (commits `9bbcf80`, `6b9dcdc`).
-**Worktree:** `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-ledidi-default`
+**Worktree:** `agenticCRE-ledidi-default`
 
 ## Verdict, in one paragraph
 
@@ -115,7 +115,7 @@ Runtime is about 3 minutes on one GPU. Files are on scratch so both the login no
 and the compute node can read them.
 
 ```bash
-S=/hpc/scratch/group.data.science/yangjoon.kim/cre-designbench/ledidi_probe
+S=<scratch>/cre-designbench/ledidi_probe
 sbatch --exclude=gpu-i-1 $S/timing.slurm     # measures defaults and n_restarts=3
 sbatch --exclude=gpu-i-1 $S/probe.slurm      # compares batch_size 16 against 2
 cat $S/timing.out $S/probe.out
@@ -194,9 +194,9 @@ window, or both. Note also that 5 iterations is not enough to converge: the
 
 | what | where |
 |---|---|
-| Run4 pilot cell (N1, timed out at 2 h) | `/hpc/scratch/group.data.science/yangjoon.kim/cre-designbench/run4_pilot_ledidi/N1/rep0/` |
+| Run4 pilot cell (N1, timed out at 2 h) | `<scratch>/cre-designbench/run4_pilot_ledidi/N1/rep0/` |
 | per-step reasoning, args and results | that cell's `session_*/observation_log.jsonl` |
-| probe scripts, logs, job ids | `/hpc/scratch/group.data.science/yangjoon.kim/cre-designbench/ledidi_probe/` |
+| probe scripts, logs, job ids | `<scratch>/cre-designbench/ledidi_probe/` |
 | probe job ids | 35961782 (batch size), 35961811 (timing) |
 
 `observation_log.jsonl` is the only place that carries the tool arguments, the

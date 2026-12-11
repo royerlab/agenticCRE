@@ -13,18 +13,19 @@ traces end-to-end, all the way to right before the ISM.
 ## How to reproduce
 
 ```bash
+mkdir -p logs/m6   # the script writes its SLURM log here
 sbatch scripts/m6_canonical/submit_m6.sh
 # Optional overrides:
 #   M6_PROMPT="..." M6_MAX_TURNS=30 M6_MODEL=claude-sonnet-4-5
 #   sbatch scripts/m6_canonical/submit_m6.sh
 ```
 
-Output goes to `/hpc/scratch/group.data.science/yang-joon.kim/agenticcre/m6/run_${JOBID}/`.
+Output goes to `${M6_SCRATCH_BASE:-results/m6}/run_${JOBID}/`.
 Monitor live:
 
 ```bash
-tail -f /hpc/scratch/group.data.science/yang-joon.kim/agenticcre/m6/slurm_${JOBID}.out
-tail -f /hpc/scratch/group.data.science/yang-joon.kim/agenticcre/m6/run_${JOBID}/session_*/observation_log.jsonl
+tail -f logs/m6/slurm_${JOBID}.out
+tail -f ${M6_SCRATCH_BASE:-results/m6}/run_${JOBID}/session_*/observation_log.jsonl
 ```
 
 ## What the first run captured (m6_run_32058696)

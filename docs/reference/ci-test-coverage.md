@@ -1,7 +1,7 @@
 # What the test suite covers, and where
 
 Answers #558. Two environments run this suite and neither runs all of it. This file records
-which tests run where, so the next session does not measure it again.
+which tests run where, so that contributors do not need to measure it again.
 
 Measured 2026-11-25 at `b24f6bbe`.
 

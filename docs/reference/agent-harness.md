@@ -1,8 +1,7 @@
 # Agent harness: architecture, evaluation, and continuation guide
 
 Verified 2026-11-17 against `origin/main` commit
-`7cd987cea23638ac3a0d8ed67afb5dba98c93876`. This technical reference also serves
-as the requested handoff to a new Claude Code session. Historical experiments
+`7cd987cea23638ac3a0d8ed67afb5dba98c93876`. Historical experiments
 used their own frozen snapshots; current source must not be substituted for them.
 
 ## Answer to the figure question
@@ -193,7 +192,7 @@ it. This establishes shared default exposure, not independent rediscovery or a
 mechanism based on knowledge latent in the backbone.
 
 Historical source evidence is in the frozen archive rooted at
-`/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/`:
+`<scratch>/agenticCRE-harness-comparison/20261008T210217Z-output-fixed-staged/snapshot/`:
 
 - `src/agenticcre/mcp/optimization_server.py`, lines 186–191: objective description/default.
 - `src/agenticcre/sdk/tools/decima_tools.py`, line 758: `objective_mode="log_gap"`.
@@ -204,7 +203,7 @@ records the base commit **plus an uncommitted source patch and snapshot hash**.
 The base commit alone is insufficient to recreate those runs. Current prompts
 also differ from the frozen pilot, including seed/sweep instructions.
 
-## Decisions for the next session
+## Open decisions
 
 The user's stated contribution is making regulatory-genomics capabilities and
 evidence usable by agents. A tooling-led framing is the working recommendation,

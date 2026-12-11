@@ -153,7 +153,7 @@ so both can read/write the same ISM CSV files. Set this to a path on the
 project NFS:
 
 ```bash
-export AGENTICCRE_SLURM_OUTPUT_DIR=/hpc/projects/data.science/yangjoon.kim/results/
+export AGENTICCRE_SLURM_OUTPUT_DIR=<shared NFS directory>/results/
 ```
 
 If this is not set, CSV paths default to `.` (current directory on the login

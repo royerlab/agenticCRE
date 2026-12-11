@@ -71,7 +71,7 @@ offline test suite does not establish live runtime readiness.
 export STUDY_ROOT=/path/to/a/new/study
 python scripts/harness-comparison/prepare_study.py \
   --repo-root "$PWD" \
-  --local-paths /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/configs/paths.yaml \
+  --local-paths configs/paths.yaml \
   --output-root "$(dirname "$STUDY_ROOT")" \
   --study-name "$(basename "$STUDY_ROOT")"
 python scripts/harness-comparison/prepare_study.py --verify "$STUDY_ROOT"
@@ -83,7 +83,7 @@ functions. This makes no API calls and does not test live MCP transport:
 ```bash
 mkdir -p "$STUDY_ROOT/slurm"
 python scripts/harness-comparison/probe_cli_timeout.py \
-  --cli-path /hpc/mydata/yang-joon.kim/.local/share/claude/versions/2.1.291 \
+  --cli-path <claude CLI install>/versions/2.1.291 \
   --out "$STUDY_ROOT/cli-timeout-probe.json"
 ```
 
@@ -255,8 +255,8 @@ missing costs, score a weighted composite, or change the original assessments.
 A dimension pass applies to inspected evidence, not every possible claim.
 
 ```bash
-PILOT_REVIEW=/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-harness-comparison/reviews/20261008T210217Z-output-fixed-staged
-/home/yang-joon.kim/.conda/envs/gReLu/bin/python -B \
+PILOT_REVIEW=<scratch>/agenticCRE-harness-comparison/reviews/20261008T210217Z-output-fixed-staged
+python -B \
   scripts/harness-comparison/build_dimension_report.py \
   --review-json "$PILOT_REVIEW/deferred_analysis/astra_review.json" \
   --resources-json "$PILOT_REVIEW/deferred_analysis/resource_summary.json" \
@@ -277,7 +277,7 @@ infrastructure charges. The launch operator must recheck the queue and frozen
 inputs immediately before any separately approved submission.
 
 ```bash
-/home/yang-joon.kim/.conda/envs/gReLu/bin/python -B \
+python -B \
   scripts/harness-comparison/prepare_repeats.py \
   --out "$PILOT_REVIEW/implementation_20261009/a_new_repeat_stage_manifest.json"
 ```
@@ -303,7 +303,7 @@ from the local task and score-template files. It does not ingest private scores.
 For a new inventory version:
 
 ```bash
-/home/yang-joon.kim/.conda/envs/gReLu/bin/python -B scripts/harness-comparison/human_calibration_inventory.py --review "$PILOT_REVIEW/deferred_analysis/astra_review.json" --out "$PILOT_REVIEW/implementation_20261009/a_new_human_inventory.json"
+python -B scripts/harness-comparison/human_calibration_inventory.py --review "$PILOT_REVIEW/deferred_analysis/astra_review.json" --out "$PILOT_REVIEW/implementation_20261009/a_new_human_inventory.json"
 ```
 
 Existing human ratings can calibrate a grader only against the exact historical

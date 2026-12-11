@@ -99,7 +99,7 @@ The Meta-Agent should reason:
 export ANTHROPIC_API_KEY=your_key
 
 # Ensure agenticCRE is installed
-cd /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE
+cd <path/to/agenticCRE>
 pip install -e .
 ```
 

@@ -43,8 +43,8 @@ This example successfully demonstrates the Meta-Agent reasoning system designing
 
 **Command:**
 ```bash
-PYTHONPATH=/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/src:$PYTHONPATH \
-/home/yang-joon.kim/.conda/envs/gReLu/bin/python3 \
+PYTHONPATH=src:$PYTHONPATH \
+python \
 examples/hematopoietic_vasculature_promoter/01_goal_parsing_demo.py
 ```
 
