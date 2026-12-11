@@ -1,1 +1,0 @@
-../../slurm_scripts/submit_all_celltypes.sh

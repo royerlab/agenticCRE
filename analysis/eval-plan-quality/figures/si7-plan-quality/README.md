@@ -53,7 +53,7 @@ python scripts/evaluation/score_plans.py \
 
 Verified 2026-08-11: this reproduces the committed CSV byte-for-byte.
 
-⚠ `scripts/evaluation/plot_eval_results.py` is **deprecated and is not this
+⚠ `_archive/scripts-2026-12/evaluation/plot_eval_results.py` is **deprecated and is not this
 figure**. It is retained only because the manuscript component map designates its
 command; that map is not part of the public release. See its module docstring.
 

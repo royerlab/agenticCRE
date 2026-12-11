@@ -1,3 +1,5 @@
+> Archived 2026-12, dated 2025-11-19. Script paths, the checkpoint placeholder and the external-notebook reference in this page are stale.
+
 # Zebrafish-Specific Decima Option
 
 **Date:** 2025-11-19
@@ -542,9 +544,9 @@ print(tools.task_df['timepoint'].unique())
 ---
 
 **Questions? See:**
+- [`ORGANISM_NAMING_CLARIFICATION.md`](ORGANISM_NAMING_CLARIFICATION.md) - Zebrafish vs human confusion
 - `technical_details.md` - Comprehensive technical reference
 - `HOW_TO_RUN_MUSCLE_DESIGN.md` - Step-by-step guide
-- `ORGANISM_NAMING_CLARIFICATION.md` - Zebrafish vs human confusion
 
 ---
 

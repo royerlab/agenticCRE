@@ -1,3 +1,5 @@
+> Archived 2026-12, dated 2025-11-19. The `checkpoint_paths` dict it describes no longer exists; the package resolves the checkpoint through `DECIMA_CHECKPOINT_DIR`, `configs/paths.yaml` and the fetch-data cache.
+
 # Checkpoint naming: "Human_Decima_0" is a zebrafish model
 
 The checkpoint file name contains "Human_Decima_0", but the model predicts

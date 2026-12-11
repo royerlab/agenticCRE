@@ -32,6 +32,9 @@ The package version in `pyproject.toml` is 0.1.0. The repository has no version 
 - Evaluation targets 08, 09 and 15 name the MPRA-Gosai oracle where they named the deprecated CODA oracle.
 - `AUTHORS` and `CITATION.cff` no longer carry the notes that asked a maintainer to complete the list before release. No name or credit changed.
 - `CLAUDE.md` no longer names a submission venue or a collaborator. Three table rows that pointed at files outside the repository now say so, and the MCP server count reads six.
+- 24 scripts that could not run or that served one finished task moved from `scripts/` to `_archive/scripts-2026-12/`. The README there gives the reason for each.
+- `docs/guides/WORKFLOW.md`, `docs/reference/ORGANISM_NAMING_CLARIFICATION.md` and `docs/reference/ZEBRAFISH_DECIMA_OPTION.md` moved to `_archive/docs-2026-12/`. Each opens with a note that says what is stale.
+- Four symlinks whose targets are not in the tree are removed: two under `scripts/design/` and two under `_archive/scripts-2026-06/analysis/`.
 
 ### Fixed
 

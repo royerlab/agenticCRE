@@ -1,3 +1,5 @@
+> Archived 2026-12. Phase 1 and Phase 3 of this pipeline point at scripts that are no longer in the tree.
+
 # AgenticCRE: Complete Workflow Documentation
 
 **3-Phase Pipeline for Cell-Type-Specific Regulatory Element Design and Analysis**
@@ -482,7 +484,7 @@ print(f"Score difference: {stats['total_score']['mean_diff']:.2f}")
 
 ### Related Documentation
 
-- [SEQUENCE_EVALUATION_GUIDE.md](SEQUENCE_EVALUATION_GUIDE.md) - Detailed evaluation pipeline documentation
+- [SEQUENCE_EVALUATION_GUIDE.md](../../../docs/guides/SEQUENCE_EVALUATION_GUIDE.md) - Detailed evaluation pipeline documentation
 
 ### Scientific Background
 

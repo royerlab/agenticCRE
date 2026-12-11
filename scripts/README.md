@@ -51,7 +51,6 @@ Not role-specific — shared helpers, evaluation framework, and execution glue.
 | [`eval/`](eval/) | Scoring for the mammalian cell-type resolution evaluation. |
 | [`envs/`](envs/) | Conda environment setup scripts. |
 | [`harness-comparison/`](harness-comparison/) | Harness comparison study: staging, audit and report scripts. |
-| [`ledidi_fix/`](ledidi_fix/) | Diagnostic scripts for the Ledidi unchanged-input defect (#517). |
 | [`maintenance/`](maintenance/) | Repository audit and citation-check helpers. |
 | [`no-harness-benchmark/`](no-harness-benchmark/) | Runner and scoring for the harness on/off baseline matrix. |
 | [`reproducibility/`](reproducibility/) | Scripts for the bounded-evidence replay studies. |
