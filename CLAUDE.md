@@ -41,7 +41,7 @@ src/agenticcre/
 │   └── tools/             # Tool implementations
 ├── _retired/              # Retired task-typed specialists (reference only)
 │   └── specialists.py     # Old design/analysis/validation factories
-└── skills/                # 12 role/model SDK skills loaded by AgenticCREAgent
+└── skills/                # 13 role/model SDK skills loaded by AgenticCREAgent
                            # (not slash commands — the root-level `skills/`
                            # task-typed plugin was archived to
                            # `_archive/plugin-skills-2026-01/`)
