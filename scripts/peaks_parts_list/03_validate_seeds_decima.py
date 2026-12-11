@@ -255,7 +255,8 @@ def main() -> int:
     output_dir = Path(args.output_dir) if args.output_dir else input_dir
     construct_cfg = config.get("construct", {})
 
-    # Resolve and pin DECIMA_CHECKPOINT_DIR before any agenticcre import below.
+    # Resolve and pin DECIMA_CHECKPOINT_DIR before validate_tissue imports the
+    # Decima tools. resolve_checkpoint imports only agenticcre.data.paths.
     checkpoint = resolve_checkpoint(config.get("decima_checkpoints") or {},
                                     args.decima_version)
     if not checkpoint:
