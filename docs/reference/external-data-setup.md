@@ -119,6 +119,7 @@ Anything already satisfied by an env var or the legacy path is **skipped**.
 `managed-grelu` artifacts (Borzoi etc.) are reported but not pre-staged — gReLU
 fetches them at model-load time. Backends: `hf_model`/`hf_dataset` →
 `hf_hub_download`; `url` → streaming HTTP (+gunzip); `zenodo` → DOI→file;
+`github_archive` → commit-pinned GitHub tarball, unpacked into the cache;
 `census_api` → no download. Gated HF repos honor `HF_TOKEN`.
 
 ### Naming the zebrafish checkpoint: `$AGENTICCRE_ZEBRAFISH_CHECKPOINT`

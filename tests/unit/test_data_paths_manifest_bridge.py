@@ -19,6 +19,7 @@ from agenticcre.data import paths as dpaths
 def isolated(monkeypatch, tmp_path):
     """No env override, no config files, cache under tmp_path."""
     monkeypatch.delenv("DECIMA_CHECKPOINT_DIR", raising=False)
+    monkeypatch.delenv("DECIMA_SRC_DIR", raising=False)
     monkeypatch.setenv("AGENTICCRE_REPO_ROOT", str(tmp_path / "repo"))
     monkeypatch.setenv("AGENTICCRE_PATHS_FILE", str(tmp_path / "no-such-config.yaml"))
     monkeypatch.setenv(manifest_paths.ENV_DATA_DIR, str(tmp_path / "cache"))
@@ -80,6 +81,39 @@ def test_an_empty_cache_directory_is_not_treated_as_staged():
     manifest_paths.cache_dir_path("daniodecima_checkpoint").mkdir(parents=True, exist_ok=True)
     manifest_paths.cache_path("daniodecima_checkpoint").parent.mkdir(parents=True, exist_ok=True)
     assert dpaths.resolve("decima_checkpoint") is None
+
+
+def test_missing_decima_source_names_the_fetch_command():
+    assert dpaths.MANIFEST_BRIDGE["decima_src"] == "daniodecima_source"
+    assert dpaths.resolve("decima_src") is None
+    with pytest.raises(RuntimeError, match="fetch-data --artifact daniodecima_source"):
+        dpaths.require("decima_src")
+
+
+def test_staged_decima_source_resolves_for_loader_unless_overridden(monkeypatch, tmp_path):
+    import sys
+    from types import SimpleNamespace
+
+    from agenticcre import model_runtime
+
+    dest = manifest_paths.cache_path("daniodecima_source")
+    dest.parent.mkdir(parents=True)
+    dest.write_text("# fixture")
+    source = manifest_paths.cache_dir_path("daniodecima_source")
+    assert dpaths.resolve("decima_src") == str(source)
+    assert (source / "lightning.py").is_file()
+
+    class LightningModel:
+        pass
+
+    module = SimpleNamespace(__file__=str(dest), LightningModel=LightningModel)
+    monkeypatch.setattr(sys, "path", sys.path[:])
+    monkeypatch.delitem(sys.modules, "lightning", raising=False)
+    monkeypatch.setattr(model_runtime.importlib, "import_module", lambda name: module)
+    assert model_runtime.require_daniodecima_class(dpaths.resolve("decima_src")) is LightningModel
+
+    monkeypatch.setenv("DECIMA_SRC_DIR", str(tmp_path / "custom"))
+    assert dpaths.resolve("decima_src") == str(tmp_path / "custom")
 
 
 def test_keys_without_a_bridge_entry_are_untouched():
