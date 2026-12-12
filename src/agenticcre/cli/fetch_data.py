@@ -513,6 +513,16 @@ def fetch_data(
         if s["status"] in ("managed-grelu", "in-package", "census-api"):
             skipped.append(f"{name} ({s['status']})")
             continue
+        # An artifact with no public source is not a failed download: a tier fetch
+        # says how to obtain it and moves on. Naming it with -a is a request for
+        # that one artifact, so it still fails loudly below.
+        if s["status"] == "unavailable-source" and name not in (artifact or []):
+            override = (paths.artifact(name) or {}).get("env_var")
+            guidance = (f"Set {override} to the local path." if override else
+                        f"Place a local copy at {paths.cache_path(name)}.")
+            console.print(f"[yellow]skipped[/] {name}: {s['source_error']} {guidance}")
+            skipped.append(f"{name} ({s['status']})")
+            continue
         if s["status"] in ("satisfied-env", "cached", "legacy-hpc") and not force:
             skipped.append(f"{name} ({s['status']})")
             continue
