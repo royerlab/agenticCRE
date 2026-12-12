@@ -97,6 +97,9 @@ export DECIMA_SRC_DIR="$(pwd)/DanioDecima/daniodecima-main/src/decima"
 HF_HUB_OFFLINE=1 WANDB_MODE=offline python -m agenticcre.model_runtime --runtime daniodecima
 ```
 
+`agenticcre fetch-data -a daniodecima_source` stages the same pinned source in the
+local cache, where `decima_src` resolves it without `DECIMA_SRC_DIR`.
+
 Run the last command in the intended runtime environment with AgenticCRE installed.
 It also accepts `--source-dir /path/to/daniodecima-main/src/decima`; this diagnostic
 uses that argument or `DECIMA_SRC_DIR`, not the repository path configuration.

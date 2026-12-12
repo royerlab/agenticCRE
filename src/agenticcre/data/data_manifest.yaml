@@ -4,9 +4,9 @@
 # Resolution precedence per artifact:  env override  >  AGENTICCRE_DATA_DIR/<dest>  >  legacy_default.
 #
 # Fields:
-#   kind           model_checkpoint | genome_fasta | gtf | atlas | peaks | motif_db | embeddings | config
+#   kind           model_checkpoint | source_tree | genome_fasta | gtf | atlas | peaks | motif_db | embeddings | config
 #   tier           0 (shipped in package) | 1 (data, CPU) | 2 (model checkpoint, needs GPU at inference)
-#   source.type    hf_model | hf_dataset | url | zenodo | census_api | in_package | external | unpublished
+#   source.type    hf_model | hf_dataset | url | zenodo | github_archive | census_api | in_package | external | unpublished
 #   dest           path under AGENTICCRE_DATA_DIR where fetch-data writes it
 #   env_var        primary env override honored by the owning tool (aliases listed in `env_aliases`)
 #   legacy_default the lab/HPC path (kept as last-resort fallback so HPC keeps working)
@@ -73,6 +73,28 @@ artifacts:
       families rep0-3 and four random-init controls. This entry selects the
       Human_Decima rep0 epoch-5 checkpoint. The preceding version 20348536 used
       the same filename for last.ckpt; do not substitute that version."
+
+  daniodecima_source:
+    kind: source_tree
+    tier: 2
+    source:
+      type: github_archive
+      repo: "czbiohub-sf/DanioDecima"
+      commit: "4fdf4eee7a86eab14abe040b6e6263fe906af76e"
+      subdir: "daniodecima-main/src/decima"
+    dest: "src/daniodecima/decima/lightning.py"
+    dest_dir: "src/daniodecima/decima"
+    env_var: DECIMA_SRC_DIR
+    checksum: "sha256:abb791784fbfa8f4e7e7bab09596f9bc2c1a28a1472dbd4f811eebe6a41d2e98"
+    size: 18836
+    license: "Genentech Non-Commercial Software License v1.0 (upstream LICENSE.md at the pinned commit)"
+    license_url: "https://github.com/czbiohub-sf/DanioDecima/blob/4fdf4eee7a86eab14abe040b6e6263fe906af76e/LICENSE.md"
+    notes: "Stages the 14-file daniodecima-main/src/decima directory from the
+      commit-pinned GitHub tarball. `dest` names lightning.py because
+      require_daniodecima_class requires that file and `checksum` pins it.
+      The other files have no individual digests here, so their integrity
+      relies on the commit-pinned URL and TLS. AgenticCRE does not bundle
+      or relicense this source."
 
   mammalian_decima:
     kind: model_checkpoint
