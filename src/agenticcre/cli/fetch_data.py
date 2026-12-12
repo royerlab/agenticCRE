@@ -9,6 +9,7 @@ Backends by ``source.type``:
   hf_model / hf_dataset  -> huggingface_hub.hf_hub_download (resumable, cached)
   url                    -> streaming HTTP download (+ optional gunzip, .fai)
   zenodo                 -> REST record -> file link + publisher MD5, then stream
+  github_archive         -> unpack a commit-pinned GitHub subtree (checksum covers only ``dest``)
   census_api             -> no download (remote API)
   in_package             -> shipped with the package (nothing to fetch)
   unpublished / external -> stage the exact artifact locally
@@ -124,6 +125,13 @@ def source_unavailability(rec: dict) -> Optional[str]:
         return "No verified public download for this exact artifact."
     if kind == "zenodo" and zenodo_record_id(src) is None:
         return "No published Zenodo record_id; source DOI is missing or a placeholder."
+    if kind == "github_archive":
+        for field in ("repo", "commit", "subdir"):
+            value = src.get(field)
+            if _is_placeholder(value) or "..." in str(value):
+                return f"GitHub archive source.{field} is missing or a placeholder."
+        if not re.fullmatch(r"[0-9a-fA-F]{40}", str(src["commit"])):
+            return "GitHub archive source.commit must be a full 40-character hex SHA."
     if kind == "url":
         url = src.get("url")
         if _is_placeholder(url) or "..." in str(url):
@@ -261,6 +269,51 @@ def _download_url(rec: dict, dest: Path) -> None:
     _stream_to(url, dest, gunzip=bool(src.get("gunzip")) and url.endswith(".gz"))
 
 
+def github_archive_url(src: dict) -> str:
+    return f"https://codeload.github.com/{src['repo']}/tar.gz/{src['commit']}"
+
+
+def _download_github_archive(rec: dict, dest: Path, target_dir: Path) -> None:
+    """Stage only the selected subtree, then publish it with its entry file."""
+    import shutil
+    import tarfile
+
+    src = rec["source"]
+    repo = src["repo"].rsplit("/", 1)[-1]
+    prefix = f"{repo}-{src['commit']}/{src['subdir']}/"
+    staging = target_dir.with_name(target_dir.name + ".staging")
+    if staging.exists():
+        shutil.rmtree(staging)
+    staging.mkdir(parents=True)
+    try:
+        archive = staging / "source.tar.gz"
+        _stream_to(github_archive_url(src), archive)
+        tree = staging / "tree"
+        with tarfile.open(archive, "r:gz") as tar:
+            for member in tar:
+                if not member.name.startswith(prefix) or not (member.isfile() or member.isdir()):
+                    continue
+                relative = Path(member.name[len(prefix):])
+                if relative.anchor or ".." in relative.parts:
+                    continue
+                out = tree / relative
+                if member.isdir():
+                    out.mkdir(parents=True, exist_ok=True)
+                else:
+                    out.parent.mkdir(parents=True, exist_ok=True)
+                    with tar.extractfile(member) as data, out.open("xb") as file:
+                        shutil.copyfileobj(data, file)
+
+        entry = dest.relative_to(target_dir)
+        if not (tree / entry).is_file():
+            raise RuntimeError(f"GitHub archive is missing {prefix}{entry}")
+        if target_dir.exists():
+            target_dir.rename(staging / "previous")
+        tree.replace(target_dir)
+    finally:
+        shutil.rmtree(staging)
+
+
 # ---- Zenodo ----------------------------------------------------------------
 # Implemented against the REST record rather than as a bare `url` entry for two
 # reasons. The record carries the publisher MD5 in the same response as the
@@ -389,6 +442,13 @@ def _download(name: str) -> None:
         _download_hf(rec, dest)
     elif stype == "zenodo":
         published = _download_zenodo(rec, dest)
+    elif stype == "github_archive":
+        target_dir = paths.cache_dir_path(name)
+        if target_dir is None:
+            raise RuntimeError(f"'{name}': github_archive requires a dest_dir.")
+        if target_dir not in dest.parents or ".." in dest.relative_to(target_dir).parts:
+            raise RuntimeError(f"'{name}': dest must be a file inside dest_dir.")
+        _download_github_archive(rec, dest, target_dir)
     else:
         raise RuntimeError(f"'{name}': no downloadable source (type={stype}).")
 

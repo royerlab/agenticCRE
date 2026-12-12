@@ -94,6 +94,7 @@ MANIFEST_BRIDGE: Dict[str, str] = {
     "zebrafish_gtf": "zebrafish_grcz11_gtf",
     "cisbp_danio_consensus": "cisbp_danio_consensus_csv",
     "decima_checkpoint": "daniodecima_checkpoint",
+    "decima_src": "daniodecima_source",
     "hg38_fasta": "human_grch38_fasta",
     "zebrahub_master": "zebrahub_rna_master",
     "zebrahub_rna": "zebrahub_rna_for_decima",
