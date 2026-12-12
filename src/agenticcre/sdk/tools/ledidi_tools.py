@@ -61,6 +61,7 @@ from agenticcre.construct.reporter_import import (
     reporter_cassette_from_env,
     resolve_cassette_ledidi_objective,
 )
+from agenticcre.sdk.tools._opt_cap import clamp_opt_iterations, clamp_opt_inits
 
 # Path to local ledidi installation (env / configs/paths.yaml; may be None)
 LEDIDI_PATH = paths.resolve("ledidi_repo")
@@ -640,6 +641,10 @@ def ledidi_edit(
             - target_activity: Final mean activity in target cells
             - background_activity: Final mean activity in background cells
             - iterations: Gradient steps actually run, early stopping included
+            - max_iter: The iteration budget that was in force, after the
+              AGENTICCRE_MAX_OPT_ITERS ceiling
+            - max_iter_requested: The budget the caller asked for. Differs from
+              max_iter exactly when the ceiling clipped the request.
             - edit_penalty_l: The per-edit penalty the run was charged
             - history: Per-iteration optimization history (if output_csv provided)
 
@@ -653,6 +658,13 @@ def ledidi_edit(
         >>> print(f"Made {result['num_edits']} edits")
         >>> print(f"Score improved: {result['improvement']:.4f}")
     """
+    # AGENTICCRE_MAX_OPT_ITERS applies here too. On the CPU profile that picks
+    # Ledidi an iteration costs ~100 s, so the shipped max_iter=500 is an
+    # overnight run; the ceiling is the only thing that bounds it. Unset env =
+    # passthrough. The result below reports both the request and what ran.
+    max_iter_requested = max_iter
+    max_iter = clamp_opt_iterations(max_iter)
+
     import torch
     import numpy as np
 
@@ -1178,6 +1190,7 @@ def ledidi_edit(
         "target_celltype": target_celltype,
         "timepoint": timepoint,
         "max_iter": max_iter,
+        "max_iter_requested": max_iter_requested,
         "iterations": iterations,
         "edit_penalty_l": float(l),
         # Recorded so a result always states the setpoint it aimed at. A run that
@@ -1263,6 +1276,10 @@ def ledidi_optimize(
             - improvement: Score improvement
             - num_edits: Number of edits from starting sequence
             - iterations: Gradient steps run by the winning restart
+            - max_iter / n_restarts: The budget that was in force, after the
+              AGENTICCRE_MAX_OPT_ITERS and AGENTICCRE_MAX_OPT_INITS ceilings
+            - max_iter_requested / n_restarts_requested: What the caller asked
+              for. Differs from the pair above exactly when a ceiling clipped it.
             - target_mean: Final target cell type activity
             - background_mean: Final background activity
             - all_results: Results from all restarts (if n_restarts > 1)
@@ -1297,6 +1314,22 @@ def ledidi_optimize(
         start_sequence = generate_random_sequence(200 if element_length is None else element_length)
         if verbose:
             print(f"Generated random starting sequence: {len(start_sequence)} bp")
+
+    # The two env ceilings, applied HERE and not at the top of the function:
+    # the imported-reporter check above must see the start count the CALLER
+    # passed, or AGENTICCRE_MAX_OPT_INITS=1 would quietly turn a rejected
+    # n_restarts=4 cassette call into an accepted one-start call. Total cost is
+    # n_restarts x max_iter, so both ceilings bind. Unset env = passthrough.
+    max_iter_requested = max_iter
+    max_iter = clamp_opt_iterations(max_iter)
+    n_restarts_requested = n_restarts
+    n_restarts = clamp_opt_inits(n_restarts)
+    if n_restarts <= 0:
+        raise ValueError(
+            f"n_restarts resolved to {n_restarts}; at least one Ledidi start is "
+            f"required (requested {n_restarts_requested}, "
+            f"AGENTICCRE_MAX_OPT_INITS={os.environ.get('AGENTICCRE_MAX_OPT_INITS')!r})"
+        )
 
     import hashlib
 
@@ -1450,7 +1483,9 @@ def ledidi_optimize(
         "target_celltype": target_celltype,
         "timepoint": timepoint,
         "max_iter": max_iter,
+        "max_iter_requested": max_iter_requested,
         "n_restarts": n_restarts,
+        "n_restarts_requested": n_restarts_requested,
         # Which molecule each restart actually began from, by content hash.
         # Until this was fixed every restart after the first shared one md5, so
         # a run reporting n_restarts=8 was one basin explored eight times, and

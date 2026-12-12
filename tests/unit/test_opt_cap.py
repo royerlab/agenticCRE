@@ -19,6 +19,9 @@ def test_all_optimizers_wire_the_clamp():
                   "similarity_optimize_tools.py", "mammalian_tools.py"):
         src = (base / fname).read_text()
         assert "clamp_opt_iterations(max_iterations)" in src, fname
+    ledidi = (base / "ledidi_tools.py").read_text()
+    assert ledidi.count("max_iter = clamp_opt_iterations(max_iter)") == 2
+    assert "n_restarts = clamp_opt_inits(n_restarts)" in ledidi
 
 def test_inits_passthrough_when_unset(monkeypatch):
     monkeypatch.delenv("AGENTICCRE_MAX_OPT_INITS", raising=False)
