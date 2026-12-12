@@ -62,6 +62,8 @@ def test_run_plain_sdk_engine_runs_agent_not_client(tmp_path):
         # batch mode has no human -> interactive gates must be off
         assert kwargs["confirm_design_plan"] is False
         assert kwargs["clarify_at_start"] is False
+        assert "effort" not in kwargs
+        assert "thinking" not in kwargs
         # legacy engine must NOT be constructed
         mock_client.assert_not_called()
         # flat artifacts persisted for the design contract
@@ -121,6 +123,8 @@ def test_run_with_ui_sdk_uses_streaming_ui(tmp_path):
         assert kwargs["model"] == "claude-opus-4-7"
         assert kwargs["log_dir"] == str(tmp_path)
         assert kwargs["repl"] is False  # one-shot, not REPL
+        assert "effort" not in kwargs
+        assert "thinking" not in kwargs
         mock_orch.assert_not_called()
         assert (tmp_path / "design_result.json").exists()
 
@@ -144,6 +148,83 @@ def test_run_with_ui_legacy_uses_orchestrator(tmp_path):
 # --------------------------------------------------------------------------
 # dispatch:  default engine + --dry-run / --demo ignore --engine
 # --------------------------------------------------------------------------
+@pytest.mark.parametrize("args, target, thinking", [
+    (["design", "goal", "--no-ui"], "agenticcre.agent.AgenticCREAgent.run", "disabled"),
+    (["design", "goal"], "agenticcre.cli.stream.StreamingUI.run_agent", "adaptive"),
+    (["stream", "goal", "--once"], "agenticcre.cli.stream.StreamingUI.run_agent", "disabled"),
+])
+def test_sdk_provider_options_reach_entrypoints(args, target, thinking):
+    with patch(target, new_callable=AsyncMock, return_value=_StubResult()) as run:
+        result = runner.invoke(cli_main.app, [
+            *args, "--base-url", "http://llm-proxy.example:8000", "--auth-token", "test-token",
+            "--small-fast-model", "openai/gpt-4o-mini", "--role-agent-model", "openai/gpt-5",
+            "--effort", "low", "--thinking", thinking,
+        ])
+    assert result.exit_code == 0, result.output
+    run.assert_awaited_once()
+    kwargs = run.await_args.kwargs
+    assert kwargs["base_url"] == "http://llm-proxy.example:8000"
+    assert kwargs["auth_token"] == "test-token"
+    assert kwargs["small_fast_model"] == "openai/gpt-4o-mini"
+    assert kwargs["role_agent_model"] == "openai/gpt-5"
+    assert kwargs["effort"] == "low"
+    assert kwargs["thinking"] == {"type": thinking}
+
+
+@pytest.mark.parametrize("command", ["design", "stream"])
+def test_invalid_thinking_rejected_before_running(command):
+    with patch("agenticcre.cli.stream.StreamingUI.run_agent") as run:
+        result = runner.invoke(cli_main.app, [command, "goal", "--thinking", "enabled"])
+    assert result.exit_code == 2
+    assert "adaptive" in result.output and "disabled" in result.output
+    run.assert_not_awaited()
+
+
+@pytest.mark.parametrize("extra", [["--engine", "legacy"], ["--dry-run"], ["--demo"]])
+def test_routing_flags_rejected_on_paths_that_would_drop_them(extra):
+    """--base-url on a non-SDK path would run against the ambient credentials.
+
+    The legacy client, --dry-run and --demo never read the routing or reasoning
+    flags, so accepting them would silently produce a Claude run labelled as a
+    gateway run -- the exact mislabelling issue #680 is about.
+    """
+    with patch("agenticcre.sdk.client.AgenticCREClient") as client, \
+         patch("agenticcre.cli.main._run_dry_run") as dry, \
+         patch("agenticcre.cli.main._run_demo_mode") as demo:
+        result = runner.invoke(cli_main.app, [
+            "design", "goal", "--no-ui", *extra,
+            "--base-url", "http://llm-proxy.example:8000",
+        ])
+    assert result.exit_code == 2
+    # Not just "no such option" -- the flag exists and is refused on purpose.
+    assert "--base-url" in result.output and "Only --engine sdk" in result.output
+    client.assert_not_called()
+    dry.assert_not_called()
+    demo.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("overrides", [{}, {"effort": "low", "thinking": {"type": "disabled"}}])
+async def test_streaming_ui_forwards_provider_options_and_preserves_defaults(overrides):
+    from agenticcre.cli.stream import StreamingUI
+
+    ui = StreamingUI(interactive=False)
+    with patch("agenticcre.agent.AgenticCREAgent._build_options", side_effect=RuntimeError("stop before SDK")):
+        with pytest.raises(RuntimeError, match="stop before SDK"):
+            await ui.run_agent(
+                prompt="goal", base_url="http://llm-proxy.example:8000", auth_token="test-token",
+                small_fast_model="openai/gpt-4o-mini", role_agent_model="openai/gpt-5",
+                disable_prompt_caching=True, **overrides,
+            )
+    assert ui._agent.base_url == "http://llm-proxy.example:8000"
+    assert ui._agent.auth_token == "test-token"
+    assert ui._agent.small_fast_model == "openai/gpt-4o-mini"
+    assert ui._agent.role_agent_model == "openai/gpt-5"
+    assert ui._agent.disable_prompt_caching is True
+    assert ui._agent.effort == overrides.get("effort", "xhigh")
+    assert ui._agent.thinking == overrides.get("thinking", {"type": "adaptive"})
+
+
 def test_default_engine_is_sdk():
     """`design <goal> --no-ui` with no --engine routes to the SDK agent."""
     with patch("agenticcre.agent.AgenticCREAgent.run", new_callable=AsyncMock) as mock_run, \

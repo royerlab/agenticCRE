@@ -284,6 +284,7 @@ class AgenticCREAgent:
         reporter_cassette: Optional[ReporterCassette] = None,
         cassette_optimizer: str = "ism",
         cassette_ledidi_objective: Optional[str] = None,
+        disable_prompt_caching: bool = False,
     ):
         from agenticcre.sdk.execution_profile import EXECUTION_PROFILES
         if execution_profile not in EXECUTION_PROFILES:
@@ -313,6 +314,8 @@ class AgenticCREAgent:
         self.base_url = base_url
         self.auth_token = auth_token
         self.small_fast_model = small_fast_model
+        # Some gateways (e.g. Gemini) reject cached prefixes below their minimum token count.
+        self.disable_prompt_caching = disable_prompt_caching
         # Sub-agents otherwise inherit the literal string model="opus" from
         # their AgentDefinitions — an ALIAS, not a pinned version. The role
         # agents do most of the turns (on one benchmark cell: ai-ml-scientist
@@ -498,10 +501,19 @@ class AgenticCREAgent:
         # these vars; Claude-native runs leave them unset (no routing).
         if self.base_url:
             env["ANTHROPIC_BASE_URL"] = self.base_url
+            env["ANTHROPIC_DEFAULT_OPUS_MODEL"] = self.role_agent_model
+            env["ANTHROPIC_DEFAULT_SONNET_MODEL"] = self.role_agent_model
+            env["ANTHROPIC_DEFAULT_HAIKU_MODEL"] = self.small_fast_model or self.role_agent_model
+            # Mask inherited credentials so a fallback to the first-party endpoint
+            # cannot silently succeed with the parent's key or OAuth token.
+            env["ANTHROPIC_API_KEY"] = ""
+            env["CLAUDE_CODE_OAUTH_TOKEN"] = ""
         if self.auth_token:
             env["ANTHROPIC_AUTH_TOKEN"] = self.auth_token
         if self.small_fast_model:
             env["ANTHROPIC_SMALL_FAST_MODEL"] = self.small_fast_model
+        if self.disable_prompt_caching:
+            env["DISABLE_PROMPT_CACHING"] = "1"
         # Preserve tool-data and reference-path configuration for MCP server
         # subprocesses.  Claude Agent SDK's env overlay is explicit; without
         # forwarding these, motif scans can silently degrade to tiny fallback
@@ -1002,6 +1014,9 @@ class AgenticCREAgent:
         reporter_cassette: Optional[ReporterCassette] = None,
         cassette_optimizer: str = "ism",
         cassette_ledidi_objective: Optional[str] = None,
+        effort: Optional[str] = "xhigh",
+        thinking: Optional[Dict[str, Any]] = None,
+        disable_prompt_caching: bool = False,
     ) -> DesignResult:
         """Run a one-shot design workflow and return results. (See run_once.)"""
         """
@@ -1052,6 +1067,9 @@ class AgenticCREAgent:
             reporter_cassette=reporter_cassette,
             cassette_optimizer=cassette_optimizer,
             cassette_ledidi_objective=cassette_ledidi_objective,
+            effort=effort,
+            thinking=thinking,
+            disable_prompt_caching=disable_prompt_caching,
         )
         return await agent.run_once(goal)
 

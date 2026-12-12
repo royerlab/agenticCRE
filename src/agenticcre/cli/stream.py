@@ -145,6 +145,13 @@ class StreamingUI:
         reporter_cassette: Optional["ReporterCassette"] = None,
         cassette_optimizer: str = "ism",
         cassette_ledidi_objective: Optional[str] = None,
+        base_url: Optional[str] = None,
+        auth_token: Optional[str] = None,
+        small_fast_model: Optional[str] = None,
+        role_agent_model: Optional[str] = None,
+        effort: Optional[str] = None,
+        thinking: Optional[Dict[str, Any]] = None,
+        disable_prompt_caching: bool = False,
     ):
         """Run the agent with streaming UI, Claude-Code-style.
 
@@ -219,6 +226,13 @@ class StreamingUI:
             reporter_cassette=reporter_cassette,
             cassette_optimizer=cassette_optimizer,
             cassette_ledidi_objective=cassette_ledidi_objective,
+            base_url=base_url,
+            auth_token=auth_token,
+            small_fast_model=small_fast_model,
+            role_agent_model=role_agent_model,
+            disable_prompt_caching=disable_prompt_caching,
+            **({"effort": effort} if effort is not None else {}),
+            **({"thinking": thinking} if thinking is not None else {}),
         )
 
         self._agent = agent

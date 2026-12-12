@@ -58,6 +58,11 @@ class TestProviderRouting:
         assert "ANTHROPIC_BASE_URL" not in options.env
         assert "ANTHROPIC_AUTH_TOKEN" not in options.env
         assert "ANTHROPIC_SMALL_FAST_MODEL" not in options.env
+        assert "ANTHROPIC_DEFAULT_OPUS_MODEL" not in options.env
+        assert "ANTHROPIC_DEFAULT_SONNET_MODEL" not in options.env
+        assert "ANTHROPIC_DEFAULT_HAIKU_MODEL" not in options.env
+        assert "ANTHROPIC_API_KEY" not in options.env
+        assert "CLAUDE_CODE_OAUTH_TOKEN" not in options.env
 
     def test_env_injected_when_set(self):
         agent = AgenticCREAgent(
@@ -71,6 +76,34 @@ class TestProviderRouting:
         assert options.env["ANTHROPIC_AUTH_TOKEN"] == "sk-anything"
         assert options.env["ANTHROPIC_SMALL_FAST_MODEL"] == "openai/gpt-4o-mini"
         assert options.model == "openai/gpt-5"
+        assert options.env["ANTHROPIC_DEFAULT_OPUS_MODEL"] == options.model
+        assert "DISABLE_PROMPT_CACHING" not in options.env
+
+    def test_gateway_remaps_aliases_and_masks_inherited_credentials(self, monkeypatch):
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "inherited-key")
+        monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "inherited-token")
+        options = _build(AgenticCREAgent(
+            model="openai/gpt-5",
+            base_url="http://llm-proxy.example:8000",
+            role_agent_model="openai/gpt-5.4-mini",
+            small_fast_model="openai/gpt-4o-mini",
+        ))
+        assert options.env["ANTHROPIC_DEFAULT_OPUS_MODEL"] == "openai/gpt-5.4-mini"
+        assert options.env["ANTHROPIC_DEFAULT_SONNET_MODEL"] == "openai/gpt-5.4-mini"
+        assert options.env["ANTHROPIC_DEFAULT_HAIKU_MODEL"] == "openai/gpt-4o-mini"
+        assert options.env["ANTHROPIC_API_KEY"] == ""
+        assert options.env["CLAUDE_CODE_OAUTH_TOKEN"] == ""
+
+    def test_gateway_alias_defaults_without_harness(self):
+        options = _build(AgenticCREAgent(
+            model="gemini/gemini-2.5-pro", base_url="http://llm-proxy.example:8000",
+            role_agent_model="gemini/gemini-2.5-flash",
+            use_harness=False, disable_prompt_caching=True,
+        ))
+        for alias in ("OPUS", "SONNET", "HAIKU"):
+            assert options.env[f"ANTHROPIC_DEFAULT_{alias}_MODEL"] == "gemini/gemini-2.5-flash"
+        assert "ANTHROPIC_SMALL_FAST_MODEL" not in options.env
+        assert options.env["DISABLE_PROMPT_CACHING"] == "1"
 
 
 class TestRoleAgentModel:
@@ -123,6 +156,17 @@ import pytest
 
 
 class TestRunOnce:
+    @pytest.mark.asyncio
+    async def test_run_forwards_reasoning_and_prompt_caching(self):
+        with patch.object(AgenticCREAgent, "run_once", autospec=True) as run_once:
+            await AgenticCREAgent.run(
+                "goal", effort="low", thinking={"type": "disabled"}, disable_prompt_caching=True,
+            )
+        agent = run_once.await_args.args[0]
+        assert agent.effort == "low"
+        assert agent.thinking == {"type": "disabled"}
+        assert agent.disable_prompt_caching is True
+
     @pytest.mark.asyncio
     async def test_run_once_populates_instance(self):
         agent = AgenticCREAgent(use_harness=False, verbose=False, headless_auto_answer=False)
