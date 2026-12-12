@@ -33,9 +33,12 @@ use is prohibited.
 
 ## Use it
 
-First install the compatible DanioDecima source and dependencies described in
-[the runtime guide](model-runtime-availability.md#custom-zebrafish-daniodecima-implementation),
-and configure `DECIMA_SRC_DIR`. Once that runtime is available,
+First stage the compatible DanioDecima source with `agenticcre fetch-data
+--artifact daniodecima_source`, which `decima_src` then resolves from the cache
+without `DECIMA_SRC_DIR`; set that variable only to point at a checkout of your
+own. Then install the dependencies described in
+[the runtime guide](model-runtime-availability.md#custom-zebrafish-daniodecima-implementation).
+Once that runtime is available,
 `agenticcre.data.paths.resolve("decima_checkpoint")` consults the cache, so
 `ZebrafishDecimaTools` can find a downloaded checkpoint:
 

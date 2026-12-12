@@ -163,7 +163,7 @@ class StreamingUI:
         Args:
             prompt: Initial goal. If None, prompts at startup.
             organism: Target organism.
-            model: Model override (default: claude-sonnet-4-5).
+            model: Model override. If None, the AgenticCREAgent default applies.
             max_turns: Max agent turns per task.
             log_dir: If set, FileLoggingHooks writes session_<ts>_<id>/ with
                 tool_calls.jsonl, reasoning_trace.json, transcript.md, etc.
@@ -212,9 +212,14 @@ class StreamingUI:
 
         self._goal = prompt or ""  # pin the prompt at the top of the dashboard for the whole run
 
+        # The model kwarg is omitted, not passed as None, when the caller chose
+        # nothing: AgenticCREAgent's own default is the single source of truth
+        # for what `agenticcre stream` runs, so a second default cannot be
+        # pinned here and drift away from it.
+        model_kwarg = {"model": model} if model is not None else {}
+
         agent = AgenticCREAgent(
             organism=organism,
-            model=model or "claude-sonnet-4-5",
             verbose=False,
             max_turns=max_turns,
             log_dir=log_dir,
@@ -231,11 +236,14 @@ class StreamingUI:
             small_fast_model=small_fast_model,
             role_agent_model=role_agent_model,
             disable_prompt_caching=disable_prompt_caching,
+            **model_kwarg,
             **({"effort": effort} if effort is not None else {}),
             **({"thinking": thinking} if thinking is not None else {}),
         )
 
         self._agent = agent
+        # Name the model that will actually be billed, before the first query.
+        self.console.print(Text(f"Model: {agent.model}", style="agcre.dim"))
         options = agent._build_options(prompt)
         self._allowed_tools = list(options.allowed_tools)
         if log_dir:
@@ -777,7 +785,11 @@ class StreamingUI:
             tasks=[],  # TODO(follow-up): StreamingUI has no task plan yet.
             turns=self._num_turns,
             cost=f"${self._cost_usd:.4f}" if self._cost_usd else "",
-            model="",  # StreamingUI does not currently track the model string.
+            # The startup line above scrolls out of view once the Live dashboard
+            # fills a tall terminal, so carry the resolved model into the footer
+            # too: that is the one surface on screen for the whole run. Empty
+            # until the agent exists; the footer skips a blank model.
+            model=self._agent.model if self._agent is not None else "",
             done=self._done,
         )
 

@@ -106,6 +106,12 @@ versions, and the explicit limits `checkpoint_loaded: false` and
 No model is constructed and no checkpoint is opened by this diagnostic. Dependency
 imports still execute Python code, so use a source checkout you trust.
 
+Instead of the `git` block above, `agenticcre fetch-data -a daniodecima_source`
+stages the same pinned source in the local cache, where `decima_src` resolves it
+without `DECIMA_SRC_DIR`. That command takes no `--source-dir`; pass the staged
+directory to `python -m agenticcre.model_runtime --source-dir` if you want the
+diagnostic to probe it.
+
 The successful existing-environment probe used gReLU 1.1.0, PyTorch 2.6.0,
 NumPy 1.26.4, PyTorch Lightning 2.5.0.post0, and torchmetrics 1.6.2. Both gReLU's
 model-zoo API and the public DanioDecima class imported. These five versions are

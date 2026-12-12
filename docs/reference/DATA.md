@@ -44,7 +44,7 @@ The inventory lists the file needed for each lookup and its release status.
 | Key (`paths.yaml`) / env var | What it is | Where to get it |
 |---|---|---|
 | `decima_checkpoint` / `DECIMA_CHECKPOINT_DIR` | Decima model checkpoint directory (contains `version_0/`). Required for zebrafish Decima prediction/optimization. | Decima (Genentech) checkpoint; the zebrafish-finetuned DanioDecima checkpoint is published at Zenodo version 23699899 and is staged by `agenticcre fetch-data -a daniodecima_checkpoint`; see `docs/reference/desktop-install.md` for the checkpoint identity note. |
-| `decima_src` / `DECIMA_SRC_DIR` | `daniodecima-main/src/decima` containing the custom `lightning.py`. | Pinned public DanioDecima checkout (see [runtime setup](model-runtime-availability.md)). |
+| `decima_src` / `DECIMA_SRC_DIR` | `daniodecima-main/src/decima` containing the custom `lightning.py`. | Run `agenticcre fetch-data -a daniodecima_source` or use the pinned public DanioDecima checkout (see [runtime setup](model-runtime-availability.md)). |
 | `cisbp_pwm_dir` / `AGENTICCRE_CISBP_PWM_DIR` | CisBP v2 motif PWMs (`CisBP_ver2_<species>.pfm` + `.motif2factors.txt`) for comp-biologist motif scans. | CellOracle: <https://morris-lab.github.io/CellOracle.documentation/> |
 | `cisbp_danio_consensus` / `AGENTICCRE_CISBP_DANIO_CONSENSUS` | Zebrafish 115-matrix consensus CSV for Biologist motif-window summaries. | Stage the processed CSV locally. The manifest records its SHA-256. |
 | `zebrahub_rna` / `AGENTICCRE_ZEBRAHUB_RNA` | Zebrahub RNA `.h5ad` (Decima-ready). | Zebrahub: <https://zebrahub.ds.czbiohub.org/> |

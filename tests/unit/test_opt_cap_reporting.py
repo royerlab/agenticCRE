@@ -30,10 +30,15 @@ and whether a clip occurred -- present on every call, clipped or not.
 """
 import json
 import logging
+import sys
+from types import SimpleNamespace
+from unittest.mock import MagicMock, Mock
 
+import numpy as np
 import pytest
 
 import agenticcre.sdk.tools._opt_cap as opt_cap
+from agenticcre.sdk.tools import decima_tools, ledidi_tools
 
 
 ITERS_ENV = "AGENTICCRE_MAX_OPT_ITERS"
@@ -272,3 +277,81 @@ def test_blank_ceiling_is_treated_as_unset(monkeypatch):
 
     assert rec.ceiling is None
     assert rec.effective == 100
+
+
+@pytest.fixture
+def ledidi_calls(monkeypatch):
+    # Exercise both wrappers up to the optimizer call without loading a model.
+    class Module:
+        register_buffer = Mock()
+
+        def to(self, device):
+            return self
+
+    torch = MagicMock()
+    torch.nn.Module = Module
+    torch.cuda.is_available.return_value = False
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    monkeypatch.setitem(sys.modules, "grelu.sequence.format", MagicMock(
+        STANDARD_BASES="ACGT", BASE_TO_INDEX_HASH=dict(zip("ACGT", range(4))),
+    ))
+    monkeypatch.setitem(sys.modules, "agenticcre.tools.zebrafish_decima_tools", SimpleNamespace(
+        assemble_scaffolded_window=lambda *args: ("AAAA", [1, 1, 1, 1]),
+    ))
+    tasks = MagicMock()
+    tasks.__len__.return_value = 1
+    tasks.index.values = [0]
+    tools = Mock(tss_offset=0, window_size=4, minimal_promoter_seq="")
+    tools.filter_celltypes.return_value = (tasks, tasks)
+    tools.predict_activity.return_value = np.array([0.0])
+    monkeypatch.setattr(decima_tools, "_get_scoring_instance", lambda *args: tools)
+    monkeypatch.setattr(decima_tools, "generate_random_sequence", lambda length, seed: "AAAA")
+    monkeypatch.setattr(ledidi_tools, "_build_position_lock", Mock())
+    monkeypatch.setattr(ledidi_tools, "_ledidi_available", True)
+    monkeypatch.delenv("AGENTICCRE_REPORTER_CASSETTE", raising=False)
+    calls = []
+
+    def run(*args, max_iter, **kwargs):
+        calls.append(max_iter)
+        return np.eye(4), {"total_loss": [0.0] * max_iter}
+
+    monkeypatch.setitem(sys.modules, "ledidi", SimpleNamespace(ledidi=run, Ledidi=object))
+    return calls
+
+
+@pytest.mark.parametrize("cap,expected", [("3", 3), (None, 10)])
+def test_ledidi_edit_iteration_budget(monkeypatch, ledidi_calls, cap, expected):
+    if cap is not None:
+        monkeypatch.setenv(ITERS_ENV, cap)
+    result = ledidi_tools.ledidi_edit("AAAA", "target", max_iter=10, cargo_seq="", verbose=False)
+    assert ledidi_calls == [expected]
+    assert result["iterations"] == result["max_iter"] == expected
+    assert result["max_iter_requested"] == 10
+
+
+@pytest.mark.parametrize("capped,iters,starts", [(True, 3, 2), (False, 10, 4)])
+def test_ledidi_optimize_budget(monkeypatch, ledidi_calls, capped, iters, starts):
+    if capped:
+        monkeypatch.setenv(ITERS_ENV, "3")
+        monkeypatch.setenv(INITS_ENV, "2")
+    result = ledidi_tools.ledidi_optimize(
+        "target", start_sequence="AAAA", max_iter=10, n_restarts=4, cargo_seq="", verbose=False,
+    )
+    assert ledidi_calls == [iters] * starts
+    assert (result["max_iter"], result["max_iter_requested"]) == (iters, 10)
+    assert (result["n_restarts"], result["n_restarts_requested"]) == (starts, 4)
+    assert all(run["max_iter_requested"] == iters for run in result["all_results"])
+
+
+def test_ledidi_optimize_rejects_zero_starts(monkeypatch, ledidi_calls):
+    monkeypatch.setenv(INITS_ENV, "0")
+    with pytest.raises(ValueError, match=INITS_ENV):
+        ledidi_tools.ledidi_optimize("target", start_sequence="AAAA", cargo_seq="", verbose=False)
+    assert ledidi_calls == []
+
+
+def test_ledidi_cassette_validates_requested_starts(monkeypatch):
+    monkeypatch.setenv(INITS_ENV, "1")
+    monkeypatch.setattr(ledidi_tools, "reporter_cassette_from_env", lambda _: object())
+    with pytest.raises(ValueError, match="The imported reporter requires one Ledidi start"):
+        ledidi_tools.ledidi_optimize("target", n_restarts=4)
