@@ -1144,7 +1144,7 @@ def stream_design(
     model: Optional[str] = typer.Option(
         None,
         "--model", "-m",
-        help="Model override"
+        help="Claude model (default: claude-opus-4-7)"
     ),
     max_turns: int = typer.Option(
         50,
