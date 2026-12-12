@@ -23,7 +23,197 @@ The design has three main ideas:
 - **A run records what it did.** Hooks write an audit trail, and the session log records the
   optimizer call and the objective mode of each ISM run.
 
-[Status and scope](#status-and-scope) · [Architecture](#architecture) · [Security](#security-what-a-live-run-grants) · [Model weights](#model-weights-and-access) · [Where each part runs](#where-each-part-runs) · [Quick Start](#quick-start) · [References](#references) · [Documentation](#documentation) · [Contributing](#contributing) · [Community and security](#community-and-security) · [Acknowledgments](#acknowledgments) · [Citation](#citation) · [License](#license)
+[Start here](#start-here) · [Status and scope](#status-and-scope) · [Architecture](#architecture) · [Security](#security-what-a-live-run-grants) · [Model weights](#model-weights-and-access) · [Where each part runs](#where-each-part-runs) · [Quick Start](#quick-start) · [References](#references) · [Documentation](#documentation) · [Contributing](#contributing) · [Community and security](#community-and-security) · [Acknowledgments](#acknowledgments) · [Citation](#citation) · [License](#license)
+
+---
+
+## Start here
+
+This is the shortest route from a clean machine to something on screen. It assumes you
+have opened a terminal and run commands somebody gave you, and nothing past that. Every
+command in this section was run on a fresh checkout before it was written down.
+
+### What you need
+
+- **A Mac with Apple Silicon.** That is the machine these steps were run on. For Linux,
+  CZ Biohub HPC, conda or Windows, see [Other machines](#other-machines).
+- **`git` and a terminal.** Nothing else has to be installed first.
+- **About 5 GB of free disk** for a complete setup: roughly 250 MB for the checkout,
+  1.8 GB for the Python environment, 2.06 GB for the `daniodecima_checkpoint` artifact
+  and about 400 MB for the GRCz11 genome. [Install](#install-macos-apple-silicon) and
+  [Your first run](#your-first-run) need only the first two, so about 2 GB.
+- **A Claude account or an Anthropic API key**, for design runs only.
+  [Your first run](#your-first-run) reads no credentials and sends no requests.
+
+From outside the lab you can install the package, run the recorded demos, and stage the
+public GRCz11 genome and the public DanioDecima checkpoint (Zenodo, under Genentech
+non-commercial terms). You cannot retrieve the zebrafish discovery data the Biologist
+searches: it is unpublished and there is no download for it.
+[Model weights and access](#model-weights-and-access) ·
+[Status and scope](#status-and-scope)
+
+### Install (macOS, Apple Silicon)
+
+Get the code:
+
+```bash
+git clone --depth 1 --branch main https://github.com/royerlab/agenticCRE.git
+cd agenticCRE
+```
+
+Create the environment. `uv` is a Python installer and environment manager; the first
+line installs it only if you do not already have it:
+
+```bash
+uv --version || curl -LsSf https://astral.sh/uv/install.sh | sh
+
+uv venv --python 3.12 .venv
+source .venv/bin/activate
+uv pip install --python .venv/bin/python -e '.[dev]'
+```
+
+That installs a few hundred packages and takes about a minute. It does not use conda,
+and it does not need one.
+
+Check it:
+
+```bash
+agenticcre --version     # AgenticCRE v0.1.0
+agenticcre --help        # the eleven commands
+```
+
+Every new terminal needs `source .venv/bin/activate` again, from the `agenticCRE`
+directory. Without it, `agenticcre` is not a command.
+
+If you want to confirm the install rather than take its word, run the unit tests:
+
+```bash
+env TEST_MODE=fast .venv/bin/python -m pytest tests/unit -q
+```
+
+It takes a minute or two and ends in a green line. Hundreds of tests skip, which is the
+expected result on a laptop with no lab filesystem; [Reading the skips](#reading-the-skips)
+explains why. Do not run `make doctor` to check this install — it is written for conda
+and reports `FAIL` and `MISSING` on a healthy `uv` setup.
+
+### Sign in
+
+Try the browser sign-in first. It stores the login for you, it survives new terminals,
+and there is nothing to copy or paste. AgenticCRE talks to Claude through the Claude CLI
+that ships inside the installed SDK, so point at that executable:
+
+```bash
+CLAUDE_BIN=$(python -c "import claude_agent_sdk, pathlib; print(pathlib.Path(claude_agent_sdk.__file__).parent / '_bundled' / 'claude')")
+
+"$CLAUDE_BIN" auth login          # opens a browser; nothing to paste
+"$CLAUDE_BIN" auth status --text  # shows which credential is in use
+```
+
+Signed in this way, `auth status --text` names your login method and the account behind it.
+
+**An exported `ANTHROPIC_API_KEY` silently overrides that login.** Nothing warns you; the
+run simply bills the key instead. `auth status --text` is how you see which one wins. With
+a key exported it reads:
+
+```
+Auth token: claude.ai · not in use
+API key: ANTHROPIC_API_KEY
+```
+
+Use an API key when you want metered or batch billing, or when the sign-in browser is not
+available. Enter it at a hidden prompt so it stays out of your shell history, in the
+terminal where you will run AgenticCRE:
+
+```bash
+printf 'Anthropic API key (input hidden): ' >&2
+IFS= read -rs ANTHROPIC_API_KEY
+printf '\n' >&2
+export ANTHROPIC_API_KEY
+```
+
+That key lasts for that shell session only. Create one in the
+[Claude Console](https://platform.claude.com/settings/keys).
+
+### Your first run
+
+This is the free one. It reads no credentials, sends no requests and loads no model:
+
+```bash
+agenticcre ism-demo --csv data/demo/mhb/trajectory.csv --speed 200
+```
+
+You get the wordmark, a live 200 bp sequence panel with the mutated position marked,
+a metrics panel with a specificity sparkline, a mutation log, and a summary with the
+final sequence as JSON.
+
+**What you are watching is a recording, not a new design.** `data/demo/mhb/trajectory.csv`
+is a trajectory from an optimization run against the midbrain–hindbrain boundary that was
+computed earlier and committed to the repository. The command replays its 100 rounds; it
+does not design anything. `--speed 200` plays it in a couple of seconds, and dropping the
+flag plays it at recording speed.
+
+A second recording, of adaxial cells, ships alongside it. This replays both at once:
+
+```bash
+agenticcre seeds-demo data/demo --speed 200
+```
+
+These CSVs are in the git checkout, not in the installed package, which is why
+`ism-demo --help` says no demo bundle ships with the package.
+
+### A real design run
+
+A design run is the point of the tool. Read this before you start one.
+
+**It spends money from the first turn.** `agenticcre design` and `agenticcre stream` send
+live requests to Claude for the length of the run, billed to whichever credential
+`auth status` names. There is no offline mode and no free rehearsal: `--dry-run` mocks the
+*scientific* tools, not the language model, so it also makes live calls and also costs.
+
+**On a laptop it does not finish yet.** With no GPU reachable, the optimizer choice falls
+to Ledidi — that is what `--optimizer auto` selects, and `agenticcre design --help` says
+so. Ledidi is in no dependency set: neither `.[dev]` nor `.[grelu]` installs it, and
+nothing else in the documented install provides it. A zebrafish design run on a laptop
+therefore fails at the optimization step, after the model spend has already happened. This
+is open as
+[#629](https://github.com/royerlab/agenticCRE/issues/629). Do not start one expecting a
+sequence out of it.
+
+**It needs data you have to stage first.** Both of these are safe to run — they download
+nothing and only report:
+
+```bash
+agenticcre fetch-data --list
+agenticcre fetch-data --dry-run -a daniodecima_checkpoint -a zebrafish_grcz11_fasta -a zebrafish_grcz11_gtf
+```
+
+`--list` prints every artifact with its status and where it would go. `--dry-run` names
+exactly what a staging command would fetch before anything is downloaded. The staging
+commands themselves, the checksum check and the zebrafish checkpoint rules are in
+[Model weights and access](#model-weights-and-access). Widen your terminal past 80 columns
+before running either, or the artifact names wrap and cannot be copied.
+
+With the data staged and a GPU host or an HPC allocation to run on, a design looks like
+this:
+
+```bash
+agenticcre design "Design a muscle-specific enhancer at 16hpf" -O results/myotome/
+```
+
+That command is the goal of the project, not a step this page has seen succeed. Nobody has
+run it to completion on a laptop — the Ledidi gap above stops it — and the installed
+optimization pilot that would qualify it is still a release gate. Read
+[Security: what a live run grants](#security-what-a-live-run-grants) before the first live
+command, and [Status and scope](#status-and-scope) for what is qualified today.
+
+### Other machines
+
+| Your machine | Where to go |
+|---|---|
+| Linux, and you do not want a source checkout | [Install the package](#install-the-package) |
+| CZ Biohub HPC | [Environment setup](#environment-setup) — `make env-hpc` |
+| Any machine where you want a conda env | [Environment setup](#environment-setup) — `make env-laptop`, which needs conda and exits if it is absent |
+| Windows | Native setup is undocumented. Use WSL2 and follow the Linux steps. |
 
 ---
 
@@ -339,8 +529,9 @@ Read [Security](#security-what-a-live-run-grants) before the first live command.
 
 ### Install the package
 
-This is the shortest route for a user who wants to run designs and does not want a source
-checkout. It needs Python 3.10, 3.11 or 3.12 on Linux.
+**On a Mac, use [Start here](#start-here) instead.** This section is the Linux route for a
+user who wants to run designs and does not want a source checkout. It needs Python 3.10,
+3.11 or 3.12 on Linux.
 
 ```bash
 python3 -m venv ~/agenticcre-env
@@ -383,7 +574,13 @@ and for the tests.
 
 ### Environment setup
 
-`make doctor` reports what your machine has and never aborts.
+**Both targets below need conda.** On a Mac, use the `uv` steps in
+[Install](#install-macos-apple-silicon); they need no conda, and `make env-laptop` exits
+with `conda not found` without one.
+
+`make doctor` reports what your machine has and never aborts. It is written for conda
+installs: on a `uv` setup its `conda` and `agenticcre` lines read FAIL and its `env` line
+reads MISSING even when the install is healthy.
 
 Model implementations and unpublished discovery data have separate availability
 requirements; see [runtime and data availability](docs/reference/model-runtime-availability.md)
@@ -402,7 +599,7 @@ module load anaconda && module load data.science
 conda activate gReLu
 pip install -e .'[dev]'
 
-# --- On a laptop (CPU) ---
+# --- On a laptop (CPU), with conda; not the macOS route ---
 make env-laptop         # creates the 'agenticcre-local' conda env + dev extras + pre-commit
 
 ```
@@ -413,17 +610,10 @@ For a fresh, dependency-complete Linux wheel check outside the checkout, use the
 ### Set up access to the language model
 
 `agenticcre design` and `agenticcre stream` use Claude through the Claude Agent SDK
-by default. For a first installation, create an API key in [Claude Console](https://platform.claude.com/settings/keys).
-In the terminal where you will run AgenticCRE, enter the key at the hidden prompt below (Bash or zsh).
-The key is available for that shell session. If your environment already supplies
-`ANTHROPIC_API_KEY`, skip this step. [Agent SDK authentication](https://code.claude.com/docs/en/agent-sdk/quickstart#authenticate)
-
-```bash
-printf 'Anthropic API key (input hidden): ' >&2
-IFS= read -rs ANTHROPIC_API_KEY
-printf '\n' >&2
-export ANTHROPIC_API_KEY
-```
+by default. [Sign in](#sign-in) covers the two ways to supply a credential — a browser
+login, which survives new terminals, or an API key for metered and batch use — and how
+`claude auth status --text` tells you which one a run will bill.
+[Agent SDK authentication](https://code.claude.com/docs/en/agent-sdk/quickstart#authenticate)
 
 The SDK includes the Claude CLI. An explicit `AGENTICCRE_CLAUDE_BIN` overrides the
 bundled executable. With their default Claude model, `design --dry-run` and
@@ -464,29 +654,12 @@ neither is readable. See
 
 #### macOS (Apple Silicon) with `uv`, no conda
 
-This creates a CPU environment. Model and optimizer qualification depends on the
-selected runtime and device. CUDA execution requires a compatible GPU host.
+The steps are in [Install](#install-macos-apple-silicon). They are not repeated here, so
+that there is one macOS procedure rather than two. Two notes that belong with the rest of
+this section: `uv` venvs ship no `pip` module, so use `uv pip` and not `python -m pip`;
+and the result is a CPU environment. Model and optimizer qualification depends on the
+selected runtime and device, and CUDA execution requires a compatible GPU host.
 
-```bash
-uv --version || curl -LsSf https://astral.sh/uv/install.sh | sh
-uv venv --python 3.12 .venv
-source .venv/bin/activate
-
-# uv venvs ship no `pip` module — use `uv pip`, not `python -m pip`.
-uv pip install --python .venv/bin/python -e '.[dev]'
-```
-
-For live Claude runs on macOS, use the [LLM setup instructions](#set-up-access-to-the-language-model) in the current terminal or export the key from your keychain.
-
-Verify the install:
-
-```bash
-env TEST_MODE=fast .venv/bin/python -m pytest tests/unit -q
-```
-
-> `make doctor` is conda-oriented. On a `uv` setup its `conda` and `agenticcre` lines read FAIL
-> and its `env` line reads MISSING, even when the install is healthy. Trust the test run instead.
->
 > Native Windows setup is undocumented. Use WSL2 and follow the Linux steps.
 
 ### Python API
@@ -531,9 +704,11 @@ agenticcre list-celltypes --timepoint 24hpf
 agenticcre stream "Design a muscle-specific enhancer at 16hpf"
 ```
 
-`--dry-run` uses mock scientific tools and forces direct execution, including on HPC
-login nodes. It does not submit scheduler jobs. It still makes live LLM requests and
-can incur API costs. A dry run does not validate checkpoint loading or model predictions.
+`--dry-run` is not a free rehearsal, despite the name. It uses mock scientific tools and
+forces direct execution, including on HPC login nodes, and it does not submit scheduler
+jobs — but it still makes live LLM requests and incurs API costs. A dry run does not
+validate checkpoint loading or model predictions. The command that costs nothing is
+[`ism-demo` on the recordings in the checkout](#your-first-run).
 
 #### Optimize an interval in your zebrafish reporter
 
@@ -571,7 +746,9 @@ Before launch, switch the internal test back to ISM and verify the optimizer
 call and exported FASTA again. [Run the agent dry-run](docs/construct-provenance.md#internal-agent-dry-run-and-launch-check)
 
 The viewers below read files that an earlier run wrote. The paths are examples; this repository
-ships no `results/` or `logs/` directory. Point `agenticcre watch` at a file that does not exist
+ships no `results/` or `logs/` directory. It does ship two recorded ISM trajectories under
+`data/demo/`, which is what [Your first run](#your-first-run) replays.
+Point `agenticcre watch` at a file that does not exist
 and it prints the banner, the path it is watching, and a panel reading `Waiting for optimization
 data...`. It then polls every 1.5 s and exits after five minutes, with no error and no summary.
 The two timeouts are 300 s before the first row arrives and 60 s after the last one. Neither is
