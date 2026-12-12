@@ -288,6 +288,11 @@ def design(
     role_agent_model: Optional[str] = typer.Option(None, "--role-agent-model", help="Model for role agents."),
     effort: Optional[str] = typer.Option(None, "--effort", help="Reasoning effort (default: xhigh)."),
     thinking: Optional[str] = typer.Option(None, "--thinking", help="Set thinking to adaptive or disabled."),
+    no_prompt_cache: bool = typer.Option(
+        False, "--no-prompt-cache",
+        help="Disable prompt caching (DISABLE_PROMPT_CACHING=1). Some gateways reject a cached "
+             "prefix shorter than their minimum cacheable token count.",
+    ),
 ):
     """
     Design a cis-regulatory element from a natural language goal.
@@ -312,6 +317,8 @@ def design(
             ("--effort", effort), ("--thinking", thinking),
         ) if value is not None
     ]
+    if no_prompt_cache:
+        supplied_routing.append("--no-prompt-cache")
     if supplied_routing and (dry_run or demo or engine != "sdk"):
         raise typer.BadParameter(
             "Only --engine sdk (without --dry-run / --demo) honours these.",
@@ -414,13 +421,15 @@ def design(
                    execution_profile=execution_profile, reporter_cassette=reporter_cassette,
                    cassette_ledidi_objective=cassette_ledidi_objective,
                    base_url=base_url, auth_token=auth_token, small_fast_model=small_fast_model,
-                   role_agent_model=role_agent_model, effort=effort, thinking=thinking_config)
+                   role_agent_model=role_agent_model, effort=effort, thinking=thinking_config,
+                   disable_prompt_caching=no_prompt_cache)
     else:
         _run_with_ui(goal, organism, model, max_turns, output, verbose, execution, slurm_poll, engine, optimizer,
                      execution_profile=execution_profile, reporter_cassette=reporter_cassette,
                      cassette_ledidi_objective=cassette_ledidi_objective,
                      base_url=base_url, auth_token=auth_token, small_fast_model=small_fast_model,
-                     role_agent_model=role_agent_model, effort=effort, thinking=thinking_config)
+                     role_agent_model=role_agent_model, effort=effort, thinking=thinking_config,
+                     disable_prompt_caching=no_prompt_cache)
 
 
 def _run_demo_mode(
@@ -674,6 +683,7 @@ def _run_with_ui(
     role_agent_model: Optional[str] = None,
     effort: Optional[str] = None,
     thinking: Optional[Dict[str, Any]] = None,
+    disable_prompt_caching: bool = False,
 ):
     """Run design with rich UI.
 
@@ -720,6 +730,7 @@ def _run_with_ui(
                 auth_token=auth_token,
                 small_fast_model=small_fast_model,
                 role_agent_model=role_agent_model,
+                disable_prompt_caching=disable_prompt_caching,
                 **_reasoning_overrides(effort, thinking),
             ))
         except KeyboardInterrupt:
@@ -805,6 +816,7 @@ def _run_plain(
     role_agent_model: Optional[str] = None,
     effort: Optional[str] = None,
     thinking: Optional[Dict[str, Any]] = None,
+    disable_prompt_caching: bool = False,
 ):
     """Run design without rich UI.
 
@@ -850,6 +862,7 @@ def _run_plain(
             auth_token=auth_token,
             small_fast_model=small_fast_model,
             role_agent_model=role_agent_model,
+            disable_prompt_caching=disable_prompt_caching,
             **_reasoning_overrides(effort, thinking),
         ))
 
@@ -1232,6 +1245,11 @@ def stream_design(
     role_agent_model: Optional[str] = typer.Option(None, "--role-agent-model", help="Model for role agents."),
     effort: Optional[str] = typer.Option(None, "--effort", help="Reasoning effort (default: xhigh)."),
     thinking: Optional[str] = typer.Option(None, "--thinking", help="Set thinking to adaptive or disabled."),
+    no_prompt_cache: bool = typer.Option(
+        False, "--no-prompt-cache",
+        help="Disable prompt caching (DISABLE_PROMPT_CACHING=1). Some gateways reject a cached "
+             "prefix shorter than their minimum cacheable token count.",
+    ),
 ):
     """
     Run the AgenticCRE agent with a Claude-Code-like streaming terminal UI.
@@ -1285,6 +1303,7 @@ def stream_design(
             auth_token=auth_token,
             small_fast_model=small_fast_model,
             role_agent_model=role_agent_model,
+            disable_prompt_caching=no_prompt_cache,
             **_reasoning_overrides(effort, thinking_config),
         )
     )

@@ -1,5 +1,6 @@
 """Unit tests for the no-harness baseline toggle + provider routing (spec)."""
 
+from pathlib import Path
 from unittest.mock import patch, MagicMock
 
 from agenticcre.agent import AgenticCREAgent, HARNESS_TOOLS, BASELINE_TOOLS
@@ -52,7 +53,8 @@ class TestHarnessToggle:
 
 
 class TestProviderRouting:
-    def test_no_routing_by_default(self):
+    def test_no_routing_by_default(self, monkeypatch):
+        monkeypatch.delenv("ANTHROPIC_BASE_URL", raising=False)
         agent = AgenticCREAgent()
         options = _build(agent)
         assert "ANTHROPIC_BASE_URL" not in options.env
@@ -63,6 +65,7 @@ class TestProviderRouting:
         assert "ANTHROPIC_DEFAULT_HAIKU_MODEL" not in options.env
         assert "ANTHROPIC_API_KEY" not in options.env
         assert "CLAUDE_CODE_OAUTH_TOKEN" not in options.env
+        assert "CLAUDE_CONFIG_DIR" not in options.env
 
     def test_env_injected_when_set(self):
         agent = AgenticCREAgent(
@@ -93,6 +96,78 @@ class TestProviderRouting:
         assert options.env["ANTHROPIC_DEFAULT_HAIKU_MODEL"] == "openai/gpt-4o-mini"
         assert options.env["ANTHROPIC_API_KEY"] == ""
         assert options.env["CLAUDE_CODE_OAUTH_TOKEN"] == ""
+
+    def test_exported_base_url_routes_exactly_like_the_constructor_argument(self, monkeypatch):
+        url = "http://llm-proxy.example:8000"
+        monkeypatch.setenv("ANTHROPIC_BASE_URL", url)
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "inherited-key")
+        monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "inherited-token")
+        monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+        kwargs = {
+            "model": "openai/gpt-5",
+            "role_agent_model": "openai/gpt-5.4-mini",
+            "small_fast_model": "openai/gpt-4o-mini",
+        }
+        exported = _build(AgenticCREAgent(**kwargs)).env
+        expected = {
+            "ANTHROPIC_BASE_URL": url,
+            "ANTHROPIC_DEFAULT_OPUS_MODEL": "openai/gpt-5.4-mini",
+            "ANTHROPIC_DEFAULT_SONNET_MODEL": "openai/gpt-5.4-mini",
+            "ANTHROPIC_DEFAULT_HAIKU_MODEL": "openai/gpt-4o-mini",
+            "ANTHROPIC_SMALL_FAST_MODEL": "openai/gpt-4o-mini",
+            "ANTHROPIC_API_KEY": "",
+            "CLAUDE_CODE_OAUTH_TOKEN": "",
+        }
+        exported_routing = {key: exported[key] for key in expected}
+        assert exported_routing == expected
+        explicit = _build(AgenticCREAgent(base_url=url, **kwargs)).env
+        assert {key: explicit[key] for key in expected} == exported_routing
+        assert exported["CLAUDE_CONFIG_DIR"] != explicit["CLAUDE_CONFIG_DIR"]
+
+    def test_logged_in_claude_config_dir_is_masked(self, monkeypatch):
+        monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+        agent = AgenticCREAgent(base_url="http://llm-proxy.example:8000")
+        config_dir = Path(_build(agent).env["CLAUDE_CONFIG_DIR"])
+        assert config_dir.is_dir()
+        assert config_dir != Path.home() / ".claude"
+        assert not any(config_dir.iterdir())
+        assert config_dir.stat().st_mode & 0o777 == 0o700
+        assert _build(agent).env["CLAUDE_CONFIG_DIR"] == str(config_dir)
+
+    def test_explicit_claude_config_dir_is_left_alone(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
+        options = _build(AgenticCREAgent(base_url="http://llm-proxy.example:8000"))
+        assert "CLAUDE_CONFIG_DIR" not in options.env
+
+    def test_blank_claude_config_dir_export_still_masks_the_login(self, monkeypatch):
+        """The CLI reads an empty CLAUDE_CONFIG_DIR as ~/.claude, so it is not a choice."""
+        for exported in ("", "   "):
+            monkeypatch.setenv("CLAUDE_CONFIG_DIR", exported)
+            options = _build(AgenticCREAgent(base_url="http://llm-proxy.example:8000"))
+            config_dir = Path(options.env["CLAUDE_CONFIG_DIR"])
+            assert config_dir.is_dir(), f"blank export {exported!r} left the login reachable"
+            assert config_dir != Path.home() / ".claude"
+
+    def test_provider_routing_is_recorded_in_run_config(self, monkeypatch):
+        from agenticcre.agent import _redact_base_url
+
+        url = "http://user:secret@gw.example:8000/v1"
+        redacted = "http://gw.example:8000/v1"
+        assert _redact_base_url(url) == redacted
+        monkeypatch.setattr(AgenticCREAgent, "_resolve_cli_version", lambda self: "test-cli")
+        monkeypatch.setenv("ANTHROPIC_BASE_URL", f" {url} ")
+        agent = AgenticCREAgent()
+        assert _build(agent).env["ANTHROPIC_BASE_URL"] == url
+        monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://other.example")
+        assert agent._build_run_config()["provider_routing"] == {"source": "environment", "base_url": redacted}
+
+        explicit = AgenticCREAgent(base_url=url)
+        assert _build(explicit).env["ANTHROPIC_BASE_URL"] == url
+        assert explicit._build_run_config()["provider_routing"] == {"source": "argument", "base_url": redacted}
+
+        monkeypatch.setenv("ANTHROPIC_BASE_URL", "  ")
+        assert "ANTHROPIC_BASE_URL" not in _build(agent).env
+        assert "provider_routing" not in agent._build_run_config()
 
     def test_gateway_alias_defaults_without_harness(self):
         options = _build(AgenticCREAgent(

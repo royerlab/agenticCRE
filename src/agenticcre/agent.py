@@ -25,13 +25,15 @@ Usage (interactive mode):
 
 import json
 import math
+import os
 import re
 import tempfile
 import time
 import uuid
 from datetime import datetime
 from pathlib import Path
-from typing import Any, AsyncIterator, Dict, List, Optional
+from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
+from urllib.parse import urlsplit, urlunsplit
 
 from claude_agent_sdk import (
     AssistantMessage,
@@ -133,14 +135,18 @@ def _summarize_result(content: Any, max_len: int = 1000) -> str:
     return s if len(s) <= max_len else s[: max_len - 3] + "..."
 
 
+def _redact_base_url(base_url: str) -> str:
+    """Drop gateway userinfo so credentials never enter saved run metadata."""
+    parts = urlsplit(base_url)
+    return urlunsplit(parts._replace(netloc=parts.netloc.rsplit("@", 1)[-1]))
+
+
 def _find_claude_cli() -> Optional[str]:
     """Honor an explicit override; otherwise use the SDK's bundled CLI.
 
     Passing a PATH executable to the SDK replaces its tested bundled build.
     Leaving ``cli_path`` unset lets the SDK select that build itself.
     """
-    import os
-
     override = os.environ.get("AGENTICCRE_CLAUDE_BIN")
     if override:
         if os.path.isfile(override) and os.access(override, os.X_OK):
@@ -356,6 +362,8 @@ class AgenticCREAgent:
         # Session state
         self._session_id = str(uuid.uuid4())[:8]
         self._runtime_session_dir: Optional[Path] = None
+        self._gateway_config_dir: Optional[Path] = None
+        self._provider_routing: Optional[Dict[str, str]] = None
         self._tool_failure_error: Optional[str] = None
         self._sequence_explanation: Optional[str] = None
         self._oracle_failure_error: Optional[str] = None
@@ -436,7 +444,6 @@ class AgenticCREAgent:
             selected = self.cli_path or _find_claude_cli()
             if selected is None:
                 import claude_agent_sdk
-                import os
                 selected = (
                     Path(claude_agent_sdk.__file__).parent / "_bundled" /
                     ("claude.exe" if os.name == "nt" else "claude")
@@ -452,6 +459,15 @@ class AgenticCREAgent:
             return (completed.stdout or completed.stderr).strip() or None
         except (OSError, ValueError, subprocess.TimeoutExpired):
             return None
+
+    def _resolve_routing(self) -> Tuple[Optional[str], Optional[str]]:
+        """Return the gateway URL and its source, or (None, None) for a native run."""
+        if self.base_url:
+            return self.base_url, "argument"
+        base_url = os.environ.get("ANTHROPIC_BASE_URL", "").strip()
+        if base_url:
+            return base_url, "environment"
+        return None, None
 
     def _build_options(self, goal: str = "") -> ClaudeAgentOptions:
         """Build ClaudeAgentOptions with MCP servers, agents, and hooks."""
@@ -496,11 +512,15 @@ class AgenticCREAgent:
             env["SESSION_DIR"] = str(session_dir)
             env["AGENTICCRE_SESSION_DIR"] = str(session_dir)
 
-        # Cross-provider routing: inject proxy env only when configured.
-        # Non-Claude conditions route through the llm-proxy.example proxy via
-        # these vars; Claude-native runs leave them unset (no routing).
-        if self.base_url:
-            env["ANTHROPIC_BASE_URL"] = self.base_url
+        # The CLI subprocess inherits ANTHROPIC_BASE_URL even when the Python
+        # caller omits base_url. Checking only the argument would silently
+        # label a gateway run as Claude-native and leave its aliases unmapped.
+        base_url, source = self._resolve_routing()
+        self._provider_routing = None
+        if base_url and source:
+            # Capture the actual route before the environment can change during the run.
+            self._provider_routing = {"source": source, "base_url": _redact_base_url(base_url)}
+            env["ANTHROPIC_BASE_URL"] = base_url
             env["ANTHROPIC_DEFAULT_OPUS_MODEL"] = self.role_agent_model
             env["ANTHROPIC_DEFAULT_SONNET_MODEL"] = self.role_agent_model
             env["ANTHROPIC_DEFAULT_HAIKU_MODEL"] = self.small_fast_model or self.role_agent_model
@@ -508,6 +528,16 @@ class AgenticCREAgent:
             # cannot silently succeed with the parent's key or OAuth token.
             env["ANTHROPIC_API_KEY"] = ""
             env["CLAUDE_CODE_OAUTH_TOKEN"] = ""
+            # An interactive claude login on a developer laptop leaves a usable
+            # credential in ~/.claude that outranks an empty ANTHROPIC_API_KEY.
+            # An explicitly exported config directory is the caller's choice; an
+            # empty export is not one, because the CLI reads that as ~/.claude.
+            if not os.environ.get("CLAUDE_CONFIG_DIR", "").strip():
+                if self._gateway_config_dir is None:
+                    config_dir = Path(tempfile.mkdtemp(prefix="agenticcre-gateway-config-"))
+                    config_dir.chmod(0o700)
+                    self._gateway_config_dir = config_dir
+                env["CLAUDE_CONFIG_DIR"] = str(self._gateway_config_dir)
         if self.auth_token:
             env["ANTHROPIC_AUTH_TOKEN"] = self.auth_token
         if self.small_fast_model:
@@ -518,7 +548,6 @@ class AgenticCREAgent:
         # subprocesses.  Claude Agent SDK's env overlay is explicit; without
         # forwarding these, motif scans can silently degrade to tiny fallback
         # databases and genome extraction can miss lab-local references.
-        import os
         passthrough_env = [
             "AGENTICCRE_CISBP_PWM_DIR",
             "AGENTICCRE_HOCOMOCO_V12_PWM_DIR",
@@ -911,6 +940,22 @@ class AgenticCREAgent:
                 if isinstance(block, TextBlock):
                     print(block.text[:200])
 
+    def _build_run_config(self) -> Dict[str, Any]:
+        # Effort and thinking are resolved by the CLI when unset, and its
+        # per-model defaults change between CLI releases (2.1.220 was replaced
+        # by 2.1.223 mid-study), so record the pinned values AND the CLI build.
+        config = {
+            "model": self.model,
+            "role_agent_model": self.role_agent_model,
+            "effort": self.effort,
+            "thinking": self.thinking,
+            "cli_version": self._resolve_cli_version(),
+            "reasoning_provenance": dict(self._reasoning_provenance),
+        }
+        if self._provider_routing is not None:
+            config["provider_routing"] = self._provider_routing
+        return config
+
     async def run_once(self, goal: str) -> DesignResult:
         """Instance one-shot run: populates this instance and returns the
         DesignResult.
@@ -928,18 +973,7 @@ class AgenticCREAgent:
         options = self._build_options(goal)
         await self._run_once_bidirectional(goal, options)
         self._result.metadata["cost_breakdown"] = self._compute_cost_breakdown()
-        # Reproducibility block. Effort and thinking are resolved by the CLI
-        # when unset, and its per-model defaults change between CLI releases
-        # (2.1.220 was replaced by 2.1.223 mid-study), so record the pinned
-        # values AND the CLI build that ran them.
-        self._result.metadata["run_config"] = {
-            "model": self.model,
-            "role_agent_model": self.role_agent_model,
-            "effort": self.effort,
-            "thinking": self.thinking,
-            "cli_version": self._resolve_cli_version(),
-            "reasoning_provenance": dict(self._reasoning_provenance),
-        }
+        self._result.metadata["run_config"] = self._build_run_config()
         if self.verbose:
             print(self._format_cost_breakdown(self._result.metadata["cost_breakdown"]))
         result = self.get_design_result(user_goal=goal)

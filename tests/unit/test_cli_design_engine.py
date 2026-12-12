@@ -13,6 +13,7 @@ Background: prior to this, `agenticcre design` ran the legacy AgenticCREClient
 in every mode and produced ZERO eval-gradable artifacts.
 """
 
+import re
 from unittest.mock import patch, AsyncMock
 
 import pytest
@@ -23,6 +24,19 @@ from agenticcre.cli import main as cli_main
 pytestmark = pytest.mark.unit
 
 runner = CliRunner()
+
+_ANSI = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def _plain(output: str) -> str:
+    """CliRunner output with ANSI styling and rich's line wrapping removed.
+
+    Typer forces a colour terminal when GITHUB_ACTIONS is set, and rich's option
+    highlighter splits "--base-url" into separately-styled fragments, so a literal
+    substring search finds nothing in CI while passing locally. Rich also wraps the
+    error panel at 80 columns, which can split a phrase across lines.
+    """
+    return " ".join(_ANSI.sub("", output).replace("│", " ").split())
 
 
 class _StubResult:
@@ -148,27 +162,41 @@ def test_run_with_ui_legacy_uses_orchestrator(tmp_path):
 # --------------------------------------------------------------------------
 # dispatch:  default engine + --dry-run / --demo ignore --engine
 # --------------------------------------------------------------------------
-@pytest.mark.parametrize("args, target, thinking", [
+_SDK_ENTRYPOINTS = [
     (["design", "goal", "--no-ui"], "agenticcre.agent.AgenticCREAgent.run", "disabled"),
     (["design", "goal"], "agenticcre.cli.stream.StreamingUI.run_agent", "adaptive"),
     (["stream", "goal", "--once"], "agenticcre.cli.stream.StreamingUI.run_agent", "disabled"),
-])
-def test_sdk_provider_options_reach_entrypoints(args, target, thinking):
+]
+
+
+def _invoke_sdk_provider(args, target, thinking, *extra):
     with patch(target, new_callable=AsyncMock, return_value=_StubResult()) as run:
         result = runner.invoke(cli_main.app, [
             *args, "--base-url", "http://llm-proxy.example:8000", "--auth-token", "test-token",
             "--small-fast-model", "openai/gpt-4o-mini", "--role-agent-model", "openai/gpt-5",
-            "--effort", "low", "--thinking", thinking,
+            "--effort", "low", "--thinking", thinking, *extra,
         ])
     assert result.exit_code == 0, result.output
     run.assert_awaited_once()
-    kwargs = run.await_args.kwargs
+    return run.await_args.kwargs
+
+
+@pytest.mark.parametrize("args, target, thinking", _SDK_ENTRYPOINTS)
+def test_sdk_provider_options_reach_entrypoints(args, target, thinking):
+    kwargs = _invoke_sdk_provider(args, target, thinking, "--no-prompt-cache")
     assert kwargs["base_url"] == "http://llm-proxy.example:8000"
     assert kwargs["auth_token"] == "test-token"
     assert kwargs["small_fast_model"] == "openai/gpt-4o-mini"
     assert kwargs["role_agent_model"] == "openai/gpt-5"
     assert kwargs["effort"] == "low"
     assert kwargs["thinking"] == {"type": thinking}
+    assert kwargs["disable_prompt_caching"] is True
+
+
+@pytest.mark.parametrize("args, target, thinking", _SDK_ENTRYPOINTS)
+def test_no_prompt_cache_defaults_off(args, target, thinking):
+    kwargs = _invoke_sdk_provider(args, target, thinking)
+    assert kwargs["disable_prompt_caching"] is False
 
 
 @pytest.mark.parametrize("command", ["design", "stream"])
@@ -176,12 +204,14 @@ def test_invalid_thinking_rejected_before_running(command):
     with patch("agenticcre.cli.stream.StreamingUI.run_agent") as run:
         result = runner.invoke(cli_main.app, [command, "goal", "--thinking", "enabled"])
     assert result.exit_code == 2
-    assert "adaptive" in result.output and "disabled" in result.output
+    output = _plain(result.output)
+    assert "adaptive" in output and "disabled" in output
     run.assert_not_awaited()
 
 
 @pytest.mark.parametrize("extra", [["--engine", "legacy"], ["--dry-run"], ["--demo"]])
-def test_routing_flags_rejected_on_paths_that_would_drop_them(extra):
+@pytest.mark.parametrize("routing", [["--base-url", "http://llm-proxy.example:8000"], ["--no-prompt-cache"]])
+def test_routing_flags_rejected_on_paths_that_would_drop_them(extra, routing):
     """--base-url on a non-SDK path would run against the ambient credentials.
 
     The legacy client, --dry-run and --demo never read the routing or reasoning
@@ -192,12 +222,12 @@ def test_routing_flags_rejected_on_paths_that_would_drop_them(extra):
          patch("agenticcre.cli.main._run_dry_run") as dry, \
          patch("agenticcre.cli.main._run_demo_mode") as demo:
         result = runner.invoke(cli_main.app, [
-            "design", "goal", "--no-ui", *extra,
-            "--base-url", "http://llm-proxy.example:8000",
+            "design", "goal", "--no-ui", *extra, *routing,
         ])
     assert result.exit_code == 2
     # Not just "no such option" -- the flag exists and is refused on purpose.
-    assert "--base-url" in result.output and "Only --engine sdk" in result.output
+    output = _plain(result.output)
+    assert routing[0] in output and "Only --engine sdk" in output
     client.assert_not_called()
     dry.assert_not_called()
     demo.assert_not_called()
