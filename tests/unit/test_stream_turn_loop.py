@@ -116,6 +116,9 @@ def test_run_agent_resolves_and_displays_model(monkeypatch, model, expected):
     assert "error" not in box, f"run_agent raised: {box.get('error')!r}"
     assert ui._agent.model == expected
     assert f"Model: {expected}" in ui.console.file.getvalue().splitlines()
+    # The startup line scrolls away once the Live dashboard fills a tall
+    # terminal, so the footer has to name the model for the rest of the run.
+    assert ui._dashboard_snapshot().model == expected
 
 
 class _OneRoundViewer(ISMViewer):

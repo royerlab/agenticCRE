@@ -771,7 +771,11 @@ class StreamingUI:
             tasks=[],  # TODO(follow-up): StreamingUI has no task plan yet.
             turns=self._num_turns,
             cost=f"${self._cost_usd:.4f}" if self._cost_usd else "",
-            model="",  # StreamingUI does not currently track the model string.
+            # The startup line above scrolls out of view once the Live dashboard
+            # fills a tall terminal, so carry the resolved model into the footer
+            # too: that is the one surface on screen for the whole run. Empty
+            # until the agent exists; the footer skips a blank model.
+            model=self._agent.model if self._agent is not None else "",
             done=self._done,
         )
 
