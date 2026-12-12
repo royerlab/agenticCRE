@@ -97,9 +97,6 @@ export DECIMA_SRC_DIR="$(pwd)/DanioDecima/daniodecima-main/src/decima"
 HF_HUB_OFFLINE=1 WANDB_MODE=offline python -m agenticcre.model_runtime --runtime daniodecima
 ```
 
-`agenticcre fetch-data -a daniodecima_source` stages the same pinned source in the
-local cache, where `decima_src` resolves it without `DECIMA_SRC_DIR`.
-
 Run the last command in the intended runtime environment with AgenticCRE installed.
 It also accepts `--source-dir /path/to/daniodecima-main/src/decima`; this diagnostic
 uses that argument or `DECIMA_SRC_DIR`, not the repository path configuration.
@@ -108,6 +105,12 @@ versions, and the explicit limits `checkpoint_loaded: false` and
 `inference_tested: false`. A failed import returns exit code 1 with its cause.
 No model is constructed and no checkpoint is opened by this diagnostic. Dependency
 imports still execute Python code, so use a source checkout you trust.
+
+Instead of the `git` block above, `agenticcre fetch-data -a daniodecima_source`
+stages the same pinned source in the local cache, where `decima_src` resolves it
+without `DECIMA_SRC_DIR`. That command takes no `--source-dir`; pass the staged
+directory to `python -m agenticcre.model_runtime --source-dir` if you want the
+diagnostic to probe it.
 
 The successful existing-environment probe used gReLU 1.1.0, PyTorch 2.6.0,
 NumPy 1.26.4, PyTorch Lightning 2.5.0.post0, and torchmetrics 1.6.2. Both gReLU's
