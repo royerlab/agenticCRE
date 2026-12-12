@@ -1,6 +1,6 @@
 """StreamingUI must get through its message loop without blocking itself.
 
-Both tests drive the real code: ``StreamingUI.run_agent`` with one agent message,
+These tests drive the real code: ``StreamingUI.run_agent`` with one agent message,
 and ``StreamingUI._poll_viewers_background`` with one round of new ISM data. Only
 the Claude client and the ISM viewer are fakes.
 
@@ -14,6 +14,7 @@ Every interactive ``agenticcre design`` and ``agenticcre stream`` run froze on t
 first agent message.
 """
 import asyncio
+import inspect
 import io
 import threading
 
@@ -96,6 +97,25 @@ def test_run_agent_gets_through_one_message(monkeypatch):
     assert "error" not in box, f"run_agent raised: {box.get('error')!r}"
     names = [e.tool_name for e in ui._tool_events]
     assert names == [TOOL], f"the loop did not record the tool call it was sent: {names}"
+
+
+@pytest.mark.parametrize("model, expected", [
+    (None, inspect.signature(AgenticCREAgent.__init__).parameters["model"].default),
+    ("custom-model", "custom-model"),
+])
+def test_run_agent_resolves_and_displays_model(monkeypatch, model, expected):
+    monkeypatch.setattr(claude_agent_sdk, "ClaudeSDKClient", _FakeClient)
+    monkeypatch.setattr(AgenticCREAgent, "_build_options", lambda self, goal="": claude_agent_sdk.ClaudeAgentOptions())
+    ui = _ui()
+
+    alive, box = _run_in_thread(
+        lambda: ui.run_agent(prompt="Test goal", model=model, repl=False)
+    )
+
+    assert not alive
+    assert "error" not in box, f"run_agent raised: {box.get('error')!r}"
+    assert ui._agent.model == expected
+    assert f"Model: {expected}" in ui.console.file.getvalue().splitlines()
 
 
 class _OneRoundViewer(ISMViewer):
