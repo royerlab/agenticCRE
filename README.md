@@ -91,16 +91,50 @@ If you want to confirm the install rather than take its word, run the unit tests
 env TEST_MODE=fast .venv/bin/python -m pytest tests/unit -q
 ```
 
-It takes a minute or two and ends in a green line. Hundreds of tests skip, which is the
-expected result on a laptop with no lab filesystem; [Reading the skips](#reading-the-skips)
-explains why. Do not run `make doctor` to check this install — it is written for conda
-and reports `FAIL` and `MISSING` on a healthy `uv` setup.
+It takes a minute or two and ends in a green line. A couple of hundred tests report
+`skipped` along the way: that is the expected result on a laptop with no lab filesystem,
+not a warning, and [Reading the skips](#reading-the-skips) explains each reason. Do not
+run `make doctor` to check this install — it is written for conda and reports `FAIL` and
+`MISSING` on a healthy `uv` setup.
+
+### Let your coding agent do it
+
+If you already use a coding agent that can run commands — Claude Code, Codex, or another
+one — you do not have to type the rest of this section yourself. Start it in the
+`agenticCRE` directory you just cloned and ask it to set the project up; it will follow
+the written setup instructions this repository keeps for that purpose, in
+[`docs/setup-with-your-agent.md`](docs/setup-with-your-agent.md), and tell you what it did.
+
+```bash
+claude    # or: codex — run it from inside the agenticCRE directory
+# then ask, in your own words: "Set up AgenticCRE on this machine, following
+# docs/setup-with-your-agent.md, and run the ISM demo when you are done."
+```
+
+An agent you start this way can run commands under your own account, so read
+[Security: what a live run grants](#security-what-a-live-run-grants) first, and check its
+work with `agenticcre --version` when it says it is finished.
 
 ### Sign in
 
-Try the browser sign-in first. It stores the login for you, it survives new terminals,
-and there is nothing to copy or paste. AgenticCRE talks to Claude through the Claude CLI
-that ships inside the installed SDK, so point at that executable:
+Only design runs need a credential. [Your first run](#your-first-run) does not, so you can
+skip this section, see the tool work, and come back.
+
+**If you already use Claude Code, you are already signed in.** AgenticCRE reads the same
+login. Check which credential it will use:
+
+```bash
+claude auth status --text   # names your login method and the account behind it
+```
+
+If that says you are not signed in, run `claude auth login` once and check again. It opens
+the sign-in page in your browser; there is nothing to copy or paste. It signs you in on
+your Claude subscription by default — that is the plan-based billing most readers want.
+`claude auth login --console` instead bills a Console account by usage.
+
+**If `claude` is not a command on your machine, you do not have to install it.**
+AgenticCRE talks to Claude through the Claude CLI that ships inside the installed SDK, so
+point at that executable instead:
 
 ```bash
 CLAUDE_BIN=$(python -c "import claude_agent_sdk, pathlib; print(pathlib.Path(claude_agent_sdk.__file__).parent / '_bundled' / 'claude')")
@@ -109,7 +143,9 @@ CLAUDE_BIN=$(python -c "import claude_agent_sdk, pathlib; print(pathlib.Path(cla
 "$CLAUDE_BIN" auth status --text  # shows which credential is in use
 ```
 
-Signed in this way, `auth status --text` names your login method and the account behind it.
+Either route gets you to the same place. The two executables read the same stored login —
+run `auth status --text` through each on a machine that has both and they report the same
+account — and that login is kept outside the project and survives new terminals.
 
 **An exported `ANTHROPIC_API_KEY` silently overrides that login.** Nothing warns you; the
 run simply bills the key instead. `auth status --text` is how you see which one wins. With
