@@ -32,8 +32,9 @@ The design has three main ideas:
 This is the shortest route from a clean machine to something on screen. It assumes you
 have opened a terminal and run commands somebody gave you, and nothing past that. Every
 command in this section was run on a fresh checkout of `main` before it was written down,
-on an Apple Silicon Mac. Two were not, and both are named where they appear: the browser
-sign-in, and a design run, which nobody has seen finish on a laptop.
+on an Apple Silicon Mac — except where the text says otherwise, which it does three
+times: the browser sign-in, handing the setup to a coding agent, and a design run, which
+this page has not seen finish on a laptop.
 
 ### What you need
 
@@ -79,8 +80,9 @@ already have it:
 uv --version
 ```
 
-If that prints a version, go on to the next block. If it prints `command not found`,
-install `uv` and make it usable in the terminal you already have open:
+If that prints a version, skip to building the environment below. If it prints
+`command not found`, install `uv` and make it usable in the terminal you already have
+open:
 
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh
@@ -114,11 +116,11 @@ agenticcre --help
 
 Two of those eleven do not work on a fresh install, and both fail in a way that reads like
 an answer about the biology rather than a missing file. `agenticcre list-celltypes
---timepoint 24hpf` exits 1 with `No cell types found`, which means the zebrafish
-checkpoint is not staged on this machine, not that the timepoint has no cell types.
-`agenticcre design --demo` exits 1 with `DEMO FAILED`, because the results directory it
-replays is not part of the repository. [Your first run](#your-first-run) below is the
-demo that works.
+--timepoint 24hpf` exits 1 with `No cell types found`, which means the model behind that
+question is not available on this machine — most often an unstaged checkpoint — not that
+the timepoint has no cell types. `agenticcre design --demo` exits 1 with `DEMO FAILED`,
+because the results directory it replays is not part of the repository.
+[Your first run](#your-first-run) below is the demo that works.
 
 Every new terminal needs the environment activated again, from the directory you cloned
 into. If you ran the clone from your home folder, that is:
@@ -141,8 +143,8 @@ failures and no errors. A couple of hundred tests report `skipped` along the way
 the expected result on a laptop with no lab filesystem, not a warning, and
 [Reading the skips](#reading-the-skips) explains each reason. Do not run `make doctor` to
 check this install — it is written for conda, and on a healthy `uv` setup it reports
-`FAIL` or `MISSING` for conda, for an environment it expects to find, and for an API key
-you have not exported.
+`FAIL` or `MISSING` for conda, for an environment it expects to find, for `agenticcre`
+itself, and for an API key you have not exported.
 
 ### Let your coding agent do it
 
@@ -165,8 +167,17 @@ and ask, in your own words:
 
 [`docs/setup-with-your-agent.md`](docs/setup-with-your-agent.md) is the written setup
 procedure the agent follows: which environment to build, where the credential lives, what
-to run to prove it worked. When the agent says it is done, check its work yourself —
-`agenticcre --version` should print `AgenticCRE v0.1.0`.
+to run to prove it worked. When the agent says it is done, check its work in your own
+terminal. The agent built the environment but did not activate it in your shell, so
+activate it first — otherwise `agenticcre` is not a command and a good install looks
+broken:
+
+```bash
+source .venv/bin/activate
+agenticcre --version
+```
+
+That should print `AgenticCRE v0.1.0`.
 
 ### Sign in
 
@@ -189,8 +200,9 @@ in your browser, and run the status command again. There is nothing to copy or p
 That signs you in on your Claude subscription by default; `claude auth login --console`
 signs in to an Anthropic Console account instead, billed by usage.
 
-**It says `command not found: claude`.** You do not have the Claude CLI, and you do not
-need to install it. AgenticCRE talks to Claude through the copy that ships inside the
+**It says `command not found: claude`, or the `auth` command is not recognised.** You
+either do not have the Claude CLI or have one that predates this flow, and you do not need
+to install or update it. AgenticCRE talks to Claude through the copy that ships inside the
 installed SDK, so point at that executable instead — with the environment activated, so
 that `python` is the one in `.venv`:
 
@@ -219,8 +231,9 @@ If that is not what you wanted, run `unset ANTHROPIC_API_KEY` in this terminal a
 the status again.
 
 Use an API key when you want metered or batch billing, when the sign-in browser is not
-available, or for `agenticcre design --dry-run`, which takes an older code path that reads
-`ANTHROPIC_API_KEY` directly and cannot use a browser login. Create one in the
+available, or for `agenticcre design --dry-run`, which takes an older code path that bills
+a key or token from your environment rather than the stored browser login. Create one in
+the
 [Claude Console](https://platform.claude.com/settings/keys), then enter it at a hidden
 prompt so it stays out of your shell history, in the terminal where you will run
 AgenticCRE:
@@ -277,7 +290,8 @@ A design run is the point of the tool. Read this before you start one.
 live requests to Claude for the length of the run, billed to whichever credential
 `auth status` names. There is no offline mode and no free rehearsal: `--dry-run` mocks the
 *scientific* tools, not the language model, so it makes live calls and costs too — and it
-takes an older code path, which bills an `ANTHROPIC_API_KEY` rather than a browser login.
+takes an older code path, which bills a key or token from your environment rather than the
+stored browser login.
 
 **On a laptop it does not finish yet.** With no GPU reachable, the optimizer choice falls
 to Ledidi — that is what `--optimizer auto` selects, and `agenticcre design --help` says
@@ -298,10 +312,11 @@ agenticcre fetch-data --list
 agenticcre fetch-data --dry-run -a daniodecima_checkpoint -a zebrafish_grcz11_fasta -a zebrafish_grcz11_gtf
 ```
 
-`--list` prints every artifact with its status and where it would go; `needs-download` is
-the expected status before you have staged anything. `--dry-run` names exactly what a
-staging command would fetch before anything is downloaded. Widen your terminal past 80
-columns before running either, or the artifact names wrap and cannot be copied.
+`--list` prints every artifact with its status and, once staged, where it went:
+`needs-download` with an empty `where` is the expected state before you stage anything.
+`--dry-run` names exactly what a staging command would fetch before anything is
+downloaded. Both tables wrap artifact names unless the terminal is very wide; the
+`Would download: [...]` line that `--dry-run` prints underneath carries the names intact.
 
 Those three artifacts are not the whole prerequisite list. The staging commands, the
 checksum check and the zebrafish checkpoint rules are in
@@ -318,8 +333,9 @@ looks like this:
 agenticcre design "Design a muscle-specific enhancer at 16hpf" -O results/myotome/
 ```
 
-That command is the goal of the project, not a step this page has seen succeed. Nobody has
-run it to completion on a laptop — the Ledidi gap above stops it — and the installed
+That command is the goal of the project, not a step this page has seen succeed. It has not
+been seen to finish on the setup these steps build — the Ledidi gap above stops it — and
+the installed
 optimization pilot that would qualify it is still a release gate.
 [Status and scope](#status-and-scope) says what is qualified today.
 
@@ -674,8 +690,8 @@ construct registry, the data manifest and the skill documents, so those need no 
 An installed package gives you the command line, the Python API and the six MCP servers. It does
 not give you the unpublished zebrafish discovery data, it does not install the optional gReLU
 runtime, and it does not carry the recorded demo trajectories: `ism-demo` and `seeds-demo` replay
-CSVs that exist only in a git checkout, so from a package install they report
-`No data found in CSV.` Install a PyTorch build for your machine before that extra, because the extra pins gReLU
+CSVs that exist only in a git checkout, so outside one they report `No data found in CSV.` and
+`No CSV files found. Provide a directory or --csv paths.` respectively. Install a PyTorch build for your machine before that extra, because the extra pins gReLU
 and chooses no PyTorch build for you:
 
 ```bash
