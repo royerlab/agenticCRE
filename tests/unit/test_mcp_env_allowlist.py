@@ -158,4 +158,12 @@ def test_agent_filters_merged_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Pat
     for config in options.mcp_servers.values():
         assert config["env"]["ANTHROPIC_BASE_URL"] == "http://constructor.example"
         assert "ANTHROPIC_API_KEY" not in config["env"]
-    assert "ANTHROPIC_API_KEY" not in options.env
+    # The CLI's own environment is a separate guarantee from the MCP configs
+    # above. A gateway run deliberately WITHDRAWS an inherited key by setting it
+    # to the empty string (agent.py), which the CLI reads as "no key", so the
+    # name is present and the value is not. What must never happen is a key
+    # value reaching the CLI; asserting the name is absent tests the mechanism
+    # rather than the guarantee, and breaks the moment the withdrawal is
+    # explicit.
+    assert options.env.get("ANTHROPIC_API_KEY", "") == ""
+    assert SENTINEL not in json.dumps(options.env)
