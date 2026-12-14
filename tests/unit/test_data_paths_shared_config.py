@@ -76,6 +76,27 @@ def test_missing_checkpoint_exposes_fetch_command(monkeypatch, tmp_path):
     assert error.fetch_command == "agenticcre fetch-data --artifact daniodecima_checkpoint"
 
 
+def test_missing_data_error_survives_a_process_boundary():
+    # ProcessPoolExecutor pickles a worker's exception back to the parent. An
+    # exception that cannot be rebuilt kills the worker instead, and the parent
+    # sees BrokenProcessPool with none of the staging instructions.
+    import copy
+    import pickle
+
+    error = dpaths.MissingExternalDataError(
+        "boom", "decima_checkpoint", "daniodecima_checkpoint"
+    )
+    for rebuilt in (pickle.loads(pickle.dumps(error)), copy.deepcopy(error)):
+        assert isinstance(rebuilt, dpaths.MissingExternalDataError)
+        assert str(rebuilt) == "boom"
+        assert rebuilt.key == "decima_checkpoint"
+        assert rebuilt.artifact == "daniodecima_checkpoint"
+        assert rebuilt.fetch_command == error.fetch_command
+
+    bare = dpaths.MissingExternalDataError("boom", "ledidi_repo")
+    assert pickle.loads(pickle.dumps(bare)).artifact is None
+
+
 def test_require_returns_value_when_set(monkeypatch):
     monkeypatch.setenv("DECIMA_CHECKPOINT_DIR", "/env/ck")
     dpaths.reset_cache()
