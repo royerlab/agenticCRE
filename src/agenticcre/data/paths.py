@@ -305,6 +305,26 @@ def peak_parts_paths() -> Dict[str, Optional[str]]:
     }
 
 
+class MissingExternalDataError(RuntimeError):
+    """A required external-data path is not configured on this machine.
+
+    Existing callers can still catch RuntimeError. The added attributes let a
+    caller name the artifact and the command that stages it without parsing
+    the message.
+    """
+
+    def __init__(self, message: str, key: str, artifact: Optional[str] = None):
+        super().__init__(message)
+        self.key = key
+        self.artifact = artifact
+
+    @property
+    def fetch_command(self) -> Optional[str]:
+        if not self.artifact:
+            return None
+        return f"agenticcre fetch-data --artifact {self.artifact}"
+
+
 def require(key: str, hint: Optional[str] = None) -> str:
     """Resolve a REQUIRED external-data path, raising a clear, actionable error
     if it is not configured (instead of returning ``None`` and letting a cryptic
@@ -328,4 +348,4 @@ def require(key: str, hint: Optional[str] = None) -> str:
         )
     if hint:
         msg += f" {hint}"
-    raise RuntimeError(msg)
+    raise MissingExternalDataError(msg, key=key, artifact=MANIFEST_BRIDGE.get(key))

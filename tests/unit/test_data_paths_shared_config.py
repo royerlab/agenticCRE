@@ -64,6 +64,18 @@ def test_require_raises_clear_error_when_unconfigured():
     assert "NoneType" not in msg
 
 
+def test_missing_checkpoint_exposes_fetch_command(monkeypatch, tmp_path):
+    monkeypatch.setenv("AGENTICCRE_DATA_DIR", str(tmp_path / "empty_cache"))
+    with pytest.raises(dpaths.MissingExternalDataError) as exc:
+        dpaths.require("decima_checkpoint")
+
+    error = exc.value
+    assert isinstance(error, RuntimeError)
+    assert error.key == "decima_checkpoint"
+    assert error.artifact == "daniodecima_checkpoint"
+    assert error.fetch_command == "agenticcre fetch-data --artifact daniodecima_checkpoint"
+
+
 def test_require_returns_value_when_set(monkeypatch):
     monkeypatch.setenv("DECIMA_CHECKPOINT_DIR", "/env/ck")
     dpaths.reset_cache()

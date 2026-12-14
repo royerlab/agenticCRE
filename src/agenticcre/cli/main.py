@@ -1075,10 +1075,39 @@ def list_celltypes(
     console.print(f"[dim]Fetching cell types for {organism} at {timepoint}...[/dim]")
 
     client = AgenticCREClient(organism=organism, verbose=False)
-    celltypes = client.list_celltypes(timepoint=timepoint)
+    # The raw result, not the list: an error dict has no 'celltypes' key, so
+    # `list_celltypes()` would flatten a missing checkpoint into [] and the
+    # command would report a setup gap as an empty stage vocabulary (#690).
+    result = client.list_celltypes_result(timepoint=timepoint)
 
+    if "error" in result:
+        if result.get("fetch_command"):
+            console.print(
+                "Required data is not staged on this machine, so no cell-type lookup ran.",
+                style="yellow",
+            )
+            console.print(
+                f"Complete setup before checking cell types at {timepoint}.\n", markup=False
+            )
+            if result.get("missing_artifact"):
+                console.print(f"Missing artifact: {result['missing_artifact']}", markup=False)
+            console.print(f"Stage it with:    {result['fetch_command']}\n", markup=False)
+            console.print(result["error"], style="dim", markup=False)
+        else:
+            console.print(f"Error: {result['error']}", style="red", markup=False)
+        raise typer.Exit(1)
+
+    celltypes = result.get("celltypes", [])
     if not celltypes:
-        console.print("[yellow]No cell types found[/yellow]")
+        checkpoint = result.get("checkpoint") or "the configured checkpoint"
+        console.print(
+            f"The lookup ran: {checkpoint} lists no cell types at {timepoint}.",
+            style="yellow",
+            markup=False,
+        )
+        stages = result.get("stage_vocabulary")
+        if stages:
+            console.print(f"Available stages: {', '.join(stages)}", style="dim", markup=False)
         raise typer.Exit(1)
 
     console.print(f"\n[bold]Available cell types at {timepoint}:[/bold]\n")
