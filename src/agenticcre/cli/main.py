@@ -15,7 +15,7 @@ import os
 import sys
 import json
 from pathlib import Path
-from typing import TYPE_CHECKING, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 try:
     import typer
@@ -147,6 +147,23 @@ def _prepare_cassette_output(output: Path, importing: bool) -> None:
         raise typer.BadParameter(f"{destination} already exists and is not a generated cassette export.")
 
 
+def _parse_thinking(thinking: Optional[str]) -> Optional[Dict[str, Any]]:
+    if thinking is None:
+        return None
+    if thinking not in ("adaptive", "disabled"):
+        raise typer.BadParameter("Choose 'adaptive' or 'disabled'.", param_hint="--thinking")
+    return {"type": thinking}
+
+
+def _reasoning_overrides(effort: Optional[str], thinking: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    overrides: Dict[str, Any] = {}
+    if effort is not None:
+        overrides["effort"] = effort
+    if thinking is not None:
+        overrides["thinking"] = thinking
+    return overrides
+
+
 @app.command()
 def design(
     goal: Optional[str] = typer.Argument(
@@ -269,6 +286,17 @@ def design(
         help="Training objective for Ledidi on an imported reporter. Defaults to simple. "
              "log_gap uses natural logs and epsilon 0.1.",
     ),
+    base_url: Optional[str] = typer.Option(None, "--base-url", help="SDK gateway base URL."),
+    auth_token: Optional[str] = typer.Option(None, "--auth-token", help="SDK gateway auth token."),
+    small_fast_model: Optional[str] = typer.Option(None, "--small-fast-model", help="Model for small, fast tasks."),
+    role_agent_model: Optional[str] = typer.Option(None, "--role-agent-model", help="Model for role agents."),
+    effort: Optional[str] = typer.Option(None, "--effort", help="Reasoning effort (default: xhigh)."),
+    thinking: Optional[str] = typer.Option(None, "--thinking", help="Set thinking to adaptive or disabled."),
+    no_prompt_cache: bool = typer.Option(
+        False, "--no-prompt-cache",
+        help="Disable prompt caching (DISABLE_PROMPT_CACHING=1). Some gateways reject a cached "
+             "prefix shorter than their minimum cacheable token count.",
+    ),
 ):
     """
     Design a cis-regulatory element from a natural language goal.
@@ -282,6 +310,24 @@ def design(
         agenticcre design --demo --demo-speed 10 "Design muscle promoter"  # Fast playback
     """
     from agenticcre.sdk.execution_profile import EXECUTION_PROFILES
+    thinking_config = _parse_thinking(thinking)
+    # Only the SDK agent reads these; --dry-run, --demo and --engine legacy would
+    # drop them and run against whatever credentials the shell already holds.
+    # Refuse rather than route a run somewhere the caller did not ask for.
+    supplied_routing = [
+        name for name, value in (
+            ("--base-url", base_url), ("--auth-token", auth_token),
+            ("--small-fast-model", small_fast_model), ("--role-agent-model", role_agent_model),
+            ("--effort", effort), ("--thinking", thinking),
+        ) if value is not None
+    ]
+    if no_prompt_cache:
+        supplied_routing.append("--no-prompt-cache")
+    if supplied_routing and (dry_run or demo or engine != "sdk"):
+        raise typer.BadParameter(
+            "Only --engine sdk (without --dry-run / --demo) honours these.",
+            param_hint=", ".join(supplied_routing),
+        )
     if execution_profile not in EXECUTION_PROFILES:
         raise typer.BadParameter(f"Choose one of {EXECUTION_PROFILES}", param_hint="--execution-profile")
     if no_ui and interactive:
@@ -377,11 +423,17 @@ def design(
     elif no_ui:
         _run_plain(goal, organism, model, max_turns, output, verbose, execution, slurm_poll, engine, optimizer,
                    execution_profile=execution_profile, reporter_cassette=reporter_cassette,
-                   cassette_ledidi_objective=cassette_ledidi_objective)
+                   cassette_ledidi_objective=cassette_ledidi_objective,
+                   base_url=base_url, auth_token=auth_token, small_fast_model=small_fast_model,
+                   role_agent_model=role_agent_model, effort=effort, thinking=thinking_config,
+                   disable_prompt_caching=no_prompt_cache)
     else:
         _run_with_ui(goal, organism, model, max_turns, output, verbose, execution, slurm_poll, engine, optimizer,
                      execution_profile=execution_profile, reporter_cassette=reporter_cassette,
-                     cassette_ledidi_objective=cassette_ledidi_objective)
+                     cassette_ledidi_objective=cassette_ledidi_objective,
+                     base_url=base_url, auth_token=auth_token, small_fast_model=small_fast_model,
+                     role_agent_model=role_agent_model, effort=effort, thinking=thinking_config,
+                     disable_prompt_caching=no_prompt_cache)
 
 
 def _run_demo_mode(
@@ -634,6 +686,13 @@ def _run_with_ui(
     execution_profile: str = "tool-only",
     reporter_cassette: Optional["ReporterCassette"] = None,
     cassette_ledidi_objective: Optional[str] = None,
+    base_url: Optional[str] = None,
+    auth_token: Optional[str] = None,
+    small_fast_model: Optional[str] = None,
+    role_agent_model: Optional[str] = None,
+    effort: Optional[str] = None,
+    thinking: Optional[Dict[str, Any]] = None,
+    disable_prompt_caching: bool = False,
 ):
     """Run design with rich UI.
 
@@ -679,6 +738,12 @@ def _run_with_ui(
                 reporter_cassette=reporter_cassette,
                 cassette_optimizer=optimizer if reporter_cassette else "ism",
                 cassette_ledidi_objective=cassette_ledidi_objective,
+                base_url=base_url,
+                auth_token=auth_token,
+                small_fast_model=small_fast_model,
+                role_agent_model=role_agent_model,
+                disable_prompt_caching=disable_prompt_caching,
+                **_reasoning_overrides(effort, thinking),
             ))
         except KeyboardInterrupt:
             console.print("\n[yellow]Design cancelled by user[/yellow]")
@@ -757,6 +822,13 @@ def _run_plain(
     execution_profile: str = "tool-only",
     reporter_cassette: Optional["ReporterCassette"] = None,
     cassette_ledidi_objective: Optional[str] = None,
+    base_url: Optional[str] = None,
+    auth_token: Optional[str] = None,
+    small_fast_model: Optional[str] = None,
+    role_agent_model: Optional[str] = None,
+    effort: Optional[str] = None,
+    thinking: Optional[Dict[str, Any]] = None,
+    disable_prompt_caching: bool = False,
 ):
     """Run design without rich UI.
 
@@ -801,6 +873,12 @@ def _run_plain(
             reporter_cassette=reporter_cassette,
             cassette_optimizer=optimizer if reporter_cassette else "ism",
             cassette_ledidi_objective=cassette_ledidi_objective,
+            base_url=base_url,
+            auth_token=auth_token,
+            small_fast_model=small_fast_model,
+            role_agent_model=role_agent_model,
+            disable_prompt_caching=disable_prompt_caching,
+            **_reasoning_overrides(effort, thinking),
         ))
 
         if result is None:
@@ -1186,6 +1264,17 @@ def stream_design(
         "tool-only", "--execution-profile",
         help="SDK tools: 'tool-only' (default) or 'trusted-shell' (unrestricted shell access).",
     ),
+    base_url: Optional[str] = typer.Option(None, "--base-url", help="SDK gateway base URL."),
+    auth_token: Optional[str] = typer.Option(None, "--auth-token", help="SDK gateway auth token."),
+    small_fast_model: Optional[str] = typer.Option(None, "--small-fast-model", help="Model for small, fast tasks."),
+    role_agent_model: Optional[str] = typer.Option(None, "--role-agent-model", help="Model for role agents."),
+    effort: Optional[str] = typer.Option(None, "--effort", help="Reasoning effort (default: xhigh)."),
+    thinking: Optional[str] = typer.Option(None, "--thinking", help="Set thinking to adaptive or disabled."),
+    no_prompt_cache: bool = typer.Option(
+        False, "--no-prompt-cache",
+        help="Disable prompt caching (DISABLE_PROMPT_CACHING=1). Some gateways reject a cached "
+             "prefix shorter than their minimum cacheable token count.",
+    ),
 ):
     """
     Run the AgenticCRE agent with a Claude-Code-like streaming terminal UI.
@@ -1213,6 +1302,7 @@ def stream_design(
     from .stream import StreamingUI
 
     from agenticcre.sdk.execution_profile import EXECUTION_PROFILES
+    thinking_config = _parse_thinking(thinking)
     if execution_profile not in EXECUTION_PROFILES:
         raise typer.BadParameter(f"Choose one of {EXECUTION_PROFILES}", param_hint="--execution-profile")
 
@@ -1234,6 +1324,12 @@ def stream_design(
             log_dir=str(log_dir) if log_dir else None,
             repl=repl,
             execution_profile=execution_profile,
+            base_url=base_url,
+            auth_token=auth_token,
+            small_fast_model=small_fast_model,
+            role_agent_model=role_agent_model,
+            disable_prompt_caching=no_prompt_cache,
+            **_reasoning_overrides(effort, thinking_config),
         )
     )
     if not repl:

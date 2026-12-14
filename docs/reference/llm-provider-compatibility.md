@@ -59,6 +59,12 @@ whose administrator confirms that individual users do not need a token.
 This CLI check returned `READY` in one turn. The separate one-tool check above
 verifies tool dispatch. [Claude Code gateway configuration](https://code.claude.com/docs/en/llm-gateway)
 
+When you pass `--base-url` or export `ANTHROPIC_BASE_URL`, `agenticcre` automatically
+masks `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` and the login stored in
+`~/.claude`. It still honours an explicitly exported `CLAUDE_CONFIG_DIR`.
+On both `design` and `stream`, `--no-prompt-cache` disables prompt caching just
+like the diagnostic script's flag of the same name.
+
 ## Results on December 3, 2026
 
 | Requested gateway alias | Observed behavior |
