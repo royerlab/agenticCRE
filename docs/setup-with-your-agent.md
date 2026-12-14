@@ -79,10 +79,11 @@ README's **Start here** section is the same route written for a person.
    run anything with `--dry-run` on a design command.** All three send live, billed
    requests to a language model. `--dry-run` mocks the *scientific* tools, not the model,
    so it costs real money despite its name. None of them is part of setup.
-3. **Do not run `make doctor`.** It is written for a conda environment. On the install
-   this procedure produces it prints `FAIL` and `MISSING` lines that are simply wrong, and
-   it exits `0` either way, so you cannot use its exit code. If the human runs it and asks
-   about it, explain this.
+3. **Do not use `make doctor` as the check that setup worked.** It detects the install
+   route and probes it, so on the install this procedure produces it reports `venv/uv` and
+   prints no conda rows — but it still prints `FAIL` for an API key the human has not
+   exported, and it exits `0` whatever it finds, so you cannot use its exit code. The test
+   run is the check. If the human runs it and asks about it, explain this.
 4. **Never put a credential in a file.** Not in `~/.zshrc`, not in `.env`, not in anything
    tracked by git, not in a note you write for later. If an API key is needed, the human
    types it into their own terminal; you never see it, echo it, or store it.
