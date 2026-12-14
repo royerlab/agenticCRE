@@ -1,0 +1,7 @@
+{
+  "target_celltype": "adaxial cells",
+  "timepoint": "16hpf",
+  "organism": "zebrafish",
+  "description": "Slow muscle progenitors flanking the notochord.",
+  "source": "Recorded ISM optimization replayed by the credential-free demos. Cell type and timepoint are those declared for this trajectory in scripts/demo/demo_full_flow.py (CELLTYPE_CONFIG['adaxial']) in commit 612f3536, which added the CSV."
+}

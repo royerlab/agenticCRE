@@ -3,12 +3,14 @@ Demo data loading module for AgenticCRE demo mode.
 
 Loads pre-computed optimization results from session directories:
 - optimization_history.csv or trajectory.csv: ISM trajectory data
+- metadata.json: Optional trajectory cell type and timepoint
 - session_*/metadata.json: Session metadata (goal, session_id)
 - session_*/tool_calls.jsonl: Structured tool calls with reasoning
 - chain_of_thought_*.log: Human-readable log
 """
 
 import json
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -247,8 +249,16 @@ def extract_celltype_from_goal(goal: str) -> str:
     """Extract target celltype from goal string."""
     goal_lower = goal.lower()
 
-    # Common celltype patterns
+    # The abbreviation only counts as a whole word, so a goal that merely
+    # contains those three letters inside another word is not a match.
+    if re.search(r'\bmhb\b', goal_lower):
+        return 'mhb'
+
+    # Common celltype patterns. The first match wins, so the two cell types
+    # this package ships a trajectory for lead, and the spelled-out
+    # midbrain-hindbrain boundary has to precede the bare 'brain' below.
     celltypes = [
+        'adaxial', 'midbrain-hindbrain boundary',
         'myotome', 'muscle', 'neural_crest', 'neural crest',
         'eye', 'retina', 'heart', 'blood', 'endothelium',
         'notochord', 'somite', 'brain', 'spinal cord'
@@ -263,8 +273,6 @@ def extract_celltype_from_goal(goal: str) -> str:
 
 def extract_timepoint_from_goal(goal: str) -> str:
     """Extract timepoint from goal string."""
-    import re
-
     # Pattern: NNhpf (e.g., 16hpf, 24hpf)
     match = re.search(r'(\d+)\s*hpf', goal.lower())
     if match:
@@ -278,11 +286,14 @@ def load_prerun_results(data_dir: Path) -> PrerunData:
     Load all pre-run results from a data directory.
 
     Prefer optimization_history.csv when both CSVs exist. Logs and session
-    data are optional.
+    data are optional. The goal comes only from session metadata. For each
+    of target_celltype and timepoint, prefer a non-empty value in the
+    trajectory's metadata.json and otherwise extract it from the goal.
 
     Expected directory structure:
         data_dir/
         ├── optimization_history.csv or trajectory.csv
+        ├── metadata.json (optional)
         ├── chain_of_thought_*.log
         └── session_*/
             ├── metadata.json
@@ -337,9 +348,14 @@ def load_prerun_results(data_dir: Path) -> PrerunData:
     goal = session_metadata.get('goal', '')
     session_id = session_metadata.get('session_id', '')
 
-    # Extract celltype and timepoint from goal
-    target_celltype = extract_celltype_from_goal(goal)
-    timepoint = extract_timepoint_from_goal(goal)
+    # A shipped trajectory carries no session, so there is no goal to read a
+    # cell type out of. Each one names itself in a sidecar metadata.json next
+    # to the CSV, and that recorded value outranks anything guessed from a
+    # goal string. A directory from the user's own run has no sidecar, so it
+    # keeps resolving exactly as before.
+    sidecar = load_session_metadata(data_dir / "metadata.json")
+    target_celltype = sidecar.get('target_celltype') or extract_celltype_from_goal(goal)
+    timepoint = sidecar.get('timepoint') or extract_timepoint_from_goal(goal)
 
     # Get final results from optimization history
     final_row = optimization_history.iloc[-1] if len(optimization_history) > 0 else None

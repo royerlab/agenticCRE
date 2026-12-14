@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from unittest.mock import Mock
 
+import click
 import pandas as pd
 import pytest
 from typer.testing import CliRunner
@@ -12,6 +13,7 @@ from typer.testing import CliRunner
 from agenticcre.cli import demo_data
 from agenticcre.cli.demo_mode import DemoConfig, DemoRunner
 from agenticcre.cli.main import app
+from tests.cli_color import assert_color_state
 
 
 REPO = Path(__file__).resolve().parents[2]
@@ -38,6 +40,57 @@ def test_default_demo_loads_all_rounds_and_final_sequence():
     data = demo_data.load_prerun_results(demo_data.get_default_demo_data_dir())
     assert data.total_rounds == 100
     assert data.final_sequence
+
+
+@pytest.mark.parametrize("name, celltype", [
+    ("adaxial", "adaxial cells"),
+    ("mhb", "midbrain-hindbrain boundary"),
+])
+def test_shipped_demo_metadata(name, celltype):
+    data = demo_data.load_prerun_results(demo_data.shipped_demo_dir(name))
+    assert data.target_celltype == celltype
+    assert data.timepoint == "16hpf"
+    assert data.goal == ""
+
+
+@pytest.mark.parametrize("sidecar, celltype, timepoint", [
+    ({"target_celltype": "adaxial cells", "timepoint": "16hpf"}, "adaxial cells", "16hpf"),
+    ({"target_celltype": "", "timepoint": "16hpf"}, "eye", "16hpf"),
+    ({"target_celltype": "adaxial cells", "timepoint": ""}, "adaxial cells", "24hpf"),
+    (None, "eye", "24hpf"),
+])
+def test_prerun_prefers_sidecar_over_goal_per_field(tmp_path, sidecar, celltype, timepoint):
+    (tmp_path / "trajectory.csv").symlink_to(DEMO_DIR / "adaxial" / "trajectory.csv")
+    session = tmp_path / "session_001"
+    session.mkdir()
+    goal = "Design an eye enhancer at 24hpf"
+    (session / "metadata.json").write_text(json.dumps({"goal": goal}))
+    if sidecar is not None:
+        (tmp_path / "metadata.json").write_text(json.dumps(sidecar))
+
+    data = demo_data.load_prerun_results(tmp_path)
+    assert data.target_celltype == celltype
+    assert data.timepoint == timepoint
+    assert data.goal == goal
+    assert data.session_metadata["goal"] == goal
+
+
+def test_default_demo_validates_celltype_and_timepoint():
+    data = demo_data.load_prerun_results(demo_data.get_default_demo_data_dir())
+    warnings = demo_data.validate_demo_data(data)
+    assert "Could not extract target celltype from goal" not in warnings
+    assert "Could not extract timepoint from goal" not in warnings
+
+
+@pytest.mark.parametrize("goal, expected", [
+    ("Design an adaxial enhancer at 16hpf", "adaxial"),
+    ("Target the midbrain-hindbrain boundary", "midbrain-hindbrain_boundary"),
+    ("Target the MHB at 16hpf", "mhb"),
+    ("Target an xmhby enhancer", "unknown"),
+    ("Design an enhancer", "unknown"),
+])
+def test_extract_celltype_from_goal(goal, expected):
+    assert demo_data.extract_celltype_from_goal(goal) == expected
 
 
 def test_prerun_accepts_trajectory_and_prefers_optimization_history(tmp_path):
@@ -86,6 +139,7 @@ def test_design_demo_replays_default_trajectory(tmp_path):
     ])
     assert result.exit_code == 0, result.output
     assert "DEMO COMPLETE" in result.output
+    assert "Target: adaxial cells @ 16hpf" in click.unstyle(result.output).replace("\n", "")
     # The summary and the saved record must name the directory replayed, not
     # the word "default": a reader has to be able to find the trajectory again.
     saved = json.loads((tmp_path / "demo_result.json").read_text())
@@ -119,10 +173,11 @@ def test_missing_packaged_demos_report_install_problem(command, tmp_path, monkey
 
 
 @pytest.mark.parametrize("command", ["design", "ism-demo", "seeds-demo"])
-def test_demo_help_names_shipped_paths(command):
+def test_demo_help_names_shipped_paths(command, typer_color):
     result = CliRunner().invoke(app, [command, "--help"], env={"COLUMNS": "80"})
     assert result.exit_code == 0, result.output
-    help_text = result.output
+    assert_color_state(result, typer_color)
+    help_text = click.unstyle(result.output)
     assert "No demo bundle ships" not in help_text
     if command == "design":
         help_text = help_text.split("--demo-data", 1)[1].split("--demo-speed", 1)[0]
@@ -151,6 +206,7 @@ def test_demo_trajectories_ship_in_wheel_and_sdist():
     # there but never packaged fails here instead of only in a wheel.
     for name in demo_data.SHIPPED_DEMO_TRAJECTORIES:
         assert f"data/demo/{name}/trajectory.csv" in resources
+        assert f"data/demo/{name}/metadata.json" in resources
     manifest = (REPO / "MANIFEST.in").read_text().splitlines()
     for filename in resources:
         assert (REPO / filename).is_file(), filename

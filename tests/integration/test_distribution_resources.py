@@ -146,7 +146,9 @@ def test_installed_distribution_retains_runtime_resources(distributions, artifac
             ("data", "celltype_tissue_groups_refined.json"),
             ("data", "atlases", "atlas_registry.json"),
             ("data", "demo", "adaxial", "trajectory.csv"),
+            ("data", "demo", "adaxial", "metadata.json"),
             ("data", "demo", "mhb", "trajectory.csv"),
+            ("data", "demo", "mhb", "metadata.json"),
             ("configs", "constructs.yaml"),
         ):
             resolved = data_paths.repo_path(*parts)
