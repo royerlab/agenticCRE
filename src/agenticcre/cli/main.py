@@ -203,7 +203,8 @@ def design(
     demo_data: Optional[Path] = typer.Option(
         None,
         "--demo-data",
-        help="Directory with pre-run results for demo mode. No demo bundle ships with the package; supply a directory from your own run."
+        help="Directory holding optimization_history.csv or trajectory.csv. "
+             "Default: the shipped data/demo/adaxial replay."
     ),
     demo_speed: float = typer.Option(
         1.0,
@@ -414,7 +415,11 @@ def _run_demo_mode(
                 f"[bold]Target:[/bold] {result.get('target_celltype', 'N/A')} @ {result.get('timepoint', 'N/A')}\n"
                 f"[bold]Optimization rounds:[/bold] {result.get('total_rounds', 0)}\n"
                 f"[bold]Final specificity:[/bold] {result.get('scores', {}).get('specificity', 0):.4f}\n\n"
-                f"[dim]Pre-run data from: {demo_data_dir or 'default'}[/dim]\n"
+                # The runner reports the directory it actually replayed. Printing
+                # the flag instead said "default" and named nothing, so a reader
+                # could not tell which recorded trajectory they had just watched.
+                f"[dim]Pre-run data from: "
+                f"{result.get('metadata', {}).get('data_dir') or demo_data_dir or 'default'}[/dim]\n"
                 f"[dim]Playback speed: {demo_speed}x[/dim]",
                 title="[bold cyan]Demo Summary[/bold cyan]",
                 border_style="cyan",
@@ -1065,11 +1070,16 @@ def ism_demo(
     mutated positions light up in their nucleotide color as the
     optimization progresses.
 
-    No demo bundle ships with the package; supply a CSV from your own run.
+    The package ships data/demo/mhb/trajectory.csv and data/demo/adaxial/trajectory.csv.
+    Without --csv, the demo looks for a local evolved_promoter_*.csv under
+    results/ first, then replays the shipped MHB trajectory. A pip install puts
+    those two files inside the package, so those repo-relative paths only name a
+    real file in a source checkout; the examples below pass none of them to --csv.
 
     Examples:
-        agenticcre ism-demo --csv results/evolved_promoter.csv
-        agenticcre ism-demo --csv results/evolved_promoter.csv --speed 5 --metric log_gap
+        agenticcre ism-demo
+        agenticcre ism-demo --speed 5 --metric log_gap
+        agenticcre ism-demo --csv results/my-run/optimization_history.csv
     """
     import time as _time
     import glob
@@ -1084,10 +1094,15 @@ def ism_demo(
         candidates = glob.glob("results/**/evolved_promoter_*.csv", recursive=True)
         if candidates:
             csv_path = candidates[0]
-            console.print(f"[dim]Using: {csv_path}[/dim]")
         else:
-            console.print("[red]No CSV file found. Provide --csv path.[/red]")
-            raise typer.Exit(1)
+            from .demo_data import shipped_demo_dir
+
+            shipped_csv = shipped_demo_dir("mhb") / "trajectory.csv"
+            if not shipped_csv.is_file():
+                console.print(f"[red]This installation is missing its packaged demo data: {shipped_csv}[/red]")
+                raise typer.Exit(1)
+            csv_path = str(shipped_csv)
+        console.print(f"[dim]Using: {csv_path}[/dim]")
 
     viewer = ISMViewer(csv_path, console=console, metric=metric)
 
@@ -1259,19 +1274,17 @@ def seeds_demo(
     expands the best-scoring seed to full render while others stay compact.
     Demonstrates the lead-lock-at-round-N behaviour.
 
-    No demo bundle ships with the package; supply a directory from your own run.
+    The package ships data/demo/adaxial/trajectory.csv and data/demo/mhb/trajectory.csv.
+    Omit both the directory and --csv to replay the trajectories in the
+    packaged data/demo directory. A pip install puts those files inside the
+    package, so those repo-relative paths only name a real file in a source
+    checkout; the examples below pass none of them on the command line.
 
     Examples:
-        # Auto-discover trajectory.csv in subdirs
-        agenticcre seeds-demo results/seed-exploration-log-gap-adaxial_cell/
-
-        # Explicit paths
-        agenticcre seeds-demo --csv seed0.csv --csv seed1.csv --csv seed2.csv
-
-        # Faster playback
-        agenticcre seeds-demo results/ --speed 20 --metric log_gap
+        agenticcre seeds-demo
+        agenticcre seeds-demo --speed 20 --metric log_gap
+        agenticcre seeds-demo results/seed-exploration-log-gap-adaxial_cell --speed 20
     """
-    import glob as _glob
     import time as _time
 
     from rich.live import Live
@@ -1283,26 +1296,31 @@ def seeds_demo(
     print_banner()
 
     # --- Collect CSV paths ---
-    paths: List[str] = list(csv_paths or [])
+    csv_files: List[str] = list(csv_paths or [])
 
-    if results_dir and not paths:
+    if not csv_files:
+        from agenticcre.data import paths
+
+        base = Path(results_dir) if results_dir is not None else paths.repo_path("data", "demo")
         # Walk one level of subdirectories, collect trajectory.csv
-        base = Path(results_dir)
         found = sorted(base.glob("*/trajectory.csv"))
         if not found:
-            # Try two levels deep
             found = sorted(base.glob("**/trajectory.csv"))
-        paths = [str(p) for p in found]
+        if not found:
+            if results_dir is None:
+                console.print(f"[red]This installation is missing its packaged demo data: {base}[/red]")
+            else:
+                console.print("[red]No CSV files found. Provide a directory or --csv paths.[/red]")
+            raise typer.Exit(1)
+        if results_dir is None:
+            console.print(f"[dim]Using: {base}[/dim]")
+        csv_files = [str(p) for p in found]
 
-    if not paths:
-        console.print("[red]No CSV files found. Provide a directory or --csv paths.[/red]")
-        raise typer.Exit(1)
-
-    console.print(f"[cyan]Found {len(paths)} seed CSV(s)[/cyan]\n")
+    console.print(f"[cyan]Found {len(csv_files)} seed CSV(s)[/cyan]\n")
 
     # --- Build ISMViewer per seed ---
     viewers: Dict[str, ISMViewer] = {}
-    for i, p in enumerate(paths):
+    for i, p in enumerate(csv_files):
         # Use the parent dir name (e.g. "random_seed0") as label
         label = Path(p).parent.name or f"Seed {i}"
         v = ISMViewer(p, console=console, metric=metric,

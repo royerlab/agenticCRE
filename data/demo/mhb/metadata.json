@@ -1,0 +1,7 @@
+{
+  "target_celltype": "midbrain-hindbrain boundary",
+  "timepoint": "16hpf",
+  "organism": "zebrafish",
+  "description": "Brain boundary patterning at the isthmus organizer.",
+  "source": "Recorded ISM optimization replayed by the credential-free demos. Cell type and timepoint are those declared for this trajectory in scripts/demo/demo_full_flow.py (CELLTYPE_CONFIG['mhb']) in commit 612f3536, which added the CSV."
+}

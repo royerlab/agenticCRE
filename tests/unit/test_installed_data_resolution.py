@@ -95,6 +95,21 @@ def test_wheel_resolves_data_inside_the_package(wheel_layout):
     assert resolved.is_relative_to(package)
 
 
+def test_wheel_resolves_default_demo_inside_the_package(wheel_layout, monkeypatch):
+    from agenticcre.cli import demo_data
+
+    package, bundled, _decoy = wheel_layout
+    directory = bundled / "demo" / "adaxial"
+    directory.mkdir(parents=True)
+    resolver = _load_resolver(package, "wheel_demo_paths")
+    monkeypatch.setattr(demo_data, "paths", resolver)
+
+    resolved = resolver.repo_path("data", "demo", "adaxial")
+    assert resolved == directory
+    assert resolved.is_relative_to(package)
+    assert demo_data.get_default_demo_data_dir() == resolved
+
+
 def test_wheel_never_resolves_into_the_virtual_environment(wheel_layout):
     package, _bundled, decoy = wheel_layout
     resolver = _load_resolver(package, "wheel_paths_decoy")
