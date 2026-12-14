@@ -8,7 +8,9 @@ comp-biologist) and assembles their findings into a `MasterReport`.
 ## 1. Environment setup
 
 ```bash
-# Check what your machine has (module / conda / GPU / SLURM / API key / Claude CLI)
+# Check what your machine has (install route / module / GPU / SLURM / API key /
+# Claude CLI / package import). It detects conda, a uv or plain venv, or neither,
+# and never aborts.
 make doctor
 
 # --- On CZ Biohub HPC (full zebrafish + human/mouse support) ---

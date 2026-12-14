@@ -1358,6 +1358,10 @@ class AgenticCREClient:
             **kwargs,
         })
 
+    def list_celltypes_result(self, timepoint: str = "16hpf") -> Dict[str, Any]:
+        """The raw ``decima_list_celltypes`` result, including errors and stage details."""
+        return self._execute_tool("decima_list_celltypes", {"timepoint": timepoint})
+
     def list_celltypes(self, timepoint: str = "16hpf") -> List[str]:
         """
         List available cell types at a timepoint.
@@ -1368,7 +1372,7 @@ class AgenticCREClient:
         Returns:
             List of cell type names
         """
-        result = self._execute_tool("decima_list_celltypes", {"timepoint": timepoint})
+        result = self.list_celltypes_result(timepoint=timepoint)
         return result.get("celltypes", [])
 
     @property

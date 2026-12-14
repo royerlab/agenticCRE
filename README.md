@@ -141,10 +141,10 @@ env TEST_MODE=fast .venv/bin/python -m pytest tests/unit -q
 It takes a minute or two. What you want at the end is a line reporting passes with no
 failures and no errors. A couple of hundred tests report `skipped` along the way: that is
 the expected result on a laptop with no lab filesystem, not a warning, and
-[Reading the skips](#reading-the-skips) explains each reason. Do not run `make doctor` to
-check this install — it is written for conda, and on a healthy `uv` setup it reports
-`FAIL` or `MISSING` for conda, for an environment it expects to find, for `agenticcre`
-itself, and for an API key you have not exported.
+[Reading the skips](#reading-the-skips) explains each reason. `make doctor` is a second,
+cheaper check: it detects the install route — the `uv` venv created above, or conda — and
+probes that route, so on a healthy `uv` setup it reports `venv/uv` and prints no conda rows.
+It still reports `FAIL` for an API key you have not exported.
 
 ### Let your coding agent do it
 
@@ -713,9 +713,11 @@ and for the tests.
 [Install](#install-macos-apple-silicon); they need no conda, and `make env-laptop` exits
 with `conda not found` without one.
 
-`make doctor` reports what your machine has and never aborts. It is written for conda
-installs: on a `uv` setup its `conda` and `agenticcre` lines read FAIL and its `env` line
-reads MISSING even when the install is healthy.
+`make doctor` reports what your machine has and never aborts. It prints the install route it
+detected and probes that route: on a `uv` setup it reports `venv/uv (<path>)` and omits the
+conda rows, and it uses the conda env named by `ENV` when that env exists. An active
+`VIRTUAL_ENV` from another project wins over this repo's `.venv`, so deactivate it before
+trusting the `agenticcre` line.
 
 Model implementations and unpublished discovery data have separate availability
 requirements; see [runtime and data availability](docs/reference/model-runtime-availability.md)

@@ -29,6 +29,8 @@ Usage:
 from typing import Any, Dict, List, Optional, Callable
 from dataclasses import dataclass, field
 
+from agenticcre.data.paths import MissingExternalDataError
+
 
 @dataclass
 class ToolRegistration:
@@ -516,11 +518,18 @@ class ToolRegistry:
         try:
             return tool.function(**tool_input)
         except Exception as e:
-            return {
+            result = {
                 "error": str(e),
                 "tool_name": tool_name,
-                "tool_input": tool_input
+                "tool_input": tool_input,
             }
+            if isinstance(e, MissingExternalDataError):
+                result.update(
+                    missing_path_key=e.key,
+                    missing_artifact=e.artifact,
+                    fetch_command=e.fetch_command,
+                )
+            return result
 
     def set_tool_availability(self, tool_name: str, available: bool):
         """Enable or disable a specific tool."""
