@@ -125,6 +125,10 @@ class OptimizerAvailability:
     available: Optional[bool]
     detail: str
     install_command: Optional[str]
+    #: The distributions the probe could not find, in the order it looked for
+    #: them. Kept as data rather than only as prose so the caller can word its
+    #: own message and the run log records exactly what was absent.
+    missing: Tuple[str, ...] = ()
 
     def to_dict(self) -> Dict[str, Any]:
         """A JSON-serializable record of the import check."""
@@ -170,6 +174,41 @@ def _ledidi_importable() -> bool:
         return False
 
 
+def _module_discoverable(name: str) -> bool:
+    """Is ``name`` installed? Answered without importing it.
+
+    A partially installed or shadowed module can raise rather than return
+    ``None`` from the lookup. Read that as absent: this runs on the path to a
+    warning, and must never be the thing that ends the run.
+    """
+    try:
+        return importlib.util.find_spec(name) is not None
+    except Exception:
+        return False
+
+
+def _missing_ledidi_runtime() -> Tuple[str, ...]:
+    """Which halves of the Ledidi runtime are absent, in the order probed.
+
+    The optimizer needs two packages, not one. ``ledidi_tools`` imports
+    ``ledidi`` for the optimizer itself and ``grelu.sequence.format`` for the
+    base order and the one-hot encoding, on the same call path. Probing only
+    the first would let a bare ``pip install ledidi`` -- or a LEDIDI_REPO_DIR
+    clone, which is what docs/reference/DATA.md documents -- pass this check
+    and still fail at the optimization step, after the spend. That is the
+    failure #629 reports, one package further along.
+
+    gReLU is checked by spec lookup, not import: importing it pulls in torch,
+    and this runs on every `agenticcre design` start.
+    """
+    missing = []
+    if not _ledidi_importable():
+        missing.append("ledidi")
+    if not _module_discoverable("grelu"):
+        missing.append("grelu")
+    return tuple(missing)
+
+
 def _grelu_checkout() -> Optional[Path]:
     """Locate the source checkout only if it contains the validation pins."""
     root = Path(agenticcre.__file__).resolve().parents[2]
@@ -186,20 +225,20 @@ def optimizer_install_command(optimizer: str) -> Optional[str]:
     if optimizer != "ledidi":
         return None
 
-    if importlib.util.find_spec("pip") is not None:
+    if _module_discoverable("pip"):
         installer = "python -m pip install"
     else:
         installer = f"uv pip install --python {shlex.quote(sys.executable)}"
 
     root = _grelu_checkout()
     if root is None:
-        return f"{installer} 'agenticcre[grelu]'"
+        return f"{installer} 'agenticcre[ledidi]'"
     cwd = Path.cwd()
     constraints = root / _GRELU_CONSTRAINTS
     if constraints.is_relative_to(cwd):
         constraints = constraints.relative_to(cwd)
     # Outside the checkout root, -e . would install a different project.
-    editable = shlex.quote(f"{'.' if root == cwd else root}[dev,grelu]")
+    editable = shlex.quote(f"{'.' if root == cwd else root}[ledidi]")
     return f"{installer} -c {shlex.quote(str(constraints))} -e {editable}"
 
 
@@ -210,20 +249,27 @@ def check_optimizer_available(optimizer: str) -> OptimizerAvailability:
     no prediction about the environment on a remote SLURM node.
     """
     if optimizer == "ledidi":
-        if _ledidi_importable():
+        missing = _missing_ledidi_runtime()
+        if not missing:
             return OptimizerAvailability(
-                optimizer, True, "The ledidi package is importable in this environment.", None
+                optimizer=optimizer,
+                available=True,
+                detail="The ledidi optimizer runtime (ledidi + gReLU) is importable here.",
+                install_command=None,
             )
         return OptimizerAvailability(
             optimizer=optimizer,
             available=False,
+            # One sentence, because `recommend_optimizer` appends this to the
+            # `reason` the agent is shown. The packaging advice and the command
+            # belong to the CLI, which prints them locally.
             detail=(
-                "The ledidi package is not importable in this environment, so a design "
-                "run would fail at the optimization step after the language-model spend "
-                "unless you install the grelu extra (gReLU 1.1.0 declares ledidi and "
-                "the dev extra omits it)."
+                f"The {optimizer} optimizer runtime is not importable in this "
+                f"environment (missing: {', '.join(missing)}), so this run would fail "
+                "at the optimization step after the language-model spend is paid."
             ),
             install_command=optimizer_install_command(optimizer),
+            missing=missing,
         )
     if optimizer == "ism":
         # ISM lives in this repo. Its oracle runtime is separate from #629,
@@ -336,11 +382,7 @@ def recommend_optimizer(profile: ComputeProfile) -> OptimizerRecommendation:
     availability = check_optimizer_available(recommendation.optimizer)
     reason = recommendation.reason
     if availability.available is False:
-        reason += (
-            f" The {recommendation.optimizer} package is not importable in this "
-            "environment, so this run would fail at the optimization step until "
-            "it is installed."
-        )
+        reason += " " + availability.detail
     return replace(recommendation, reason=reason, availability=availability)
 
 

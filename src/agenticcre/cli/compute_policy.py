@@ -55,6 +55,7 @@ class ComputeDecision:
         return {
             "optimizer": self.optimizer,
             "optimizer_available": self.availability.available,
+            "optimizer_missing": list(self.availability.missing),
             "install_command": self.availability.install_command,
             "source": self.source,
             "reason": self.reason,
@@ -72,17 +73,23 @@ class ComputeDecision:
     def preflight_warning(self) -> Optional[str]:
         """Warn only about a failed import of the optimizer this run will use.
 
-        Plain text, no Rich markup: the command contains ``'.[dev,grelu]'`` and
-        Rich would read ``[dev,grelu]`` as a style tag. The caller escapes it.
+        Worded here rather than taken from ``availability.detail``, which goes
+        to the model: this copy names the extra and ends with the command, and
+        the command must be the last line so it can be copied unchanged.
+
+        Plain text, no Rich markup. Rich would read ``[ledidi]`` in the command
+        as a style tag. The caller escapes it.
         """
         if self.availability.available is not False:
             return None
+        missing = ", ".join(self.availability.missing) or "the runtime"
         return (
-            f"Warning — {self.optimizer} cannot be imported in this environment.\n"
+            f"Warning — the {self.optimizer} optimizer runtime is incomplete in this "
+            f"environment (missing: {missing}).\n"
             "The run would reach the optimization step and fail there, after the "
             "language-model spend is already paid.\n"
-            "Install it first (gReLU 1.1.0 declares ledidi, so the grelu extra "
-            "supplies it; gReLU is a large dependency and the dev extra omits it):\n"
+            "Install it first (the ledidi extra pulls gReLU 1.1.0, which supplies both "
+            "halves; gReLU is a large dependency, which is why the dev extra omits it):\n"
             f"{self.availability.install_command}"
         )
 

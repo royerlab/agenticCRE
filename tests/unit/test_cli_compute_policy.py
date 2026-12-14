@@ -57,6 +57,13 @@ def _clean_env():
             os.environ[DEFAULT_OPTIMIZER_ENV] = before
 
 
+@pytest.fixture(autouse=True)
+def _installed_runtime(monkeypatch):
+    """Policy tests must not load the real optimizer on a developer's laptop."""
+    monkeypatch.setattr(compute, "_ledidi_importable", lambda: True)
+    monkeypatch.setattr(compute, "_module_discoverable", lambda name: True)
+
+
 class TestPrecedence:
     def test_auto_on_a_laptop_pins_ledidi(self, monkeypatch):
         decision = apply_compute_policy("auto", profile=_laptop())
@@ -110,17 +117,19 @@ class TestPreflight:
     def test_auto_on_a_laptop_warns_before_spending(self, monkeypatch):
         """The default laptop install can lack the very optimizer the probe picks."""
         monkeypatch.setattr(compute, "_ledidi_importable", lambda: False)
+        monkeypatch.setattr(compute, "_module_discoverable", lambda name: name != "grelu")
         decision = apply_compute_policy("auto", profile=_laptop())
         warning = decision.preflight_warning()
         assert warning is not None
-        assert "ledidi cannot be imported" in warning
+        assert "ledidi optimizer runtime" in warning
+        assert "(missing: ledidi, grelu)" in warning
         assert "optimization step" in warning and "language-model spend" in warning
-        assert decision.availability.install_command in warning.splitlines()
+        assert "ledidi extra" in warning and "gReLU" in warning
+        assert decision.availability.install_command == warning.splitlines()[-1]
         assert "--optimizer ism" not in warning
 
-    def test_auto_on_a_laptop_with_ledidi_is_quiet(self, monkeypatch):
+    def test_auto_on_a_laptop_with_ledidi_is_quiet(self):
         """A usable laptop install needs no warning."""
-        monkeypatch.setattr(compute, "_ledidi_importable", lambda: True)
         decision = apply_compute_policy("auto", profile=_laptop())
         assert decision.preflight_warning() is None
 
@@ -130,7 +139,7 @@ class TestPreflight:
         decision = apply_compute_policy("ledidi", profile=_gpu_node())
         assert decision.recommendation.optimizer == "ism"
         assert decision.availability.optimizer == "ledidi"
-        assert "ledidi cannot be imported" in decision.preflight_warning()
+        assert "(missing: ledidi)" in decision.preflight_warning()
 
     def test_ism_is_unprobed_and_quiet(self):
         """An unprobed runtime is no evidence of a missing package."""

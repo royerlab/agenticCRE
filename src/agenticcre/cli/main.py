@@ -240,10 +240,9 @@ def design(
              "where a GPU is reachable, Ledidi otherwise), 'ism' (greedy "
              "in-silico mutagenesis, needs a GPU), or 'ledidi' (gradient "
              "method, runs without one). An explicit value overrides both the "
-             "probe and $AGENTICCRE_DEFAULT_OPTIMIZER. Ledidi is supplied by the "
-             f"grelu extra (gReLU 1.1.0 declares it); {escape('.[dev]')} alone does "
-             f"not install it, so install {escape('.[dev,grelu]')} before a Ledidi "
-             "run or it fails at the optimization step.",
+             "probe and $AGENTICCRE_DEFAULT_OPTIMIZER. Ledidi needs both ledidi "
+             f"and gReLU. {escape('.[dev]')} installs neither. "
+             f"Run pip install -e '{escape('.[ledidi]')}' to install both.",
     ),
     cassette_file: Optional[Path] = typer.Option(
         None, "--cassette-file", "--cassette-fasta", exists=True, dir_okay=False, readable=True,

@@ -67,6 +67,13 @@ dependencies = [
 # Public model-zoo implementation; weight downloads remain opt-in at model load.
 # This pins the top-level runtime, not its entire transitive environment.
 grelu = ["grelu==1.1.0"]
+# recommend_optimizer pins Ledidi on any host with no CUDA GPU and no SLURM.
+# A laptop run therefore needs both imports, ledidi and grelu.sequence.format.
+# gReLU 1.1.0 already depends on ledidi, but we name ledidi here because we
+# import it directly. Install with -c requirements/validation/grelu-bootstrap.txt
+# or the resolver picks torch 2.15.0 instead of the validated 2.6.0.
+# Keep gReLU optional so its size doesn't weigh down the default install.
+ledidi = ["agenticcre[grelu]", "ledidi"]
 # note that dev dependencies are only pinned to major versions
 dev = [
     "black~=22.3",

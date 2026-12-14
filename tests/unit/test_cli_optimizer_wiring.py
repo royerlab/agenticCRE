@@ -5,7 +5,7 @@ prove the CLI calls it. That gap is exactly how a previous campaign ran ISM on
 every task while every log printed "default optimizer: ledidi" -- the lever
 was wired into a function nothing called.
 
-These tests drive the real Typer command with only the agent itself stubbed,
+These tests drive the real Typer command with the agent and package probes stubbed,
 and assert on the environment the agent would have inherited.
 """
 
@@ -44,6 +44,8 @@ def _clean_env():
 def captured_env(monkeypatch):
     """Stub the agent, recording the optimizer lever as it was at launch."""
     seen = {}
+    monkeypatch.setattr(compute, "_ledidi_importable", lambda: True)
+    monkeypatch.setattr(compute, "_module_discoverable", lambda name: True)
 
     async def _fake_run(**kwargs):
         print("<agent started>")
@@ -99,25 +101,31 @@ def test_the_chosen_optimizer_is_reported_to_the_user(captured_env):
 
 
 @pytest.mark.parametrize("ui_args", [[], ["--no-ui"]], ids=["ui", "no-ui"])
-def test_missing_ledidi_warns_before_agent_launch(captured_env, monkeypatch, ui_args):
+@pytest.mark.parametrize("ledidi, missing", [(False, "ledidi, grelu"), (True, "grelu")])
+def test_missing_ledidi_warns_before_agent_launch(
+    captured_env, monkeypatch, ui_args, ledidi, missing
+):
     """A warning after launch comes too late to avoid the language-model spend."""
-    monkeypatch.setattr(compute, "_ledidi_importable", lambda: False)
+    monkeypatch.setattr(compute, "_ledidi_importable", lambda: ledidi)
+    monkeypatch.setattr(compute, "_module_discoverable", lambda name: name != "grelu")
     result = _run(["design", "a notochord enhancer", *ui_args, "--optimizer", "ledidi"])
     assert result.exit_code == 0, result.output
     output = unstyle(result.output)
-    warning = output.index("ledidi cannot be imported")
-    assert output.index("Optimizer: ledidi") < warning < output.index("<agent started>")
-    assert "[dev,grelu]" in output
+    warning = output.index("Warning —")
+    launch = output.index("<agent started>")
+    assert output.index("Optimizer: ledidi") < warning < launch
+    assert f"(missing: {missing})" in output[warning:launch]
+    assert "[ledidi]" in output[warning:launch]
     if "--no-ui" in ui_args:
         assert warning < output.index("RESULT")
 
 
-def test_importable_ledidi_does_not_warn(captured_env, monkeypatch):
+def test_importable_ledidi_does_not_warn(captured_env):
     """An explicit pin alone must never trigger an install warning."""
-    monkeypatch.setattr(compute, "_ledidi_importable", lambda: True)
     result = _run(["design", "a notochord enhancer", "--no-ui", "--optimizer", "ledidi"])
     assert result.exit_code == 0, result.output
-    assert "cannot be imported" not in result.output
+    output = unstyle(result.output)
+    assert "Warning —" not in output and "missing:" not in output
 
 
 def test_cassette_summary_bypasses_the_compute_probe(monkeypatch):

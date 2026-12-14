@@ -33,18 +33,33 @@ def _laptop() -> compute.ComputeProfile:
     )
 
 
-def test_missing_ledidi_keeps_the_cpu_choice_and_explains_the_fix(monkeypatch):
+@pytest.mark.parametrize(
+    "ledidi, grelu, missing",
+    [(True, False, "grelu"), (False, True, "ledidi"), (False, False, "ledidi, grelu")],
+)
+def test_missing_ledidi_keeps_the_cpu_choice_and_explains_the_fix(
+    monkeypatch, ledidi, grelu, missing
+):
     """A missing package does not make 60,000 ISM forward passes viable on a CPU."""
-    monkeypatch.setattr(compute, "_ledidi_importable", lambda: False)
+    monkeypatch.setattr(compute, "_ledidi_importable", lambda: ledidi)
+    specs = {"grelu": object() if grelu else None, "pip": object()}
+    monkeypatch.setattr(importlib.util, "find_spec", specs.get)
     rec = compute.recommend_optimizer(_laptop())
     assert rec.optimizer == rec.availability.optimizer == "ledidi"
     assert rec.availability.available is False
-    assert "grelu" in rec.availability.install_command
+    assert "[ledidi]" in rec.availability.install_command
     assert "not importable" in rec.reason
+    assert rec.availability.missing == tuple(missing.split(", "))
     detail = rec.availability.detail
-    assert "gReLU 1.1.0" in detail and "dev" in detail
+    assert f"(missing: {missing})" in detail
+    assert f"(missing: {missing})" in rec.reason
     assert "optimization step" in detail and "language-model spend" in detail
-    assert json.loads(json.dumps(rec.availability.to_dict()))["available"] is False
+    # This string reaches the model. State the gap; leave install advice to the
+    # CLI, which prints it locally (see test_cli_compute_policy).
+    assert "\n" not in detail
+    assert "pip" not in detail and "extra" not in detail
+    record = json.loads(json.dumps(rec.availability.to_dict()))
+    assert record["available"] is False and record["missing"] == missing.split(", ")
 
 
 def test_the_install_command_stays_out_of_the_agent_prompt(monkeypatch):
@@ -55,7 +70,9 @@ def test_the_install_command_stays_out_of_the_agent_prompt(monkeypatch):
     does not.
     """
     monkeypatch.setattr(compute, "_ledidi_importable", lambda: False)
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name: None)
     rec = compute.recommend_optimizer(_laptop())
+    assert sys.executable in shlex.split(rec.availability.install_command)
     assert rec.availability.install_command not in rec.reason
     assert sys.executable not in rec.reason
 
@@ -64,6 +81,7 @@ def test_the_install_command_stays_out_of_the_agent_prompt(monkeypatch):
     monkeypatch.setenv(DEFAULT_OPTIMIZER_ENV, "ledidi")
     block = get_compute_environment_block(interactive=False, profile=_laptop())
     assert "not importable" in block
+    assert "(missing: ledidi, grelu)" in block
     assert rec.availability.install_command not in block
     assert sys.executable not in block
 
@@ -71,10 +89,32 @@ def test_the_install_command_stays_out_of_the_agent_prompt(monkeypatch):
 def test_importable_ledidi_needs_no_install_instruction(monkeypatch):
     """A working install, including a local clone, must not prompt a reinstall."""
     monkeypatch.setattr(compute, "_ledidi_importable", lambda: True)
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name: object())
     rec = compute.recommend_optimizer(_laptop())
     assert rec.availability.available is True
     assert rec.availability.install_command is None
+    assert "ledidi + gReLU" in rec.availability.detail
     assert "install" not in rec.reason.lower()
+
+
+def test_grelu_probe_does_not_import_grelu(monkeypatch):
+    """Looking up grelu.sequence.format would import its parent and pull in torch."""
+    monkeypatch.setattr(compute, "_ledidi_importable", lambda: True)
+    monkeypatch.delitem(sys.modules, "grelu", raising=False)
+    sentinel = object()
+    monkeypatch.setattr(importlib.util, "find_spec", {"grelu": sentinel}.get)
+    assert compute._missing_ledidi_runtime() == ()
+    assert "grelu" not in sys.modules
+
+
+def test_broken_grelu_spec_reads_as_missing(monkeypatch):
+    def broken_spec(name):
+        raise ValueError("missing module spec")
+
+    monkeypatch.setattr(compute, "_ledidi_importable", lambda: True)
+    monkeypatch.setattr(importlib.util, "find_spec", broken_spec)
+    assert compute._missing_ledidi_runtime() == ("grelu",)
+    assert compute.check_optimizer_available("ledidi").available is False
 
 
 def test_probe_follows_the_tools_own_check(monkeypatch):
@@ -96,6 +136,22 @@ def test_broken_ledidi_import_does_not_abort_the_probe(monkeypatch):
 
     monkeypatch.setattr(ledidi_tools, "_check_ledidi_available", broken_import)
     assert compute._ledidi_importable() is False
+
+
+# A run that gets past the preflight -- an agent calling the tool directly, or a
+# SLURM worker whose environment differs from the submitting one -- still meets
+# this error, and `Expected at: None` named no remedy (#629, item 4).
+def test_missing_ledidi_tool_error_explains_both_install_paths(monkeypatch):
+    from agenticcre.sdk.tools import ledidi_tools
+
+    monkeypatch.setattr(ledidi_tools, "_check_ledidi_available", lambda: False)
+    monkeypatch.setattr(ledidi_tools, "LEDIDI_PATH", None)
+    monkeypatch.delenv("AGENTICCRE_REPORTER_CASSETTE", raising=False)
+    error = ledidi_tools.ledidi_edit(sequence="", target_celltype="")["error"]
+    assert "pip install -e '.[ledidi]'" in error
+    assert "LEDIDI_REPO_DIR" in error and "configs/paths.yaml" in error
+    assert "https://github.com/jmschrei/ledidi" in error
+    assert "unset" in error and "Expected at: None" not in error
 
 
 def test_ism_runtime_is_not_assumed_available():
@@ -134,10 +190,10 @@ def test_checkout_command_uses_the_validation_constraints(monkeypatch):
     """An unconstrained resolve can pull in a much newer torch."""
     monkeypatch.setattr(compute, "_grelu_checkout", lambda: REPO_ROOT)
     monkeypatch.chdir(REPO_ROOT)
-    monkeypatch.setattr(importlib.util, "find_spec", lambda name: object() if name == "pip" else None)
+    monkeypatch.setattr(importlib.util, "find_spec", {"pip": object()}.get)
     assert compute.optimizer_install_command("ledidi") == (
         "python -m pip install -c requirements/validation/grelu-bootstrap.txt "
-        "-e '.[dev,grelu]'"
+        "-e '.[ledidi]'"
     )
 
 
@@ -149,7 +205,7 @@ def test_checkout_command_from_a_subdirectory_targets_the_repo(monkeypatch):
     assert command[command.index("-c") + 1] == str(
         REPO_ROOT / "requirements/validation/grelu-bootstrap.txt"
     )
-    assert command[command.index("-e") + 1] == f"{REPO_ROOT}[dev,grelu]"
+    assert command[command.index("-e") + 1] == f"{REPO_ROOT}[ledidi]"
 
 
 def test_wheel_command_does_not_require_a_checkout(monkeypatch):
@@ -157,15 +213,21 @@ def test_wheel_command_does_not_require_a_checkout(monkeypatch):
     monkeypatch.setattr(compute, "_grelu_checkout", lambda: None)
     monkeypatch.setattr(importlib.util, "find_spec", lambda name: object())
     assert compute.optimizer_install_command("ledidi") == (
-        "python -m pip install 'agenticcre[grelu]'"
+        "python -m pip install 'agenticcre[ledidi]'"
     )
 
 
 def test_uv_environment_without_pip_targets_this_python(monkeypatch):
     """The macOS uv venv has no pip module and may not be the active venv."""
+    monkeypatch.setattr(compute, "_grelu_checkout", lambda: REPO_ROOT)
+    monkeypatch.chdir(REPO_ROOT / "tests")
     monkeypatch.setattr(importlib.util, "find_spec", lambda name: None)
     command = shlex.split(compute.optimizer_install_command("ledidi"))
     assert command[:5] == ["uv", "pip", "install", "--python", sys.executable]
+    assert command[5:] == [
+        "-c", str(REPO_ROOT / "requirements/validation/grelu-bootstrap.txt"),
+        "-e", f"{REPO_ROOT}[ledidi]",
+    ]
 
 
 def test_install_advice_matches_the_checkout(monkeypatch):
@@ -173,7 +235,11 @@ def test_install_advice_matches_the_checkout(monkeypatch):
     monkeypatch.setattr(compute, "_grelu_checkout", lambda: REPO_ROOT)
     monkeypatch.chdir(REPO_ROOT)
     project = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    declared = project["project"]["optional-dependencies"]
+    assert "ledidi" in declared and "grelu" in declared
+    assert set(declared["ledidi"]) == {"agenticcre[grelu]", "ledidi"}
     command = shlex.split(compute.optimizer_install_command("ledidi"))
     extras = command[-1].split("[")[1].removesuffix("]").split(",")
-    assert set(extras) <= project["project"]["optional-dependencies"].keys()
+    assert extras == ["ledidi"]
+    assert set(extras) <= declared.keys()
     assert Path(command[command.index("-c") + 1]).is_file()
