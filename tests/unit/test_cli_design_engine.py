@@ -310,6 +310,27 @@ def test_legacy_paths_accept_key_or_auto(mode, extra):
         dry.assert_not_called()
 
 
+@pytest.mark.parametrize("extra", [["--dry-run"], ["--engine", "legacy"]])
+def test_env_default_login_does_not_block_legacy_paths(extra, monkeypatch):
+    """AGENTICCRE_AUTH=login is a standing default, not a per-command request.
+
+    Refusing every --dry-run and --engine legacy once it is exported would blame
+    --auth for a flag the caller never typed, and would make the documented way
+    to prefer the login unusable for the paths that cannot serve one.
+    """
+    monkeypatch.setenv("AGENTICCRE_AUTH", "login")
+    with patch("agenticcre.sdk.client.AgenticCREClient") as client, \
+         patch("agenticcre.cli.main._run_dry_run") as dry:
+        client.return_value.design.return_value = _StubResult()
+        result = runner.invoke(cli_main.app, ["design", "goal", "--no-ui", *extra])
+    assert result.exit_code == 0, result.output
+    assert "--auth" not in _plain(result.output)
+    if "--dry-run" in extra:
+        dry.assert_called_once()
+    else:
+        client.return_value.design.assert_called_once()
+
+
 @pytest.mark.parametrize("mode, extra", [
     ("login", ["--dry-run"]), ("login", ["--engine", "legacy"]),
     ("login", ["--demo"]), ("auto", ["--demo"]), ("api-key", ["--demo"]),

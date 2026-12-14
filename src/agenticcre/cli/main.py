@@ -333,7 +333,10 @@ def design(
     thinking_config = _parse_thinking(thinking)
     if auth is not None and demo:
         raise typer.BadParameter("--demo replays recorded results and makes no model call.", param_hint="--auth")
-    if auth_mode == "login" and (dry_run or engine != "sdk"):
+    # Gate on the flag, not on the resolved mode: AGENTICCRE_AUTH=login is a
+    # standing default for the SDK runs it can serve, and making it refuse every
+    # --dry-run and --engine legacy would blame a flag the caller never typed.
+    if auth == "login" and (dry_run or engine != "sdk"):
         raise typer.BadParameter(
             "--dry-run and --engine legacy bill ANTHROPIC_API_KEY through the legacy client. "
             "Use --auth api-key there, or --engine sdk to run on a login.",
