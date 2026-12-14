@@ -9,7 +9,7 @@
 #SBATCH --exclude=gpu-i-1
 #SBATCH --signal=B:USR1@60
 # Supply --output=<study>/slurm/<task>_%j.out and --error=... at submission.
-# Required environment: STUDY_ROOT, TASK_ID, ANTHROPIC_API_KEY.
+# Required environment: STUDY_ROOT, TASK_ID, a Claude credential (stored login or ANTHROPIC_API_KEY).
 # Submit this frozen script, with --chdir=<study>, never a changing worktree.
 set -euo pipefail
 
@@ -173,8 +173,10 @@ export MAX_MCP_OUTPUT_TOKENS
 export AGENTICCRE_MCP_MAX_RESULT_SIZE_CHARS="$MCP_MAX_RESULT_SIZE_CHARS"
 export AGENTICCRE_SLURM_OUTPUT_DIR="$STUDY_ROOT/$TASK_ID/$ARM/rep$REP/attempt$(printf '%04d' "$ATTEMPT")/tool_jobs"
 unset CLAUDECODE
-if [[ -z "${ANTHROPIC_API_KEY:-}" ]]; then
-    echo 'ANTHROPIC_API_KEY is missing; refusing to launch.' >&2
+# A stored claude.ai/Console login or ANTHROPIC_API_KEY will do (#689); the
+# printed line names which credential this job bills.
+if ! AGENTICCRE_CLAUDE_BIN="$CLI_PATH" python -m agenticcre.cli auth status; then
+    echo "ERROR: no Claude credential resolved — run 'agenticcre auth login' or export ANTHROPIC_API_KEY." >&2
     exit 78
 fi
 cd "$STUDY_ROOT"

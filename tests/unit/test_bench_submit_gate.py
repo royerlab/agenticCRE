@@ -36,6 +36,7 @@ def _fake_worktree(root: Path, shadow_src: Path, *, with_assert: bool = True) ->
     (root / "scripts" / "activate_grelu.sh").write_text(
         "#!/usr/bin/env bash\n"
         f'export PYTHONPATH="{shadow_src}"\n'
+        'claude() { echo "stub CLI"; }\n'
         'echo "stub activate: PYTHONPATH=$PYTHONPATH"\n'
     )
     if with_assert:
@@ -43,15 +44,28 @@ def _fake_worktree(root: Path, shadow_src: Path, *, with_assert: bool = True) ->
     return root
 
 
-def _package(root: Path) -> Path:
+def _package(root: Path, *, stub_auth: bool = False) -> Path:
     """An importable ``agenticcre`` under ``root/src``."""
     pkg = root / "src" / "agenticcre"
     pkg.mkdir(parents=True)
     (pkg / "__init__.py").write_text("# scratch agenticcre\n")
+    if stub_auth:
+        cli = pkg / "cli"
+        cli.mkdir()
+        (cli / "__init__.py").touch()
+        (cli / "__main__.py").write_text(
+            "import os, sys\n"
+            "assert sys.argv[1:] == ['auth', 'status']\n"
+            "code = int(os.environ.get('STUB_AUTH_EXIT', '0'))\n"
+            "print('No credential was found.' if code else 'This run bills your claude.ai login.')\n"
+            "sys.exit(code)\n"
+        )
+        # Skip the GPU probe after the gate. The task runner is already empty.
+        (root / "src" / "torch.py").write_text("raise SystemExit(0)\n")
     return root / "src"
 
 
-def _run_submit(worktree: Path) -> subprocess.CompletedProcess:
+def _run_submit(worktree: Path, *, extra_env=None, unset=()) -> subprocess.CompletedProcess:
     env = dict(os.environ)
     env.update({
         "SLURM_SUBMIT_DIR": str(worktree),
@@ -63,6 +77,9 @@ def _run_submit(worktree: Path) -> subprocess.CompletedProcess:
                                  env.get("PATH", "")]),
     })
     env.pop("PYTHONPATH", None)
+    env.update(extra_env or {})
+    for name in unset:
+        env.pop(name, None)
     return subprocess.run(["bash", str(SUBMIT)], cwd=str(worktree), env=env,
                           capture_output=True, text=True, timeout=600)
 
@@ -116,3 +133,20 @@ def test_a_missing_assertion_script_is_fatal_not_a_warning(tmp_path):
     assert r.returncode != 0, combined
     assert "UNVERIFIED" in combined, combined
     assert PAST_THE_GATE not in combined, combined
+
+
+def test_stored_login_without_key_passes_credential_gate(tmp_path):
+    wt = tmp_path / "wt"
+    _fake_worktree(wt, _package(wt, stub_auth=True))
+    result = _run_submit(wt, extra_env={"STUB_AUTH_EXIT": "0"}, unset=("ANTHROPIC_API_KEY",))
+    assert "This run bills your claude.ai login." in result.stdout
+    assert "caps:" in result.stdout
+
+
+def test_no_credential_stops_before_caps(tmp_path):
+    wt = tmp_path / "wt"
+    _fake_worktree(wt, _package(wt, stub_auth=True))
+    result = _run_submit(wt, extra_env={"STUB_AUTH_EXIT": "1"}, unset=("ANTHROPIC_API_KEY",))
+    assert result.returncode == 78
+    assert "No credential was found." in result.stdout
+    assert "caps:" not in result.stdout

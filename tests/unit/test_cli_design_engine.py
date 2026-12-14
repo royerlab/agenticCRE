@@ -270,15 +270,16 @@ def test_default_engine_is_sdk():
         mock_client.assert_not_called()
 
 
-def test_design_pins_api_key_billing(monkeypatch):
+@pytest.mark.parametrize("args, target, thinking", _SDK_ENTRYPOINTS)
+def test_sdk_forwards_api_key_billing(args, target, thinking, monkeypatch):
     monkeypatch.delenv("ANTHROPIC_BASE_URL", raising=False)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sentinel-must-not-appear")
-    with patch("agenticcre.agent.AgenticCREAgent.run", new_callable=AsyncMock, return_value=_StubResult()) as run, \
-         patch("agenticcre.auth.login_available") as probe:
-        result = runner.invoke(cli_main.app, ["design", "--auth", "api-key", "--no-ui", "goal"])
+    with patch(target, new_callable=AsyncMock, return_value=_StubResult()) as run, \
+         patch("agenticcre.auth.stored_login") as probe:
+        result = runner.invoke(cli_main.app, [*args, "--auth", "api-key"])
     assert result.exit_code == 0
     assert run.await_args.kwargs["auth_mode"] == "api-key"
-    assert _plain(result.output).count("bills ANTHROPIC_API_KEY") == 1
+    assert "bills ANTHROPIC_API_KEY" not in result.output
     assert "sentinel-must-not-appear" not in result.output
     probe.assert_not_called()
 
@@ -293,15 +294,39 @@ def test_unknown_auth_mode_is_rejected(command):
     run.assert_not_awaited()
 
 
-@pytest.mark.parametrize("extra", [["--dry-run"], ["--demo"], ["--engine", "legacy"]])
-def test_auth_rejected_on_paths_that_ignore_it(extra):
+@pytest.mark.parametrize("mode", ["api-key", "auto"])
+@pytest.mark.parametrize("extra", [["--dry-run"], ["--engine", "legacy"]])
+def test_legacy_paths_accept_key_or_auto(mode, extra):
+    with patch("agenticcre.sdk.client.AgenticCREClient") as client, \
+         patch("agenticcre.cli.main._run_dry_run") as dry:
+        client.return_value.design.return_value = _StubResult()
+        result = runner.invoke(cli_main.app, ["design", "goal", "--no-ui", "--auth", mode, *extra])
+    assert result.exit_code == 0, result.output
+    if "--dry-run" in extra:
+        dry.assert_called_once()
+        client.assert_not_called()
+    else:
+        client.return_value.design.assert_called_once()
+        dry.assert_not_called()
+
+
+@pytest.mark.parametrize("mode, extra", [
+    ("login", ["--dry-run"]), ("login", ["--engine", "legacy"]),
+    ("login", ["--demo"]), ("auto", ["--demo"]), ("api-key", ["--demo"]),
+])
+def test_auth_rejected_on_paths_that_ignore_it(mode, extra):
     with patch("agenticcre.cli.main._run_dry_run") as dry, \
          patch("agenticcre.cli.main._run_demo_mode") as demo, \
          patch("agenticcre.cli.main._run_with_ui") as ui:
-        result = runner.invoke(cli_main.app, ["design", "--auth", "login", *extra, "goal"])
+        result = runner.invoke(cli_main.app, ["design", "--auth", mode, *extra, "goal"])
     assert result.exit_code == 2
     output = _plain(result.output)
-    assert "--auth" in output and "Only --engine sdk" in output
+    assert "--auth" in output
+    if "--demo" in extra:
+        assert "--demo replays recorded results and makes no model call" in output
+    else:
+        assert "bill ANTHROPIC_API_KEY through the legacy client" in output
+        assert "--auth api-key" in output
     dry.assert_not_called()
     demo.assert_not_called()
     ui.assert_not_called()
@@ -311,7 +336,7 @@ def test_auth_rejected_on_paths_that_ignore_it(extra):
 def test_missing_key_aborts_before_sdk_connection(args, monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_BASE_URL", raising=False)
-    with patch("agenticcre.agent.AgenticCREAgent.run") as run, \
+    with patch("agenticcre.agent.AgenticCREAgent._run_once_bidirectional") as run, \
          patch("claude_agent_sdk.ClaudeSDKClient") as client:
         result = runner.invoke(cli_main.app, [*args, "--auth", "api-key"])
     assert result.exit_code == 2
@@ -320,22 +345,32 @@ def test_missing_key_aborts_before_sdk_connection(args, monkeypatch):
     client.assert_not_called()
 
 
-@pytest.mark.parametrize("args", [["design", "goal"], ["stream", "goal", "--once"]])
-def test_streaming_paths_announce_login_once(args, monkeypatch):
+@pytest.mark.parametrize("args, mode", [
+    (["design", "goal"], "login"), (["stream", "goal", "--once"], "login"),
+    (["design", "goal", "--no-ui"], "api-key"),
+])
+def test_sdk_paths_announce_credential_once(args, mode, monkeypatch):
     monkeypatch.delenv("ANTHROPIC_BASE_URL", raising=False)
-    monkeypatch.setenv("AGENTICCRE_AUTH", "api-key")
+    monkeypatch.setenv("AGENTICCRE_AUTH", "api-key" if mode == "login" else "login")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sentinel-must-not-appear")
+    client_target = "agenticcre.agent.ClaudeSDKClient" if "--no-ui" in args else "claude_agent_sdk.ClaudeSDKClient"
     with patch("agenticcre.auth.resolve_claude_binary", return_value="/fake/claude"), \
-         patch("agenticcre.auth.login_available", return_value=True), \
+         patch("agenticcre.auth.stored_login", return_value="claude.ai login"), \
          patch("agenticcre.agent.get_stdio_mcp_configs", return_value={}), \
          patch("agenticcre.agent.AgenticCREAgent.get_design_result", return_value=_StubResult()), \
          patch("agenticcre.cli.stream.StreamingUI._print_final_result"), \
-         patch("claude_agent_sdk.ClaudeSDKClient") as client:
+         patch(client_target) as client:
         client.return_value.__aenter__.return_value = MagicMock(query=AsyncMock())
-        result = runner.invoke(cli_main.app, [*args, "--auth", "login"])
+        result = runner.invoke(cli_main.app, [*args, "--auth", mode])
     assert result.exit_code == 0
-    assert client.call_args.kwargs["options"].env["ANTHROPIC_API_KEY"] == ""
-    assert _plain(result.output).count("bills your claude.ai login") == 1
+    env = client.call_args.kwargs["options"].env
+    if mode == "login":
+        assert env["ANTHROPIC_API_KEY"] == ""
+        assert _plain(result.output).count("bills your claude.ai login") == 1
+    else:
+        assert "ANTHROPIC_API_KEY" not in env
+        assert _plain(result.output).count("bills ANTHROPIC_API_KEY") == 1
+    assert result.stderr.count("This run bills") == 1
     assert "sentinel-must-not-appear" not in result.output
 
 

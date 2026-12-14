@@ -27,6 +27,7 @@ import json
 import math
 import os
 import re
+import sys
 import tempfile
 import time
 import uuid
@@ -357,6 +358,7 @@ class AgenticCREAgent:
         self._gateway_config_dir: Optional[Path] = None
         self._provider_routing: Optional[Dict[str, str]] = None
         self._auth_resolution: Optional[AuthResolution] = None
+        self._auth_announced = False
         self._tool_failure_error: Optional[str] = None
         self._sequence_explanation: Optional[str] = None
         self._oracle_failure_error: Optional[str] = None
@@ -511,7 +513,7 @@ class AgenticCREAgent:
             env["ANTHROPIC_DEFAULT_OPUS_MODEL"] = self.role_agent_model
             env["ANTHROPIC_DEFAULT_SONNET_MODEL"] = self.role_agent_model
             env["ANTHROPIC_DEFAULT_HAIKU_MODEL"] = self.small_fast_model or self.role_agent_model
-            # Mask inherited credentials so a fallback to the first-party endpoint
+            # Withdraw inherited credentials so a fallback to the first-party endpoint
             # cannot silently succeed with the parent's key or OAuth token.
             env["ANTHROPIC_API_KEY"] = ""
             env["CLAUDE_CODE_OAUTH_TOKEN"] = ""
@@ -533,12 +535,17 @@ class AgenticCREAgent:
             env["DISABLE_PROMPT_CACHING"] = "1"
 
         resolution = resolve_auth(
-            self.auth_mode, gateway_configured=bool(base_url and source), cli_path=self.cli_path,
+            self.auth_mode,
+            gateway_configured=bool(base_url and source),
+            env={**os.environ, **env},
+            cli_path=self.cli_path,
         )
         self._auth_resolution = resolution
-        if resolution.mask_api_key:
-            # The SDK overlays options.env on the inherited environment. As in
-            # the gateway branch (#685), an empty value withdraws the parent's key.
+        if not self._auth_announced:
+            self._auth_announced = True
+            print(resolution.message, file=sys.stderr, flush=True)
+        if resolution.withdraw_api_key:
+            # An empty value in options.env withdraws the parent's key from the spawned CLI.
             env["ANTHROPIC_API_KEY"] = ""
 
         # Preserve tool-data and reference-path configuration for MCP server

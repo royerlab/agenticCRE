@@ -12,6 +12,9 @@ from typing import Dict, Mapping, Optional, Tuple
 AUTH_ENV_VAR = "AGENTICCRE_AUTH"
 AUTH_MODES = ("auto", "login", "api-key")
 API_KEY_ENV_VAR = "ANTHROPIC_API_KEY"
+TOKEN_ENV_VARS = ("ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN")
+CLAUDE_AI_LOGIN = "claude.ai login"
+CONSOLE_LOGIN = "Claude Console login"
 
 
 def find_claude_cli() -> Optional[str]:
@@ -75,7 +78,7 @@ def probe_cli_auth(
     )
 
 
-_login_cache: Dict[Tuple[str, str], bool] = {}
+_login_cache: Dict[Tuple[str, str], Optional[str]] = {}
 _probe_lock = Lock()
 
 
@@ -84,18 +87,21 @@ def reset_auth_probe_cache() -> None:
         _login_cache.clear()
 
 
-def login_available(binary: str) -> bool:
-    """Check the stored login without letting an inherited credential hide it."""
+def stored_login(binary: str) -> Optional[str]:
+    """Name the login stored for this binary, or None. Cached per (binary, CLAUDE_CONFIG_DIR)."""
     key = (binary, os.environ.get("CLAUDE_CONFIG_DIR", ""))
     with _probe_lock:
         if key not in _login_cache:
             env = os.environ.copy()
-            for name in (
-                API_KEY_ENV_VAR, "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL",
-            ):
+            for name in (API_KEY_ENV_VAR, *TOKEN_ENV_VARS, "ANTHROPIC_BASE_URL"):
                 env.pop(name, None)
             status = probe_cli_auth(binary, env=env)
-            _login_cache[key] = status is not None and status.auth_method == "claude.ai"
+            if status and status.auth_method == "claude.ai":
+                _login_cache[key] = CLAUDE_AI_LOGIN
+            elif status and status.auth_method == "api_key" and "managed key" in (status.api_key_source or "").lower():
+                _login_cache[key] = CONSOLE_LOGIN
+            else:
+                _login_cache[key] = None
         return _login_cache[key]
 
 
@@ -104,7 +110,7 @@ class AuthResolution:
     requested: str
     credential: str
     source: Optional[str]
-    mask_api_key: bool
+    withdraw_api_key: bool
     message: str
 
 
@@ -126,7 +132,7 @@ def resolve_auth(
     env: Optional[Mapping[str, str]] = None, binary: Optional[str] = None,
     cli_path: Optional[str] = None,
 ) -> AuthResolution:
-    """Prefer a configured gateway, then a stored login, then a metered key."""
+    """Prefer a configured gateway, then a bearer token, a stored login, and finally a metered key."""
     if env is None:
         env = os.environ
     mode = resolve_mode(mode, env)
@@ -138,7 +144,27 @@ def resolve_auth(
             )
         return AuthResolution(
             mode, "gateway", "gateway", False,
-            "This run goes to the configured gateway. Anthropic credentials are masked for this run.",
+            "This run goes to the configured gateway. Anthropic credentials are withdrawn "
+            "from the Claude CLI process for this run.",
+        )
+
+    for var in TOKEN_ENV_VARS:
+        if not env.get(var, "").strip():
+            continue
+        if mode == "login":
+            raise AuthResolutionError(
+                f"{var} outranks a stored login: the Claude CLI reports authMethod=oauth_token. "
+                f"Unset {var} (or drop --auth-token) to run on the login."
+            )
+        if mode == "api-key":
+            raise AuthResolutionError(
+                f"{var} outranks ANTHROPIC_API_KEY: the Claude CLI reports authMethod=oauth_token. "
+                f"Unset {var} to bill the key."
+            )
+        return AuthResolution(
+            mode, "auth-token", var, False,
+            f"This run bills the bearer token in {var}, not a stored login and not ANTHROPIC_API_KEY. "
+            f"Unset {var} to run on a stored login.",
         )
 
     key_set = bool(env.get(API_KEY_ENV_VAR, "").strip())
@@ -147,15 +173,21 @@ def resolve_auth(
         # pins one with --cli-path, and the bundled build can report a
         # different login (or be missing) on that machine.
         binary = binary or resolve_claude_binary(cli_path)
-        if binary and login_available(binary):
-            message = "This run bills your claude.ai login. "
+        login = stored_login(binary) if binary else None
+        if login:
+            message = f"This run bills your {login}"
+            if login == CONSOLE_LOGIN:
+                message += " (the managed key stored by agenticcre auth login --console)"
             if key_set:
-                message += "ANTHROPIC_API_KEY is set but masked for this run. Use --auth api-key to bill it instead."
+                message += (
+                    ". ANTHROPIC_API_KEY is set; this run withdraws it from the Claude CLI process. "
+                    "Use --auth api-key to bill it instead."
+                )
             else:
-                message += "For metered billing, set ANTHROPIC_API_KEY and pass --auth api-key."
-            return AuthResolution(mode, "login", "claude.ai login", key_set, message)
+                message += ". For metered billing, set ANTHROPIC_API_KEY and pass --auth api-key."
+            return AuthResolution(mode, "login", login, key_set, message)
         if mode == "login":
-            raise AuthResolutionError("No claude.ai login found. Run agenticcre auth login to sign in.")
+            raise AuthResolutionError("No claude.ai or Claude Console login found. Run agenticcre auth login to sign in.")
 
     if key_set:
         return AuthResolution(

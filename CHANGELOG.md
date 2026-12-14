@@ -8,7 +8,7 @@ The package version in `pyproject.toml` is 0.1.0. The repository has no version 
 
 ### Added
 
-- `agenticcre auth login` signs in through the browser and `agenticcre auth status` shows which credential a run will bill. The new `--auth` option on `design` and `stream` selects `auto`, `login` or `api-key` (#689).
+- `agenticcre auth login` signs in through the browser. `agenticcre auth status` and the SDK agent name the credential a run will bill. The default `auto` mode checks for a gateway, a bearer token, a stored claude.ai or Claude Console login, then `ANTHROPIC_API_KEY`, in that order. Bearer tokens are reported separately by source (`ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN`). On `design` and `stream`, use `--auth login` to request the login or `--auth api-key` to opt in to metered Anthropic API billing (#689).
 - Issue forms for bug reports and feature requests, and the issue template configuration, in `.github/ISSUE_TEMPLATE/`.
 - The pull request template in `.github/PULL_REQUEST_TEMPLATE.md`.
 - This changelog, `CHANGELOG.md`.
@@ -21,7 +21,7 @@ The package version in `pyproject.toml` is 0.1.0. The repository has no version 
 
 ### Changed
 
-- With no gateway configured, SDK runs now prefer a stored claude.ai login over an exported `ANTHROPIC_API_KEY`. **A batch or HPC script that exports a key and expects metered Anthropic billing must pass `--auth api-key` or export `AGENTICCRE_AUTH=api-key`.** (#689)
+- SDK runs prefer a stored login over an exported key everywhere, including batch and HPC. The repository's SLURM scripts run `python -m agenticcre.cli auth status` instead of testing `ANTHROPIC_API_KEY`: they accept either a stored login or a key, log the billing source and fail only when no credential resolves. When a login wins, the exported key is withdrawn from the Claude CLI process. Until #661 lands, the MCP configuration can still put the key on the `claude` command line, where it can be visible to `ps`. Verified on macOS only; the cluster paths are unverified (#689).
 - 25 user-facing documents under `docs/`, `examples/` and `scripts/` now give a placeholder, a repository-relative path or an environment variable where they quoted a path on a maintainer's cluster account.
 - `docs/guides/GENOME_WIDE_ANALYSIS.md` no longer points to a private plan file, and `docs/reference/agent-harness.md` no longer has the sentence that called it a handoff to a new session.
 - In 258 tracked files, comments and prose give a role where they named a person, and they no longer cite sibling working copies, scheduler job numbers or internal run labels. Where a manifest under `analysis/` pins the hash of an edited record, the pin changed with it.

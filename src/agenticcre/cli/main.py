@@ -28,7 +28,7 @@ except ImportError:
     sys.exit(1)
 
 from agenticcre import __version__
-from agenticcre.auth import AuthResolutionError, resolve_auth, resolve_mode
+from agenticcre.auth import AuthResolutionError, resolve_mode
 
 from .display import AgenticCREDisplay, TaskStatus
 from .orchestrator import CLIOrchestrator
@@ -48,9 +48,9 @@ app = typer.Typer(
 console = make_console()
 
 _AUTH_HELP = (
-    "Credential for the run: 'auto' (default: gateway if configured, else claude.ai login, "
-    "else ANTHROPIC_API_KEY), 'login', or 'api-key'. AGENTICCRE_AUTH sets the default. "
-    "'api-key' pins metered Anthropic API billing for batch and HPC callers."
+    "Credential for the run: 'auto' (default: gateway if configured, else a bearer token in "
+    "ANTHROPIC_AUTH_TOKEN, else a stored claude.ai or Console login, else ANTHROPIC_API_KEY), "
+    "'login', or 'api-key'. AGENTICCRE_AUTH sets the default. 'api-key' opts in to metered Anthropic API billing."
 )
 _BASE_URL_HELP = (
     "Gateway base URL that speaks the Anthropic Messages API. A bare OpenAI or Gemini API key "
@@ -162,12 +162,6 @@ def _parse_auth(auth: Optional[str]) -> str:
         return resolve_mode(auth)
     except ValueError as exc:
         raise typer.BadParameter(str(exc), param_hint="--auth") from exc
-
-
-def _print_auth(auth_mode: Optional[str], base_url: Optional[str]) -> None:
-    gateway = base_url or os.environ.get("ANTHROPIC_BASE_URL", "").strip()
-    resolution = resolve_auth(resolve_mode(auth_mode), gateway_configured=bool(gateway))
-    console.print(resolution.message, style="agcre.dim")
 
 
 def _parse_thinking(thinking: Optional[str]) -> Optional[Dict[str, Any]]:
@@ -333,12 +327,20 @@ def design(
     from agenticcre.sdk.execution_profile import EXECUTION_PROFILES
     auth_mode = _parse_auth(auth)
     thinking_config = _parse_thinking(thinking)
+    if auth is not None and demo:
+        raise typer.BadParameter("--demo replays recorded results and makes no model call.", param_hint="--auth")
+    if auth_mode == "login" and (dry_run or engine != "sdk"):
+        raise typer.BadParameter(
+            "--dry-run and --engine legacy bill ANTHROPIC_API_KEY through the legacy client. "
+            "Use --auth api-key there, or --engine sdk to run on a login.",
+            param_hint="--auth",
+        )
     # Only the SDK agent reads these; --dry-run, --demo and --engine legacy would
     # drop them and run against whatever credentials the shell already holds.
     # Refuse rather than route a run somewhere the caller did not ask for.
     supplied_routing = [
         name for name, value in (
-            ("--auth", auth), ("--base-url", base_url), ("--auth-token", auth_token),
+            ("--base-url", base_url), ("--auth-token", auth_token),
             ("--small-fast-model", small_fast_model), ("--role-agent-model", role_agent_model),
             ("--effort", effort), ("--thinking", thinking),
         ) if value is not None
@@ -744,7 +746,6 @@ def _run_with_ui(
             layout=_UI_OPTS.get("layout", "auto"),
         )
         try:
-            _print_auth(auth_mode, base_url)
             result = asyncio.run(ui.run_agent(
                 prompt=goal,
                 organism=organism,
@@ -759,7 +760,6 @@ def _run_with_ui(
                 base_url=base_url,
                 auth_token=auth_token,
                 auth_mode=auth_mode,
-                show_auth=False,
                 small_fast_model=small_fast_model,
                 role_agent_model=role_agent_model,
                 disable_prompt_caching=disable_prompt_caching,
@@ -881,7 +881,6 @@ def _run_plain(
         log_dir = str(output) if output else None
 
         try:
-            _print_auth(auth_mode, base_url)
             result = asyncio.run(AgenticCREAgent.run(
                 goal=goal,
                 organism=organism,
