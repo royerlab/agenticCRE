@@ -9,3 +9,6 @@ include data/task_to_celltype_mapping.json
 include data/celltype_to_task_mapping.json
 include data/celltype_tissue_groups_refined.json
 include data/atlases/atlas_registry.json
+# Recorded trajectories replayed by the credential-free demos.
+include data/demo/adaxial/trajectory.csv
+include data/demo/mhb/trajectory.csv

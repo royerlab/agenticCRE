@@ -169,8 +169,8 @@ class DemoRunner:
                 "tool": "PARSING GOAL",
                 "tools_considered": None,
                 "decision_factors": [
-                    "Target tissue: muscle (myotome)",
-                    "Developmental stage: 16hpf",
+                    f"Target tissue: {self.data.target_celltype}",
+                    f"Developmental stage: {self.data.timepoint}",
                     "Organism: zebrafish (Danio rerio)",
                     "Task type: tissue-specific enhancer design",
                 ],

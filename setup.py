@@ -16,6 +16,8 @@ RUNTIME_RESOURCES = (
     "data/celltype_to_task_mapping.json",
     "data/celltype_tissue_groups_refined.json",
     "data/atlases/atlas_registry.json",
+    "data/demo/adaxial/trajectory.csv",
+    "data/demo/mhb/trajectory.csv",
 )
 
 

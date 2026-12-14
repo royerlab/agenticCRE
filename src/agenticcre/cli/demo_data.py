@@ -2,7 +2,7 @@
 Demo data loading module for AgenticCRE demo mode.
 
 Loads pre-computed optimization results from session directories:
-- optimization_history.csv: ISM trajectory data
+- optimization_history.csv or trajectory.csv: ISM trajectory data
 - session_*/metadata.json: Session metadata (goal, session_id)
 - session_*/tool_calls.jsonl: Structured tool calls with reasoning
 - chain_of_thought_*.log: Human-readable log
@@ -17,6 +17,9 @@ from typing import Any, Dict, List, Optional
 import pandas as pd
 
 from agenticcre.data import paths
+
+
+SHIPPED_DEMO_TRAJECTORIES = ("adaxial", "mhb")
 
 
 @dataclass
@@ -174,19 +177,21 @@ def find_latest_session(data_dir: Path) -> Optional[Path]:
 
 def load_optimization_history(csv_path: Path) -> pd.DataFrame:
     """
-    Load and validate optimization_history.csv.
+    Load and validate an optimization history or recorded trajectory CSV.
 
     Required columns:
     - round: Optimization round number
     - position: Position being mutated
     - base: New base at position
-    - loss: Loss value
     - specificity: Specificity score
     - target_mean: Mean activity in target cells
     - background_mean: Mean activity in background cells
     - sequence: Current sequence
+
+    Optional columns:
     - time_elapsed: Time elapsed in seconds
     - converged: Whether optimization has converged
+    - loss: Optional, not read by this package
     """
     if not csv_path.exists():
         raise DemoDataValidationError(f"Optimization history not found: {csv_path}")
@@ -194,7 +199,7 @@ def load_optimization_history(csv_path: Path) -> pd.DataFrame:
     df = pd.read_csv(csv_path)
 
     required_columns = [
-        'round', 'position', 'base', 'loss', 'specificity',
+        'round', 'position', 'base', 'specificity',
         'target_mean', 'background_mean', 'sequence'
     ]
 
@@ -272,9 +277,12 @@ def load_prerun_results(data_dir: Path) -> PrerunData:
     """
     Load all pre-run results from a data directory.
 
+    Prefer optimization_history.csv when both CSVs exist. Logs and session
+    data are optional.
+
     Expected directory structure:
         data_dir/
-        ├── optimization_history.csv
+        ├── optimization_history.csv or trajectory.csv
         ├── chain_of_thought_*.log
         └── session_*/
             ├── metadata.json
@@ -297,11 +305,15 @@ def load_prerun_results(data_dir: Path) -> PrerunData:
     """
     data_dir = Path(data_dir)
 
-    if not data_dir.exists():
-        raise DemoDataValidationError(f"Data directory not found: {data_dir}")
-
-    # Load optimization history
     history_path = data_dir / "optimization_history.csv"
+    if not history_path.is_file():
+        history_path = data_dir / "trajectory.csv"
+    if not history_path.is_file():
+        raise DemoDataValidationError(
+            f"No optimization_history.csv or trajectory.csv in {data_dir}. "
+            "Pass --demo-data <dir> to replay a directory that holds one, or set "
+            "$AGENTICCRE_REPO_ROOT to a source checkout."
+        )
     optimization_history = load_optimization_history(history_path)
 
     # Find and load session data
@@ -350,15 +362,29 @@ def load_prerun_results(data_dir: Path) -> PrerunData:
     )
 
 
-def get_default_demo_data_dir() -> Path:
-    """Get the default demo data directory.
+def shipped_demo_dir(name: str = "adaxial") -> Path:
+    """Directory of a shipped demo trajectory, in a checkout or in a wheel.
 
-    ``results/`` is a run-output tree, not a packaged resource, so an installed
-    user points at it with ``$AGENTICCRE_REPO_ROOT``. Resolving through the
-    central resolver keeps that one override working for every data read.
-    The ``results/`` directory is gitignored and absent in a fresh clone.
+    ``setup.py`` lists each ``data/demo/<name>/trajectory.csv`` in
+    ``RUNTIME_RESOURCES``, which ``build_py`` copies into
+    ``agenticcre/_resources``, so ``repo_path`` finds it either way.
     """
-    return paths.repo_path("results", "muscle-enhancer-test")
+    if name not in SHIPPED_DEMO_TRAJECTORIES:
+        raise ValueError(
+            f"Unknown demo trajectory {name!r}; this package ships "
+            f"{', '.join(SHIPPED_DEMO_TRAJECTORIES)}."
+        )
+    return paths.repo_path("data", "demo", name)
+
+
+def get_default_demo_data_dir() -> Path:
+    """Return the adaxial replay directory shipped in the checkout and wheel.
+
+    The wheel includes this directory through ``RUNTIME_RESOURCES``. Adaxial
+    cells are the zebrafish slow-muscle precursor population, which makes
+    this trajectory the default for the muscle-focused demo goal.
+    """
+    return shipped_demo_dir()
 
 
 def validate_demo_data(data: PrerunData) -> List[str]:
