@@ -29,6 +29,7 @@ except ImportError:
     sys.exit(1)
 
 from agenticcre import __version__
+from agenticcre.auth import AuthResolutionError, resolve_auth, resolve_mode
 
 from .display import AgenticCREDisplay, TaskStatus
 from .orchestrator import CLIOrchestrator
@@ -46,6 +47,16 @@ app = typer.Typer(
 )
 
 console = make_console()
+
+_AUTH_HELP = (
+    "Credential for the run: 'auto' (default: gateway if configured, else claude.ai login, "
+    "else ANTHROPIC_API_KEY), 'login', or 'api-key'. AGENTICCRE_AUTH sets the default. "
+    "'api-key' pins metered Anthropic API billing for batch and HPC callers."
+)
+_BASE_URL_HELP = (
+    "Gateway base URL that speaks the Anthropic Messages API. A bare OpenAI or Gemini API key "
+    "does NOT configure this transport. See docs/reference/llm-provider-compatibility.md for tested aliases."
+)
 
 # Module-level UI options set by the `main()` callback so that
 # `print_banner()` and the shared `console` reflect the global flags
@@ -145,6 +156,19 @@ def _prepare_cassette_output(output: Path, importing: bool) -> None:
             return
     if importing:
         raise typer.BadParameter(f"{destination} already exists and is not a generated cassette export.")
+
+
+def _parse_auth(auth: Optional[str]) -> str:
+    try:
+        return resolve_mode(auth)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc), param_hint="--auth") from exc
+
+
+def _print_auth(auth_mode: Optional[str], base_url: Optional[str]) -> None:
+    gateway = base_url or os.environ.get("ANTHROPIC_BASE_URL", "").strip()
+    resolution = resolve_auth(resolve_mode(auth_mode), gateway_configured=bool(gateway))
+    console.print(resolution.message, style="agcre.dim")
 
 
 def _parse_thinking(thinking: Optional[str]) -> Optional[Dict[str, Any]]:
@@ -286,10 +310,11 @@ def design(
         help="Training objective for Ledidi on an imported reporter. Defaults to simple. "
              "log_gap uses natural logs and epsilon 0.1.",
     ),
-    base_url: Optional[str] = typer.Option(None, "--base-url", help="SDK gateway base URL."),
+    auth: Optional[str] = typer.Option(None, "--auth", help=_AUTH_HELP),
+    base_url: Optional[str] = typer.Option(None, "--base-url", help=_BASE_URL_HELP),
     auth_token: Optional[str] = typer.Option(None, "--auth-token", help="SDK gateway auth token."),
-    small_fast_model: Optional[str] = typer.Option(None, "--small-fast-model", help="Model for small, fast tasks."),
-    role_agent_model: Optional[str] = typer.Option(None, "--role-agent-model", help="Model for role agents."),
+    small_fast_model: Optional[str] = typer.Option(None, "--small-fast-model", help="Gateway model for small, fast tasks."),
+    role_agent_model: Optional[str] = typer.Option(None, "--role-agent-model", help="Gateway model for role agents."),
     effort: Optional[str] = typer.Option(None, "--effort", help="Reasoning effort (default: xhigh)."),
     thinking: Optional[str] = typer.Option(None, "--thinking", help="Set thinking to adaptive or disabled."),
     no_prompt_cache: bool = typer.Option(
@@ -310,13 +335,14 @@ def design(
         agenticcre design --demo --demo-speed 10 "Design muscle promoter"  # Fast playback
     """
     from agenticcre.sdk.execution_profile import EXECUTION_PROFILES
+    auth_mode = _parse_auth(auth)
     thinking_config = _parse_thinking(thinking)
     # Only the SDK agent reads these; --dry-run, --demo and --engine legacy would
     # drop them and run against whatever credentials the shell already holds.
     # Refuse rather than route a run somewhere the caller did not ask for.
     supplied_routing = [
         name for name, value in (
-            ("--base-url", base_url), ("--auth-token", auth_token),
+            ("--auth", auth), ("--base-url", base_url), ("--auth-token", auth_token),
             ("--small-fast-model", small_fast_model), ("--role-agent-model", role_agent_model),
             ("--effort", effort), ("--thinking", thinking),
         ) if value is not None
@@ -424,6 +450,7 @@ def design(
         _run_plain(goal, organism, model, max_turns, output, verbose, execution, slurm_poll, engine, optimizer,
                    execution_profile=execution_profile, reporter_cassette=reporter_cassette,
                    cassette_ledidi_objective=cassette_ledidi_objective,
+                   auth_mode=auth_mode,
                    base_url=base_url, auth_token=auth_token, small_fast_model=small_fast_model,
                    role_agent_model=role_agent_model, effort=effort, thinking=thinking_config,
                    disable_prompt_caching=no_prompt_cache)
@@ -431,6 +458,7 @@ def design(
         _run_with_ui(goal, organism, model, max_turns, output, verbose, execution, slurm_poll, engine, optimizer,
                      execution_profile=execution_profile, reporter_cassette=reporter_cassette,
                      cassette_ledidi_objective=cassette_ledidi_objective,
+                     auth_mode=auth_mode,
                      base_url=base_url, auth_token=auth_token, small_fast_model=small_fast_model,
                      role_agent_model=role_agent_model, effort=effort, thinking=thinking_config,
                      disable_prompt_caching=no_prompt_cache)
@@ -688,6 +716,7 @@ def _run_with_ui(
     cassette_ledidi_objective: Optional[str] = None,
     base_url: Optional[str] = None,
     auth_token: Optional[str] = None,
+    auth_mode: Optional[str] = None,
     small_fast_model: Optional[str] = None,
     role_agent_model: Optional[str] = None,
     effort: Optional[str] = None,
@@ -727,6 +756,7 @@ def _run_with_ui(
             layout=_UI_OPTS.get("layout", "auto"),
         )
         try:
+            _print_auth(auth_mode, base_url)
             result = asyncio.run(ui.run_agent(
                 prompt=goal,
                 organism=organism,
@@ -740,11 +770,15 @@ def _run_with_ui(
                 cassette_ledidi_objective=cassette_ledidi_objective,
                 base_url=base_url,
                 auth_token=auth_token,
+                auth_mode=auth_mode,
+                show_auth=False,
                 small_fast_model=small_fast_model,
                 role_agent_model=role_agent_model,
                 disable_prompt_caching=disable_prompt_caching,
                 **_reasoning_overrides(effort, thinking),
             ))
+        except AuthResolutionError as exc:
+            raise typer.BadParameter(str(exc), param_hint="--auth") from exc
         except KeyboardInterrupt:
             console.print("\n[yellow]Design cancelled by user[/yellow]")
             raise typer.Exit(130)
@@ -824,6 +858,7 @@ def _run_plain(
     cassette_ledidi_objective: Optional[str] = None,
     base_url: Optional[str] = None,
     auth_token: Optional[str] = None,
+    auth_mode: Optional[str] = None,
     small_fast_model: Optional[str] = None,
     role_agent_model: Optional[str] = None,
     effort: Optional[str] = None,
@@ -860,26 +895,31 @@ def _run_plain(
 
         log_dir = str(output) if output else None
 
-        result = asyncio.run(AgenticCREAgent.run(
-            goal=goal,
-            organism=organism,
-            model=model,
-            verbose=True,
-            log_dir=log_dir,
-            max_turns=max_turns,
-            confirm_design_plan=False,
-            clarify_at_start=False,
-            execution_profile=execution_profile,
-            reporter_cassette=reporter_cassette,
-            cassette_optimizer=optimizer if reporter_cassette else "ism",
-            cassette_ledidi_objective=cassette_ledidi_objective,
-            base_url=base_url,
-            auth_token=auth_token,
-            small_fast_model=small_fast_model,
-            role_agent_model=role_agent_model,
-            disable_prompt_caching=disable_prompt_caching,
-            **_reasoning_overrides(effort, thinking),
-        ))
+        try:
+            _print_auth(auth_mode, base_url)
+            result = asyncio.run(AgenticCREAgent.run(
+                goal=goal,
+                organism=organism,
+                model=model,
+                verbose=True,
+                log_dir=log_dir,
+                max_turns=max_turns,
+                confirm_design_plan=False,
+                clarify_at_start=False,
+                execution_profile=execution_profile,
+                reporter_cassette=reporter_cassette,
+                cassette_optimizer=optimizer if reporter_cassette else "ism",
+                cassette_ledidi_objective=cassette_ledidi_objective,
+                base_url=base_url,
+                auth_token=auth_token,
+                auth_mode=auth_mode,
+                small_fast_model=small_fast_model,
+                role_agent_model=role_agent_model,
+                disable_prompt_caching=disable_prompt_caching,
+                **_reasoning_overrides(effort, thinking),
+            ))
+        except AuthResolutionError as exc:
+            raise typer.BadParameter(str(exc), param_hint="--auth") from exc
 
         if result is None:
             _exit_for_result(result)
@@ -1264,10 +1304,11 @@ def stream_design(
         "tool-only", "--execution-profile",
         help="SDK tools: 'tool-only' (default) or 'trusted-shell' (unrestricted shell access).",
     ),
-    base_url: Optional[str] = typer.Option(None, "--base-url", help="SDK gateway base URL."),
+    auth: Optional[str] = typer.Option(None, "--auth", help=_AUTH_HELP),
+    base_url: Optional[str] = typer.Option(None, "--base-url", help=_BASE_URL_HELP),
     auth_token: Optional[str] = typer.Option(None, "--auth-token", help="SDK gateway auth token."),
-    small_fast_model: Optional[str] = typer.Option(None, "--small-fast-model", help="Model for small, fast tasks."),
-    role_agent_model: Optional[str] = typer.Option(None, "--role-agent-model", help="Model for role agents."),
+    small_fast_model: Optional[str] = typer.Option(None, "--small-fast-model", help="Gateway model for small, fast tasks."),
+    role_agent_model: Optional[str] = typer.Option(None, "--role-agent-model", help="Gateway model for role agents."),
     effort: Optional[str] = typer.Option(None, "--effort", help="Reasoning effort (default: xhigh)."),
     thinking: Optional[str] = typer.Option(None, "--thinking", help="Set thinking to adaptive or disabled."),
     no_prompt_cache: bool = typer.Option(
@@ -1302,6 +1343,7 @@ def stream_design(
     from .stream import StreamingUI
 
     from agenticcre.sdk.execution_profile import EXECUTION_PROFILES
+    auth_mode = _parse_auth(auth)
     thinking_config = _parse_thinking(thinking)
     if execution_profile not in EXECUTION_PROFILES:
         raise typer.BadParameter(f"Choose one of {EXECUTION_PROFILES}", param_hint="--execution-profile")
@@ -1315,23 +1357,27 @@ def stream_design(
         layout=_UI_OPTS.get("layout", "auto"),
     )
 
-    result = asyncio.run(
-        ui.run_agent(
-            prompt=prompt,
-            organism=organism,
-            model=model,
-            max_turns=max_turns,
-            log_dir=str(log_dir) if log_dir else None,
-            repl=repl,
-            execution_profile=execution_profile,
-            base_url=base_url,
-            auth_token=auth_token,
-            small_fast_model=small_fast_model,
-            role_agent_model=role_agent_model,
-            disable_prompt_caching=no_prompt_cache,
-            **_reasoning_overrides(effort, thinking_config),
+    try:
+        result = asyncio.run(
+            ui.run_agent(
+                prompt=prompt,
+                organism=organism,
+                model=model,
+                max_turns=max_turns,
+                log_dir=str(log_dir) if log_dir else None,
+                repl=repl,
+                execution_profile=execution_profile,
+                base_url=base_url,
+                auth_token=auth_token,
+                auth_mode=auth_mode,
+                small_fast_model=small_fast_model,
+                role_agent_model=role_agent_model,
+                disable_prompt_caching=no_prompt_cache,
+                **_reasoning_overrides(effort, thinking_config),
+            )
         )
-    )
+    except AuthResolutionError as exc:
+        raise typer.BadParameter(str(exc), param_hint="--auth") from exc
     if not repl:
         _exit_for_result(result)
 
@@ -1708,7 +1754,9 @@ def main(
 
 # Register `agenticcre fetch-data` (manifest-driven external-data downloader).
 from agenticcre.cli.fetch_data import register as _register_fetch_data  # noqa: E402
+from agenticcre.cli.auth import register as _register_auth  # noqa: E402
 _register_fetch_data(app)
+_register_auth(app)
 
 
 def cli():

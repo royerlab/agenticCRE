@@ -14,7 +14,7 @@ in every mode and produced ZERO eval-gradable artifacts.
 """
 
 import re
-from unittest.mock import patch, AsyncMock
+from unittest.mock import patch, AsyncMock, MagicMock
 
 import pytest
 from typer.testing import CliRunner
@@ -268,6 +268,75 @@ def test_default_engine_is_sdk():
         # sdk default model is opus-4-7 (no raw temperature sent)
         assert mock_run.await_args.kwargs["model"] == "claude-opus-4-7"
         mock_client.assert_not_called()
+
+
+def test_design_pins_api_key_billing(monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_BASE_URL", raising=False)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sentinel-must-not-appear")
+    with patch("agenticcre.agent.AgenticCREAgent.run", new_callable=AsyncMock, return_value=_StubResult()) as run, \
+         patch("agenticcre.auth.login_available") as probe:
+        result = runner.invoke(cli_main.app, ["design", "--auth", "api-key", "--no-ui", "goal"])
+    assert result.exit_code == 0
+    assert run.await_args.kwargs["auth_mode"] == "api-key"
+    assert _plain(result.output).count("bills ANTHROPIC_API_KEY") == 1
+    assert "sentinel-must-not-appear" not in result.output
+    probe.assert_not_called()
+
+
+@pytest.mark.parametrize("command", ["design", "stream"])
+def test_unknown_auth_mode_is_rejected(command):
+    with patch("agenticcre.cli.stream.StreamingUI.run_agent") as run:
+        result = runner.invoke(cli_main.app, [command, "--auth", "bogus", "goal"])
+    assert result.exit_code == 2
+    output = _plain(result.output)
+    assert all(word in output for word in ("--auth", "auto", "login", "api-key"))
+    run.assert_not_awaited()
+
+
+@pytest.mark.parametrize("extra", [["--dry-run"], ["--demo"], ["--engine", "legacy"]])
+def test_auth_rejected_on_paths_that_ignore_it(extra):
+    with patch("agenticcre.cli.main._run_dry_run") as dry, \
+         patch("agenticcre.cli.main._run_demo_mode") as demo, \
+         patch("agenticcre.cli.main._run_with_ui") as ui:
+        result = runner.invoke(cli_main.app, ["design", "--auth", "login", *extra, "goal"])
+    assert result.exit_code == 2
+    output = _plain(result.output)
+    assert "--auth" in output and "Only --engine sdk" in output
+    dry.assert_not_called()
+    demo.assert_not_called()
+    ui.assert_not_called()
+
+
+@pytest.mark.parametrize("args", [args for args, _, _ in _SDK_ENTRYPOINTS])
+def test_missing_key_aborts_before_sdk_connection(args, monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_BASE_URL", raising=False)
+    with patch("agenticcre.agent.AgenticCREAgent.run") as run, \
+         patch("claude_agent_sdk.ClaudeSDKClient") as client:
+        result = runner.invoke(cli_main.app, [*args, "--auth", "api-key"])
+    assert result.exit_code == 2
+    assert "ANTHROPIC_API_KEY" in _plain(result.output)
+    run.assert_not_awaited()
+    client.assert_not_called()
+
+
+@pytest.mark.parametrize("args", [["design", "goal"], ["stream", "goal", "--once"]])
+def test_streaming_paths_announce_login_once(args, monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_BASE_URL", raising=False)
+    monkeypatch.setenv("AGENTICCRE_AUTH", "api-key")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sentinel-must-not-appear")
+    with patch("agenticcre.auth.resolve_claude_binary", return_value="/fake/claude"), \
+         patch("agenticcre.auth.login_available", return_value=True), \
+         patch("agenticcre.agent.get_stdio_mcp_configs", return_value={}), \
+         patch("agenticcre.agent.AgenticCREAgent.get_design_result", return_value=_StubResult()), \
+         patch("agenticcre.cli.stream.StreamingUI._print_final_result"), \
+         patch("claude_agent_sdk.ClaudeSDKClient") as client:
+        client.return_value.__aenter__.return_value = MagicMock(query=AsyncMock())
+        result = runner.invoke(cli_main.app, [*args, "--auth", "login"])
+    assert result.exit_code == 0
+    assert client.call_args.kwargs["options"].env["ANTHROPIC_API_KEY"] == ""
+    assert _plain(result.output).count("bills your claude.ai login") == 1
+    assert "sentinel-must-not-appear" not in result.output
 
 
 def test_legacy_engine_default_model_is_temperature_safe():
