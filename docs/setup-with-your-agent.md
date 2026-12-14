@@ -230,15 +230,26 @@ Exit `0`. Two outcomes, and they mean different things:
   This is the credential a run will use, and it bills that account's subscription. There
   is nothing to ask the human for. Tell them which account it is and move on.
 - **`Auth token: claude.ai · not in use` / `API key: ANTHROPIC_API_KEY`** — an API key is
-  exported in this shell and **it silently overrides the browser login.** Runs will be
-  metered against the key, not the subscription. Nothing warns about this anywhere else.
+  exported in this shell and it wins **for the bare CLI**. It no longer wins for an
+  `agenticcre` run: a stored login is preferred and the key is withdrawn from the Claude
+  CLI process for that run. Do not report this outcome as "the key will be billed" — ask
+  the repository itself, which answers for the run and sends nothing:
+
+```bash
+agenticcre auth status
+```
+
+Exit `0` when a credential resolves, `1` when none does. Its sentence is the answer; it
+names the credential, and says when an exported key is being withdrawn. `--dry-run` and
+`--engine legacy` are the exception: they take an older code path that bills a key or
+token from the environment.
 
 The bundled CLI and a globally installed `claude` share one credential store, so if the
 human already signed in with `claude`, the bundled one is signed in too. You can confirm
 with the global binary if it exists (`claude auth status --text`, exit `0`); it reports
 the same login.
 
-If the second outcome appeared, find out whether the override is permanent:
+If the second outcome appeared, find out whether the exported key is permanent:
 
 ```bash
 test -n "${ANTHROPIC_API_KEY-}" && echo "ANTHROPIC_API_KEY: set" || echo "ANTHROPIC_API_KEY: unset"
@@ -250,13 +261,14 @@ done; echo "scan complete"
 
 Exit `0`. The first line tells you whether a key is live in this shell. The loop names any
 shell startup file that sets one — never its value, and you must not read the value out of
-those files either. If a startup file sets it, every future terminal will bill the key
-instead of the subscription, and the human should know that. **Report it. Do not edit the
-file.**
+those files either. If a startup file sets it, every future terminal starts with that key
+exported — which still decides `--dry-run` and `--engine legacy`, and still bills if
+anyone passes `--auth api-key` — and the human should know that. **Report it. Do not edit
+the file.**
 
 **Then tell the human, in one plain sentence, which credential a run on this machine would
-bill.** Not "credentials are configured". Name it: the account from `Login method`, or the
-API key, and say which one is winning if both exist.
+bill.** Not "credentials are configured". Use the sentence `agenticcre auth status`
+printed, which already names the winner when both exist.
 
 **If `auth status` shows no login and no key:** do not ask for an API key. Tell the human
 they can do everything in step 7 for free, that a laptop design run does not currently

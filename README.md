@@ -218,19 +218,29 @@ Either route gets you to the same place. The two executables read the same store
 on a machine that has both, `auth status --text` reports the same account through either.
 That login is kept outside the project and survives new terminals.
 
-**An exported `ANTHROPIC_API_KEY` silently overrides that login.** Nothing warns you; the
-run simply bills the key instead. `auth status --text` is how you see which one wins. With
-a key exported it reads:
+**With both a login and an exported `ANTHROPIC_API_KEY`, the login wins.** AgenticCRE
+prefers the stored login and withdraws the key from the Claude CLI process for that run,
+and it prints one sentence naming the credential before it sends anything. To see which
+one a run would bill, without sending anything:
+
+```bash
+agenticcre auth status
+```
+
+With both present it reads (long lines wrap in your terminal):
 
 ```
-Auth token: claude.ai · not in use
-API key: ANTHROPIC_API_KEY
+Claude CLI: <path to the bundled claude>
+This run bills your claude.ai login. ANTHROPIC_API_KEY is set; this run withdraws it from the Claude CLI process. Use --auth api-key to bill it instead.
+The Claude CLI on its own reports authMethod=api_key from ANTHROPIC_API_KEY; this run withdraws that variable from its process.
 ```
 
-If that is not what you wanted, run `unset ANTHROPIC_API_KEY` in this terminal and check
-the status again.
+The second line is why `claude auth status --text` can still report the key: the Claude
+CLI on its own prefers an exported key, and AgenticCRE is what takes it back out for the
+run. To bill the key instead, pass `--auth api-key` to `agenticcre design` or
+`agenticcre stream`, or set `AGENTICCRE_AUTH=api-key`.
 
-Use an API key when you want metered or batch billing, when the sign-in browser is not
+Use an API key when you want metered billing, when the sign-in browser is not
 available, or for `agenticcre design --dry-run`, which takes an older code path that bills
 a key or token from your environment rather than the stored browser login. Create one in
 the
