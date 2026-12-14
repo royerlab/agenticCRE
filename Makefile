@@ -2,9 +2,9 @@
 # AgenticCRE — developer & environment Makefile
 #
 #   make help     →  list every target (default)
-#   make doctor   →  check your environment (HPC or laptop), PASS/FAIL per item
+#   make doctor   →  detect conda or venv/uv and check the environment
 #
-# AgenticCRE runs on one of three Python environments depending on what you do:
+# The conda targets support three named environments:
 #
 #   ENV name          where        what it covers
 #   ---------------   ----------   --------------------------------------------
@@ -20,8 +20,9 @@
 # IMPORTANT — Makefiles cannot `conda activate` / `source` into your shell.
 # Each recipe line is a throwaway subshell. Env-bound targets run via
 # `conda run -n <env>` ONLY when that env exists; otherwise (CI, or an already-
-# activated shell) they run with the tools already on your PATH. The `activate`
-# target only PRINTS the command for you to source yourself.
+# activated shell) they run with the tools already on your PATH. For diagnostics,
+# doctor can also probe a local .venv before activation. The `activate` target
+# only PRINTS the command for you to source yourself.
 # ===========================================================================
 
 PACKAGE_NAME   := agenticcre
@@ -48,6 +49,22 @@ endif
 # CI, which has no `agenticcre-local` conda env.
 CONDA_RUN := $(shell command -v conda >/dev/null 2>&1 && conda env list 2>/dev/null | awk '{print $$1}' | grep -qx "$(ENV)" && echo "conda run --no-capture-output -n $(ENV)")
 
+# Prefer the same named env as the other targets, even inside an active venv.
+DOCTOR_VENV := $(if $(VIRTUAL_ENV),$(VIRTUAL_ENV),$(if $(wildcard .venv/.),$(CURDIR)/.venv))
+ifneq ($(CONDA_RUN),)
+DOCTOR_ROUTE  := conda (env '$(ENV)')
+DOCTOR_PYTHON := $(CONDA_RUN) python
+DOCTOR_IMPORT_HINT := run 'make install ENV=$(ENV)'
+else ifneq ($(DOCTOR_VENV),)
+DOCTOR_ROUTE  := venv/uv ($(DOCTOR_VENV))
+DOCTOR_PYTHON := "$(DOCTOR_VENV)/bin/python"
+DOCTOR_IMPORT_HINT := activate the venv and run uv pip install -e '.[dev]'
+else
+DOCTOR_ROUTE  := none detected (no active venv, no conda env '$(ENV)')
+DOCTOR_PYTHON := $(shell command -v python >/dev/null 2>&1 && echo python || echo python3)
+DOCTOR_IMPORT_HINT := see the setup instructions above
+endif
+
 .DEFAULT_GOAL := help
 
 # ===========================================================================
@@ -65,16 +82,21 @@ help:  ## Show this help (default target)
 	@echo "New here?  Run 'make doctor' to check your setup, then 'make env-hpc' or 'make env-laptop'."
 
 .PHONY: doctor
-doctor:  ## Check environment: module/conda/GPU/SLURM/API key/Claude CLI/import (never aborts)
+doctor:  ## Detect conda or venv/uv and check environment, SDK CLI and import (never aborts)
 	@echo "── AgenticCRE environment check (ENV=$(ENV)) ──────────────────────────"
+	@echo "  install route : $(DOCTOR_ROUTE)"
 	@printf "  module system : "; [ -n "$$MODULESHOME" ] && echo "PASS (HPC, MODULESHOME=$$MODULESHOME)" || echo "absent (laptop / not loaded)"
-	@printf "  conda         : "; command -v conda >/dev/null 2>&1 && echo "PASS ($$(conda --version 2>/dev/null))" || echo "FAIL  → on HPC run 'module load anaconda'; on laptop install miniconda"
+ifneq ($(CONDA_RUN),)
+	@printf "  conda         : "; version=$$(conda --version 2>/dev/null) && echo "PASS ($$version)" || echo "FAIL  → on HPC run 'module load anaconda'; on laptop install miniconda"
 	@printf "  env '$(ENV)'   : "; conda env list 2>/dev/null | awk '{print $$1}' | grep -qx '$(ENV)' && echo "PASS" || echo "MISSING → run 'make env-hpc' or 'make env-laptop'"
+else ifeq ($(DOCTOR_VENV),)
+	@echo "  setup         : HPC: module load anaconda && make env-hpc | laptop: uv venv && uv pip install -e '.[dev]' or make env-laptop"
+endif
 	@printf "  GPU           : "; command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi -L >/dev/null 2>&1 && echo "PASS ($$(nvidia-smi -L 2>/dev/null | head -1))" || echo "none (CPU-only; GPU tools must run on HPC/SLURM)"
 	@printf "  SLURM (sbatch): "; command -v sbatch >/dev/null 2>&1 && echo "PASS" || echo "absent (no SLURM offload)"
 	@printf "  ANTHROPIC key : "; [ -n "$$ANTHROPIC_API_KEY" ] && echo "PASS (set)" || echo "FAIL  → export ANTHROPIC_API_KEY=sk-ant-..."
-	@$(CONDA_RUN) python -c 'from pathlib import Path; import claude_agent_sdk; p = Path(claude_agent_sdk.__file__).parent / "_bundled" / "claude"; print("  SDK CLI       : " + ("PASS (bundled)" if p.is_file() else "MISSING (reinstall claude-agent-sdk)"))' 2>/dev/null || echo "  SDK CLI       : unavailable (install the package environment)"
-	@printf "  agenticcre    : "; conda run -n $(ENV) python -c 'import agenticcre,sys; print("PASS", agenticcre.__file__)' 2>/dev/null || echo "FAIL  → run 'make install ENV=$(ENV)'"
+	@$(DOCTOR_PYTHON) -c 'from pathlib import Path; import claude_agent_sdk; p = Path(claude_agent_sdk.__file__).parent / "_bundled" / "claude"; print("  SDK CLI       : " + ("PASS (bundled)" if p.is_file() else "MISSING (reinstall claude-agent-sdk)"))' 2>/dev/null || echo "  SDK CLI       : unavailable (install the package environment)"
+	@printf "  agenticcre    : "; $(DOCTOR_PYTHON) -c 'import agenticcre; print("PASS", agenticcre.__file__)' 2>/dev/null || echo "FAIL  → $(DOCTOR_IMPORT_HINT)"
 	@echo "──────────────────────────────────────────────────────────────────────"
 
 .PHONY: activate
