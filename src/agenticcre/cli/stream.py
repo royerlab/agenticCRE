@@ -46,6 +46,7 @@ from rich.prompt import Prompt
 from rich.rule import Rule
 from rich.text import Text
 
+from agenticcre.auth import resolve_auth
 from agenticcre.cli import dashboard
 from agenticcre.cli.theme import make_console
 from agenticcre.hooks import _strip_mcp_prefix
@@ -147,11 +148,13 @@ class StreamingUI:
         cassette_ledidi_objective: Optional[str] = None,
         base_url: Optional[str] = None,
         auth_token: Optional[str] = None,
+        auth_mode: Optional[str] = None,
         small_fast_model: Optional[str] = None,
         role_agent_model: Optional[str] = None,
         effort: Optional[str] = None,
         thinking: Optional[Dict[str, Any]] = None,
         disable_prompt_caching: bool = False,
+        show_auth: bool = True,
     ):
         """Run the agent with streaming UI, Claude-Code-style.
 
@@ -233,6 +236,7 @@ class StreamingUI:
             cassette_ledidi_objective=cassette_ledidi_objective,
             base_url=base_url,
             auth_token=auth_token,
+            auth_mode=auth_mode,
             small_fast_model=small_fast_model,
             role_agent_model=role_agent_model,
             disable_prompt_caching=disable_prompt_caching,
@@ -245,6 +249,12 @@ class StreamingUI:
         # Name the model that will actually be billed, before the first query.
         self.console.print(Text(f"Model: {agent.model}", style="agcre.dim"))
         options = agent._build_options(prompt)
+        if show_auth:
+            resolution = agent._auth_resolution
+            if resolution is None:
+                gateway, source = agent._resolve_routing()
+                resolution = resolve_auth(agent.auth_mode, gateway_configured=bool(gateway and source))
+            self.console.print(Text(resolution.message, style="agcre.dim"))
         self._allowed_tools = list(options.allowed_tools)
         if log_dir:
             self.console.print(

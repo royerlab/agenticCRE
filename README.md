@@ -413,7 +413,23 @@ For a fresh, dependency-complete Linux wheel check outside the checkout, use the
 ### Set up access to the language model
 
 `agenticcre design` and `agenticcre stream` use Claude through the Claude Agent SDK
-by default. For a first installation, create an API key in [Claude Console](https://platform.claude.com/settings/keys).
+by default. Use `agenticcre auth status` to see which credential a run will bill
+before you spend anything. The check runs locally.
+
+**1. Sign in with a Claude subscription (default).** Run `agenticcre auth login`
+and follow the browser prompts to sign in to claude.ai. Then check the result.
+
+```bash
+agenticcre auth login
+agenticcre auth status
+```
+
+Unless you configure a gateway, AgenticCRE prefers your stored claude.ai login.
+When a login is available, AgenticCRE masks an exported `ANTHROPIC_API_KEY` for
+the run and leaves your shell unchanged. Use `--auth login` to require a login
+and stop if one is unavailable.
+
+**2. Use metered Anthropic API billing.** Create an API key in [Claude Console](https://platform.claude.com/settings/keys).
 In the terminal where you will run AgenticCRE, enter the key at the hidden prompt below (Bash or zsh).
 The key is available for that shell session. If your environment already supplies
 `ANTHROPIC_API_KEY`, skip this step. [Agent SDK authentication](https://code.claude.com/docs/en/agent-sdk/quickstart#authenticate)
@@ -425,6 +441,11 @@ printf '\n' >&2
 export ANTHROPIC_API_KEY
 ```
 
+Without a gateway or stored login, AgenticCRE uses the exported key automatically.
+To pin metered API billing even when a login exists, pass `--auth api-key` to
+`design` or `stream`, or set `export AGENTICCRE_AUTH=api-key` in your batch or HPC
+script. This mode stops if the key is missing or a gateway is configured.
+
 The SDK includes the Claude CLI. An explicit `AGENTICCRE_CLAUDE_BIN` overrides the
 bundled executable. With their default Claude model, `design --dry-run` and
 `design --engine legacy` also make live API calls and use the Anthropic key.
@@ -434,7 +455,10 @@ Local commands such as `agenticcre --version`, `review`, and `replay` work witho
 implements Anthropic Messages. Ask your administrator for the gateway URL, its model
 aliases, and a gateway credential if required. The gateway handles upstream provider
 authentication. A personal OpenAI or Gemini key alone does not configure the SDK's
-transport. See the [one-tool check, commands and tested routes](docs/reference/llm-provider-compatibility.md).
+transport. On `design` and `stream`, use `--base-url` for the gateway, `--auth-token`
+if required, and `--small-fast-model` for its lightweight model alias. Use
+`--no-prompt-cache` if the gateway rejects short cached prompts.
+See the [one-tool check, commands and tested routes](docs/reference/llm-provider-compatibility.md).
 
 > The mammalian native HF Decima checkpoint uses a separate conda env, created with
 > `make env-decima-hf` (`gReLu-decima-hf`). See

@@ -47,6 +47,10 @@ from claude_agent_sdk import (
     ToolUseBlock,
 )
 
+from agenticcre.auth import (
+    AuthResolution, auth_metadata, resolve_auth, resolve_claude_binary, resolve_mode,
+)
+from agenticcre.auth import find_claude_cli as _find_claude_cli
 from agenticcre.tool_results import parse_tool_output, tool_call_error, tool_call_outcome
 from agenticcre.task_outcome import goal_requests_design
 from agenticcre.sdk.sequence_evidence import (
@@ -139,20 +143,6 @@ def _redact_base_url(base_url: str) -> str:
     """Drop gateway userinfo so credentials never enter saved run metadata."""
     parts = urlsplit(base_url)
     return urlunsplit(parts._replace(netloc=parts.netloc.rsplit("@", 1)[-1]))
-
-
-def _find_claude_cli() -> Optional[str]:
-    """Honor an explicit override; otherwise use the SDK's bundled CLI.
-
-    Passing a PATH executable to the SDK replaces its tested bundled build.
-    Leaving ``cli_path`` unset lets the SDK select that build itself.
-    """
-    override = os.environ.get("AGENTICCRE_CLAUDE_BIN")
-    if override:
-        if os.path.isfile(override) and os.access(override, os.X_OK):
-            return override
-        raise FileNotFoundError("AGENTICCRE_CLAUDE_BIN must name an executable file")
-    return None
 
 
 HARNESS_TOOLS = [
@@ -278,6 +268,7 @@ class AgenticCREAgent:
         use_harness: bool = True,
         base_url: Optional[str] = None,
         auth_token: Optional[str] = None,
+        auth_mode: Optional[str] = None,
         small_fast_model: Optional[str] = None,
         role_agent_model: Optional[str] = None,
         enable_sdk_hooks: bool = True,
@@ -319,6 +310,7 @@ class AgenticCREAgent:
         self.use_harness = use_harness
         self.base_url = base_url
         self.auth_token = auth_token
+        self.auth_mode = resolve_mode(auth_mode)
         self.small_fast_model = small_fast_model
         # Some gateways (e.g. Gemini) reject cached prefixes below their minimum token count.
         self.disable_prompt_caching = disable_prompt_caching
@@ -364,6 +356,7 @@ class AgenticCREAgent:
         self._runtime_session_dir: Optional[Path] = None
         self._gateway_config_dir: Optional[Path] = None
         self._provider_routing: Optional[Dict[str, str]] = None
+        self._auth_resolution: Optional[AuthResolution] = None
         self._tool_failure_error: Optional[str] = None
         self._sequence_explanation: Optional[str] = None
         self._oracle_failure_error: Optional[str] = None
@@ -441,15 +434,9 @@ class AgenticCREAgent:
         """Return the selected CLI's reported version without a model call."""
         import subprocess
         try:
-            selected = self.cli_path or _find_claude_cli()
+            selected = resolve_claude_binary(self.cli_path)
             if selected is None:
-                import claude_agent_sdk
-                selected = (
-                    Path(claude_agent_sdk.__file__).parent / "_bundled" /
-                    ("claude.exe" if os.name == "nt" else "claude")
-                )
-                if not selected.is_file():
-                    return None
+                return None
             completed = subprocess.run(
                 [str(selected), "--version"], capture_output=True,
                 text=True, timeout=5, check=False,
@@ -544,6 +531,14 @@ class AgenticCREAgent:
             env["ANTHROPIC_SMALL_FAST_MODEL"] = self.small_fast_model
         if self.disable_prompt_caching:
             env["DISABLE_PROMPT_CACHING"] = "1"
+
+        resolution = resolve_auth(self.auth_mode, gateway_configured=bool(base_url and source))
+        self._auth_resolution = resolution
+        if resolution.mask_api_key:
+            # The SDK overlays options.env on the inherited environment. As in
+            # the gateway branch (#685), an empty value withdraws the parent's key.
+            env["ANTHROPIC_API_KEY"] = ""
+
         # Preserve tool-data and reference-path configuration for MCP server
         # subprocesses.  Claude Agent SDK's env overlay is explicit; without
         # forwarding these, motif scans can silently degrade to tiny fallback
@@ -954,6 +949,8 @@ class AgenticCREAgent:
         }
         if self._provider_routing is not None:
             config["provider_routing"] = self._provider_routing
+        if self._auth_resolution is not None:
+            config["auth"] = auth_metadata(self._auth_resolution)
         return config
 
     async def run_once(self, goal: str) -> DesignResult:
@@ -1042,6 +1039,7 @@ class AgenticCREAgent:
         use_harness: bool = True,
         base_url: Optional[str] = None,
         auth_token: Optional[str] = None,
+        auth_mode: Optional[str] = None,
         small_fast_model: Optional[str] = None,
         role_agent_model: Optional[str] = None,
         execution_profile: str = "tool-only",
@@ -1094,6 +1092,7 @@ class AgenticCREAgent:
             use_harness=use_harness,
             base_url=base_url,
             auth_token=auth_token,
+            auth_mode=auth_mode,
             small_fast_model=small_fast_model,
             role_agent_model=role_agent_model,
             enable_sdk_hooks=False,

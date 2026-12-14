@@ -2,9 +2,19 @@
 
 The ordinary AgenticCRE installation uses Claude through the Claude Agent SDK.
 Use the [README instructions](../../README.md#set-up-access-to-the-language-model)
-to set an Anthropic Console API key for that path.
+to sign in with a Claude subscription or set an Anthropic Console API key.
+
+## Configure a gateway for design or stream
 
 For an alternative provider, use a gateway that implements the Anthropic Messages API and serves the model alias you want. The gateway authenticates to the upstream model provider. Ask your administrator which aliases and network connection to use and whether your gateway requires its own token. A laptop must be able to reach that endpoint.
+
+A bare OpenAI or Gemini API key does not configure the SDK transport.
+Both `agenticcre design` and `agenticcre stream` support `--base-url` for the
+gateway URL, `--model` for the gateway alias and `--auth-token` for a gateway
+credential if required. Use `--small-fast-model` and `--role-agent-model` to
+select separate aliases for small tasks and role agents. Add `--no-prompt-cache`
+if the gateway rejects short cached prompts. A configured gateway takes
+precedence over a stored claude.ai login and conflicts with `--auth api-key`.
 
 ## Run the one-tool check
 
