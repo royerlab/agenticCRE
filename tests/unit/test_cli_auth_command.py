@@ -120,3 +120,13 @@ def test_missing_binary(binary, command):
     assert result.exit_code == 1
     assert "AGENTICCRE_CLAUDE_BIN" in result.output
     run.assert_not_called()
+
+
+@pytest.mark.parametrize("command", ["status", "login"])
+def test_unusable_binary_override_names_the_cause(binary, command):
+    binary.side_effect = FileNotFoundError("AGENTICCRE_CLAUDE_BIN must name an executable file")
+    with patch("subprocess.run") as run:
+        result = runner.invoke(app, ["auth", command])
+    assert result.exit_code == 1
+    assert "must name an executable file" in result.output
+    run.assert_not_called()

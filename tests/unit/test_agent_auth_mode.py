@@ -44,6 +44,15 @@ def test_no_key_needs_no_mask(native_run):
     native_run.assert_called_once()
 
 
+def test_probe_follows_the_pinned_cli_path(monkeypatch, native_run):
+    """The harness pins a CLI with --cli-path; probe that one, not the bundle."""
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sentinel")
+    agent = AgenticCREAgent(cli_path="/pinned/claude")
+    with patch("agenticcre.auth.resolve_claude_binary", side_effect=lambda path=None: path or "/bundled/claude"):
+        assert agent._build_options("goal").env["ANTHROPIC_API_KEY"] == ""
+    native_run.assert_called_once_with("/pinned/claude")
+
+
 def test_gateway_uses_existing_isolation_without_a_login_probe(monkeypatch, native_run):
     monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://gw.example")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sentinel")
