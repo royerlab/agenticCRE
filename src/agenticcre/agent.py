@@ -732,7 +732,10 @@ class AgenticCREAgent:
             for agent_def in role_agents.values():
                 agent_def.prompt += "\n\n" + HEADLESS_DELEGATION_INSTRUCTION
 
-        mcp_servers = get_stdio_mcp_configs()
+        # The SDK overlays env on the CLI's parent environment. Filter the same
+        # merge so motif scans get the AGENTICCRE_CISBP_PWM_DIR default from
+        # paths.resolve and the constructor's ANTHROPIC_BASE_URL wins over stale exports.
+        mcp_servers = get_stdio_mcp_configs(env={**os.environ, **env})
         # The SDK overlays the parent environment. Keep imported settings local
         # to this session's MCP workers and mask any inherited session values.
         cassette_env = {}
