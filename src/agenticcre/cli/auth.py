@@ -35,7 +35,10 @@ def _require_binary() -> str:
 
 @auth_app.command()
 def status() -> None:
-    """Show which credential a run will bill without making a model request."""
+    """Show which credential a run will bill without making a model request.
+
+    Exit 0 when a credential resolves, 1 when none does.
+    """
     binary = _require_binary()
     typer.echo(f"Claude CLI: {binary}")
     base_url = os.environ.get("ANTHROPIC_BASE_URL", "").strip()
@@ -58,14 +61,14 @@ def status() -> None:
         raise typer.Exit(1)
 
     typer.echo(resolution.message)
-    if resolution.mask_api_key:
+    if resolution.withdraw_api_key:
         bare = probe_cli_auth(binary)
         if bare and bare.auth_method:
             source = f" from {bare.api_key_source}" if bare.api_key_source else ""
-            masked = "that variable" if bare.api_key_source == API_KEY_ENV_VAR else API_KEY_ENV_VAR
+            variable = "that variable" if bare.api_key_source == API_KEY_ENV_VAR else API_KEY_ENV_VAR
             typer.echo(
                 f"The Claude CLI on its own reports authMethod={bare.auth_method}{source}; "
-                f"AgenticCRE masks {masked} for the run."
+                f"this run withdraws {variable} from its process."
             )
         else:
             typer.echo("The Claude CLI on its own did not report an authentication method.")

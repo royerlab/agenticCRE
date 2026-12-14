@@ -187,8 +187,10 @@ ARM="${ARM:-A}"
 # the API default "high"). Override with EFFORT=max at submit time.
 EFFORT="${EFFORT:-xhigh}"
 
-if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
-  echo "ERROR: ANTHROPIC_API_KEY unset — the agent cannot authenticate." >&2
+# A stored claude.ai/Console login or ANTHROPIC_API_KEY will do (#689); the
+# printed line names which credential this job bills.
+if ! python -m agenticcre.cli auth status; then
+  echo "ERROR: no Claude credential resolved — run 'agenticcre auth login' or export ANTHROPIC_API_KEY." >&2
   exit 78   # EX_CONFIG: permanent, do not requeue
 fi
 

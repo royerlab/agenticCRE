@@ -72,59 +72,117 @@ def test_login_probe_strips_overrides_and_caches_per_binary_and_config(monkeypat
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", "first")
     completed = subprocess.CompletedProcess([], 0, '{"loggedIn":true,"authMethod":"claude.ai"}')
     with patch("subprocess.run", return_value=completed) as run:
-        assert auth.login_available(_BINARY)
-        assert auth.login_available(_BINARY)
+        assert auth.stored_login(_BINARY) == auth.CLAUDE_AI_LOGIN
+        assert auth.stored_login(_BINARY) == auth.CLAUDE_AI_LOGIN
         assert run.call_count == 1
         env = run.call_args.kwargs["env"]
         assert all(name not in env for name in names)
         assert all(name in os.environ for name in names)
         assert env["CLAUDE_CONFIG_DIR"] == "first"
         monkeypatch.setenv("CLAUDE_CONFIG_DIR", "second")
-        assert auth.login_available(_BINARY)
-        assert auth.login_available("/other/claude")
+        assert auth.stored_login(_BINARY) == auth.CLAUDE_AI_LOGIN
+        assert auth.stored_login("/other/claude") == auth.CLAUDE_AI_LOGIN
         assert run.call_count == 3
+
+
+@pytest.mark.parametrize("source", ["/login managed key", "/login MANAGED KEY"])
+def test_console_managed_key_is_a_stored_login(source):
+    with patch("agenticcre.auth.probe_cli_auth", return_value=auth.CliAuthStatus(True, "api_key", source)):
+        assert auth.stored_login(_BINARY) == auth.CONSOLE_LOGIN
+
+
+@pytest.mark.parametrize("method, source", [
+    ("api_key", "ANTHROPIC_API_KEY"), ("api_key", None), ("oauth_token", "/login managed key"),
+])
+def test_key_source_alone_does_not_establish_a_login(method, source):
+    with patch("agenticcre.auth.probe_cli_auth", return_value=auth.CliAuthStatus(True, method, source)):
+        assert auth.stored_login(_BINARY) is None
 
 
 def test_negative_probe_is_cached_too():
     with patch("agenticcre.auth.probe_cli_auth", return_value=None) as probe:
-        assert not auth.login_available(_BINARY)
-        assert not auth.login_available(_BINARY)
+        assert auth.stored_login(_BINARY) is None
+        assert auth.stored_login(_BINARY) is None
         probe.assert_called_once()
 
 
-@pytest.mark.parametrize("mode, gateway, login, key, credential, source, masked", [
-    ("auto", False, True, True, "login", "claude.ai login", True),
-    ("auto", False, True, False, "login", "claude.ai login", False),
-    ("auto", False, False, True, "api-key", "ANTHROPIC_API_KEY", False),
-    ("auto", False, False, False, "none", None, False),
-    ("login", False, True, True, "login", "claude.ai login", True),
-    ("login", False, True, False, "login", "claude.ai login", False),
-    ("api-key", False, True, True, "api-key", "ANTHROPIC_API_KEY", False),
-    ("auto", True, True, True, "gateway", "gateway", False),
-    ("login", True, False, False, "gateway", "gateway", False),
+@pytest.mark.parametrize("mode, gateway, login, key, credential, source, withdraw", [
+    ("auto", False, "claude.ai login", True, "login", "claude.ai login", True),
+    ("auto", False, "claude.ai login", False, "login", "claude.ai login", False),
+    ("auto", False, "Claude Console login", True, "login", "Claude Console login", True),
+    ("auto", False, None, True, "api-key", "ANTHROPIC_API_KEY", False),
+    ("auto", False, None, False, "none", None, False),
+    ("login", False, "claude.ai login", True, "login", "claude.ai login", True),
+    ("login", False, "claude.ai login", False, "login", "claude.ai login", False),
+    ("login", False, "Claude Console login", False, "login", "Claude Console login", False),
+    ("api-key", False, "claude.ai login", True, "api-key", "ANTHROPIC_API_KEY", False),
+    ("auto", True, "claude.ai login", True, "gateway", "gateway", False),
+    ("login", True, None, False, "gateway", "gateway", False),
 ])
-def test_resolution_and_message(mode, gateway, login, key, credential, source, masked):
-    env = {"ANTHROPIC_API_KEY": _SENTINEL if key else "  ", "ANTHROPIC_AUTH_TOKEN": _SENTINEL}
-    with patch("agenticcre.auth.login_available", return_value=login) as probe:
+def test_resolution_and_message(mode, gateway, login, key, credential, source, withdraw):
+    env = {"ANTHROPIC_API_KEY": _SENTINEL if key else "  ", "ANTHROPIC_AUTH_TOKEN": _SENTINEL if gateway else " "}
+    with patch("agenticcre.auth.stored_login", return_value=login) as probe:
         result = auth.resolve_auth(mode, gateway_configured=gateway, env=env, binary=_BINARY)
     if gateway or mode == "api-key":
         probe.assert_not_called()
     else:
         probe.assert_called_once_with(_BINARY)
     assert result.source == source
-    assert result.mask_api_key is masked
+    assert result.withdraw_api_key is withdraw
     assert auth.auth_metadata(result) == {"requested": mode, "credential": credential, "source": source or ""}
     assert result.message.splitlines() == [result.message]
     assert _SENTINEL not in result.message
+    assert "masked" not in result.message.lower()
     expected = {
-        "login": ["claude.ai login", "--auth api-key"],
+        "login": [f"This run bills your {login}", "--auth api-key"],
         "api-key": ["ANTHROPIC_API_KEY", "agenticcre auth login", "subscription"],
-        "gateway": ["configured gateway", "masked"],
+        "gateway": ["configured gateway", "Anthropic credentials are withdrawn from the Claude CLI process for this run."],
         "none": ["No credential", "agenticcre auth login", "ANTHROPIC_API_KEY"],
     }
     assert all(fragment in result.message for fragment in expected[credential])
-    if masked:
-        assert "ANTHROPIC_API_KEY" in result.message and "masked" in result.message
+    if withdraw:
+        assert "ANTHROPIC_API_KEY is set; this run withdraws it from the Claude CLI process." in result.message
+        assert result.message.endswith("Use --auth api-key to bill it instead.")
+    elif credential == "login":
+        assert result.message.endswith("For metered billing, set ANTHROPIC_API_KEY and pass --auth api-key.")
+    if source == "Claude Console login":
+        assert "the managed key stored by agenticcre auth login --console" in result.message
+
+
+@pytest.mark.parametrize("var", ["ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"])
+def test_token_outranks_login_and_key_without_probing(var):
+    env = {"ANTHROPIC_API_KEY": _SENTINEL, "ANTHROPIC_AUTH_TOKEN": " ", "CLAUDE_CODE_OAUTH_TOKEN": _SENTINEL}
+    env[var] = _SENTINEL
+    with patch("agenticcre.auth.stored_login") as probe:
+        result = auth.resolve_auth("auto", gateway_configured=False, env=env, binary=_BINARY)
+    probe.assert_not_called()
+    assert result.credential == "auth-token"
+    assert result.source == var
+    assert not result.withdraw_api_key
+    assert result.message == (
+        f"This run bills the bearer token in {var}, not a stored login and not ANTHROPIC_API_KEY. "
+        f"Unset {var} to run on a stored login."
+    )
+    assert "claude.ai" not in result.message
+    assert "masked" not in result.message.lower()
+    assert _SENTINEL not in result.message
+    assert result.message.splitlines() == [result.message]
+
+
+@pytest.mark.parametrize("var", ["ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"])
+@pytest.mark.parametrize("mode, target", [("login", "a stored login"), ("api-key", "ANTHROPIC_API_KEY")])
+def test_token_blocks_explicit_credentials_before_probe(var, mode, target):
+    with patch("agenticcre.auth.stored_login") as probe, pytest.raises(auth.AuthResolutionError) as exc:
+        auth.resolve_auth(mode, gateway_configured=False, env={var: _SENTINEL, "ANTHROPIC_API_KEY": _SENTINEL},
+                          binary=_BINARY)
+    probe.assert_not_called()
+    assert f"{var} outranks {target}" in str(exc.value)
+    assert f"authMethod=oauth_token. Unset {var}" in str(exc.value)
+    if mode == "login":
+        assert str(exc.value).endswith("(or drop --auth-token) to run on the login.")
+    else:
+        assert str(exc.value).endswith("to bill the key.")
+    assert _SENTINEL not in str(exc.value)
 
 
 @pytest.mark.parametrize("mode, gateway, key, expected", [
@@ -133,7 +191,7 @@ def test_resolution_and_message(mode, gateway, login, key, credential, source, m
     ("api-key", True, _SENTINEL, "gateway run cannot bill ANTHROPIC_API_KEY"),
 ])
 def test_unavailable_explicit_credential_raises(mode, gateway, key, expected):
-    with patch("agenticcre.auth.login_available", return_value=False) as probe:
+    with patch("agenticcre.auth.stored_login", return_value=None) as probe:
         with pytest.raises(auth.AuthResolutionError, match=expected) as exc:
             auth.resolve_auth(mode, gateway_configured=gateway, env={"ANTHROPIC_API_KEY": key}, binary=_BINARY)
     assert _SENTINEL not in str(exc.value)

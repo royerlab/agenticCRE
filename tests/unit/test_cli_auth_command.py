@@ -1,7 +1,9 @@
 """The auth commands inspect the local CLI or hand it the interactive terminal."""
 
 import json
+import re
 import subprocess
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -49,7 +51,8 @@ def test_status_distinguishes_bare_cli_and_hides_personal_data(monkeypatch):
         result = runner.invoke(app, ["auth", "status"])
     assert result.exit_code == 0
     assert "claude.ai login" in result.output
-    assert "set but masked" in result.output
+    assert "ANTHROPIC_API_KEY is set; this run withdraws it from the Claude CLI process." in result.output
+    assert "this run withdraws that variable from its process." in result.output
     assert "authMethod=api_key from ANTHROPIC_API_KEY" in result.output
     assert run.call_count == 2
     assert all(call.args[0] == [_BINARY, "auth", "status", "--json"] for call in run.call_args_list)
@@ -59,6 +62,16 @@ def test_status_distinguishes_bare_cli_and_hides_personal_data(monkeypatch):
         assert private not in result.output
 
 
+def test_status_accepts_console_login_without_exported_key():
+    payload = {"loggedIn": True, "authMethod": "api_key", "apiKeySource": "/login managed key"}
+    with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0, json.dumps(payload))) as run:
+        result = runner.invoke(app, ["auth", "status"])
+    assert result.exit_code == 0
+    assert "This run bills your Claude Console login" in result.output
+    assert "agenticcre auth login --console" in result.output
+    run.assert_called_once()
+
+
 def test_status_without_credentials():
     with patch("agenticcre.auth.probe_cli_auth", return_value=CliAuthStatus(False, "none", None)):
         result = runner.invoke(app, ["auth", "status"])
@@ -66,9 +79,31 @@ def test_status_without_credentials():
     assert "No credential" in result.output and "agenticcre auth login" in result.output
 
 
+@pytest.mark.parametrize("script, binary, failure", [
+    ("cre-designbench/submit_bench.slurm", "", 78),
+    ("harness-comparison/submit_task.slurm", _BINARY, 78),
+    ("m6_canonical/submit_m6.sh", "", 2),
+])
+def test_batch_credential_check_uses_status(script, binary, failure):
+    # Run just the check with a stubbed status command, never the workload.
+    text = (Path(__file__).resolve().parents[2] / "scripts" / script).read_text()
+    gate = re.search(r"^if ! .*python -m agenticcre\.cli auth status; then\n(?: .*\n)+fi$", text, re.M)
+    assert gate
+    stub = 'python() { echo "$* ${AGENTICCRE_CLAUDE_BIN:-}"; return "$STATUS"; }\n'
+    for status in (0, 1):
+        result = subprocess.run(
+            ["bash", "-eu", "-c", stub + gate.group()], env={"CLI_PATH": _BINARY, "STATUS": str(status)},
+            capture_output=True, text=True,
+        )
+        assert result.stdout == f"-m agenticcre.cli auth status {binary}\n"
+        assert result.returncode == (failure if status else 0)
+        if status:
+            assert "agenticcre auth login" in result.stderr and "ANTHROPIC_API_KEY" in result.stderr
+
+
 def test_status_uses_actual_bare_cli_method(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", _SENTINEL)
-    with patch("agenticcre.auth.login_available", return_value=True), \
+    with patch("agenticcre.auth.stored_login", return_value="claude.ai login"), \
          patch("agenticcre.cli.auth.probe_cli_auth", return_value=CliAuthStatus(True, "oauth_token", None)):
         result = runner.invoke(app, ["auth", "status"])
     assert result.exit_code == 0

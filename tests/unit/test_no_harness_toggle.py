@@ -67,6 +67,17 @@ class TestProviderRouting:
         assert "CLAUDE_CODE_OAUTH_TOKEN" not in options.env
         assert "CLAUDE_CONFIG_DIR" not in options.env
 
+    def test_login_withdraws_key_without_routing(self, monkeypatch):
+        monkeypatch.delenv("ANTHROPIC_BASE_URL", raising=False)
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "sentinel")
+        with patch("agenticcre.auth.resolve_claude_binary", return_value="/fake/claude"), \
+             patch("agenticcre.auth.stored_login", return_value="claude.ai login"):
+            options = _build(AgenticCREAgent())
+        assert options.env["ANTHROPIC_API_KEY"] == ""
+        assert "ANTHROPIC_BASE_URL" not in options.env
+        assert "ANTHROPIC_AUTH_TOKEN" not in options.env
+        assert "CLAUDE_CONFIG_DIR" not in options.env
+
     def test_env_injected_when_set(self):
         agent = AgenticCREAgent(
             model="openai/gpt-5",

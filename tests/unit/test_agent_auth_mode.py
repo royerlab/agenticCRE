@@ -16,11 +16,11 @@ def native_run(monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     with patch("agenticcre.agent.get_stdio_mcp_configs", return_value={}), \
          patch("agenticcre.auth.resolve_claude_binary", return_value="/fake/claude"), \
-         patch("agenticcre.auth.login_available", return_value=True) as probe:
+         patch("agenticcre.auth.stored_login", return_value="claude.ai login") as probe:
         yield probe
 
 
-def test_auto_masks_key_and_records_login(monkeypatch):
+def test_auto_withdraws_key_and_records_login(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sentinel")
     agent = AgenticCREAgent()
     with patch.object(agent, "_resolve_cli_version", return_value="test-cli"):
@@ -38,10 +38,32 @@ def test_api_key_mode_leaves_key_inherited(monkeypatch, native_run):
     native_run.assert_not_called()
 
 
-def test_no_key_needs_no_mask(native_run):
+def test_no_key_needs_no_withdrawal(native_run):
     agent = AgenticCREAgent()
     assert "ANTHROPIC_API_KEY" not in agent._build_options("goal").env
     native_run.assert_called_once()
+
+
+def test_bearer_overlay_outranks_stored_login_and_key(monkeypatch, native_run, capsys):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sentinel")
+    agent = AgenticCREAgent(auth_token="fake-bearer")
+    options = agent._build_options("goal")
+    assert agent._auth_resolution.credential == "auth-token"
+    assert agent._auth_resolution.source == "ANTHROPIC_AUTH_TOKEN"
+    assert "claude.ai login" not in agent._auth_resolution.message
+    assert "ANTHROPIC_API_KEY" not in options.env
+    assert "fake-bearer" not in capsys.readouterr().err
+    native_run.assert_not_called()
+
+
+def test_quiet_agent_announces_once_per_instance_on_stderr(capsys):
+    for _ in range(2):
+        agent = AgenticCREAgent(verbose=False)
+        agent._build_options("goal")
+        agent._build_options("goal")
+        captured = capsys.readouterr()
+        assert captured.err == agent._auth_resolution.message + "\n"
+        assert agent._auth_resolution.message not in captured.out
 
 
 def test_probe_follows_the_pinned_cli_path(monkeypatch, native_run):
@@ -65,7 +87,7 @@ def test_gateway_uses_existing_isolation_without_a_login_probe(monkeypatch, nati
     assert config.is_dir() and not any(config.iterdir())
     assert config != Path.home() / ".claude"
     assert agent._auth_resolution.credential == "gateway"
-    assert not agent._auth_resolution.mask_api_key
+    assert not agent._auth_resolution.withdraw_api_key
     native_run.assert_not_called()
 
 

@@ -111,9 +111,11 @@ print('cuda  :', torch.cuda.is_available());
 print('gpu   :', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'none')"
 python -c "import agenticcre; print('agenticcre:', agenticcre.__file__)"
 
-if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
-    echo "ERROR: ANTHROPIC_API_KEY is not set in the SLURM environment." >&2
-    echo "Add it to ~/.bashrc or pass via 'sbatch --export=ALL'." >&2
+# A stored claude.ai/Console login or ANTHROPIC_API_KEY will do (#689); the
+# printed line names which credential this job bills.
+if ! python -m agenticcre.cli auth status; then
+    echo "ERROR: no stored Claude login or ANTHROPIC_API_KEY resolved in the SLURM environment." >&2
+    echo "Run 'agenticcre auth login' or export ANTHROPIC_API_KEY in ~/.bashrc or via 'sbatch --export=ALL'." >&2
     exit 2
 fi
 
