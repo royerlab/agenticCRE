@@ -681,7 +681,12 @@ def ledidi_edit(
     # Check if ledidi is available
     if not _check_ledidi_available():
         return {
-            "error": f"Ledidi package not found. Expected at: {LEDIDI_PATH}",
+            "error": (
+                "Ledidi package not found. Install the runtime with pip install -e "
+                "'.[ledidi]' or point LEDIDI_REPO_DIR (or configs/paths.yaml) at a "
+                "clone of https://github.com/jmschrei/ledidi. "
+                f"Local path searched: {LEDIDI_PATH or 'unset'}."
+            ),
             "fallback_suggestion": "Use decima_optimize (ISM-based) instead"
         }
 

@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Dict, List, Optional
 try:
     import typer
     from rich.console import Console
+    from rich.markup import escape
     from rich.panel import Panel
     from rich.prompt import Prompt
 except ImportError:
@@ -239,7 +240,9 @@ def design(
              "where a GPU is reachable, Ledidi otherwise), 'ism' (greedy "
              "in-silico mutagenesis, needs a GPU), or 'ledidi' (gradient "
              "method, runs without one). An explicit value overrides both the "
-             "probe and $AGENTICCRE_DEFAULT_OPTIMIZER.",
+             "probe and $AGENTICCRE_DEFAULT_OPTIMIZER. Ledidi needs both ledidi "
+             f"and gReLU. {escape('.[dev]')} installs neither. "
+             f"Run pip install -e '{escape('.[ledidi]')}' to install both.",
     ),
     cassette_file: Optional[Path] = typer.Option(
         None, "--cassette-file", "--cassette-fasta", exists=True, dir_okay=False, readable=True,
@@ -601,14 +604,15 @@ def _exit_for_result(result):
 
 
 def _optimizer_summary(optimizer: str, reporter_cassette: Optional["ReporterCassette"],
-                       cassette_ledidi_objective: Optional[str] = None) -> str:
-    """Pin the default optimizer before constructing the SDK agent's prompt."""
+                       cassette_ledidi_objective: Optional[str] = None) -> tuple[str, Optional[str]]:
+    """Return the pinned optimizer summary and any warning before agent launch."""
     if reporter_cassette is not None:
         objective = f", objective {cassette_ledidi_objective or 'simple'}" if optimizer == "ledidi" else ""
-        return f"Optimizer: {optimizer} (imported reporter cassette{objective})"
+        return f"Optimizer: {optimizer} (imported reporter cassette{objective})", None
     from .compute_policy import apply_compute_policy
 
-    return apply_compute_policy(optimizer).summary_line()
+    decision = apply_compute_policy(optimizer)
+    return decision.summary_line(), decision.preflight_warning()
 
 
 def _run_with_ui(
@@ -645,7 +649,10 @@ def _run_with_ui(
         if execution_mode != "auto":
             os.environ["AGENTICCRE_EXECUTION_MODE"] = execution_mode
 
-        console.print(f"[dim]{_optimizer_summary(optimizer, reporter_cassette, cassette_ledidi_objective)}[/dim]")
+        summary, warning = _optimizer_summary(optimizer, reporter_cassette, cassette_ledidi_objective)
+        console.print(f"[dim]{summary}[/dim]")
+        if warning:
+            console.print(escape(warning), style="bold yellow", soft_wrap=True)
 
         log_dir = str(output) if output else None
 
@@ -769,7 +776,10 @@ def _run_plain(
         if execution_mode != "auto":
             os.environ["AGENTICCRE_EXECUTION_MODE"] = execution_mode
 
-        console.print(_optimizer_summary(optimizer, reporter_cassette, cassette_ledidi_objective))
+        summary, warning = _optimizer_summary(optimizer, reporter_cassette, cassette_ledidi_objective)
+        console.print(summary)
+        if warning:
+            console.print(escape(warning), style="bold yellow", soft_wrap=True)
 
         log_dir = str(output) if output else None
 
