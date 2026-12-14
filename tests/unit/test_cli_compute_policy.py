@@ -16,6 +16,7 @@ import os
 import pytest
 
 from agenticcre.cli.compute_policy import apply_compute_policy
+from agenticcre.sdk import compute
 from agenticcre.sdk.compute import ComputeProfile
 from agenticcre.sdk.prompts import DEFAULT_OPTIMIZER_ENV
 
@@ -105,16 +106,54 @@ class TestFailLoud:
             apply_compute_policy("auto", profile=_laptop())
 
 
+class TestPreflight:
+    def test_auto_on_a_laptop_warns_before_spending(self, monkeypatch):
+        """The default laptop install can lack the very optimizer the probe picks."""
+        monkeypatch.setattr(compute, "_ledidi_importable", lambda: False)
+        decision = apply_compute_policy("auto", profile=_laptop())
+        warning = decision.preflight_warning()
+        assert warning is not None
+        assert "ledidi cannot be imported" in warning
+        assert "optimization step" in warning and "language-model spend" in warning
+        assert decision.availability.install_command in warning.splitlines()
+        assert "--optimizer ism" not in warning
+
+    def test_auto_on_a_laptop_with_ledidi_is_quiet(self, monkeypatch):
+        """A usable laptop install needs no warning."""
+        monkeypatch.setattr(compute, "_ledidi_importable", lambda: True)
+        decision = apply_compute_policy("auto", profile=_laptop())
+        assert decision.preflight_warning() is None
+
+    def test_explicit_ledidi_warns_even_on_a_gpu_node(self, monkeypatch):
+        """The probe recommends ISM here, but it is Ledidi that will be called."""
+        monkeypatch.setattr(compute, "_ledidi_importable", lambda: False)
+        decision = apply_compute_policy("ledidi", profile=_gpu_node())
+        assert decision.recommendation.optimizer == "ism"
+        assert decision.availability.optimizer == "ledidi"
+        assert "ledidi cannot be imported" in decision.preflight_warning()
+
+    def test_ism_is_unprobed_and_quiet(self):
+        """An unprobed runtime is no evidence of a missing package."""
+        decision = apply_compute_policy("ism", profile=_gpu_node())
+        assert decision.availability.available is None
+        assert decision.preflight_warning() is None
+
+
 class TestRecord:
     def test_the_decision_carries_the_profile_and_a_reason(self):
         decision = apply_compute_policy("auto", profile=_laptop())
         assert decision.profile.platform_machine == "arm64"
         assert decision.reason.strip()
 
-    def test_the_decision_is_json_serializable(self):
-        """It is written into the run log beside the wall-clock."""
+    def test_the_decision_is_json_serializable(self, monkeypatch):
+        """The run log must preserve the pin's import result and install command."""
         import json
-        json.dumps(apply_compute_policy("auto", profile=_laptop()).to_dict())
+
+        monkeypatch.setattr(compute, "_ledidi_importable", lambda: False)
+        decision = apply_compute_policy("auto", profile=_laptop())
+        record = json.loads(json.dumps(decision.to_dict()))
+        assert record["optimizer_available"] is False
+        assert record["install_command"] == decision.availability.install_command
 
     def test_the_pinned_value_is_what_the_prompt_lever_resolves(self):
         """The end-to-end contract: whatever we pin must survive the lever."""

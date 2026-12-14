@@ -28,7 +28,9 @@ from typing import Any, Dict, Optional
 
 from agenticcre.sdk.compute import (
     ComputeProfile,
+    OptimizerAvailability,
     OptimizerRecommendation,
+    check_optimizer_available,
     probe_compute,
     recommend_optimizer,
 )
@@ -47,10 +49,13 @@ class ComputeDecision:
     reason: str
     profile: ComputeProfile
     recommendation: OptimizerRecommendation
+    availability: OptimizerAvailability
 
     def to_dict(self) -> Dict[str, Any]:
         return {
             "optimizer": self.optimizer,
+            "optimizer_available": self.availability.available,
+            "install_command": self.availability.install_command,
             "source": self.source,
             "reason": self.reason,
             "profile": self.profile.to_dict(),
@@ -63,6 +68,23 @@ class ComputeDecision:
         est = self.recommendation.estimated_minutes
         budget = f", ~{est:.0f} min/optimization" if est is not None else ""
         return f"Optimizer: {self.optimizer} (from {self.source}{budget})"
+
+    def preflight_warning(self) -> Optional[str]:
+        """Warn only about a failed import of the optimizer this run will use.
+
+        Plain text, no Rich markup: the command contains ``'.[dev,grelu]'`` and
+        Rich would read ``[dev,grelu]`` as a style tag. The caller escapes it.
+        """
+        if self.availability.available is not False:
+            return None
+        return (
+            f"Warning — {self.optimizer} cannot be imported in this environment.\n"
+            "The run would reach the optimization step and fail there, after the "
+            "language-model spend is already paid.\n"
+            "Install it first (gReLU 1.1.0 declares ledidi, so the grelu extra "
+            "supplies it; gReLU is a large dependency and the dev extra omits it):\n"
+            f"{self.availability.install_command}"
+        )
 
 
 def apply_compute_policy(
@@ -121,4 +143,5 @@ def apply_compute_policy(
         reason=reason,
         profile=profile,
         recommendation=recommendation,
+        availability=check_optimizer_available(optimizer),
     )

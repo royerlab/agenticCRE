@@ -12,9 +12,11 @@ and assert on the environment the agent would have inherited.
 import os
 
 import pytest
+from click import unstyle
 from typer.testing import CliRunner
 
 from agenticcre.cli.main import app
+from agenticcre.sdk import compute
 from agenticcre.sdk.prompts import DEFAULT_OPTIMIZER_ENV
 
 
@@ -44,6 +46,7 @@ def captured_env(monkeypatch):
     seen = {}
 
     async def _fake_run(**kwargs):
+        print("<agent started>")
         seen["optimizer"] = os.environ.get(DEFAULT_OPTIMIZER_ENV)
 
         class _Result:
@@ -58,8 +61,10 @@ def captured_env(monkeypatch):
         return _Result()
 
     from agenticcre.agent import AgenticCREAgent
+    from agenticcre.cli.stream import StreamingUI
 
     monkeypatch.setattr(AgenticCREAgent, "run", staticmethod(_fake_run))
+    monkeypatch.setattr(StreamingUI, "run_agent", staticmethod(_fake_run))
     return seen
 
 
@@ -91,6 +96,41 @@ def test_the_chosen_optimizer_is_reported_to_the_user(captured_env):
     """A silent lever is how the last one went unnoticed for a whole pilot."""
     result = _run(["design", "a notochord enhancer", "--no-ui", "--optimizer", "ledidi"])
     assert "ledidi" in result.output.lower()
+
+
+@pytest.mark.parametrize("ui_args", [[], ["--no-ui"]], ids=["ui", "no-ui"])
+def test_missing_ledidi_warns_before_agent_launch(captured_env, monkeypatch, ui_args):
+    """A warning after launch comes too late to avoid the language-model spend."""
+    monkeypatch.setattr(compute, "_ledidi_importable", lambda: False)
+    result = _run(["design", "a notochord enhancer", *ui_args, "--optimizer", "ledidi"])
+    assert result.exit_code == 0, result.output
+    output = unstyle(result.output)
+    warning = output.index("ledidi cannot be imported")
+    assert output.index("Optimizer: ledidi") < warning < output.index("<agent started>")
+    assert "[dev,grelu]" in output
+    if "--no-ui" in ui_args:
+        assert warning < output.index("RESULT")
+
+
+def test_importable_ledidi_does_not_warn(captured_env, monkeypatch):
+    """An explicit pin alone must never trigger an install warning."""
+    monkeypatch.setattr(compute, "_ledidi_importable", lambda: True)
+    result = _run(["design", "a notochord enhancer", "--no-ui", "--optimizer", "ledidi"])
+    assert result.exit_code == 0, result.output
+    assert "cannot be imported" not in result.output
+
+
+def test_cassette_summary_bypasses_the_compute_probe(monkeypatch):
+    """Imported reporter cassettes already have their optimizer pinned."""
+    from agenticcre.cli.main import _optimizer_summary
+
+    monkeypatch.setattr(
+        "agenticcre.cli.compute_policy.apply_compute_policy",
+        lambda flag: pytest.fail("cassette summary called the compute policy"),
+    )
+    line, warning = _optimizer_summary("ledidi", reporter_cassette=object())
+    assert "imported reporter cassette" in line
+    assert warning is None
 
 
 def test_a_typo_fails_the_run_rather_than_picking_one(captured_env):

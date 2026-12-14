@@ -99,7 +99,9 @@ def test_design_cli_profile_reaches_sdk_entrypoints(no_ui, profile):
     if profile:
         args += ["--execution-profile", profile]
     target = "agenticcre.agent.AgenticCREAgent.run" if no_ui else "agenticcre.cli.stream.StreamingUI.run_agent"
-    with patch(target, side_effect=fake_run), patch("agenticcre.cli.compute_policy.apply_compute_policy"):
+    with patch(target, side_effect=fake_run), patch("agenticcre.cli.compute_policy.apply_compute_policy") as policy:
+        policy.return_value.summary_line.return_value = "Optimizer: ism"
+        policy.return_value.preflight_warning.return_value = None
         result = CliRunner().invoke(app, args)
     assert result.exit_code == 0, result.output + repr(result.exception)
     assert kwargs["execution_profile"] == (profile or "tool-only")
