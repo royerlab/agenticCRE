@@ -22,8 +22,11 @@ def register(app: typer.Typer) -> None:
 def _require_binary() -> str:
     try:
         binary = resolve_claude_binary()
-    except FileNotFoundError:
-        binary = None
+    except FileNotFoundError as exc:
+        # An override that is set but unusable is a different problem from an
+        # override that is absent; saying "set it" would send the caller in a circle.
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(1) from exc
     if not binary:
         typer.echo("No Claude CLI could be found. Set AGENTICCRE_CLAUDE_BIN to its executable path.", err=True)
         raise typer.Exit(1)

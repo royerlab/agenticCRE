@@ -532,7 +532,9 @@ class AgenticCREAgent:
         if self.disable_prompt_caching:
             env["DISABLE_PROMPT_CACHING"] = "1"
 
-        resolution = resolve_auth(self.auth_mode, gateway_configured=bool(base_url and source))
+        resolution = resolve_auth(
+            self.auth_mode, gateway_configured=bool(base_url and source), cli_path=self.cli_path,
+        )
         self._auth_resolution = resolution
         if resolution.mask_api_key:
             # The SDK overlays options.env on the inherited environment. As in

@@ -124,6 +124,7 @@ def resolve_mode(explicit: Optional[str], env: Optional[Mapping[str, str]] = Non
 def resolve_auth(
     mode: str, *, gateway_configured: bool,
     env: Optional[Mapping[str, str]] = None, binary: Optional[str] = None,
+    cli_path: Optional[str] = None,
 ) -> AuthResolution:
     """Prefer a configured gateway, then a stored login, then a metered key."""
     if env is None:
@@ -142,7 +143,10 @@ def resolve_auth(
 
     key_set = bool(env.get(API_KEY_ENV_VAR, "").strip())
     if mode != "api-key":
-        binary = binary or resolve_claude_binary()
+        # Probe the binary this run will actually spawn: the benchmark harness
+        # pins one with --cli-path, and the bundled build can report a
+        # different login (or be missing) on that machine.
+        binary = binary or resolve_claude_binary(cli_path)
         if binary and login_available(binary):
             message = "This run bills your claude.ai login. "
             if key_set:
