@@ -1062,11 +1062,14 @@ def ism_demo(
 
     The package ships data/demo/mhb/trajectory.csv and data/demo/adaxial/trajectory.csv.
     Without --csv, the demo looks for a local evolved_promoter_*.csv under
-    results/ first, then replays the shipped MHB trajectory.
+    results/ first, then replays the shipped MHB trajectory. A pip install puts
+    those two files inside the package, so those repo-relative paths only name a
+    real file in a source checkout; the examples below pass none of them to --csv.
 
     Examples:
         agenticcre ism-demo
-        agenticcre ism-demo --csv data/demo/adaxial/trajectory.csv --speed 5 --metric log_gap
+        agenticcre ism-demo --speed 5 --metric log_gap
+        agenticcre ism-demo --csv results/my-run/optimization_history.csv
     """
     import time as _time
     import glob
@@ -1263,12 +1266,14 @@ def seeds_demo(
 
     The package ships data/demo/adaxial/trajectory.csv and data/demo/mhb/trajectory.csv.
     Omit both the directory and --csv to replay the trajectories in the
-    packaged data/demo directory.
+    packaged data/demo directory. A pip install puts those files inside the
+    package, so those repo-relative paths only name a real file in a source
+    checkout; the examples below pass none of them on the command line.
 
     Examples:
         agenticcre seeds-demo
-        agenticcre seeds-demo data/demo --speed 20 --metric log_gap
-        agenticcre seeds-demo --csv data/demo/adaxial/trajectory.csv --csv data/demo/mhb/trajectory.csv
+        agenticcre seeds-demo --speed 20 --metric log_gap
+        agenticcre seeds-demo results/seed-exploration-log-gap-adaxial_cell --speed 20
     """
     import time as _time
 
