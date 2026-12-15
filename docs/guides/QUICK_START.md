@@ -20,8 +20,13 @@ pip install -e .'[dev]'
 # --- On a laptop (CPU: planning, discovery, motif analysis, dry-runs, tests) ---
 # make env-laptop   # creates the 'agenticcre-local' conda env + dev extras
 
-# Required for any live (non-dry-run) agent call:
+# A credential is required for any live (non-dry-run) agent call. Either sign in
+# through the browser (preferred, bills a Claude subscription):
+agenticcre auth login
+# or export a key for metered billing (and for --dry-run / --engine legacy,
+# which only ever bill a key):
 export ANTHROPIC_API_KEY=sk-ant-...
+# `agenticcre auth status` says which one a run would bill, without sending anything.
 # Live runs also need the Claude Code CLI on PATH:
 #   npm install -g @anthropic-ai/claude-code
 ```

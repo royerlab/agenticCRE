@@ -1,10 +1,22 @@
 # Check an LLM provider
 
 The ordinary AgenticCRE installation uses Claude through the Claude Agent SDK.
-Use the [README instructions](../../README.md#set-up-access-to-the-language-model)
-to set an Anthropic Console API key for that path.
+Run `agenticcre auth login` to sign in through the browser or follow the
+[README instructions](../../README.md#set-up-access-to-the-language-model)
+to set an Anthropic Console API key.
+
+## Configure a gateway for design or stream
 
 For an alternative provider, use a gateway that implements the Anthropic Messages API and serves the model alias you want. The gateway authenticates to the upstream model provider. Ask your administrator which aliases and network connection to use and whether your gateway requires its own token. A laptop must be able to reach that endpoint.
+
+A bare OpenAI or Gemini API key does not configure the SDK transport.
+Both `agenticcre design` and `agenticcre stream` support `--base-url` for the
+gateway URL, `--model` for the gateway alias and `--auth-token` for a gateway
+credential if required. Use `--small-fast-model` and `--role-agent-model` to
+select separate aliases for small tasks and role agents. Add `--no-prompt-cache`
+if the gateway rejects short cached prompts. A configured gateway takes
+precedence over a bearer token and a stored claude.ai or Console login, and
+conflicts with `--auth api-key`.
 
 ## Run the one-tool check
 
@@ -59,9 +71,10 @@ whose administrator confirms that individual users do not need a token.
 This CLI check returned `READY` in one turn. The separate one-tool check above
 verifies tool dispatch. [Claude Code gateway configuration](https://code.claude.com/docs/en/llm-gateway)
 
-When you pass `--base-url` or export `ANTHROPIC_BASE_URL`, `agenticcre` automatically
-masks `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` and the login stored in
-`~/.claude`. It still honours an explicitly exported `CLAUDE_CONFIG_DIR`.
+When you pass `--base-url` or export `ANTHROPIC_BASE_URL`, `agenticcre` withdraws
+`ANTHROPIC_API_KEY` and `CLAUDE_CODE_OAUTH_TOKEN` from the Claude CLI process.
+It uses an empty configuration directory to isolate the login in `~/.claude`
+unless you explicitly export `CLAUDE_CONFIG_DIR`.
 On both `design` and `stream`, `--no-prompt-cache` disables prompt caching just
 like the diagnostic script's flag of the same name.
 

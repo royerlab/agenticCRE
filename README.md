@@ -144,7 +144,8 @@ the expected result on a laptop with no lab filesystem, not a warning, and
 [Reading the skips](#reading-the-skips) explains each reason. `make doctor` is a second,
 cheaper check: it detects the install route — the `uv` venv created above, or conda — and
 probes that route, so on a healthy `uv` setup it reports `venv/uv` and prints no conda rows.
-It still reports `FAIL` for an API key you have not exported.
+It still reports `FAIL` for an API key you have not exported; with the browser login below
+that row is not a problem, and `agenticcre auth status` is what answers for a run.
 
 ### Let your coding agent do it
 
@@ -184,68 +185,59 @@ That should print `AgenticCRE v0.1.0`.
 Only design runs need a credential. [Your first run](#your-first-run) does not, so you can
 skip this section, see the tool work, and come back.
 
-Run this first, whether or not you think you have Claude Code on this machine:
+Sign in through the browser. With the environment activated:
 
 ```bash
-claude auth status --text
+agenticcre auth login
 ```
 
-What comes back tells you what to do next.
+It opens the sign-in page; there is nothing to copy or paste. That signs you in on your
+Claude subscription, and the login is kept outside the project and survives new terminals.
 
-**It names a login method and an account.** You are signed in, and AgenticCRE uses that
-same login — nothing else to do here.
+You do not need Claude Code installed for this. AgenticCRE talks to Claude through the
+copy of the CLI that ships inside the installed SDK, and `agenticcre auth login` signs in
+to that same executable. The two read one credential store, so if you already ran
+`claude auth login` with a globally installed `claude`, you are signed in here too.
 
-**It says you are not signed in.** Run `claude auth login`, which opens the sign-in page
-in your browser, and run the status command again. There is nothing to copy or paste.
-That signs you in on your Claude subscription by default; `claude auth login --console`
-signs in to an Anthropic Console account instead, billed by usage.
-
-**It says `command not found: claude`, or the `auth` command is not recognised.** You
-either do not have the Claude CLI or have one that predates this flow, and you do not need
-to install or update it. AgenticCRE talks to Claude through the copy that ships inside the
-installed SDK, so point at that executable instead — with the environment activated, so
-that `python` is the one in `.venv`:
+Then check which credential a run will bill. This sends no request and costs nothing:
 
 ```bash
-CLAUDE_BIN=$(python -c "import claude_agent_sdk, pathlib; print(pathlib.Path(claude_agent_sdk.__file__).parent / '_bundled' / 'claude')")
-"$CLAUDE_BIN" auth status --text
+agenticcre auth status
 ```
 
-If that says you are not signed in, run `"$CLAUDE_BIN" auth login`, then check again. The
-`CLAUDE_BIN` assignment holds for one terminal only; repeat it in the next one.
-
-Either route gets you to the same place. The two executables read the same stored login:
-on a machine that has both, `auth status --text` reports the same account through either.
-That login is kept outside the project and survives new terminals.
-
-**An exported `ANTHROPIC_API_KEY` silently overrides that login.** Nothing warns you; the
-run simply bills the key instead. `auth status --text` is how you see which one wins. With
-a key exported it reads:
+Signed in, with no key in your environment, it prints the CLI it will use and one sentence
+naming the credential:
 
 ```
-Auth token: claude.ai · not in use
-API key: ANTHROPIC_API_KEY
+Claude CLI: <path to the bundled claude>
+This run bills your claude.ai login. For metered billing, set ANTHROPIC_API_KEY and pass --auth api-key.
 ```
 
-If that is not what you wanted, run `unset ANTHROPIC_API_KEY` in this terminal and check
-the status again.
+It exits `0` when a credential resolves and `1` when none does. `agenticcre design` and
+`agenticcre stream` print that same sentence to the terminal before they send anything.
 
-Use an API key when you want metered or batch billing, when the sign-in browser is not
-available, or for `agenticcre design --dry-run`, which takes an older code path that bills
-a key or token from your environment rather than the stored browser login. Create one in
-the
-[Claude Console](https://platform.claude.com/settings/keys), then enter it at a hidden
-prompt so it stays out of your shell history, in the terminal where you will run
-AgenticCRE:
+That is the whole setup. Two things cost money and are easy to miss:
 
-```bash
-printf 'Anthropic API key (input hidden): ' >&2
-IFS= read -rs ANTHROPIC_API_KEY
-printf '\n' >&2
-export ANTHROPIC_API_KEY
+**An exported `ANTHROPIC_API_KEY` no longer decides the run.** AgenticCRE prefers the
+stored login and withdraws the key from the Claude CLI process for that run. With both
+present, `agenticcre auth status` reports:
+
+```
+This run bills your claude.ai login. ANTHROPIC_API_KEY is set; this run withdraws it from the Claude CLI process. Use --auth api-key to bill it instead.
 ```
 
-That key lasts for that shell session only.
+followed by a line naming what the Claude CLI reports on its own — because
+`claude auth status --text` answers for the bare CLI, which can still name the key, and
+AgenticCRE is what takes it back out for the run. To bill the key instead you have to ask
+for it: see [Advanced: API keys and gateways](#advanced-api-keys-and-gateways).
+
+**`--dry-run` is not a free rehearsal.** `agenticcre design --dry-run` mocks the
+*scientific* tools, not the language model: it makes live calls and bills them. It also
+takes an older code path that bills a key or token from your environment rather than the
+stored login, which is why `--auth login` is refused there.
+
+For metered or batch billing, HPC jobs, or a non-Claude provider, see
+[Advanced: API keys and gateways](#advanced-api-keys-and-gateways).
 
 ### Your first run
 
@@ -288,10 +280,10 @@ A design run is the point of the tool. Read this before you start one.
 
 **It spends money from the first turn.** `agenticcre design` and `agenticcre stream` send
 live requests to Claude for the length of the run, billed to whichever credential
-`auth status` names. There is no offline mode and no free rehearsal: `--dry-run` mocks the
-*scientific* tools, not the language model, so it makes live calls and costs too — and it
-takes an older code path, which bills a key or token from your environment rather than the
-stored browser login.
+`agenticcre auth status` names. There is no offline mode and no free rehearsal:
+`--dry-run` mocks the *scientific* tools, not the language model, so it makes live calls
+and costs too — and it takes an older code path, which bills a key or token from your
+environment rather than the stored browser login.
 
 **On a laptop it does not finish yet.** With no GPU reachable, the optimizer choice falls
 to Ledidi — that is what `--optimizer auto` selects, and `agenticcre design --help` says
@@ -347,6 +339,59 @@ optimization pilot that would qualify it is still a release gate.
 | CZ Biohub HPC | [Environment setup](#environment-setup) — `make env-hpc` |
 | Any machine where you want a conda env | [Environment setup](#environment-setup) — `make env-laptop`, which needs conda and exits if it is absent |
 | Windows | Native setup is undocumented. Use WSL2 and follow the Linux steps. |
+
+### Advanced: API keys and gateways
+
+Skip this unless you want metered or batch billing, you are submitting cluster jobs, or
+you want to try a model that is not Claude. The browser login in [Sign in](#sign-in)
+covers ordinary use, including on a laptop.
+
+**An Anthropic API key, for metered billing.** Create one in the
+[Claude Console](https://platform.claude.com/settings/keys), then enter it at a hidden
+prompt so it stays out of your shell history, in the terminal where you will run
+AgenticCRE:
+
+```bash
+printf 'Anthropic API key (input hidden): ' >&2
+IFS= read -rs ANTHROPIC_API_KEY
+printf '\n' >&2
+export ANTHROPIC_API_KEY
+```
+
+That key lasts for that shell session only. Exporting it is not enough to spend it: with a
+stored login present, the login still wins. Pin the key for one run with `--auth api-key`
+on `agenticcre design` or `agenticcre stream`, or set `AGENTICCRE_AUTH=api-key` for the
+shell. `--auth login` pins the other direction and fails rather than fall back; it is
+refused with `--dry-run` and `--engine legacy`, which only ever bill a key or token from
+the environment. The default, `--auth auto`, takes a configured gateway first, then a
+bearer token in `ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN`, then a stored
+claude.ai or Console login, then `ANTHROPIC_API_KEY`. `agenticcre auth status` reports
+whichever of those wins.
+
+`agenticcre auth login --console` signs in to an Anthropic Console account instead, billed
+by usage rather than against a subscription; `--sso` and `--email` are there for
+organizations that need them.
+
+**Batch and HPC.** The SLURM scripts in `scripts/` run
+`python -m agenticcre.cli auth status` before they launch anything. They accept either a
+stored login or an exported key, log which one the job will bill, and fail the job without
+spending when neither resolves. A stored login works in batch; nothing here requires a
+key. The auth behaviour on this page was checked on macOS — the cluster paths are
+unverified.
+
+**OpenAI or Gemini.** A personal OpenAI or Gemini key alone does **not** work. Those
+models reach this harness only through a gateway that speaks the Anthropic Messages API
+and serves the model alias you want; the gateway authenticates to the upstream provider,
+and your laptop has to be able to reach it. Ask your administrator for the URL, the
+aliases, and whether the gateway needs its own token. On both `agenticcre design` and
+`agenticcre stream`: `--base-url` for the gateway URL (or export `ANTHROPIC_BASE_URL`),
+`--model` for the alias, `--auth-token` if it requires one, `--small-fast-model` and
+`--role-agent-model` to route small tasks and role agents separately, and
+`--no-prompt-cache` for a gateway that rejects short cached prompts. A configured gateway
+outranks every Anthropic credential: the run withdraws them from the Claude CLI process,
+and `--auth api-key` is refused rather than silently ignored. Tested aliases and a
+one-tool check are in
+[docs/reference/llm-provider-compatibility.md](docs/reference/llm-provider-compatibility.md).
 
 ---
 
@@ -747,9 +792,10 @@ For a fresh, dependency-complete Linux wheel check outside the checkout, use the
 ### Set up access to the language model
 
 `agenticcre design` and `agenticcre stream` use Claude through the Claude Agent SDK
-by default. [Sign in](#sign-in) covers the two ways to supply a credential — a browser
-login, which survives new terminals, or an API key for metered and batch use — and how
-`claude auth status --text` tells you which one a run will bill.
+by default. [Sign in](#sign-in) is the ordinary path: `agenticcre auth login` for the
+browser login, which survives new terminals, and `agenticcre auth status` to see which
+credential a run will bill. Metered keys, batch billing and gateways are in
+[Advanced: API keys and gateways](#advanced-api-keys-and-gateways).
 [Agent SDK authentication](https://code.claude.com/docs/en/agent-sdk/quickstart#authenticate)
 
 The SDK includes the Claude CLI. An explicit `AGENTICCRE_CLAUDE_BIN` overrides the
