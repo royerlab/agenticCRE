@@ -114,13 +114,13 @@ agenticcre --version
 agenticcre --help
 ```
 
-Two of those eleven do not work on a fresh install, and both fail in a way that reads like
-an answer about the biology rather than a missing file. `agenticcre list-celltypes
---timepoint 24hpf` exits 1 with `No cell types found`, which means the model behind that
-question is not available on this machine — most often an unstaged checkpoint — not that
-the timepoint has no cell types. `agenticcre design --demo` exits 1 with `DEMO FAILED`,
-because the results directory it replays is not part of the repository.
-[Your first run](#your-first-run) below is the demo that works.
+The three recorded demos run on a fresh install with no credentials and no staged data.
+`agenticcre design --demo`, `agenticcre ism-demo` and `agenticcre seeds-demo` each exit 0.
+
+One of the eleven needs data before it answers. `agenticcre list-celltypes --timepoint
+24hpf` exits 1 until you stage the checkpoint, and it names the missing path and the
+command that fetches it rather than reporting an empty result.
+[Your first run](#your-first-run) below walks through one of the demos.
 
 Every new terminal needs the environment activated again, from the directory you cloned
 into. If you ran the clone from your home folder, that is:
@@ -270,9 +270,9 @@ different targets, and the specificity in each panel is recomputed by the viewer
 ranking at the end uses the score stored in the CSV — so the two numbers shown for one
 seed differ, and the `LEAD` marker does not mean one design beat the other.
 
-Both CSVs are in the git checkout, not in the installed package, which is why
-`ism-demo --help` says no demo bundle ships with the package: installing AgenticCRE with
-`pip` alone does not give you these files.
+Both CSVs ship inside the wheel, under `agenticcre/_resources/data/demo/`. Installed from a
+built wheel into an empty environment, with no git checkout present, all three recorded
+demos exit 0.
 
 ### A real design run
 
@@ -285,16 +285,39 @@ live requests to Claude for the length of the run, billed to whichever credentia
 and costs too — and it takes an older code path, which bills a key or token from your
 environment rather than the stored browser login.
 
-**On a laptop it does not finish yet.** With no GPU reachable, the optimizer choice falls
-to Ledidi — that is what `--optimizer auto` selects, and `agenticcre design --help` says
-so. The install above does not provide Ledidi: `.[dev]` does not install it, and the
-optimizer then looks for a local Ledidi checkout that nothing in these steps sets up,
-returning `Ledidi package not found. Expected at: None`. (The `.[grelu]` extra does pull
-Ledidi in through gReLU, but that extra is a GPU-oriented stack these steps do not
-install.) So a zebrafish design run on this setup fails at the optimization step, after
-the model spend has already happened: the run recorded in
-[#629](https://github.com/royerlab/agenticCRE/issues/629) hit that error after $3.83 of
-model spend. Do not start one expecting a sequence out of it.
+**On a laptop, install the optimizer first.** With no GPU reachable, `--optimizer auto`
+selects Ledidi, a gradient method that runs on CPU. The `.[dev]` install above does not
+provide it, so add it:
+
+```bash
+uv pip install --python .venv/bin/python -e '.[ledidi]'
+```
+
+That pulls gReLU 1.1.0, which supplies the second import the optimizer needs. Measured on
+a clean clone, it resolved in 37 seconds. Check it:
+
+```bash
+python -c "import ledidi, grelu.sequence.format"
+```
+
+That line must exit silently. Without the extra, the optimizer returns `Ledidi package not
+found` *after* the model spend has happened: the run recorded in
+[#629](https://github.com/royerlab/agenticCRE/issues/629) hit that error at $3.83. A design
+run now checks both imports before it spends and prints the install command if either is
+missing.
+
+**Set the iteration budget yourself.** `ledidi_optimize` defaults to `max_iter=500`. At the
+measured cost of about 105 seconds per iteration on 8 CPU threads, that is roughly 14 hours.
+Nothing enforces a smaller number on its own: the 50-step CPU recommendation (about 85
+minutes) reaches the agent as advice, not as a ceiling. Export the ceiling before you start:
+
+```bash
+export AGENTICCRE_MAX_OPT_ITERS=50
+```
+
+No CPU run has been taken to convergence, so treat any budget as a time box rather than a
+convergence point. [#679](https://github.com/royerlab/agenticCRE/issues/679) tracks making
+the recommendation bind.
 
 **It needs data you have to stage first.** Both of these are safe to run — they download
 nothing and only report:
@@ -325,11 +348,15 @@ looks like this:
 agenticcre design "Design a muscle-specific enhancer at 16hpf" -O results/myotome/
 ```
 
-That command is the goal of the project, not a step this page has seen succeed. It has not
-been seen to finish on the setup these steps build — the Ledidi gap above stops it — and
-the installed
-optimization pilot that would qualify it is still a release gate.
-[Status and scope](#status-and-scope) says what is qualified today.
+The optimization step of that command is verified on CPU. With the data staged and the
+`.[ledidi]` extra installed, a 5-iteration run on a 200 bp element loaded the checkpoint,
+made 46 edits and raised the specificity score from 0.062 to 0.535 in 522 seconds, with no
+GPU and no SLURM.
+
+The complete agentic loop is not verified. No `agenticcre design` run has been observed
+through to a finished sequence on this setup, and the optimization pilot that would qualify
+it is still a release gate. What is proven today is the optimizer, not the whole run.
+[Status and scope](#status-and-scope) says what is qualified.
 
 ### Other machines
 
