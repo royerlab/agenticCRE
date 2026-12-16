@@ -110,9 +110,8 @@ AMBIGUOUS_BASE_POLICY = (
 N_TESTS_BASIS = (
     "sum over scanned motifs of the start windows that contain no N, "
     "times 2 for the two strands. A motif of length L is scored at start "
-    "positions 0 .. len(sequence)-L-1, which is len(sequence)-L windows "
-    "per strand -- one fewer than the len(sequence)-L+1 windows the motif "
-    "fits in, because memelite does not score the final start. Motif "
+    "positions 0 .. len(sequence)-L, which is len(sequence)-L+1 windows "
+    "per strand, every window the motif fits in. Motif "
     "lengths come from the loaded JASPAR matrices, so a short motif and a "
     "long one contribute different counts."
 )
@@ -164,13 +163,15 @@ def _count_tested_windows(
     JASPAR2024 CORE vertebrates 5-33 bp over 879 matrices, JASPAR2024 CORE
     all 4-33 bp over 2346, JASPAR2022 CORE vertebrates 6-35 bp over 841.
 
-    Measured on gReLU 1.1.0 / memelite 0.2.0 at ``pthresh=1.0``, the number
-    of distinct start positions scored per strand was ``len(sequence) - L``
-    for all eight combinations tried: sequence lengths 50, 137, 200 and 512
-    against the 6 bp MA0004.1 and the 17 bp MA0159.1 matrices, four lengths
-    times two matrices. memelite drops the final start window, hence
-    ``len(sequence) - L`` and not ``len(sequence) - L + 1``.
-    ``TestJasparNTestsUsesRealMotifLengths`` pins that rule against the
+    Measured on gReLU 1.1.0 / memelite 0.5.0, the number of distinct start
+    positions scored per strand is ``len(sequence) - L + 1``: a 6 bp motif
+    over 50 bp scores starts 0 to 44, and a planted match in the final
+    window is reported at start 44. memelite 0.2.0 dropped the final start,
+    so an earlier version of this function counted ``len(sequence) - L``.
+    That undercounted by one window per motif per strand on memelite 0.5.0,
+    which the validated install locks use. The divisor a caller reads off
+    ``n_tests`` was too small by 2 per motif.
+    ``TestJasparNTestsUsesRealMotifLengths`` pins the rule against the
     installed gReLU.
 
     A window containing an N is excluded. ``jaspar_scan`` drops any hit
@@ -196,7 +197,7 @@ def _count_tested_windows(
         width = _motif_width(ppm)
         if width is None:
             return None
-        n_windows = len(sequence) - width
+        n_windows = len(sequence) - width + 1
         if n_windows <= 0:
             continue
         n_in_window = n_prefix[width:width + n_windows] - n_prefix[:n_windows]

@@ -918,21 +918,21 @@ class TestJasparNTestsUsesRealMotifLengths:
 
         n_tests = jt._count_tested_windows(sequence, motifs)
 
-        # (100-6) + (100-20) windows per strand, both strands.
-        assert n_tests == ((100 - 6) + (100 - 20)) * 2
+        # (100-6+1) + (100-20+1) = 95 + 81 windows per strand, both strands.
+        assert n_tests == 352
         # The old formula would have charged both matrices 100 positions.
         assert n_tests != len(motifs) * len(sequence) * 2
 
     def test_n_windows_excludes_windows_over_an_n(self):
         # 18 bp with 6 N at offset 3. A 6 bp motif is scored at starts
-        # 0..11 (len-L = 12 windows); starts 0..8 overlap the N run, so 3
-        # windows survive per strand.
+        # 0..12 (len-L+1 = 13 windows); starts 0..8 overlap the N run, so 4
+        # windows survive per strand (starts 9..12).
         sequence = "AAA" + "NNNNNN" + "AGGTTCAGG"
         assert len(sequence) == 18
 
         n_tests = jt._count_tested_windows(sequence, {"m": self._ppm(6)})
 
-        assert n_tests == 3 * 2
+        assert n_tests == 4 * 2
 
     def test_motif_longer_than_the_sequence_contributes_nothing(self):
         assert jt._count_tested_windows("ACGTAC", {"m": self._ppm(20)}) == 0
@@ -957,7 +957,7 @@ class TestJasparNTestsUsesRealMotifLengths:
 
         result = jt.jaspar_scan(sequence, pval_threshold=1e-3)
 
-        assert result["n_tests"] == ((100 - 6) + (100 - 20)) * 2
+        assert result["n_tests"] == 352
         assert result["n_tests_basis"] == jt.N_TESTS_BASIS
 
     def test_unavailable_width_says_so_instead_of_emitting_a_number(
@@ -1032,15 +1032,37 @@ class TestJasparNTestsUsesRealMotifLengths:
         assert "not computed" in md["n_tests_basis"]
 
     @requires_grelu
+    def test_scanner_reports_a_match_in_the_final_start_window(self):
+        """
+        Offline pin of the same rule, with a literal expected start. A 6 bp
+        motif that matches only ``AAAAAA`` is planted at the end of a 50 bp
+        sequence, so its one window starts at 44 and ends at 50. The test
+        needs no JASPAR API and no network.
+        """
+        from grelu.interpret.motifs import scan_sequences
+
+        ppm = np.full((4, 6), 0.01)
+        ppm[0, :] = 0.97
+        sequence = "C" * 44 + "A" * 6
+
+        hits = scan_sequences(seqs=[sequence], motifs={"m": ppm}, pthresh=1e-3)
+
+        assert [(int(r.start), int(r.end)) for r in hits.itertuples()] == [(44, 50)]
+        assert jt._count_tested_windows(sequence, {"m": ppm}) == 45 * 2
+
+    @requires_grelu
     def test_start_window_count_matches_the_n_tests_formula(self):
         """
         Pin the window rule ``_count_tested_windows`` assumes against the
         installed gReLU: at pthresh=1.0 memelite scores exactly
-        ``len(sequence) - L`` distinct start positions per strand.
+        ``len(sequence) - L + 1`` distinct start positions per strand, one
+        for every window the motif fits in. memelite 0.2.0 dropped the
+        final start and scored ``len(sequence) - L``; memelite 0.5.0, which
+        the validated install locks pin, does not.
 
-        If a gReLU or memelite upgrade starts scoring the final window,
-        this fails and the formula in ``_count_tested_windows`` needs the
-        ``+ 1`` back.
+        If a gReLU or memelite change stops scoring the final window, this
+        fails and the formula in ``_count_tested_windows`` needs the
+        ``+ 1`` removed.
         """
         from grelu.interpret.motifs import scan_sequences
 
@@ -1056,14 +1078,14 @@ class TestJasparNTestsUsesRealMotifLengths:
                 )
                 starts_per_strand = len({int(s) for s in hits["start"]})
 
-                assert starts_per_strand == length - width, (
+                assert starts_per_strand == length - width + 1, (
                     f"{name} (L={width}) over {length} bp scored "
                     f"{starts_per_strand} start positions per strand, not "
-                    f"{length - width}"
+                    f"{length - width + 1}"
                 )
                 assert jt._count_tested_windows(
                     sequence, {name: loaded[name]}
-                ) == (length - width) * 2
+                ) == (length - width + 1) * 2
 
 
 class TestReverseStrandAmbiguousBaseMapping:

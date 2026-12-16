@@ -541,6 +541,59 @@ def test_checkpoint_source_loads_a_local_file(tmp_path):
     assert tools.config["seq_len"] == 20
 
 
+def test_checkpoint_load_asks_for_the_full_unpickler_when_lightning_allows_it(tmp_path):
+    """A user-registered checkpoint is trusted, so ``weights_only`` is False.
+
+    The test names the expected value as a literal and does not read it from
+    the code under test. It needs no gReLU and no torch version.
+    """
+    seen = {}
+
+    class NewLightning:
+        @classmethod
+        def load_from_checkpoint(cls, path, map_location=None, weights_only=None):
+            seen["weights_only"] = weights_only
+            return "loaded"
+
+    ckpt = tmp_path / "m.ckpt"
+    ckpt.write_bytes(b"")
+
+    assert cm._load_local_checkpoint(NewLightning, ckpt, "cpu") == "loaded"
+    assert seen == {"weights_only": False}
+
+
+def test_checkpoint_load_relaxes_torch_load_for_an_older_lightning(tmp_path):
+    """An older Lightning has no ``weights_only`` argument, so ``torch.load``
+    is patched for the one call and restored after it, even on failure.
+
+    The fake Lightning unpickles a whole ``nn.Sequential``. torch >= 2.6
+    rejects that under its default, so the load succeeds only if the patch
+    works.
+    """
+    torch = pytest.importorskip("torch")
+    original = torch.load
+    ckpt = tmp_path / "module.pt"
+    torch.save(torch.nn.Sequential(torch.nn.Linear(2, 2)), ckpt)
+
+    class OldLightning:
+        @classmethod
+        def load_from_checkpoint(cls, path, map_location=None):
+            return torch.load(path, map_location=map_location)
+
+    class FailingLightning:
+        @classmethod
+        def load_from_checkpoint(cls, path, map_location=None):
+            raise RuntimeError("boom")
+
+    loaded = cm._load_local_checkpoint(OldLightning, ckpt, "cpu")
+    assert isinstance(loaded, torch.nn.Sequential)
+    assert torch.load is original
+
+    with pytest.raises(RuntimeError, match="boom"):
+        cm._load_local_checkpoint(FailingLightning, ckpt, "cpu")
+    assert torch.load is original
+
+
 @requires_real_grelu
 def test_checkpoint_source_names_a_missing_file():
     from agenticcre.tools.grelu_tools import GReLUTools
