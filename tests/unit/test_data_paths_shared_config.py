@@ -17,6 +17,11 @@ def _isolate(monkeypatch, tmp_path):
     (tmp_path / "repo" / "configs").mkdir(parents=True, exist_ok=True)
     monkeypatch.setenv("AGENTICCRE_REPO_ROOT", str(tmp_path / "repo"))
     monkeypatch.delenv("DECIMA_CHECKPOINT_DIR", raising=False)
+    # `resolve` also reads the `agenticcre fetch-data` cache. A user who staged
+    # the checkpoint there, as the README tells them to, would otherwise make
+    # the "unconfigured" tests resolve a real path. Point the cache at an empty
+    # directory so these tests exercise the code, not the machine.
+    monkeypatch.setenv("AGENTICCRE_DATA_DIR", str(tmp_path / "empty_data_cache"))
     # Isolate from the real user-level ~/.config/agenticcre/paths.yaml by pointing
     # the shared config at a guaranteed-absent file (tests that need a shared config
     # override AGENTICCRE_PATHS_FILE with their own temp file).

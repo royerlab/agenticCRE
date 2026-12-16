@@ -639,6 +639,41 @@ def _split_sequential(module: Any):
     return nn.Sequential(*children[:cut]), nn.Sequential(children[cut]), activation
 
 
+def _load_local_checkpoint(lightning_model_cls: Any, path: Path, device: Any):
+    """Open a checkpoint file that the user registered, with full unpickling.
+
+    PyTorch 2.6 changed ``torch.load`` to ``weights_only=True``. That mode
+    rejects the pickled ``torch.nn`` modules that a gReLU checkpoint stores in
+    its hyper-parameters. The user chose this file and put its path in the
+    custom-model config, so it is trusted input, and the load runs with
+    ``weights_only=False``. The zebrafish path makes the same choice. A
+    checkpoint from a source you do not trust must not be registered.
+
+    Newer Lightning accepts ``weights_only`` in ``load_from_checkpoint``. For an
+    older Lightning, the function sets the same flag for the duration of the
+    call, then restores ``torch.load``.
+    """
+    import inspect
+
+    loader = lightning_model_cls.load_from_checkpoint
+    if "weights_only" in inspect.signature(loader).parameters:
+        return loader(str(path), map_location=device, weights_only=False)
+
+    import torch
+
+    original_load = torch.load
+
+    def _trusted_load(*args: Any, **kwargs: Any) -> Any:
+        kwargs["weights_only"] = False
+        return original_load(*args, **kwargs)
+
+    torch.load = _trusted_load  # type: ignore[assignment]
+    try:
+        return loader(str(path), map_location=device)
+    finally:
+        torch.load = original_load  # type: ignore[assignment]
+
+
 def load_model_from_config(config: Dict[str, Any], device: Any = "cpu", label: str = "model"):
     """Open the checkpoint a config names and return a gReLU ``LightningModel``.
 
@@ -667,7 +702,7 @@ def load_model_from_config(config: Dict[str, Any], device: Any = "cpu", label: s
                 f"{label}: checkpoint not found at {path}. Stage the file, or "
                 f"correct 'path' in the custom-model config."
             )
-        return lightning_model_cls.load_from_checkpoint(str(path), map_location=device)
+        return _load_local_checkpoint(lightning_model_cls, path, device)
 
     if source == "factory":
         from agenticcre.model_runtime import require_grelu_lightning
