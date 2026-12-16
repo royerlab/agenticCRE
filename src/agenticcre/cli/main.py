@@ -1008,6 +1008,46 @@ def _save_results(result, output: Path):
         f.write(result.summary())
 
 
+def _exit_missing_data(
+    lead: str,
+    action: str,
+    error: str,
+    artifact: Optional[str],
+    fetch_command: Optional[str],
+) -> "typer.Exit":
+    """Print the "data not staged" message and return the Exit to raise.
+
+    One shape for every command that needs a staged artifact: the lead line
+    says no work ran, then the artifact and the fetch command come before the
+    long original error. ``list-celltypes`` and ``predict`` both use it.
+    """
+    console.print(lead, style="yellow")
+    console.print(action + "\n", markup=False)
+    if artifact:
+        console.print(f"Missing artifact: {artifact}", markup=False)
+    if fetch_command:
+        console.print(f"Stage it with:    {fetch_command}\n", markup=False)
+    console.print(error, style="dim", markup=False)
+    return typer.Exit(1)
+
+
+def _require_csv_file(path: str) -> None:
+    """Exit with a message that names ``path`` when it is not a readable file.
+
+    A path that does not exist is a different condition from a file that
+    exists and holds no rows. Callers run this first so the two never share a
+    message.
+    """
+    target = Path(path)
+    if target.is_file():
+        return
+    if target.is_dir():
+        console.print(f"Not a file (it is a directory): {path}", style="red", markup=False)
+    else:
+        console.print(f"File not found: {path}", style="red", markup=False)
+    raise typer.Exit(1)
+
+
 @app.command()
 def predict(
     sequence: str = typer.Argument(
@@ -1046,7 +1086,35 @@ def predict(
     Example:
         agenticcre predict ATCGATCGATCG... --celltype notochord
     """
+    # Refuse before any model work. A 0 bp element still scores, because the
+    # scaffold around it is scored, and the numbers look like a measurement of
+    # the element. The model needs no minimum length: it places the element in
+    # a fixed 524,288 bp window, so a 20 bp element is a valid input.
+    sequence = sequence.strip()
+    if not sequence:
+        raise typer.BadParameter(
+            "The sequence is empty. Pass at least one base, for example ACGT...",
+            param_hint="SEQUENCE",
+        )
+
     from agenticcre.sdk.client import AgenticCREClient
+
+    if organism == "zebrafish":
+        # Check the checkpoint first. Without it, the default timepoint cannot
+        # be resolved and the user would read a timepoint error for what is a
+        # setup gap.
+        from agenticcre.data import paths as _paths
+
+        try:
+            _paths.require("decima_checkpoint")
+        except _paths.MissingExternalDataError as exc:
+            raise _exit_missing_data(
+                "Required data is not staged on this machine, so no prediction ran.",
+                "Complete setup before predicting activity.",
+                str(exc),
+                exc.artifact,
+                exc.fetch_command,
+            ) from exc
 
     console.print(f"[dim]Predicting activity for {len(sequence)} bp sequence...[/dim]")
 
@@ -1058,7 +1126,15 @@ def predict(
     )
 
     if "error" in result:
-        console.print(f"[red]Error: {result['error']}[/red]")
+        if result.get("fetch_command"):
+            raise _exit_missing_data(
+                "Required data is not staged on this machine, so no prediction ran.",
+                "Complete setup before predicting activity.",
+                result["error"],
+                result.get("missing_artifact"),
+                result["fetch_command"],
+            )
+        console.print(f"Error: {result['error']}", style="red", markup=False)
         raise typer.Exit(1)
 
     lines = [
@@ -1124,19 +1200,14 @@ def list_celltypes(
 
     if "error" in result:
         if result.get("fetch_command"):
-            console.print(
+            raise _exit_missing_data(
                 "Required data is not staged on this machine, so no cell-type lookup ran.",
-                style="yellow",
+                f"Complete setup before checking cell types at {timepoint}.",
+                result["error"],
+                result.get("missing_artifact"),
+                result["fetch_command"],
             )
-            console.print(
-                f"Complete setup before checking cell types at {timepoint}.\n", markup=False
-            )
-            if result.get("missing_artifact"):
-                console.print(f"Missing artifact: {result['missing_artifact']}", markup=False)
-            console.print(f"Stage it with:    {result['fetch_command']}\n", markup=False)
-            console.print(result["error"], style="dim", markup=False)
-        else:
-            console.print(f"Error: {result['error']}", style="red", markup=False)
+        console.print(f"Error: {result['error']}", style="red", markup=False)
         raise typer.Exit(1)
 
     celltypes = result.get("celltypes", [])
@@ -1174,9 +1245,18 @@ def watch(
         "--metric",
         help="Specificity metric to display: simple, log_gap, ratio"
     ),
+    wait: bool = typer.Option(
+        False,
+        "--wait",
+        help="Wait for a CSV that does not exist yet, for up to 300 s, "
+             "instead of exiting at once. Use it when a run is still in the queue.",
+    ),
 ):
     """
     Watch an ISM optimization CSV file with live visualization.
+
+    The file must exist, or the command exits with an error. Pass --wait to
+    watch a run that has not written its CSV yet.
 
     Shows a color-coded 200bp DNA sequence that evolves in real-time,
     with per-round mutation tracking, specificity trends, and convergence
@@ -1187,6 +1267,9 @@ def watch(
         agenticcre watch results/evolved_promoter.csv --metric log_gap
     """
     from .ism_viewer import ISMViewer
+
+    if not wait:
+        _require_csv_file(csv_path)
 
     print_banner()
     viewer = ISMViewer(csv_path, poll_interval=poll_interval, console=console, metric=metric)
@@ -1252,6 +1335,8 @@ def ism_demo(
                 raise typer.Exit(1)
             csv_path = str(shipped_csv)
         console.print(f"[dim]Using: {csv_path}[/dim]")
+
+    _require_csv_file(csv_path)
 
     viewer = ISMViewer(csv_path, console=console, metric=metric)
 
@@ -1483,7 +1568,15 @@ def seeds_demo(
             if results_dir is None:
                 console.print(f"[red]This installation is missing its packaged demo data: {base}[/red]")
             else:
-                console.print("[red]No CSV files found. Provide a directory or --csv paths.[/red]")
+                if base.exists():
+                    reason = f"No CSV files found in {base}."
+                else:
+                    reason = f"Directory not found: {base}."
+                console.print(
+                    f"{reason} Provide a directory or --csv paths.",
+                    style="red",
+                    markup=False,
+                )
             raise typer.Exit(1)
         if results_dir is None:
             console.print(f"[dim]Using: {base}[/dim]")
