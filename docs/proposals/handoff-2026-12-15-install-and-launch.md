@@ -107,8 +107,9 @@ reader outside the lab can optimize but cannot discover.
    user. The real fix is retiring it; see the `AgenticCREClient` retirement work.
 
 3. **PyPI.** The name `agenticcre` is free on PyPI and TestPyPI. Missing: a semantic
-   version tag (`setuptools_scm` derives the version and there are none), a
-   trusted-publishing workflow, and a TestPyPI rehearsal. #693 cleared the blocker by
+   version tag (the version is the literal `0.1.0` in `pyproject.toml`, and
+   the repository has no `v0.1.0` tag), a trusted-publishing workflow, and a
+   TestPyPI rehearsal. #693 cleared the blocker by
    packaging the demo data — without it, `pip install agenticcre` would have shipped a
    package whose only free first run did not exist. Publishing is effectively
    irreversible; do the preflight below first.

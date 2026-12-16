@@ -48,5 +48,4 @@ class BuildPyWithRuntimeResources(build_py):
 if __name__ == "__main__":
     setuptools.setup(
         cmdclass={"build_py": BuildPyWithRuntimeResources},
-        license_files=["LICENSE.md", "LICENSE", "AUTHORS", "THIRD_PARTY_NOTICES.md", "LICENSES/*"],
     )
