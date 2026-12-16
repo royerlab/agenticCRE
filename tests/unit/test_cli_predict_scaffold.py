@@ -21,6 +21,7 @@ import pytest
 from typer.testing import CliRunner
 
 from agenticcre.cli.main import app
+from agenticcre.data import paths
 from agenticcre.sdk.client import AgenticCREClient
 from agenticcre.sdk.tools import decima_tools
 
@@ -62,7 +63,27 @@ def pinned_checkpoint(monkeypatch):
 
 
 @pytest.fixture
-def cli_payload(monkeypatch):
+def staged_checkpoint(monkeypatch):
+    """Report the Decima checkpoint as staged, and only that artifact.
+
+    ``agenticcre predict`` calls ``paths.require("decima_checkpoint")`` before
+    it builds the payload, so on a host with nothing staged the command exits
+    1 and the scaffold wiring this module tests never runs. The stub answers
+    for that one key and hands every other key to the real function, so a
+    different missing artifact still fails here instead of being hidden.
+    """
+    real_require = paths.require
+
+    def _require(key, hint=None):
+        if key == "decima_checkpoint":
+            return "/staged/by/test/decima_checkpoint"
+        return real_require(key, hint)
+
+    monkeypatch.setattr(paths, "require", _require)
+
+
+@pytest.fixture
+def cli_payload(monkeypatch, staged_checkpoint):
     """Run the real Typer command, recording the tool payload it builds."""
     seen = {}
 
