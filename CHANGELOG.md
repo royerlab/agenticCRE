@@ -21,6 +21,7 @@ The package version in `pyproject.toml` is 0.1.0. The repository has no version 
 
 ### Changed
 
+- Package metadata for PyPI: a PEP 639 license expression (`MIT`) replaces the embedded license text, and the build now requires setuptools 77 or later. The metadata gains an author, keywords, operating-system classifiers and `Issues` and `Changelog` URLs. A draft trusted-publishing workflow sits in `.github/workflows-draft/` and does not run (#706).
 - SDK runs prefer a stored login over an exported key everywhere, including batch and HPC. The repository's SLURM scripts run `python -m agenticcre.cli auth status` instead of testing `ANTHROPIC_API_KEY`: they accept either a stored login or a key, log the billing source and fail only when no credential resolves. When a login wins, the exported key is withdrawn from the Claude CLI process. Until #661 lands, the MCP configuration can still put the key on the `claude` command line, where it can be visible to `ps`. Verified on macOS only; the cluster paths are unverified (#689).
 - `README.md`, `docs/guides/QUICK_START.md` and `docs/setup-with-your-agent.md` no longer say that an exported `ANTHROPIC_API_KEY` silently overrides the browser login with nothing warning you. It no longer does, for an `agenticcre` run, and `agenticcre auth status` is the command that answers for the run (#689).
 - 25 user-facing documents under `docs/`, `examples/` and `scripts/` now give a placeholder, a repository-relative path or an environment variable where they quoted a path on a maintainer's cluster account.

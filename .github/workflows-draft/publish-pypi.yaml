@@ -1,0 +1,130 @@
+# DRAFT. This file is NOT live. GitHub reads only .github/workflows/, so nothing
+# here runs. Issue #706 tracks it.
+#
+# To enable it, a human with owner rights does all of these, in this order:
+#   1. On pypi.org, add a pending trusted publisher (see the list at the end of
+#      this file). Do the same on test.pypi.org.
+#   2. In the GitHub repository settings, create the environments "pypi" and
+#      "testpypi". Put required reviewers on "pypi".
+#   3. Move this file with: git mv .github/workflows-draft/publish-pypi.yaml
+#      .github/workflows/publish-pypi.yaml
+#   4. Run the "testpypi" path first (Actions, "Publish to PyPI", Run workflow).
+#   5. Tag a release with: git tag -a v0.1.0 -m "agenticcre 0.1.0"
+#      then: git push origin v0.1.0
+#
+# A version on PyPI can never be reused, even after a delete. The check in the
+# build job stops the upload when the tag and the version in pyproject.toml
+# differ.
+#
+# No API token is stored. The publish jobs ask GitHub for a short-lived OIDC
+# token, and PyPI exchanges it for a one-use upload token.
+
+name: Publish to PyPI
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and check the distributions
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Check that the tag matches the version in pyproject.toml
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          python - <<'EOF'
+          import os, sys, tomllib
+          with open("pyproject.toml", "rb") as handle:
+              declared = tomllib.load(handle)["project"]["version"]
+          tag = os.environ["GITHUB_REF_NAME"].removeprefix("v")
+          if tag != declared:
+              sys.exit(f"Tag {tag!r} differs from pyproject.toml version {declared!r}")
+          # The uninstalled fallback must agree, or `agenticcre --version` lies.
+          import re
+          init = open("src/agenticcre/__init__.py", encoding="utf-8").read()
+          fallback = re.search(r'__version__ = "([^"]+)"', init).group(1)
+          if fallback != declared:
+              sys.exit(f"__init__.py fallback {fallback!r} differs from {declared!r}")
+          cff = re.search(r"^version: *(\S+)", open("CITATION.cff", encoding="utf-8").read(), re.M).group(1)
+          if cff != declared:
+              sys.exit(f"CITATION.cff version {cff!r} differs from {declared!r}")
+          print(f"Version {declared} agrees across tag, pyproject.toml, __init__.py and CITATION.cff")
+          EOF
+
+      - name: Build the sdist and the wheel
+        run: |
+          python -m pip install build twine
+          python -m build --outdir dist
+          python -m twine check --strict dist/*
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: distributions
+          path: dist/
+          if-no-files-found: error
+
+  publish-testpypi:
+    name: Upload to TestPyPI
+    # Manual runs only. Rehearse here before the first tag.
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/p/agenticcre
+    permissions:
+      id-token: write   # the OIDC token for trusted publishing
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: distributions
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
+  publish-pypi:
+    name: Upload to PyPI
+    # Tag pushes only.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi
+      url: https://pypi.org/p/agenticcre
+    permissions:
+      id-token: write   # the OIDC token for trusted publishing
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: distributions
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+# What the owner configures on pypi.org (Account settings, Publishing, "Add a
+# new pending publisher"). The project does not exist yet, so use a pending
+# publisher. The fields must match this file exactly:
+#
+#   PyPI project name : agenticcre
+#   Owner             : royerlab
+#   Repository name   : agenticCRE
+#   Workflow filename : publish-pypi.yaml
+#   Environment name  : pypi
+#
+# Repeat on test.pypi.org with Environment name "testpypi". The two sites keep
+# separate accounts, so the owner needs an account on each, with two-factor
+# authentication turned on.

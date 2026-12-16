@@ -1,6 +1,8 @@
 [build-system]
 requires = [
-  "setuptools >= 42",
+  # 77 is the first release that reads a PEP 639 license expression and
+  # license-files. An older setuptools rejects the [project] table below.
+  "setuptools >= 77",
   "wheel"
 ]
 
@@ -8,7 +10,30 @@ requires = [
 name =  "agenticcre"
 description = "Agentic Framework for Data-Driven Regulatory Element Design"
 readme = "README.md"
-license = {file = "LICENSE.md"}
+# SPDX expression for the original AgenticCRE software (PEP 639). The notices
+# for third-party material ship as files, not as part of this expression.
+license = "MIT"
+license-files = [
+    "LICENSE.md",
+    "LICENSE",
+    "AUTHORS",
+    "THIRD_PARTY_NOTICES.md",
+    "LICENSES/*",
+]
+# An organisation is named here because AUTHORS and CITATION.cff are the only
+# tracked files that carry a personal name.
+authors = [
+    {name = "Royer Lab, Chan Zuckerberg Biohub San Francisco"},
+]
+keywords = [
+    "cis-regulatory elements",
+    "enhancer design",
+    "promoter design",
+    "genomics",
+    "sequence-to-function models",
+    "LLM agents",
+    "Claude",
+]
 requires-python = ">=3.10, <4.0"
 
 # The single source of truth for the package version. Keep the fallback in
@@ -18,6 +43,8 @@ version = "0.1.0"
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
     "Topic :: Scientific/Engineering :: Bio-Informatics",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Programming Language :: Python :: 3 :: Only",
@@ -87,7 +114,7 @@ dev = [
     "biopython>=1.80",
     # Build/install distribution regression tests (no inference dependencies).
     "build>=1.0",
-    "setuptools>=42",
+    "setuptools>=77",
     "wheel",
 ]
 notebook = [
@@ -106,9 +133,11 @@ agenticcre = "agenticcre.cli.main:cli"
 
 
 [project.urls]
-homepage = "https://github.com/royerlab/agenticCRE"
-documentation = "https://github.com/royerlab/agenticCRE"
-repository = "https://github.com/royerlab/agenticCRE"
+Homepage = "https://github.com/royerlab/agenticCRE"
+Documentation = "https://github.com/royerlab/agenticCRE#documentation"
+Repository = "https://github.com/royerlab/agenticCRE"
+Issues = "https://github.com/royerlab/agenticCRE/issues"
+Changelog = "https://github.com/royerlab/agenticCRE/blob/main/CHANGELOG.md"
 
 
 [tool.setuptools]
