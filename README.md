@@ -959,11 +959,12 @@ call and exported FASTA again. [Run the agent dry-run](docs/construct-provenance
 The viewers below read files that an earlier run wrote. The paths are examples; this repository
 ships no `results/` or `logs/` directory. It does ship two recorded ISM trajectories under
 `data/demo/`, which is what [Your first run](#your-first-run) replays.
-Point `agenticcre watch` at a file that does not exist
-and it prints the banner, the path it is watching, and a panel reading `Waiting for optimization
-data...`. It then polls every 1.5 s and exits after five minutes, with no error and no summary.
-The two timeouts are 300 s before the first row arrives and 60 s after the last one. Neither is
-on the command line; `watch` exposes only `--poll-interval` and `--metric`.
+Point `agenticcre watch` at a file that does not exist and it exits 1 at once with
+`File not found: <path>`. To watch for a file an optimization has not written yet, pass
+`--wait`: it then prints the path and a panel reading `Waiting for optimization data...`,
+polls every 1.5 s, and gives up after five minutes. The two timeouts are 300 s before the
+first row arrives and 60 s after the last one. Neither is on the command line; `watch`
+exposes `--wait`, `--poll-interval` and `--metric`.
 
 ```bash
 # Point these at output that an earlier run produced.
