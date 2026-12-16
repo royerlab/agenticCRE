@@ -106,7 +106,7 @@ uv pip install --python .venv/bin/python -e '.[dev]'
 That installs a few hundred packages and takes about a minute. It does not use conda,
 and it does not need one.
 
-Check it. The first line should print `AgenticCRE v0.1.0`, the second a list of eleven
+Check it. The first line should print `AgenticCRE v0.1.0`, the second a list of twelve
 commands:
 
 ```bash
@@ -117,7 +117,7 @@ agenticcre --help
 The three recorded demos run on a fresh install with no credentials and no staged data.
 `agenticcre design --demo`, `agenticcre ism-demo` and `agenticcre seeds-demo` each exit 0.
 
-One of the eleven needs data before it answers. `agenticcre list-celltypes --timepoint
+One of the twelve needs data before it answers. `agenticcre list-celltypes --timepoint
 24hpf` exits 1 until you stage the checkpoint, and it names the missing path and the
 command that fetches it rather than reporting an empty result.
 [Your first run](#your-first-run) below walks through one of the demos.
@@ -761,14 +761,15 @@ construct registry, the data manifest and the skill documents, so those need no 
 
 An installed package gives you the command line, the Python API and the six MCP servers. It does
 not give you the unpublished zebrafish discovery data, it does not install the optional gReLU
-runtime, and it does not carry the recorded demo trajectories: `ism-demo` and `seeds-demo` replay
-CSVs that exist only in a git checkout, so outside one they report `No data found in CSV.` and
-`No CSV files found. Provide a directory or --csv paths.` respectively. Install a PyTorch build for your machine before that extra, because the extra pins gReLU
-and chooses no PyTorch build for you:
+runtime, and and it does not give you the unpublished zebrafish discovery data. It does carry the recorded
+demo trajectories: they ship inside the wheel at `agenticcre/_resources/data/demo/`, and
+`ism-demo`, `seeds-demo` and `design --demo` each exit 0 from an installed package with no
+checkout present. Install a PyTorch build for your machine before the gReLU extra, because the
+extra pins gReLU and chooses no PyTorch build for you:
 
 ```bash
 python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0   # CPU host
-python -m pip install 'agenticcre[grelu]'
+python -m pip install "agenticcre[grelu] @ git+https://github.com/royerlab/agenticCRE.git@main"
 ```
 
 From a source checkout, add `-c requirements/validation/grelu-bootstrap.txt` to that second
