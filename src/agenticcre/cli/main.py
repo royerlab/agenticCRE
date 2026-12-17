@@ -1256,7 +1256,9 @@ def watch(
     Watch an ISM optimization CSV file with live visualization.
 
     The file must exist, or the command exits with an error. Pass --wait to
-    watch a run that has not written its CSV yet.
+    watch a run that has not written its CSV yet. If the viewer reads no
+    rounds within 300 s, the command reports the path and timeout and exits
+    with status 1, with or without --wait.
 
     Shows a color-coded 200bp DNA sequence that evolves in real-time,
     with per-round mutation tracking, specificity trends, and convergence
@@ -1273,7 +1275,13 @@ def watch(
 
     print_banner()
     viewer = ISMViewer(csv_path, poll_interval=poll_interval, console=console, metric=metric)
-    viewer.run_standalone()
+    if not viewer.run_standalone():
+        console.print(
+            f"No data read from {csv_path} (initial timeout: {viewer.initial_timeout:g} s).",
+            style="red",
+            markup=False,
+        )
+        raise typer.Exit(1)
 
 
 @app.command("ism-demo")
@@ -1538,6 +1546,10 @@ def seeds_demo(
     package, so those repo-relative paths only name a real file in a source
     checkout; the examples below pass none of them on the command line.
 
+    The command checks every --csv path before playback and reports the
+    first missing path or directory with exit status 1. If no CSV contains
+    rounds, it lists the CSV paths and exits with status 1.
+
     Examples:
         agenticcre seeds-demo
         agenticcre seeds-demo --speed 20 --metric log_gap
@@ -1555,6 +1567,8 @@ def seeds_demo(
 
     # --- Collect CSV paths ---
     csv_files: List[str] = list(csv_paths or [])
+    for csv_file in csv_files:
+        _require_csv_file(csv_file)
 
     if not csv_files:
         from agenticcre.data import paths
@@ -1595,7 +1609,11 @@ def seeds_demo(
         viewers[label] = v
 
     if not any(len(v.state.rounds) > 0 for v in viewers.values()):
-        console.print("[red]No data found in any CSV file.[/red]")
+        console.print(
+            f"No data found in CSV files: {', '.join(csv_files)}",
+            style="red",
+            markup=False,
+        )
         raise typer.Exit(1)
 
     # --- Collect max rounds across all seeds ---

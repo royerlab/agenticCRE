@@ -697,8 +697,12 @@ class ISMViewer:
 
         return Group(*components)
 
-    def run_standalone(self):
-        """Run the ISM viewer as a standalone Rich Live display."""
+    def run_standalone(self) -> bool:
+        """Run the ISM viewer as a standalone Rich Live display.
+
+        Return True if the viewer read at least one round, or False if it
+        stopped without reading any rounds.
+        """
         self.console.print(f"[agcre.accent]Watching:[/agcre.accent] {self.csv_path}")
         self.console.print(f"[agcre.dim]Poll interval: {self.poll_interval}s — Press Ctrl+C to stop[/agcre.dim]")
         self.console.print()
@@ -744,6 +748,8 @@ class ISMViewer:
         # Print final summary
         if self.state.rounds:
             self._print_summary()
+
+        return _got_first_round
 
     def _print_summary(self):
         """Print a final summary after optimization completes."""
