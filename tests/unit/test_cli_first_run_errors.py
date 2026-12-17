@@ -4,8 +4,8 @@ Each case pins behaviour: the exit code, and that the output names the thing the
 user must fix (the missing path or the fetch command). The expected values are
 literals written here. None of them is read from the code under test.
 
-Only the console and the model client are stubbed, so no case needs a
-checkpoint, a GPU or an API call.
+The console, model client and viewer are stubbed where needed, so no case
+needs a checkpoint, a GPU, an API call or a real polling wait.
 """
 
 import io
@@ -181,3 +181,101 @@ def test_seeds_demo_existing_directory_without_csv_names_the_path(text, tmp_path
     assert result.exit_code == 1, out
     assert str(tmp_path) in out
     assert "No CSV files found" in out
+
+
+# --- 6. explicit seed paths and watch timeouts name the files ----------------
+
+
+@pytest.mark.parametrize("with_valid_first", [False, True], ids=["single", "multiple"])
+def test_seeds_demo_explicit_missing_csv_names_first_bad_path(
+    text, tmp_path, with_valid_first
+):
+    missing = tmp_path / "missing.csv"
+    args = ["seeds-demo"]
+    if with_valid_first:
+        present = tmp_path / "present.csv"
+        present.write_text("")
+        args += ["--csv", str(present)]
+    args += ["--csv", str(missing)]
+    if with_valid_first:
+        args += ["--csv", str(tmp_path / "also_missing.csv")]
+    with patch("agenticcre.cli.ism_viewer.ISMViewer") as viewer:
+        result = run(args)
+    out = text.getvalue()
+    assert result.exit_code == 1, out
+    assert f"File not found: {missing}" in out
+    assert "also_missing.csv" not in out
+    viewer.assert_not_called()
+
+
+def test_seeds_demo_explicit_directory_names_the_path(text, tmp_path):
+    with patch("agenticcre.cli.ism_viewer.ISMViewer") as viewer:
+        result = run(["seeds-demo", "--csv", str(tmp_path)])
+    out = text.getvalue()
+    assert result.exit_code == 1, out
+    assert f"Not a file (it is a directory): {tmp_path}" in out
+    viewer.assert_not_called()
+
+
+@pytest.mark.parametrize("count", [1, 2], ids=["single", "multiple"])
+def test_seeds_demo_explicit_empty_csv_names_every_file(text, tmp_path, count):
+    files = [tmp_path / f"empty_{i}.csv" for i in range(count)]
+    args = ["seeds-demo"]
+    for path in files:
+        path.write_text("")
+        args += ["--csv", str(path)]
+    result = run(args)
+    out = text.getvalue()
+    assert result.exit_code == 1, out
+    assert f"No data found in CSV files: {', '.join(str(p) for p in files)}" in out
+
+
+def test_watch_wait_timeout_names_the_missing_csv(text, tmp_path):
+    missing = tmp_path / "optimization_history.csv"
+    with patch("agenticcre.cli.ism_viewer.ISMViewer") as viewer:
+        viewer.return_value.run_standalone.return_value = False
+        viewer.return_value.initial_timeout = 300.0
+        result = run(["watch", "--wait", str(missing)])
+    out = text.getvalue()
+    assert result.exit_code == 1, out
+    assert f"No data read from {missing} (initial timeout: 300 s)." in out
+    viewer.return_value.run_standalone.assert_called_once_with()
+
+
+def test_watch_empty_csv_timeout_names_the_path(text, tmp_path):
+    empty = tmp_path / "empty.csv"
+    empty.write_text("")
+    with patch("agenticcre.cli.ism_viewer.ISMViewer") as viewer:
+        viewer.return_value.run_standalone.return_value = False
+        viewer.return_value.initial_timeout = 300.0
+        result = run(["watch", str(empty)])
+    out = text.getvalue()
+    assert result.exit_code == 1, out
+    assert f"No data read from {empty} (initial timeout: 300 s)." in out
+    viewer.return_value.run_standalone.assert_called_once_with()
+
+
+@pytest.mark.parametrize("arrival", ["never", "initial", "later"])
+def test_standalone_reports_whether_it_read_a_round(tmp_path, arrival):
+    from agenticcre.cli.ism_viewer import ISMViewer
+    from agenticcre.cli.theme import make_console
+
+    path = tmp_path / "trajectory.csv"
+    csv = (
+        "round,position,base,specificity,target_mean,background_mean,sequence,"
+        "time_elapsed,converged\n"
+        "1,0,A,1.0,2.0,1.0,ACGT,1,converged\n"
+    )
+    path.write_text(csv if arrival == "initial" else "")
+    viewer = ISMViewer(str(path), console=make_console(file=io.StringIO()))
+
+    def poll_without_waiting(_interval):
+        if arrival == "later":
+            path.write_text(csv)
+
+    with patch("agenticcre.cli.ism_viewer.Live"), patch(
+        "agenticcre.cli.ism_viewer.time.sleep", side_effect=poll_without_waiting
+    ):
+        read_round = viewer.run_standalone()
+
+    assert read_round is (arrival != "never")
