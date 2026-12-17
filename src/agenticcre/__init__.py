@@ -21,7 +21,7 @@ except PackageNotFoundError:  # pragma: no cover - checkout that was never insta
     # Only reached when importing from a source tree with no installed
     # distribution to read metadata from. Keep in step with [project].version
     # in pyproject.toml; tests/unit/test_package_version.py asserts they agree.
-    __version__ = "0.1.0"
+    __version__ = "0.1.0b1"
 
 
 def __getattr__(name):

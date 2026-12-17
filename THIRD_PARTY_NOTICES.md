@@ -4,6 +4,16 @@ The MIT license covers original AgenticCRE software. Prior versions carried the 
 
 **Choosing a runtime matters.** gReLU 1.1.0 is MIT. The default zebrafish workflow also requires DanioDecima source and weights with non-commercial terms. The native human Decima route uses MIT-labelled weights with a separately restricted runtime. A researcher or service operator must consider the intended use under each applicable license, including Genentech's definition of commercial use. [Tagged license](https://github.com/Genentech/gReLU/blob/v1.1.0/LICENSE.txt) · [Biohub source license](https://github.com/czbiohub-sf/DanioDecima/blob/4fdf4eee7a86eab14abe040b6e6263fe906af76e/LICENSE.md) · [Current deposit](https://zenodo.org/records/23699899) · [Human runtime](https://github.com/Genentech/decima/blob/v0.7.2/LICENSE.txt)
 
+### Beta distribution review
+
+Public upload of `0.1.0b1` to either index is on hold. The owner and Legal need to
+review the distribution-wide license expression, upstream passages, notices and
+resource permissions against both archives. See [issue #706](https://github.com/royerlab/agenticCRE/issues/706).
+The earlier inventory below predates the packaged skill documents and the two
+recorded demo trajectories with their metadata. Review those files too, including
+the provenance of the recordings identified in each `data/demo/*/metadata.json`.
+The wheel places the recordings under `agenticcre/_resources/`.
+
 ### What is distributed
 
 | Distribution | Included materials and corresponding review |

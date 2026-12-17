@@ -111,6 +111,8 @@ These public proposals describe possible extensions, not implemented capabilitie
 | [research/seed-exploration.md](research/seed-exploration.md) | Start-sequence choice; see its header for the bounds |
 | [manuscript-figure-index.md](manuscript-figure-index.md) | Where each committed analysis figure lives |
 | [design/peak-seed-analysis.md](design/peak-seed-analysis.md) | ATAC peak seeds for DanioDecima ISM; negative result, legacy-scaffold numbers |
+| [reference/pypi-release.md](reference/pypi-release.md) | Beta validation, owner checklist and TestPyPI rehearsal |
+| [pypi.md](pypi.md) | Package index description and offline checks |
 | [reference/ci-test-coverage.md](reference/ci-test-coverage.md) | Which tests run on the hosted CI runner and on the HPC login node |
 | [reference/ledidi-zero-edits-diagnosis.md](reference/ledidi-zero-edits-diagnosis.md) | Why Ledidi returned the input unchanged: the edit penalty; header marks it fixed |
 | [reference/trusting-test-results.md](reference/trusting-test-results.md) | Check which source tree a test run used before you believe its failures |
