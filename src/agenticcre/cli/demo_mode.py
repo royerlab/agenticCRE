@@ -1,31 +1,26 @@
 """
 Demo mode runner for AgenticCRE.
 
-Replays pre-computed ISM optimization results with realistic terminal animation,
-chain-of-thought reasoning traces, and post-optimization visualizations.
-Designed for generating compelling demonstration videos.
+Replay recorded trajectories offline. Sessions with tool logs also support
+the original illustrated walkthrough.
 """
 
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 from rich.console import Console
 from rich.panel import Panel
+from rich.progress import BarColumn, MofNCompleteColumn, Progress, TextColumn
 from rich.text import Text
 
 from .demo_data import (
     PrerunData,
-    ToolCallInfo,
     load_prerun_results,
     get_default_demo_data_dir,
     validate_demo_data,
     DemoDataValidationError,
-)
-from .demo_visualization import (
-    plot_optimization_trajectory,
-    create_final_report,
 )
 from .display import AgenticCREDisplay, TaskStatus, ReasoningDisplay
 
@@ -80,10 +75,12 @@ class DemoRunner:
         try:
             self.data = load_prerun_results(self.config.data_dir)
 
-            # Validate data
-            warnings = validate_demo_data(self.data)
-            if warnings and self.config.verbose:
-                for warning in warnings:
+            if self.data.optimization_history.empty:
+                raise DemoDataValidationError(f"No recorded rounds in {self.config.data_dir}")
+
+            # The shipped CSVs have no session logs or prompts by design.
+            if self.config.verbose and self.data.session_metadata:
+                for warning in validate_demo_data(self.data):
                     self.console.print(f"[yellow]Warning: {warning}[/yellow]")
 
             return True
@@ -105,7 +102,7 @@ class DemoRunner:
         Parameters
         ----------
         goal : str
-            The design goal (may be overridden by loaded data)
+            Retained for compatibility. Only recorded goals appear in playback.
 
         Returns
         -------
@@ -117,26 +114,48 @@ class DemoRunner:
             if not self.load_prerun_data():
                 return {"success": False, "error": "Failed to load demo data"}
 
-        # Use goal from data if available, otherwise use provided goal
-        if self.data.goal:
-            goal = self.data.goal.strip().split('\n')[0]  # First line of goal
+        recorded_goal = self.data.goal.strip().split('\n')[0]
+        label = f"{self.data.target_celltype} @ {self.data.timepoint}"
+        self.display.set_goal(recorded_goal or f"Replay {label}")
 
-        self.display.set_goal(goal)
-
-        # Phase 0: Show agent reasoning through available tools (BEFORE tasks)
-        self._animate_planning_phase()
-
-        # Add tasks based on tool calls
-        self._setup_tasks()
-
-        # Animate through the demo
-        result = self._animate_demo()
+        if self.data.tool_calls:
+            self._animate_planning_phase()
+            self._setup_tasks()
+            self._animate_demo()
+        else:
+            # A CSV alone cannot substantiate planning, tool calls or validation.
+            self._replay_trajectory(label, recorded_goal)
+        result = self._build_result()
 
         # Show final visualizations
         if self.config.show_plots:
             self._show_final_plots()
 
         return result
+
+    def _replay_trajectory(self, label: str, recorded_goal: str) -> None:
+        """Show only the rounds present in the recording."""
+        history = self.data.optimization_history
+        total = len(history)
+        self.console.print(Text(f"Replaying {total} recorded rounds for {label}"))
+        if recorded_goal:
+            self.console.print(Text(f"Recorded goal: {recorded_goal}"))
+        if not self.console.is_terminal:
+            return
+
+        with Progress(
+            BarColumn(), MofNCompleteColumn(),
+            TextColumn("Specificity {task.fields[score]:.4f}"),
+            console=self.console,
+        ) as progress:
+            task = progress.add_task(
+                "Replay", total=total, completed=1, score=history.iloc[0]["specificity"],
+            )
+            stride = max(1, total // 10)
+            for start in range(1, total, stride):
+                end = min(start + stride, total)
+                time.sleep(self.config.actual_interval)
+                progress.update(task, completed=end, score=history.iloc[end - 1]["specificity"])
 
     def _animate_planning_phase(self):
         """
@@ -254,9 +273,8 @@ class DemoRunner:
             idx = self.display.add_task(description, TaskStatus.PENDING)
             self._task_indices[tool_name] = idx
 
-    def _animate_demo(self) -> Dict[str, Any]:
-        """Animate through the demo with timed progress."""
-        df = self.data.optimization_history
+    def _animate_demo(self) -> None:
+        """Animate the illustrated session walkthrough."""
 
         # Phase 1: Identify target indices
         self._animate_task("decima_filter_tasks")
@@ -270,9 +288,10 @@ class DemoRunner:
         # Phase 4: Final report
         self._animate_task("report")
 
-        # Build result
+    def _build_result(self) -> Dict[str, Any]:
+        df = self.data.optimization_history
         final_row = df.iloc[-1]
-        result = {
+        return {
             "success": True,
             "designed_sequence": final_row['sequence'],
             "target_celltype": self.data.target_celltype,
@@ -289,8 +308,6 @@ class DemoRunner:
                 "speed_multiplier": self.config.speed_multiplier,
             }
         }
-
-        return result
 
     def _animate_task(self, tool_name: str):
         """Animate a non-ISM task completion with detailed chain-of-thought."""
@@ -525,6 +542,8 @@ class DemoRunner:
         if not self.config.show_plots:
             return
 
+        from .demo_visualization import create_final_report, plot_optimization_trajectory
+
         # Temporarily stop live display
         if self.display._live:
             self.display._live.stop()
@@ -538,7 +557,7 @@ class DemoRunner:
                 self.config.output_dir.mkdir(parents=True, exist_ok=True)
                 output_path = self.config.output_dir / "optimization_trajectory.png"
 
-            fig = plot_optimization_trajectory(
+            plot_optimization_trajectory(
                 self.data.optimization_history,
                 output_path=output_path,
                 show=True,
@@ -594,7 +613,7 @@ def run_demo_mode(
     Parameters
     ----------
     goal : str
-        Design goal in natural language
+        Retained for compatibility. Only recorded goals appear in playback.
     demo_data_dir : Path, optional
         Directory with pre-run results. If None, uses default.
     demo_speed : float, default 1.0
@@ -638,8 +657,9 @@ def run_demo_mode(
     # Create and run demo
     runner = DemoRunner(config, display, console)
 
-    # Run with live display
+    if not runner.load_prerun_data():
+        return {"success": False, "error": "Failed to load demo data"}
+    if not runner.data.tool_calls:
+        return runner.run(goal)
     with display.live_context():
-        result = runner.run(goal)
-
-    return result
+        return runner.run(goal)

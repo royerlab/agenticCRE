@@ -241,6 +241,14 @@ For metered or batch billing, HPC jobs, or a non-Claude provider, see
 
 ### Your first run
 
+To try the question screens without a login, run `agenticcre design --demo --interactive`.
+Choose a recording, then a speed. Enter `1` at both prompts for a short replay in
+the terminal. Press Enter on an empty line to cancel. For immediate playback,
+use `agenticcre design --demo`. The recording is fixed and ignores any goal you
+supply. Add `--demo-plots` to open a separate plot window.
+
+### Watch a detailed replay
+
 This free replay reads no credentials, sends no requests and loads no model. Run it
 from a fresh checkout or an empty directory to see the bundled recording.
 
@@ -915,8 +923,16 @@ Run `agenticcre` or `python -m agenticcre` to see where to start. Use
 | Finish after one task, allowing clarification questions | `agenticcre stream --once "Say hello"` |
 | Run one task without interactive input | `agenticcre stream --batch "Say hello"` |
 
-At the follow-up prompt, press Enter or type `quit` to leave. In batch mode, the
-shell receives exit code `0` for success, `1` for a failed task, `2` for invalid
+At the first goal or follow-up prompt, press Enter or type `quit` to leave.
+During a conversation the CLI shows one question at a time. Type a number or
+an answer, or enter comma-separated choices when prompted. A blank answer
+cancels the question and stops the run.
+
+The default local `design` command stops before contacting the model if the
+startup check detects a missing optimizer runtime. The check covers local
+packages only. It cannot confirm that external data or remote workers are ready.
+
+In batch mode, the shell receives exit code `0` for success, `1` for a failed task, `2` for invalid
 arguments, or `130` for cancellation.
 
 ```bash

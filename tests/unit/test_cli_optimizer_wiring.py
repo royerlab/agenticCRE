@@ -21,7 +21,7 @@ from agenticcre.sdk.prompts import DEFAULT_OPTIMIZER_ENV
 
 
 @pytest.fixture(autouse=True)
-def _clean_env():
+def _clean_env(monkeypatch):
     """Restore the lever afterwards, not just before.
 
     The CLI writes os.environ directly -- it has to, because MCP subprocesses
@@ -30,6 +30,7 @@ def _clean_env():
     the test would survive teardown and pin an optimizer for every later test
     module.
     """
+    monkeypatch.setenv("AGENTICCRE_EXECUTION_MODE", "auto")
     before = os.environ.get(DEFAULT_OPTIMIZER_ENV)
     os.environ.pop(DEFAULT_OPTIMIZER_ENV, None)
     try:
@@ -102,22 +103,46 @@ def test_the_chosen_optimizer_is_reported_to_the_user(captured_env):
 
 @pytest.mark.parametrize("ui_args", [[], ["--no-ui"]], ids=["ui", "no-ui"])
 @pytest.mark.parametrize("ledidi, missing", [(False, "ledidi, grelu"), (True, "grelu")])
-def test_missing_ledidi_warns_before_agent_launch(
-    captured_env, monkeypatch, ui_args, ledidi, missing
+def test_missing_runtime_stops_local_run_before_agent_launch(
+    captured_env, monkeypatch, ui_args, ledidi, missing, tmp_path
 ):
-    """A warning after launch comes too late to avoid the language-model spend."""
+    """A known failure must not trigger a model request or create output."""
     monkeypatch.setattr(compute, "_ledidi_importable", lambda: ledidi)
     monkeypatch.setattr(compute, "_module_discoverable", lambda name: name != "grelu")
-    result = _run(["design", "a notochord enhancer", *ui_args, "--optimizer", "ledidi"])
+    destination = tmp_path / "results"
+    result = _run(["design", "test", *ui_args, "--optimizer", "ledidi",
+                   "--execution", "direct", "--output", str(destination)])
+    assert result.exit_code == 1, result.output
+    output = unstyle(result.output)
+    assert f"(missing: {missing})" in output
+    assert "Stopped before sending a model request" in output
+    assert "agenticcre design --demo" in output
+    assert not captured_env
+    assert not destination.exists()
+
+
+def test_auto_on_laptop_stops_before_login_or_request(captured_env, monkeypatch):
+    from dataclasses import replace
+    from agenticcre.cli import compute_policy
+
+    profile = replace(compute.probe_compute(), device="cpu", slurm_available=False,
+                      platform_system="Darwin", platform_machine="arm64")
+    monkeypatch.setattr(compute_policy, "probe_compute", lambda: profile)
+    monkeypatch.setattr(compute, "_ledidi_importable", lambda: False)
+    monkeypatch.setattr("agenticcre.sdk.environment.should_use_slurm", lambda mode: False)
+    result = _run(["design", "test"])
+    assert result.exit_code == 1, result.output
+    assert "Stopped before sending" in result.output
+    assert "Model:" not in result.output
+    assert not captured_env
+
+
+def test_local_probe_does_not_claim_remote_failure(captured_env, monkeypatch):
+    monkeypatch.setattr(compute, "_ledidi_importable", lambda: False)
+    result = _run(["design", "test", "--optimizer", "ledidi", "--execution", "slurm"])
     assert result.exit_code == 0, result.output
     output = unstyle(result.output)
-    warning = output.index("Warning —")
-    launch = output.index("<agent started>")
-    assert output.index("Optimizer: ledidi") < warning < launch
-    assert f"(missing: {missing})" in output[warning:launch]
-    assert "[ledidi]" in output[warning:launch]
-    if "--no-ui" in ui_args:
-        assert warning < output.index("RESULT")
+    assert output.index("remote environment is unverified") < output.index("<agent started>")
 
 
 def test_importable_ledidi_does_not_warn(captured_env):

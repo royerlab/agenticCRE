@@ -107,9 +107,22 @@ def test_full_replies_survive_live_display(monkeypatch, width, repl):
     error = "Service unavailable [retry]"
 
     class Chat(_FakeClient):
+        async def query(self, prompt, **kwargs):
+            assert ui._goal == prompt
+            assert ui._live.is_started
+            assert not ui._done
+            assert not ui._agent_text
+            assert not ui._reasoning_text
+            assert not ui._tool_events
+            assert ui._turn_error is None
+            await super().query(prompt, **kwargs)
+
         async def receive_response(self):
             turn = len(self.queries)
             if turn == 1:
+                yield AssistantMessage(content=[
+                    claude_agent_sdk.ThinkingBlock(thinking="previous turn", signature="test"),
+                ], model="fake")
                 yield AssistantMessage(content=[TextBlock(text=first)], model="fake")
             elif turn == 2:
                 yield AssistantMessage(
@@ -130,14 +143,16 @@ def test_full_replies_survive_live_display(monkeypatch, width, repl):
     monkeypatch.setattr(AgenticCREAgent, "_build_options", lambda *args: claude_agent_sdk.ClaudeAgentOptions())
     console = make_console(file=io.StringIO(), force_terminal=False, width=width)
     ui = stream.StreamingUI(console=console, interactive=repl)
-    prompts = iter(["more", "again", "quit"])
-    monkeypatch.setattr(stream.Prompt, "ask", lambda *args, **kwargs: next(prompts))
+    monkeypatch.setattr("sys.stdin", io.StringIO("more\nagain\nquit\n"))
     result = asyncio.run(ui.run_agent(prompt="hello", repl=repl))
 
     output = console.file.getvalue()
     assert " ".join(output.split()).count(first) == 1
     assert "\nFIRST [literal]" in output
     assert "private subagent output" not in output
+    assert "waiting for reasoning" not in output
+    assert "Cost:" not in output  # No cost reported by this SDK response.
+    assert "():" not in output
     if repl:
         assert client.queries == ["hello", "more", "again"]
         assert output.index("END") < output.index("Enter a follow-up") < output.index("SECOND")
@@ -169,6 +184,50 @@ def test_no_result_error_is_visible_once(monkeypatch, details, expected):
     assert result.status == "failed"
     assert result.error_message == expected
     assert ui.console.file.getvalue().count(expected) == 1
+    assert "done" not in ui.console.file.getvalue().lower()
+
+
+@pytest.mark.parametrize("width", [80, 120])
+def test_questions_never_preview_tool_payload_or_linger_as_running(width):
+    console = make_console(file=io.StringIO(), force_terminal=True, width=width)
+    ui = stream.StreamingUI(console=console, interactive=True)
+    ui._process_ui_message(AssistantMessage(model="fake", content=[
+        claude_agent_sdk.ThinkingBlock(thinking="  ", signature="test"),
+        ToolUseBlock(id="ask", name="AskUserQuestion", input={"questions": [
+            {"question": "First?"}, {"question": "Second?"},
+        ]}),
+    ]))
+    assert ui._resolve_layout_mode() == "adaptive"
+    ui.console.print(ui._render())
+    output = ui.console.file.getvalue()
+    assert "Reasoning" not in output
+    assert "AskUserQuestion" not in output
+    assert "Second?" not in output
+    assert not ui._pending_tools
+
+
+def test_tool_result_in_user_message_ends_running_status():
+    ui = _ui()
+    ui._process_ui_message(AssistantMessage(model="fake", content=[
+        ToolUseBlock(id="work", name="Search", input={}),
+    ]))
+    ui._process_ui_message(claude_agent_sdk.UserMessage(content=[
+        claude_agent_sdk.ToolResultBlock(tool_use_id="work", content="ok"),
+    ]))
+    assert ui._tool_events[0].status == "success"
+    assert not ui._pending_tools
+    assert not ui._dashboard_snapshot().status
+
+
+@pytest.mark.parametrize("show_reasoning,content,visible", [
+    (True, "", False), (False, "hidden", False), (True, "visible", True),
+])
+def test_dashboard_hides_empty_or_disabled_panels(show_reasoning, content, visible):
+    ui = _ui()
+    ui.layout = "dashboard"
+    ui.show_reasoning = show_reasoning
+    ui._reasoning_text = [content]
+    assert ui._render()["reasoning"].visible is visible
 
 
 @pytest.mark.parametrize("model, expected", [

@@ -11,9 +11,11 @@ Usage:
     agenticcre list-celltypes --timepoint 24hpf
 """
 
+import json
+import math
 import os
 import sys
-import json
+import warnings
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
@@ -69,7 +71,7 @@ _UI_OPTS: Dict[str, object] = {
 }
 
 
-def print_banner():
+def print_banner(*, compact: bool = False):
     """Print the AgenticCRE startup banner.
 
     Delegates to :mod:`agenticcre.cli.banner`; the variant (helix, big
@@ -78,7 +80,7 @@ def print_banner():
     """
     _banner.print_startup_banner(
         console,
-        quiet=_UI_OPTS["quiet"],
+        quiet=_UI_OPTS["quiet"] or (compact and not _UI_OPTS["big"]),
         big=_UI_OPTS["big"],
     )
 
@@ -213,7 +215,7 @@ def design(
     interactive: bool = typer.Option(
         False,
         "--interactive", "-i",
-        help="Interactive mode (prompt for goal)"
+        help="Prompt for a live goal or, with --demo, choose a recording and playback speed."
     ),
     verbose: bool = typer.Option(
         False,
@@ -233,7 +235,7 @@ def design(
     demo: bool = typer.Option(
         False,
         "--demo", "-D",
-        help="Replay recorded results offline. No credentials or model calls needed."
+        help="Replay a fixed recording offline. Ignores the goal. No login or model calls."
     ),
     demo_data: Optional[Path] = typer.Option(
         None,
@@ -241,15 +243,16 @@ def design(
         help="Directory holding optimization_history.csv or trajectory.csv. "
              "Default: the shipped data/demo/adaxial replay."
     ),
-    demo_speed: float = typer.Option(
-        1.0,
+    demo_speed: Optional[float] = typer.Option(
+        None,
         "--demo-speed",
-        help="Demo playback speed multiplier (2.0 = 2x faster, 10.0 = 10x faster)"
+        help="Playback speed multiplier for --demo (default 10x)."
     ),
-    no_demo_plots: bool = typer.Option(
-        False,
-        "--no-demo-plots",
-        help="Skip matplotlib plots in demo mode (terminal only)"
+    demo_plots: Optional[bool] = typer.Option(
+        None,
+        "--demo-plots/--no-demo-plots",
+        rich_help_panel="Playback",
+        help="Open a plot window after --demo. Playback stays in the terminal by default."
     ),
     execution: str = typer.Option(
         "auto",
@@ -325,9 +328,16 @@ def design(
         agenticcre design --interactive
         agenticcre design "Design muscle enhancer" --organism zebrafish --output results/
         agenticcre design --dry-run "Design an eye enhancer"  # Live, billable model calls
-        agenticcre design --demo "Design a muscle promoter"  # Replay pre-run results
-        agenticcre design --demo --demo-speed 10 "Design muscle promoter"  # Fast playback
+        agenticcre design --demo  # Quick offline replay
+        agenticcre design --demo --interactive  # Try the question screens offline
+        agenticcre design --demo --demo-speed 1  # Slower playback
     """
+    if not demo and any(value is not None for value in (demo_data, demo_speed, demo_plots)):
+        raise typer.BadParameter(
+            "Playback options require --demo. Use 'agenticcre design --demo' for offline playback."
+        )
+    if demo_speed is not None and (not math.isfinite(demo_speed) or demo_speed <= 0):
+        raise typer.BadParameter("Choose a positive, finite speed.", param_hint="--demo-speed")
     if engine not in ("sdk", "legacy"):
         raise typer.BadParameter("Choose 'sdk' or 'legacy'.", param_hint="--engine")
     if not demo and goal is not None and not goal.strip():
@@ -407,17 +417,24 @@ def design(
             for name in (_CASSETTE_FASTA, "sequence.txt", "design_result.json", "summary.txt")
         ):
             raise typer.BadParameter("Choose an --output directory separate from the input record.")
-    print_banner()
+    print_banner(compact=True)
 
     # Handle demo mode first (takes precedence over dry-run)
     if demo:
-        console.print("[bold cyan]DEMO MODE[/bold cyan]: Replaying pre-run results with animation")
-        console.print("[dim]No actual computations - uses pre-computed optimization trajectory.[/dim]\n")
+        console.print("[bold cyan]Offline replay[/bold cyan] · Recorded results · No model charges")
+        if goal:
+            console.print("Your goal is ignored during playback.")
+        if interactive:
+            try:
+                demo_data, demo_speed = _choose_playback(demo_data, demo_speed)
+            except (KeyboardInterrupt, EOFError):
+                console.print("Playback cancelled.")
+                return
         _run_demo_mode(
-            goal=goal or "Design a muscle-specific enhancer at 16hpf",
+            goal="Recorded session",
             demo_data_dir=demo_data,
-            demo_speed=demo_speed,
-            show_plots=not no_demo_plots,
+            demo_speed=demo_speed if demo_speed is not None else 10.0,
+            show_plots=bool(demo_plots),
             output_dir=output,
             verbose=verbose,
         )
@@ -433,13 +450,29 @@ def design(
 
     # Handle interactive mode
     if interactive or not goal:
-        console.print("\n[bold]Enter your design goal:[/bold]")
-        console.print("[dim]Example: Design an eye-specific enhancer at 24hpf[/dim]\n")
-        goal = Prompt.ask("Goal")
+        if not dry_run:
+            console.print("Live requests can incur charges. For offline playback use agenticcre design --demo.")
+        try:
+            goal = Prompt.ask("Goal (Enter to quit)", console=console).strip()
+        except (KeyboardInterrupt, EOFError):
+            return
+        if not goal or goal.casefold() in {"quit", "exit", ":q"}:
+            return
 
-    if not goal or not goal.strip():
-        console.print("[red]Error: No design goal provided[/red]")
-        raise typer.Exit(1)
+    if engine == "sdk" and not dry_run:
+        # Stop before creating output files, loading the agent or spending on a request.
+        summary, warning = _optimizer_summary(optimizer, reporter_cassette, cassette_ledidi_objective)
+        if warning:
+            from agenticcre.sdk.environment import should_use_slurm
+
+            mode = execution if execution != "auto" else os.environ.get("AGENTICCRE_EXECUTION_MODE", "auto")
+            console.print(warning, style="bold yellow", markup=False)
+            if not should_use_slurm(mode.lower()):
+                console.print("Stopped before sending a model request.")
+                console.print("For offline playback, run [bold]agenticcre design --demo[/bold].")
+                raise typer.Exit(1)
+            console.print("The remote environment is unverified. Model charges may apply.")
+        console.print(summary, style="dim", markup=False)
 
     # Create output directory if specified
     if output:
@@ -475,6 +508,26 @@ def design(
                      disable_prompt_caching=no_prompt_cache)
 
 
+def _choose_playback(data: Optional[Path], speed: Optional[float]) -> tuple[Path, float]:
+    """Offer only the playback choices the user hasn't made on the command line."""
+    from .demo_data import SHIPPED_DEMO_TRAJECTORIES, shipped_demo_dir
+    from .questions import choose_option
+
+    total = sum(option is None for option in (data, speed))
+    if total:
+        console.print("Press Enter to cancel.")
+    if data is None:
+        name = choose_option(console, "Which recording?", list(SHIPPED_DEMO_TRAJECTORIES), 1, total)
+        data = shipped_demo_dir(name)
+    if speed is None:
+        speeds = {"Quick (10x)": 10.0, "Normal (1x)": 1.0}
+        choice = choose_option(console, "How fast should it play?", list(speeds), total, total)
+        speed = speeds[choice]
+    if total:
+        console.print()
+    return data, speed
+
+
 def _run_demo_mode(
     goal: str,
     demo_data_dir: Optional[Path],
@@ -499,20 +552,20 @@ def _run_demo_mode(
         )
 
         # Print demo summary
-        console.print("\n")
         if result.get("success"):
+            directory = result.get("metadata", {}).get("data_dir") or demo_data_dir
+            recording = str(directory or "default")
+            if directory and not verbose:
+                from .demo_data import SHIPPED_DEMO_TRAJECTORIES, shipped_demo_dir
+
+                if any(Path(directory) == shipped_demo_dir(name) for name in SHIPPED_DEMO_TRAJECTORIES):
+                    recording = f"data/demo/{Path(directory).name}"
             console.print(Panel(
-                f"[bold green]DEMO COMPLETE[/bold green]\n\n"
                 f"[bold]Target:[/bold] {result.get('target_celltype', 'N/A')} @ {result.get('timepoint', 'N/A')}\n"
                 f"[bold]Optimization rounds:[/bold] {result.get('total_rounds', 0)}\n"
-                f"[bold]Final specificity:[/bold] {result.get('scores', {}).get('specificity', 0):.4f}\n\n"
-                # The runner reports the directory it actually replayed. Printing
-                # the flag instead said "default" and named nothing, so a reader
-                # could not tell which recorded trajectory they had just watched.
-                f"[dim]Pre-run data from: "
-                f"{result.get('metadata', {}).get('data_dir') or demo_data_dir or 'default'}[/dim]\n"
-                f"[dim]Playback speed: {demo_speed}x[/dim]",
-                title="[bold cyan]Demo Summary[/bold cyan]",
+                f"[bold]Final specificity:[/bold] {result.get('scores', {}).get('specificity', 0):.4f}\n"
+                f"[dim]{escape(recording)} · {demo_speed:g}x playback[/dim]",
+                title="[bold cyan]DEMO COMPLETE[/bold cyan]",
                 border_style="cyan",
             ))
         else:
@@ -707,7 +760,10 @@ def _optimizer_summary(optimizer: str, reporter_cassette: Optional["ReporterCass
         return f"Optimizer: {optimizer} (imported reporter cassette{objective})", None
     from .compute_policy import apply_compute_policy
 
-    decision = apply_compute_policy(optimizer)
+    try:
+        decision = apply_compute_policy(optimizer)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc), param_hint="--optimizer") from exc
     return decision.summary_line(), decision.preflight_warning()
 
 
@@ -752,11 +808,6 @@ def _run_with_ui(
         # (read by slurm_wrapper.get_router; inherited by MCP subprocesses).
         if execution_mode != "auto":
             os.environ["AGENTICCRE_EXECUTION_MODE"] = execution_mode
-
-        summary, warning = _optimizer_summary(optimizer, reporter_cassette, cassette_ledidi_objective)
-        console.print(f"[dim]{summary}[/dim]")
-        if warning:
-            console.print(escape(warning), style="bold yellow", soft_wrap=True)
 
         log_dir = str(output) if output else None
 
@@ -896,11 +947,6 @@ def _run_plain(
 
         if execution_mode != "auto":
             os.environ["AGENTICCRE_EXECUTION_MODE"] = execution_mode
-
-        summary, warning = _optimizer_summary(optimizer, reporter_cassette, cassette_ledidi_objective)
-        console.print(summary)
-        if warning:
-            console.print(escape(warning), style="bold yellow", soft_wrap=True)
 
         log_dir = str(output) if output else None
 
@@ -1485,7 +1531,7 @@ def stream_design(
     if execution_profile not in EXECUTION_PROFILES:
         raise typer.BadParameter(f"Choose one of {EXECUTION_PROFILES}", param_hint="--execution-profile")
 
-    print_banner()
+    print_banner(compact=True)
 
     ui = StreamingUI(
         console=console,
@@ -1515,7 +1561,7 @@ def stream_design(
         )
     except AuthResolutionError as exc:
         raise typer.BadParameter(str(exc), param_hint="--auth") from exc
-    if not repl:
+    if not repl and not (prompt is None and result is None):
         _exit_for_result(result)
 
 
@@ -1864,7 +1910,7 @@ def main(
         "--layout",
         help="Streaming layout for `stream` / `design --engine sdk`: "
              "'dashboard' (mission-control grid), 'adaptive' (single-column), "
-             "'calm' (minimal), or 'auto' (default: pick by terminal width)."
+             "'calm' (minimal), or 'auto' (dashboard for tool activity on wide terminals)."
     ),
 ):
     """
@@ -1903,7 +1949,7 @@ def main(
 
     if ctx.invoked_subcommand is None:
         print_banner()
-        console.print("Replay a recording offline with [bold]agenticcre design --demo[/bold].")
+        console.print("Try the prompts offline with [bold]agenticcre design --demo --interactive[/bold].")
         console.print("Check credentials with [bold]agenticcre auth status[/bold].")
         console.print("Start a live conversation with [bold]agenticcre stream[/bold] (charges may apply).")
         console.print("Use [bold]agenticcre --help[/bold] to see all commands.\n")
@@ -1917,8 +1963,30 @@ _register_auth(app)
 
 
 def cli():
-    """Entry point for the CLI."""
-    app()
+    """Keep SDK permission notices readable without changing any permission rules."""
+    # Only format the known advisory for whole-tool allow rules. Preserve
+    # stronger warnings (including bypassPermissions), new SDK messages and
+    # verbose diagnostics verbatim. Don't import the SDK just to print help.
+    with warnings.catch_warnings():
+        original = warnings.showwarning
+
+        def show_warning(message, category, filename, lineno, file=None, line=None):
+            prefix = "can_use_tool will not be invoked for: "
+            if (category.__module__ == "claude_agent_sdk.types"
+                    and category.__name__ == "CanUseToolShadowedWarning"
+                    and str(message).startswith(prefix) and "--verbose" not in sys.argv and "-v" not in sys.argv):
+                tools, separator, _ = str(message)[len(prefix):].partition(". An allowed_tools entry ")
+                if separator and tools:
+                    print(
+                        "Claude SDK warning · These tools skip the permission callback because they are "
+                        f"pre-approved: {tools}. Settings can pre-approve other tools.",
+                        file=file or sys.stderr,
+                    )
+                    return
+            original(message, category, filename, lineno, file=file, line=line)
+
+        warnings.showwarning = show_warning
+        app()
 
 
 if __name__ == "__main__":

@@ -2,16 +2,19 @@
 
 import ast
 import json
+import sys
+from io import StringIO
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import click
 import pandas as pd
 import pytest
+from rich.console import Console
 from typer.testing import CliRunner
 
 from agenticcre.cli import demo_data
-from agenticcre.cli.demo_mode import DemoConfig, DemoRunner
+from agenticcre.cli.demo_mode import DemoConfig, DemoRunner, run_demo_mode
 from agenticcre.cli.main import app
 from tests.cli_color import assert_color_state
 
@@ -130,6 +133,79 @@ def test_planning_uses_loaded_target_and_stage(tmp_path):
     first_step = display.animate_reasoning.call_args_list[0].args[0]
     assert "Target tissue: example" in first_step.decision_factors
     assert "Developmental stage: unknown" in first_step.decision_factors
+
+
+@pytest.mark.parametrize("name", ["adaxial", "mhb"])
+@pytest.mark.parametrize("terminal", [False, True])
+def test_recording_only_shows_loaded_data(name, terminal, monkeypatch):
+    directory = demo_data.shipped_demo_dir(name)
+    data = demo_data.load_prerun_results(directory)
+    output = StringIO()
+    console = Console(file=output, width=100, force_terminal=terminal)
+    monkeypatch.setitem(sys.modules, "agenticcre.cli.demo_visualization", None)
+    clock = Mock()
+    monkeypatch.setattr("agenticcre.cli.demo_mode.time", clock)
+
+    result = run_demo_mode(
+        "This prompt was never run", demo_data_dir=directory, demo_speed=1000,
+        show_plots=False, verbose=True, console=console,
+    )
+    text = click.unstyle(output.getvalue())
+    assert f"Replaying 100 recorded rounds for {data.target_celltype} @ {data.timepoint}" in text
+    assert "This prompt was never run" not in text
+    assert "PARSING GOAL" not in text
+    assert "Motifs validated" not in text
+    assert "Warning:" not in text
+    assert result["designed_sequence"] == data.final_sequence
+    assert result["scores"]["specificity"] == data.final_specificity
+    if terminal:
+        assert "100/100" in text
+        assert f"{data.final_specificity:.4f}" in text
+    else:
+        clock.sleep.assert_not_called()
+
+
+def test_replay_shows_real_session_goal_when_available(tmp_path):
+    (tmp_path / "trajectory.csv").symlink_to(DEMO_DIR / "adaxial" / "trajectory.csv")
+    session = tmp_path / "session_001"
+    session.mkdir()
+    (session / "metadata.json").write_text(json.dumps({"goal": "Recorded request\nDetails"}))
+    output = StringIO()
+    run_demo_mode(
+        "An unrelated prompt", demo_data_dir=tmp_path, show_plots=False,
+        console=Console(file=output, force_terminal=False),
+    )
+    assert "Recorded request" in output.getvalue()
+    assert "An unrelated prompt" not in output.getvalue()
+
+
+def test_interactive_replay_asks_only_for_unspecified_options():
+    with patch("agenticcre.cli.main._optimizer_summary") as preflight, \
+            patch("agenticcre.cli.main._run_with_ui") as live:
+        result = CliRunner().invoke(app, ["design", "--interactive", "--demo"], input="9\n2\n1\n")
+        assert result.exit_code == 0, result.output
+        output = click.unstyle(result.output)
+        assert output.count("Which recording?") == 1
+        assert "Choose a number" in output
+        assert output.index("1/2") < output.index("2/2") < output.index("DEMO COMPLETE")
+        assert "data/demo/mhb" in output and "10x playback" in output
+        second = CliRunner().invoke(app, [
+            "design", "--demo", "-i", "--demo-speed", "5",
+        ], input="1\n")
+        assert second.exit_code == 0, second.output
+        assert "How fast" not in second.output
+        assert "5x playback" in second.output
+    preflight.assert_not_called()
+    live.assert_not_called()
+
+
+@pytest.mark.parametrize("answers", ["", "\n", "1\n\n"])
+def test_interactive_replay_can_exit_without_loading_a_recording(answers):
+    with patch("agenticcre.cli.main._run_demo_mode") as replay:
+        result = CliRunner().invoke(app, ["design", "--demo", "-i"], input=answers)
+    assert result.exit_code == 0
+    assert "Playback cancelled" in result.output
+    replay.assert_not_called()
 
 
 def test_design_demo_replays_default_trajectory(tmp_path):

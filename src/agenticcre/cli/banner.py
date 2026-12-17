@@ -122,9 +122,7 @@ def render_oneliner(console: Console, version: Optional[str] = None) -> None:
     t.append(" agentic", style="agcre.txt")
     t.append("CRE", style="agcre.accent")
     t.append(f" v{version} ", style="agcre.dim")
-    t.append("· ready ", style="agcre.dim")
-    t.append("●", style="agcre.ok")
-    t.append(" ╴╴╴", style="agcre.faint")
+    t.append("╴╴╴", style="agcre.faint")
     console.print(t)
 
 

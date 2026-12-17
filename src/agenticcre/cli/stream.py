@@ -47,6 +47,7 @@ from rich.rule import Rule
 from rich.text import Text
 
 from agenticcre.cli import dashboard
+from agenticcre.cli.questions import print_question, read_answer
 from agenticcre.cli.theme import make_console
 from agenticcre.sdk.result import sdk_error_message
 
@@ -110,31 +111,34 @@ class StreamingUI:
         self.show_reasoning = show_reasoning
         self.interactive = interactive
         # Streaming layout mode: auto|dashboard|adaptive|calm.
-        #   auto      -> dashboard when width >= NARROW_THRESHOLD, else adaptive
+        #   auto      -> compact until a wide terminal has work to display
         #   dashboard -> always the mission-control Layout
         #   adaptive  -> the existing stacked single-column Group view
         #   calm      -> adaptive for now (see _render TODO)
         self.layout = layout
 
-        # Display state (updated by message processing)
-        self._reasoning_text: List[str] = []
-        self._agent_text: str = ""
-        self._turn_error: Optional[str] = None
-        self._tool_events: List[ToolEvent] = []
-        self._pending_tools: Dict[str, ToolEvent] = {}  # tool_use_id -> ToolEvent
-        self._cost_usd: float = 0.0
-        self._num_turns: int = 0
-        # Multi-viewer support: label -> ISMViewer
-        self._ism_viewers: Dict[str, Any] = {}
-        self._ism_lead_label: Optional[str] = None  # label of seed shown in full render
-        self._done = False
-        self._goal = ""  # the design prompt — pinned at the very top of the dashboard
+        self._reset_turn_display("")
         self._lock = threading.Lock()
         self._live = None
         self._agent = None
         self._allowed_tools: List[str] = []
         self._user_answers: List[Dict[str, str]] = []
         self._clarifications: Dict[str, str] = {}
+
+    def _reset_turn_display(self, prompt: str) -> None:
+        """Start a fresh preview between Live contexts. Keep the conversation and answers."""
+        self._reasoning_text: List[str] = []
+        self._agent_text: str = ""
+        self._turn_error: Optional[str] = None
+        self._tool_events: List[ToolEvent] = []
+        self._pending_tools: Dict[str, ToolEvent] = {}  # tool_use_id -> ToolEvent
+        self._cost_usd: Optional[float] = None
+        self._num_turns: int = 0
+        # Multi-viewer support: label -> ISMViewer
+        self._ism_viewers: Dict[str, Any] = {}
+        self._ism_lead_label: Optional[str] = None  # label of seed shown in full render
+        self._done = False
+        self._goal = prompt
 
     async def run_agent(
         self,
@@ -159,8 +163,8 @@ class StreamingUI:
     ):
         """Run the agent with streaming UI, Claude-Code-style.
 
-        Uses ClaudeSDKClient (bidirectional) so AskUserQuestion answers can be
-        injected back via client.query(). When ``repl=True`` (default), keeps
+        Uses ClaudeSDKClient (bidirectional) to return AskUserQuestion answers
+        through the SDK permission callback. When ``repl=True`` (default), keeps
         the same session open and prompts for follow-up messages after each
         task completes — Ctrl-D / empty line / "exit" / "quit" exits cleanly.
 
@@ -174,8 +178,6 @@ class StreamingUI:
             repl: If True, after the agent finishes, prompt for follow-ups
                 in the same session (preserves agent context).
 
-        AskUserQuestion is answered by the SDK permission callback. Its
-        tool result contains the user's answers before the agent continues.
         """
         # Prompt for goal at startup if not provided (Claude-Code-like UX)
         if not prompt:
@@ -184,34 +186,18 @@ class StreamingUI:
                     "[agcre.warn]Batch mode requires a prompt; exiting.[/agcre.warn]"
                 )
                 return None
-            self.console.print(
-                Panel(
-                    Text(
-                        "Live prompts can incur charges. Enter a goal or press Enter to leave.\n"
-                        "  Design a synthetic enhancer for zebrafish at 16hpf\n"
-                        "  Design a muscle-specific enhancer at 16hpf\n"
-                        "  List zebrafish cell types at 24hpf",
-                        style="agcre.dim",
-                    ),
-                    title="[agcre.title]AgenticCRE[/agcre.title]",
-                    border_style="agcre.border.accent",
-                )
-            )
-            prompt = Prompt.ask("[agcre.accent]Goal[/agcre.accent]", console=self.console).strip()
+            self.console.print("Live prompts can incur charges. Press Enter or type 'quit' to leave.")
+            try:
+                prompt = Prompt.ask("[agcre.accent]Goal[/agcre.accent]", console=self.console).strip()
+            except (EOFError, KeyboardInterrupt):
+                prompt = ""
             if not prompt:
                 self.console.print("[agcre.warn]No goal entered — exiting.[/agcre.warn]")
                 return
-            self.console.print()
+            if prompt.casefold() in {"exit", "quit", ":q"}:
+                return
         else:
-            self.console.print(
-                Panel(
-                    Text(f"Goal: {prompt}", style="agcre.txt"),
-                    title="[agcre.title]AgenticCRE[/agcre.title]",
-                    border_style="agcre.border.accent",
-                )
-            )
-
-        self._goal = prompt or ""  # pin the prompt at the top of the dashboard for the whole run
+            self.console.print(Text(f"Goal: {prompt}", style="agcre.txt"))
 
         # Let the user enter or cancel the first prompt before loading the SDK.
         from agenticcre.agent import AgenticCREAgent
@@ -258,98 +244,82 @@ class StreamingUI:
             )
 
         interrupted = False
-        with Live(
-            self._render(),
-            console=self.console,
-            refresh_per_second=4,
-            transient=False,
-        ) as live:
-            self._live = live
-            # Background task: polls ISM viewers every 2s even when the agent
-            # is blocked waiting for a long-running SLURM job.
-            poll_task = asyncio.create_task(self._poll_viewers_background(live))
-
-            try:
-                async with ClaudeSDKClient(options=options) as client:
-                    current_prompt: Optional[str] = prompt
-
-                    while current_prompt is not None:
-                        # Reset done flag so background poller stays active
-                        # during this task (it stops when self._done is True).
-                        with self._lock:
-                            self._done = False
-
-                        # Approval belongs to this task's plan, never a prior
-                        # REPL turn in the same SDK conversation.
-                        agent._result.metadata.pop("user_approved_plan", None)
-                        await client.query(current_prompt)
-
-                        # Interactive questions resolve inside the SDK callback.
-                        # The noninteractive stream keeps its headless recovery
-                        # turn for unexpected AskUserQuestion calls.
-                        for _turn in range(max_turns + 5):
-                            with self._lock:
-                                self._agent_text = ""
-                                self._turn_error = None
-                            pending_headless_answer = False
-                            async for msg in client.receive_response():
-                                agent._messages.append(msg)
-                                agent._process_message(msg)
-                                self._process_ui_message(msg)
-                                self._check_for_ism_csv(msg)
-                                if not self.interactive and self._should_handle_question(msg):
-                                    pending_headless_answer = True
-                                live.update(self._render())
-                            if pending_headless_answer:
-                                from agenticcre.agent import HEADLESS_ASKUSER_SENTINEL
-                                await client.query(HEADLESS_ASKUSER_SENTINEL)
-                            else:
-                                break
-
-                        # Live can crop the preview to the terminal height or omit
-                        # it entirely. Leave the full reply in scrollback instead.
-                        live.stop()
-                        self.console.print()
-                        if self._turn_error:
-                            self.console.print(Text(self._turn_error, style="agcre.bad"))
-                        elif self._agent_text:
-                            self.console.print(Text(self._agent_text))
-
-                        if (not repl or not self.interactive
-                                or agent._result.metadata.get("user_declined_plan")
-                                or agent._result.metadata.get("user_cancelled")):
-                            break
-
-                        self.console.print()
-                        self.console.print(
-                            "[agcre.dim]Enter a follow-up, or empty / 'exit' / Ctrl-D to quit.[/agcre.dim]"
-                        )
+        try:
+            async with ClaudeSDKClient(options=options) as client:
+                current_prompt = prompt
+                while current_prompt:
+                    self._reset_turn_display(current_prompt)
+                    # Keep live previews out of scrollback when waiting for
+                    # keyboard input or printing the complete reply.
+                    with Live(self._render(), console=self.console, refresh_per_second=4, transient=True) as live:
+                        self._live = live
+                        poll_task = asyncio.create_task(self._poll_viewers_background(live))
                         try:
-                            next_prompt = Prompt.ask(
-                                "[agcre.accent]>[/agcre.accent]",
-                                default="",
-                                console=self.console,
-                            ).strip()
-                        except (EOFError, KeyboardInterrupt):
-                            next_prompt = ""
+                            # Approval belongs to this task's plan, never a prior
+                            # REPL turn in the same SDK conversation.
+                            agent._result.metadata.pop("user_approved_plan", None)
+                            await client.query(current_prompt)
 
-                        if not next_prompt or next_prompt.lower() in {"exit", "quit", ":q"}:
-                            current_prompt = None
-                        else:
-                            current_prompt = next_prompt
-                            self.console.print()
-                            live.start()
+                            # Interactive questions resolve inside the SDK callback.
+                            # The noninteractive stream keeps its headless recovery
+                            # turn for unexpected AskUserQuestion calls.
+                            for _turn in range(max_turns + 5):
+                                with self._lock:
+                                    self._agent_text = ""
+                                    self._turn_error = None
+                                pending_headless_answer = False
+                                async for msg in client.receive_response():
+                                    agent._messages.append(msg)
+                                    agent._process_message(msg)
+                                    self._process_ui_message(msg)
+                                    self._check_for_ism_csv(msg)
+                                    if not self.interactive and self._should_handle_question(msg):
+                                        pending_headless_answer = True
+                                    live.update(self._render())
+                                if pending_headless_answer:
+                                    from agenticcre.agent import HEADLESS_ASKUSER_SENTINEL
+                                    await client.query(HEADLESS_ASKUSER_SENTINEL)
+                                else:
+                                    break
+                        finally:
+                            self._live = None
+                            poll_task.cancel()
+                            try:
+                                await poll_task
+                            except asyncio.CancelledError:
+                                pass
 
-            except KeyboardInterrupt:
-                interrupted = True
-                self.console.print("\n[agcre.warn]Agent stopped by user.[/agcre.warn]")
-            finally:
-                self._live = None
-                poll_task.cancel()
-                try:
-                    await poll_task
-                except asyncio.CancelledError:
-                    pass
+                    self.console.print()
+                    if self._turn_error:
+                        self.console.print(Text(self._turn_error, style="agcre.bad"))
+                    elif self._agent_text:
+                        self.console.print(Text(self._agent_text))
+                    if self._cost_usd is not None:
+                        self.console.print(
+                            Text(f"Turns: {self._num_turns}  Cost: ${self._cost_usd:.4f}", style="agcre.dim")
+                        )
+
+                    if (not repl or not self.interactive
+                            or agent._result.metadata.get("user_declined_plan")
+                            or agent._result.metadata.get("user_cancelled")):
+                        break
+
+                    self.console.print()
+                    try:
+                        next_prompt = Prompt.ask(
+                            "[agcre.accent]Enter a follow-up[/agcre.accent] [agcre.dim](Enter to quit)[/agcre.dim]",
+                            console=self.console,
+                        ).strip()
+                    except (EOFError, KeyboardInterrupt):
+                        next_prompt = ""
+
+                    if not next_prompt or next_prompt.casefold() in {"exit", "quit", ":q"}:
+                        break
+                    current_prompt = next_prompt
+                    self.console.print()
+
+        except KeyboardInterrupt:
+            interrupted = True
 
         # Final result + log dir reminder
         from agenticcre.hooks import FileLoggingHooks
@@ -407,10 +377,12 @@ class StreamingUI:
             ThinkingBlock,
             ToolResultBlock,
             ToolUseBlock,
+            UserMessage,
         )
 
-        if isinstance(msg, AssistantMessage):
-            if getattr(msg, "parent_tool_use_id", None) is None:
+        # The SDK normally sends tool results as UserMessage blocks.
+        if isinstance(msg, (AssistantMessage, UserMessage)) and isinstance(msg.content, list):
+            if isinstance(msg, AssistantMessage) and getattr(msg, "parent_tool_use_id", None) is None:
                 # Fallback for SDK responses without a terminal result string.
                 # Only the top-level assistant speaks to the user.
                 with self._lock:
@@ -418,11 +390,15 @@ class StreamingUI:
                         block.text for block in msg.content if isinstance(block, TextBlock)
                     )
             for block in msg.content:
-                if isinstance(block, ThinkingBlock):
+                if isinstance(block, ThinkingBlock) and block.thinking.strip():
                     with self._lock:
                         self._reasoning_text.append(block.thinking)
 
                 elif isinstance(block, ToolUseBlock):
+                    if self.interactive and block.name == "AskUserQuestion":
+                        # The callback renders this input itself, one question
+                        # at a time. Never preview later questions as tool data.
+                        continue
                     event = ToolEvent(block.name, block.input)
                     with self._lock:
                         self._tool_events.append(event)
@@ -450,7 +426,7 @@ class StreamingUI:
                     self._turn_error = sdk_error_message(msg)
                 elif msg.result:
                     self._agent_text = msg.result
-                self._cost_usd = getattr(msg, "total_cost_usd", 0) or 0
+                self._cost_usd = getattr(msg, "total_cost_usd", None)
                 self._num_turns = getattr(msg, "num_turns", 0) or 0
                 self._done = True
 
@@ -578,62 +554,20 @@ class StreamingUI:
     def _handle_question(self, tool_input: Dict[str, Any]) -> Dict[str, str]:
         """Prompt on the terminal and return SDK question-text -> actual answer."""
         questions = self._question_items(tool_input)
-        question_text = Text()
-        for question_index, item in enumerate(questions, 1):
-            header = str(item.get("header") or "").strip()
-            question = str(item.get("question") or "The agent has a question:")
-            if len(questions) > 1:
-                question_text.append(f"{question_index}. ", style="bold")
-            if header:
-                question_text.append(f"{header}: ", style="bold")
-            question_text.append(question + "\n")
-            for option_index, option in enumerate(item.get("options") or [], 1):
-                label = str(option.get("label") or option_index) if isinstance(option, dict) else str(option)
-                description = str(option.get("description") or "") if isinstance(option, dict) else ""
-                question_text.append(f"   {option_index}. {label}")
-                if description:
-                    question_text.append(f" — {description}", style="dim")
-                question_text.append("\n")
-            if item.get("multiSelect"):
-                question_text.append("   Select one or more options.\n", style="dim")
-            if question_index < len(questions):
-                question_text.append("\n")
-        self.console.print()
-        self.console.print(Panel(
-            question_text, title="[agcre.warn]Agent Question[/agcre.warn]",
-            border_style="agcre.warn", padding=(1, 2),
-        ))
         answers: Dict[str, str] = {}
         for question_index, item in enumerate(questions, 1):
-            prompt_label = "Your answer"
-            if len(questions) > 1:
-                prompt_label += f" ({question_index}/{len(questions)})"
-            options = item.get("options") or []
-            labels = [str(option.get("label") or index) if isinstance(option, dict) else str(option)
-                      for index, option in enumerate(options, 1)]
+            labels = print_question(self.console, item, question_index, len(questions))
+            is_plan = self._is_plan_question(item)
             while True:
-                raw = Prompt.ask(
-                    f"[agcre.warn]{prompt_label}[/agcre.warn]",
-                    console=self.console,
-                ).strip()
-                if not raw:
-                    raise EOFError("Question cancelled without an answer")
-                choices = [part.strip() for part in raw.split(",")] if item.get("multiSelect") else [raw]
-                chosen = []
-                for choice in choices:
-                    if choice.isdecimal() and 1 <= int(choice) <= len(labels):
-                        chosen.append(labels[int(choice) - 1])
-                    else:
-                        chosen.append(next((label for label in labels if label.casefold() == choice.casefold()), choice))
-                answer = ", ".join(chosen)
-                if self._is_plan_question(item) and self._plan_choice(answer) not in {"proceed", "modify", "decline", "no", "cancel"}:
+                answer = read_answer(self.console, labels, multi=bool(item.get("multiSelect")), label_only=is_plan)
+                if is_plan and self._plan_choice(answer) not in {"proceed", "modify", "decline", "no", "cancel"}:
                     self.console.print("[agcre.warn]Choose Proceed, Modify, or Decline.[/agcre.warn]")
                     continue
                 break
             question = str(item.get("question") or f"Question {question_index}")
             answers[question] = answer
             self._user_answers.append({"question": question, "answer": answer})
-            if not self._is_plan_question(item):
+            if not is_plan:
                 self._clarifications[question] = answer
         self.console.print()
         return answers
@@ -729,8 +663,7 @@ class StreamingUI:
 
         Returns one of ``"dashboard"`` or ``"adaptive"``:
 
-        * ``auto``      -> ``dashboard`` if the console is at least
-          :data:`dashboard.NARROW_THRESHOLD` cols wide, else ``adaptive``.
+        * ``auto``      -> ``dashboard`` for tools on a wide interactive terminal.
         * ``dashboard`` -> always ``dashboard``.
         * ``adaptive`` / ``calm`` -> ``adaptive`` (calm == adaptive for now;
           # TODO: dedicated calm focal view).
@@ -740,8 +673,8 @@ class StreamingUI:
             return "dashboard"
         if mode in ("adaptive", "calm"):
             return "adaptive"
-        # auto (and any unknown value): decide by width
-        if self.console.size.width >= dashboard.NARROW_THRESHOLD:
+        if (self.console.is_interactive and self.console.size.width >= dashboard.NARROW_THRESHOLD
+                and (self._tool_events or self._ism_viewers)):
             return "dashboard"
         return "adaptive"
 
@@ -845,12 +778,16 @@ class StreamingUI:
           built from a :class:`dashboard.RunState` snapshot.
         * ``"adaptive"``  -> the existing stacked ``Group`` view (unchanged).
         """
+        if self._turn_error:
+            return Text("Request failed", style="agcre.bad")
         if self._resolve_layout_mode() == "dashboard":
             with self._lock:
                 snapshot = self._dashboard_snapshot()
-            return dashboard.render_dashboard(
+            layout = dashboard.render_dashboard(
                 snapshot, width=self.console.size.width
             )
+            layout["reasoning"].visible = bool(snapshot.reasoning.strip())
+            return layout
 
         # --- adaptive branch: the existing Group view (unchanged) ---
         components = []
@@ -896,20 +833,14 @@ class StreamingUI:
                 )
 
             # Status footer
-            if self._done:
-                footer = Text()
-                footer.append(f"Done  ", style="agcre.foot.done")
-                footer.append(f"Turns: {self._num_turns}  ", style="agcre.dim")
-                footer.append(f"Cost: ${self._cost_usd:.4f}", style="agcre.dim")
-                components.append(footer)
-            elif self._tool_events:
+            if not self._done and self._tool_events:
                 running = [e for e in self._tool_events if e.status == "running"]
                 if running:
                     footer = Text()
                     footer.append(f"Running: {running[-1].bare_name} ({running[-1].elapsed_str})", style="agcre.info")
                     components.append(footer)
 
-        if not components:
+        if not components and not self._done:
             components.append(Text("Waiting for agent response...", style="agcre.dim"))
 
         return Group(*components)
