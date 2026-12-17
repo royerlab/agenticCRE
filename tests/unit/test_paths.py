@@ -12,7 +12,7 @@ def neutralize_legacy_default(monkeypatch):
     """Strip the manifest ``legacy_default`` so 'absent everywhere' cases are
     machine-independent.
 
-    Some artifacts (e.g. ``peak_metadata_cache_v3``) ship a legacy ``/hpc/...``
+    Some artifacts (e.g. ``zebrafish_grcz11_fasta``) ship a legacy ``/hpc/...``
     default so existing HPC deployments keep working. On the real HPC filesystem
     that file EXISTS, so ``resolve()`` / ``artifact_status()`` find it and the
     "nothing is present" tests fail — even though they pass in CI (no ``/hpc``).

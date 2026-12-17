@@ -11,10 +11,7 @@
       "assembly": "GRCz11",
       "n_cells": 500000,
       "reference": "Lange et al., bioRxiv 2023",
-      "local_paths": {
-        "RNA": "/hpc/projects/data.science/yangjoon.kim/data/zebrahub/zebrahub_rna_for_decima.h5ad",
-        "multiome": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/data/atlases/zebrahub_multiome_processed.h5ad"
-      },
+      "local_paths": {},
       "celltype_column": "zebrafish_anatomy_ontology_class_fine",
       "timepoint_column": "timepoint"
     },
