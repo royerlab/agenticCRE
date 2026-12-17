@@ -908,6 +908,10 @@ agenticcre design "Design a muscle-specific enhancer at 16hpf" -O results/myotom
 agenticcre design --dry-run "Design an eye enhancer at 24hpf"
 
 # Predict and browse cell types. Both need the configured zebrafish checkpoint.
+# The model places the element in a fixed 524,288 bp window, so a short
+# sequence is a valid input. Replace it with your own.
+SEQUENCE=GGAATTCCACGTGATTAACCGGTTAACCGGTTAATTCCGGAATTCCACGTGATTAACCGGT
+
 agenticcre predict "$SEQUENCE"        # routes to SLURM from a login node
 agenticcre list-celltypes --timepoint 24hpf
 
