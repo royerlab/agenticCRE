@@ -60,12 +60,34 @@ def test_design_result_controls_process_exit_and_preserves_diagnostics(
         assert 'without a result' in outcome.output
 
 
+@pytest.mark.parametrize('flags', [['--once'], ['--batch'], ['--batch', '--repl']])
 @pytest.mark.parametrize('status,expected', [('failed', 1), ('cancelled', 130), ('pending', 1), ('completed', 0)])
-def test_stream_once_propagates_terminal_status(status, expected):
+def test_stream_single_turn_propagates_terminal_status(status, expected, flags):
     with patch('agenticcre.cli.stream.StreamingUI') as ui:
         ui.return_value.run_agent = AsyncMock(return_value=DesignResult(status=status))
-        outcome = CliRunner().invoke(app, ['stream', 'Analyze this request', '--once'])
+        outcome = CliRunner().invoke(app, ['stream', 'Analyze this request', *flags])
     assert outcome.exit_code == expected, outcome.output
+    assert ui.return_value.run_agent.await_args.kwargs['repl'] is False
+
+
+@pytest.mark.parametrize('args,expected', [
+    (['stream', '--batch'], 'prompt'),
+    (['stream', '--batch', '   '], 'prompt'),
+    (['stream', '   '], 'prompt'),
+    (['design', '--no-ui', '   '], 'goal'),
+    (['design', '   '], 'goal'),
+    (['design', 'hello', '--engine', 'skd'], 'sdk'),
+])
+def test_invalid_input_stops_before_launch(args, expected):
+    with patch('agenticcre.cli.stream.StreamingUI') as ui, \
+            patch('agenticcre.cli.main._run_with_ui') as interactive, \
+            patch('agenticcre.cli.main._run_plain') as batch:
+        outcome = CliRunner().invoke(app, args)
+    assert outcome.exit_code == 2, outcome.output
+    assert expected in outcome.output.lower()
+    ui.assert_not_called()
+    interactive.assert_not_called()
+    batch.assert_not_called()
 
 
 def test_stream_repl_retains_interactive_exit_semantics():

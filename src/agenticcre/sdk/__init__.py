@@ -17,11 +17,6 @@ from agenticcre.sdk.result import (
     ReasoningTrace,
 )
 
-from agenticcre.sdk.prompts import (
-    ORCHESTRATOR_SYSTEM_PROMPT,
-    get_orchestrator_prompt,
-)
-
 # NOT safe to import eagerly: agenticcre.sdk.tools pulls in decima_tools,
 # which imports numpy at module scope. An interpreter that has agenticcre on
 # its path but not numpy reached this line and failed the whole import,
@@ -34,6 +29,11 @@ from agenticcre.sdk.prompts import (
 
 def __getattr__(name):
     """Lazy imports to avoid heavy dependency chains (LLM backends, etc.)."""
+    if name in ("ORCHESTRATOR_SYSTEM_PROMPT", "get_orchestrator_prompt"):
+        # Prompts load the tool registry. CLI argument parsing only needs
+        # sdk.execution_profile and should not have to import PyTorch.
+        import agenticcre.sdk.prompts as prompts
+        return getattr(prompts, name)
     if name == "AgenticCREAgent":
         from agenticcre.agent import AgenticCREAgent
         return AgenticCREAgent

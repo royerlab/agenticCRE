@@ -8,14 +8,17 @@ Wires the Rich display to the SDK client, providing:
 - Reasoning visualization
 """
 
+from __future__ import annotations
+
 import re
 import json
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
 from datetime import datetime
 
-from agenticcre.sdk.client import AgenticCREClient, ToolCallHooks
-from agenticcre.sdk.result import ReasoningStep, DeviationRecord, DesignResult
+if TYPE_CHECKING:
+    from agenticcre.sdk.client import ToolCallHooks
+    from agenticcre.sdk.result import DeviationRecord, DesignResult, ReasoningStep
 
 from .display import (
     AgenticCREDisplay,
@@ -160,7 +163,9 @@ class CLIOrchestrator:
         self._pending_question: Optional[Dict] = None
         self._question_callback: Optional[Callable] = None
 
-        # Create client with hooks and execution mode
+        # Keep the legacy client and tool registry off the CLI startup path.
+        from agenticcre.sdk.client import AgenticCREClient
+
         self._client = AgenticCREClient(
             organism=organism,
             model=model,
@@ -173,6 +178,8 @@ class CLIOrchestrator:
 
     def _create_hooks(self) -> ToolCallHooks:
         """Create hooks that update the display."""
+        from agenticcre.sdk.client import ToolCallHooks
+
         return ToolCallHooks(
             pre_tool_use=self._on_pre_tool_use,
             post_tool_use=self._on_post_tool_use,

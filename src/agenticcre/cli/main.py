@@ -228,12 +228,12 @@ def design(
     dry_run: bool = typer.Option(
         False,
         "--dry-run", "-n",
-        help="Demo mode: show reasoning flow with mock tool responses (no GPU/model needed)"
+        help="Mock tools but make live, billable model calls. Use --demo for offline playback."
     ),
     demo: bool = typer.Option(
         False,
         "--demo", "-D",
-        help="Demo mode: replay pre-run results with animated progress (for video generation)"
+        help="Replay recorded results offline. No credentials or model calls needed."
     ),
     demo_data: Optional[Path] = typer.Option(
         None,
@@ -324,11 +324,17 @@ def design(
         agenticcre design "Design an eye-specific enhancer at 24hpf"
         agenticcre design --interactive
         agenticcre design "Design muscle enhancer" --organism zebrafish --output results/
-        agenticcre design --dry-run "Design an eye enhancer"  # Demo with mock tools
+        agenticcre design --dry-run "Design an eye enhancer"  # Live, billable model calls
         agenticcre design --demo "Design a muscle promoter"  # Replay pre-run results
         agenticcre design --demo --demo-speed 10 "Design muscle promoter"  # Fast playback
     """
+    if engine not in ("sdk", "legacy"):
+        raise typer.BadParameter("Choose 'sdk' or 'legacy'.", param_hint="--engine")
+    if not demo and goal is not None and not goal.strip():
+        raise typer.BadParameter("The goal cannot be blank.", param_hint="GOAL")
+
     from agenticcre.sdk.execution_profile import EXECUTION_PROFILES
+
     auth_mode = _parse_auth(auth)
     thinking_config = _parse_thinking(thinking)
     if auth is not None and demo:
@@ -418,8 +424,8 @@ def design(
         return
 
     if dry_run:
-        console.print("[bold yellow]DRY-RUN MODE[/bold yellow]: Using mock tool responses")
-        console.print("[dim]Claude will reason through the task, but no actual computations will run.[/dim]\n")
+        console.print("[bold yellow]DRY-RUN MODE uses mock tools and live, billable model calls.[/bold yellow]")
+        console.print("Use [bold]agenticcre design --demo[/bold] for offline playback.\n")
 
     # Show execution mode
     if execution != "auto":
@@ -431,7 +437,7 @@ def design(
         console.print("[dim]Example: Design an eye-specific enhancer at 24hpf[/dim]\n")
         goal = Prompt.ask("Goal")
 
-    if not goal:
+    if not goal or not goal.strip():
         console.print("[red]Error: No design goal provided[/red]")
         raise typer.Exit(1)
 
@@ -1401,12 +1407,12 @@ def stream_design(
     interactive: bool = typer.Option(
         True,
         "--interactive/--batch",
-        help="Enable interactive mode (agent can ask questions)"
+        help="Allow questions. --batch requires a prompt and disables questions and follow-ups."
     ),
     repl: bool = typer.Option(
         True,
         "--repl/--once",
-        help="Stay open after each task and prompt for follow-ups (Claude-Code style)"
+        help="Ask for follow-ups. --once ends after one task but still allows questions."
     ),
     model: Optional[str] = typer.Option(
         None,
@@ -1449,7 +1455,8 @@ def stream_design(
     default) the session stays open for follow-up turns after each task; the
     agent retains context across turns.
 
-    Run with no prompt to be asked for one at startup.
+    Run with no prompt to be asked for one at startup. Use --batch with a
+    quoted prompt for a single task without interactive input.
 
     Examples:
         # Interactive REPL — asks for goal, then keeps asking for follow-ups
@@ -1463,6 +1470,12 @@ def stream_design(
         agenticcre stream "Design eye enhancer" --no-reasoning
     """
     import asyncio
+
+    if prompt is None and not interactive:
+        raise typer.BadParameter("--batch requires a prompt.", param_hint="PROMPT")
+    if prompt is not None and not prompt.strip():
+        raise typer.BadParameter("The prompt cannot be blank.", param_hint="PROMPT")
+    repl = interactive and repl
 
     from .stream import StreamingUI
 
@@ -1890,8 +1903,10 @@ def main(
 
     if ctx.invoked_subcommand is None:
         print_banner()
-        console.print("Use [bold]agenticcre --help[/bold] for usage information.")
-        console.print("Use [bold]agenticcre design --help[/bold] to start designing.\n")
+        console.print("Replay a recording offline with [bold]agenticcre design --demo[/bold].")
+        console.print("Check credentials with [bold]agenticcre auth status[/bold].")
+        console.print("Start a live conversation with [bold]agenticcre stream[/bold] (charges may apply).")
+        console.print("Use [bold]agenticcre --help[/bold] to see all commands.\n")
 
 
 # Register `agenticcre fetch-data` (manifest-driven external-data downloader).

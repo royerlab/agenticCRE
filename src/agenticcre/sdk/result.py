@@ -28,6 +28,20 @@ import warnings
 from pathlib import Path
 
 
+def sdk_error_message(message: Any) -> str:
+    """Get the diagnostic from a failed SDK ResultMessage, even without result text."""
+    if message.result:
+        return message.result
+    if details := getattr(message, "errors", None):
+        return "\n".join(details)
+    if status := getattr(message, "api_error_status", None):
+        return f"API request failed (HTTP {status})"
+    # The SDK can report subtype="success" alongside is_error=True.
+    if message.subtype and message.subtype != "success":
+        return message.subtype
+    return "SDK run failed"
+
+
 # =============================================================================
 # REASONING ENUMS AND DATA STRUCTURES
 # =============================================================================

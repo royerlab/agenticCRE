@@ -21,7 +21,7 @@ import threading
 import pytest
 
 claude_agent_sdk = pytest.importorskip("claude_agent_sdk")
-from claude_agent_sdk import AssistantMessage, ResultMessage, ToolUseBlock  # noqa: E402
+from claude_agent_sdk import AssistantMessage, ResultMessage, TextBlock, ToolUseBlock  # noqa: E402
 
 from agenticcre.agent import AgenticCREAgent  # noqa: E402
 import agenticcre.cli.stream as stream  # noqa: E402
@@ -97,6 +97,78 @@ def test_run_agent_gets_through_one_message(monkeypatch):
     assert "error" not in box, f"run_agent raised: {box.get('error')!r}"
     names = [e.tool_name for e in ui._tool_events]
     assert names == [TOOL], f"the loop did not record the tool call it was sent: {names}"
+
+
+@pytest.mark.parametrize("width", [80, 120])
+@pytest.mark.parametrize("repl", [False, True])
+def test_full_replies_survive_live_display(monkeypatch, width, repl):
+    """Every reply should be readable in scrollback before the next prompt."""
+    first = "FIRST [literal] " + "word " * 85 + "END"
+    error = "Service unavailable [retry]"
+
+    class Chat(_FakeClient):
+        async def receive_response(self):
+            turn = len(self.queries)
+            if turn == 1:
+                yield AssistantMessage(content=[TextBlock(text=first)], model="fake")
+            elif turn == 2:
+                yield AssistantMessage(
+                    content=[TextBlock(text="SECOND"), TextBlock(text="PART TWO")], model="fake"
+                )
+                yield AssistantMessage(
+                    content=[TextBlock(text="private subagent output")], model="fake",
+                    parent_tool_use_id="nested",
+                )
+            yield ResultMessage(
+                subtype="error" if turn == 3 else "success", is_error=turn == 3,
+                duration_ms=1, duration_api_ms=1, num_turns=1, session_id="test",
+                result={1: first, 2: None, 3: error}[turn],
+            )
+
+    client = Chat()
+    monkeypatch.setattr(claude_agent_sdk, "ClaudeSDKClient", lambda **kwargs: client)
+    monkeypatch.setattr(AgenticCREAgent, "_build_options", lambda *args: claude_agent_sdk.ClaudeAgentOptions())
+    console = make_console(file=io.StringIO(), force_terminal=False, width=width)
+    ui = stream.StreamingUI(console=console, interactive=repl)
+    prompts = iter(["more", "again", "quit"])
+    monkeypatch.setattr(stream.Prompt, "ask", lambda *args, **kwargs: next(prompts))
+    result = asyncio.run(ui.run_agent(prompt="hello", repl=repl))
+
+    output = console.file.getvalue()
+    assert " ".join(output.split()).count(first) == 1
+    assert "\nFIRST [literal]" in output
+    assert "private subagent output" not in output
+    if repl:
+        assert client.queries == ["hello", "more", "again"]
+        assert output.index("END") < output.index("Enter a follow-up") < output.index("SECOND")
+        assert output.index("SECOND") < output.index("PART TWO") < output.index(error)
+        assert output.count(error) == 1
+        assert result.status == "failed"
+    else:
+        assert client.queries == ["hello"]
+        assert result.status == "completed"
+
+
+@pytest.mark.parametrize("details,expected", [
+    ({"errors": ["No service", "Please retry"]}, "No service\nPlease retry"),
+    ({"api_error_status": 429}, "API request failed (HTTP 429)"),
+])
+def test_no_result_error_is_visible_once(monkeypatch, details, expected):
+    class Failure(_FakeClient):
+        async def receive_response(self):
+            yield ResultMessage(
+                subtype="success" if "api_error_status" in details else "error_during_execution",
+                is_error=True, duration_ms=1, duration_api_ms=1, num_turns=1,
+                session_id="test", result=None, **details,
+            )
+
+    monkeypatch.setattr(claude_agent_sdk, "ClaudeSDKClient", Failure)
+    monkeypatch.setattr(AgenticCREAgent, "_build_options", lambda *args: claude_agent_sdk.ClaudeAgentOptions())
+    ui = _ui()
+    result = asyncio.run(ui.run_agent(prompt="hello", repl=False))
+    assert result.status == "failed"
+    assert result.error_message == expected
+    assert ui.console.file.getvalue().count(expected) == 1
 
 
 @pytest.mark.parametrize("model, expected", [

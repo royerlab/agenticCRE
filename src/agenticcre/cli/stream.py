@@ -48,8 +48,7 @@ from rich.text import Text
 
 from agenticcre.cli import dashboard
 from agenticcre.cli.theme import make_console
-from agenticcre.hooks import _strip_mcp_prefix
-from agenticcre.sdk.prompts import TOOL_RISK_CLASSIFICATION
+from agenticcre.sdk.result import sdk_error_message
 
 
 # Risk tier styling
@@ -64,6 +63,9 @@ class ToolEvent:
     """A tool call event for display."""
 
     def __init__(self, tool_name: str, tool_input: Dict[str, Any]):
+        from agenticcre.hooks import _strip_mcp_prefix
+        from agenticcre.sdk.prompts import TOOL_RISK_CLASSIFICATION
+
         self.tool_name = tool_name
         self.bare_name = _strip_mcp_prefix(tool_name)
         self.tool_input = tool_input
@@ -117,6 +119,7 @@ class StreamingUI:
         # Display state (updated by message processing)
         self._reasoning_text: List[str] = []
         self._agent_text: str = ""
+        self._turn_error: Optional[str] = None
         self._tool_events: List[ToolEvent] = []
         self._pending_tools: Dict[str, ToolEvent] = {}  # tool_use_id -> ToolEvent
         self._cost_usd: float = 0.0
@@ -174,9 +177,6 @@ class StreamingUI:
         AskUserQuestion is answered by the SDK permission callback. Its
         tool result contains the user's answers before the agent continues.
         """
-        from agenticcre.agent import AgenticCREAgent
-        from claude_agent_sdk import ClaudeSDKClient
-
         # Prompt for goal at startup if not provided (Claude-Code-like UX)
         if not prompt:
             if not self.interactive:
@@ -187,7 +187,7 @@ class StreamingUI:
             self.console.print(
                 Panel(
                     Text(
-                        "Enter a design goal. Examples:\n"
+                        "Live prompts can incur charges. Enter a goal or press Enter to leave.\n"
                         "  Design a synthetic enhancer for zebrafish at 16hpf\n"
                         "  Design a muscle-specific enhancer at 16hpf\n"
                         "  List zebrafish cell types at 24hpf",
@@ -212,6 +212,10 @@ class StreamingUI:
             )
 
         self._goal = prompt or ""  # pin the prompt at the top of the dashboard for the whole run
+
+        # Let the user enter or cancel the first prompt before loading the SDK.
+        from agenticcre.agent import AgenticCREAgent
+        from claude_agent_sdk import ClaudeSDKClient
 
         # The model kwarg is omitted, not passed as None, when the caller chose
         # nothing: AgenticCREAgent's own default is the single source of truth
@@ -284,6 +288,9 @@ class StreamingUI:
                         # The noninteractive stream keeps its headless recovery
                         # turn for unexpected AskUserQuestion calls.
                         for _turn in range(max_turns + 5):
+                            with self._lock:
+                                self._agent_text = ""
+                                self._turn_error = None
                             pending_headless_answer = False
                             async for msg in client.receive_response():
                                 agent._messages.append(msg)
@@ -299,15 +306,21 @@ class StreamingUI:
                             else:
                                 break
 
-                        # Task done — REPL: ask for next message
+                        # Live can crop the preview to the terminal height or omit
+                        # it entirely. Leave the full reply in scrollback instead.
+                        live.stop()
+                        self.console.print()
+                        if self._turn_error:
+                            self.console.print(Text(self._turn_error, style="agcre.bad"))
+                        elif self._agent_text:
+                            self.console.print(Text(self._agent_text))
+
                         if (not repl or not self.interactive
                                 or agent._result.metadata.get("user_declined_plan")
                                 or agent._result.metadata.get("user_cancelled")):
                             break
 
-                        live.stop()
                         self.console.print()
-                        self.console.print(Rule("[agcre.dim]Task complete[/agcre.dim]", style="agcre.dim"))
                         self.console.print(
                             "[agcre.dim]Enter a follow-up, or empty / 'exit' / Ctrl-D to quit.[/agcre.dim]"
                         )
@@ -397,14 +410,17 @@ class StreamingUI:
         )
 
         if isinstance(msg, AssistantMessage):
+            if getattr(msg, "parent_tool_use_id", None) is None:
+                # Fallback for SDK responses without a terminal result string.
+                # Only the top-level assistant speaks to the user.
+                with self._lock:
+                    self._agent_text = "\n".join(
+                        block.text for block in msg.content if isinstance(block, TextBlock)
+                    )
             for block in msg.content:
                 if isinstance(block, ThinkingBlock):
                     with self._lock:
                         self._reasoning_text.append(block.thinking)
-
-                elif isinstance(block, TextBlock):
-                    with self._lock:
-                        self._agent_text = block.text
 
                 elif isinstance(block, ToolUseBlock):
                     event = ToolEvent(block.name, block.input)
@@ -430,6 +446,10 @@ class StreamingUI:
 
         elif isinstance(msg, ResultMessage):
             with self._lock:
+                if msg.is_error:
+                    self._turn_error = sdk_error_message(msg)
+                elif msg.result:
+                    self._agent_text = msg.result
                 self._cost_usd = getattr(msg, "total_cost_usd", 0) or 0
                 self._num_turns = getattr(msg, "num_turns", 0) or 0
                 self._done = True
@@ -861,7 +881,7 @@ class StreamingUI:
                 components.extend(self._render_ism_viewers())
 
             # Agent text output
-            if self._agent_text:
+            if self._agent_text and not self._done:
                 # Show last 300 chars of agent text
                 text = self._agent_text
                 if len(text) > 300:
@@ -1011,8 +1031,10 @@ class StreamingUI:
         self.console.print()
         self.console.print(Rule("[agcre.title]Result[/agcre.title]", style="agcre.border.ok"))
 
+        self.console.print(f"[bold]Status:[/bold] {result.status}")
+        if result.error_message and result.error_message != self._turn_error:
+            self.console.print(Text(result.error_message, style="agcre.bad"))
         if result.designed_sequence:
-            self.console.print(f"[bold]Status:[/bold] {result.status}")
             self.console.print(f"[bold]Sequence:[/bold] ({len(result.designed_sequence)} bp)")
 
             # Color-coded sequence display
@@ -1032,8 +1054,4 @@ class StreamingUI:
                         self.console.print(f"  {key}: [agcre.accent2]{val:.4f}[/agcre.accent2]")
                     else:
                         self.console.print(f"  {key}: [agcre.accent2]{val}[/agcre.accent2]")
-        else:
-            self.console.print(f"[bold]Status:[/bold] {result.status}")
-            self.console.print("[agcre.dim]No designed sequence extracted.[/agcre.dim]")
-
         self.console.print()

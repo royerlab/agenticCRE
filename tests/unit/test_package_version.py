@@ -333,6 +333,28 @@ class TestResolvedVersion:
 
 class TestCliVersion:
 
+    @pytest.mark.parametrize("args", [["--version"], ["stream"]])
+    def test_module_launch_without_loading_model_runtime(self, args):
+        import agenticcre
+
+        # Start a fresh interpreter. Other tests already imported these modules.
+        check = subprocess.run(
+            [sys.executable, "-c", (
+                "import runpy, sys\n"
+                "try:\n"
+                "    runpy.run_module('agenticcre', run_name='__main__')\n"
+                "finally:\n"
+                "    assert 'torch' not in sys.modules\n"
+                "    assert 'agenticcre.sdk.client' not in sys.modules\n"
+            ), *args],
+            input="\n", capture_output=True, text=True, timeout=30,
+        )
+        assert check.returncode == 0, check.stderr
+        if args == ["--version"]:
+            assert agenticcre.__version__ in check.stdout
+        else:
+            assert "No goal entered" in check.stdout
+
     def test_version_flag_reports_resolved_version(self):
         import agenticcre
 

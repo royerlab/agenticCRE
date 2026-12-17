@@ -421,6 +421,8 @@ def test_dry_run_ignores_engine_and_uses_dry_run_path():
         )
 
         assert result.exit_code == 0, result.output
+        assert "billable" in _plain(result.output)
+        assert "--demo" in _plain(result.output)
         mock_dry.assert_called_once()
         mock_plain.assert_not_called()
         mock_ui.assert_not_called()
