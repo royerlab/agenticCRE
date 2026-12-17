@@ -94,7 +94,8 @@ else ifeq ($(DOCTOR_VENV),)
 endif
 	@printf "  GPU           : "; command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi -L >/dev/null 2>&1 && echo "PASS ($$(nvidia-smi -L 2>/dev/null | head -1))" || echo "none (CPU-only; GPU tools must run on HPC/SLURM)"
 	@printf "  SLURM (sbatch): "; command -v sbatch >/dev/null 2>&1 && echo "PASS" || echo "absent (no SLURM offload)"
-	@printf "  ANTHROPIC key : "; [ -n "$$ANTHROPIC_API_KEY" ] && echo "PASS (set)" || echo "FAIL  → export ANTHROPIC_API_KEY=sk-ant-..."
+	@printf "  ANTHROPIC key : "; [ -n "$$ANTHROPIC_API_KEY" ] && echo "set" || echo "unset (optional for browser login and offline demos)"
+	@echo "  credentials   : run 'agenticcre auth status' to see which credential a live run would use"
 	@$(DOCTOR_PYTHON) -c 'from pathlib import Path; import claude_agent_sdk; p = Path(claude_agent_sdk.__file__).parent / "_bundled" / "claude"; print("  SDK CLI       : " + ("PASS (bundled)" if p.is_file() else "MISSING (reinstall claude-agent-sdk)"))' 2>/dev/null || echo "  SDK CLI       : unavailable (install the package environment)"
 	@printf "  agenticcre    : "; $(DOCTOR_PYTHON) -c 'import agenticcre; print("PASS", agenticcre.__file__)' 2>/dev/null || echo "FAIL  → $(DOCTOR_IMPORT_HINT)"
 	@echo "──────────────────────────────────────────────────────────────────────"
@@ -113,7 +114,7 @@ activate:  ## Print the shell command to activate the env (cannot be done from m
 	@echo "  module load anaconda && conda activate $(DECIMA_HF_ENV)"
 
 .PHONY: api-key-check
-api-key-check:  ## Fail fast if ANTHROPIC_API_KEY is unset (guard before live agent runs)
+api-key-check:  ## Check ANTHROPIC_API_KEY for runs that explicitly require an API key
 	@[ -n "$$ANTHROPIC_API_KEY" ] || { echo "ERROR: ANTHROPIC_API_KEY is not set.  export ANTHROPIC_API_KEY=sk-ant-..."; exit 1; }
 	@echo "ANTHROPIC_API_KEY is set."
 
@@ -164,7 +165,7 @@ uninstall:  ## Uninstall the agenticcre package from ENV
 # Run
 # ===========================================================================
 .PHONY: dry-run
-dry-run:  ## Smoke-test the agent with mock tools (no GPU, no SLURM; laptop-safe)
+dry-run:  ## Use mock tools with live, billed language model calls. For offline playback use agenticcre ism-demo
 	$(CONDA_RUN) agenticcre design --dry-run "Design an eye-specific enhancer at 24hpf"
 
 # ===========================================================================

@@ -22,26 +22,18 @@ If you have not cloned the repository yet, say the same thing and add: *clone it
 the procedure's first steps tell you how.* The agent can read this file straight from
 GitHub.
 
-### What the agent will ask you
+### What to expect
 
-Three things, and nothing else:
-
-1. **Which machine this is** — if it cannot tell on its own. It will usually be able to.
-2. **Which credential to bill** — it checks what you are already signed in with before it
-   asks for anything. If you have a Claude subscription and are signed in, the answer is
-   *that one*, and there is nothing for you to paste.
-3. **Permission to stop** — any time a command does not do what this page says it does.
-   That is a feature. A setup that quietly drifts from the tested path is how people end
-   up two hours in and nowhere.
-
-It will **not** ask you for an API key unless you have no Claude sign-in at all, and even
-then it will tell you that you can skip it and still see the demo.
+The agent identifies your machine, checks the installation and reports which
+credential a live run would use. If a check fails, it stops and shows the error.
+You can run the demos without signing in or giving the agent an API key.
 
 ### How long it takes
 
-About five minutes of the agent working, plus a minute or two of test runs. It downloads
-roughly 1.8 GB of Python packages. The checkout and the environment together come to
-about 2 GB on disk.
+On the tested Apple Silicon Mac, setup takes about five minutes plus a minute or
+two of tests. The checkout and environment use about 2 GB. Linux packages can
+be larger. A Python 3.12 environment with the development dependencies and
+the default Linux PyTorch build used 6.7 GB before any data downloads.
 
 ### What it costs
 
@@ -51,11 +43,8 @@ money, and tells you what you would be spending it on.
 
 ### If you have no Claude subscription and no API key
 
-You can still do all of this, and you will still get a real result on screen at step 7.
-Stop there. Do not go and create an API key because a setup page told you to — at the
-time of writing, a full design run on a laptop does not finish anyway (see
-[#629](https://github.com/royerlab/agenticCRE/issues/629)), so a key would buy you a
-failed run. Come back when that is closed.
+Continue through step 7 to see a recorded demo. You can skip sign-in until you
+want to make a live request.
 
 ### What this page is not
 
@@ -75,15 +64,11 @@ README's **Start here** section is the same route written for a person.
 
 1. **Do not read `CLAUDE.md`.** It is maintainer working notes for people developing this
    codebase. It is not setup instructions and it will send you down the wrong path.
-2. **Never run `agenticcre design`, never run `agenticcre stream` with a goal, and never
-   run anything with `--dry-run` on a design command.** All three send live, billed
-   requests to a language model. `--dry-run` mocks the *scientific* tools, not the model,
-   so it costs real money despite its name. None of them is part of setup.
-3. **Do not use `make doctor` as the check that setup worked.** It detects the install
-   route and probes it, so on the install this procedure produces it reports `venv/uv` and
-   prints no conda rows — but it still prints `FAIL` for an API key the human has not
-   exported, and it exits `0` whatever it finds, so you cannot use its exit code. The test
-   run is the check. If the human runs it and asks about it, explain this.
+2. **Skip the `design` and `stream` commands during setup.** Live requests can incur
+   charges, including `design --dry-run`. Use only the recorded demos in step 7.
+3. **Use the tests to verify the installation.** `make doctor` reports environment
+   details and exits `0` even if a check fails. An unset API key is fine for demos
+   and browser login.
 4. **Never put a credential in a file.** Not in `~/.zshrc`, not in `.env`, not in anything
    tracked by git, not in a note you write for later. If an API key is needed, the human
    types it into their own terminal; you never see it, echo it, or store it.
@@ -175,9 +160,8 @@ fall back to the system Python and do not fall back to conda.
 .venv/bin/agenticcre --help
 ```
 
-The first prints `AgenticCRE v0.1.0`; exit `0`. The second prints a table of eleven
-commands — `design`, `predict`, `list-celltypes`, `watch`, `ism-demo`, `stream`,
-`seeds-demo`, `review`, `replay`, `version`, `fetch-data`; exit `0`.
+Both commands should exit `0`. The first prints `AgenticCRE v0.1.0`. The second
+lists twelve commands, including `auth`, `ism-demo` and `seeds-demo`.
 
 **Stop-and-ask rule:** anything other than `AgenticCRE v0.1.0` and a clean exit means the
 install did not land. Report the output verbatim and stop.
@@ -204,78 +188,23 @@ do not deselect the failing tests, do not "fix" the code. Report which tests fai
 
 ---
 
-### Step 6 — credentials: find out what is already signed in, before asking for anything
+### Step 6 — check which credential a live run would use
 
-**Check first, ask second.** Most people running this already have a working credential
-and do not know it.
-
-Find the Claude CLI that AgenticCRE actually talks to. It ships inside the installed SDK:
+Ask the installed CLI. It checks credentials without making a model request.
 
 ```bash
-.venv/bin/python -c "import claude_agent_sdk, pathlib; p = pathlib.Path(claude_agent_sdk.__file__).parent / '_bundled' / 'claude'; print(p if p.exists() else 'MISSING')"
+.venv/bin/agenticcre auth status
 ```
 
-Exit `0` and an absolute path ending in `_bundled/claude`. If it prints `MISSING`, stop —
-step 3 did not complete.
+- **Exit `0`** — tell the human which credential the CLI reports. It accounts for
+  configured gateways and tokens and says when it withdraws an exported API key
+  to use a stored login. The standalone `claude` command can choose differently.
+- **Exit `1` with `No credential was found`** — continue to step 7. The recordings
+  work without credentials. Do not request an API key.
+- **Other errors** — report the message and stop.
 
-Ask it who is signed in, using that path:
-
-```bash
-"<path from above>" auth status --text
-```
-
-Exit `0`. Two outcomes, and they mean different things:
-
-- **`Login method: ...` with an account or organization** — a browser sign-in exists.
-  This is the credential a run will use, and it bills that account's subscription. There
-  is nothing to ask the human for. Tell them which account it is and move on.
-- **`Auth token: claude.ai · not in use` / `API key: ANTHROPIC_API_KEY`** — an API key is
-  exported in this shell and it wins **for the bare CLI**. It no longer wins for an
-  `agenticcre` run: a stored login is preferred and the key is withdrawn from the Claude
-  CLI process for that run. Do not report this outcome as "the key will be billed" — ask
-  the repository itself, which answers for the run and sends nothing:
-
-```bash
-agenticcre auth status
-```
-
-Exit `0` when a credential resolves, `1` when none does. Its sentence is the answer; it
-names the credential, and says when an exported key is being withdrawn. `--dry-run` and
-`--engine legacy` are the exception: they take an older code path that bills a key or
-token from the environment.
-
-The bundled CLI and a globally installed `claude` share one credential store, so if the
-human already signed in with `claude`, the bundled one is signed in too. You can confirm
-with the global binary if it exists (`claude auth status --text`, exit `0`); it reports
-the same login.
-
-If the second outcome appeared, find out whether the exported key is permanent:
-
-```bash
-test -n "${ANTHROPIC_API_KEY-}" && echo "ANTHROPIC_API_KEY: set" || echo "ANTHROPIC_API_KEY: unset"
-for f in "$HOME/.zshrc" "$HOME/.zprofile" "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.profile"; do
-  [ -f "$f" ] || continue
-  grep -q ANTHROPIC_API_KEY "$f" && echo "sets ANTHROPIC_API_KEY: $f"
-done; echo "scan complete"
-```
-
-Exit `0`. The first line tells you whether a key is live in this shell. The loop names any
-shell startup file that sets one — never its value, and you must not read the value out of
-those files either. If a startup file sets it, every future terminal starts with that key
-exported — which still decides `--dry-run` and `--engine legacy`, and still bills if
-anyone passes `--auth api-key` — and the human should know that. **Report it. Do not edit
-the file.**
-
-**Then tell the human, in one plain sentence, which credential a run on this machine would
-bill.** Not "credentials are configured". Use the sentence `agenticcre auth status`
-printed, which already names the winner when both exist.
-
-**If `auth status` shows no login and no key:** do not ask for an API key. Tell the human
-they can do everything in step 7 for free, that a laptop design run does not currently
-finish for an unrelated reason ([#629](https://github.com/royerlab/agenticCRE/issues/629)),
-and that creating a key today would buy them a failed run. If they want a key anyway,
-they create it at <https://platform.claude.com/settings/keys> and export it in **their own**
-terminal. You do not receive it, and nothing gets written to a file.
+This status applies to the default SDK path. `design --dry-run` and `--engine legacy`
+use a key or token from the environment and can incur charges.
 
 ---
 
@@ -306,14 +235,9 @@ earlier and committed to the repository* — 100 recorded optimization rounds ag
 midbrain–hindbrain boundary — not a new design. Saying "it works!" without that sentence
 is misleading, and they will find out later.
 
-Two things that will confuse them, so say them first:
-
-- `ism-demo --help` claims "No demo bundle ships with the package; supply a CSV from your
-  own run." The CSVs under `data/demo/` are in the git checkout but not in the installed
-  package, so the help text is right about a `pip install` and wrong about this checkout.
-- `seeds-demo` prints two specificity numbers per seed (one in the per-seed panel, one in
-  the final list) and labels neither. They are computed differently. Do not invent an
-  explanation; say they are unlabelled.
+Both recordings ship in the checkout and the installed package. The two views in
+`seeds-demo` calculate their scores differently, as explained in the README's
+[Your first run](../README.md#your-first-run) section.
 
 ---
 
@@ -328,40 +252,15 @@ COLUMNS=200 .venv/bin/agenticcre fetch-data --list
 Exit `0`. It prints every external artifact with a tier, a source, a status and where it
 would go. Widen the terminal first or the artifact names wrap.
 
-Then give the human a short, honest report with these four things in it. Do not soften
-them, and do not bury them under what worked.
+Report which checks passed and which resources are missing.
 
-1. **A design run does not finish on this laptop.** With no GPU reachable the optimizer
-   falls to Ledidi, and Ledidi is in no dependency set — not `.[dev]`, not `.[grelu]`,
-   nothing in this install provides it. Confirm it yourself if you like:
-
-   ```bash
-   .venv/bin/python -c "import ledidi"
-   ```
-
-   Exit `1`, `ModuleNotFoundError: No module named 'ledidi'`. The run fails at the
-   optimization step — *after* the full language-model spend has already happened. Open as
-   [#629](https://github.com/royerlab/agenticCRE/issues/629).
-
-2. **The zebrafish discovery data is unpublished and cannot be downloaded.** In the
-   `fetch-data --list` output, every row with status `unavailable-source` is one of these:
-   `zebrahub_rna_master`, `zebrahub_multiome`, `zebrahub_atac_h5ad`, `peak_metadata_cache_v3`
-   and the rest. From outside the lab there is no route to them. This is why
-   `list-celltypes` returns nothing for zebrafish (see item 4) — it is missing data, not an
-   empty biological result.
-
-3. **A complete setup is roughly 5 GB.** About 2 GB for what you just installed (checkout
-   plus the 1.8 GB environment), plus about 2.06 GB for the `daniodecima_checkpoint`
-   artifact and about 400 MB for the GRCz11 genome if the human later stages those. Say the
-   number before they start a download, not during.
-
-4. **Two commands fail in ways that look like science and are not.** Mention both so the
-   human does not spend an afternoon on them:
-   - `agenticcre design --demo` exits `1` with `Failed to load demo data` on any fresh
-     clone. The directory it replays is gitignored. The command whose name promises safety
-     is the one that is broken.
-   - `agenticcre list-celltypes --timepoint 24hpf` exits `1` with `No cell types found`.
-     That is item 2 — missing unpublished data — not a finding about zebrafish.
+- `.[dev]` leaves out the optional Ledidi runtime. This setup checks the CLI and
+  offline playback. It does not verify a complete live run.
+- Some data remains unpublished. Report any `unavailable-source` rows separately
+  from missing local files. Without a checkpoint, `list-celltypes` names the missing
+  path and exits `1`.
+- The README estimates about 2 GB for the Mac checkout and environment, and about
+  6 GB including the optional data. Disk usage varies by platform.
 
 Then **stop.** The next thing after this is a command that spends money, and it is the
 human's decision, not yours. If they ask for it, point them at the README's *A real
@@ -372,13 +271,10 @@ one on your own initiative.
 
 ## What this procedure deliberately does not do
 
-- **It does not install `ledidi`.** Pinning a dependency the project has not chosen is a
-  change to the project, not a setup step. [#629](https://github.com/royerlab/agenticCRE/issues/629)
-  is where that gets decided.
+- **It does not install optional runtimes.**
 - **It does not stage any data.** No multi-gigabyte download happens without the human
   saying yes to a named size.
-- **It does not create, request, or store an API key**, and it does not edit shell
-  startup files — not even the one it may find an override in.
+- **It does not create, request, or store an API key** or edit shell startup files.
 - **It does not run `make doctor`, `make env-laptop`, or anything conda.** They exist and
   they are not this path.
 - **It does not run a design.** Not with `--dry-run`, not with `--demo`, not at all.
