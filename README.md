@@ -467,6 +467,10 @@ bearer token in `ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN`, then a stor
 claude.ai or Console login, then `ANTHROPIC_API_KEY`. `agenticcre auth status` reports
 whichever of those wins.
 
+A credential helper in your Claude settings (`apiKeyHelper`, `awsAuthRefresh`, `gcpAuthRefresh`
+or `proxyAuthHelper`) does not reach a run. The run loads no settings file, and
+`agenticcre auth status` loads none either. Use a stored login or `ANTHROPIC_API_KEY`.
+
 `agenticcre auth login --console` signs in to an Anthropic Console account instead, billed
 by usage rather than against a subscription; `--sso` and `--email` are there for
 organizations that need them.

@@ -49,7 +49,8 @@ from claude_agent_sdk import (
 )
 
 from agenticcre.auth import (
-    AuthResolution, auth_metadata, resolve_auth, resolve_claude_binary, resolve_mode,
+    RUN_SETTING_SOURCES, AuthResolution, auth_metadata, resolve_auth, resolve_claude_binary,
+    resolve_mode,
 )
 from agenticcre.auth import find_claude_cli as _find_claude_cli
 from agenticcre.tool_results import parse_tool_output, tool_call_error, tool_call_outcome
@@ -867,7 +868,8 @@ class AgenticCREAgent:
             # the SDK version some environments still run; the CLI accepts it
             # from both. `scripts/validation/cassette_agent_dry_run.py` sets
             # the same pair.
-            setting_sources=[],
+            # `RUN_SETTING_SOURCES` is shared with the auth probe (issue #738).
+            setting_sources=list(RUN_SETTING_SOURCES),
         )
         options.extra_args["strict-mcp-config"] = None
 

@@ -6,7 +6,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from threading import Lock
-from typing import Dict, Mapping, Optional, Tuple
+from typing import Dict, List, Mapping, Optional, Tuple
 
 
 AUTH_ENV_VAR = "AGENTICCRE_AUTH"
@@ -15,6 +15,18 @@ API_KEY_ENV_VAR = "ANTHROPIC_API_KEY"
 TOKEN_ENV_VARS = ("ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN")
 CLAUDE_AI_LOGIN = "claude.ai login"
 CONSOLE_LOGIN = "Claude Console login"
+
+# Settings sources the run's CLI subprocess loads. Empty means none (issue #733).
+# A credential helper is a settings key, so the probe and the run must share this value.
+RUN_SETTING_SOURCES: Tuple[str, ...] = ()
+
+# The root option that carries RUN_SETTING_SOURCES to the CLI.
+SETTING_SOURCES_FLAG = "--setting-sources"
+
+
+def cli_setting_sources_args() -> List[str]:
+    """Root option that makes a CLI call load the same settings as the run."""
+    return [SETTING_SOURCES_FLAG, ",".join(RUN_SETTING_SOURCES)]
 
 
 def find_claude_cli() -> Optional[str]:
@@ -47,6 +59,28 @@ def resolve_claude_binary(cli_path: Optional[str] = None) -> Optional[str]:
     return str(bundled) if bundled.is_file() else None
 
 
+def _run_probe(
+    binary: str, setting_args: list, env: Optional[Mapping[str, str]], timeout: float,
+) -> subprocess.CompletedProcess:
+    """Ask the CLI for its auth report."""
+    return subprocess.run(
+        [binary, *setting_args, "auth", "status", "--json"], env=env,
+        capture_output=True, text=True, timeout=timeout, check=False,
+    )
+
+
+def _rejected_the_option(completed: subprocess.CompletedProcess) -> bool:
+    """Say whether the CLI refused the settings-sources option it was given.
+
+    Measured on CLI 2.1.352: the binary prints ``error: unknown option
+    '--setting-sources'`` on stderr and writes nothing to stdout.
+    """
+    if (completed.stdout or "").strip():
+        return False
+    stderr = (completed.stderr or "").lower()
+    return "unknown option" in stderr and SETTING_SOURCES_FLAG.lstrip("-") in stderr
+
+
 @dataclass(frozen=True)
 class CliAuthStatus:
     logged_in: bool
@@ -56,13 +90,22 @@ class CliAuthStatus:
 
 def probe_cli_auth(
     binary: str, *, env: Optional[Mapping[str, str]] = None, timeout: float = 15.0,
+    as_run: bool = True,
 ) -> Optional[CliAuthStatus]:
-    """Keep only the non-personal fields of the CLI's local auth report."""
+    """Keep only the non-personal fields of the CLI's local auth report.
+
+    By default the probe loads the settings sources the run loads. The option goes
+    before ``auth``: the ``status`` subcommand rejects it (issue #738). Pass
+    ``as_run=False`` to report the bare CLI with its own default settings.
+    """
+    setting_args = cli_setting_sources_args() if as_run else []
     try:
-        completed = subprocess.run(
-            [binary, "auth", "status", "--json"], env=env,
-            capture_output=True, text=True, timeout=timeout, check=False,
-        )
+        completed = _run_probe(binary, setting_args, env, timeout)
+        if setting_args and _rejected_the_option(completed):
+            # A binary older than the pinned one does not know the option. Ask it
+            # again without, so the report names the credential the operator has
+            # rather than claiming there is none.
+            completed = _run_probe(binary, [], env, timeout)
         # Exit 1 with valid JSON means the CLI found no credential.
         payload = json.loads(completed.stdout or "")
     except (OSError, subprocess.TimeoutExpired, ValueError):

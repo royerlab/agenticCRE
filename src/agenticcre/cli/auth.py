@@ -62,7 +62,7 @@ def status() -> None:
 
     typer.echo(resolution.message)
     if resolution.withdraw_api_key:
-        bare = probe_cli_auth(binary)
+        bare = probe_cli_auth(binary, as_run=False)
         if bare and bare.auth_method:
             source = f" from {bare.api_key_source}" if bare.api_key_source else ""
             variable = "that variable" if bare.api_key_source == API_KEY_ENV_VAR else API_KEY_ENV_VAR
