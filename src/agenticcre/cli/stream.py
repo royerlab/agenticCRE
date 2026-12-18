@@ -45,6 +45,12 @@ _VIEWER_POLL_INTERVAL = 2.0
 #: Asserted equal to the prompt text by tests/unit/test_plan_gate_structure.py.
 PLAN_QUESTION_MARKER = "design plan"
 
+#: the two signals that may open or close the gate. The question text is a
+#: log-only signal: the model writes it, and the prompt seeds the phrase
+#: "design plan" in several passages, so a question that merely names the plan
+#: must not approve the run from its first option.
+PLAN_APPROVAL_SIGNALS = ("header", "labels")
+
 from rich.console import Console, Group
 from rich.live import Live
 from rich.panel import Panel
@@ -572,26 +578,38 @@ class StreamingUI:
 
         The model writes the option labels, so their wording cannot decide the
         gate. The marker in :data:`PLAN_QUESTION_MARKER` is pinned by the
-        orchestrator prompt, and the gate reads it from the header first and
-        from the question text second. The old label match stays as a third
-        signal, so a plan question that omits the marker still opens the gate.
-        Returns ``None`` when no signal fires.
+        orchestrator prompt, and the gate reads it from the header. The old
+        label match stays as a second signal, so a plan question that omits the
+        marker still opens the gate. Both names are in
+        :data:`PLAN_APPROVAL_SIGNALS`, and the gate reads them in that order.
+        A marker that appears only in the question text returns ``"question"``,
+        which the caller records and never acts on. Returns ``None`` when no
+        signal fires.
+
+        Duplicate labels fire no signal. The answer names a label, so the same
+        label in two positions cannot say which position the user chose, and
+        the gate must not read a decline as a proceed.
         """
         labels = cls._option_labels(item)
-        if len(labels) < 2:
+        if len(labels) < 2 or len(set(labels)) != len(labels):
             return None
         if PLAN_QUESTION_MARKER in str(item.get("header") or "").casefold():
             return "header"
-        if PLAN_QUESTION_MARKER in str(item.get("question") or "").casefold():
-            return "question"
         choices = {cls._plan_choice(label) for label in labels}
         if "proceed" in choices and choices & {"modify", "decline"}:
             return "labels"
+        if PLAN_QUESTION_MARKER in str(item.get("question") or "").casefold():
+            return "question"
         return None
 
     @classmethod
     def _is_plan_question(cls, item: Dict[str, Any]) -> bool:
-        return cls._plan_question_signal(item) is not None
+        """Report whether this item can open or close the gate.
+
+        A question that names the plan only in its text is not one of them, so
+        it keeps the free-text prompt and its answer stays in the record.
+        """
+        return cls._plan_question_signal(item) in PLAN_APPROVAL_SIGNALS
 
     @classmethod
     def _plan_decision(cls, item: Dict[str, Any], answer: str) -> Optional[str]:
@@ -732,17 +750,21 @@ class StreamingUI:
             question = str(item.get("question") or "The agent has a question:")
             answer = answers.get(question, "")
             signal = self._plan_question_signal(item)
-            if signal is None:
-                # A question the gate cannot classify never counts as approval.
-                # Record it where the run expects the plan question, so the
-                # next miss is findable with the labels the model wrote.
+            if signal not in PLAN_APPROVAL_SIGNALS:
+                # Neither a question the gate cannot classify nor one that
+                # names the plan in its text alone counts as approval. Record
+                # it where the run expects the plan question, so the next miss
+                # is findable with the labels the model wrote.
                 if self._plan_gate_armed():
-                    self._record_plan_gate({
-                        "decision": "unclassified",
+                    record = {
+                        "decision": "unclassified" if signal is None else "text-only",
                         "header": str(item.get("header") or ""),
                         "question": question,
                         "labels": self._option_labels(item),
-                    })
+                    }
+                    if signal is not None:
+                        record["signal"] = signal
+                    self._record_plan_gate(record)
                 continue
             choice = self._plan_decision(item, answer)
             self._record_plan_gate({

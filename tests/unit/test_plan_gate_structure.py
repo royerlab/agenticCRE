@@ -216,3 +216,73 @@ def test_header_is_what_rescues_the_reworded_label_sets(run):
     assert "user_approved_plan" not in agent._result.metadata
     assert _optimizer_denied(hook) is True
     assert agent._result.metadata["plan_gate_log"][-1]["decision"] == "unclassified"
+
+
+def test_question_text_marker_alone_never_approves():
+    """A question that only names the plan in its text cannot open the gate."""
+    ui, agent, hook = _armed_ui()
+    payload = {"questions": [{
+        "header": "Parameters",
+        "question": "Which parameter of the design plan should I change?",
+        "options": [{"label": "Length"}, {"label": "Objective"}, {"label": "Optimizer"}],
+    }]}
+
+    response = _ask(ui, payload, "1")
+
+    assert isinstance(response, PermissionResultAllow)
+    assert "user_approved_plan" not in agent._result.metadata
+    assert _optimizer_denied(hook) is True
+    record = agent._result.metadata["plan_gate_log"][-1]
+    assert record["decision"] == "text-only"
+    assert record["signal"] == "question"
+    assert record["labels"] == ["Length", "Objective", "Optimizer"]
+
+
+def test_question_text_marker_alone_never_declines():
+    """The same question's last option cannot stop the run either."""
+    ui, agent, _ = _armed_ui()
+    payload = {"questions": [{
+        "header": "Parameters",
+        "question": "Which parameter of the design plan should I change?",
+        "options": [{"label": "Length"}, {"label": "Objective"}, {"label": "Optimizer"}],
+    }]}
+
+    response = _ask(ui, payload, "3")
+
+    assert isinstance(response, PermissionResultAllow)
+    assert "user_declined_plan" not in agent._result.metadata
+
+
+def test_duplicate_labels_fire_no_signal():
+    """Position cannot be read from a label that sits in two positions."""
+    ui, agent, hook = _armed_ui()
+
+    response = _ask(ui, _plan_payload(["Decline", "Modify", "Decline"]), "3")
+
+    assert isinstance(response, PermissionResultAllow)
+    assert "user_approved_plan" not in agent._result.metadata
+    assert "user_declined_plan" not in agent._result.metadata
+    assert _optimizer_denied(hook) is True
+    assert agent._result.metadata["plan_gate_log"][-1]["decision"] == "unclassified"
+
+
+def test_free_text_answer_to_a_plan_mention_is_kept():
+    """A text-only match keeps the free-text prompt and stays in the record."""
+    ui, agent, _ = _armed_ui()
+    payload = {"questions": [{
+        "header": "Parameters",
+        "question": "What should I change in the design plan?",
+        "options": [{"label": "Length"}, {"label": "Objective"}],
+    }]}
+    replies = iter(["make it 700 bp"])
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(Prompt, "ask", lambda *args, **kwargs: next(replies))
+        asyncio.run(ui._can_use_tool("AskUserQuestion", payload, None))
+
+    assert ui._clarifications["What should I change in the design plan?"] == "make it 700 bp"
+
+
+def test_approving_signals_are_the_two_the_model_cannot_reword():
+    from agenticcre.cli.stream import PLAN_APPROVAL_SIGNALS
+
+    assert PLAN_APPROVAL_SIGNALS == ("header", "labels")
