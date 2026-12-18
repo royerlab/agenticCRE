@@ -862,7 +862,7 @@ class AgenticCREAgent:
             # context, and the hooks ran. None of that is part of this agent,
             # and it makes two runs on two machines different experiments.
             # `[]` loads no settings source. `strict-mcp-config` keeps the six
-            # MCP servers below as the only ones. The flag goes through
+            # MCP servers this call passes as the only ones. The flag goes through
             # `extra_args` because `ClaudeAgentOptions` gained the field after
             # the SDK version some environments still run; the CLI accepts it
             # from both. `scripts/validation/cassette_agent_dry_run.py` sets

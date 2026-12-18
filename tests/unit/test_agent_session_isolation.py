@@ -41,8 +41,14 @@ def test_command_carries_both_flags_and_no_source_name():
         assert name not in " ".join(flags)
 
 
-def test_a_default_sdk_options_object_would_load_them():
-    """Guard: the test above fails for the right reason, not by SDK default."""
-    default = ClaudeAgentOptions()
+def test_a_default_options_object_builds_neither_flag():
+    """Guard: the test above fails for the right reason, not by an SDK default.
+
+    It reads the command, not the attribute. On SDK 0.1.x a default options object
+    already emits a bare `--setting-sources` with an empty value, so an attribute
+    check would pass there with the source change reverted.
+    """
+    default = ClaudeAgentOptions(cli_path="/unused/claude")
+    command = SubprocessCLITransport(prompt="design", options=default)._build_command()
+    assert f"--{EXPECTED_STRICT_FLAG}" not in command
     assert default.setting_sources != EXPECTED_SETTING_SOURCES
-    assert EXPECTED_STRICT_FLAG not in default.extra_args
