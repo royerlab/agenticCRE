@@ -631,12 +631,16 @@ def _run_demo_mode(
             console.print(f"[green]Demo results saved to {result_file}[/green]")
 
             # Save sequence separately. One CLI writes this file name on two
-            # routes, so the demo writes the header the design run writes.
-            # A replayed sequence is not a design, and the file has to say so.
+            # routes, so both carry a header of the same shape and the same
+            # PROVENANCE_HEADER_TOKEN. The headers differ: the design route
+            # goes through DesignResult.to_fasta and labels the record
+            # designed or endogenous; this route builds the string here and
+            # labels it demo. The demo records a replayed sequence as
+            # provenance-unknown.
             if result.get('designed_sequence'):
                 seq_file = output_dir / "sequence.txt"
-                from agenticcre.sdk.result import (PROVENANCE_HEADER_TOKEN,
-                                                    SequenceProvenance)
+                from agenticcre.sdk.result import (
+                    PROVENANCE_HEADER_TOKEN, SequenceProvenance)
                 header = (f">{result.get('target_celltype')}_{result.get('timepoint')}"
                           f"_demo{PROVENANCE_HEADER_TOKEN}"
                           f"{SequenceProvenance.UNKNOWN.value}")

@@ -184,8 +184,14 @@ def check(case_path, output):
     # the header and the bases apart, so a reader of that file alone cannot
     # take a prose-scraped string for a tool-derived design.
     seq_lines = inside(root, output / "sequence.txt").read_text().strip().splitlines()
-    require(len(seq_lines) == 2 and seq_lines[0].startswith(">")
-            and "_provenance-tool" in seq_lines[0],
+    # Two requires, not one. Bundled, an empty file, a header with no bases,
+    # and the one-line file an older installed build writes all reported a
+    # provenance failure. `check_design_acceptance.py run` launches the
+    # selected interpreter's installed package, so a checkout at this head
+    # run against a pre-#764 install is the case that misleads.
+    require(len(seq_lines) == 2 and seq_lines[0].startswith(">"),
+            "sequence.txt is not a two-line FASTA record")
+    require("_provenance-tool" in seq_lines[0],
             "sequence.txt header records no tool provenance")
     require(seq_lines[1].strip() == sequence, "sequence.txt differs from design result")
     scores = result.get("scores")

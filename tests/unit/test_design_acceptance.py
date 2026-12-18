@@ -162,9 +162,31 @@ def test_rejects_sequence_file_without_tool_provenance(tmp_path):
         f">myotome_24hpf_designed_provenance-prose_scrape\n{SEQ}\n")
     with pytest.raises(acceptance.ContractError, match="records no tool provenance"):
         acceptance.check(case, output)
-    (output / "sequence.txt").write_text(SEQ)
-    with pytest.raises(acceptance.ContractError, match="records no tool provenance"):
+
+
+@pytest.mark.parametrize("body,name", [
+    (SEQ, "a bare sequence, as an older installed build writes"),
+    ("", "an empty file"),
+    (">myotome_24hpf_designed_provenance-tool\n", "a header with no bases"),
+    (f">a\n{SEQ}\n{SEQ}\n", "three lines"),
+])
+def test_a_file_that_is_not_a_two_line_record_says_so(tmp_path, body, name):
+    """Each shape names its own fault, rather than all of them naming provenance.
+
+    ``check_design_acceptance.py run`` launches the selected interpreter's
+    installed package. A checkout at this head run against an older install
+    writes a bare sequence, and reporting that as a provenance failure sends
+    the reader to look at the wrong thing.
+    """
+    case = case_file(tmp_path)
+    output, session = synthetic_output(tmp_path, case)
+    (output / "sequence.txt").write_text(body)
+
+    with pytest.raises(acceptance.ContractError) as caught:
         acceptance.check(case, output)
+
+    assert "is not a two-line FASTA record" in str(caught.value), name
+    assert "records no tool provenance" not in str(caught.value), name
 
 
 def fake_interpreter(tmp_path, body):

@@ -653,7 +653,7 @@ class TestSerializersCarryProvenance:
         assert payload["designed_sequence"] == PROSE_SEQUENCE
 
     def test_cli_written_sequence_file_names_a_tool(self, tmp_path: Path):
-        """``sequence.txt`` is the file a reader opens first.
+        """Opening ``sequence.txt`` is the most likely first action.
 
         It carries a FASTA header, so the reader sees the provenance
         without opening a sibling file.
