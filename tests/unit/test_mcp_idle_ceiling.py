@@ -21,7 +21,12 @@ HARD_KEY = "MCP_TOOL_TIMEOUT"
 
 # Four hours in milliseconds. scripts/harness-comparison/prepare_repeats.py
 # pins the same number, so the product and the benchmark agree.
-EXPECTED_MS = "14400000"
+EXPECTED_IDLE_MS = "14400000"
+
+#: The hard key gets the largest CLI default known, not the idle value.
+#: Writing 14400000 here cut the bundled 2.1.63 ceiling (parseInt(...)||1e8)
+#: by a factor of 6.9. Both are literals, not read from agent.py.
+EXPECTED_HARD_MS = "100000000"
 
 # The CLI's own default, which this fix exists to replace. A test that read the
 # ceiling from the module could not tell these two apart.
@@ -44,8 +49,8 @@ def test_both_keys_reach_the_cli_when_the_person_sets_neither(
 
     env = _options(tmp_path).env
 
-    assert env[IDLE_KEY] == EXPECTED_MS
-    assert env[HARD_KEY] == EXPECTED_MS
+    assert env[IDLE_KEY] == EXPECTED_IDLE_MS
+    assert env[HARD_KEY] == EXPECTED_HARD_MS
 
 
 def test_the_ceiling_is_not_the_cli_default(
@@ -86,7 +91,7 @@ def test_an_exported_hard_key_is_kept_and_the_idle_key_still_rises(
     env = _options(tmp_path).env
 
     assert env[HARD_KEY] == "7200000"
-    assert env[IDLE_KEY] == EXPECTED_MS
+    assert env[IDLE_KEY] == EXPECTED_IDLE_MS
 
 
 def test_an_empty_export_does_not_count_as_a_choice(
@@ -102,8 +107,8 @@ def test_an_empty_export_does_not_count_as_a_choice(
 
     env = _options(tmp_path).env
 
-    assert env[IDLE_KEY] == EXPECTED_MS
-    assert env[HARD_KEY] == EXPECTED_MS
+    assert env[IDLE_KEY] == EXPECTED_IDLE_MS
+    assert env[HARD_KEY] == EXPECTED_HARD_MS
 
 
 def test_the_helper_decides_each_key_on_its_own(
@@ -116,4 +121,62 @@ def test_the_helper_decides_each_key_on_its_own(
     monkeypatch.delenv(HARD_KEY, raising=False)
     env: dict = {}
     _apply_mcp_idle_ceiling(env)
-    assert env == {IDLE_KEY: EXPECTED_MS, HARD_KEY: EXPECTED_MS}
+    assert env == {IDLE_KEY: EXPECTED_IDLE_MS, HARD_KEY: EXPECTED_HARD_MS}
+
+
+def test_the_hard_key_is_never_set_below_a_known_cli_default(monkeypatch):
+    """The reduction this change exists not to make.
+
+    The bundled CLI 2.1.63 reads MCP_TOOL_TIMEOUT as
+    ``parseInt(process.env.MCP_TOOL_TIMEOUT||"",10)||pu1`` with ``pu1 = 1e8``,
+    so its hard ceiling is 27.8 hours. Writing the idle value there would have
+    cut it to 4 hours. Both numbers are literals here.
+    """
+    from agenticcre.agent import _apply_mcp_idle_ceiling
+
+    # Another module exports these, and a chosen value is honoured, so this
+    # test is order-dependent without the two deletes.
+    monkeypatch.delenv(IDLE_KEY, raising=False)
+    monkeypatch.delenv(HARD_KEY, raising=False)
+    env = {}
+    _apply_mcp_idle_ceiling(env)
+    assert int(env["MCP_TOOL_TIMEOUT"]) >= 100000000
+    assert int(env["MCP_TOOL_TIMEOUT"]) > int(env["CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT"])
+
+
+def test_the_idle_key_still_governs_the_effective_ceiling(monkeypatch):
+    """min(idle, hard) is what the CLI applies, and it must be 4 hours."""
+    from agenticcre.agent import _apply_mcp_idle_ceiling
+
+    monkeypatch.delenv(IDLE_KEY, raising=False)
+    monkeypatch.delenv(HARD_KEY, raising=False)
+    env = {}
+    _apply_mcp_idle_ceiling(env)
+    effective = min(int(env["CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT"]),
+                    int(env["MCP_TOOL_TIMEOUT"]))
+    assert effective == 14400000
+
+
+@pytest.mark.parametrize("bad", ["4h", "14400000ms", "0", "-1", "abc", "1e8"])
+def test_a_value_the_cli_cannot_read_is_replaced_and_announced(monkeypatch, bad):
+    """``parseInt(bad,10)||default`` restores the default the export removed.
+
+    ``0`` is in this list on purpose: the CLI message says 0 disables the
+    timeout, and ``||`` makes 0 fall back to the default instead.
+    """
+    from agenticcre.agent import _apply_mcp_idle_ceiling
+
+    monkeypatch.setenv("CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT", bad)
+    env = {}
+    with pytest.warns(RuntimeWarning, match="not a positive whole number"):
+        _apply_mcp_idle_ceiling(env)
+    assert env["CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT"] == "14400000"
+
+
+def test_a_numeric_choice_is_still_kept(monkeypatch):
+    """The replacement above must not swallow a real choice."""
+    monkeypatch.setenv("CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT", "28800000")
+    env = {}
+    from agenticcre.agent import _apply_mcp_idle_ceiling
+    _apply_mcp_idle_ceiling(env)
+    assert "CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT" not in env
