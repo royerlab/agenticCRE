@@ -43,6 +43,21 @@ _VIEWER_POLL_INTERVAL = 2.0
 #: pins it on the question header. The gate reads this marker and the option
 #: order, never the option wording, because the model writes the labels.
 #: Asserted equal to the prompt text by tests/unit/test_plan_gate_structure.py.
+#: the four start-of-run topics, each with the markers that name it. The
+#: orchestrator prompt pins a header per topic, and the first marker of each
+#: topic is that header, casefolded. The rest catch a header the model reworded.
+#: Order decides which topic a question claims when it names more than one.
+STARTUP_TOPIC_MARKERS = {
+    "organism": ("organism", "species"),
+    "target_timepoint": ("target timepoint", "timepoint", "time point",
+                         "celltype", "cell type", "stage", "target"),
+    "experiment": ("experiment", "assay", "readout"),
+    "specificity": ("specificity", "tolerance"),
+}
+
+#: the topics the gate needs before scientific work starts
+STARTUP_TOPICS_REQUIRED = frozenset(STARTUP_TOPIC_MARKERS)
+
 PLAN_QUESTION_MARKER = "design plan"
 
 #: the two signals that may open or close the gate. The question text is a
@@ -537,24 +552,48 @@ class StreamingUI:
             "multiSelect": tool_input.get("multiSelect", False),
         }]
 
-    @staticmethod
-    def _startup_topics(questions: List[Dict[str, Any]]) -> set:
-        """Identify the four required start-of-run fields in one SDK batch."""
+    @classmethod
+    def _startup_topics(cls, questions: List[Dict[str, Any]]) -> set:
+        """Identify the four required start-of-run fields in one SDK batch.
+
+        Each question claims at most one topic, and it claims it from the
+        header first. The model writes the question text for a person to read,
+        so a sentence that names two topics used to fill two slots: a live run
+        on 2026-12-18 had its "Experiment" question claim both `experiment`
+        and `specificity`, and its "Timepoint" question claim nothing, because
+        the old rule wanted a target word and a time word in one string. The
+        gate never cleared and the run called no scientific tool (issue #753).
+
+        Pass one reads the header, which the orchestrator prompt pins. Pass two
+        reads the header and the question together, for a question whose header
+        claimed nothing. A topic already claimed is not claimed twice.
+        """
         topics = set()
+        unmatched = []
         for item in questions:
+            header = str(item.get("header") or "").casefold()
+            topic = cls._topic_of(header, topics)
+            if topic is None:
+                unmatched.append(item)
+            else:
+                topics.add(topic)
+        for item in unmatched:
             label = (str(item.get("header") or "") + " " +
                      str(item.get("question") or "")).casefold()
-            if "organism" in label or "species" in label:
-                topics.add("organism")
-            if (("celltype" in label or "cell type" in label or "target" in label)
-                    and ("timepoint" in label or "time point" in label
-                         or "stage" in label or "when" in label)):
-                topics.add("target_timepoint")
-            if "experiment" in label or "assay" in label:
-                topics.add("experiment")
-            if "specificity" in label or "tolerance" in label:
-                topics.add("specificity")
+            topic = cls._topic_of(label, topics)
+            if topic is not None:
+                topics.add(topic)
         return topics
+
+    @staticmethod
+    def _topic_of(label: str, claimed: set) -> Optional[str]:
+        """Return the first unclaimed topic whose marker is in ``label``."""
+        for topic, markers in STARTUP_TOPIC_MARKERS.items():
+            if topic in claimed:
+                continue
+            if any(marker in label for marker in markers):
+                return topic
+        return None
 
     @staticmethod
     def _plan_choice(label: str) -> str:
@@ -786,10 +825,15 @@ class StreamingUI:
                         if agent.cassette_ledidi_objective is not None:
                             agent._result.metadata["approved_cassette_objective_mode"] = agent.cassette_ledidi_objective
         questions = self._question_items(input_data)
-        if (len(questions) == 4 and
-                self._startup_topics(questions) ==
-                {"organism", "target_timepoint", "experiment", "specificity"}):
-            agent._result.metadata["user_clarification_complete"] = True
+        if len(questions) == 4:
+            topics = self._startup_topics(questions)
+            if topics == STARTUP_TOPICS_REQUIRED:
+                agent._result.metadata["user_clarification_complete"] = True
+            else:
+                # The hook names what is missing, so the next denial is
+                # actionable. A run on 2026-12-18 printed the same unactionable
+                # line 154 times and called no scientific tool (issue #753).
+                agent._result.metadata["clarification_topics_seen"] = sorted(topics)
         return PermissionResultAllow(updated_input={**input_data, "answers": answers})
 
     def _resolve_layout_mode(self) -> str:

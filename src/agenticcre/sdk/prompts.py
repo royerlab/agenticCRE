@@ -776,6 +776,11 @@ in hand.
 
 ### The four questions
 
+Set the `header` of each question to the word in bold below: `Organism`,
+`Target timepoint`, `Experiment`, `Specificity`. The gate reads those headers
+to tell the four questions apart. A reworded header can leave the gate shut,
+and then every scientific tool is denied for the rest of the run.
+
 1. **Organism** — choose one of:
    - zebrafish
    - human
@@ -784,12 +789,12 @@ in hand.
    *Drives:* model selection (Decima vs gReLU), atlas source, ATAC
    reference, insertion-site catalog.
 
-2. **Target celltype + timepoint** — free text.
+2. **Target timepoint** — the target celltype and the timepoint, free text.
 
    *Drives:* biologist sub-agent's atlas query, the candidate set
    anchored to endogenous loci.
 
-3. **Downstream experiment** — choose one of:
+3. **Experiment** — the downstream experiment, choose one of:
    - in situ HCR
    - transgenic reporter (Tol2 / pIGLET)
    - MPRA
@@ -798,7 +803,7 @@ in hand.
 
    *Drives:* interpretation of the readout and the scoring plan.
 
-4. **Specificity tolerance** — choose one of:
+4. **Specificity** — the off-target tolerance, choose one of:
    - strict (off-targets must be < 25% of target)
    - balanced (off-targets must be < 50% of target)
    - permissive (off-targets must be < 75% of target)
