@@ -1,0 +1,147 @@
+"""The interactive harness detects a question, reads its options and answers it.
+
+Issue #742. The harness drives `agenticcre design` under a pseudo terminal. These tests
+cover the parts that decide what it answers, and one end-to-end run against a stand-in
+command, so no model is called and no job is submitted.
+"""
+import json
+import subprocess
+import threading
+import time
+import sys
+from pathlib import Path
+
+import pytest
+
+HARNESS = Path(__file__).resolve().parents[2] / "scripts" / "e2e-tests" / "interactive_design_harness.py"
+
+sys.path.insert(0, str(HARNESS.parent))
+import interactive_design_harness as harness  # noqa: E402
+
+# The label sets five live runs produced on 2026-12-17 and 2026-12-18.
+MEASURED_LABEL_SETS = [
+    ["Proceed", "Modify", "Decline"],
+    ["Proceed with this plan (Recommended)", "Modify a parameter", "Decline"],
+    ["Proceed as shown (Recommended)", "Modify parameters", "Decline / stop"],
+    ["Yes, I approve the design plan", "No, do not execute"],
+    ["Zebrafish", "Human", "Mouse"],
+]
+
+
+def test_prompt_pattern_matches_every_prompt_the_cli_writes():
+    # The four prompts of src/agenticcre/cli/questions.py, stated here as literals.
+    for prompt in ("Number or text: ", "Numbers or text, comma-separated: ",
+                   "Your answer: ", "Number or label: "):
+        assert harness.PROMPT_PATTERN.search("question\n" + prompt), prompt
+
+
+def test_prompt_pattern_ignores_ordinary_output():
+    for line in ("Loading zebrafish-specific Decima model...",
+                 "  2. Modify — Change one or more of: length, iterations",
+                 "Tool completed successfully"):
+        assert not harness.PROMPT_PATTERN.search(line), line
+
+
+def test_read_options_keeps_the_label_and_drops_the_description():
+    block = (
+        "Which organism?\n"
+        "  1. Zebrafish — Danio rerio, the default\n"
+        "  2. Human — Homo sapiens\n"
+        "Number or text: "
+    )
+    assert harness.read_options(block) == ["Zebrafish", "Human"]
+
+
+@pytest.mark.parametrize("labels", MEASURED_LABEL_SETS)
+def test_auto_mode_answers_every_measured_label_set(labels):
+    reply, rule = harness.answer_auto(labels)
+    recommended = [label for label in labels if "(recommended)" in label.lower()]
+    if recommended:
+        assert reply == recommended[0]
+        assert rule == "agent-recommended"
+    else:
+        assert reply == harness.DEFER_TEXT
+        assert rule == "defer-to-agent"
+
+
+def test_auto_mode_hands_the_choice_back_when_no_option_is_listed():
+    assert harness.answer_auto([]) == (harness.DEFER_TEXT, "defer-no-options")
+
+
+def test_file_mode_writes_the_question_and_reads_the_answer(tmp_path):
+    question = {"index": 1, "options": ["A", "B"]}
+
+    def reply_once():
+        # The harness deletes a stale answer before it waits, so write after it starts.
+        for _ in range(100):
+            if (tmp_path / "pending_question.json").exists():
+                (tmp_path / "answer.txt").write_text("B\n")
+                return
+            time.sleep(0.05)
+
+    writer = threading.Thread(target=reply_once)
+    writer.start()
+    reply, rule = harness.answer_from_file(tmp_path, question, timeout=10.0)
+    writer.join()
+    assert reply == "B"
+    assert rule == "from-file"
+    assert not (tmp_path / "answer.txt").exists()
+    assert not (tmp_path / "pending_question.json").exists()
+
+
+def test_file_mode_ignores_an_answer_written_before_the_question(tmp_path):
+    """A stale answer must not be read as the answer to the next question."""
+    (tmp_path / "answer.txt").write_text("stale\n")
+    reply, rule = harness.answer_from_file(tmp_path, {"index": 1}, timeout=1.5)
+    assert reply == harness.DEFER_TEXT
+    assert rule == "file-timeout"
+
+
+def test_file_mode_gives_up_and_says_so(tmp_path):
+    reply, rule = harness.answer_from_file(tmp_path, {"index": 1}, timeout=1.5)
+    assert reply == harness.DEFER_TEXT
+    assert rule == "file-timeout"
+
+
+def test_end_to_end_against_a_stand_in_command(tmp_path):
+    """One full run: the harness answers two questions and records the exchange."""
+    fake = tmp_path / "fake-agenticcre"
+    fake.write_text(
+        "#!/usr/bin/env python3\n"
+        "import sys\n"
+        "print('AgenticCRE stand-in')\n"
+        "print('Which organism?')\n"
+        "print('  1. Zebrafish (Recommended) — the default')\n"
+        "print('  2. Human — Homo sapiens')\n"
+        "sys.stdout.write('Number or text: '); sys.stdout.flush()\n"
+        "first = sys.stdin.readline().strip()\n"
+        "print()\n"
+        "print('Approve the plan?')\n"
+        "print('  1. Proceed as shown — run it')\n"
+        "print('  2. Decline — stop')\n"
+        "sys.stdout.write('Number or label: '); sys.stdout.flush()\n"
+        "second = sys.stdin.readline().strip()\n"
+        "print(f'got [{first}] [{second}]')\n"
+    )
+    fake.chmod(0o755)
+    case = tmp_path / "case"
+    completed = subprocess.run(
+        [sys.executable, str(HARNESS), "--case-dir", str(case),
+         "--goal", "design a 500-bp synthetic enhancer for zebrafish notochord",
+         "--answers", "auto", "--wall-seconds", "60", "--reply-delay", "0",
+         "--binary", str(fake)],
+        capture_output=True, text=True, timeout=120,
+    )
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    result = json.loads((case / "result.json").read_text())
+    assert result["exit_code"] == 0
+    assert result["question_count"] == 2
+    assert result["stop_reason"] == ""
+    asked = [q["options"] for q in result["questions"]]
+    assert asked[0] == ["Zebrafish (Recommended)", "Human"]
+    assert asked[1] == ["Proceed as shown", "Decline"]
+    assert result["questions"][0]["answer"] == "Zebrafish (Recommended)"
+    assert result["questions"][1]["answer"] == harness.DEFER_TEXT
+    lines = (case / "transcript.jsonl").read_text().strip().splitlines()
+    assert len(lines) == 2
+    assert "got [Zebrafish (Recommended)]" in (case / "terminal.raw").read_text(errors="replace")
