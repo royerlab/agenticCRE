@@ -13,6 +13,12 @@ Two answer modes:
   --answers file   Write each question to pending_question.json and wait for answer.txt.
                    A person or another agent supplies each answer in their own words.
 
+An option reaches the answerer whole, label and description together, because a
+label can hold the " — " that separates them. Answer a question that lists
+options with the option number. The terminal reads a number for every question
+it asks, and a number names one option even when two labels start with the
+same word.
+
 Outputs, all under the case directory:
 
   terminal.raw         every byte the command wrote
@@ -89,8 +95,20 @@ def clean(raw: bytes) -> str:
 
 
 def read_options(block: str) -> list[str]:
-    """Return the option labels of a question block, without their descriptions."""
-    return [text.split(" — ")[0].strip() for _, text in OPTION_PATTERN.findall(block)]
+    """Return the whole text of each option, in the order the terminal numbers them.
+
+    The terminal writes ``N. <label> — <description>``. A label can hold that
+    dash as well, so the text cannot be split into label and description with
+    certainty. A live run on 2026-12-18 asked a plan question whose labels were
+    "Proceed — 200bp Decima-native element (Recommended)" and two that began
+    "Modify — ". Splitting on the first dash gave "Proceed", "Modify", "Modify"
+    and "Decline", which hid the choice from the reader and lost the
+    "(Recommended)" marker that :func:`answer_auto` reads.
+
+    The harness does not need the split. The terminal accepts the option
+    number, so every answer goes back as a number.
+    """
+    return [text.strip() for _, text in OPTION_PATTERN.findall(block)]
 
 
 def child_environment() -> dict:
@@ -119,14 +137,43 @@ def child_environment() -> dict:
     return env
 
 
-def answer_auto(labels: list[str]) -> tuple[str, str]:
-    """Pick the agent's own recommendation, or hand the choice back to the agent."""
-    for label in labels:
-        if "(recommended)" in label.lower():
-            return label, "agent-recommended"
-    if labels:
+def answer_auto(options: list[str]) -> tuple[str, str]:
+    """Pick the agent's own recommendation, or hand the choice back to the agent.
+
+    The reply is the option number, as a string. A number names one option,
+    and two options that start with the same word stay apart. The marker is
+    matched against the whole option text, because the agent can write it
+    after the description.
+    """
+    for number, option in enumerate(options, 1):
+        if "(recommended)" in option.lower():
+            return str(number), "agent-recommended"
+    if options:
         return DEFER_TEXT, "defer-to-agent"
     return DEFER_TEXT, "defer-no-options"
+
+
+def resolve_binary(name: str, env: dict) -> str:
+    """Return the path of the command, or raise with the step that is missing.
+
+    ``child_environment`` passes ``PATH`` through from the parent. A shell that
+    has not activated the virtual environment has no ``agenticcre`` on it, and
+    the fork then raised ``FileNotFoundError: [Errno 2] No such file or
+    directory: 'agenticcre'``, which names no fix. Measured on macOS on
+    2026-12-18.
+    """
+    import shutil
+
+    found = shutil.which(name, path=env.get("PATH"))
+    if found:
+        return found
+    if os.path.sep in name:
+        raise SystemExit(f"{name} is not an executable file. Give the path of the binary.")
+    raise SystemExit(
+        f"{name} is not on PATH. Activate the environment that holds it, for example\n"
+        f"    source .venv/bin/activate\n"
+        f"or name the binary with --binary /path/to/{name}."
+    )
 
 
 def answer_from_file(case: Path, record: dict, timeout: float) -> tuple[str, str]:
@@ -194,7 +241,7 @@ def main() -> int:
     env = child_environment()
 
     extra = [a for a in args.extra if a != "--"]
-    command = [args.binary, "design", args.goal, "-O", str(out_dir)] + extra
+    command = [resolve_binary(args.binary, env), "design", args.goal, "-O", str(out_dir)] + extra
 
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 50, 120, 0, 0))
@@ -249,16 +296,18 @@ def main() -> int:
         match = PROMPT_PATTERN.search(tail.rstrip(" "))
         if match:
             block = tail[-4000:]
-            labels = read_options(block)
+            options = read_options(block)
             record = {
                 "index": len(records) + 1,
                 "asked_at_seconds": round(time.time() - start, 2),
                 "prompt_kind": match.group(1),
-                "options": labels,
+                # The whole text of each option, in the order the terminal
+                # numbers them. Answer with a number: "1" is options[0].
+                "options": options,
                 "block": block,
             }
             if args.answers == "auto":
-                reply, rule = answer_auto(labels)
+                reply, rule = answer_auto(options)
             else:
                 reply, rule = answer_from_file(case, record, args.answer_timeout)
             time.sleep(args.reply_delay)
