@@ -287,11 +287,11 @@ def _raw_argument_offenders(text, filename):
     node, so the prefix and the interpolation sit in the same node however the
     source is wrapped.
 
-    A module-level ``_PREFIX = "optimization_history_..."`` interpolated into
-    the f-string counts as naming the CSV too. That refactor is plausible
-    here -- #775 already moved the token helper into ``_fs_names.py`` for
-    sharing -- and a review measured it passing this guard before the
-    constant lookup below existed.
+    A ``_PREFIX = "optimization_history_..."`` defined anywhere in the same
+    file and interpolated into the f-string counts as naming the CSV too.
+    That refactor is plausible here -- #775 already moved the token helper
+    into ``_fs_names.py`` for sharing -- and a review measured it passing
+    this guard before the constant lookup below existed.
 
     WHAT THIS STILL DOES NOT CATCH, said plainly so the next reader does not
     assume more than it gives. It reads one f-string at a time, so it sees
@@ -299,24 +299,37 @@ def _raw_argument_offenders(text, filename):
     carries ``optimization_history_``. Missed: an argument copied to another
     local first (``tgt = target_celltype``), ``str.format``, percent
     formatting, ``"prefix" + f"{target_celltype}.csv"`` and ``str.join`` in
-    one statement, and a name built across separate statements. Those are
-    caught only by runtime tests, which exist for ``ledidi_optimize`` alone.
+    one statement, and a name built across separate statements. A prefix
+    constant **imported from another module** is missed as well, because this
+    reads one file at a time and never resolves the import -- and that is the
+    move #775 makes attractive, so it is the gap most worth knowing about.
+    Those are caught only by runtime tests, which exist for
+    ``ledidi_optimize`` alone.
     """
     import ast
 
     offenders = []
     tree = ast.parse(text, filename=filename)
 
-    # Module-level string constants that carry the token themselves.
+    # String constants in this file that carry the token themselves. Walks the
+    # whole tree, not tree.body: a review measured the module-level-only form
+    # staying silent on a constant defined inside a function, a class body, or
+    # under try or if. AnnAssign is here for the same reason -- a reviewer
+    # measured `_P: str = "optimization_history_x_"` slipping past an
+    # Assign-only lookup.
     prefix_names = set()
-    for node in tree.body:
-        if not isinstance(node, ast.Assign):
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            targets, value = node.targets, node.value
+        elif isinstance(node, ast.AnnAssign):
+            targets, value = [node.target], node.value
+        else:
             continue
-        if not (isinstance(node.value, ast.Constant)
-                and isinstance(node.value.value, str)
-                and "optimization_history_" in node.value.value):
+        if not (isinstance(value, ast.Constant)
+                and isinstance(value.value, str)
+                and "optimization_history_" in value.value):
             continue
-        for target in node.targets:
+        for target in targets:
             if isinstance(target, ast.Name):
                 prefix_names.add(target.id)
 
@@ -358,8 +371,9 @@ def test_no_optimizer_auto_names_a_csv_from_a_raw_argument():
     ``..._notochord_['24hpf']_20261218_114835.csv``.
 
     ``multi_init`` and ``similarity_optimize`` need a model to run, so no test
-    here drives them. This reads their source instead. It is a weaker kind of
-    evidence than a run, and it is the evidence available.
+    here drives them. This reads the source of every module that names such a
+    CSV instead. It is a weaker kind of evidence than a run, and it is the
+    evidence available.
     """
     import pathlib
     import agenticcre
@@ -369,9 +383,22 @@ def test_no_optimizer_auto_names_a_csv_from_a_raw_argument():
     # carrying the same defect would pass -- which a review measured on an
     # earlier draft of this test, 55 green with the defect in a new file.
     package = pathlib.Path(agenticcre.__file__).parent
+
+    def source_of(path):
+        # encoding= is not optional here. read_text() follows the locale, and
+        # under LC_ALL=C with PYTHONCOERCECLOCALE=0 a reviewer measured this
+        # test dying on the first of the 69 non-ASCII files in the package.
+        # The try names the file: the comprehension below reads 158 of them,
+        # and a bare UnicodeDecodeError from inside it says which byte failed
+        # and not which file.
+        try:
+            return path.read_text(encoding="utf-8")
+        except UnicodeDecodeError as exc:
+            raise AssertionError(f"{path} is not valid UTF-8: {exc}") from exc
+
     universe = sorted(
         path for path in package.rglob("*.py")
-        if "optimization_history_" in path.read_text()
+        if "optimization_history_" in source_of(path)
     )
     named = {path.name for path in universe}
 
@@ -387,7 +414,7 @@ def test_no_optimizer_auto_names_a_csv_from_a_raw_argument():
     for path in universe:
         offenders.extend(
             _raw_argument_offenders(
-                path.read_text(), str(path.relative_to(package))
+                source_of(path), str(path.relative_to(package))
             )
         )
 
@@ -411,6 +438,16 @@ RAW_SHAPES = {
     ),
     "C adjacent literals on one line": (
         'output_csv = "optimization_history_x_" f"{target_celltype}_{timestamp}.csv"'
+    ),
+    "E the prefix constant annotated": (
+        '_CSV_PREFIX: str = "optimization_history_x_"\n'
+        'def run(target_celltype, timestamp):\n'
+        '    return f"{_CSV_PREFIX}{target_celltype}_{timestamp}.csv"'
+    ),
+    "F the prefix constant inside the function": (
+        'def run(target_celltype, timestamp):\n'
+        '    prefix = "optimization_history_x_"\n'
+        '    return f"{prefix}{target_celltype}_{timestamp}.csv"'
     ),
     "D the prefix moved to a module-level constant": (
         '_CSV_PREFIX = "optimization_history_multi_init_"\n'
@@ -439,6 +476,16 @@ FIXED_SHAPES = {
     "the same raw name, but not a trajectory CSV": (
         'path = f"summary_{target_celltype}_{timestamp}.csv"'
     ),
+    "a prefix constant, with the fix applied": (
+        '_CSV_PREFIX = "optimization_history_multi_init_"\n'
+        'def run(target_celltype, timepoint, timestamp):\n'
+        '    return (\n'
+        '        f"{_CSV_PREFIX}"\n'
+        '        f"{_fs_token(target_celltype, fallback=\'target\')}_"\n'
+        '        f"{_fs_token(timepoint, fallback=\'allstages\')}_"\n'
+        '        f"{timestamp}.csv"\n'
+        '    )'
+    ),
 }
 
 
@@ -450,10 +497,12 @@ def test_the_guard_fires_on_every_shape_of_the_defect(label):
     review restored exactly that shape in two modules and watched the suite
     stay green.
 
-    Shape D was green here too, until this guard learned to read a
-    module-level prefix constant. A second review wrote it into
-    ``multi_init_tools.py`` and measured 55 tests passing with the raw
-    argument back.
+    Shape D was green here too, until this guard learned to read a prefix
+    constant. A second review wrote it into ``multi_init_tools.py`` and
+    measured 55 tests passing with the raw argument back. Shapes E and F are
+    the same refactor one step further -- annotated, and scoped inside the
+    function -- and a third review measured both staying silent while the
+    lookup read ``tree.body`` for ``ast.Assign`` alone.
     """
     assert _raw_argument_offenders(RAW_SHAPES[label], "probe.py"), label
 
