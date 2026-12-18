@@ -128,7 +128,7 @@ if command -v conda &> /dev/null; then
         conda activate "$CONDA_ENV"
         echo "Activated conda environment: $CONDA_ENV"
     else
-        echo "Warning: Conda environment '$CONDA_ENV' not found, using current environment"
+        echo "WARNING: Conda environment '$CONDA_ENV' not found. This job runs $(command -v python3 || echo 'no python3') from PATH." >&2
     fi
 fi
 
@@ -151,7 +151,9 @@ export DECIMA_CHECKPOINT_DIR="${DECIMA_CHECKPOINT_DIR:-$DEFAULT_CHECKPOINT_DIR}"
 
 # DanioDecima source path (for LightningModel class). Prepended to PYTHONPATH
 # so it precedes any pytorch-lightning that torch.load would pull in via
-# unpickling. Falls back to configs/paths.yaml decima_src if unset.
+# unpickling. The coordinator exports the resolved path (see job_environment in
+# sdk/slurm_executor.py). This script reads no config file: with the variable
+# unset it falls back to the lab path below.
 DEFAULT_DECIMA_SRC="/hpc/projects/data.science/yangjoon.kim/step/daniodecima-main/src/decima"
 export DECIMA_SRC_DIR="${DECIMA_SRC_DIR:-$DEFAULT_DECIMA_SRC}"
 if [[ -d "$DECIMA_SRC_DIR" ]]; then
