@@ -178,3 +178,10 @@ def test_missing_session_does_not_fall_back_to_a_demo(tmp_path):
     assert result.exit_code == 1
     assert "observation_log.jsonl" in click.unstyle(result.output)
     assert "100/100" not in result.output
+
+
+def test_unknown_command_points_to_the_guide():
+    result = CliRunner().invoke(app, ["typo"])
+    assert result.exit_code == 2
+    assert "--help" in click.unstyle(result.output)
+    assert "agenticcre replay" in _run(["-h"])

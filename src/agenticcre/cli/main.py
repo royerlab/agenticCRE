@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 try:
     import typer
+    from typer.core import TyperGroup
     from rich.console import Console
     from rich.markup import escape
     from rich.panel import Panel
@@ -1928,10 +1929,26 @@ def version():
     console.print("[dim]Agentic toolkit for cis-regulatory element design[/dim]")
 
 
-@app.callback(invoke_without_command=True, add_help_option=False)
+class _GuideGroup(TyperGroup):
+    """Keep Typer’s eager help and usage-error hints, with a shorter root guide."""
+
+    def get_help(self, ctx):
+        if ctx.params.get("help_all"):
+            return super().get_help(ctx)
+        from .startup import print_guide
+
+        output = make_console(no_color=ctx.params.get("no_color"))
+        with output.capture() as guide:
+            print_guide(output, help_page=True)
+        return guide.get().rstrip()
+
+
+@app.callback(
+    invoke_without_command=True, cls=_GuideGroup,
+    context_settings={"help_option_names": ["--help", "-h"]},
+)
 def main(
     ctx: typer.Context,
-    guide: bool = typer.Option(False, "--help", "-h", help="Show the quick guide"),
     help_all: bool = typer.Option(False, "--help-all", help="List every command"),
     version: bool = typer.Option(
         False,
@@ -1950,7 +1967,7 @@ def main(
     ),
     no_color: bool = typer.Option(
         False,
-        "--no-color",
+        "--no-color", is_eager=True,
         help="Disable colored output (also honors the NO_COLOR env var)"
     ),
     layout: str = typer.Option(
@@ -1998,13 +2015,11 @@ def main(
         typer.echo(ctx.get_help(), color=ctx.color)
         raise typer.Exit()
 
-    if guide or ctx.invoked_subcommand is None:
+    if ctx.invoked_subcommand is None:
         from .startup import print_guide
 
-        if not guide:
-            print_banner()
-        print_guide(console, help_page=guide)
-        raise typer.Exit()
+        print_banner()
+        print_guide(console)
 
 
 # Register `agenticcre fetch-data` (manifest-driven external-data downloader).
