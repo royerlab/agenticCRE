@@ -783,14 +783,64 @@ def _run_dry_run(
         raise typer.Exit(1)
 
 
+# A design that produced a sequence and failed its own QC gate. Distinct from
+# 1, which means the run did not produce a sequence at all. The two want
+# different handling: a caller may retry a failed attempt, while a sequence
+# that misses its setpoint is a result to read, not a run to repeat.
+EXIT_QC_FAILED = 2
+
+
+def _qc_overall_status(result) -> Optional[str]:
+    """``overall_status`` from the run's QC report, or None if there is none.
+
+    ``AgenticCREAgent`` stores the whole report under
+    ``metadata["qc_report"]`` (``agent.py``, the ``compute_qc_score``
+    branch), already normalised to a dict by ``_parse_tool_output``. A run
+    that never scored QC has no key here, and no QC verdict is not a
+    failing one.
+    """
+    metadata = getattr(result, "metadata", None)
+    if not isinstance(metadata, dict):
+        return None
+    report = metadata.get("qc_report")
+    if not isinstance(report, dict):
+        return None
+    status = report.get("overall_status")
+    return status if isinstance(status, str) else None
+
+
 def _result_exit_code(result) -> int:
-    """Map authoritative terminal status to the CLI process result."""
+    """Map authoritative terminal status to the CLI process result.
+
+    A caller that shells out reads ``$?`` and frequently reads nothing
+    else. Before #785 this returned 0 for any run that reached status
+    ``designed``, so a design whose candidates all missed the specificity
+    setpoint exited 0 and was indistinguishable from a clean run.
+
+    Measured on two runs of the same pipeline, 2026-12-18:
+
+        loop 2   5 off-targets above 50%, 2 above target,
+                 qc_report overall_status FAIL,
+                 blocking_issues ["Designed sequence is non-specific."]
+                 status 'designed', error_message None        -> exited 0
+        loop 3   optimizer made no edits, no sequence at all   -> exited 1
+
+    The QC verdict, the blocking issue and the gate result all lived in
+    files an automated caller never opens. They now reach the exit code.
+
+    WARN does not change the code: it is the QC layer's word for a result
+    worth reading, not for a failed one. Only FAIL does.
+    """
     status = getattr(result, "status", None)
     if status == "cancelled":
         return 130
     if getattr(result, "error_message", None):
         return 1
-    return 0 if status in ("completed", "designed") else 1
+    if status not in ("completed", "designed"):
+        return 1
+    if _qc_overall_status(result) == "FAIL":
+        return EXIT_QC_FAILED
+    return 0
 
 
 def _exit_for_result(result):
