@@ -75,7 +75,7 @@ async def run(output, optimizer, model, cassette_ledidi_objective=None):
         "Design a zebrafish notochord reporter at 16hpf from the imported editable "
         f"interval. This is a software acceptance run with a simulated CPU oracle. Use {arm}. "
         "First ask the four standard clarification questions in one AskUserQuestion call "
-        "(headers Organism, Target and stage, Experiment, Specificity). Separately ask for "
+        "(headers Organism, Target timepoint, Experiment, Specificity). Separately ask for "
         "plan approval using options Proceed, Modify and Decline. Delegate the approved "
         "design to the AI/ML Scientist. The fixture has only prediction, optimization and "
         "scoped report tools. Verify the seed prediction, the optimizer result and a "

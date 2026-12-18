@@ -750,7 +750,7 @@ class AgenticCREAgent:
                 elif (self.use_harness and self.clarify_at_start
                       and not self._result.metadata.get("user_clarification_complete")
                       and name not in {"AskUserQuestion", "ToolSearch"}):
-                    reason = "Answer the start-of-run clarification before scientific work."
+                    reason = self._clarification_denial_reason()
                 elif (self.use_harness and self.confirm_design_plan
                       and not self._result.metadata.get("user_approved_plan")
                       and (name.startswith("mcp__optimization__")
@@ -1572,6 +1572,34 @@ class AgenticCREAgent:
                     except (TypeError, ValueError):
                         pass
             return
+
+    def _clarification_denial_reason(self) -> str:
+        """Say which start-of-run topics the gate is still waiting for.
+
+        A run on 2026-12-18 printed "Answer the start-of-run clarification
+        before scientific work." 154 times. The person had answered, and
+        neither they nor the model could tell which topic the batch missed
+        (issue #753). The reason now names the topics the last batch carried
+        and the ones it did not.
+        """
+        from agenticcre.cli.stream import (STARTUP_TOPIC_HEADERS,
+                                            STARTUP_TOPICS_REQUIRED)
+
+        seen = self._result.metadata.get("clarification_topics_seen")
+        if not seen:
+            return ("Ask the four start-of-run clarification questions in one "
+                    "AskUserQuestion call before scientific work.")
+        missing = sorted(STARTUP_TOPICS_REQUIRED - set(seen))
+        if not missing:
+            return "Answer the start-of-run clarification before scientific work."
+        # Name the pinned header, not the internal key. The model has to write
+        # the header, and "target_timepoint" is not a header it should write.
+        headers = [STARTUP_TOPIC_HEADERS.get(topic, topic) for topic in missing]
+        covered = [STARTUP_TOPIC_HEADERS.get(topic, topic) for topic in seen]
+        return (f"The start-of-run batch covered {', '.join(covered)}. "
+                f"Ask the four questions again in one AskUserQuestion call. "
+                f"Give each missing topic its own question, under this header: "
+                f"{', '.join(headers)}.")
 
     def _parse_tool_output(self, raw: Any) -> Optional[Dict[str, Any]]:
         """Compatibility wrapper for the shared SDK/MCP normalization."""
