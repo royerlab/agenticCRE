@@ -265,6 +265,19 @@ _WRONG_RANGE = ("The server sent a different part of the file. "
                 "The download starts again from the first byte.")
 
 
+class PartialBodyError(RuntimeError):
+    """The server sent a part of a file that no request asked a part of.
+
+    A 206 answers a request that carried ``Range``. This code adds that header
+    only when it resumes, so a 206 to a request without it is a server fault.
+    Writing the body would publish a part of the file as the whole file.
+
+    It has its own class so the Zenodo fallback can catch it and try the
+    direct link. A bare ``RuntimeError`` would also catch a manifest error,
+    which no second URL can fix.
+    """
+
+
 def _retry_after(exc: urllib.error.HTTPError) -> Optional[float]:
     """Seconds from a ``Retry-After`` header that holds an integer, else None."""
     headers = getattr(exc, "headers", None)
@@ -425,7 +438,7 @@ def _fetch_part(url: str, tmp: Path, marker: Path) -> None:
                     # Nothing asked for a part of this file. Writing the body
                     # would publish it as the whole file, and seven of the ten
                     # artifacts that reach here carry no checksum to catch it.
-                    raise RuntimeError(
+                    raise PartialBodyError(
                         "the server sent a partial body for a whole-file request"
                     )
                 if offset:
@@ -442,7 +455,11 @@ def _fetch_part(url: str, tmp: Path, marker: Path) -> None:
                 _write_marker(marker, url, validator)
                 shutil.copyfileobj(resp, out)
     if stale:
-        console.print(f"  [yellow]{stale}[/]")
+        from rich.markup import escape
+
+        # The message is data inside a markup tag. A "[" in a future message
+        # would be read as a tag and dropped from the output without an error.
+        console.print(f"  [yellow]{escape(stale)}[/]")
         return _restart_part(url, tmp, marker)
 
 
@@ -608,7 +625,7 @@ def _download_zenodo(rec: dict, dest: Path) -> Optional[Tuple[str, str]]:
 
     try:
         _stream_to(url, dest)
-    except (OSError, http.client.HTTPException) as exc:
+    except (OSError, http.client.HTTPException, PartialBodyError) as exc:
         if url == direct_url:
             raise
         console.print(

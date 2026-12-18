@@ -527,12 +527,42 @@ def test_an_unsolicited_206_is_not_written_as_the_whole_file(net, tmp_path):
     fake = net({URL: [FakeResponse(b"hello", status=206, ETag=ETAG_V1,
                                    Content_Range=content_range(0, BODY))]})
 
-    with pytest.raises(RuntimeError) as caught:
+    with pytest.raises(fd.PartialBodyError) as caught:
         fd._stream_to(URL, dest)
 
     assert "partial body for a whole-file request" in str(caught.value)
     assert fake.log == [(URL, None)]  # not retried: this is not a transient failure
     assert not dest.exists()
+    assert part_files(dest) == []  # the guard runs before any write
+
+
+def test_a_server_that_answers_206_to_everything_stops_the_restart(net, tmp_path):
+    """The restart re-requests with no Range header, so the guard fires there too.
+
+    `_restart_part` deletes the `.part` and calls `_fetch_part` again with
+    offset 0. A server that answers every request with a 206 then reaches the
+    guard on the second request. The run fails instead of publishing a part of
+    the file, and a stale `.part` is not left behind.
+    """
+    dest = tmp_path / "model.bin"
+    body = b"BBBBBBBBBBBBBBBBBB"
+    seed_part(dest, b"AAAA", URL, ETAG_V1)
+
+    def always_206(request):
+        # A changed ETag on the ranged answer sends the code down the restart
+        # path; the restart's own request carries no Range.
+        start = 4 if header_of(request, "Range") else 0
+        return FakeResponse(body[start:], status=206, ETag=ETAG_V2,
+                            Content_Range=content_range(start, body))
+
+    fake = net({URL: [always_206]})
+
+    with pytest.raises(fd.PartialBodyError):
+        fd._stream_to(URL, dest)
+
+    assert fake.log == [(URL, "bytes=4-"), (URL, None)]
+    assert not dest.exists()
+    assert part_files(dest) == []
 
 
 def test_the_marker_is_written_after_the_part_is_truncated(net, tmp_path, monkeypatch):
@@ -771,6 +801,46 @@ def test_zenodo_falls_back_to_the_direct_url(net, tmp_path, zenodo_rec, capsys, 
     assert published == ("md5", "0" * 32)
     out = " ".join(capsys.readouterr().out.split())
     assert "The record link failed (HTTP 429). The download now uses the direct file URL." in out
+
+
+def test_zenodo_falls_back_when_the_record_link_sends_a_partial_body(
+        net, tmp_path, zenodo_rec, capsys):
+    """A 206 to a whole-file request aborts that URL. The direct link still runs.
+
+    PartialBodyError has its own class for this: a bare RuntimeError here
+    would also catch a manifest error, which no second URL can fix.
+    """
+    partial = FakeResponse(b"hello", status=206, ETag=ETAG_V1,
+                           Content_Range=content_range(0, BODY))
+    fake = net({ZENODO_SELF: [partial], ZENODO_DIRECT: [FakeResponse(BODY)]})
+    dest = tmp_path / "model.ckpt"
+
+    fd._download_zenodo(zenodo_rec, dest)
+
+    assert fake.urls == [ZENODO_SELF, ZENODO_DIRECT]
+    assert dest.read_bytes() == b"hello world"
+    out = " ".join(capsys.readouterr().out.split())
+    assert "The record link failed" in out
+
+
+def test_a_manifest_error_is_not_retried_on_the_direct_url(net, tmp_path, zenodo_rec):
+    """A plain RuntimeError is not a PartialBodyError, so no second URL is tried."""
+    fake = net({ZENODO_SELF: [RuntimeError("source.url is not set yet")],
+                ZENODO_DIRECT: [FakeResponse(BODY)]})
+
+    with pytest.raises(RuntimeError):
+        fd._download_zenodo(zenodo_rec, tmp_path / "model.ckpt")
+
+    assert fake.urls == [ZENODO_SELF]
+
+
+def test_the_restart_messages_carry_no_markup(net, tmp_path):
+    """Both messages print inside a [yellow] tag, so a bracket would vanish."""
+    from rich.markup import render
+
+    for message in (fd._STALE_FILE, fd._WRONG_RANGE):
+        assert "[" not in message
+        assert str(render(message)) == message
 
 
 def test_zenodo_direct_url_failure_reaches_the_caller(net, tmp_path, zenodo_rec, monkeypatch):
