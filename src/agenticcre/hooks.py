@@ -15,7 +15,9 @@ Usage:
     options = ClaudeAgentOptions(hooks=hooks.as_sdk_hooks())
 """
 
+import hashlib
 import json
+import os
 import time
 from datetime import datetime
 from pathlib import Path
@@ -630,14 +632,23 @@ class FileLoggingHooks:
         span = self._tool_record_spans.get(span_key)
         if span is None:
             return False
-        offset, length = span
+        offset, length, digest = span
 
         try:
             with open(self.tool_calls_file, "r+b") as f:
                 f.seek(offset)
-                written = json.loads(f.read(length))
-                if (written.get("event"), written.get("tool_use_id")) != span_key:
+                raw = f.read(length)
+                # The exact bytes this gate wrote, not the record's identity.
+                # event + tool_use_id + length does NOT single out a record:
+                # a clean close and an error close of one call share the
+                # event and the id, can be the same length, and disagree on
+                # is_error. They are opposites, so adding missing keys to the
+                # wrong one is not "still correct". Measured: a merge keyed on
+                # identity landed on the clean close while the span named the
+                # error close (issue #781).
+                if hashlib.sha256(raw).hexdigest() != digest:
                     return False
+                written = json.loads(raw)
                 extra = {
                     k: v for k, v in record.items()
                     if v is not None and written.get(k) is None
@@ -647,19 +658,40 @@ class FileLoggingHooks:
                 written.update(extra)
                 new_line = (json.dumps(written, default=str) + "\n").encode("utf-8")
                 rest = f.read()
+                # Everything after the record, as it was a moment ago. If the
+                # file is longer than what has been read, something appended
+                # between the two reads and `rest` does not hold it. Writing
+                # new_line + rest would end before those bytes, and the
+                # truncate that used to follow deleted them -- ALL of them,
+                # not "up to the growth": measured, a 136-byte append left 0
+                # of 136 and a 10-byte append left 0 of 10, with 0 unparseable
+                # lines afterwards, so no reader could tell. Declining is this
+                # method's stated policy everywhere else (issue #781).
+                if os.fstat(f.fileno()).st_size != offset + length + len(rest):
+                    return False
                 f.seek(offset)
                 f.write(new_line + rest)
-                f.truncate()
+                # Truncate only when the line SHRANK. `extra` only adds keys
+                # and the line round-trips through json.dumps with the same
+                # options, so new_line is never shorter today and this never
+                # fires. It is here because the unconditional truncate that
+                # used to sit on this line is what deleted the appended bytes
+                # above, and a merge that one day shortens a line would leave
+                # a tail of the old one behind without it.
+                if len(new_line) < length:
+                    f.truncate()
         except (OSError, ValueError, AttributeError):
             # Unreadable file, or bytes that are not the record this gate
             # wrote. Leave the file as it is.
             return False
 
         shift = len(new_line) - length
-        self._tool_record_spans[span_key] = (offset, len(new_line))
-        for key, (start, size) in list(self._tool_record_spans.items()):
+        self._tool_record_spans[span_key] = (
+            offset, len(new_line), hashlib.sha256(new_line).hexdigest(),
+        )
+        for key, (start, size, key_digest) in list(self._tool_record_spans.items()):
             if start > offset:
-                self._tool_record_spans[key] = (start + shift, size)
+                self._tool_record_spans[key] = (start + shift, size, key_digest)
         return True
 
     def append_tool_record(self, record: Dict[str, Any]) -> bool:
@@ -712,7 +744,9 @@ class FileLoggingHooks:
         use_id = record.get("tool_use_id")
         if use_id is not None:
             event = record.get("event")
-            self._tool_record_spans[(event, use_id)] = (offset, len(line))
+            self._tool_record_spans[(event, use_id)] = (
+                offset, len(line), hashlib.sha256(line).hexdigest(),
+            )
             if event == "tool_start":
                 self._tool_starts.add(use_id)
             elif event == "tool_failure":
