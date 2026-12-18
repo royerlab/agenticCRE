@@ -125,8 +125,12 @@ python -m agenticcre
 
 Expect compatible packages, an executable inside `.venv/bin`, the installed version
 (`AgenticCRE v0.1.0` for the wheel above) and the CLI help. The last two commands
-should print the same welcome screen. In a new terminal, return to the folder
-containing `.venv` and run `source .venv/bin/activate` again.
+should print the same welcome screen. At 61 columns or wider, the terminal shows
+the seven-row **AGENTIC CRE** wordmark with violet **CRE**. Use `agenticcre --quiet`
+for the one-line version. Narrow terminals and redirected output use it automatically.
+
+In a new terminal, return to the folder containing `.venv` and run
+`source .venv/bin/activate` again.
 
 [Your first run](#your-first-run) walks through a recorded demo. All three recordings
 (`agenticcre design --demo`, `agenticcre ism-demo` and `agenticcre seeds-demo`) run

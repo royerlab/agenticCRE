@@ -73,12 +73,7 @@ _UI_OPTS: Dict[str, object] = {
 
 
 def print_banner(*, compact: bool = False):
-    """Print the AgenticCRE startup banner.
-
-    Delegates to :mod:`agenticcre.cli.banner`; the variant (helix, big
-    wordmark, or one-liner) is chosen from the global UI options set by
-    the ``main()`` callback.
-    """
+    """Choose the wordmark or compact mark using the global UI options."""
     _banner.print_startup_banner(
         console,
         quiet=_UI_OPTS["quiet"] or (compact and not _UI_OPTS["big"]),
@@ -448,7 +443,7 @@ def design(
             for name in (_CASSETTE_FASTA, "sequence.txt", "design_result.json", "summary.txt")
         ):
             raise typer.BadParameter("Choose an --output directory separate from the input record.")
-    print_banner(compact=True)
+    print_banner(compact=no_ui)
 
     # Handle demo mode first (takes precedence over dry-run)
     if demo:
@@ -1553,7 +1548,7 @@ def stream_design(
     if execution_profile not in EXECUTION_PROFILES:
         raise typer.BadParameter(f"Choose one of {EXECUTION_PROFILES}", param_hint="--execution-profile")
 
-    print_banner(compact=True)
+    print_banner(compact=not interactive)
 
     ui = StreamingUI(
         console=console,
@@ -1871,6 +1866,7 @@ def replay(
                         ("--ism-budget", ism_budget)):
         if not math.isfinite(value):
             raise typer.BadParameter("Choose a finite value.", param_hint=flag)
+    print_banner()
     if session_dir is None:
         from .demo_data import shipped_demo_dir
         from .playback import play_recording
@@ -1878,7 +1874,6 @@ def replay(
 
         directory = shipped_demo_dir("mhb")
         recording = directory / "trajectory.csv"
-        print_banner(compact=True)
         console.print("[agcre.accent]Offline replay[/] · Recorded results · No model charges")
         if not recording.is_file():
             console.print(f"This installation is missing its packaged demo data: {recording}", markup=False)
@@ -1929,6 +1924,9 @@ class _GuideGroup(TyperGroup):
 
         output = make_console(no_color=ctx.params.get("no_color"))
         with output.capture() as guide:
+            _banner.print_startup_banner(
+                output, quiet=ctx.params.get("quiet", False), big=ctx.params.get("big", False),
+            )
             print_guide(output, help_page=True)
         return guide.get().rstrip()
 
@@ -1947,13 +1945,13 @@ def main(
     ),
     quiet: bool = typer.Option(
         False,
-        "--quiet",
+        "--quiet", is_eager=True,
         help="Render the compact one-line startup banner"
     ),
     big: bool = typer.Option(
         False,
-        "--big",
-        help="Render the full 'agenticCRE' wordmark startup banner"
+        "--big", is_eager=True,
+        help="Show the AGENTIC CRE wordmark even in redirected output"
     ),
     no_color: bool = typer.Option(
         False,
