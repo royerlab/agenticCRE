@@ -21,7 +21,7 @@ by historical reproductions. New code MUST import from
 
 from claude_agent_sdk import AgentDefinition
 
-from agenticcre.sdk.prompts import ORGANISM_CONTEXT
+from agenticcre.sdk.prompts import ORGANISM_CONTEXT, render_clarification_route
 
 
 def _mcp_tools(server: str, tool_names: list[str]) -> list[str]:
@@ -94,6 +94,7 @@ def get_design_specialist(organism: str = "zebrafish") -> AgentDefinition:
     """Retired factory — kept for legacy callers and tests."""
     org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
     prompt = DESIGN_SPECIALIST_PROMPT + "\n" + org_info["context"]
+    prompt = render_clarification_route(prompt, holds_question_tool=False)
     return AgentDefinition(
         description=(
             "Sequence optimization specialist. Use for directed evolution, "
@@ -162,6 +163,7 @@ def get_analysis_specialist(organism: str = "zebrafish") -> AgentDefinition:
     """Retired factory — kept for legacy callers and tests."""
     org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
     prompt = ANALYSIS_SPECIALIST_PROMPT + "\n" + org_info["context"]
+    prompt = render_clarification_route(prompt, holds_question_tool=False)
     return AgentDefinition(
         description=(
             "Motif and regulatory analysis specialist. Use for interpreting "
@@ -228,6 +230,7 @@ def get_validation_specialist(organism: str = "zebrafish") -> AgentDefinition:
     """Retired factory — kept for legacy callers and tests."""
     org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
     prompt = VALIDATION_SPECIALIST_PROMPT + "\n" + org_info["context"]
+    prompt = render_clarification_route(prompt, holds_question_tool=False)
     return AgentDefinition(
         description=(
             "Result verification specialist. Use to validate design quality, "

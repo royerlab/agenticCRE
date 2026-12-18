@@ -222,6 +222,73 @@ genuinely not exist. Do not retry blindly, and say so.
 # It is also the WEAKEST optimizer measured on the real-reporter scaffold at n=5
 # (0.993 vs ISM 1.118), so a lower specificity in a batch that uses it is the
 # expected consequence of choosing it, not evidence that anything regressed.
+
+# ---------------------------------------------------------------------------
+# Clarification route (issue #737)
+# ---------------------------------------------------------------------------
+#
+# ORGANISM_CONTEXT and the two grounding blocks are shared prose: the
+# orchestrator reads them and so does every role sub-agent. The orchestrator
+# holds `AskUserQuestion` and `ToolSearch`. No sub-agent in `get_all_agents()`
+# holds either one, and a tool an agent does not hold is absent with no error,
+# so a sub-agent told to call it can only write the question as prose - the
+# path the same prompt forbids. The shared prose therefore carries a token
+# where the escalation route used to be spelled out, and each prompt builder
+# renders the token for the kit it is building.
+CLARIFY_ROUTE_TOKEN = "<<CLARIFY_ROUTE>>"
+
+_CLARIFY_ROUTE_ORCHESTRATOR = (
+    "call the `AskUserQuestion` tool with the real candidates as its options "
+    "(it is a deferred tool: load it first with "
+    '`ToolSearch(query="select:AskUserQuestion", max_results=1)`)'
+)
+
+_CLARIFY_ROUTE_SUBAGENT = (
+    "hand the ambiguity back to the orchestrator, which holds the question "
+    "tool: report the candidates with their real counts and identifiers, name "
+    "your own most-defensible choice and the reason for it, then carry on with "
+    "that choice"
+)
+
+
+def render_clarification_route(prompt: str, *, holds_question_tool: bool) -> str:
+    """Render ``CLARIFY_ROUTE_TOKEN`` for the kit that reads the prompt.
+
+    Args:
+        prompt: An assembled prompt that may carry the token.
+        holds_question_tool: True for the orchestrator, which holds
+            ``AskUserQuestion`` and ``ToolSearch``. False for every role
+            sub-agent, which holds neither.
+
+    Returns:
+        The prompt with every token occurrence replaced.
+    """
+    route = (
+        _CLARIFY_ROUTE_ORCHESTRATOR if holds_question_tool
+        else _CLARIFY_ROUTE_SUBAGENT
+    )
+    return prompt.replace(CLARIFY_ROUTE_TOKEN, route)
+
+
+# What the orchestrator does with a sub-agent hand-back. Without this the
+# sub-agent's four items reach a prompt that never says to read them.
+SUBAGENT_CLARIFICATION_HANDBACK = """
+## A sub-agent hands back an ambiguous label
+
+Your sub-agents hold no question tool. When one meets an ambiguous cell-type
+label it commits to its most-defensible choice and reports four items: the
+requested term, the candidate labels with their real counts and identifiers,
+the choice it made and the reason for it, and what the design can no longer
+claim if that choice is wrong.
+
+Read those four items before you accept the report. Decide whether the choice
+settles the question. When it does not, ask the user yourself with
+`AskUserQuestion`, using the sub-agent's candidates as the options, then send
+the answer down with the next delegation. Record the decision either way.
+Never drop a hand-back in silence, and never pass it on to the user as prose.
+"""
+
+
 DEFAULT_OPTIMIZER_ENV = "AGENTICCRE_DEFAULT_OPTIMIZER"
 
 _LEDIDI_DIRECTIVE = """
@@ -2121,9 +2188,9 @@ MUST first ground against the atlas:
    quote their canonical labels + CL IDs.
 4. Apply the Census disambiguation protocol below (stage skew, low coverage).
 
-If the MCP tools are not yet connected, WAIT and retry `ToolSearch` — do NOT
-proceed "from architecture / prior knowledge" and do NOT emit a final plan
-until the grounding queries have actually returned. A plan whose target label,
+If the MCP tools are not yet connected, WAIT and retry the grounding call —
+do NOT proceed "from architecture / prior knowledge" and do NOT emit a final
+plan until the grounding queries have actually returned. A plan whose target label,
 cell counts, and model-track coverage are asserted from memory rather than
 quoted from a Census/Borzoi query is incomplete and must not be produced.
 
@@ -2167,36 +2234,32 @@ per-celltype `stage_breakdown` / `predominant_stage` fields. The user
 typically cannot be expected to know Census's exact label conventions
 (e.g., Census labels fetal cardiac cells as "cardiac muscle cell", not
 "cardiomyocyte"; pancreatic beta cells as "type B pancreatic cell"). Your
-job is to surface ambiguity back to them via `AskUserQuestion` before
-committing to a target.
+job is to surface that ambiguity before committing to a target.
 
-Apply this gate. If ANY of the following fires, you MUST call
-`AskUserQuestion` next — not write text about it, not silently broaden the
-query, not pick a target on your own. `AskUserQuestion` is a deferred tool;
-if it is not yet in your tool list, load it first via
-`ToolSearch(query="select:AskUserQuestion", max_results=1)` and then call it
-in the next turn.
+Apply this gate. If ANY of the following fires, <<CLARIFY_ROUTE>> — do not
+write vague text about it, do not silently broaden the query, and do not pick
+a target in silence.
 
 1. **Low coverage**: `coverage_summary.matched_fraction < 0.05` — your
    `contains=` query hit <5% of cells in the tissue. The label is probably
-   wrong. Ask the user with at least two options: (a) accept the narrow
-   match as-is (quote cell type + n_cells), (b) re-query with a broader
-   `contains=` you propose (e.g., "cardiac" instead of "cardiomyocyte").
+   wrong. Give at least two options: (a) accept the narrow match as-is
+   (quote cell type + n_cells), (b) re-query with a broader `contains=` you
+   propose (e.g., "cardiac" instead of "cardiomyocyte").
 
 2. **Stage skew**: the user did NOT specify a developmental stage but
    `coverage_summary.predominant_stage_overall` is `"prenatal"` or
    `"postnatal"` (or any single top match's `predominant_stage` is skewed
-   that way). Ask with options: (a) the skewed subset as returned, (b)
+   that way). Give options: (a) the skewed subset as returned, (b)
    re-query without the stage skew, (c) free-form clarification. Quote
    the `stage_breakdown` numbers verbatim in the question.
 
 3. **Single low-count match**: `n_distinct_celltypes_matched == 1` AND
-   that match has `n_cells < 5000`. Ask whether the user wants that exact
-   narrow label or a broader category.
+   that match has `n_cells < 5000`. Give the choice between that exact
+   narrow label and a broader category.
 
-The clarification call IS the next step in the protocol — not a substitute
-for action. After the user answers, you will either accept the original
-result, re-query with new parameters, or hand off to predict/optimize as
+The escalation IS the next step in the protocol, not a substitute for action.
+Once the choice is settled, you will either accept the original result,
+re-query with new parameters, or hand off to predict/optimize as
 appropriate.
 """
     },
@@ -2256,9 +2319,9 @@ applies as the human context: after `mammalian_list_celltypes(model="census")`,
 inspect `coverage_summary` (`matched_fraction`, `predominant_stage_overall`,
 `stage_mix`) and each cell type's `stage_breakdown` / `predominant_stage`.
 If coverage is low (<5% matched) or the result skews to a single
-developmental stage the user did not request, call `AskUserQuestion` showing
-the breakdown and asking the user to confirm before proceeding to predict
-or optimize. Mouse stage labels use the MmusDv ontology
+developmental stage the user did not request, <<CLARIFY_ROUTE>>, showing the
+breakdown, before proceeding to predict or optimize. Mouse stage labels use
+the MmusDv ontology
 (`Theiler stage NN` prenatal, `N-day-old / N-week-old / N-month-old stage`
 postnatal). Do not silently broaden the query.
 
@@ -2269,9 +2332,9 @@ coverage from prior knowledge. First call
 `mammalian_list_celltypes(model="census", organism="mouse", tissue="<tissue>", contains="<term>")`,
 quote the canonical Census label + real `n_cells` + `cell_type_ontology_term_id`,
 ground the off-targets the same way, then apply the disambiguation protocol. If
-the MCP tools are not yet connected, WAIT and retry `ToolSearch` rather than
-proceeding from memory; do not emit a final plan until the grounding queries
-have returned.
+the MCP tools are not yet connected, WAIT and retry the grounding call rather
+than proceeding from memory; do not emit a final plan until the grounding
+queries have returned.
 
 ### Not available for mouse
 
@@ -2333,7 +2396,7 @@ full vocabulary and map semantically. Two SEPARATE mappings, in order:
 
 **A. Biological identity (Census) — the biologist's job.**
 1. Resolve the tissue. If the user named one, use it. If NOT: in an interactive
-   session call `AskUserQuestion` to ask which tissue; in a headless/automated
+   session <<CLARIFY_ROUTE>> to settle which tissue; in a headless/automated
    run pick the most defensible tissue yourself and WRITE DOWN the choice + why
    in your plan (do not silently assume).
 2. Fetch the FULL celltype list for that tissue:
@@ -2345,8 +2408,8 @@ full vocabulary and map semantically. Two SEPARATE mappings, in order:
    CL id + n_cells.
 4. Decide SCOPE — how broad/narrow the target is (e.g. all cardiac myocytes vs
    ventricular-only; include fetal or not). Present scope as 2-4 concrete
-   buckets with cell counts. In an interactive session call `AskUserQuestion`
-   to let the user approve the scope. In a headless run pick the most
+   buckets with cell counts. In an interactive session <<CLARIFY_ROUTE>>
+   to settle the scope. In a headless run pick the most
    defensible scope yourself and WRITE DOWN, in the plan: the included labels,
    the excluded labels, and the reasoning — so the decision is auditable.
 
@@ -2365,8 +2428,8 @@ full vocabulary and map semantically. Two SEPARATE mappings, in order:
    semantically. Keyword probes are a supplement, never the evidence — a
    handful of misses says nothing about the tracks you did not list. If a
    model has no usable track for the target, say so and prefer a model that
-   does. In an interactive session you may use `AskUserQuestion` to let the
-   user pick the model by closest-matching track; in a headless run choose by
+   does. In an interactive session you may <<CLARIFY_ROUTE>>, the options being
+   the candidate models by closest-matching track; in a headless run choose by
    best judgment and WRITE DOWN which tracks back the target/off-targets and
    why that model was picked.
 5b. To certify that NO track exists — the claim that turns a design task into
@@ -2389,16 +2452,16 @@ to answer. When the term is ambiguous between sub-types (e.g. "pneumocyte" =
 type I `CL:0002062` vs type II `CL:0002063`; or ventricular vs atrial myocyte),
 COMMIT to the single most-defensible target (default to the canonical/most-
 abundant sense — e.g. type II pneumocyte for "pneumocyte"), quote its CL, and
-document the assumption + the alternative you would have offered a human. If you
-genuinely need input, call the `AskUserQuestion` tool (it returns a no-human
-sentinel telling you to decide) — do NOT pose the question as plain prose.
+document the assumption + the alternative you would have offered a human.
+If you genuinely need input, <<CLARIFY_ROUTE>>, and
+do NOT pose the question as plain prose.
 """
 
 _GROUNDING_SUBSTRING = """### Grounding (MANDATORY before you name a target or write a design plan)
 
 Do NOT name a target cell type, off-target set, or model coverage from prior
 knowledge alone. Ground against the atlas, and when the right label is
-ambiguous, ask the user with concrete options:
+ambiguous, escalate it with concrete options:
 
 1. Query Census for the target: `mammalian_list_celltypes(model="census",
    tissue="<tissue>", contains="<term>")`. Read `coverage_summary` and each
@@ -2408,14 +2471,13 @@ ambiguous, ask the user with concrete options:
    misses the canonical label, e.g. "cardiomyocyte" misses "cardiac muscle
    cell"), it skews to a developmental stage the user did not request, or
    several comparable labels match — FIRST broaden (loosen/drop `contains=`, or
-   fetch the full tissue list) to gather the candidate labels, THEN call
-   `AskUserQuestion` to let the user choose. Build the options FROM THE REAL
-   CANDIDATES: each option = a concrete Census label (or scope bucket) with its
-   CL id and n_cells — e.g. "cardiac muscle cell — CL:0000746, 496,299 cells"
-   vs "fetal cardiomyocyte — CL:0002495, 1,310 cells" vs "ventricular cardiac
-   muscle cell — CL:0002494, ..." — so the user picks a real label/ontology,
-   not free text. Load it first via
-   `ToolSearch(query="select:AskUserQuestion", max_results=1)` if needed.
+   fetch the full tissue list) to gather the candidate labels, THEN
+   <<CLARIFY_ROUTE>>.
+   Build the options FROM THE REAL CANDIDATES: each option = a concrete Census
+   label (or scope bucket) with its CL id and n_cells — e.g. "cardiac muscle
+   cell — CL:0000746, 496,299 cells" vs "fetal cardiomyocyte — CL:0002495,
+   1,310 cells" vs "ventricular cardiac muscle cell — CL:0002494, ..." — so the
+   choice is made over a real label/ontology, not free text.
 3. Ground the off-targets the same way (quote canonical labels + CL ids).
 4. Model-track availability is a SEPARATE mapping (the AI/ML-scientist's job):
    do NOT start from a `contains=` keyword. Omit `contains=` and slice by
@@ -2426,9 +2488,9 @@ ambiguous, ask the user with concrete options:
    when the model's task table has no `assay` column (catlas is one such
    model), and `filtered_count` then equals `total_tracks` while looking
    sliced. Map the chosen Census label(s) to actual tracks; if none exist,
-   prefer a model that has them. You may use a second `AskUserQuestion` whose
-   options are the candidate models / closest-matching tracks so the user
-   picks the model.
+   prefer a model that has them. When two models are comparable you may
+   <<CLARIFY_ROUTE>> a second time, the options being the candidate models /
+   closest-matching tracks.
 4b. To certify that NO track exists for the target, you must have enumerated,
    and you must report the denominator you searched: "no match among the
    2,608 mouse borzoi tracks". A refusal argued from keyword probes alone is
@@ -2437,17 +2499,17 @@ ambiguous, ask the user with concrete options:
 
 Do not assert labels/counts/tracks from memory; every one in the final plan
 must be quoted from a query result. If the MCP tools are not yet connected,
-WAIT and retry `ToolSearch` rather than proceeding from prior knowledge — never
-defer grounding to "once the tools connect" and hand back a plan with no target.
+WAIT and retry the grounding call rather than proceeding from prior knowledge —
+never defer grounding to "once the tools connect" and hand back a plan with no
+target.
 
-Ask via the tool, not prose: when you need the user to disambiguate, you MUST
-call the `AskUserQuestion` tool (its options being the real candidate labels) —
-do NOT pose the choice as a plain-text "please specify AT1 vs AT2?" question and
-stop, which leaves the target uncommitted. If this run turns out to be
-non-interactive (your `AskUserQuestion` answer comes back empty / a no-human
-sentinel), do not re-ask: COMMIT to the single most-defensible target (the
-canonical/most-abundant sense), quote its CL id, and document the assumption +
-the alternative — every plan must end with one grounded, committed target.
+Escalate, never stop at prose: when you need the label disambiguated,
+<<CLARIFY_ROUTE>> — do NOT pose the choice as a plain-text "please specify AT1
+vs AT2?" question and stop, which leaves the target uncommitted. If no human
+answer reaches you, do not re-ask: COMMIT to the single most-defensible target
+(the canonical/most-abundant sense), quote its CL id, and document the
+assumption + the alternative — every plan must end with one grounded,
+committed target.
 """
 
 
@@ -2516,8 +2578,8 @@ its score is high. Choose from `available_celltypes` on biology.
 
 ### Deciding (headless — the default)
 
-COMMIT, and record your reasoning. Do NOT ask, and do NOT stall: an
-`AskUserQuestion` call returns empty in headless mode, and a question asked as
+COMMIT, and record your reasoning. Do NOT ask, and do NOT stall: you hold no
+question tool, and a question asked as
 prose is not answered at all. Under sub-type ambiguity, commit to the
 most-defensible target and document the alternative in your report. For each
 unresolved name, before you re-call the optimizer, state in one line:
@@ -2535,10 +2597,10 @@ string from the checkpoint that is NOT configured.
 
 ### Deciding (interactive)
 
-When one requested name has two or more defensible labels, load
-`AskUserQuestion` via `ToolSearch(query="select:AskUserQuestion", max_results=1)`
-and ask ONCE, with the real candidate labels from `available_celltypes` as the
-options. Ask only for genuine ambiguity; apply the unambiguous cases yourself.
+When one requested name has two or more defensible labels, hand that one
+choice back to the orchestrator ONCE, with the real candidate labels from
+`available_celltypes` as the options and your own most-defensible pick named.
+Escalate only for genuine ambiguity; apply the unambiguous cases yourself.
 
 ### Reading the result
 
@@ -2693,6 +2755,10 @@ def get_orchestrator_prompt(
     # Add agent selection guidance
     prompt_parts.append(AGENT_SELECTION_GUIDANCE)
 
+    # The receiver for a sub-agent hand-back (issue #737). The sub-agents
+    # hold no question tool, so the orchestrator decides whether to ask.
+    prompt_parts.append(SUBAGENT_CLARIFICATION_HANDBACK)
+
     # Add deviation guardrails
     if include_deviation_guardrails:
         prompt_parts.append(DEVIATION_GUARDRAILS)
@@ -2725,7 +2791,10 @@ Refer to the Reasoning Patterns section for guidance on which tool to use.
 
     # Render the <<ZF_*>> tokens LAST, on the assembled prompt, so no token can
     # reach an agent unrendered.
-    return render_zebrafish_tokens("\n".join(prompt_parts), _zf_facts)
+    return render_clarification_route(
+        render_zebrafish_tokens("\n".join(prompt_parts), _zf_facts),
+        holds_question_tool=True,
+    )
 
 
 def get_example_interactions(organism: str = "zebrafish") -> str:
