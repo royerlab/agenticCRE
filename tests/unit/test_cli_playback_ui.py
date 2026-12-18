@@ -2,14 +2,13 @@
 
 import json
 from io import StringIO
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import click
 import pytest
 from rich.cells import cell_len
 from typer.testing import CliRunner
 
-from agenticcre.cli.banner import print_startup_banner
 from agenticcre.cli.demo_data import shipped_demo_dir
 from agenticcre.cli.main import app
 from agenticcre.cli.playback import play_recording, playback_frame
@@ -75,18 +74,38 @@ def test_short_guide_and_full_reference(width):
         live.assert_not_called()
 
 
-def test_logo_and_piped_mark(monkeypatch):
+@pytest.mark.parametrize("width", [80, 120])
+def test_guide_banner_matches_terminal_and_flags(monkeypatch, width):
+    monkeypatch.setenv("FORCE_COLOR", "1")
+    help_text = _run(["--help"], width)
+    assert "█" in help_text
+    assert len(help_text.splitlines()) < 24
+    assert "--help-all" in help_text
+    assert "█" not in _run(["--quiet", "--help"], width)
+    monkeypatch.delenv("FORCE_COLOR")
+    assert "█" not in _run(["--help"], width)
+    assert "█" in _run(["--big", "--help"], width)
+
+
+@pytest.mark.parametrize("args", [[], ["design", "--demo"], ["replay"], ["stream"]])
+def test_interactive_commands_show_the_wordmark(args, monkeypatch):
     monkeypatch.delenv("NO_COLOR", raising=False)
     console = _console(80)
-    print_startup_banner(console)
+    with patch("agenticcre.cli.main.console", console), \
+            patch("agenticcre.cli.main._run_demo_mode"), \
+            patch("agenticcre.cli.playback.play_recording"), \
+            patch("agenticcre.cli.stream.StreamingUI.run_agent", new_callable=AsyncMock, return_value=None):
+        result = CliRunner().invoke(app, args)
+    assert result.exit_code == 0, result.output
     text = console.file.getvalue()
-    assert "A" in text and "╭──╮" in click.unstyle(text)
     assert "\x1b[" in text
-    assert "SYNTHETIC ENHANCER DESIGN" in click.unstyle(text)
-    pipe = _console(80, terminal=False)
-    print_startup_banner(pipe)
-    assert len(pipe.file.getvalue().splitlines()) == 1
-    assert "agenticCRE" in pipe.file.getvalue()
+    assert sum("█" in line for line in click.unstyle(text).splitlines()) == 7
+    assert "╭──╮" not in text
+
+
+def test_redirected_output_keeps_the_compact_mark():
+    line = _run([]).splitlines()[0]
+    assert "agenticCRE" in line and "█" not in line
 
 
 @pytest.mark.parametrize(

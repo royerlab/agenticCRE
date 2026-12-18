@@ -4,8 +4,6 @@ from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
-from .banner import render_oneliner
-
 
 def _rows(console: Console, rows: list[tuple[str, str]]) -> None:
     """Keep examples copyable when a description would crowd the command."""
@@ -24,16 +22,14 @@ def _rows(console: Console, rows: list[tuple[str, str]]) -> None:
 
 def print_guide(console: Console, *, help_page: bool = False) -> None:
     if help_page:
-        render_oneliner(console)
         console.print(Text("Usage: agenticcre [OPTIONS] COMMAND [ARGS]..."))
-    console.print()
+    else:
+        console.print()
     console.print("OFFLINE  ·  No login or model charges", style="agcre.label")
     offline = [
         ("agenticcre replay", "Watch a bundled recording"),
         ("agenticcre design --demo -i", "Choose a recording and speed"),
     ]
-    if help_page:
-        offline.append(("agenticcre replay SESSION_DIR", "Play a saved session"))
     _rows(console, offline)
     console.print()
     console.print("LIVE", style="agcre.label")
@@ -54,7 +50,6 @@ def print_guide(console: Console, *, help_page: bool = False) -> None:
                 ("--quiet / --big", "Compact or full wordmark"),
                 ("--no-color", "Disable color (also honors NO_COLOR)"),
                 ("-V, --version", "Print the installed version"),
-                ("-h, --help", "Show this guide"),
             ],
         )
         console.print()
