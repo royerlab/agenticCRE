@@ -22,6 +22,14 @@ from agenticcre.cli.replay import (
 from agenticcre.cli.theme import make_console
 
 
+@pytest.fixture(autouse=True)
+def _terminal(monkeypatch):
+    # Rich disables cursor movement under TERM=dumb even with force_terminal.
+    # Keep the test terminal independent of a CI runner or redirected shell.
+    monkeypatch.setenv("TERM", "xterm-256color")
+    monkeypatch.delenv("FORCE_COLOR", raising=False)
+
+
 def _console(width, terminal=True):
     return make_console(
         file=StringIO(),
