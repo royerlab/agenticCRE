@@ -32,9 +32,17 @@ The four open questions in §14 were settled as follows.
 3. **Full-screen mode.** The UI stayed on `rich.live.Live`. Textual is not a dependency.
 4. **Queue-time telemetry.** Not wired. The SLURM panel shows no submit-to-start time.
 
-Two parts of the brief are still unbuilt. The `calm` layout is an alias for `adaptive` and
-has no focal view of its own. `demo_mode.py` drives `AgenticCREDisplay` instead of
-`StreamingUI`, so a recorded demo does not pass through the dashboard.
+The `calm` layout is a branch of its own. It shows one tool row without the detail column
+and keeps only the last component. See `stream.py:807` and
+`tests/unit/test_stream_presentation.py:49`, which covers it at widths 42, 80 and 120.
+
+Demo playback reaches the dashboard for the data the package ships.
+`DemoRunner._replay_trajectory` calls `play_recording` in `cli/playback.py`, which builds
+its frames from `dashboard.panel`, `dashboard.bar` and `dashboard.sparkline`.
+
+One gap remains. `DemoRunner.run` branches on `self.data.tool_calls`. A session directory
+that carries `tool_calls.jsonl` takes the `AgenticCREDisplay` path instead, which never
+reaches the dashboard. Issue #739 tracks it.
 
 ---
 
