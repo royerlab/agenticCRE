@@ -22,6 +22,8 @@ from .demo_data import (
     DemoDataValidationError,
 )
 from .display import AgenticCREDisplay, TaskStatus, ReasoningDisplay
+from . import dashboard
+from .demo_dashboard import TASK_SPECS, play_demo_dashboard
 
 
 @dataclass
@@ -119,9 +121,12 @@ class DemoRunner:
         self.display.set_goal(recorded_goal or f"Replay {label}")
 
         if self.data.tool_calls:
-            self._animate_planning_phase()
-            self._setup_tasks()
-            self._animate_demo()
+            if self.uses_dashboard():
+                self._play_dashboard()
+            else:
+                self._animate_planning_phase()
+                self._setup_tasks()
+                self._animate_demo()
         else:
             # A CSV alone cannot substantiate planning, tool calls or validation.
             self._replay_trajectory(label, recorded_goal)
@@ -132,6 +137,48 @@ class DemoRunner:
             self._show_final_plots()
 
         return result
+
+    def resolve_layout(self) -> str:
+        """Resolve the layout branch this demo renders in.
+
+        Mirrors ``StreamingUI._resolve_layout_mode``. An explicit choice is
+        independent of the terminal width. Auto expands to the dashboard only
+        on a wide interactive terminal.
+        """
+        mode = (self.config.layout or "auto").lower()
+        if mode in ("dashboard", "adaptive", "calm"):
+            return mode
+        if (self.console.is_interactive
+                and self.console.size.width >= dashboard.NARROW_THRESHOLD):
+            return "dashboard"
+        return "adaptive"
+
+    def uses_dashboard(self) -> bool:
+        """Report whether a session with recorded tool calls takes the dashboard.
+
+        The caller needs this before the run starts, because the dashboard
+        opens its own ``Live`` and must not nest inside the display's one.
+        """
+        return self.resolve_layout() in ("dashboard", "calm")
+
+    def _ism_rounds(self):
+        """Convert the recorded history into rounds the dashboard can read."""
+        from .ism_viewer import ISMViewer
+        from .replay import rows_to_ism_rounds
+
+        history = self.data.optimization_history
+        rows = [ISMViewer._normalize_row(row) for row in history.to_dict("records")]
+        return rows_to_ism_rounds(rows)
+
+    def _play_dashboard(self) -> None:
+        """Replay a session with recorded tool calls as dashboard frames."""
+        play_demo_dashboard(
+            self.console,
+            self.data,
+            self._ism_rounds(),
+            seconds=10 * self.config.actual_interval,
+            calm=self.resolve_layout() == "calm",
+        )
 
     def _replay_trajectory(self, label: str, recorded_goal: str) -> None:
         """Show only the rounds present in the recording."""
@@ -256,16 +303,10 @@ class DemoRunner:
         """Set up task list based on loaded data."""
         self.display.clear_tasks()
 
-        # Standard tasks for a design session
-        tasks = [
-            ("Identify target cell type indices", "decima_filter_tasks"),
-            ("Optimize sequence via ISM", "decima_optimize"),
-            ("Validate with motif analysis", "jaspar_scan"),
-            ("Generate final report", "report"),
-        ]
-
+        # Standard tasks for a design session. The dashboard path reads the
+        # same list, so both paths name the tasks identically.
         self._task_indices = {}
-        for description, tool_name in tasks:
+        for description, tool_name in TASK_SPECS:
             idx = self.display.add_task(description, TaskStatus.PENDING)
             self._task_indices[tool_name] = idx
 
@@ -657,7 +698,9 @@ def run_demo_mode(
 
     if not runner.load_prerun_data():
         return {"success": False, "error": "Failed to load demo data"}
-    if not runner.data.tool_calls:
+    # The dashboard path and the trajectory path each open their own Live.
+    # Only the illustrated walkthrough runs inside the display's Live.
+    if not runner.data.tool_calls or runner.uses_dashboard():
         return runner.run(goal)
     with display.live_context():
         return runner.run(goal)

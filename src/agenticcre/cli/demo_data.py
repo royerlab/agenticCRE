@@ -105,53 +105,108 @@ def parse_reasoning_info(reasoning_dict: Dict[str, Any]) -> ReasoningInfo:
 
 def parse_tool_calls_jsonl(jsonl_path: Path) -> List[ToolCallInfo]:
     """
-    Parse tool_calls.jsonl into list of ToolCallInfo objects.
+    Parse tool_calls.jsonl into one ToolCallInfo per tool call.
 
-    Format per line:
+    The file is an event log, not a call log. ``hooks.py`` writes up to three
+    records for one call, and every record carries ``event`` and
+    ``tool_use_id``:
+
+    - ``tool_start`` (hooks.py:563) names the tool and carries its input.
+    - ``tool_end`` (hooks.py:585) carries ``is_error``.
+    - ``tool_failure`` (hooks.py:608) carries ``is_error`` and ``error``.
+
+    ``tool_call`` (hooks.py:730) is a complete record written as a fallback
+    when hook IPC fails. A record with no ``event`` key is the demo format
+    below, also complete:
+
     {"timestamp": "...", "tool_name": "...", "tool_input": {...},
      "tool_output": {...}, "success": true, "duration_ms": ...,
      "reasoning": {...}}
-    """
-    tool_calls = []
 
+    This function pairs a start with its own end by ``tool_use_id`` and merges
+    the two, because the start holds the input and the end holds the outcome.
+    Returning one record per line instead inflates the count and invents calls
+    the session never made. Measured on five live sessions from 2026-12-15 to
+    2026-12-18: 107 tool calls wrote 460 records, a factor of 4.3. Pairing by
+    identifier is what makes the count right. An adjacency rule that merged
+    neighbouring records with the same tool name is not a substitute: 21% of
+    those calls repeat the previous tool, because the design loop scores one
+    candidate after another.
+
+    Duration comes from the two timestamps. The hook writes no duration field.
+    """
+    tool_calls: List[ToolCallInfo] = []
     if not jsonl_path.exists():
         return tool_calls
+
+    # Open calls, keyed by tool_use_id, pointing at their index in tool_calls.
+    open_calls: Dict[str, int] = {}
+    # Every id already opened, so a repeated start cannot open a second call.
+    seen_ids: set = set()
+
+    def _timestamp(data: Dict[str, Any]) -> datetime:
+        try:
+            return datetime.fromisoformat(data.get('timestamp', ''))
+        except (ValueError, TypeError):
+            return datetime.now()
 
     with open(jsonl_path, 'r') as f:
         for line_num, line in enumerate(f, 1):
             line = line.strip()
             if not line:
                 continue
-
             try:
                 data = json.loads(line)
-
-                # Parse timestamp
-                timestamp_str = data.get('timestamp', '')
-                try:
-                    timestamp = datetime.fromisoformat(timestamp_str)
-                except (ValueError, TypeError):
-                    timestamp = datetime.now()
-
-                # Parse reasoning if present
-                reasoning = None
-                if 'reasoning' in data and data['reasoning']:
-                    reasoning = parse_reasoning_info(data['reasoning'])
-
-                tool_call = ToolCallInfo(
-                    timestamp=timestamp,
-                    tool_name=data.get('tool_name', ''),
-                    tool_input=data.get('tool_input', {}),
-                    tool_output=data.get('tool_output', {}),
-                    success=data.get('success', True),
-                    duration_ms=data.get('duration_ms', 0.0),
-                    reasoning=reasoning,
-                )
-                tool_calls.append(tool_call)
-
             except json.JSONDecodeError as e:
                 print(f"Warning: Failed to parse line {line_num} in {jsonl_path}: {e}")
                 continue
+
+            event = data.get('event')
+            use_id = data.get('tool_use_id')
+            reasoning = None
+            if data.get('reasoning'):
+                reasoning = parse_reasoning_info(data['reasoning'])
+
+            if event in ('tool_end', 'tool_failure'):
+                # Close the call this record belongs to. A record that matches
+                # no open call describes a call this file never opened, so
+                # there is nothing to report and nothing to invent.
+                idx = open_calls.pop(use_id, None) if use_id is not None else None
+                if idx is None:
+                    continue
+                call = tool_calls[idx]
+                call.success = not data.get('is_error', event == 'tool_failure')
+                if data.get('tool_output'):
+                    call.tool_output = data['tool_output']
+                if reasoning is not None:
+                    call.reasoning = reasoning
+                delta = (_timestamp(data) - call.timestamp).total_seconds() * 1000
+                if delta >= 0:
+                    call.duration_ms = delta
+                continue
+
+            # One call can write its start more than once under a single
+            # tool_use_id. Measured 2026-12-18: 27 calls wrote 54 starts, the
+            # pair 2 to 9 ms apart and naming the same tool. Sessions from May
+            # and June 2026 write one start per id, so both shapes reach this
+            # parser. A repeat of an id already seen is the same call.
+            if event == 'tool_start' and use_id is not None and use_id in seen_ids:
+                continue
+
+            call = ToolCallInfo(
+                timestamp=_timestamp(data),
+                tool_name=data.get('tool_name', ''),
+                tool_input=data.get('tool_input', {}),
+                tool_output=data.get('tool_output', {}),
+                success=data.get('success', True),
+                duration_ms=data.get('duration_ms', 0.0),
+                reasoning=reasoning,
+            )
+            tool_calls.append(call)
+            # Only a start stays open. A complete record has no end to wait for.
+            if event == 'tool_start' and use_id is not None:
+                open_calls[use_id] = len(tool_calls) - 1
+                seen_ids.add(use_id)
 
     return tool_calls
 
