@@ -261,6 +261,141 @@ def test_a_session_that_refused_nothing_reports_zero(hooks):
 
 
 # =====================================================================
+# A refused duplicate still gives the file the fields only it carries
+# =====================================================================
+def _agent_start_as(hooks, tool_use_id, role, agent_id, tool_name=TOOL):
+    return hooks.append_tool_record({
+        "event": "tool_start",
+        "timestamp": "2026-12-18T10:00:00",
+        "tool_name": tool_name,
+        "tool_use_id": tool_use_id,
+        "agent_role": role,
+        "agent_id": agent_id,
+    })
+
+
+@pytest.mark.asyncio
+async def test_the_agent_role_survives_when_the_hook_writes_first(hooks):
+    """The hook record names no role. The agent record is the only one that does.
+
+    For a sub-agent call the hook reaches the file about 0.3 ms before the
+    agent. Refusing the second record outright took ``agent_role`` and
+    ``agent_id`` off every sub-agent call: a replay of a real 55-record
+    session kept 0 of its 9 attributed starts. The fields of a refused
+    duplicate go into the line already written.
+    """
+    await hooks.pre_tool_use({"tool_name": TOOL}, "toolu_1", {})
+    written = _agent_start_as(hooks, "toolu_1", "ai-ml-scientist", "toolu_parent")
+
+    assert written is False
+    records = _records(hooks)
+    assert len(records) == 1
+    assert records[0]["agent_role"] == "ai-ml-scientist"
+    assert records[0]["agent_id"] == "toolu_parent"
+    assert records[0]["tool_name"] == TOOL
+    assert hooks.tool_record_drops["duplicate"] == 1
+
+
+@pytest.mark.asyncio
+async def test_a_merge_reaches_a_record_that_is_not_the_last_line(hooks):
+    """Parallel tool calls put other lines between a record and its duplicate."""
+    await hooks.pre_tool_use({"tool_name": TOOL}, "toolu_1", {})
+    await hooks.pre_tool_use({"tool_name": OTHER}, "toolu_2", {})
+    _agent_start_as(hooks, "toolu_1", "ai-ml-scientist", "parent_a", tool_name=TOOL)
+    _agent_start_as(hooks, "toolu_2", "comp-biologist", "parent_b", tool_name=OTHER)
+
+    records = _records(hooks)
+    assert [r["tool_use_id"] for r in records] == ["toolu_1", "toolu_2"]
+    assert [r["tool_name"] for r in records] == [TOOL, OTHER]
+    assert [r["agent_role"] for r in records] == ["ai-ml-scientist", "comp-biologist"]
+    assert [r["agent_id"] for r in records] == ["parent_a", "parent_b"]
+
+
+@pytest.mark.asyncio
+async def test_a_merge_leaves_the_records_after_it_intact(hooks):
+    """Growing one line moves every line after it. They must all still parse."""
+    await hooks.pre_tool_use({"tool_name": TOOL}, "toolu_1", {})
+    await hooks.post_tool_use({"tool_name": TOOL, "tool_use_id": "toolu_1"}, None, {})
+    await hooks.pre_tool_use({"tool_name": OTHER}, "toolu_2", {})
+    _agent_start_as(hooks, "toolu_1", "ai-ml-scientist", "parent_a")
+    # A later merge must find its line at the moved position.
+    _agent_start_as(hooks, "toolu_2", "comp-biologist", "parent_b", tool_name=OTHER)
+    await hooks.post_tool_use({"tool_name": OTHER, "tool_use_id": "toolu_2"}, None, {})
+
+    records = _records(hooks)
+    assert [(r["event"], r["tool_use_id"]) for r in records] == [
+        ("tool_start", "toolu_1"),
+        ("tool_end", "toolu_1"),
+        ("tool_start", "toolu_2"),
+        ("tool_end", "toolu_2"),
+    ]
+    assert records[0]["agent_role"] == "ai-ml-scientist"
+    assert records[2]["agent_role"] == "comp-biologist"
+    assert "agent_role" not in records[1]
+
+
+def test_a_merge_never_replaces_a_value_already_written(hooks):
+    """The first record wins every field it holds. A duplicate only adds."""
+    _agent_start_as(hooks, "toolu_1", "biologist", "parent_a")
+    _agent_start_as(hooks, "toolu_1", "orchestrator", "parent_z", tool_name=OTHER)
+
+    records = _records(hooks)
+    assert len(records) == 1
+    assert records[0]["agent_role"] == "biologist"
+    assert records[0]["agent_id"] == "parent_a"
+    assert records[0]["tool_name"] == TOOL
+
+
+@pytest.mark.asyncio
+async def test_a_duplicate_with_nothing_new_does_not_touch_the_file(hooks):
+    """The common order in the other direction: the agent first, the hook second."""
+    _agent_start_as(hooks, "toolu_1", "biologist", "parent_a")
+    before = hooks.tool_calls_file.read_bytes()
+    await hooks.pre_tool_use({"tool_name": TOOL}, "toolu_1", {})
+
+    assert hooks.tool_calls_file.read_bytes() == before
+
+
+@pytest.mark.asyncio
+async def test_a_file_another_writer_changed_is_left_alone(hooks):
+    """The gate remembers where it wrote each line. Something else can move them.
+
+    When the bytes at the remembered position are no longer the record the
+    gate wrote, it must not write there. Losing the extra fields is the
+    lesser harm; a merged line written over another record corrupts the log.
+    """
+    await hooks.pre_tool_use({"tool_name": TOOL}, "toolu_1", {})
+    original = hooks.tool_calls_file.read_text()
+    foreign = json.dumps({"event": "tool_start", "tool_name": OTHER,
+                          "tool_use_id": "toolu_foreign"}) + "\n"
+    hooks.tool_calls_file.write_text(foreign + original)
+
+    _agent_start_as(hooks, "toolu_1", "ai-ml-scientist", "parent_a")
+
+    assert hooks.tool_calls_file.read_text() == foreign + original
+
+
+@pytest.mark.asyncio
+async def test_a_different_record_at_the_remembered_position_is_left_alone(hooks):
+    """The bytes there can be a whole, valid record that the gate did not write.
+
+    The test above moves the line, so the bytes at the old position do not
+    parse and the merge stops there. Here the line is replaced by another
+    call's record of the same length, which parses. Only the comparison of
+    event and call id stops the merge. Without it the role of ``toolu_1``
+    would be written onto ``toolu_9``.
+    """
+    await hooks.pre_tool_use({"tool_name": TOOL}, "toolu_1", {})
+    swapped = hooks.tool_calls_file.read_text().replace("toolu_1", "toolu_9")
+    hooks.tool_calls_file.write_text(swapped)
+
+    _agent_start_as(hooks, "toolu_1", "ai-ml-scientist", "parent_a")
+
+    assert hooks.tool_calls_file.read_text() == swapped
+    assert "agent_role" not in _records(hooks)[0]
+
+
+# =====================================================================
 # Through the real agent, with both writers live
 # =====================================================================
 def _issue(agent, tool_use_id, tool_name=TOOL):
@@ -302,6 +437,10 @@ async def test_one_call_through_both_writers_reads_as_one_call(tmp_path):
 
     records = _records(hooks)
     assert [r["event"] for r in records] == ["tool_start", "tool_end"]
+    # The hook wrote the start first, and it names no role. The agent's
+    # refused duplicate must still have put its role fields on that line.
+    assert "agent_role" in records[0]
+    assert "agent_id" in records[0]
 
     calls = parse_tool_calls_jsonl(hooks.tool_calls_file)
     assert len(calls) == 1

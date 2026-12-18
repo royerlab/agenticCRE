@@ -569,6 +569,9 @@ class FileLoggingHooks:
         # writes these counts to metadata.json, so a change that starts
         # refusing real records shows as a number and not as clean data.
         self.tool_record_drops: Dict[str, int] = {"duplicate": 0, "unidentified": 0}
+        # (event, call id) -> (byte offset, byte length) of that record's
+        # line in the file, so a refused duplicate can add its fields to it.
+        self._tool_record_spans: Dict[tuple, tuple] = {}
 
     def _is_duplicate_tool_record(self, record: Dict[str, Any]) -> bool:
         """Return True when the file already holds what this record says.
@@ -601,14 +604,83 @@ class FileLoggingHooks:
             return not reports_new_error
         return False
 
+    def _merge_into_written_record(self, record: Dict[str, Any]) -> bool:
+        """Add the fields a refused duplicate carries to the line already written.
+
+        Return True when the line changed. A field is added only when the
+        written record lacks it or holds None there: the first record keeps
+        every value it wrote.
+
+        The line grows, so the lines after it move. The new line and
+        everything after it go to the file in one write, and the remembered
+        positions of the later records move by the same amount.
+
+        The gate trusts its remembered position only after it reads the
+        bytes there and finds the record it wrote. When something else has
+        changed the file, the merge does nothing. Losing the extra fields
+        is the lesser harm; a merged line written over another record
+        would corrupt the log.
+        """
+        event = record.get("event")
+        use_id = record.get("tool_use_id")
+        span_key = (event, use_id)
+        if event == "tool_end" and span_key not in self._tool_record_spans:
+            # The close on file is the failure record.
+            span_key = ("tool_failure", use_id)
+        span = self._tool_record_spans.get(span_key)
+        if span is None:
+            return False
+        offset, length = span
+
+        try:
+            with open(self.tool_calls_file, "r+b") as f:
+                f.seek(offset)
+                written = json.loads(f.read(length))
+                if (written.get("event"), written.get("tool_use_id")) != span_key:
+                    return False
+                extra = {
+                    k: v for k, v in record.items()
+                    if v is not None and written.get(k) is None
+                }
+                if not extra:
+                    return False
+                written.update(extra)
+                new_line = (json.dumps(written, default=str) + "\n").encode("utf-8")
+                rest = f.read()
+                f.seek(offset)
+                f.write(new_line + rest)
+                f.truncate()
+        except (OSError, ValueError, AttributeError):
+            # Unreadable file, or bytes that are not the record this gate
+            # wrote. Leave the file as it is.
+            return False
+
+        shift = len(new_line) - length
+        self._tool_record_spans[span_key] = (offset, len(new_line))
+        for key, (start, size) in list(self._tool_record_spans.items()):
+            if start > offset:
+                self._tool_record_spans[key] = (start + shift, size)
+        return True
+
     def append_tool_record(self, record: Dict[str, Any]) -> bool:
         """Append one record to tool_calls.jsonl. Return True when it was written.
 
-        Every writer of that file goes through this method, so the file
-        holds one ``tool_start`` and one closing record per tool call. The
-        hooks and ``AgenticCREAgent._direct_log`` both write, in an order
-        the SDK decides, and the first of the two wins. Before this gate
-        the file held about four records per call (issue #745).
+        Every writer that appends to that file during a run goes through
+        this method, so the file holds one ``tool_start`` and one closing
+        record per tool call. ``end_session`` holds one more writer. It
+        creates the file only when no record reached it during the run, so
+        it cannot write a duplicate.
+
+        The hooks and ``AgenticCREAgent._direct_log`` both write, in an
+        order the SDK decides, and the first of the two wins the line.
+        Before this gate the file held about four records per call
+        (issue #745).
+
+        The second record is refused as a line, but the fields only it
+        carries are added to the line already written. The hook record
+        names no role and the agent record does, so refusing the agent
+        record outright removed ``agent_role`` and ``agent_id`` from every
+        sub-agent call.
 
         A record that names no tool and carries no ``tool_use_id`` tells a
         reader nothing, so it is refused. ``tool_record_drops`` counts each
@@ -621,14 +693,19 @@ class FileLoggingHooks:
             return False
         if self._is_duplicate_tool_record(record):
             self.tool_record_drops["duplicate"] += 1
+            self._merge_into_written_record(record)
             return False
 
-        with open(self.tool_calls_file, "a") as f:
-            f.write(json.dumps(record, default=str) + "\n")
+        line = (json.dumps(record, default=str) + "\n").encode("utf-8")
+        with open(self.tool_calls_file, "ab") as f:
+            f.seek(0, 2)
+            offset = f.tell()
+            f.write(line)
 
         use_id = record.get("tool_use_id")
         if use_id is not None:
             event = record.get("event")
+            self._tool_record_spans[(event, use_id)] = (offset, len(line))
             if event == "tool_start":
                 self._tool_starts.add(use_id)
             elif event == "tool_failure":
