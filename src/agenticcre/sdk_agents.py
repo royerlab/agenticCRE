@@ -1672,7 +1672,8 @@ def get_orchestrator_prompt_for_sdk(
                 "Before delegating optimization, present the design plan with AskUserQuestion. "
                 "Name the imported editable interval, cassette bounds, site, target, stage, "
                 "optimizer, and scoring objective. " + ledidi_score
-                + " Offer Proceed, Modify and Decline. Execute only after Proceed. For Modify, "
+                + " Set the question header to `Design plan`. Offer Proceed first, then Modify, "
+                "then Decline last. Execute only after Proceed. For Modify, "
                 "revise the plan and ask again. For Decline, stop."
             )
 

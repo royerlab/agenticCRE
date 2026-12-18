@@ -121,10 +121,16 @@ def test_single_plan_question_reprompts_without_reprinting_choices(monkeypatch):
 
     output = ui.console.file.getvalue()
     assert output.count("1. Proceed (Recommended)") == 1
-    assert "Choose Proceed, Modify, or Decline." in output
+    assert "Choose one of the 3 options by number or label." in " ".join(output.split())
     assert isinstance(result, PermissionResultAllow)
     assert result.updated_input["answers"] == {"Apply formatting?": "Proceed (Recommended)"}
-    assert ui._agent._result.metadata == {"user_approved_plan": True}
+    metadata = ui._agent._result.metadata
+    assert metadata["user_approved_plan"] is True
+    assert metadata["plan_gate_log"] == [{
+        "decision": "proceed", "signal": "labels", "question": "Apply formatting?",
+        "labels": ["Proceed (Recommended)", "Modify", "Decline"],
+        "answer": "Proceed (Recommended)",
+    }]
     assert ui._clarifications == {}
 
 

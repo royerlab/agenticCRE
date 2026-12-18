@@ -18,6 +18,7 @@ import json
 import math
 import threading
 import time
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 if TYPE_CHECKING:
@@ -37,6 +38,12 @@ ISM_RATIO_EPSILON = 0.01
 
 # Background polling interval for ISM viewers (seconds).
 _VIEWER_POLL_INTERVAL = 2.0
+
+#: Marker that identifies the design-plan question. The orchestrator prompt
+#: pins it on the question header. The gate reads this marker and the option
+#: order, never the option wording, because the model writes the labels.
+#: Asserted equal to the prompt text by tests/unit/test_plan_gate_structure.py.
+PLAN_QUESTION_MARKER = "design plan"
 
 from rich.console import Console, Group
 from rich.live import Live
@@ -548,14 +555,90 @@ class StreamingUI:
         """Normalize the SDK's recommendation suffix when matching plan decisions."""
         return label.strip().casefold().removesuffix(" (recommended)")
 
+    @staticmethod
+    def _option_labels(item: Dict[str, Any]) -> List[str]:
+        """Return the option labels in the order ``print_question`` numbers them."""
+        labels = []
+        for number, option in enumerate(item.get("options") or [], 1):
+            if isinstance(option, dict):
+                labels.append(str(option.get("label") or number))
+            else:
+                labels.append(str(option))
+        return labels
+
+    @classmethod
+    def _plan_question_signal(cls, item: Dict[str, Any]) -> Optional[str]:
+        """Name the signal that identifies this item as the design-plan question.
+
+        The model writes the option labels, so their wording cannot decide the
+        gate. The marker in :data:`PLAN_QUESTION_MARKER` is pinned by the
+        orchestrator prompt, and the gate reads it from the header first and
+        from the question text second. The old label match stays as a third
+        signal, so a plan question that omits the marker still opens the gate.
+        Returns ``None`` when no signal fires.
+        """
+        labels = cls._option_labels(item)
+        if len(labels) < 2:
+            return None
+        if PLAN_QUESTION_MARKER in str(item.get("header") or "").casefold():
+            return "header"
+        if PLAN_QUESTION_MARKER in str(item.get("question") or "").casefold():
+            return "question"
+        choices = {cls._plan_choice(label) for label in labels}
+        if "proceed" in choices and choices & {"modify", "decline"}:
+            return "labels"
+        return None
+
     @classmethod
     def _is_plan_question(cls, item: Dict[str, Any]) -> bool:
-        labels = {
-            cls._plan_choice(str(option.get("label", "")))
-            for option in item.get("options", [])
-            if isinstance(option, dict)
-        }
-        return "proceed" in labels and bool(labels & {"modify", "decline"})
+        return cls._plan_question_signal(item) is not None
+
+    @classmethod
+    def _plan_decision(cls, item: Dict[str, Any], answer: str) -> Optional[str]:
+        """Read a plan answer by its position in the option list.
+
+        The first option proceeds and the last option declines, whatever the
+        model called them. Any option between them modifies the plan. Two
+        options carry the same semantics as three. Returns ``None`` when the
+        answer names no option, which the prompt loop treats as a retry.
+        """
+        labels = cls._option_labels(item)
+        if answer not in labels:
+            return None
+        index = labels.index(answer)
+        if index == 0:
+            return "proceed"
+        if index == len(labels) - 1:
+            return "decline"
+        return "modify"
+
+    def _plan_gate_armed(self) -> bool:
+        """Report whether this run is at the step that expects the plan question."""
+        agent = self._agent
+        if agent is None or not getattr(agent, "confirm_design_plan", True):
+            return False
+        metadata = agent._result.metadata
+        if (metadata.get("user_approved_plan") or metadata.get("user_declined_plan")
+                or metadata.get("user_cancelled")):
+            return False
+        if getattr(agent, "clarify_at_start", True):
+            return bool(metadata.get("user_clarification_complete"))
+        return True
+
+    def _record_plan_gate(self, record: Dict[str, Any]) -> None:
+        """Append one gate decision to the run metadata and the session log."""
+        agent = self._agent
+        if agent is None:
+            return
+        agent._result.metadata.setdefault("plan_gate_log", []).append(record)
+        session_dir = getattr(getattr(agent, "_hooks", None), "session_dir", None)
+        if session_dir is None:
+            return
+        try:
+            with open(Path(session_dir) / "plan_gate.jsonl", "a") as handle:
+                handle.write(json.dumps(record) + "\n")
+        except OSError:
+            pass
 
     def _handle_question(self, tool_input: Dict[str, Any]) -> Dict[str, str]:
         """Prompt on the terminal and return SDK question-text -> actual answer."""
@@ -566,8 +649,11 @@ class StreamingUI:
             is_plan = self._is_plan_question(item)
             while True:
                 answer = read_answer(self.console, labels, multi=bool(item.get("multiSelect")), label_only=is_plan)
-                if is_plan and self._plan_choice(answer) not in {"proceed", "modify", "decline", "no", "cancel"}:
-                    self.console.print("[agcre.warn]Choose Proceed, Modify, or Decline.[/agcre.warn]")
+                if is_plan and self._plan_decision(item, answer) is None:
+                    self.console.print(
+                        f"[agcre.warn]Choose one of the {len(labels)} options by number or label."
+                        "[/agcre.warn]"
+                    )
                     continue
                 break
             question = str(item.get("question") or f"Question {question_index}")
@@ -645,9 +731,29 @@ class StreamingUI:
         for item in self._question_items(input_data):
             question = str(item.get("question") or "The agent has a question:")
             answer = answers.get(question, "")
-            if self._is_plan_question(item):
-                choice = self._plan_choice(answer)
-                if choice in {"decline", "no", "cancel"}:
+            signal = self._plan_question_signal(item)
+            if signal is None:
+                # A question the gate cannot classify never counts as approval.
+                # Record it where the run expects the plan question, so the
+                # next miss is findable with the labels the model wrote.
+                if self._plan_gate_armed():
+                    self._record_plan_gate({
+                        "decision": "unclassified",
+                        "header": str(item.get("header") or ""),
+                        "question": question,
+                        "labels": self._option_labels(item),
+                    })
+                continue
+            choice = self._plan_decision(item, answer)
+            self._record_plan_gate({
+                "decision": choice or "unanswered",
+                "signal": signal,
+                "question": question,
+                "labels": self._option_labels(item),
+                "answer": answer,
+            })
+            if choice is not None:
+                if choice == "decline":
                     agent._result.metadata["user_declined_plan"] = True
                     return PermissionResultDeny(message="User declined the design plan", interrupt=True)
                 if choice == "proceed":
