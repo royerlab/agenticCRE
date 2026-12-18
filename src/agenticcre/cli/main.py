@@ -1909,9 +1909,11 @@ def replay(
 
 @app.command()
 def version():
-    """Show version information."""
+    """Show the version, running Python, and offline recording files."""
+    from .installation import print_installation
+
     console.print(f"[bold]AgenticCRE[/bold] v{__version__}")
-    console.print("[dim]Agentic toolkit for cis-regulatory element design[/dim]")
+    print_installation(console, details=True)
 
 
 class _GuideGroup(TyperGroup):
@@ -2004,10 +2006,13 @@ def main(
         raise typer.Exit()
 
     if ctx.invoked_subcommand is None:
+        from .installation import print_installation
         from .startup import print_guide
 
         print_banner()
         print_guide(console)
+        console.print()
+        print_installation(console)
 
 
 # Register `agenticcre fetch-data` (manifest-driven external-data downloader).

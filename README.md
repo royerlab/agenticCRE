@@ -45,9 +45,11 @@ to edit the code or run the test suite.
   Installation, startup checks and [recorded demos](#your-first-run) require no credentials.
 
 Both routes install the CLI, bundled recordings and required Python packages,
-including PyTorch. **The installer does not prompt you for extras.** gReLU and Ledidi
-are optional dependencies. Model checkpoints and reference genomes are separate
-downloads. A successful `uv pip check` verifies package dependencies only.
+including PyTorch. **The default local design workflow requires both gReLU and
+Ledidi.** The base installer omits both packages and does not prompt for them.
+Model checkpoints and reference genomes are separate downloads. A successful
+`uv pip check` verifies the declared dependencies of the installed packages.
+It cannot tell you whether local design is available.
 
 The Zebrahub DanioDecima checkpoint alone is 2.06 GB and has
 [separate non-commercial terms](THIRD_PARTY_NOTICES.md). The GRCz11 genome expands
@@ -128,6 +130,12 @@ Expect compatible packages, an executable inside `.venv/bin`, the installed vers
 should print the same welcome screen. At 61 columns or wider, the terminal shows
 the seven-row **AGENTIC CRE** wordmark with violet **CRE**. Use `agenticcre --quiet`
 for the one-line version. Narrow terminals and redirected output use it automatically.
+
+If the welcome screen warns about your environment or a missing recording, run
+`agenticcre version`. It shows the Python executable, package location and recording
+files visible to this installation. These details can include your username, so
+remove personal paths before sharing the output. The shorter `agenticcre --version`
+prints only the version number and product name.
 
 In a new terminal, return to the folder containing `.venv` and run
 `source .venv/bin/activate` again.
