@@ -287,34 +287,65 @@ def _raw_argument_offenders(text, filename):
     node, so the prefix and the interpolation sit in the same node however the
     source is wrapped.
 
+    A module-level ``_PREFIX = "optimization_history_..."`` interpolated into
+    the f-string counts as naming the CSV too. That refactor is plausible
+    here -- #775 already moved the token helper into ``_fs_names.py`` for
+    sharing -- and a review measured it passing this guard before the
+    constant lookup below existed.
+
     WHAT THIS STILL DOES NOT CATCH, said plainly so the next reader does not
-    assume more than it gives: an argument copied to another local first
-    (``tgt = target_celltype``), ``str.format``, percent formatting, and a
-    name built by concatenating separate statements. Those are caught only by
-    runtime tests, which exist for ``ledidi_optimize`` alone.
+    assume more than it gives. It reads one f-string at a time, so it sees
+    only a name whose own literal, or whose module-level string constant,
+    carries ``optimization_history_``. Missed: an argument copied to another
+    local first (``tgt = target_celltype``), ``str.format``, percent
+    formatting, ``"prefix" + f"{target_celltype}.csv"`` and ``str.join`` in
+    one statement, and a name built across separate statements. Those are
+    caught only by runtime tests, which exist for ``ledidi_optimize`` alone.
     """
     import ast
 
     offenders = []
     tree = ast.parse(text, filename=filename)
+
+    # Module-level string constants that carry the token themselves.
+    prefix_names = set()
+    for node in tree.body:
+        if not isinstance(node, ast.Assign):
+            continue
+        if not (isinstance(node.value, ast.Constant)
+                and isinstance(node.value.value, str)
+                and "optimization_history_" in node.value.value):
+            continue
+        for target in node.targets:
+            if isinstance(target, ast.Name):
+                prefix_names.add(target.id)
+
+    def part_names_a_csv(part):
+        if (isinstance(part, ast.Constant)
+                and isinstance(part.value, str)
+                and "optimization_history_" in part.value):
+            return True
+        return (isinstance(part, ast.FormattedValue)
+                and isinstance(part.value, ast.Name)
+                and part.value.id in prefix_names)
+
     for node in ast.walk(tree):
         if not isinstance(node, ast.JoinedStr):
             continue
-        names_a_csv = any(
-            isinstance(part, ast.Constant)
-            and isinstance(part.value, str)
-            and "optimization_history_" in part.value
-            for part in node.values
-        )
-        if not names_a_csv:
+        if not any(part_names_a_csv(part) for part in node.values):
             continue
         for part in node.values:
             if not isinstance(part, ast.FormattedValue):
                 continue
             if (isinstance(part.value, ast.Name)
                     and part.value.id in {"target_celltype", "timepoint"}):
+                # node.lineno, not part.lineno. Adjacent literals concatenate
+                # into one node, and on Python <= 3.11 every part of such a
+                # group reports the group's first line. Naming the whole
+                # expression is true on every version; naming the part is not.
                 offenders.append(
-                    f"{filename}:{part.lineno}: raw {{{part.value.id}}}"
+                    f"{filename}:{node.lineno}: raw {{{part.value.id}}} "
+                    f"in the name built here"
                 )
     return offenders
 
@@ -331,27 +362,35 @@ def test_no_optimizer_auto_names_a_csv_from_a_raw_argument():
     evidence than a run, and it is the evidence available.
     """
     import pathlib
-    import agenticcre.sdk.tools as tools_pkg
+    import agenticcre
 
-    root = pathlib.Path(tools_pkg.__file__).parent
-    modules = [
+    # The universe comes from the tree, not from a list kept here. A list
+    # would cover only the modules already fixed, so a fifth optimizer
+    # carrying the same defect would pass -- which a review measured on an
+    # earlier draft of this test, 55 green with the defect in a new file.
+    package = pathlib.Path(agenticcre.__file__).parent
+    universe = sorted(
+        path for path in package.rglob("*.py")
+        if "optimization_history_" in path.read_text()
+    )
+    named = {path.name for path in universe}
+
+    # The floor, written out. These four carried the #773 defect. If one
+    # stops naming a CSV the guard has lost a module and must say so, rather
+    # than passing on a shorter universe.
+    assert {
         "decima_tools.py", "ledidi_tools.py",
         "multi_init_tools.py", "similarity_optimize_tools.py",
-    ]
+    } <= named, sorted(named)
 
-    checked = 0
     offenders = []
-    for name in modules:
-        path = root / name
-        assert path.exists(), f"{name} moved; update this list"
-        text = path.read_text()
-        # The guard must be able to fire. A check that matches nothing is
-        # indistinguishable from a clean tree.
-        assert "optimization_history_" in text, f"{name} no longer names a CSV"
-        checked += 1
-        offenders.extend(_raw_argument_offenders(text, name))
+    for path in universe:
+        offenders.extend(
+            _raw_argument_offenders(
+                path.read_text(), str(path.relative_to(package))
+            )
+        )
 
-    assert checked == 4, checked
     assert not offenders, (
         "raw argument in a trajectory CSV name:\n" + "\n".join(offenders)
     )
@@ -372,6 +411,16 @@ RAW_SHAPES = {
     ),
     "C adjacent literals on one line": (
         'output_csv = "optimization_history_x_" f"{target_celltype}_{timestamp}.csv"'
+    ),
+    "D the prefix moved to a module-level constant": (
+        '_CSV_PREFIX = "optimization_history_multi_init_"\n'
+        'def run(target_celltype, timepoint, timestamp):\n'
+        '    return (\n'
+        '        f"{_CSV_PREFIX}"\n'
+        '        f"{target_celltype}_"\n'
+        '        f"{timepoint}_"\n'
+        '        f"{timestamp}.csv"\n'
+        '    )'
     ),
 }
 
@@ -400,6 +449,11 @@ def test_the_guard_fires_on_every_shape_of_the_defect(label):
     Shape B is the one that matters. The regex this replaced passed it, and a
     review restored exactly that shape in two modules and watched the suite
     stay green.
+
+    Shape D was green here too, until this guard learned to read a
+    module-level prefix constant. A second review wrote it into
+    ``multi_init_tools.py`` and measured 55 tests passing with the raw
+    argument back.
     """
     assert _raw_argument_offenders(RAW_SHAPES[label], "probe.py"), label
 
