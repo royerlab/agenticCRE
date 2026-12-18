@@ -652,6 +652,86 @@ class TestSerializersCarryProvenance:
         assert payload["sequence_provenance"] == "prose_scrape"
         assert payload["designed_sequence"] == PROSE_SEQUENCE
 
+    def test_cli_written_sequence_file_names_a_tool(self, tmp_path: Path):
+        """``sequence.txt`` is the file a reader opens first.
+
+        It carries a FASTA header, so the reader sees the provenance
+        without opening a sibling file.
+        """
+        from agenticcre.cli.main import _save_results
+
+        result = DesignResult(
+            designed_sequence=TOOL_SEQUENCE,
+            sequence_provenance="tool",
+            target_celltype="myotome",
+            timepoint="16hpf",
+            status="designed",
+            success=True,
+        )
+
+        _save_results(result, tmp_path)
+
+        assert (tmp_path / "sequence.txt").read_text() == (
+            ">myotome_16hpf_designed_provenance-tool\n" + TOOL_SEQUENCE + "\n"
+        )
+
+    def test_cli_written_sequence_file_names_a_prose_scrape(self, tmp_path: Path):
+        from agenticcre.cli.main import _save_results
+
+        result = DesignResult(
+            designed_sequence=PROSE_SEQUENCE,
+            sequence_provenance="prose_scrape",
+            target_celltype="myotome",
+            timepoint="16hpf",
+            status=STATUS_UNVERIFIED_SEQUENCE,
+        )
+
+        _save_results(result, tmp_path)
+
+        assert (tmp_path / "sequence.txt").read_text() == (
+            ">myotome_16hpf_designed_provenance-prose_scrape\n" + PROSE_SEQUENCE + "\n"
+        )
+
+    def test_cli_written_sequence_file_names_an_unknown_provenance(self, tmp_path: Path):
+        """_save_results writes the default provenance."""
+        from agenticcre.cli.main import _save_results
+
+        result = DesignResult(
+            designed_sequence=TOOL_SEQUENCE,
+            target_celltype="myotome",
+            timepoint="16hpf",
+        )
+
+        _save_results(result, tmp_path)
+
+        assert (tmp_path / "sequence.txt").read_text() == (
+            ">myotome_16hpf_designed_provenance-unknown\n" + TOOL_SEQUENCE + "\n"
+        )
+
+    def test_cli_written_sequence_file_stays_parseable(self, tmp_path: Path):
+        """A reader that skips header lines still gets the bases."""
+        from agenticcre.cli.main import _save_results
+
+        result = DesignResult(
+            designed_sequence=TOOL_SEQUENCE,
+            sequence_provenance="tool",
+            target_celltype="myotome",
+            timepoint="16hpf",
+            status="designed",
+            success=True,
+        )
+
+        _save_results(result, tmp_path)
+
+        text = (tmp_path / "sequence.txt").read_text()
+        # Both halves, because a bare file also passes the bases check: it has
+        # no ">" line to skip. Without the header line this test cannot fail.
+        assert text.splitlines()[0] == ">myotome_16hpf_designed_provenance-tool"
+        bases = "".join(
+            line.strip() for line in text.splitlines() if not line.startswith(">")
+        )
+        assert bases == TOOL_SEQUENCE
+
     def test_provenance_is_recorded_once(self):
         """One record, so no second copy can contradict the field.
 

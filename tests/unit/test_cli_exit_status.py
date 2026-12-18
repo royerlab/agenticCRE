@@ -64,7 +64,8 @@ def test_design_result_controls_process_exit_and_preserves_diagnostics(
         assert saved['success'] is success
         assert (tmp_path / 'summary.txt').is_file()
         if status == 'designed':
-            assert (tmp_path / 'sequence.txt').read_text() == 'ACGT'
+            assert (tmp_path / 'sequence.txt').read_text() == (
+                '>None_None_designed_provenance-tool\nACGT\n')
     else:
         assert 'without a result' in outcome.output
 
@@ -227,7 +228,11 @@ def test_demo_success_exits_zero_and_preserves_outputs(tmp_path):
     saved = json.loads((tmp_path / 'demo_result.json').read_text())
     assert saved['success'] is True
     assert saved['sequence_length'] == 4
-    assert (tmp_path / 'sequence.txt').read_text() == 'ACGT'
+    # The demo writes the same header the design run writes. A replayed
+    # sequence is not a design, and provenance-unknown is how the file says so.
+    assert (tmp_path / 'sequence.txt').read_text().splitlines() == [
+        '>myotome_16hpf_demo_provenance-unknown', 'ACGT',
+    ]
 
 
 def test_demo_interruption_exits_cancelled():

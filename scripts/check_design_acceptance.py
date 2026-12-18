@@ -180,8 +180,14 @@ def check(case_path, output):
             not (sdk_result or {}).get("is_error"), "result records tool or SDK errors")
     require(not result.get("error_message") and not result.get("errors"), "result records errors")
     sequence = dna(result.get("designed_sequence"), "designed_sequence", case["expected_dna_length"])
-    require(inside(root, output / "sequence.txt").read_text().strip() == sequence,
-            "sequence.txt differs from design result")
+    # sequence.txt carries a FASTA header that names the provenance. Read
+    # the header and the bases apart, so a reader of that file alone cannot
+    # take a prose-scraped string for a tool-derived design.
+    seq_lines = inside(root, output / "sequence.txt").read_text().strip().splitlines()
+    require(len(seq_lines) == 2 and seq_lines[0].startswith(">")
+            and "_provenance-tool" in seq_lines[0],
+            "sequence.txt header records no tool provenance")
+    require(seq_lines[1].strip() == sequence, "sequence.txt differs from design result")
     scores = result.get("scores")
     require(isinstance(scores, dict), "result scores missing")
     for key in case["required_score_keys"]:

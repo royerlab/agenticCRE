@@ -60,6 +60,9 @@ class _StubResult:
     def summary(self):
         return "stub summary"
 
+    def to_fasta(self):
+        return f">{self.target_celltype}_{self.timepoint}_designed_provenance-tool\n{self.designed_sequence}"
+
 
 # --------------------------------------------------------------------------
 # _run_plain  (the --no-ui branch)

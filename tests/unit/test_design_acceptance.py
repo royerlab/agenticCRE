@@ -49,7 +49,7 @@ def synthetic_output(tmp_path, case):
         "metadata": {"session_dir": str(session), "tool_errors": [],
                      "sdk_result": {"is_error": False}},
     }))
-    (output / "sequence.txt").write_text(SEQ)
+    (output / "sequence.txt").write_text(f">myotome_24hpf_designed_provenance-tool\n{SEQ}\n")
     (session / "master_report.json").write_text(json.dumps({
         "user_goal": "Synthetic muscle enhancer design",
         "biologist": {"fixture_role": "biologist"},
@@ -148,8 +148,22 @@ def test_rejects_missing_design_tool_event_and_mismatched_sequence(tmp_path):
         acceptance.check(case, output)
     (session / "tool_calls.jsonl").write_text(json.dumps({"event": "tool_call", "tool_name": "optimize_sequence",
                                                          "has_output": True}) + "\n")
-    (output / "sequence.txt").write_text("TTTTTTTT")
+    (output / "sequence.txt").write_text(
+        ">myotome_24hpf_designed_provenance-tool\nTTTTTTTT\n")
     with pytest.raises(acceptance.ContractError, match="sequence.txt differs"):
+        acceptance.check(case, output)
+
+
+def test_rejects_sequence_file_without_tool_provenance(tmp_path):
+    """The header of sequence.txt must name a tool, like the JSON field."""
+    case = case_file(tmp_path)
+    output, session = synthetic_output(tmp_path, case)
+    (output / "sequence.txt").write_text(
+        f">myotome_24hpf_designed_provenance-prose_scrape\n{SEQ}\n")
+    with pytest.raises(acceptance.ContractError, match="records no tool provenance"):
+        acceptance.check(case, output)
+    (output / "sequence.txt").write_text(SEQ)
+    with pytest.raises(acceptance.ContractError, match="records no tool provenance"):
         acceptance.check(case, output)
 
 
