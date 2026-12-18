@@ -134,10 +134,17 @@ def _two_records(hooks):
     (LARGE_APPEND, "larger than the line's growth"),
     (SMALL_APPEND, "smaller than the line's growth"),
 ])
-def test_an_append_during_the_merge_window_is_not_deleted(
+def test_an_append_before_the_size_check_is_not_deleted(
     hooks, append_during_window, payload, name
 ):
-    """RED before the fix: 0 of 136 bytes survived, and 0 of 10."""
+    """RED before the fix: 0 of 136 bytes survived, and 0 of 10.
+
+    The name says BEFORE the size check on purpose. The fixture fires its
+    append on the merge's tail read, which is the half of the window the
+    size comparison can see. An append that lands after the comparison and
+    before the write is still overwritten; `hooks.py` records that limit
+    and its consequence beside the guard.
+    """
     _two_records(hooks)
     before = hooks.tool_calls_file.read_bytes()
     made = append_during_window(hooks.tool_calls_file, payload)
@@ -174,10 +181,23 @@ def test_the_merge_declines_rather_than_writing_over_the_append(
 
 
 @pytest.mark.parametrize("payload", [LARGE_APPEND, SMALL_APPEND])
-def test_every_line_still_parses_after_the_declined_merge(
-    hooks, append_during_window, payload
-):
-    """A torn line would at least be visible. Silent loss was the real harm."""
+def test_a_declined_merge_is_counted(hooks, append_during_window, payload):
+    """A declined merge loses a field, so it must show as a number.
+
+    This replaces a test that asserted every line still parsed after the
+    decline. That test passed on the UNFIXED code, both payloads: the old
+    truncate cut at the write position, which removed the whole appended
+    payload and left `prefix + new_line + rest`, which parses. It asserted
+    a property the defect already had.
+
+    `hooks.py` states the policy this checks: a gate that starts refusing
+    real records shows as a number and not as clean data. Before this
+    commit the duplicate counter covered only the line, and the FIELDS a
+    declined merge drops were counted nowhere -- `agent_role` and
+    `agent_id` vanish, and a record missing `agent_role` reads to
+    `cli/replay.py` and `scripts/biologist_eval/retrieval_live.py` as an
+    orchestrator-level call.
+    """
     _two_records(hooks)
     append_during_window(hooks.tool_calls_file, payload)
     hooks.append_tool_record({
@@ -185,8 +205,21 @@ def test_every_line_still_parses_after_the_declined_merge(
         "tool_name": TOOL, "tool_use_id": "toolu_1", "agent_role": "biologist",
     })
 
-    for line in _lines(hooks):
-        json.loads(line)
+    assert hooks.tool_record_drops["merge_declined"] == 1
+    assert hooks.tool_record_drops["duplicate"] == 1
+
+
+def test_a_merge_that_succeeds_is_not_counted_as_declined(hooks):
+    """The control. A counter that only ever goes up is not a measurement."""
+    _two_records(hooks)
+
+    merged = hooks._merge_into_written_record({
+        "event": "tool_start", "timestamp": "2026-12-18T10:00:00",
+        "tool_name": TOOL, "tool_use_id": "toolu_1", "agent_role": "biologist",
+    })
+
+    assert merged is True
+    assert hooks.tool_record_drops["merge_declined"] == 0
 
 
 def test_the_size_guard_can_fire_and_does_not_fire_on_a_quiet_file(hooks):

@@ -155,7 +155,7 @@ def test_a_record_with_no_id_and_no_tool_name_is_not_written(hooks):
 
     assert written is False
     assert _records(hooks) == []
-    assert hooks.tool_record_drops == {"duplicate": 0, "unidentified": 1}
+    assert hooks.tool_record_drops == {"duplicate": 0, "unidentified": 1, "merge_declined": 0}
 
 
 def test_a_record_with_no_id_and_no_tool_name_that_reports_an_error_is_written(hooks):
@@ -174,7 +174,7 @@ def test_a_record_with_no_id_and_no_tool_name_that_reports_an_error_is_written(h
     records = _records(hooks)
     assert len(records) == 1
     assert records[0]["is_error"] is True
-    assert hooks.tool_record_drops == {"duplicate": 0, "unidentified": 0}
+    assert hooks.tool_record_drops == {"duplicate": 0, "unidentified": 0, "merge_declined": 0}
 
 
 def test_a_record_with_no_id_but_a_tool_name_is_written(hooks):
@@ -265,18 +265,18 @@ async def test_the_drop_counts_reach_the_session_metadata(hooks):
     _agent_end(hooks, None)                 # unidentified
     _agent_end(hooks, None)                 # unidentified
 
-    assert hooks.tool_record_drops == {"duplicate": 2, "unidentified": 2}
+    assert hooks.tool_record_drops == {"duplicate": 2, "unidentified": 2, "merge_declined": 0}
 
     hooks.end_session()
     metadata = json.loads((hooks.session_dir / "metadata.json").read_text())
-    assert metadata["tool_record_drops"] == {"duplicate": 2, "unidentified": 2}
+    assert metadata["tool_record_drops"] == {"duplicate": 2, "unidentified": 2, "merge_declined": 0}
 
 
 def test_a_session_that_refused_nothing_reports_zero(hooks):
     """Zero is written, not omitted, so a reader can tell it was counted."""
     hooks.end_session()
     metadata = json.loads((hooks.session_dir / "metadata.json").read_text())
-    assert metadata["tool_record_drops"] == {"duplicate": 0, "unidentified": 0}
+    assert metadata["tool_record_drops"] == {"duplicate": 0, "unidentified": 0, "merge_declined": 0}
 
 
 # =====================================================================

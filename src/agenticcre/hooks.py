@@ -570,9 +570,16 @@ class FileLoggingHooks:
         # Records refused by ``append_tool_record``, by reason. ``end_session``
         # writes these counts to metadata.json, so a change that starts
         # refusing real records shows as a number and not as clean data.
-        self.tool_record_drops: Dict[str, int] = {"duplicate": 0, "unidentified": 0}
-        # (event, call id) -> (byte offset, byte length) of that record's
-        # line in the file, so a refused duplicate can add its fields to it.
+        # ``merge_declined`` counts refused duplicates whose fields were
+        # then LOST, because the merge below would not trust the file. A
+        # declined merge is silent loss of a field, and this file's policy
+        # is that lost records show as a number.
+        self.tool_record_drops: Dict[str, int] = {
+            "duplicate": 0, "unidentified": 0, "merge_declined": 0,
+        }
+        # (event, call id) -> (byte offset, byte length, sha256 hex) of that
+        # record's line in the file, so a refused duplicate can add its
+        # fields to it and the gate can check the bytes are still its own.
         self._tool_record_spans: Dict[tuple, tuple] = {}
 
     def _is_duplicate_tool_record(self, record: Dict[str, Any]) -> bool:
@@ -631,6 +638,7 @@ class FileLoggingHooks:
             span_key = ("tool_failure", use_id)
         span = self._tool_record_spans.get(span_key)
         if span is None:
+            self.tool_record_drops["merge_declined"] += 1
             return False
         offset, length, digest = span
 
@@ -643,10 +651,21 @@ class FileLoggingHooks:
                 # a clean close and an error close of one call share the
                 # event and the id, can be the same length, and disagree on
                 # is_error. They are opposites, so adding missing keys to the
-                # wrong one is not "still correct". Measured: a merge keyed on
-                # identity landed on the clean close while the span named the
-                # error close (issue #781).
+                # wrong one is not "still correct" (issue #781).
+                #
+                # NOT reachable through ``append_tool_record`` today, and two
+                # reviewers measured that separately. The span for a key is
+                # rewritten on every append with that key, so the clean and
+                # error closes never both answer to one live span; and a
+                # natural clean/error pair differs by ``false``/``true`` and
+                # by timestamp, so it does not share a byte length either.
+                # 500 trials x 8 calls, seed 981496, both writer orders
+                # shuffled: 0 colliding keys, 0 spans on the wrong record.
+                # Reaching the state needs a writer outside this gate. The
+                # check is kept because a span key that CAN collide is worth
+                # pinning to bytes, not because it repairs a live fault.
                 if hashlib.sha256(raw).hexdigest() != digest:
+                    self.tool_record_drops["merge_declined"] += 1
                     return False
                 written = json.loads(raw)
                 extra = {
@@ -667,22 +686,47 @@ class FileLoggingHooks:
                 # of 136 and a 10-byte append left 0 of 10, with 0 unparseable
                 # lines afterwards, so no reader could tell. Declining is this
                 # method's stated policy everywhere else (issue #781).
+                #
+                # WHAT THIS DOES NOT COVER, measured by review, so that no
+                # reader takes the window for closed:
+                #   * the WRITE half. fstat runs before the seek and write
+                #     below. An append landing in that gap is overwritten for
+                #     its first ``shift`` bytes and the shrink-only truncate
+                #     leaves the remainder, so a TORN line stays on disk:
+                #     274 -> 409 bytes, 1 unparseable line. The record is lost
+                #     either way, but the old code left 0 unparseable lines,
+                #     and `scripts/check_design_acceptance.py` raises
+                #     ContractError on a JSONDecodeError -- so a logging race
+                #     that used to pass the acceptance gate can now fail it.
+                #   * ``rest``, which is replayed from the read above with no
+                #     check. A writer that changes a LATER record at equal
+                #     size is invisible to a size comparison and its change is
+                #     reverted by the write below.
+                # Closing either needs an exclusive lock the appender also
+                # takes, or an append-only design that never rewrites.
                 if os.fstat(f.fileno()).st_size != offset + length + len(rest):
+                    self.tool_record_drops["merge_declined"] += 1
                     return False
                 f.seek(offset)
                 f.write(new_line + rest)
-                # Truncate only when the line SHRANK. `extra` only adds keys
-                # and the line round-trips through json.dumps with the same
-                # options, so new_line is never shorter today and this never
-                # fires. It is here because the unconditional truncate that
-                # used to sit on this line is what deleted the appended bytes
-                # above, and a merge that one day shortens a line would leave
-                # a tail of the old one behind without it.
+                # Truncate only when the line SHRANK. This DOES fire:
+                # ``extra`` takes a key whose written value is JSON ``null``,
+                # and ``written.update`` replaces those four characters with
+                # the duplicate's value, which can be shorter. Measured
+                # through the public API: 218 -> 216 bytes, both lines still
+                # parsing, from a record whose ``tool_name`` was null
+                # (``agent.py`` writes null there whenever
+                # ``_tool_name_for`` returns None). Real tool names are long,
+                # so a real shrink is rare, not impossible. Without this
+                # branch such a merge leaves a tail of the old line behind;
+                # with the UNCONDITIONAL truncate that used to sit here, the
+                # bytes appended above were deleted.
                 if len(new_line) < length:
                     f.truncate()
         except (OSError, ValueError, AttributeError):
             # Unreadable file, or bytes that are not the record this gate
             # wrote. Leave the file as it is.
+            self.tool_record_drops["merge_declined"] += 1
             return False
 
         shift = len(new_line) - length
