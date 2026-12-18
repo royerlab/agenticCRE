@@ -570,10 +570,14 @@ class FileLoggingHooks:
         # Records refused by ``append_tool_record``, by reason. ``end_session``
         # writes these counts to metadata.json, so a change that starts
         # refusing real records shows as a number and not as clean data.
-        # ``merge_declined`` counts refused duplicates whose fields were
-        # then LOST, because the merge below would not trust the file. A
-        # declined merge is silent loss of a field, and this file's policy
-        # is that lost records show as a number.
+        # ``merge_declined`` counts refused duplicates whose fields the
+        # merge below would not trust the file enough to add. It counts
+        # every path that CAN lose a field, which is not the same as the
+        # number of fields lost: the no-span and digest-mismatch paths
+        # increment before ``extra`` is computed, so some of what they count
+        # had nothing to add. Only the fstat path is counted after ``extra``
+        # is known non-empty. The point is that a declined merge shows as a
+        # number instead of as clean data.
         self.tool_record_drops: Dict[str, int] = {
             "duplicate": 0, "unidentified": 0, "merge_declined": 0,
         }
@@ -659,8 +663,11 @@ class FileLoggingHooks:
                 # error closes never both answer to one live span; and a
                 # natural clean/error pair differs by ``false``/``true`` and
                 # by timestamp, so it does not share a byte length either.
-                # 500 trials x 8 calls, seed 981496, both writer orders
-                # shuffled: 0 colliding keys, 0 spans on the wrong record.
+                # Both arguments are read from the code, which is what a
+                # later reader can check. An earlier draft of this comment
+                # also cited a 500-trial randomised harness; that harness is
+                # not in this tree, so its seed proved nothing to anyone and
+                # the citation is gone.
                 # Reaching the state needs a writer outside this gate. The
                 # check is kept because a span key that CAN collide is worth
                 # pinning to bytes, not because it repairs a live fault.
@@ -690,21 +697,40 @@ class FileLoggingHooks:
                 # WHAT THIS DOES NOT COVER, measured by review, so that no
                 # reader takes the window for closed:
                 #   * the WRITE half. fstat runs before the seek and write
-                #     below. An append landing in that gap is overwritten for
-                #     its first ``shift`` bytes and the shrink-only truncate
-                #     leaves the remainder, so a TORN line stays on disk:
-                #     274 -> 409 bytes, 1 unparseable line, against 0 for the
-                #     code this replaced.
+                #     below, and an append landing in that gap is lost. HOW it
+                #     is lost depends on which way the merged line changes
+                #     size, and the two outcomes are not equally visible.
                 #
-                #     That 0 was not an intact file. Measured at three points
-                #     on an outside TRUNCATION, both builds: 0 unparseable
-                #     before the merge is called, 1 right after the outside
-                #     writer cuts 40 bytes mid-record, and then old code 0 at
-                #     413 -> 373 -> 474 bytes against this code 1 at 373. The
-                #     old merge reached 0 by writing its stale pre-truncation
-                #     ``rest`` back OVER the damage and un-truncating the
-                #     file. The torn line is the outside writer's; the old
-                #     code erased the evidence of it, and this code leaves it.
+                #     When the line GROWS, the append is overwritten for its
+                #     first ``shift`` bytes and the shrink-only truncate
+                #     leaves the remainder, so a TORN line stays on disk:
+                #     184 -> 301 bytes, 1 unparseable line, append still
+                #     present.
+                #
+                #     When the line SHRINKS, the truncate below fires at the
+                #     write position and the append is deleted WHOLE, with no
+                #     torn line to find: 184 -> 182 bytes, 0 unparseable, the
+                #     135-byte append gone. That is the #781 defect itself,
+                #     unchanged in this window. A reader must not take the
+                #     torn-line case as the worst residual.
+                #
+                #     Both measured with two records carrying a null
+                #     ``tool_name``, a 135-byte outside append fired from a
+                #     patched ``os.fstat``, and a duplicate adding
+                #     ``agent_role`` to grow or ``tool_name: ""`` to shrink.
+                #
+                #     A clean parse count is not evidence of repair, and a
+                #     separate measurement on an outside TRUNCATION shows why.
+                #     Three points, the outside writer cutting 40 bytes
+                #     mid-record the instant ``rest`` is read, same fixture:
+                #       this code  184 -> 144 (1 bad) -> 144 (1 bad), declined
+                #       old code   184 -> 144 (1 bad) -> 211 (0 bad), merged
+                #     The old merge reached 0 by writing its stale
+                #     pre-truncation ``rest`` back OVER the damage, which
+                #     grows the file past where it started (184 + 27, the
+                #     ``agent_role`` shift). The torn line is the outside
+                #     writer's; the old code erased the evidence of it, and
+                #     this code leaves it.
                 #
                 #     Consequence to know either way:
                 #     `scripts/check_design_acceptance.py` raises
@@ -726,7 +752,7 @@ class FileLoggingHooks:
                 # ``extra`` takes a key whose written value is JSON ``null``,
                 # and ``written.update`` replaces those four characters with
                 # the duplicate's value, which can be shorter. Measured
-                # through the public API: 218 -> 216 bytes, both lines still
+                # through the public API: 184 -> 182 bytes, both lines still
                 # parsing, from a record whose ``tool_name`` was null
                 # (``agent.py`` writes null there whenever
                 # ``_tool_name_for`` returns None). Real tool names are long,
