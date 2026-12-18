@@ -31,7 +31,9 @@ You can run the demos without signing in or giving the agent an API key.
 ### How long it takes
 
 On the tested Apple Silicon Mac, setup takes about five minutes plus a minute or
-two of tests. The checkout and environment use about 2 GB. Linux packages can
+two of tests. The checkout and environment use about 2 GB. Both figures predate the
+Ledidi extra that step 3 now installs. On Linux x86-64 with a CPU PyTorch build, the
+extra added 55 packages and about 0.8 GB. Linux packages can
 be larger. A Python 3.12 environment with the development dependencies and
 the default Linux PyTorch build used 6.7 GB before any data downloads.
 
@@ -140,12 +142,20 @@ With `uv` present:
 
 ```bash
 uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python -e '.[dev]'
+uv pip install --python .venv/bin/python -e '.[dev,ledidi]'
 ```
 
 The first prints `Using CPython 3.12.x` and `Creating virtual environment at: .venv`;
 exit `0`. The second resolves and installs a few hundred packages and exits `0`. On a
 cold cache it takes a minute or two; on a warm one, seconds.
+
+The `ledidi` extra adds gReLU and Ledidi, the two packages that a design run on a laptop
+needs. On a Mac, the install compiles pyBigWig, which needs Apple's command line tools.
+
+**Stop-and-ask rule:** if the install fails while it builds pyBigWig, stop and show the
+error. Tell the human that `xcode-select --install` provides the compiler. Offer one
+alternative: the same command with `'.[dev]'`, which installs everything except the
+optimizer packages. Let the human choose.
 
 **Stop-and-ask rule:** if `uv venv` cannot find a 3.12 interpreter, stop and say so.
 `uv` can download one itself, but that is the human's call to make, not yours. Do not
@@ -163,6 +173,14 @@ fall back to the system Python and do not fall back to conda.
 Both commands should exit `0`. The first prints `AgenticCRE v0.1.0`. The second
 shows offline and live starting points. `agenticcre --help-all` lists every command,
 including `auth`, `ism-demo` and `seeds-demo`.
+
+If step 3 installed the `ledidi` extra, check the two optimizer imports:
+
+```bash
+.venv/bin/python -c "import ledidi, grelu.sequence.format"
+```
+
+Exit `0` with no output. The first import can take some seconds.
 
 **Stop-and-ask rule:** anything other than `AgenticCRE v0.1.0` and a clean exit means the
 install did not land. Report the output verbatim and stop.
@@ -255,7 +273,8 @@ would go. Widen the terminal first or the artifact names wrap.
 
 Report which checks passed and which resources are missing.
 
-- `.[dev]` leaves out the optional Ledidi runtime. This setup checks the CLI and
+- Step 3 installs the Ledidi runtime unless the human chose `.[dev]` alone. Say which
+  one this environment has. This setup checks the CLI, the optimizer imports and
   offline playback. It does not verify a complete live run.
 - Some data remains unpublished. Report any `unavailable-source` rows separately
   from missing local files. Without a checkpoint, `list-celltypes` names the missing
@@ -272,7 +291,7 @@ one on your own initiative.
 
 ## What this procedure deliberately does not do
 
-- **It does not install optional runtimes.**
+- **It installs one optional runtime, the `ledidi` extra, and no other.**
 - **It does not stage any data.** No multi-gigabyte download happens without the human
   saying yes to a named size.
 - **It does not create, request, or store an API key** or edit shell startup files.

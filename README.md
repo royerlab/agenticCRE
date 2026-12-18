@@ -87,16 +87,23 @@ checksum, compare it with the output of
 ```bash
 uv venv --python 3.12 .venv
 source .venv/bin/activate
-uv pip install ./agenticcre-0.1.0-py3-none-any.whl
+uv pip install './agenticcre-0.1.0-py3-none-any.whl[ledidi]'
 ```
+
+The `[ledidi]` suffix adds gReLU and Ledidi, the two packages that a design run on a
+laptop needs. The recorded demos do not need them. With the suffix, the install compiles
+pyBigWig, and the compile needs Apple's command line tools (`xcode-select --install`).
+If the compile fails, install the wheel without the suffix. You can add the two packages
+later, as [A real design run](#a-real-design-run) describes.
 
 Continue to [Check the install](#check-the-install).
 
 #### Install from source
 
-The editable install includes development and test tools. On a new Mac, Git may
-prompt you to install Apple's command line tools. Complete that step and retry
-the clone if needed.
+The editable install includes development and test tools. It also includes the
+`ledidi` extra, which adds gReLU and Ledidi for a design run on a laptop. On a new Mac,
+Git may prompt you to install Apple's command line tools. Complete that step and retry
+the clone if needed. The install uses the same tools to compile pyBigWig.
 
 ```bash
 git clone --depth 1 --branch main https://github.com/royerlab/agenticCRE.git
@@ -109,7 +116,7 @@ finish the setup yourself.
 ```bash
 uv venv --python 3.12 .venv
 source .venv/bin/activate
-uv pip install --python .venv/bin/python -e '.[dev]'
+uv pip install --python .venv/bin/python -e '.[dev,ledidi]'
 ```
 
 #### Check the install
@@ -325,8 +332,9 @@ and costs too — and it takes an older code path, which bills a key or token fr
 environment rather than the stored browser login.
 
 **On a laptop, install the optimizer first.** With no GPU reachable, `--optimizer auto`
-selects Ledidi, a gradient method that runs on CPU. The `.[dev]` install above does not
-provide it, so add it:
+selects Ledidi, a gradient method that runs on CPU. The install commands under
+[Install](#install-macos-apple-silicon) include it. An environment that came from `.[dev]`
+alone, or from the wheel with no `[ledidi]` suffix, does not have it, so add it:
 
 ```bash
 uv pip install --python .venv/bin/python -e '.[ledidi]'
@@ -813,13 +821,17 @@ The package includes the command line, the Python API and the six MCP servers. I
 the unpublished zebrafish discovery data and the optional gReLU runtime.
 The recorded demos ship inside the wheel at `agenticcre/_resources/data/demo/`, and
 `ism-demo`, `seeds-demo` and `design --demo` each exit 0 from an installed package with no
-checkout present. Install a PyTorch build for your machine before the gReLU extra, because the
+checkout present. Install a PyTorch build for your machine before the `ledidi` extra, because the
 extra pins gReLU and chooses no PyTorch build for you:
 
 ```bash
 python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0   # CPU host
-python -m pip install "agenticcre[grelu] @ git+https://github.com/royerlab/agenticCRE.git@main"
+python -m pip install "agenticcre[ledidi] @ git+https://github.com/royerlab/agenticCRE.git@main"
 ```
+
+The `ledidi` extra installs gReLU and Ledidi. A design run needs both packages on a host with
+no GPU and no SLURM. If you installed the beta wheel, use
+`python -m pip install 'agenticcre[ledidi]'` as the second command.
 
 From a source checkout, add `-c requirements/validation/grelu-bootstrap.txt` to that second
 command. It pins the three versions that the cross-platform inference check used.
