@@ -148,10 +148,15 @@ def test_missing_ledidi_tool_error_explains_both_install_paths(monkeypatch):
     monkeypatch.setattr(ledidi_tools, "LEDIDI_PATH", None)
     monkeypatch.delenv("AGENTICCRE_REPORTER_CASSETTE", raising=False)
     error = ledidi_tools.ledidi_edit(sequence="", target_celltype="")["error"]
-    assert "pip install -e '.[ledidi]'" in error
+    assert "'agenticcre[ledidi]'" in error
+    assert "-e '.[ledidi]'" in error
+    assert "installed wheel" in error
+    assert "source checkout" in error
+    assert "environment that runs AgenticCRE" in error
+    assert sys.executable not in error
     assert "LEDIDI_REPO_DIR" in error and "configs/paths.yaml" in error
     assert "https://github.com/jmschrei/ledidi" in error
-    assert "unset" in error and "Expected at: None" not in error
+    assert "Local path searched: unset." in error and "Expected at: None" not in error
 
 
 def test_ism_runtime_is_not_assumed_available():

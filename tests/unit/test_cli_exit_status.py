@@ -15,7 +15,9 @@ from agenticcre.sdk.result import DesignResult
 @pytest.fixture(autouse=True)
 def _ready_for_mocked_results(monkeypatch):
     """These tests exercise terminal status after a successful local check."""
-    monkeypatch.setattr("agenticcre.cli.main._optimizer_summary", lambda *args: ("Mock runtime", None))
+    monkeypatch.setattr(
+        "agenticcre.cli.main._optimizer_summary", lambda *args: ("Mock runtime", None, None)
+    )
 
 
 @pytest.mark.parametrize('engine,no_ui', [('sdk', True), ('sdk', False), ('legacy', True), ('legacy', False)])
@@ -101,7 +103,7 @@ def test_invalid_input_stops_before_launch(args, expected):
 def test_unavailable_local_runtime_stops_before_goal_prompt(flags, tmp_path):
     output = tmp_path / 'unused'
     warning = 'Local runtime unavailable'
-    with patch('agenticcre.cli.main._optimizer_summary', return_value=('', warning)), \
+    with patch('agenticcre.cli.main._optimizer_summary', return_value=('', warning, None)), \
             patch('agenticcre.sdk.environment.should_use_slurm', return_value=False), \
             patch('agenticcre.cli.main.Prompt.ask', return_value='') as prompt, \
             patch('agenticcre.cli.main._run_with_ui') as live:
@@ -111,6 +113,7 @@ def test_unavailable_local_runtime_stops_before_goal_prompt(flags, tmp_path):
     assert outcome.exit_code == 1, outcome.output
     assert warning in outcome.output
     assert 'Stopped before sending a model request.' in outcome.output
+    assert 'Install the missing packages' not in outcome.output
     assert 'agenticcre design --demo' in outcome.output
     assert not output.exists()
 

@@ -285,8 +285,9 @@ def design(
              "in-silico mutagenesis, needs a GPU), or 'ledidi' (gradient "
              "method, runs without one). An explicit value overrides both the "
              "probe and $AGENTICCRE_DEFAULT_OPTIMIZER. Ledidi needs both ledidi "
-             f"and gReLU. {escape('.[dev]')} installs neither. "
-             f"Run pip install -e '{escape('.[ledidi]')}' to install both.",
+             f"and gReLU. The base install and {escape('.[dev]')} omit both packages. "
+             "With the default engine, a local run that lacks them stops before any "
+             "model request and prints the install command for this environment.",
     ),
     cassette_file: Optional[Path] = typer.Option(
         None, "--cassette-file", "--cassette-fasta", metavar="F", exists=True, dir_okay=False, readable=True,
@@ -476,7 +477,9 @@ def design(
 
     if engine == "sdk" and not dry_run:
         # Report a blocking local failure before asking anyone to type a goal.
-        summary, warning = _optimizer_summary(optimizer, reporter_cassette, cassette_ledidi_objective)
+        summary, warning, install_command = _optimizer_summary(
+            optimizer, reporter_cassette, cassette_ledidi_objective
+        )
         if warning:
             from agenticcre.sdk.environment import should_use_slurm
 
@@ -484,6 +487,15 @@ def design(
             console.print(warning, style="bold yellow", markup=False)
             if not should_use_slurm(mode.lower()):
                 console.print("Stopped before sending a model request.")
+                if install_command:
+                    console.print(
+                        "Install the missing packages into this environment, "
+                        "then run the command again:"
+                    )
+                    # Verbatim: Rich would read [ledidi] as a style and :name: as an emoji.
+                    console.print(
+                        install_command, markup=False, emoji=False, highlight=False, soft_wrap=True
+                    )
                 console.print("For offline playback, run [bold]agenticcre design --demo[/bold].")
                 raise typer.Exit(1)
             console.print("The remote environment is unverified. Model charges may apply.")
@@ -778,19 +790,26 @@ def _exit_for_result(result):
         raise typer.Exit(code)
 
 
-def _optimizer_summary(optimizer: str, reporter_cassette: Optional["ReporterCassette"],
-                       cassette_ledidi_objective: Optional[str] = None) -> tuple[str, Optional[str]]:
-    """Return the pinned optimizer summary and any warning before agent launch."""
+def _optimizer_summary(
+    optimizer: str,
+    reporter_cassette: Optional["ReporterCassette"],
+    cassette_ledidi_objective: Optional[str] = None,
+) -> tuple[str, Optional[str], Optional[str]]:
+    """Return the optimizer summary, warning, and command to install missing packages."""
     if reporter_cassette is not None:
         objective = f", objective {cassette_ledidi_objective or 'simple'}" if optimizer == "ledidi" else ""
-        return f"Optimizer: {optimizer} (imported reporter cassette{objective})", None
+        return f"Optimizer: {optimizer} (imported reporter cassette{objective})", None, None
     from .compute_policy import apply_compute_policy
 
     try:
         decision = apply_compute_policy(optimizer)
     except ValueError as exc:
         raise typer.BadParameter(str(exc), param_hint="--optimizer") from exc
-    return decision.summary_line(), decision.preflight_warning()
+    install_command = (
+        decision.availability.install_command
+        if decision.availability.available is False else None
+    )
+    return decision.summary_line(), decision.preflight_warning(), install_command
 
 
 def _run_with_ui(
