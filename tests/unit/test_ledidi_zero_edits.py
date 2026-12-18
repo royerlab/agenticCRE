@@ -333,6 +333,65 @@ def test_zero_edits_raises_instead_of_returning_a_success_dict(wire):
     assert "l=10.0" in str(exc.value), "the message must name the penalty that caused it"
 
 
+# The message has to carry a NUMBER. Measured on 2026-12-18: an agent read the
+# previous wording, identified `l` as the cause, and moved it from 10 to 3 --
+# still ~187,000x the mean effect of one substitution -- then spent another
+# 640 s to be told the same thing. The old text gave a criterion ("well below
+# the specificity one base substitution can buy") against a quantity the
+# caller cannot see. Issue #804.
+#
+# Every expected value below is a literal. Deriving it from
+# DEFAULT_EDIT_PENALTY or MEASURED_SUBSTITUTION_EFFECT would make the test
+# agree with whatever those constants become.
+
+def test_the_zero_edit_message_gives_a_target_and_not_only_a_direction(wire):
+    call, _ = wire(l=10.0)
+    with pytest.raises(lt.LedidiZeroEditError) as exc:
+        lt.ledidi_edit(**call)
+    message = str(exc.value)
+
+    # The ratio to the default, which needs no theory to act on.
+    assert "10,000x the default of 0.001" in message
+    # A value to set, not a direction to move in.
+    assert "Set l=0.001" in message
+    # The measured scale, so the ratio is explained and not asserted.
+    assert "1.6e-05" in message
+    assert "24 substitutions in a 200 bp element" in message
+
+
+def test_the_zero_edit_message_does_not_offer_max_iter(wire):
+    """The old text listed "raise max_iter" as a remedy. It cannot be one.
+
+    When the penalty makes the unchanged sequence the objective's true
+    optimum, more iterations find the same optimum again. Offering it sends a
+    reader to spend more compute on the one lever that cannot work.
+    """
+    call, _ = wire(l=10.0)
+    with pytest.raises(lt.LedidiZeroEditError) as exc:
+        lt.ledidi_edit(**call)
+    message = str(exc.value)
+
+    assert "Raising max_iter will not help" in message
+    assert "raise max_iter" not in message
+
+
+def test_an_unmeasured_objective_mode_gets_no_invented_scale():
+    """A number for a mode nobody measured would read exactly like a measured one.
+
+    `simple` and `log_gap` have a measurement behind them (ledidi_edit's
+    docstring under `l`). The other seven modes do not. The scale sentence is
+    omitted for those rather than estimated.
+    """
+    measured = lt._zero_edit_message(50, 10, "simple")
+    unmeasured = lt._zero_edit_message(50, 10, "bent_min_gap")
+
+    assert "For scale, one random substitution" in measured
+    assert "For scale, one random substitution" not in unmeasured
+    # The part that does not need a measurement is still there.
+    assert "10,000x the default of 0.001" in unmeasured
+    assert "Set l=0.001" in unmeasured
+
+
 def test_allow_zero_edits_is_an_explicit_opt_out(wire):
     call, _ = wire(l=10.0, allow_zero_edits=True)
     result = lt.ledidi_edit(**call)
