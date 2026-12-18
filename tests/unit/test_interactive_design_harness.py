@@ -145,3 +145,26 @@ def test_end_to_end_against_a_stand_in_command(tmp_path):
     lines = (case / "transcript.jsonl").read_text().strip().splitlines()
     assert len(lines) == 2
     assert "got [Zebrafish (Recommended)]" in (case / "terminal.raw").read_text(errors="replace")
+
+
+def test_child_environment_carries_the_name_the_mac_login_is_keyed_on(monkeypatch):
+    """macOS reads the Claude login from the Keychain by $USER (2026-12-18)."""
+    monkeypatch.setenv("USER", "someone")
+    monkeypatch.setenv("LOGNAME", "someone")
+
+    env = harness.child_environment()
+
+    assert env["USER"] == "someone"
+    assert env["LOGNAME"] == "someone"
+    for name in ("HOME", "PATH", "TERM", "LANG"):
+        assert name in env
+
+
+def test_child_environment_omits_a_name_the_parent_does_not_set(monkeypatch):
+    monkeypatch.delenv("USER", raising=False)
+    monkeypatch.delenv("LOGNAME", raising=False)
+
+    env = harness.child_environment()
+
+    assert "USER" not in env
+    assert "LOGNAME" not in env

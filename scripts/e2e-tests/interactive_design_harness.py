@@ -93,6 +93,32 @@ def read_options(block: str) -> list[str]:
     return [text.split(" — ")[0].strip() for _, text in OPTION_PATTERN.findall(block)]
 
 
+def child_environment() -> dict:
+    """Build the child's environment: a fixed base plus the passthrough names.
+
+    ``USER`` is part of the base. On macOS the Claude login lives in the
+    Keychain and the bundled CLI reads it by ``$USER``, so a child without that
+    name reports "No credential was found" on a machine that is signed in.
+    Measured on macOS 15 arm64 on 2026-12-18: with ``USER`` unset
+    ``agenticcre auth status`` exits 1, and with it set the same command exits
+    0 and names the claude.ai login. ``LOGNAME`` changed nothing in that test
+    and is carried for symmetry.
+    """
+    env = {
+        "HOME": os.environ.get("HOME", str(Path.home())),
+        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+        "TERM": "xterm-256color",
+        "LANG": os.environ.get("LANG", "C.UTF-8"),
+    }
+    for name in ("USER", "LOGNAME"):
+        if name in os.environ:
+            env[name] = os.environ[name]
+    for name in PASSTHROUGH:
+        if name in os.environ:
+            env[name] = os.environ[name]
+    return env
+
+
 def answer_auto(labels: list[str]) -> tuple[str, str]:
     """Pick the agent's own recommendation, or hand the choice back to the agent."""
     for label in labels:
@@ -165,15 +191,7 @@ def main() -> int:
     cwd = args.cwd or str(case)
     Path(cwd).mkdir(parents=True, exist_ok=True)
 
-    env = {
-        "HOME": os.environ.get("HOME", str(Path.home())),
-        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-        "TERM": "xterm-256color",
-        "LANG": os.environ.get("LANG", "C.UTF-8"),
-    }
-    for name in PASSTHROUGH:
-        if name in os.environ:
-            env[name] = os.environ[name]
+    env = child_environment()
 
     extra = [a for a in args.extra if a != "--"]
     command = [args.binary, "design", args.goal, "-O", str(out_dir)] + extra
