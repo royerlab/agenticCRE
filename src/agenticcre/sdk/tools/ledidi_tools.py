@@ -682,8 +682,10 @@ def ledidi_edit(
     if not _check_ledidi_available():
         return {
             "error": (
-                "Ledidi package not found. Install the runtime with pip install -e "
-                "'.[ledidi]' or point LEDIDI_REPO_DIR (or configs/paths.yaml) at a "
+                "Ledidi package not found. Install the runtime into the environment "
+                "that runs AgenticCRE. Use the extra 'agenticcre[ledidi]' for an installed "
+                "wheel or -e '.[ledidi]' from a source checkout. "
+                "Or point LEDIDI_REPO_DIR (or configs/paths.yaml) at a "
                 "clone of https://github.com/jmschrei/ledidi. "
                 f"Local path searched: {LEDIDI_PATH or 'unset'}."
             ),

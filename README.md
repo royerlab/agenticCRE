@@ -345,6 +345,16 @@ found` *after* the model spend has happened: the run recorded in
 run now checks both imports before it spends and prints the install command if either is
 missing.
 
+For a wheel install without a source checkout, install the extra with:
+
+```bash
+uv pip install --python .venv/bin/python 'agenticcre[ledidi]'
+```
+
+On a Mac, both commands compile pyBigWig, a gReLU dependency that has no macOS wheel on
+PyPI. The compile needs a C compiler. Apple's command line tools provide one
+(`xcode-select --install`).
+
 **Set the iteration budget yourself.** `ledidi_optimize` defaults to `max_iter=500`. At the
 measured cost of about 105 seconds per iteration on 8 CPU threads, that is roughly 14 hours.
 Nothing enforces a smaller number on its own: the 50-step CPU recommendation (about 85

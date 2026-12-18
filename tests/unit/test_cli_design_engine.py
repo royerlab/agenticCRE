@@ -29,7 +29,7 @@ runner = CliRunner()
 @pytest.fixture(autouse=True)
 def _ready_for_mocked_engine(monkeypatch):
     """Engine dispatch tests run independently of the local optional packages."""
-    monkeypatch.setattr(cli_main, "_optimizer_summary", lambda *args: ("Mock runtime", None))
+    monkeypatch.setattr(cli_main, "_optimizer_summary", lambda *args: ("Mock runtime", None, None))
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
