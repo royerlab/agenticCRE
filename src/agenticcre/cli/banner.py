@@ -20,13 +20,25 @@ _GAP = "   "
 _WIDTH = max(len(left) + len(_GAP) + len(right) for left, right in _WORDMARK)
 
 
+def supports_startup_glyphs(console: Console) -> bool:
+    """Check the destination stream before rendering the wordmark and guide."""
+    try:
+        "█⌬·".encode(console.encoding)
+    except (UnicodeEncodeError, LookupError):
+        return False
+    return True
+
+
 def render_banner(console: Console) -> None:
     """Center the two-tone AGENTIC CRE as a block to keep the columns aligned."""
     if console.width < _WIDTH:
         render_oneliner(console)
         return
     margin = " " * ((console.width - _WIDTH) // 2)
+    use_blocks = supports_startup_glyphs(console)
     for left, right in _WORDMARK:
+        if not use_blocks:
+            left, right = left.replace("█", "#"), right.replace("█", "#")
         console.print(Text.assemble(margin, (left, "agcre.txt"), _GAP, (right, "agcre.accent")))
 
 
@@ -47,7 +59,8 @@ def render_oneliner(console: Console, version: Optional[str] = None) -> None:
         version = __version__
     mark = Text.assemble(("agentic", "bold"), ("CRE", "agcre.accent"))
     if console.width >= 24:
-        mark = Text.assemble(("⌬ ", "agcre.accent"), mark, (f" v{version}", "agcre.dim"))
+        prefix = "⌬ " if supports_startup_glyphs(console) else ""
+        mark = Text.assemble((prefix, "agcre.accent"), mark, (f" v{version}", "agcre.dim"))
     console.print(mark, no_wrap=True)
 
 
