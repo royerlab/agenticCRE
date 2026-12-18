@@ -516,6 +516,71 @@ def test_the_restart_messages_are_the_ones_stated_here():
                                "The download starts again from the first byte.")
 
 
+def test_an_unsolicited_206_is_not_written_as_the_whole_file(net, tmp_path):
+    """No .part exists, so nothing asked for a part. A 206 here is not the file.
+
+    `resumed` is False when the offset is 0, so a 206 fell into the write
+    branch and the partial body was published as complete. Seven of the ten
+    artifacts that reach `_stream_to` carry no checksum to catch it.
+    """
+    dest = tmp_path / "model.bin"
+    fake = net({URL: [FakeResponse(b"hello", status=206, ETag=ETAG_V1,
+                                   Content_Range=content_range(0, BODY))]})
+
+    with pytest.raises(RuntimeError) as caught:
+        fd._stream_to(URL, dest)
+
+    assert "partial body for a whole-file request" in str(caught.value)
+    assert fake.log == [(URL, None)]  # not retried: this is not a transient failure
+    assert not dest.exists()
+
+
+def test_the_marker_is_written_after_the_part_is_truncated(net, tmp_path, monkeypatch):
+    """A kill between the marker write and the truncate left the two disagreeing.
+
+    The marker named the new file while the old bytes were still on disk. The
+    next run then resumed: same URL, matching validator, Content-Range at the
+    saved size. Every guard passed and two files were spliced.
+    """
+    dest = tmp_path / "model.bin"
+    seed_part(dest, b"AAAAAAAA", OTHER_URL, ETAG_V1)  # another URL: no resume
+    part = dest.with_suffix(dest.suffix + ".part")
+    sizes = []
+    original = fd._write_marker
+
+    def record_then_write(marker, url, validator):
+        sizes.append(part.stat().st_size)
+        return original(marker, url, validator)
+
+    monkeypatch.setattr(fd, "_write_marker", record_then_write)
+    net({URL: [conditional_server(BODY, ETAG_V1)]})
+
+    fd._stream_to(URL, dest)
+
+    assert sizes == [0], "the marker was written while the old bytes were still there"
+    assert dest.read_bytes() == BODY
+
+
+def test_the_stale_file_message_reaches_the_console(net, tmp_path, capsys):
+    dest = tmp_path / "model.bin"
+    seed_part(dest, b"AAAA", URL, ETAG_V1)
+    new_body = b"BBBBBBBBBBBBBBBBBB"
+
+    def ignores_if_range(request):
+        if header_of(request, "Range"):
+            return FakeResponse(new_body[4:], status=206, ETag=ETAG_V2,
+                                Content_Range=content_range(4, new_body))
+        return FakeResponse(new_body, status=200, ETag=ETAG_V2)
+
+    net({URL: [ignores_if_range]})
+
+    fd._stream_to(URL, dest)
+
+    out = " ".join(capsys.readouterr().out.split())
+    assert "The file on the server changed." in out
+    assert "The download starts again from the first byte." in out
+
+
 def test_marker_with_a_url_and_no_validator_does_not_resume(net, tmp_path):
     dest = tmp_path / "model.bin"
     seed_part(dest, b"AAAA", URL, "")  # two lines, the second one empty

@@ -256,8 +256,9 @@ _RETRY_CODES = frozenset({429, 500, 502, 503, 504})
 # loop then treats the stall as a transient failure. It is not a limit on the
 # length of a download.
 _DOWNLOAD_TIMEOUT = 60.0
-# Why a resumed download starts again. Each sentence reaches the console, and
-# tests/unit/test_fetch_data_retry.py asserts the text.
+# Why a resumed download starts again. Each sentence reaches the console.
+# tests/unit/test_fetch_data_retry.py pins both values and reads both from
+# captured console output.
 _STALE_FILE = ("The file on the server changed. "
                "The download starts again from the first byte.")
 _WRONG_RANGE = ("The server sent a different part of the file. "
@@ -420,14 +421,25 @@ def _fetch_part(url: str, tmp: Path, marker: Path) -> None:
                 console.print(f"  resuming at byte {offset}")
                 mode, validator = "ab", saved
             else:
+                if getattr(resp, "status", None) == 206:
+                    # Nothing asked for a part of this file. Writing the body
+                    # would publish it as the whole file, and seven of the ten
+                    # artifacts that reach here carry no checksum to catch it.
+                    raise RuntimeError(
+                        "the server sent a partial body for a whole-file request"
+                    )
                 if offset:
                     console.print(
                         "  [yellow]The server ignores the range request. "
                         "The download starts again from the first byte.[/]"
                     )
                 mode, validator = "wb", current
-            _write_marker(marker, url, validator)
+            # Inside the `with`, because "wb" truncates on open. The marker
+            # named the new file while the old bytes were still on disk, and a
+            # kill in that window left a marker and a `.part` that disagree.
+            # Every guard here then passes and the next run appends.
             with open(tmp, mode) as out:
+                _write_marker(marker, url, validator)
                 shutil.copyfileobj(resp, out)
     if stale:
         console.print(f"  [yellow]{stale}[/]")
