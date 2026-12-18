@@ -172,11 +172,11 @@ alternative: the same command with `'.[dev]'`, which installs everything except 
 .venv/bin/agenticcre --help
 ```
 
-Both commands should exit `0`. The first prints `AgenticCRE v0.1.0`. The second
+Both commands should exit `0`. The first prints `AgenticCRE v0.1.0b1`. The second
 shows offline and live starting points. `agenticcre --help-all` lists every command,
 including `auth`, `ism-demo` and `seeds-demo`.
 
-**Stop-and-ask rule:** anything other than `AgenticCRE v0.1.0` and a clean exit means the
+**Stop-and-ask rule:** anything other than `AgenticCRE v0.1.0b1` and a clean exit means the
 install did not land. Report the output verbatim and stop.
 
 If step 3 installed the `ledidi` extra, check the two optimizer imports:

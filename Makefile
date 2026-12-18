@@ -212,13 +212,18 @@ pre-commit:  ## Run all pre-commit hooks against the whole tree
 	$(CONDA_RUN) pre-commit run --all-files
 
 .PHONY: setup-build
-setup-build:  ## Install build/publish tooling into ENV
-	$(CONDA_RUN) pip install -e .'[build]'
+setup-build:  ## Install release tools only, using the active Python
+	python -m pip install -r requirements/release.txt
 
 .PHONY: build
-build:  ## Build the wheel/sdist
-	$(CONDA_RUN) python -m build
+build:  ## Build the wheel/sdist using the active Python
+	python -m build
+
+.PHONY: release-check
+release-check:  ## Build and check a fresh pair, or check an existing pair with DIST=/path/to/dist
+	python scripts/check_release.py $(if $(DIST),--dist "$(DIST)",--build)
 
 .PHONY: publish
-publish:  ## Upload built artifacts to PyPI (twine)
-	$(CONDA_RUN) twine upload dist/*
+publish:
+	@echo "Local uploads disabled. See docs/reference/pypi-release.md for the owner checklist (#706)." >&2
+	@exit 1

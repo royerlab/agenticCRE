@@ -85,7 +85,7 @@ def distributions(tmp_path_factory):
     source.mkdir()
     # No .git metadata, root checkout configs, editable install, or build cache
     # can rescue omitted resources in this independent source distribution.
-    for name in ("pyproject.toml", "setup.py", "MANIFEST.in", "README.md",
+    for name in ("pyproject.toml", "setup.py", "MANIFEST.in", "README.md", "docs/pypi.md",
                  *LICENSE_FILES, *RUNTIME_FILES):
         destination = source / name
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -252,3 +252,13 @@ def test_wheel_declares_genbank_verifier_dev_dependency(distributions):
     assert '1.80' in requirement.specifier
     assert requirement.marker.evaluate({'extra': 'dev'})
     assert not requirement.marker.evaluate({'extra': ''})
+
+
+def test_release_archive_inventory_and_metadata(distributions):
+    from scripts import check_release
+
+    root, _, _, _ = distributions
+    project = check_release.tomllib.loads((REPO / "pyproject.toml").read_text())["project"]
+    wheel, _ = check_release.check_archives(root / "dist", project)
+    if importlib.util.find_spec("pip") is not None:
+        check_release.check_pip_selection(wheel, project["version"])

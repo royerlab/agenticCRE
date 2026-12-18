@@ -14,3 +14,6 @@ include data/demo/adaxial/trajectory.csv
 include data/demo/adaxial/metadata.json
 include data/demo/mhb/trajectory.csv
 include data/demo/mhb/metadata.json
+# Setuptools auto-selects only the top-level tests. They require checkout-only
+# fixtures and scripts, so keep the test suite in the repository.
+prune tests
