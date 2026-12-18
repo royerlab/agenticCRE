@@ -15,7 +15,9 @@ Usage:
     options = ClaudeAgentOptions(hooks=hooks.as_sdk_hooks())
 """
 
+import hashlib
 import json
+import os
 import time
 from datetime import datetime
 from pathlib import Path
@@ -568,9 +570,20 @@ class FileLoggingHooks:
         # Records refused by ``append_tool_record``, by reason. ``end_session``
         # writes these counts to metadata.json, so a change that starts
         # refusing real records shows as a number and not as clean data.
-        self.tool_record_drops: Dict[str, int] = {"duplicate": 0, "unidentified": 0}
-        # (event, call id) -> (byte offset, byte length) of that record's
-        # line in the file, so a refused duplicate can add its fields to it.
+        # ``merge_declined`` counts refused duplicates whose fields the
+        # merge below would not trust the file enough to add. It counts
+        # every path that CAN lose a field, which is not the same as the
+        # number of fields lost: the no-span and digest-mismatch paths
+        # increment before ``extra`` is computed, so some of what they count
+        # had nothing to add. Only the fstat path is counted after ``extra``
+        # is known non-empty. The point is that a declined merge shows as a
+        # number instead of as clean data.
+        self.tool_record_drops: Dict[str, int] = {
+            "duplicate": 0, "unidentified": 0, "merge_declined": 0,
+        }
+        # (event, call id) -> (byte offset, byte length, sha256 hex) of that
+        # record's line in the file, so a refused duplicate can add its
+        # fields to it and the gate can check the bytes are still its own.
         self._tool_record_spans: Dict[tuple, tuple] = {}
 
     def _is_duplicate_tool_record(self, record: Dict[str, Any]) -> bool:
@@ -629,15 +642,39 @@ class FileLoggingHooks:
             span_key = ("tool_failure", use_id)
         span = self._tool_record_spans.get(span_key)
         if span is None:
+            self.tool_record_drops["merge_declined"] += 1
             return False
-        offset, length = span
+        offset, length, digest = span
 
         try:
             with open(self.tool_calls_file, "r+b") as f:
                 f.seek(offset)
-                written = json.loads(f.read(length))
-                if (written.get("event"), written.get("tool_use_id")) != span_key:
+                raw = f.read(length)
+                # The exact bytes this gate wrote, not the record's identity.
+                # event + tool_use_id + length does NOT single out a record:
+                # a clean close and an error close of one call share the
+                # event and the id, can be the same length, and disagree on
+                # is_error. They are opposites, so adding missing keys to the
+                # wrong one is not "still correct" (issue #781).
+                #
+                # NOT reachable through ``append_tool_record`` today, and two
+                # reviewers measured that separately. The span for a key is
+                # rewritten on every append with that key, so the clean and
+                # error closes never both answer to one live span; and a
+                # natural clean/error pair differs by ``false``/``true`` and
+                # by timestamp, so it does not share a byte length either.
+                # Both arguments are read from the code, which is what a
+                # later reader can check. An earlier draft of this comment
+                # also cited a 500-trial randomised harness; that harness is
+                # not in this tree, so its seed proved nothing to anyone and
+                # the citation is gone.
+                # Reaching the state needs a writer outside this gate. The
+                # check is kept because a span key that CAN collide is worth
+                # pinning to bytes, not because it repairs a live fault.
+                if hashlib.sha256(raw).hexdigest() != digest:
+                    self.tool_record_drops["merge_declined"] += 1
                     return False
+                written = json.loads(raw)
                 extra = {
                     k: v for k, v in record.items()
                     if v is not None and written.get(k) is None
@@ -647,19 +684,97 @@ class FileLoggingHooks:
                 written.update(extra)
                 new_line = (json.dumps(written, default=str) + "\n").encode("utf-8")
                 rest = f.read()
+                # Everything after the record, as it was a moment ago. If the
+                # file is longer than what has been read, something appended
+                # between the two reads and `rest` does not hold it. Writing
+                # new_line + rest would end before those bytes, and the
+                # truncate that used to follow deleted them -- ALL of them,
+                # not "up to the growth": measured, a 136-byte append left 0
+                # of 136 and a 10-byte append left 0 of 10, with 0 unparseable
+                # lines afterwards, so no reader could tell. Declining is this
+                # method's stated policy everywhere else (issue #781).
+                #
+                # WHAT THIS DOES NOT COVER, measured by review, so that no
+                # reader takes the window for closed:
+                #   * the WRITE half. fstat runs before the seek and write
+                #     below, and an append landing in that gap is lost. HOW it
+                #     is lost depends on which way the merged line changes
+                #     size, and the two outcomes are not equally visible.
+                #
+                #     When the line GROWS, the append is overwritten for its
+                #     first ``shift`` bytes and the shrink-only truncate
+                #     leaves the remainder, so a TORN line stays on disk:
+                #     184 -> 301 bytes, 1 unparseable line, append still
+                #     present.
+                #
+                #     When the line SHRINKS, the truncate below fires at the
+                #     write position and the append is deleted WHOLE, with no
+                #     torn line to find: 184 -> 182 bytes, 0 unparseable, the
+                #     135-byte append gone. That is the #781 defect itself,
+                #     unchanged in this window. A reader must not take the
+                #     torn-line case as the worst residual.
+                #
+                #     Both measured with two records carrying a null
+                #     ``tool_name``, a 135-byte outside append fired from a
+                #     patched ``os.fstat``, and a duplicate adding
+                #     ``agent_role`` to grow or ``tool_name: ""`` to shrink.
+                #
+                #     A clean parse count is not evidence of repair, and a
+                #     separate measurement on an outside TRUNCATION shows why.
+                #     Three points, the outside writer cutting 40 bytes
+                #     mid-record the instant ``rest`` is read, same fixture:
+                #       this code  184 -> 144 (1 bad) -> 144 (1 bad), declined
+                #       old code   184 -> 144 (1 bad) -> 211 (0 bad), merged
+                #     The old merge reached 0 by writing its stale
+                #     pre-truncation ``rest`` back OVER the damage, which
+                #     grows the file past where it started (184 + 27, the
+                #     ``agent_role`` shift). The torn line is the outside
+                #     writer's; the old code erased the evidence of it, and
+                #     this code leaves it.
+                #
+                #     Consequence to know either way:
+                #     `scripts/check_design_acceptance.py` raises
+                #     ContractError on a JSONDecodeError, so a logging race
+                #     now fails the acceptance gate where it used to pass it
+                #     -- on a file that genuinely holds a torn record.
+                #   * ``rest``, which is replayed from the read above with no
+                #     check. A writer that changes a LATER record at equal
+                #     size is invisible to a size comparison and its change is
+                #     reverted by the write below.
+                # Closing either needs an exclusive lock the appender also
+                # takes, or an append-only design that never rewrites.
+                if os.fstat(f.fileno()).st_size != offset + length + len(rest):
+                    self.tool_record_drops["merge_declined"] += 1
+                    return False
                 f.seek(offset)
                 f.write(new_line + rest)
-                f.truncate()
+                # Truncate only when the line SHRANK. This DOES fire:
+                # ``extra`` takes a key whose written value is JSON ``null``,
+                # and ``written.update`` replaces those four characters with
+                # the duplicate's value, which can be shorter. Measured
+                # through the public API: 184 -> 182 bytes, both lines still
+                # parsing, from a record whose ``tool_name`` was null
+                # (``agent.py`` writes null there whenever
+                # ``_tool_name_for`` returns None). Real tool names are long,
+                # so a real shrink is rare, not impossible. Without this
+                # branch such a merge leaves a tail of the old line behind;
+                # with the UNCONDITIONAL truncate that used to sit here, the
+                # bytes appended above were deleted.
+                if len(new_line) < length:
+                    f.truncate()
         except (OSError, ValueError, AttributeError):
             # Unreadable file, or bytes that are not the record this gate
             # wrote. Leave the file as it is.
+            self.tool_record_drops["merge_declined"] += 1
             return False
 
         shift = len(new_line) - length
-        self._tool_record_spans[span_key] = (offset, len(new_line))
-        for key, (start, size) in list(self._tool_record_spans.items()):
+        self._tool_record_spans[span_key] = (
+            offset, len(new_line), hashlib.sha256(new_line).hexdigest(),
+        )
+        for key, (start, size, key_digest) in list(self._tool_record_spans.items()):
             if start > offset:
-                self._tool_record_spans[key] = (start + shift, size)
+                self._tool_record_spans[key] = (start + shift, size, key_digest)
         return True
 
     def append_tool_record(self, record: Dict[str, Any]) -> bool:
@@ -712,7 +827,9 @@ class FileLoggingHooks:
         use_id = record.get("tool_use_id")
         if use_id is not None:
             event = record.get("event")
-            self._tool_record_spans[(event, use_id)] = (offset, len(line))
+            self._tool_record_spans[(event, use_id)] = (
+                offset, len(line), hashlib.sha256(line).hexdigest(),
+            )
             if event == "tool_start":
                 self._tool_starts.add(use_id)
             elif event == "tool_failure":
