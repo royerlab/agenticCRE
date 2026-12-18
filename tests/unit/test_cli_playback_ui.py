@@ -108,6 +108,24 @@ def test_redirected_output_keeps_the_compact_mark():
     assert "agenticCRE" in line and "█" not in line
 
 
+@pytest.mark.parametrize("args", [[], ["--quiet"], ["--help"], ["--big"], ["--big", "--help"]])
+def test_ascii_stdout_keeps_the_wordmark_and_guide_readable(args):
+    result = CliRunner(charset="ascii").invoke(app, args, env={"COLUMNS": "80", "NO_COLOR": "1"})
+    assert result.exit_code == 0, result.output
+    text = result.stdout_bytes.decode("ascii")
+    if "--big" in args:
+        assert sum("#" in line for line in text.splitlines()) == 7
+    else:
+        assert text.startswith("agenticCRE v")
+    assert "OFFLINE  -  No login or model charges" in text
+    assert "agenticcre --help-all" in text
+
+
+@pytest.mark.parametrize("args", [[], ["--help"]])
+def test_narrow_guide_keeps_the_full_help_command_copyable(args):
+    assert "agenticcre --help-all" in _run(args, width=40)
+
+
 @pytest.mark.parametrize(
     "width,mode,log,sequence",
     [

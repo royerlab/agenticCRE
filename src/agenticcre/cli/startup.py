@@ -4,6 +4,8 @@ from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
+from .banner import supports_startup_glyphs
+
 
 def _rows(console: Console, rows: list[tuple[str, str]]) -> None:
     """Keep examples copyable when a description would crowd the command."""
@@ -21,11 +23,12 @@ def _rows(console: Console, rows: list[tuple[str, str]]) -> None:
 
 
 def print_guide(console: Console, *, help_page: bool = False) -> None:
+    separator = "·" if supports_startup_glyphs(console) else "-"
     if help_page:
         console.print(Text("Usage: agenticcre [OPTIONS] COMMAND [ARGS]..."))
     else:
         console.print()
-    console.print("OFFLINE  ·  No login or model charges", style="agcre.label")
+    console.print(f"OFFLINE  {separator}  No login or model charges", style="agcre.label")
     offline = [
         ("agenticcre replay", "Watch a bundled recording"),
         ("agenticcre design --demo -i", "Choose a recording and speed"),
@@ -53,12 +56,11 @@ def print_guide(console: Console, *, help_page: bool = False) -> None:
             ],
         )
         console.print()
-    more = "agenticcre COMMAND --help" if help_page else "agenticcre --help"
-    console.print(
-        Text.assemble(
-            (more, "agcre.accent2"),
-            ("   ·   ", "agcre.dim"),
-            ("agenticcre --help-all", "agcre.accent2"),
-            "  All commands",
-        )
-    )
+    more = Text("agenticcre COMMAND --help" if help_page else "agenticcre --help", style="agcre.accent2")
+    reference = Text.assemble(("agenticcre --help-all", "agcre.accent2"), "  All commands")
+    footer = Text.assemble(more, (f"   {separator}   ", "agcre.dim"), reference)
+    if footer.cell_len > console.width:
+        console.print(more)
+        console.print(reference)
+    else:
+        console.print(footer)
