@@ -10,6 +10,12 @@ from unittest.mock import patch
 import pytest
 from typer.testing import CliRunner
 
+# Import the agent module before any test patches ``sys.platform``.
+# Under that patch the first import that consults ``sysconfig`` fails on
+# Linux with ModuleNotFoundError: _sysconfigdata__darwin_x86_64-linux-gnu,
+# which looks like a regression in the branch under test. ``cli/auth.py``
+# imports ``agenticcre.agent`` lazily, so the patch can cover it.
+import agenticcre.agent  # noqa: F401
 from agenticcre.auth import CliAuthStatus
 from agenticcre.cli.main import app
 

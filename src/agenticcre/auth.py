@@ -26,6 +26,16 @@ MACOS_MISSING_USER_MESSAGE = (
     "Set USER to your account name. "
     "Then run the command again."
 )
+# The same advice for --auth login, which is reached with ANTHROPIC_API_KEY
+# set. A key is a credential, so "No credential was found" would be false
+# there: the README recommends --auth login for batch work, and this
+# repository's SLURM scripts export the key.
+MACOS_MISSING_USER_LOGIN_MESSAGE = (
+    "No stored login was found, and USER is unset. "
+    "On macOS the bundled Claude CLI reads the stored login by USER. "
+    "Set USER to your account name. "
+    "Then run the command again."
+)
 USER_ENV_VAR = "USER"
 
 # Settings sources the run's CLI subprocess loads. Empty means none (issue #733).
@@ -243,7 +253,7 @@ def resolve_auth(
             return AuthResolution(mode, "login", login, key_set, message)
         if mode == "login":
             if _macos_without_user(env):
-                raise AuthResolutionError(MACOS_MISSING_USER_MESSAGE)
+                raise AuthResolutionError(MACOS_MISSING_USER_LOGIN_MESSAGE)
             raise AuthResolutionError("No claude.ai or Claude Console login found. Run agenticcre auth login to sign in.")
 
     if key_set:
