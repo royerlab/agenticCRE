@@ -301,12 +301,24 @@ class TestBuildRequirementCheck:
         )
 
     def test_the_sentence_names_the_installed_version(self):
-        """Read the version a second way, from the module, not from metadata."""
-        import setuptools
+        """Read the version a second way, from the module, not from metadata.
+
+        A fresh interpreter does the import. On Python older than 3.12, importing
+        setuptools in a process that already loaded the standard-library
+        ``distutils`` raises an ``AssertionError`` from ``_distutils_hack``, and by
+        this point in a full run another test has loaded it (issue #673).
+        """
+        from_module = subprocess.run(
+            [sys.executable, "-c", "import setuptools; print(setuptools.__version__)"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
 
         sentences = unmet_build_requirements(["setuptools >= 99999"])
 
-        assert f"setuptools {setuptools.__version__} is installed" in sentences[0]
+        assert from_module, "the fresh interpreter printed no setuptools version"
+        assert f"setuptools {from_module} is installed" in sentences[0]
 
     def test_a_floor_the_environment_meets_is_not_reported(self):
         assert unmet_build_requirements(["setuptools >= 1"]) == []
