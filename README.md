@@ -29,60 +29,45 @@ The design has three main ideas:
 
 ## Start here
 
-This is the shortest route from a clean machine to something on screen. It assumes you
-have opened a terminal and run commands somebody gave you, and nothing past that. Every
-command in this section was run on a fresh checkout of `main` before it was written down,
-on an Apple Silicon Mac — except where the text says otherwise, which it does three
-times: the browser sign-in, handing the setup to a coding agent, and a design run, which
-this page has not seen finish on a laptop.
+If you have an AgenticCRE wheel (a file ending in `.whl`), you can try the CLI and
+recorded demos without cloning the repository. Choose the source install if you want
+to edit the code or run the test suite.
 
 ### What you need
 
-- **A Mac with Apple Silicon.** That is the machine these steps were run on. For Linux,
-  CZ Biohub HPC, conda or Windows, see [Other machines](#other-machines).
-- **`git` and a terminal.** Nothing else has to be installed first. On a Mac that has
-  never been used for development, the first `git` command opens a dialog offering to
-  install Apple's command line tools. Accept it, wait for it to finish, then run the
-  command again.
-- **About 6 GB of free disk** for a complete setup: roughly 250 MB for the checkout,
-  1.8 GB for the Python environment, 2.06 GB for the `daniodecima_checkpoint` artifact,
-  and a GRCz11 genome that arrives as a 400 MB download and expands past a gigabyte on
-  disk. [Install](#install-macos-apple-silicon) and [Your first run](#your-first-run)
-  need only the first two, so about 2 GB.
-- **A Claude account or an Anthropic API key**, for design runs only.
-  [Your first run](#your-first-run) reads no credentials and sends no requests.
+- **A terminal on an Apple Silicon Mac.** For Linux, CZ Biohub HPC, conda or Windows,
+  see [Other machines](#other-machines).
+- **`uv` and internet access** to download Python 3.12 and any missing packages.
+  Only the source install needs Git.
+- **About 2 GB of disk space** for the environment and demos, plus space for the
+  download cache. The wheel itself is about 1 MB. A source checkout adds about 250 MB.
+- **A Claude login or an API key** for live conversations and design requests only.
+  Installation, startup checks and [recorded demos](#your-first-run) require no credentials.
 
-From outside the lab you can install the package, run the recorded demos, and stage the
-public GRCz11 genome and the public DanioDecima checkpoint (Zenodo, under Genentech
-non-commercial terms); public Zebrahub RNA is reachable through CELLxGENE Discover. What
-you cannot retrieve is the processed zebrafish ATAC data the Biologist searches for
-candidate elements — the peak BED and the linked-peak table are unpublished and have no
-download. [Model weights and access](#model-weights-and-access) ·
+Both routes install the CLI, bundled recordings and required Python packages,
+including PyTorch. **The installer does not prompt you for extras.** gReLU and Ledidi
+are optional dependencies. Model checkpoints and reference genomes are separate
+downloads. A successful `uv pip check` verifies package dependencies only.
+
+The Zebrahub DanioDecima checkpoint alone is 2.06 GB and has
+[separate non-commercial terms](THIRD_PARTY_NOTICES.md). The GRCz11 genome expands
+from a 400 MB download to more than a gigabyte on disk. Allow about 6 GB total for
+the checkout, environment and these two files. Other models have their own
+[storage and access requirements](#model-weights-and-access). The processed zebrafish
+ATAC peak BED and linked-peak table are unpublished and have no public download.
 [External data setup](docs/reference/external-data-setup.md) ·
 [Status and scope](#status-and-scope)
 
 ### Install (macOS, Apple Silicon)
 
-Get the code:
-
-```bash
-git clone --depth 1 --branch main https://github.com/royerlab/agenticCRE.git
-cd agenticCRE
-```
-
-You do not have to do the rest by hand: if you already use a coding agent, skip to
-[Let your coding agent do it](#let-your-coding-agent-do-it) and come back.
-
-The install uses `uv`, a Python installer and environment manager. Check whether you
-already have it:
+Check for `uv`, the Python environment and package manager.
 
 ```bash
 uv --version
 ```
 
-If that prints a version, skip to building the environment below. If it prints
-`command not found`, install `uv` and make it usable in the terminal you already have
-open:
+If that prints a version, choose one install route below. If you see
+`command not found`, install `uv` and add it to the current terminal's search path.
 
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh
@@ -90,12 +75,34 @@ export PATH="$HOME/.local/bin:$PATH"
 uv --version
 ```
 
-That last line has to print a version before you continue. The installer puts `uv` in
-`~/.local/bin` and edits your shell startup files, which do not reach a terminal that is
-already running; the `export` line is what makes `uv` work here and now.
+#### Install a local wheel
 
-Now build the environment — a folder inside the checkout holding the Python packages this
-project needs, kept separate from the rest of your machine:
+Put the wheel in an empty folder and open Terminal there. Use the filename you
+received if it differs from the one below. If the sender provided a SHA-256
+checksum, compare it with the output of
+`shasum -a 256 agenticcre-0.1.0-py3-none-any.whl` before installing.
+
+```bash
+uv venv --python 3.12 .venv
+source .venv/bin/activate
+uv pip install ./agenticcre-0.1.0-py3-none-any.whl
+```
+
+Continue to [Check the install](#check-the-install).
+
+#### Install from source
+
+The editable install includes development and test tools. On a new Mac, Git may
+prompt you to install Apple's command line tools. Complete that step and retry
+the clone if needed.
+
+```bash
+git clone --depth 1 --branch main https://github.com/royerlab/agenticCRE.git
+cd agenticCRE
+```
+
+You can [let your coding agent do it](#let-your-coding-agent-do-it) from here or
+finish the setup yourself.
 
 ```bash
 uv venv --python 3.12 .venv
@@ -103,36 +110,32 @@ source .venv/bin/activate
 uv pip install --python .venv/bin/python -e '.[dev]'
 ```
 
-That installs a few hundred packages and takes about a minute. It does not use conda,
-and it does not need one.
+#### Check the install
 
-Check it. The first line should print `AgenticCRE v0.1.0`, the second a list of twelve
-commands:
+Run these checks in the same terminal for either route.
 
 ```bash
+uv pip check
+command -v agenticcre
 agenticcre --version
 agenticcre --help
+agenticcre
+python -m agenticcre
 ```
 
-The three recorded demos run on a fresh install with no credentials and no staged data.
-`agenticcre design --demo`, `agenticcre ism-demo` and `agenticcre seeds-demo` each exit 0.
+Expect compatible packages, an executable inside `.venv/bin`, the installed version
+(`AgenticCRE v0.1.0` for the wheel above) and the CLI help. The last two commands
+should print the same welcome screen. In a new terminal, return to the folder
+containing `.venv` and run `source .venv/bin/activate` again.
 
-One of the twelve needs data before it answers. `agenticcre list-celltypes --timepoint
-24hpf` exits 1 until you stage the checkpoint, and it names the missing path and the
-command that fetches it rather than reporting an empty result.
-[Your first run](#your-first-run) below walks through one of the demos.
+[Your first run](#your-first-run) walks through a recorded demo. All three recordings
+(`agenticcre design --demo`, `agenticcre ism-demo` and `agenticcre seeds-demo`) run
+offline. Commands that depend on external data, such as `agenticcre list-celltypes`,
+can still report missing files on a healthy install.
 
-Every new terminal needs the environment activated again, from the directory you cloned
-into. If you ran the clone from your home folder, that is:
+#### Verify a source checkout
 
-```bash
-cd ~/agenticCRE
-source .venv/bin/activate
-```
-
-Without it, `agenticcre` is not a command.
-
-If you want to confirm the install rather than take its word, run the unit tests:
+If you installed from source, you can also run the unit tests.
 
 ```bash
 env TEST_MODE=fast .venv/bin/python -m pytest tests/unit -q
@@ -889,10 +892,9 @@ neither is readable. See
 
 #### macOS (Apple Silicon) with `uv`, no conda
 
-The steps are in [Install](#install-macos-apple-silicon). They are not repeated here, so
-that there is one macOS procedure rather than two. Two notes that belong with the rest of
-this section: `uv` venvs ship no `pip` module, so use `uv pip` and not `python -m pip`;
-and the result is a CPU environment. Model and optimizer qualification depends on the
+See [Install](#install-macos-apple-silicon) for both the wheel and source options.
+Use `uv pip` in these environments because `uv venv` omits the `pip` module by
+default. These steps set up a CPU environment. Model and optimizer qualification depends on the
 selected runtime and device, and CUDA execution requires a compatible GPU host.
 
 > Native Windows setup is undocumented. Use WSL2 and follow the Linux steps.
