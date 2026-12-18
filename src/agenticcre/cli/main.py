@@ -1469,83 +1469,74 @@ def ism_demo(
 @app.command("stream")
 def stream_design(
     prompt: Optional[str] = typer.Argument(
-        None,
-        help="Design prompt for the agent (omit to be prompted at startup)"
+        None, help="First message. Leave it out to type one at startup."
     ),
     organism: str = typer.Option(
-        "zebrafish",
-        "--organism", "-o",
-        help="Target organism"
+        "zebrafish", "--organism", "-o", rich_help_panel="Session", help="Target organism."
     ),
     show_reasoning: bool = typer.Option(
-        True,
-        "--show-reasoning/--no-reasoning",
-        help="Show agent reasoning (extended thinking)"
+        True, "--show-reasoning/--no-reasoning", help="Show the reasoning panel."
     ),
     interactive: bool = typer.Option(
-        True,
-        "--interactive/--batch",
-        help="Allow questions. --batch requires a prompt and disables questions and follow-ups."
+        True, "--interactive/--batch",
+        help="Use --batch with a prompt to skip questions and follow-ups.",
     ),
     repl: bool = typer.Option(
-        True,
-        "--repl/--once",
-        help="Ask for follow-ups. --once ends after one task but still allows questions."
+        True, "--repl/--once",
+        help="Use --once for one task with clarification questions.",
     ),
     model: Optional[str] = typer.Option(
-        None,
-        "--model", "-m",
-        help="Claude model (default: claude-opus-4-7)"
+        None, "--model", "-m", rich_help_panel="Model",
+        help="Claude model (default claude-opus-4-7).",
     ),
     max_turns: int = typer.Option(
-        50,
-        "--max-turns",
-        help="Maximum agent turns per task"
+        50, "--max-turns", rich_help_panel="Session", help="Maximum agent turns per task."
     ),
     log_dir: Optional[Path] = typer.Option(
-        None,
-        "--log-dir", "-L",
-        help="Save reasoning trace + tool calls to this directory "
-             "(creates session_<ts>_<id>/ inside)"
+        None, "--log-dir", "-L", rich_help_panel="Session",
+        help="Save reasoning and tool calls in a new session folder here.",
     ),
     execution_profile: str = typer.Option(
-        "tool-only", "--execution-profile",
-        help="SDK tools: 'tool-only' (default) or 'trusted-shell' (unrestricted shell access).",
+        "tool-only", "--execution-profile", rich_help_panel="Session",
+        help="Choose tool-only or trusted-shell (unrestricted shell access).",
     ),
-    auth: Optional[str] = typer.Option(None, "--auth", help=_AUTH_HELP),
-    base_url: Optional[str] = typer.Option(None, "--base-url", help=_BASE_URL_HELP),
-    auth_token: Optional[str] = typer.Option(None, "--auth-token", help="SDK gateway auth token."),
-    small_fast_model: Optional[str] = typer.Option(None, "--small-fast-model", help="Gateway model for small, fast tasks."),
-    role_agent_model: Optional[str] = typer.Option(None, "--role-agent-model", help="Gateway model for role agents."),
-    effort: Optional[str] = typer.Option(None, "--effort", help="Reasoning effort (default: xhigh)."),
-    thinking: Optional[str] = typer.Option(None, "--thinking", help="Set thinking to adaptive or disabled."),
+    auth: Optional[str] = typer.Option(
+        None, "--auth", rich_help_panel="Credentials and gateway", help=_AUTH_HELP,
+    ),
+    base_url: Optional[str] = typer.Option(
+        None, "--base-url", rich_help_panel="Credentials and gateway", help=_BASE_URL_HELP,
+    ),
+    auth_token: Optional[str] = typer.Option(
+        None, "--auth-token", rich_help_panel="Credentials and gateway",
+        help="SDK gateway auth token.",
+    ),
+    small_fast_model: Optional[str] = typer.Option(
+        None, "--small-fast-model", rich_help_panel="Model", help="Gateway model for small tasks."
+    ),
+    role_agent_model: Optional[str] = typer.Option(
+        None, "--role-agent-model", rich_help_panel="Model", help="Gateway model for role agents."
+    ),
+    effort: Optional[str] = typer.Option(
+        None, "--effort", rich_help_panel="Model", help="Reasoning effort (default xhigh)."
+    ),
+    thinking: Optional[str] = typer.Option(
+        None, "--thinking", rich_help_panel="Model", help="Choose adaptive or disabled."
+    ),
     no_prompt_cache: bool = typer.Option(
-        False, "--no-prompt-cache",
-        help="Disable prompt caching (DISABLE_PROMPT_CACHING=1). Some gateways reject a cached "
-             "prefix shorter than their minimum cacheable token count.",
+        False, "--no-prompt-cache", rich_help_panel="Model",
+        help="Disable prompt caching (DISABLE_PROMPT_CACHING=1) if the gateway rejects short prefixes.",
     ),
 ):
     """
-    Run the AgenticCRE agent with a Claude-Code-like streaming terminal UI.
+    Start a live conversation with Claude. Charges may apply.
 
-    Shows real-time reasoning, tool calls with risk tiers, and automatically
-    activates the ISM viewer when optimization starts. With ``--repl`` (the
-    default) the session stays open for follow-up turns after each task; the
-    agent retains context across turns.
+    Check your account with agenticcre auth status before sending a message.
+    By default, the conversation stays open for follow-ups. Type quit to exit.
 
-    Run with no prompt to be asked for one at startup. Use --batch with a
-    quoted prompt for a single task without interactive input.
-
-    Examples:
-        # Interactive REPL — asks for goal, then keeps asking for follow-ups
+    Examples
         agenticcre stream
-
-        # One-shot with logging
-        agenticcre stream "Design a muscle enhancer at 16hpf" \\
-            --log-dir logs/agent_sessions --once
-
-        # No reasoning panel
-        agenticcre stream "Design eye enhancer" --no-reasoning
+        agenticcre stream --once "Say hello in one sentence."
+        agenticcre stream --batch "What is 2 + 2?"
     """
     import asyncio
 
