@@ -204,6 +204,41 @@ HEADLESS_ASKUSER_SENTINEL = (
 )
 
 
+# The ceiling the CLI puts on one MCP tool call, in milliseconds.
+#
+# The CLI aborts a tool that sends no response or progress for
+# CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT, whose own default is 1800000 ms, and it
+# clamps that ceiling to MCP_TOOL_TIMEOUT. Both keys have to be set, which
+# scripts/harness-comparison/probe_cli_timeout.py measured against the pinned
+# CLI binary: with the idle key at 14400000 and the hard key at 120000, the
+# effective ceiling is 120000.
+#
+# An optimizer call runs longer than 1800000 ms. Measured on macOS on
+# 2026-12-18, ledidi_optimize at 500 bp was aborted after 2381 s against a
+# predicted 85 min, and the run produced no sequence (issue #765).
+# decima_optimize_seeds_wait takes about 93 min, and a P1 cell cost $23.08
+# hand-polling output files after the same abort.
+#
+# 14400000 ms is 4 hours. scripts/harness-comparison/prepare_repeats.py
+# already pins that value, so the product and the benchmark now agree.
+MCP_IDLE_CEILING_MS = 14400000
+MCP_IDLE_TIMEOUT_ENV = "CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT"
+MCP_HARD_TIMEOUT_ENV = "MCP_TOOL_TIMEOUT"
+
+
+def _apply_mcp_idle_ceiling(env: Dict[str, str]) -> None:
+    """Raise the CLI's MCP tool ceiling, unless the caller already chose one.
+
+    Each key is decided on its own. A person who exports only the hard key
+    keeps that choice, and the idle key still rises, because the hard key
+    clamps the idle one and not the other way round.
+    """
+    for key in (MCP_IDLE_TIMEOUT_ENV, MCP_HARD_TIMEOUT_ENV):
+        if env.get(key, "").strip() or os.environ.get(key, "").strip():
+            continue
+        env[key] = str(MCP_IDLE_CEILING_MS)
+
+
 class AgenticCREAgent:
     """
     Main agent client for regulatory element design using Claude Agent SDK.
@@ -602,6 +637,7 @@ class AgenticCREAgent:
         for key in passthrough_env:
             if os.environ.get(key):
                 env[key] = os.environ[key]
+        _apply_mcp_idle_ceiling(env)
         _cd = paths.resolve("cisbp_pwm_dir")
         cisbp_default = Path(_cd) if _cd else None
         if (
