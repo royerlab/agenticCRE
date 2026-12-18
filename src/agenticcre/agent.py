@@ -31,6 +31,7 @@ import sys
 import tempfile
 import time
 import uuid
+import warnings
 from datetime import datetime
 from pathlib import Path
 from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
@@ -202,6 +203,80 @@ HEADLESS_ASKUSER_SENTINEL = (
     "would have asked a human — so the decision is auditable. Then complete the "
     "full design plan."
 )
+
+
+# The ceiling the CLI puts on one MCP tool call, in milliseconds.
+#
+# The CLI aborts a tool that sends no response or progress for
+# CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT, whose own default is 1800000 ms, and it
+# clamps that ceiling to MCP_TOOL_TIMEOUT. Both keys have to be set, which
+# scripts/harness-comparison/probe_cli_timeout.py measured against the pinned
+# CLI binary: with the idle key at 14400000 and the hard key at 120000, the
+# effective ceiling is 120000.
+#
+# An optimizer call runs longer than 1800000 ms. Measured on macOS on
+# 2026-12-18, ledidi_optimize at 500 bp was aborted after 2381 s against a
+# predicted 85 min, and the run produced no sequence (issue #765).
+# decima_optimize_seeds_wait takes about 93 min, and a P1 cell cost $23.08
+# hand-polling output files after the same abort.
+#
+# 14400000 ms is 4 hours. scripts/harness-comparison/prepare_repeats.py
+# already pins that value, so the product and the benchmark now agree.
+MCP_IDLE_CEILING_MS = 14400000
+
+#: The hard key is NOT set to the idle value. The two keys have different
+#: defaults, and writing 4 hours into the hard one is a reduction on at least
+#: one CLI. Read out of the bundled CLI 2.1.63:
+#:
+#:     function du1(){return parseInt(process.env.MCP_TOOL_TIMEOUT||"",10)||pu1}
+#:     pu1 = 1e8
+#:
+#: 1e8 ms is 27.8 hours, so setting 14400000 there would have cut the hard
+#: ceiling by a factor of 6.9. mammalian_optimize is recorded at about 216
+#: minutes, which is 60% of 4 hours, leaving 11% of headroom on a machine 11%
+#: slower. The CLI this repository actually runs is 2.1.352 (the bundled 2.1.63
+#: cannot run Opus 5), and 2.1.352 is a compiled binary whose default could not
+#: be read, so the safe value is the largest default known rather than a guess.
+#: Writing 1e8 raises the hard ceiling on any CLI whose default is lower and
+#: leaves 2.1.63 exactly where it was.
+MCP_HARD_CEILING_MS = 100000000
+
+MCP_IDLE_TIMEOUT_ENV = "CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT"
+MCP_HARD_TIMEOUT_ENV = "MCP_TOOL_TIMEOUT"
+
+#: Each key's own ceiling. The effective limit is min(idle, hard), so the idle
+#: key at 4 hours is what governs and the hard key only has to stay above it.
+MCP_CEILINGS = {
+    MCP_IDLE_TIMEOUT_ENV: MCP_IDLE_CEILING_MS,
+    MCP_HARD_TIMEOUT_ENV: MCP_HARD_CEILING_MS,
+}
+
+
+def _apply_mcp_idle_ceiling(env: Dict[str, str]) -> None:
+    """Raise the CLI's MCP tool ceilings, unless the caller already chose one.
+
+    Each key is decided on its own, and each gets its own value. A person who
+    exports only the hard key keeps that choice, and the idle key still rises.
+
+    A chosen value must be a positive integer of milliseconds. The CLI reads
+    these with ``parseInt(...)||<default>``, so ``4h`` and ``14400000ms``
+    silently restore the default the export meant to remove, and ``0`` restores
+    it rather than disabling the timeout. A value that cannot do what it says
+    is not a choice, so it is replaced and the caller is told.
+    """
+    for key, ceiling in MCP_CEILINGS.items():
+        chosen = (env.get(key, "") or os.environ.get(key, "")).strip()
+        if chosen:
+            if chosen.isdigit() and int(chosen) > 0:
+                continue
+            warnings.warn(
+                f"{key}={chosen!r} is not a positive whole number of "
+                f"milliseconds. The CLI would read it as its own default, so "
+                f"{ceiling} is used instead.",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+        env[key] = str(ceiling)
 
 
 class AgenticCREAgent:
@@ -602,6 +677,7 @@ class AgenticCREAgent:
         for key in passthrough_env:
             if os.environ.get(key):
                 env[key] = os.environ[key]
+        _apply_mcp_idle_ceiling(env)
         _cd = paths.resolve("cisbp_pwm_dir")
         cisbp_default = Path(_cd) if _cd else None
         if (
