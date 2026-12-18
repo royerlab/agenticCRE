@@ -850,7 +850,7 @@ def test_the_restart_messages_carry_no_markup(net, tmp_path):
 
 def test_a_bracket_in_a_restart_message_survives_to_the_console(
         net, tmp_path, capsys, monkeypatch):
-    """Drive the escape() call, not a property of today's two constants.
+    """Drive the escape() call itself.
 
     The test above holds whether escape() is called or deleted, because
     neither constant contains a bracket. This one puts a tag-shaped bracket in
