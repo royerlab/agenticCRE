@@ -630,11 +630,22 @@ def _run_demo_mode(
                 json.dump(json_result, f, indent=2, default=str)
             console.print(f"[green]Demo results saved to {result_file}[/green]")
 
-            # Save sequence separately
+            # Save sequence separately. One CLI writes this file name on two
+            # routes, so both carry a header of the same shape and the same
+            # PROVENANCE_HEADER_TOKEN. The headers differ: the design route
+            # goes through DesignResult.to_fasta and labels the record
+            # designed or endogenous; this route builds the string here and
+            # labels it demo. The demo records a replayed sequence as
+            # provenance-unknown.
             if result.get('designed_sequence'):
                 seq_file = output_dir / "sequence.txt"
+                from agenticcre.sdk.result import (
+                    PROVENANCE_HEADER_TOKEN, SequenceProvenance)
+                header = (f">{result.get('target_celltype')}_{result.get('timepoint')}"
+                          f"_demo{PROVENANCE_HEADER_TOKEN}"
+                          f"{SequenceProvenance.UNKNOWN.value}")
                 with open(seq_file, 'w') as f:
-                    f.write(result['designed_sequence'])
+                    f.write(f"{header}\n{result['designed_sequence']}\n")
                 console.print(f"[green]Sequence saved to {seq_file}[/green]")
 
     except KeyboardInterrupt:
@@ -1085,11 +1096,14 @@ def _save_results(result, output: Path):
             "metadata": result.metadata,
         }, f, indent=2, default=str)
 
-    # Save sequence if available
+    # Save sequence if available. The file carries the same FASTA header as
+    # the exported FASTA. A reader who opens this file alone then sees where
+    # the sequence came from. A bare sequence here looked the same whether a
+    # tool or the agent's prose supplied it.
     if result.designed_sequence:
         seq_file = output / "sequence.txt"
         with open(seq_file, 'w') as f:
-            f.write(result.designed_sequence)
+            f.write(result.to_fasta() + "\n")
 
     # The SDK sets this field only for an optimization verified against the
     # imported cassette. The FASTA contains the modeled insert, even when

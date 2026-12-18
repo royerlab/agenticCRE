@@ -49,7 +49,7 @@ def synthetic_output(tmp_path, case):
         "metadata": {"session_dir": str(session), "tool_errors": [],
                      "sdk_result": {"is_error": False}},
     }))
-    (output / "sequence.txt").write_text(SEQ)
+    (output / "sequence.txt").write_text(f">myotome_24hpf_designed_provenance-tool\n{SEQ}\n")
     (session / "master_report.json").write_text(json.dumps({
         "user_goal": "Synthetic muscle enhancer design",
         "biologist": {"fixture_role": "biologist"},
@@ -148,9 +148,67 @@ def test_rejects_missing_design_tool_event_and_mismatched_sequence(tmp_path):
         acceptance.check(case, output)
     (session / "tool_calls.jsonl").write_text(json.dumps({"event": "tool_call", "tool_name": "optimize_sequence",
                                                          "has_output": True}) + "\n")
-    (output / "sequence.txt").write_text("TTTTTTTT")
+    (output / "sequence.txt").write_text(
+        ">myotome_24hpf_designed_provenance-tool\nTTTTTTTT\n")
     with pytest.raises(acceptance.ContractError, match="sequence.txt differs"):
         acceptance.check(case, output)
+
+
+def test_rejects_sequence_file_without_tool_provenance(tmp_path):
+    """The header of sequence.txt must name a tool, like the JSON field."""
+    case = case_file(tmp_path)
+    output, session = synthetic_output(tmp_path, case)
+    (output / "sequence.txt").write_text(
+        f">myotome_24hpf_designed_provenance-prose_scrape\n{SEQ}\n")
+    with pytest.raises(acceptance.ContractError, match="records no tool provenance"):
+        acceptance.check(case, output)
+
+
+@pytest.mark.parametrize("body,name", [
+    (SEQ, "a bare sequence, as an older installed build writes"),
+    ("", "an empty file"),
+    (">myotome_24hpf_designed_provenance-tool\n", "a header with no bases"),
+    (f">a\n{SEQ}\n{SEQ}\n", "three lines"),
+])
+def test_a_file_that_is_not_a_two_line_record_says_so(tmp_path, body, name):
+    """Each shape names its own fault, rather than all of them naming provenance.
+
+    ``check_design_acceptance.py run`` launches the selected interpreter's
+    installed package. A checkout at this head run against an older install
+    writes a bare sequence, and reporting that as a provenance failure sends
+    the reader to look at the wrong thing.
+    """
+    case = case_file(tmp_path)
+    output, session = synthetic_output(tmp_path, case)
+    (output / "sequence.txt").write_text(body)
+
+    with pytest.raises(acceptance.ContractError) as caught:
+        acceptance.check(case, output)
+
+    assert "is not a two-line FASTA record" in str(caught.value), name
+    assert "records no tool provenance" not in str(caught.value), name
+
+
+def test_two_lines_without_a_header_prefix_name_the_prefix(tmp_path):
+    """The fault one condition further in than the test above reaches.
+
+    Every shape in that test is rejected by the line count, so the ``>``
+    clause was never read. Bundled with the count, a two-line file whose
+    first line lacks ``>`` reported "is not a two-line FASTA record" -- and
+    the file IS two lines. Measured: with that clause mutated to ``True``,
+    45 tests still passed.
+    """
+    case = case_file(tmp_path)
+    output, session = synthetic_output(tmp_path, case)
+    (output / "sequence.txt").write_text(f"{SEQ}\n{SEQ}\n")
+
+    with pytest.raises(acceptance.ContractError) as caught:
+        acceptance.check(case, output)
+
+    message = str(caught.value)
+    assert "line 1 is not a FASTA header" in message
+    assert "is not a two-line FASTA record" not in message
+    assert "records no tool provenance" not in message
 
 
 def fake_interpreter(tmp_path, body):

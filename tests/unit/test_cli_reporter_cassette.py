@@ -33,6 +33,10 @@ def stub_result():
         success=True, status="completed", designed_sequence=None, metadata={},
         sequence_provenance="unknown", target_celltype=None, timepoint=None,
         scores={}, summary=lambda: "complete",
+        # _save_results writes sequence.txt through to_fasta. This stand-in
+        # has no sequence, so the method is never called, and a stand-in that
+        # gains one must build the header the same way (issue #756).
+        to_fasta=lambda: ">stub_provenance-unknown\n",
     )
 
 
