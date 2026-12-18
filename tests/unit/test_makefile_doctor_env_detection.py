@@ -83,6 +83,15 @@ def test_local_venv_without_activation(tmp_path, doctor_env):
     assert "agenticcre auth status" in output
 
 
+def test_venv_route_names_the_install_command_when_the_import_fails(tmp_path, doctor_env):
+    venv = tmp_path / ".venv"
+    (venv / "bin").mkdir(parents=True)
+    write_script(venv / "bin" / "python", "exit 1\n")
+    output = run_doctor(tmp_path, doctor_env)
+    expected = "agenticcre    : FAIL  → activate the venv and run uv pip install -e '.[dev,ledidi]'"
+    assert expected in output, output
+
+
 def test_active_venv_overrides_local_directory(tmp_path, doctor_env):
     (tmp_path / ".venv").mkdir()
     venv = tmp_path / "active venv"

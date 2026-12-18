@@ -42,8 +42,8 @@ to edit the code or run the test suite.
 - **Apple's command line tools** (`xcode-select --install`). The install compiles
   pyBigWig, which has no macOS wheel on PyPI.
 - **About 2 GB of disk space** for the environment and demos without the `ledidi` extra,
-  plus space for the download cache. On Linux x86-64 with a CPU PyTorch build, the extra
-  added about 0.8 GB. Its size on a Mac was not measured. The wheel itself is about 1 MB.
+  plus space for the download cache. On Linux x86_64 with a CPU PyTorch build, the extra
+  added about 0.8 GB. Nobody measured its size on a Mac. The wheel itself is about 1 MB.
   A source checkout adds about 250 MB.
 - **A Claude login or an API key** for live conversations and design requests only.
   Installation, startup checks and [recorded demos](#your-first-run) require no credentials.
@@ -51,6 +51,7 @@ to edit the code or run the test suite.
 Both routes install the CLI, bundled recordings and required Python packages,
 including PyTorch. **The default local design workflow requires both gReLU and
 Ledidi.** The install commands below add both packages through the `ledidi` extra.
+The install with that extra and its import check ran on Linux x86_64 only, not on a Mac.
 An install without that extra omits both packages and does not prompt for them.
 Model checkpoints and reference genomes are separate downloads. A successful
 `uv pip check` verifies the declared dependencies of the installed packages.
@@ -89,10 +90,11 @@ received if it differs from the one below. If the sender provided a SHA-256
 checksum, compare it with the output of
 `shasum -a 256 agenticcre-0.1.0-py3-none-any.whl` before installing.
 
-The `[ledidi]` suffix in the last command selects the `ledidi` extra, which adds gReLU
-and Ledidi. A design run on a laptop needs both packages. The recorded demos need
-neither. If the pyBigWig compile fails, install the wheel without the suffix. You can
-add the extra later, as [A real design run](#a-real-design-run) describes.
+The last command below has a `[ledidi]` suffix. The suffix selects the `ledidi` extra,
+which adds gReLU and Ledidi. A design run on a laptop needs both packages. The recorded
+demos need neither. If that command fails while it compiles pyBigWig, install the wheel
+without the suffix. You can add the extra later, as
+[A real design run](#a-real-design-run) describes.
 
 ```bash
 uv venv --python 3.12 .venv
@@ -107,7 +109,7 @@ Continue to [Check the install](#check-the-install).
 The editable install includes development and test tools. It also includes the
 `ledidi` extra, which adds gReLU and Ledidi for a design run on a laptop. On a new Mac,
 Git may prompt you to install Apple's command line tools. Complete that step and retry
-the clone if needed. The install uses the same tools to compile pyBigWig.
+the clone if needed.
 
 ```bash
 git clone --depth 1 --branch main https://github.com/royerlab/agenticCRE.git
@@ -142,8 +144,9 @@ should print the same welcome screen. At 61 columns or wider, the terminal shows
 the seven-row **AGENTIC CRE** wordmark with violet **CRE**. Use `agenticcre --quiet`
 for the one-line version. Narrow terminals and redirected output use it automatically.
 
-If you installed the `ledidi` extra, also check the two imports that a design run needs.
-The command must print nothing. The first call took 10 to 30 seconds in the Linux test runs.
+If you installed the `ledidi` extra, also check the two imports that a design run on a
+laptop needs. The command below must print nothing. The first import took 10 to 30 seconds
+in the Linux test runs.
 
 ```bash
 python -c "import ledidi, grelu.sequence.format"
@@ -346,7 +349,7 @@ environment rather than the stored browser login.
 selects Ledidi, a gradient method that runs on CPU. The install commands under
 [Install](#install-macos-apple-silicon) add Ledidi and gReLU through the `ledidi` extra.
 An environment from `.[dev]` alone, or from the wheel with no `[ledidi]` suffix, has
-neither package. Add them:
+neither package. In that environment, add them:
 
 ```bash
 uv pip install --python .venv/bin/python -e '.[ledidi]'
@@ -833,21 +836,21 @@ The package includes the command line, the Python API and the six MCP servers. I
 the unpublished zebrafish discovery data and the optional gReLU runtime.
 The recorded demos ship inside the wheel at `agenticcre/_resources/data/demo/`, and
 `ism-demo`, `seeds-demo` and `design --demo` each exit 0 from an installed package with no
-checkout present. Install a PyTorch build for your machine before the `ledidi` extra, because the
-extra pins gReLU and chooses no PyTorch build for you:
+checkout present.
+
+The `ledidi` extra installs gReLU and Ledidi. A design run needs both packages on a host with
+no CUDA GPU and no SLURM. Install a PyTorch build for your machine before the extra, because
+the extra pins gReLU and chooses no PyTorch build for you:
 
 ```bash
 python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0   # CPU host
 python -m pip install "agenticcre[ledidi] @ git+https://github.com/royerlab/agenticCRE.git@main"
 ```
 
-From a source checkout, add `-c requirements/validation/grelu-bootstrap.txt` to the
-`agenticcre[ledidi]` command. It pins the three versions that the cross-platform inference
-check used.
-
-The `ledidi` extra installs gReLU and Ledidi. A design run needs both packages on a host with
-no CUDA GPU and no SLURM. If you installed the beta wheel, use
-`python -m pip install 'agenticcre[ledidi]'` in place of the `git+https` command.
+From a source checkout, add `-c requirements/validation/grelu-bootstrap.txt` to the second
+command. The file pins the three versions that the cross-platform inference check used.
+If you installed the beta wheel, replace the second command with
+`python -m pip install 'agenticcre[ledidi]'`.
 [Runtime and data availability](docs/reference/model-runtime-availability.md)
 
 Next, [set up access to the language model](#set-up-access-to-the-language-model). The sections
@@ -1137,8 +1140,8 @@ A PR shows the checks for its last tested revision. To check the code after a me
 A skip is how the suite reports that your machine lacks an optional package or a staged dataset.
 It is the expected outcome on a correct install, not a warning. Hundreds of tests skip on a laptop
 with no lab filesystem and no gReLU, and that is fine. The `ledidi` extra installs gReLU, so
-fewer tests skip with it: a Linux run on 2026-12-17 had 34 skips with the extra and 156
-without it.
+fewer tests skip with it. On a Linux cluster host that resolves part of the lab data, a run
+on 2026-12-17 had 34 skips with the extra and 156 without it.
 
 Do not compare your skip total against a number written down here. The total moves with every
 sprint and with whatever you happen to have installed, so it cannot tell you whether anything is
