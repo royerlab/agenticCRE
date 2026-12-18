@@ -46,7 +46,9 @@ def read_answer(console: Console, labels: list[str], *, multi: bool = False,
     else:
         prompt = "Number or text" if labels else "Your answer"
     raw = Prompt.ask(f"[agcre.accent]{prompt}[/agcre.accent]", console=console).strip()
-    if not raw:
+    parts = raw.split(",") if multi else [raw]
+    choices = [part.strip() for part in parts if part.strip()]
+    if not choices:
         raise EOFError("Question cancelled without an answer")
 
     def resolve(choice: str) -> str:
@@ -54,9 +56,7 @@ def read_answer(console: Console, labels: list[str], *, multi: bool = False,
             return labels[int(choice) - 1]
         return next((label for label in labels if label.casefold() == choice.casefold()), choice)
 
-    if multi:
-        return ", ".join(resolve(part.strip()) for part in raw.split(","))
-    return resolve(raw)
+    return ", ".join(resolve(choice) for choice in choices)
 
 
 def choose_option(console: Console, question: str, choices: list[str], index: int, total: int) -> str:
