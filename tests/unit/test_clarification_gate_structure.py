@@ -127,8 +127,8 @@ def test_a_missed_topic_is_named_in_the_denial():
     assert agent._result.metadata["clarification_topics_seen"] == [
         "experiment", "organism", "target_timepoint"]
     reason = _reason(hook)
-    assert "specificity" in reason
-    assert "organism" in reason
+    assert "Specificity" in reason
+    assert "Organism" in reason
 
 
 def test_the_denial_before_any_question_asks_for_the_batch():
@@ -152,10 +152,90 @@ PINNED_HEADERS = {
 }
 
 
+#: every marker the gate reads, stated here so adding one fails a test
+EXPECTED_MARKERS = {
+    "organism": ("organism", "species"),
+    "target_timepoint": ("target timepoint", "timepoint", "time point",
+                         "celltype", "cell type", "stage"),
+    "experiment": ("experiment", "assay", "readout"),
+    "specificity": ("specificity", "tolerance"),
+}
+
+
+def test_the_markers_are_the_ones_stated_here():
+    """A bare "target" was added once and every test stayed green (#754 review)."""
+    assert STARTUP_TOPIC_MARKERS == EXPECTED_MARKERS
+
+
 def test_the_prompt_pins_the_header_of_every_topic():
     for topic, header in PINNED_HEADERS.items():
         assert f"`{header}`" in CLARIFICATION_QUESTIONS, topic
         assert header.casefold() in STARTUP_TOPIC_MARKERS[topic], topic
+
+
+@pytest.mark.parametrize("header,question", [
+    ("Target gene", "Which gene should the enhancer be anchored to?"),
+    ("Insertion site", "Which safe-harbor target site should I use?"),
+])
+def test_a_question_about_a_target_does_not_claim_the_timepoint(header, question):
+    """A batch that never asked the timepoint must not open the gate."""
+    batch = [dict(item) for item in MEASURED_BATCH]
+    batch[1] = {"header": header, "question": question,
+                "options": [{"label": "a"}, {"label": "b"}]}
+
+    topics = StreamingUI._startup_topics(batch)
+
+    assert "target_timepoint" not in topics
+    assert topics != STARTUP_TOPICS_REQUIRED
+
+
+def test_the_imposter_batch_leaves_every_tool_denied():
+    ui, agent, hook = _ui()
+    batch = [dict(item) for item in MEASURED_BATCH]
+    batch[1] = {"header": "Target gene", "question": "Which gene?",
+                "options": [{"label": "shha"}, {"label": "tbxta"}]}
+
+    _ask(ui, {"questions": batch})
+
+    assert "user_clarification_complete" not in agent._result.metadata
+    assert _denied(hook) is True
+
+
+@pytest.mark.parametrize("order", [(0, 1, 2, 3), (3, 0, 1, 2), (3, 2, 1, 0)])
+def test_the_gate_does_not_depend_on_the_order_of_the_batch(order):
+    """The prompt calls question 4 "the off-target tolerance", which holds "target"."""
+    batch = [
+        {"header": "Organism", "question": "Which organism?", "options": [{"label": "a"}]},
+        {"header": "Target timepoint", "question": "Which celltype and when?",
+         "options": [{"label": "a"}]},
+        {"header": "Experiment", "question": "Which downstream experiment?",
+         "options": [{"label": "a"}]},
+        {"header": "Off-target tolerance", "question": "How strict?",
+         "options": [{"label": "a"}]},
+    ]
+
+    assert StreamingUI._startup_topics([batch[i] for i in order]) == STARTUP_TOPICS_REQUIRED
+
+
+def test_the_dry_run_fixture_headers_clear_the_gate():
+    """scripts/validation/cassette_agent_dry_run.py prescribes these headers."""
+    batch = [{"header": header, "question": "?", "options": [{"label": "a"}]}
+             for header in ("Organism", "Target timepoint", "Experiment", "Specificity")]
+
+    assert StreamingUI._startup_topics(batch) == STARTUP_TOPICS_REQUIRED
+
+
+def test_the_denial_names_the_pinned_header_not_the_internal_key():
+    ui, agent, hook = _ui()
+    batch = [dict(item) for item in MEASURED_BATCH]
+    batch[1] = {"header": "Budget", "question": "How many runs may I spend?",
+                "options": [{"label": "one"}, {"label": "two"}]}
+
+    _ask(ui, {"questions": batch})
+    reason = _reason(hook)
+
+    assert "Target timepoint" in reason
+    assert "target_timepoint" not in reason
 
 
 def test_a_batch_of_the_pinned_headers_clears_the_gate():

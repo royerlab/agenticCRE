@@ -753,10 +753,13 @@ log2FC, and no microscope is involved.
 # a single batched AskUserQuestion call. Each question maps directly to
 # a downstream choice:
 #
-#   1. Organism            -> model selection, atlas, ATAC source
-#   2. Celltype + timepoint-> biologist's atlas query target
-#   3. Downstream experiment-> objective function selection (table above)
-#   4. Specificity tolerance-> optimization stopping criterion
+#   1. Organism         -> model selection, atlas, ATAC source
+#   2. Target timepoint -> biologist's atlas query target
+#   3. Experiment       -> objective function selection (table above)
+#   4. Specificity      -> optimization stopping criterion
+#
+# Those four names are the question headers the gate reads. Keep them in
+# step with STARTUP_TOPIC_HEADERS in agenticcre.cli.stream.
 #
 # This block is gated by ``clarify_at_start`` on
 # ``AgenticCREAgent.__init__``. When False (e.g. M6 SLURM batch where
@@ -776,10 +779,10 @@ in hand.
 
 ### The four questions
 
-Set the `header` of each question to the word in bold below: `Organism`,
+Set the `header` of each question to the name in bold below: `Organism`,
 `Target timepoint`, `Experiment`, `Specificity`. The gate reads those headers
 to tell the four questions apart. A reworded header can leave the gate shut,
-and then every scientific tool is denied for the rest of the run.
+and then the gate denies every scientific tool for the rest of the run.
 
 1. **Organism** — choose one of:
    - zebrafish

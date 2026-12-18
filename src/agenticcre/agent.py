@@ -1582,7 +1582,8 @@ class AgenticCREAgent:
         (issue #753). The reason now names the topics the last batch carried
         and the ones it did not.
         """
-        from agenticcre.cli.stream import STARTUP_TOPICS_REQUIRED
+        from agenticcre.cli.stream import (STARTUP_TOPIC_HEADERS,
+                                            STARTUP_TOPICS_REQUIRED)
 
         seen = self._result.metadata.get("clarification_topics_seen")
         if not seen:
@@ -1591,9 +1592,14 @@ class AgenticCREAgent:
         missing = sorted(STARTUP_TOPICS_REQUIRED - set(seen))
         if not missing:
             return "Answer the start-of-run clarification before scientific work."
-        return (f"The start-of-run batch covered {', '.join(seen)}. Ask again in one "
-                f"AskUserQuestion call, and give each missing topic its own question "
-                f"with that word in the header: {', '.join(missing)}.")
+        # Name the pinned header, not the internal key. The model has to write
+        # the header, and "target_timepoint" is not a header it should write.
+        headers = [STARTUP_TOPIC_HEADERS.get(topic, topic) for topic in missing]
+        covered = [STARTUP_TOPIC_HEADERS.get(topic, topic) for topic in seen]
+        return (f"The start-of-run batch covered {', '.join(covered)}. "
+                f"Ask the four questions again in one AskUserQuestion call. "
+                f"Give each missing topic its own question, under this header: "
+                f"{', '.join(headers)}.")
 
     def _parse_tool_output(self, raw: Any) -> Optional[Dict[str, Any]]:
         """Compatibility wrapper for the shared SDK/MCP normalization."""

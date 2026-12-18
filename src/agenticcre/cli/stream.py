@@ -39,25 +39,40 @@ ISM_RATIO_EPSILON = 0.01
 # Background polling interval for ISM viewers (seconds).
 _VIEWER_POLL_INTERVAL = 2.0
 
-#: Marker that identifies the design-plan question. The orchestrator prompt
-#: pins it on the question header. The gate reads this marker and the option
-#: order, never the option wording, because the model writes the labels.
-#: Asserted equal to the prompt text by tests/unit/test_plan_gate_structure.py.
 #: the four start-of-run topics, each with the markers that name it. The
 #: orchestrator prompt pins a header per topic, and the first marker of each
 #: topic is that header, casefolded. The rest catch a header the model reworded.
 #: Order decides which topic a question claims when it names more than one.
+#:
+#: Every marker must be specific to its topic. A bare "target" was here and it
+#: broke the gate two ways, both measured: an "Insertion site" question asking
+#: about a target site claimed the timepoint slot and opened the gate on a batch
+#: that never asked the timepoint, and the prompt's own "off-target tolerance"
+#: claimed it too, so four correct questions left the gate shut when the
+#: specificity question came first.
 STARTUP_TOPIC_MARKERS = {
     "organism": ("organism", "species"),
     "target_timepoint": ("target timepoint", "timepoint", "time point",
-                         "celltype", "cell type", "stage", "target"),
+                         "celltype", "cell type", "stage"),
     "experiment": ("experiment", "assay", "readout"),
     "specificity": ("specificity", "tolerance"),
+}
+
+#: the header the orchestrator prompt tells the model to write, per topic
+STARTUP_TOPIC_HEADERS = {
+    "organism": "Organism",
+    "target_timepoint": "Target timepoint",
+    "experiment": "Experiment",
+    "specificity": "Specificity",
 }
 
 #: the topics the gate needs before scientific work starts
 STARTUP_TOPICS_REQUIRED = frozenset(STARTUP_TOPIC_MARKERS)
 
+#: Marker that identifies the design-plan question. The orchestrator prompt
+#: pins it on the question header. The gate reads this marker and the option
+#: order, never the option wording, because the model writes the labels.
+#: Asserted equal to the prompt text by tests/unit/test_plan_gate_structure.py.
 PLAN_QUESTION_MARKER = "design plan"
 
 #: the two signals that may open or close the gate. The question text is a
@@ -557,12 +572,12 @@ class StreamingUI:
         """Identify the four required start-of-run fields in one SDK batch.
 
         Each question claims at most one topic, and it claims it from the
-        header first. The model writes the question text for a person to read,
-        so a sentence that names two topics used to fill two slots: a live run
-        on 2026-12-18 had its "Experiment" question claim both `experiment`
-        and `specificity`, and its "Timepoint" question claim nothing, because
-        the old rule wanted a target word and a time word in one string. The
-        gate never cleared and the run called no scientific tool (issue #753).
+        header first. The model writes the question text for a person to read.
+        A sentence that named two topics used to fill two slots. In a live run
+        on 2026-12-18 the "Experiment" question claimed both `experiment` and
+        `specificity`. The "Timepoint" question claimed nothing, because the
+        old rule wanted a target word and a time word in one string. The gate
+        never cleared and the run called no scientific tool (issue #753).
 
         Pass one reads the header, which the orchestrator prompt pins. Pass two
         reads the header and the question together, for a question whose header
