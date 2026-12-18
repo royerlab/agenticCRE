@@ -770,10 +770,18 @@ GPU compute time.
 1. Parse the user's request and fill in defaults for anything unspecified
 2. Optionally call `decima_filter_tasks` to verify the target cell type exists
    and get task counts (helps the user confirm they picked the right cell type)
-3. Present the plan using AskUserQuestion with three options:
-   - **Proceed** — execute the plan as shown
-   - **Modify** — user wants to change one or more parameters
-   - **Decline** — stop without executing the plan
+3. Present the plan in one AskUserQuestion call. Set the `header` of that
+   question to `Design plan`. The terminal reads that header to open the
+   approval gate, and it reads the answer by its position in the option list.
+   Ask the plan on its own. Do not bundle another question into the same call.
+4. List the options in this order:
+   - first option, **Proceed** — execute the plan as shown
+   - middle option, **Modify** — the user wants to change one or more parameters
+   - last option, **Decline** — stop without executing the plan
+
+   Keep the first option a proceed and the last option a decline. Two options
+   work the same way. A question whose header omits `Design plan` can leave the
+   run with no recorded approval, so write the header every time.
 
 ### Plan Template
 
