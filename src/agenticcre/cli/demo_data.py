@@ -18,10 +18,7 @@ from typing import Any, Dict, List, Optional
 
 import pandas as pd
 
-from agenticcre.data import paths
-
-
-SHIPPED_DEMO_TRAJECTORIES = ("adaxial", "mhb")
+from .recordings import SHIPPED_DEMO_TRAJECTORIES as SHIPPED_DEMO_TRAJECTORIES, shipped_demo_dir
 
 
 @dataclass
@@ -376,21 +373,6 @@ def load_prerun_results(data_dir: Path) -> PrerunData:
         final_specificity=final_specificity,
         total_rounds=total_rounds,
     )
-
-
-def shipped_demo_dir(name: str = "adaxial") -> Path:
-    """Directory of a shipped demo trajectory, in a checkout or in a wheel.
-
-    ``setup.py`` lists each ``data/demo/<name>/trajectory.csv`` in
-    ``RUNTIME_RESOURCES``, which ``build_py`` copies into
-    ``agenticcre/_resources``, so ``repo_path`` finds it either way.
-    """
-    if name not in SHIPPED_DEMO_TRAJECTORIES:
-        raise ValueError(
-            f"Unknown demo trajectory {name!r}; this package ships "
-            f"{', '.join(SHIPPED_DEMO_TRAJECTORIES)}."
-        )
-    return paths.repo_path("data", "demo", name)
 
 
 def get_default_demo_data_dir() -> Path:
