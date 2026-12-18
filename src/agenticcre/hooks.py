@@ -683,12 +683,19 @@ class FileLoggingHooks:
         sub-agent call.
 
         A record that names no tool and carries no ``tool_use_id`` tells a
-        reader nothing, so it is refused. ``tool_record_drops`` counts each
+        reader nothing, so it is refused. The exception is such a record
+        that reports an error. ``scripts/check_design_acceptance.py`` fails
+        a session on any record with ``is_error`` True, with or without an
+        id, so that record is written. ``tool_record_drops`` counts each
         refusal by reason.
         """
         if not self.tool_calls_file:
             return False
-        if not record.get("tool_use_id") and not record.get("tool_name"):
+        if (
+            not record.get("tool_use_id")
+            and not record.get("tool_name")
+            and record.get("is_error") is not True
+        ):
             self.tool_record_drops["unidentified"] += 1
             return False
         if self._is_duplicate_tool_record(record):

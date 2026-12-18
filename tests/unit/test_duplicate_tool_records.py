@@ -158,6 +158,25 @@ def test_a_record_with_no_id_and_no_tool_name_is_not_written(hooks):
     assert hooks.tool_record_drops == {"duplicate": 0, "unidentified": 1}
 
 
+def test_a_record_with_no_id_and_no_tool_name_that_reports_an_error_is_written(hooks):
+    """The gate must not be able to drop a failure.
+
+    ``scripts/check_design_acceptance.py`` fails a session when any record
+    holds ``is_error`` True, and it does not ask for an id. The hook's own
+    close writes ``is_error: False`` as a constant, so this record can be
+    the only failure signal in the file. In two real sessions all 42
+    records of this shape reported no error; the rule is for the one that
+    does.
+    """
+    written = _agent_end(hooks, None, is_error=True)
+
+    assert written is True
+    records = _records(hooks)
+    assert len(records) == 1
+    assert records[0]["is_error"] is True
+    assert hooks.tool_record_drops == {"duplicate": 0, "unidentified": 0}
+
+
 def test_a_record_with_no_id_but_a_tool_name_is_written(hooks):
     """It cannot be paired, but it still names what ran."""
     assert _agent_end(hooks, None, tool_name=TOOL) is True
@@ -393,6 +412,27 @@ async def test_a_different_record_at_the_remembered_position_is_left_alone(hooks
 
     assert hooks.tool_calls_file.read_text() == swapped
     assert "agent_role" not in _records(hooks)[0]
+
+
+@pytest.mark.asyncio
+async def test_a_shorter_record_at_the_remembered_position_is_left_alone(hooks):
+    """Same event and same call id, but not the bytes the gate wrote.
+
+    A shorter line there means the remembered length runs into the next
+    line. The read then holds more than one record and does not parse, so
+    the merge stops.
+    """
+    await hooks.pre_tool_use({"tool_name": TOOL}, "toolu_1", {})
+    await hooks.pre_tool_use({"tool_name": OTHER}, "toolu_2", {})
+    lines = hooks.tool_calls_file.read_text().splitlines(keepends=True)
+    shorter = json.dumps({"event": "tool_start", "tool_use_id": "toolu_1"}) + "\n"
+    assert len(shorter) < len(lines[0])
+    changed = shorter + lines[1]
+    hooks.tool_calls_file.write_text(changed)
+
+    _agent_start_as(hooks, "toolu_1", "ai-ml-scientist", "parent_a")
+
+    assert hooks.tool_calls_file.read_text() == changed
 
 
 # =====================================================================
