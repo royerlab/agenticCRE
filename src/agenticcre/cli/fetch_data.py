@@ -32,9 +32,13 @@ checksum and no file is listed. It does not change the exit code.
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import os
 import re
+import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 from typing import List, Optional, Tuple
 
@@ -242,17 +246,209 @@ def verify_file(path: Path, expected: Tuple[str, str], *, delete_on_mismatch: bo
 # Download backends (network; not exercised by the offline test suite)
 # ---------------------------------------------------------------------------
 
+# A transient server answer must not end a multi-gigabyte download. These
+# constants are module-level so a test can set them without a real wait.
+_RETRY_ATTEMPTS = 5          # total tries, the first one included
+_RETRY_BASE_DELAY = 2.0      # seconds before the second try; doubles each time
+_RETRY_MAX_WAIT = 120.0      # upper bound on one wait, Retry-After included
+_RETRY_CODES = frozenset({429, 500, 502, 503, 504})
+# Seconds a socket may stay silent before it raises TimeoutError. The retry
+# loop then treats the stall as a transient failure. It is not a limit on the
+# length of a download.
+_DOWNLOAD_TIMEOUT = 60.0
+# Why a resumed download starts again. Each sentence reaches the console, and
+# tests/unit/test_fetch_data_retry.py asserts the text.
+_STALE_FILE = ("The file on the server changed. "
+               "The download starts again from the first byte.")
+_WRONG_RANGE = ("The server sent a different part of the file. "
+                "The download starts again from the first byte.")
+
+
+def _retry_after(exc: urllib.error.HTTPError) -> Optional[float]:
+    """Seconds from a ``Retry-After`` header that holds an integer, else None."""
+    headers = getattr(exc, "headers", None)
+    raw = headers.get("Retry-After") if headers is not None else None
+    if raw is None:
+        return None
+    try:
+        seconds = int(str(raw).strip())
+    except ValueError:  # an HTTP-date, or garbage: back off exponentially instead
+        return None
+    return float(seconds) if seconds >= 0 else None
+
+
+def _retry_delay(exc: BaseException, attempt: int) -> Optional[float]:
+    """Seconds to wait after failed try number ``attempt``, or None if it is final."""
+    if isinstance(exc, urllib.error.HTTPError):
+        if exc.code not in _RETRY_CODES:
+            return None
+        wait = _retry_after(exc)
+        if wait is None:
+            wait = _RETRY_BASE_DELAY * 2 ** (attempt - 1)
+        return min(wait, _RETRY_MAX_WAIT)
+    transient = (
+        urllib.error.URLError, ConnectionError, TimeoutError, http.client.IncompleteRead,
+    )
+    if isinstance(exc, transient):
+        return min(_RETRY_BASE_DELAY * 2 ** (attempt - 1), _RETRY_MAX_WAIT)
+    return None
+
+
+def _describe_failure(exc: BaseException) -> str:
+    from rich.markup import escape
+
+    if isinstance(exc, urllib.error.HTTPError):
+        return f"HTTP {exc.code}"
+    return escape(f"Network error ({getattr(exc, 'reason', None) or type(exc).__name__})")
+
+
+def _with_retries(action):
+    """Call ``action()``; retry a transient failure with backoff, then re-raise."""
+    attempts = max(1, _RETRY_ATTEMPTS)
+    for attempt in range(1, attempts + 1):
+        try:
+            return action()
+        except Exception as exc:  # noqa: BLE001 - classified by _retry_delay
+            wait = _retry_delay(exc, attempt)
+            if wait is None or attempt >= attempts:
+                raise
+            console.print(
+                f"  [yellow]{_describe_failure(exc)}. "
+                f"Attempt {attempt + 1} of {attempts} starts in {wait:g} s.[/]"
+            )
+            time.sleep(wait)
+
+
+def _validator(headers) -> str:
+    """The strong validator of a response: its ETag, else its Last-Modified, else "".
+
+    A weak ETag (``W/"..."``) cannot satisfy ``If-Range``, so it does not count.
+    """
+    if headers is None:
+        return ""
+    etag = (headers.get("ETag") or "").strip()
+    if etag and not etag.startswith("W/"):
+        return etag
+    return (headers.get("Last-Modified") or "").strip()
+
+
+def _range_start(headers) -> Optional[int]:
+    """The first byte offset that ``Content-Range`` names, or ``None``.
+
+    RFC 9110 requires a 206 to carry ``Content-Range: bytes <first>-<last>/<len>``.
+    A header that is absent, malformed, or unsatisfied (``bytes */18``) gives
+    ``None``. ``None`` never equals an offset, so the caller starts over rather
+    than append a part of the file it did not ask for. A server answered
+    ``Range: bytes=4-`` with the whole body under a 206 and the code appended
+    it, which left 22 bytes of an 18-byte file.
+    """
+    if headers is None:
+        return None
+    match = re.match(r"\s*bytes\s+(\d+)\s*-", str(headers.get("Content-Range") or ""),
+                     re.IGNORECASE)
+    return int(match.group(1)) if match else None
+
+
+def _write_marker(marker: Path, url: str, validator: str) -> None:
+    """Record which file the ``.part`` holds: the URL on line 1, the validator on line 2."""
+    marker.write_text(f"{url}\n{validator}\n", encoding="utf-8")
+
+
+def _resume_state(url: str, tmp: Path, marker: Path) -> Tuple[int, str]:
+    """Return ``(bytes, validator)`` that a ``Range`` request may resume, else ``(0, "")``.
+
+    The marker file holds two lines: the URL that wrote ``tmp``, then the
+    ``ETag`` or ``Last-Modified`` value of that response. A ``.part`` resumes
+    only when the marker names this ``url`` and carries a validator. A missing
+    marker, another URL, or a marker with no validator line (the format of
+    earlier versions) restarts from byte zero.
+    """
+    try:
+        size = tmp.stat().st_size
+        lines = marker.read_text(encoding="utf-8").split("\n")
+    except (OSError, ValueError):
+        return 0, ""
+    validator = lines[1].strip() if len(lines) > 1 else ""
+    if size and lines[0] == url and validator:
+        return size, validator
+    return 0, ""
+
+
+def _restart_part(url: str, tmp: Path, marker: Path) -> None:
+    tmp.unlink(missing_ok=True)
+    marker.unlink(missing_ok=True)
+    return _fetch_part(url, tmp, marker)
+
+
+def _fetch_part(url: str, tmp: Path, marker: Path) -> None:
+    """One try: write ``url`` into ``tmp``, resuming a partial file when allowed.
+
+    A resume sends ``Range`` with ``If-Range: <validator>``. A server whose file
+    changed answers 200 with the whole body, and this function truncates ``tmp``.
+    """
+    import shutil
+
+    offset, saved = _resume_state(url, tmp, marker)
+    request = urllib.request.Request(url)
+    if offset:
+        request.add_header("Range", f"bytes={offset}-")
+        request.add_header("If-Range", saved)
+    try:
+        resp_cm = urllib.request.urlopen(request, timeout=_DOWNLOAD_TIMEOUT)  # noqa: S310
+    except urllib.error.HTTPError as exc:
+        if exc.code == 416 and offset:  # the saved bytes do not fit the file: start over
+            console.print(
+                "  [yellow]The server rejects the saved bytes. "
+                "The download starts again from the first byte.[/]"
+            )
+            return _restart_part(url, tmp, marker)
+        raise
+    with resp_cm as resp:
+        headers = getattr(resp, "headers", None)
+        current = _validator(headers)
+        resumed = bool(offset) and getattr(resp, "status", None) == 206
+        if resumed and current != saved:
+            # A server that ignores If-Range sent the tail of a different file.
+            # An empty `current` counts: a response that carries no validator,
+            # or only a weak one, cannot show that the file is the saved one.
+            stale = _STALE_FILE
+        elif resumed and _range_start(headers) != offset:
+            stale = _WRONG_RANGE
+        else:
+            stale = ""
+            if resumed:
+                console.print(f"  resuming at byte {offset}")
+                mode, validator = "ab", saved
+            else:
+                if offset:
+                    console.print(
+                        "  [yellow]The server ignores the range request. "
+                        "The download starts again from the first byte.[/]"
+                    )
+                mode, validator = "wb", current
+            _write_marker(marker, url, validator)
+            with open(tmp, mode) as out:
+                shutil.copyfileobj(resp, out)
+    if stale:
+        console.print(f"  [yellow]{stale}[/]")
+        return _restart_part(url, tmp, marker)
+
+
 def _stream_to(url: str, dest: Path, *, gunzip: bool = False) -> None:
-    """Stream ``url`` into ``dest`` via a ``.part`` file, optionally gunzipping."""
+    """Stream ``url`` into ``dest`` via a ``.part`` file, optionally gunzipping.
+
+    A transient failure retries with backoff. A retry, and a later run, resumes
+    the ``.part`` file with a ``Range`` request when this same ``url`` wrote it.
+    """
     import gzip
     import shutil
-    import urllib.request
 
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(dest.suffix + ".part")
+    marker = tmp.with_name(tmp.name + ".url")
     console.print(f"  downloading {url}\n           -> {dest}")
-    with urllib.request.urlopen(url) as resp, open(tmp, "wb") as out:  # noqa: S310
-        shutil.copyfileobj(resp, out)
+    _with_retries(lambda: _fetch_part(url, tmp, marker))
+    marker.unlink(missing_ok=True)
     if gunzip:
         with gzip.open(tmp, "rb") as gz, open(dest, "wb") as out:
             shutil.copyfileobj(gz, out)
@@ -360,10 +556,11 @@ def pick_zenodo_file(record: dict, filename: str) -> dict:
 
 
 def _http_json(url: str, timeout: int = 30) -> dict:
-    import urllib.request
+    def fetch() -> dict:
+        with urllib.request.urlopen(url, timeout=timeout) as resp:  # noqa: S310
+            return json.loads(resp.read().decode("utf-8"))
 
-    with urllib.request.urlopen(url, timeout=timeout) as resp:  # noqa: S310
-        return json.loads(resp.read().decode("utf-8"))
+    return _with_retries(fetch)
 
 
 def _download_zenodo(rec: dict, dest: Path) -> Optional[Tuple[str, str]]:
@@ -383,7 +580,8 @@ def _download_zenodo(rec: dict, dest: Path) -> Optional[Tuple[str, str]]:
             "to the one this artifact means."
         )
 
-    url = zenodo_file_url(record_id, filename)
+    direct_url = zenodo_file_url(record_id, filename)
+    url = direct_url
     published = None
     try:
         record = _http_json(f"{ZENODO_API}/{record_id}")
@@ -396,7 +594,16 @@ def _download_zenodo(rec: dict, dest: Path) -> Optional[Tuple[str, str]]:
         url = (entry.get("links") or {}).get("self") or url
         published = parse_checksum(entry.get("checksum"))
 
-    _stream_to(url, dest)
+    try:
+        _stream_to(url, dest)
+    except (OSError, http.client.HTTPException) as exc:
+        if url == direct_url:
+            raise
+        console.print(
+            f"  [yellow]The record link failed ({_describe_failure(exc)}). "
+            "The download now uses the direct file URL.[/]"
+        )
+        _stream_to(direct_url, dest)
     return published
 
 
