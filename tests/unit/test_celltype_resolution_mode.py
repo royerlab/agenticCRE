@@ -42,12 +42,15 @@ def test_headless_block_has_commitment_rule():
     assert "type II pneumocyte" in h  # the AT1/AT2 worked example
 
 
-def test_substring_block_requires_tool_not_prose():
-    # substring (interactive) must route disambiguation through the
-    # AskUserQuestion TOOL (not a prose question) and commit if non-interactive.
+def test_substring_block_escalates_rather_than_stopping_at_prose():
+    # substring (interactive) must route disambiguation through the escalation
+    # token (not a prose question) and commit if non-interactive. The token
+    # renders to AskUserQuestion for the orchestrator and to a hand-back for a
+    # sub-agent, which holds no question tool (issue #737).
     P.apply_celltype_resolution_mode(interactive=True)
     h = _human()
-    assert "Ask via the tool, not prose" in h
+    assert "Escalate, never stop at prose" in h
+    assert P.CLARIFY_ROUTE_TOKEN in h
     assert "COMMIT to the single most-defensible target" in h
 
 

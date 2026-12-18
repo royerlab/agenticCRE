@@ -529,7 +529,9 @@ def test_multitarget_protocol_keeps_the_headless_commit_rule(tmp_path):
     assert "COMMIT" in prompt
     assert "prose is not answered at all" in prompt
     assert "most-defensible target" in prompt
-    assert 'ToolSearch(query="select:AskUserQuestion", max_results=1)' in prompt
+    # The sub-agent holds no question tool, so it escalates instead of asking
+    # (issue #737).
+    assert "choice back to the orchestrator ONCE" in prompt
 
 
 # ---------------------------------------------------------------------------

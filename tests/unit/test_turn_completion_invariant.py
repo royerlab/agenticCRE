@@ -378,8 +378,10 @@ HEADLESS_RULES_ONCE = (
     "COMMIT, and record your reasoning",
     # the prose-bypass line (the sentinel fires on the tool call, not on prose)
     "a question asked as prose is not answered at all",
-    # AskUserQuestion is deferred: it must be loaded before the first call
-    'ToolSearch(query="select:AskUserQuestion", max_results=1)',
+    # The sub-agent holds no question tool, so an ambiguous label goes back
+    # to the orchestrator (issue #737). It used to be told to load
+    # AskUserQuestion with ToolSearch, which it also does not hold.
+    "hand that one choice back to the orchestrator ONCE",
 )
 
 

@@ -32,6 +32,8 @@ from claude_agent_sdk import AgentDefinition
 from agenticcre.construct.reporter_import import CASSETTE_LEDIDI_SCORES, resolve_cassette_ledidi_objective
 
 from agenticcre.sdk.prompts import (
+    render_clarification_route,
+    SUBAGENT_CLARIFICATION_HANDBACK,
     ORGANISM_CONTEXT,
     TIERED_REASONING_REQUIREMENTS,
     REASONING_PATTERNS,
@@ -242,8 +244,9 @@ knowledge.
 - Human: use ``mammalian_list_celltypes(model="census", organism="human", ...)``
   first; it wraps CZ CELLxGENE Census and keeps organism naming consistent.
 - Mouse: use ``mammalian_list_celltypes(model="census", organism="mouse", ...)``.
-- If the cell type is ambiguous (e.g. "brain"), DO NOT GUESS. Ask the
-  orchestrator to clarify via ``AskUserQuestion``.
+- If the cell type is ambiguous (e.g. "brain"), DO NOT GUESS. Hand the
+  candidate labels back to the orchestrator, which holds the question tool,
+  and name your own most-defensible choice.
 
 ### Q2 — Anchor genes: which marker genes drive this cell type?
 - For local zebrafish workflows: call ``de_analysis(celltype=..., timepoint=...)`` on the
@@ -435,6 +438,8 @@ def get_biologist_agent(organism: str = "zebrafish") -> AgentDefinition:
     prompt = prompt + "\n\n" + TURN_COMPLETION_INVARIANT
 
     prompt = render_zebrafish_tokens(prompt, _zf_facts)
+    # No role sub-agent holds AskUserQuestion or ToolSearch (issue #737).
+    prompt = render_clarification_route(prompt, holds_question_tool=False)
 
     return AgentDefinition(
         description=(
@@ -768,6 +773,8 @@ def get_ai_ml_scientist_agent(organism: str = "zebrafish", *, optimizer: Optiona
     prompt = prompt + "\n\n" + TURN_COMPLETION_INVARIANT
 
     prompt = render_zebrafish_tokens(prompt, _zf_facts)
+    # No role sub-agent holds AskUserQuestion or ToolSearch (issue #737).
+    prompt = render_clarification_route(prompt, holds_question_tool=False)
 
     return AgentDefinition(
         description=(
@@ -1232,6 +1239,8 @@ def get_comp_biologist_agent(organism: str = "zebrafish") -> AgentDefinition:
     prompt = prompt + "\n\n" + TURN_COMPLETION_INVARIANT
 
     prompt = render_zebrafish_tokens(prompt, _zf_facts)
+    # No role sub-agent holds AskUserQuestion or ToolSearch (issue #737).
+    prompt = render_clarification_route(prompt, holds_question_tool=False)
 
     return AgentDefinition(
         description=(
@@ -1323,7 +1332,11 @@ def get_design_specialist(organism: str = "zebrafish") -> AgentDefinition:
     _zf_facts = refresh_zebrafish_checkpoint_context()
     org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
     prompt = render_zebrafish_tokens(
-        DESIGN_SPECIALIST_PROMPT + "\n" + org_info["context"], _zf_facts
+        render_clarification_route(
+            DESIGN_SPECIALIST_PROMPT + "\n" + org_info["context"],
+            holds_question_tool=False,
+        ),
+        _zf_facts,
     )
 
     return AgentDefinition(
@@ -1414,7 +1427,11 @@ def get_analysis_specialist(organism: str = "zebrafish") -> AgentDefinition:
     _zf_facts = refresh_zebrafish_checkpoint_context()
     org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
     prompt = render_zebrafish_tokens(
-        ANALYSIS_SPECIALIST_PROMPT + "\n" + org_info["context"], _zf_facts
+        render_clarification_route(
+            ANALYSIS_SPECIALIST_PROMPT + "\n" + org_info["context"],
+            holds_question_tool=False,
+        ),
+        _zf_facts,
     )
 
     return AgentDefinition(
@@ -1497,7 +1514,11 @@ def get_validation_specialist(organism: str = "zebrafish") -> AgentDefinition:
     _zf_facts = refresh_zebrafish_checkpoint_context()
     org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
     prompt = render_zebrafish_tokens(
-        VALIDATION_SPECIALIST_PROMPT + "\n" + org_info["context"], _zf_facts
+        render_clarification_route(
+            VALIDATION_SPECIALIST_PROMPT + "\n" + org_info["context"],
+            holds_question_tool=False,
+        ),
+        _zf_facts,
     )
 
     return AgentDefinition(
@@ -1821,6 +1842,8 @@ single-tool queries (e.g. ``list_celltypes`` or ``mammalian_list_celltypes``).
 
 {org_info['context']}
 
+{SUBAGENT_CLARIFICATION_HANDBACK}
+
 ## Output Format
 
 When presenting a designed sequence:
@@ -1851,7 +1874,9 @@ Next Steps:
 - [recommendations]
 ```
 """
-    return render_zebrafish_tokens(prompt, _zf_facts)
+    return render_clarification_route(
+        render_zebrafish_tokens(prompt, _zf_facts), holds_question_tool=True,
+    )
 
 
 # ---------------------------------------------------------------------------

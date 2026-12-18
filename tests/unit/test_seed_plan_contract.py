@@ -322,15 +322,17 @@ def test_reported_scores_must_name_the_checkpoint_and_the_stage(ml_prompt):
 def test_the_headless_rules_survived_the_rewrite(ml_prompt):
     """These three lines are load-bearing.
 
-    Each one has its own incident behind it: the commit-never-defer rule cut
-    ungrounded NONE returns from 5/15 to 1/15, the prose-question line closed
-    the path around the AskUserQuestion sentinel, and the ToolSearch line is
-    what makes the deferred tool resolvable at all.
+    The commit-never-defer rule cut ungrounded NONE returns from 5/15 to 1/15.
+    The prose-question line closed the path around the AskUserQuestion
+    sentinel. The third line sends an ambiguous label back to the
+    orchestrator: this sub-agent holds no question tool, so the earlier
+    instruction to load one with ToolSearch could not be obeyed (issue #737).
     """
     assert "COMMIT, and record your reasoning" in ml_prompt
     assert "a question asked as\nprose is not answered at all" in ml_prompt or \
         "question asked as prose is not answered at all" in " ".join(ml_prompt.split())
-    assert 'ToolSearch(query="select:AskUserQuestion", max_results=1)' in ml_prompt
+    assert "choice back to the orchestrator ONCE" in ml_prompt
+    assert "AskUserQuestion" not in ml_prompt
 
 
 @pytest.fixture(autouse=True)
