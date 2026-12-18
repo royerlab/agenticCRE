@@ -41,8 +41,15 @@ TSS = 2048
 N_TASKS = 6
 ELEMENT_LEN = 160
 
-#: Characters that must never appear in a generated filename. The measured
-#: defect put three of them there at once.
+#: Characters that must never reach a filename FROM A LIST ARGUMENT. The
+#: measured defect put three of them there at once.
+#:
+#: Not "never appear in a generated filename", which is what this said and
+#: which is false. A space reaches the filename whenever the cell type
+#: carries one, because `_fs_token` passes a plain string through unchanged
+#: to keep every pre-change name byte-identical:
+#:   optimization_history_ledidi_midbrain-hindbrain boundary_16hpf_....csv
+#: That is deliberate and `test_stage_list_surface.py` pins it.
 UNSAFE_IN_A_PATH = set("[]'\" ,")
 
 
@@ -263,15 +270,67 @@ def test_the_new_field_is_not_a_new_knob(monkeypatch):
 # This reads the source for the raw interpolation instead. It is a weaker kind
 # of evidence than a run, and it is the evidence available here.
 
-def test_no_optimizer_auto_names_a_csv_from_a_raw_argument():
-    """The defect, stated as the pattern that produced it.
+def _raw_argument_offenders(text, filename):
+    """Every f-string that builds an ``optimization_history_`` name from a
+    bare ``target_celltype`` or ``timepoint``.
 
-    `{target_celltype}` or `{timepoint}` inside an `optimization_history_`
-    f-string is the exact expression that wrote
+    Reads the parse tree, not the characters. The regex this replaced was
+    ``optimization_history_[^"\\n]*\\{(target_celltype|timepoint)\\}``,
+    whose ``[^"\\n]*`` crosses neither a quote nor a newline, so it saw only
+    the single-line f-string the defect originally had. A review measured what
+    that missed: the multi-line concatenation THIS repository now writes was
+    invisible to it, and restoring the exact #773 defect in
+    ``multi_init_tools.py`` and ``similarity_optimize_tools.py`` passed the
+    whole unit suite -- 4975 tests green with the defect back in two modules.
+
+    Adjacent string literals and f-strings concatenate into one ``JoinedStr``
+    node, so the prefix and the interpolation sit in the same node however the
+    source is wrapped.
+
+    WHAT THIS STILL DOES NOT CATCH, said plainly so the next reader does not
+    assume more than it gives: an argument copied to another local first
+    (``tgt = target_celltype``), ``str.format``, percent formatting, and a
+    name built by concatenating separate statements. Those are caught only by
+    runtime tests, which exist for ``ledidi_optimize`` alone.
+    """
+    import ast
+
+    offenders = []
+    tree = ast.parse(text, filename=filename)
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.JoinedStr):
+            continue
+        names_a_csv = any(
+            isinstance(part, ast.Constant)
+            and isinstance(part.value, str)
+            and "optimization_history_" in part.value
+            for part in node.values
+        )
+        if not names_a_csv:
+            continue
+        for part in node.values:
+            if not isinstance(part, ast.FormattedValue):
+                continue
+            if (isinstance(part.value, ast.Name)
+                    and part.value.id in {"target_celltype", "timepoint"}):
+                offenders.append(
+                    f"{filename}:{part.lineno}: raw {{{part.value.id}}}"
+                )
+    return offenders
+
+
+def test_no_optimizer_auto_names_a_csv_from_a_raw_argument():
+    """The defect, stated as the expression that produced it.
+
+    A bare ``target_celltype`` or ``timepoint`` interpolated into an
+    ``optimization_history_`` name is the exact expression that wrote
     ``..._notochord_['24hpf']_20261218_114835.csv``.
+
+    ``multi_init`` and ``similarity_optimize`` need a model to run, so no test
+    here drives them. This reads their source instead. It is a weaker kind of
+    evidence than a run, and it is the evidence available.
     """
     import pathlib
-    import re
     import agenticcre.sdk.tools as tools_pkg
 
     root = pathlib.Path(tools_pkg.__file__).parent
@@ -279,7 +338,6 @@ def test_no_optimizer_auto_names_a_csv_from_a_raw_argument():
         "decima_tools.py", "ledidi_tools.py",
         "multi_init_tools.py", "similarity_optimize_tools.py",
     ]
-    raw = re.compile(r'optimization_history_[^"\n]*\{(target_celltype|timepoint)\}')
 
     checked = 0
     offenders = []
@@ -287,29 +345,66 @@ def test_no_optimizer_auto_names_a_csv_from_a_raw_argument():
         path = root / name
         assert path.exists(), f"{name} moved; update this list"
         text = path.read_text()
-        # The guard must be able to fire. A pattern that matches nothing is
+        # The guard must be able to fire. A check that matches nothing is
         # indistinguishable from a clean tree.
         assert "optimization_history_" in text, f"{name} no longer names a CSV"
         checked += 1
-        for line_no, line in enumerate(text.splitlines(), 1):
-            if raw.search(line):
-                offenders.append(f"{name}:{line_no}: {line.strip()}")
+        offenders.extend(_raw_argument_offenders(text, name))
 
     assert checked == 4, checked
-    assert not offenders, "raw argument in a trajectory CSV name:\n" + "\n".join(offenders)
+    assert not offenders, (
+        "raw argument in a trajectory CSV name:\n" + "\n".join(offenders)
+    )
 
 
-def test_that_guard_fires_on_the_expression_it_forbids():
-    """Proves the pattern above is not a filter that matches nothing."""
-    import re
-    raw = re.compile(r'optimization_history_[^"\n]*\{(target_celltype|timepoint)\}')
-    measured = (
+RAW_SHAPES = {
+    "A the measured defect, one line": (
         'output_csv = f"optimization_history_ledidi_'
         '{target_celltype}_{timepoint}_{timestamp}.csv"'
-    )
-    assert raw.search(measured)
-    fixed = (
-        '"optimization_history_ledidi_"\n'
-        'f"{_fs_token(target_celltype, fallback=\'target\')}_"'
-    )
-    assert not raw.search(fixed)
+    ),
+    "B this repository's own shape, raw argument restored": (
+        'output_csv = (\n'
+        '    "optimization_history_multi_init_"\n'
+        '    f"{target_celltype}_"\n'
+        '    f"{timepoint}_"\n'
+        '    f"{timestamp}.csv"\n'
+        ')'
+    ),
+    "C adjacent literals on one line": (
+        'output_csv = "optimization_history_x_" f"{target_celltype}_{timestamp}.csv"'
+    ),
+}
+
+FIXED_SHAPES = {
+    "the shipped call": (
+        'output_csv = (\n'
+        '    "optimization_history_ledidi_"\n'
+        '    f"{_fs_token(target_celltype, fallback=\'target\')}_"\n'
+        '    f"{_fs_token(timepoint, fallback=\'allstages\')}_"\n'
+        '    f"{timestamp}.csv"\n'
+        ')'
+    ),
+    "a name that interpolates neither argument": (
+        'output_csv = f"optimization_history_ledidi_{timestamp}.csv"'
+    ),
+    "the same raw name, but not a trajectory CSV": (
+        'path = f"summary_{target_celltype}_{timestamp}.csv"'
+    ),
+}
+
+
+@pytest.mark.parametrize("label", sorted(RAW_SHAPES))
+def test_the_guard_fires_on_every_shape_of_the_defect(label):
+    """Proves the guard is not a check that matches nothing.
+
+    Shape B is the one that matters. The regex this replaced passed it, and a
+    review restored exactly that shape in two modules and watched the suite
+    stay green.
+    """
+    assert _raw_argument_offenders(RAW_SHAPES[label], "probe.py"), label
+
+
+@pytest.mark.parametrize("label", sorted(FIXED_SHAPES))
+def test_the_guard_stays_out_of_the_way_of_the_fix(label):
+    """The control. A check that fires on everything is not a measurement."""
+    assert not _raw_argument_offenders(FIXED_SHAPES[label], "probe.py"), label
