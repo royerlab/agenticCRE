@@ -3,6 +3,7 @@
 import json
 import os
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from threading import Lock
@@ -15,6 +16,17 @@ API_KEY_ENV_VAR = "ANTHROPIC_API_KEY"
 TOKEN_ENV_VARS = ("ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN")
 CLAUDE_AI_LOGIN = "claude.ai login"
 CONSOLE_LOGIN = "Claude Console login"
+
+# What the caller reads when nothing resolves. The macOS text covers a scrubbed
+# environment, where USER alone decides the result (issue #752).
+NO_CREDENTIAL_MESSAGE = "No credential was found. Run agenticcre auth login or set ANTHROPIC_API_KEY."
+MACOS_MISSING_USER_MESSAGE = (
+    "No credential was found, and USER is unset. "
+    "On macOS the bundled Claude CLI reads the stored login by USER. "
+    "Set USER to your account name. "
+    "Then run the command again."
+)
+USER_ENV_VAR = "USER"
 
 # Settings sources the run's CLI subprocess loads. Empty means none (issue #733).
 # A credential helper is a settings key, so the probe and the run must share this value.
@@ -230,6 +242,8 @@ def resolve_auth(
                 message += ". For metered billing, set ANTHROPIC_API_KEY and pass --auth api-key."
             return AuthResolution(mode, "login", login, key_set, message)
         if mode == "login":
+            if _macos_without_user(env):
+                raise AuthResolutionError(MACOS_MISSING_USER_MESSAGE)
             raise AuthResolutionError("No claude.ai or Claude Console login found. Run agenticcre auth login to sign in.")
 
     if key_set:
@@ -241,10 +255,20 @@ def resolve_auth(
         raise AuthResolutionError(
             "ANTHROPIC_API_KEY is missing. Set the key and run export ANTHROPIC_API_KEY before retrying."
         )
-    return AuthResolution(
-        mode, "none", None, False,
-        "No credential was found. Run agenticcre auth login or set ANTHROPIC_API_KEY.",
-    )
+    # Advising a login on macOS cannot help, because the login is already
+    # stored. The bundled CLI reads it by USER (issue #752).
+    if _macos_without_user(env):
+        return AuthResolution(mode, "none", None, False, MACOS_MISSING_USER_MESSAGE)
+    return AuthResolution(mode, "none", None, False, NO_CREDENTIAL_MESSAGE)
+
+
+def _macos_without_user(env: Mapping[str, str]) -> bool:
+    """Report whether this is macOS with no USER name to read the login by.
+
+    Two returns of :func:`resolve_auth` ask this, so the condition lives in one
+    place. A blank name counts as unset.
+    """
+    return sys.platform == "darwin" and not env.get(USER_ENV_VAR, "").strip()
 
 
 def auth_metadata(resolution: AuthResolution) -> Dict[str, str]:

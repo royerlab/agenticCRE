@@ -3,6 +3,7 @@
 import json
 import re
 import subprocess
+import sys
 from pathlib import Path
 from unittest.mock import patch
 
@@ -169,3 +170,17 @@ def test_unusable_binary_override_names_the_cause(binary, command):
     assert result.exit_code == 1
     assert "must name an executable file" in result.output
     run.assert_not_called()
+
+
+def test_status_on_macos_without_user_keeps_exit_1(monkeypatch):
+    """The advice changes; the exit code does not (issue #752)."""
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.delenv("USER", raising=False)
+    with patch("agenticcre.auth.probe_cli_auth", return_value=CliAuthStatus(False, "none", None)):
+        result = runner.invoke(app, ["auth", "status"])
+    assert result.exit_code == 1
+    assert "No credential was found, and USER is unset." in result.output
+    assert "On macOS the bundled Claude CLI reads the stored login by USER." in result.output
+    assert "Set USER to your account name." in result.output
+    assert "Then run the command again." in result.output
+    assert "agenticcre auth login" not in result.output
