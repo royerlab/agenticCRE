@@ -787,7 +787,14 @@ def _run_dry_run(
 # 1, which means the run did not produce a sequence at all. The two want
 # different handling: a caller may retry a failed attempt, while a sequence
 # that misses its setpoint is a result to read, not a run to repeat.
-EXIT_QC_FAILED = 2
+#
+# The value is 3 and not 2 because 2 is taken. Click gives every UsageError
+# exit code 2 (``click.exceptions.UsageError.exit_code``), this file raises
+# ``typer.Exit(2)`` for an invalid ``--layout``, and ``typer.BadParameter``
+# from ``_optimizer_summary`` lands there too. README.md documents 2 as
+# "invalid arguments". A mistyped flag and a non-specific sequence must not
+# arrive as the same number.
+EXIT_QC_FAILED = 3
 
 
 def _qc_overall_status(result) -> Optional[str]:
@@ -798,6 +805,13 @@ def _qc_overall_status(result) -> Optional[str]:
     branch), already normalised to a dict by ``_parse_tool_output``. A run
     that never scored QC has no key here, and no QC verdict is not a
     failing one.
+
+    The key holds ONE report and the assignment carries no sequence, so a
+    run that scored QC more than once keeps the last call's verdict, not
+    the shipped sequence's. A comp-biologist that scores the shipped
+    candidate and then a rejected alternative reports the alternative here.
+    Binding the verdict to the sequence needs ``CREQualityReport.to_dict``
+    to emit the sequence it scored, which it does not.
     """
     metadata = getattr(result, "metadata", None)
     if not isinstance(metadata, dict):
@@ -830,6 +844,10 @@ def _result_exit_code(result) -> int:
 
     WARN does not change the code: it is the QC layer's word for a result
     worth reading, not for a failed one. Only FAIL does.
+
+    The codes are 0 for a clean run, 1 for a run that produced no sequence,
+    3 for a sequence that failed its own QC gate, and 130 for a cancelled
+    run. 2 is left to Click, which uses it for every usage error.
     """
     status = getattr(result, "status", None)
     if status == "cancelled":
