@@ -96,13 +96,14 @@ def test_wheel_resolves_data_inside_the_package(wheel_layout):
 
 
 def test_wheel_resolves_default_demo_inside_the_package(wheel_layout, monkeypatch):
-    from agenticcre.cli import demo_data
+    from agenticcre.cli import demo_data, recordings
 
     package, bundled, _decoy = wheel_layout
     directory = bundled / "demo" / "adaxial"
     directory.mkdir(parents=True)
     resolver = _load_resolver(package, "wheel_demo_paths")
-    monkeypatch.setattr(demo_data, "paths", resolver)
+    # shipped_demo_dir reads the resolver from cli.recordings, not cli.demo_data.
+    monkeypatch.setattr(recordings, "paths", resolver)
 
     resolved = resolver.repo_path("data", "demo", "adaxial")
     assert resolved == directory
