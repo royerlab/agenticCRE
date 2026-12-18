@@ -94,8 +94,8 @@ def clean(raw: bytes) -> str:
     return ANSI_PATTERN.sub("", raw.decode("utf-8", "replace"))
 
 
-def read_options(block: str) -> list[str]:
-    """Return the whole text of each option, in the order the terminal numbers them.
+def read_options(block: str) -> list[tuple[str, str]]:
+    """Return ``(number, text)`` for each option, as the terminal printed it.
 
     The terminal writes ``N. <label> — <description>``. A label can hold that
     dash as well, so the text cannot be split into label and description with
@@ -105,10 +105,30 @@ def read_options(block: str) -> list[str]:
     and "Decline", which hid the choice from the reader and lost the
     "(Recommended)" marker that :func:`answer_auto` reads.
 
-    The harness does not need the split. The terminal accepts the option
-    number, so every answer goes back as a number.
+    The number comes from the line, never from the list position. ``main``
+    cuts the block at 4000 characters, so a long question loses its first
+    options and position stops equalling the printed number. Answering by
+    position there types a number that names a different option, and nothing
+    on the screen says so.
+
+    A long option wraps at the terminal's width, and the continuation carries
+    the rest of the text, including a "(Recommended)" marker past the right
+    margin. The pseudo terminal hard-wraps without indenting, so a
+    continuation can start at column 0 and indentation cannot identify one.
+    A line joins the option above it unless it starts a new option, is blank,
+    or is the prompt that ends the question.
     """
-    return [text.strip() for _, text in OPTION_PATTERN.findall(block)]
+    options: list[tuple[str, str]] = []
+    for line in block.splitlines():
+        match = OPTION_PATTERN.match(line)
+        if match:
+            options.append((match.group(1), match.group(2).strip()))
+            continue
+        if not options or not line.strip() or PROMPT_PATTERN.search(line.rstrip(" ")):
+            continue
+        number, text = options[-1]
+        options[-1] = (number, f"{text} {line.strip()}")
+    return options
 
 
 def child_environment() -> dict:
@@ -137,17 +157,16 @@ def child_environment() -> dict:
     return env
 
 
-def answer_auto(options: list[str]) -> tuple[str, str]:
+def answer_auto(options: list[tuple[str, str]]) -> tuple[str, str]:
     """Pick the agent's own recommendation, or hand the choice back to the agent.
 
-    The reply is the option number, as a string. A number names one option,
-    and two options that start with the same word stay apart. The marker is
-    matched against the whole option text, because the agent can write it
-    after the description.
+    The reply is the number the terminal printed beside the option, never the
+    option's position in this list. The marker is matched against the whole
+    option text, because the agent can write it after the description.
     """
-    for number, option in enumerate(options, 1):
+    for number, option in options:
         if "(recommended)" in option.lower():
-            return str(number), "agent-recommended"
+            return number, "agent-recommended"
     if options:
         return DEFER_TEXT, "defer-to-agent"
     return DEFER_TEXT, "defer-no-options"
@@ -166,7 +185,11 @@ def resolve_binary(name: str, env: dict) -> str:
 
     found = shutil.which(name, path=env.get("PATH"))
     if found:
-        return found
+        # Absolute. The child runs with cwd set to the case directory, so a
+        # path resolved against the harness's own directory raises
+        # FileNotFoundError inside Popen, which is the traceback this
+        # function exists to replace.
+        return os.path.abspath(found)
     if os.path.sep in name:
         raise SystemExit(f"{name} is not an executable file. Give the path of the binary.")
     raise SystemExit(
@@ -296,14 +319,18 @@ def main() -> int:
         match = PROMPT_PATTERN.search(tail.rstrip(" "))
         if match:
             block = tail[-4000:]
-            options = read_options(block)
+            # "Your answer" is the prompt kind questions.py prints when it has
+            # no labels, so a number means nothing there. Prose shaped like a
+            # numbered list would otherwise be read as options and answered
+            # with a bare "1".
+            options = [] if match.group(1) == "Your answer" else read_options(block)
             record = {
                 "index": len(records) + 1,
                 "asked_at_seconds": round(time.time() - start, 2),
                 "prompt_kind": match.group(1),
-                # The whole text of each option, in the order the terminal
-                # numbers them. Answer with a number: "1" is options[0].
-                "options": options,
+                # The number the terminal printed and the whole text of each
+                # option. The number is what the harness types back.
+                "options": [f"{number}. {text}" for number, text in options],
                 "block": block,
             }
             if args.answers == "auto":
