@@ -334,9 +334,12 @@ def _with_retries(action):
 
 
 def _validator(headers) -> str:
-    """The strong validator of a response: its ETag, else its Last-Modified, else "".
+    """The ``If-Range`` validator of a response: its ETag, else its Last-Modified, else "".
 
     A weak ETag (``W/"..."``) cannot satisfy ``If-Range``, so it does not count.
+    RFC 9110 section 13.1.5 also permits a date in ``If-Range``, and the origin
+    compares it exactly. A ``Last-Modified`` date is not a strong validator, so
+    it is the fallback, not the first choice.
     """
     if headers is None:
         return ""
