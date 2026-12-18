@@ -33,7 +33,7 @@ Example, unattended:
 
     python scripts/e2e-tests/interactive_design_harness.py \\
         --case-dir /tmp/run1 \\
-        --goal "design a 500-bp synthetic enhancer for zebrafish notochord" \\
+        --goal "design a 200-bp synthetic enhancer for zebrafish notochord" \\
         --answers auto --wall-seconds 14400
 
 Example, answered by an agent:
