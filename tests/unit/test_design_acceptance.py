@@ -211,6 +211,71 @@ def test_two_lines_without_a_header_prefix_name_the_prefix(tmp_path):
     assert "records no tool provenance" not in message
 
 
+def test_an_angle_bracket_away_from_position_zero_is_not_a_header(tmp_path):
+    """The header require must read the FIRST character, not the whole line.
+
+    The test above writes a first line with no ``>`` anywhere, so a prefix
+    test and a substring test agree on it and the fixture cannot tell them
+    apart. Measured on e0c27995: mutating ``seq_lines[0].startswith(">")``
+    to ``">" in seq_lines[0]`` left 46 tests passing.
+
+    This line is the shape that separates them. It carries a ``>`` at index
+    1, so the substring form accepts it, and it carries the provenance token
+    as well, so the two requires on either side both pass and the whole block
+    returns clean under the mutation.
+
+    ``DesignResult.to_fasta`` uses a caller-supplied ``header`` verbatim and
+    only appends the provenance suffix, so it builds this shape whenever a
+    caller passes a header whose ``>`` is at a non-zero index. A header with
+    no ``>`` at all fails the SAME require as the previous test, one line
+    earlier in the file. The suffix is ``_provenance-`` plus the result's
+    provenance, so the exact tail depends on that field and is not part of
+    what either test is measuring. No call site in ``src/`` passes a header
+    at all today: both callers, ``sdk/compat.py:202`` and
+    ``cli/main.py:1106``, call ``to_fasta()`` bare.
+    """
+    case = case_file(tmp_path)
+    output, session = synthetic_output(tmp_path, case)
+    (output / "sequence.txt").write_text(f"x>_provenance-tool\n{SEQ}\n")
+
+    with pytest.raises(acceptance.ContractError) as caught:
+        acceptance.check(case, output)
+
+    message = str(caught.value)
+    assert "line 1 is not a FASTA header" in message
+    assert "is not a two-line FASTA record" not in message
+    assert "records no tool provenance" not in message
+
+
+def test_a_fastq_header_is_not_a_fasta_header(tmp_path):
+    """The marker is ``>`` alone, so a second marker must not be accepted.
+
+    The two fixtures above pin the first character as ``A`` and as ``x``.
+    Neither tells a prefix test on ``">"`` apart from a prefix test on a
+    wider set. Measured at c76d8a31: widening the require to
+    ``seq_lines[0].startswith((">", "@"))`` left all 44 tests passing, and this
+    line -- a FASTQ header, two lines, carrying the provenance token -- was
+    accepted as a FASTA record.
+
+    FASTQ is the shape a sequence arrives in from a sequencer, so a reader
+    who widened the marker to take both formats would be making a plausible
+    change, not a nonsense one. This case is what says no.
+    """
+    case = case_file(tmp_path)
+    output, session = synthetic_output(tmp_path, case)
+    (output / "sequence.txt").write_text(
+        f"@myotome_24hpf_designed_provenance-tool\n{SEQ}\n"
+    )
+
+    with pytest.raises(acceptance.ContractError) as caught:
+        acceptance.check(case, output)
+
+    message = str(caught.value)
+    assert "line 1 is not a FASTA header" in message
+    assert "is not a two-line FASTA record" not in message
+    assert "records no tool provenance" not in message
+
+
 def fake_interpreter(tmp_path, body):
     path = tmp_path / "synthetic_python"
     path.write_text(f"#!{sys.executable}\n" + body)
