@@ -77,6 +77,42 @@ def test_probe_and_run_load_the_same_settings_sources():
     assert probe_command.index("--setting-sources") < probe_command.index("auth")
 
 
+# Measured on CLI 2.1.352: the binary writes this on stderr and nothing on stdout.
+UNKNOWN_OPTION_STDERR = "error: unknown option '--setting-sources'\n"
+
+
+def test_probe_asks_again_when_the_binary_rejects_the_option():
+    """An older binary than the pin must not be reported as having no credential."""
+    refused = subprocess.CompletedProcess([], 1, "", UNKNOWN_OPTION_STDERR)
+    accepted = subprocess.CompletedProcess(
+        [], 0, json.dumps({"loggedIn": True, "authMethod": "claude.ai login"}), "")
+    with patch("subprocess.run", side_effect=[refused, accepted]) as run:
+        status = auth.probe_cli_auth(_BINARY)
+    assert status == auth.CliAuthStatus(True, "claude.ai login", None)
+    assert run.call_count == 2
+    first, second = run.call_args_list[0].args[0], run.call_args_list[1].args[0]
+    assert "--setting-sources" in first
+    assert "--setting-sources" not in second
+    assert second == [_BINARY, "auth", "status", "--json"]
+
+
+def test_probe_does_not_ask_again_when_the_binary_accepts_the_option():
+    """One call is enough when the option works, so no run pays for two."""
+    accepted = subprocess.CompletedProcess(
+        [], 0, json.dumps({"loggedIn": True, "authMethod": "claude.ai login"}), "")
+    with patch("subprocess.run", return_value=accepted) as run:
+        auth.probe_cli_auth(_BINARY)
+    assert run.call_count == 1
+
+
+def test_probe_does_not_ask_again_for_an_unrelated_empty_answer():
+    """An empty answer with no rejection message stays an empty answer."""
+    empty = subprocess.CompletedProcess([], 1, "", "could not read the credential store\n")
+    with patch("subprocess.run", return_value=empty) as run:
+        assert auth.probe_cli_auth(_BINARY) is None
+    assert run.call_count == 1
+
+
 def test_probe_parses_exit_one():
     completed = subprocess.CompletedProcess([], 1, '{"loggedIn":false,"authMethod":"none","apiProvider":"firstParty"}')
     with patch("subprocess.run", return_value=completed):

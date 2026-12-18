@@ -20,10 +20,13 @@ CONSOLE_LOGIN = "Claude Console login"
 # A credential helper is a settings key, so the probe and the run must share this value.
 RUN_SETTING_SOURCES: Tuple[str, ...] = ()
 
+# The root option that carries RUN_SETTING_SOURCES to the CLI.
+SETTING_SOURCES_FLAG = "--setting-sources"
+
 
 def cli_setting_sources_args() -> List[str]:
     """Root option that makes a CLI call load the same settings as the run."""
-    return ["--setting-sources", ",".join(RUN_SETTING_SOURCES)]
+    return [SETTING_SOURCES_FLAG, ",".join(RUN_SETTING_SOURCES)]
 
 
 def find_claude_cli() -> Optional[str]:
@@ -56,6 +59,28 @@ def resolve_claude_binary(cli_path: Optional[str] = None) -> Optional[str]:
     return str(bundled) if bundled.is_file() else None
 
 
+def _run_probe(
+    binary: str, setting_args: list, env: Optional[Mapping[str, str]], timeout: float,
+) -> subprocess.CompletedProcess:
+    """Ask the CLI for its auth report."""
+    return subprocess.run(
+        [binary, *setting_args, "auth", "status", "--json"], env=env,
+        capture_output=True, text=True, timeout=timeout, check=False,
+    )
+
+
+def _rejected_the_option(completed: subprocess.CompletedProcess) -> bool:
+    """Say whether the CLI refused the settings-sources option it was given.
+
+    Measured on CLI 2.1.352: the binary prints ``error: unknown option
+    '--setting-sources'`` on stderr and writes nothing to stdout.
+    """
+    if (completed.stdout or "").strip():
+        return False
+    stderr = (completed.stderr or "").lower()
+    return "unknown option" in stderr and SETTING_SOURCES_FLAG.lstrip("-") in stderr
+
+
 @dataclass(frozen=True)
 class CliAuthStatus:
     logged_in: bool
@@ -75,10 +100,12 @@ def probe_cli_auth(
     """
     setting_args = cli_setting_sources_args() if as_run else []
     try:
-        completed = subprocess.run(
-            [binary, *setting_args, "auth", "status", "--json"], env=env,
-            capture_output=True, text=True, timeout=timeout, check=False,
-        )
+        completed = _run_probe(binary, setting_args, env, timeout)
+        if setting_args and _rejected_the_option(completed):
+            # A binary older than the pinned one does not know the option. Ask it
+            # again without, so the report names the credential the operator has
+            # rather than claiming there is none.
+            completed = _run_probe(binary, [], env, timeout)
         # Exit 1 with valid JSON means the CLI found no credential.
         payload = json.loads(completed.stdout or "")
     except (OSError, subprocess.TimeoutExpired, ValueError):
