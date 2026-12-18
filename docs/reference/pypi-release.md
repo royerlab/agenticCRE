@@ -8,25 +8,33 @@ local Linux build.
 
 ## Local checks without publishing
 
-Start from a clean release worktree with an empty `dist/` and Python 3.12.
-These checks need package downloads. The CLI tests themselves run offline.
+Use Python 3.12 from the release worktree. The tools environment needs only
+the packages in `requirements/release.txt`. The build works without installing
+the project, PyTorch, or any development extras.
 
 ```bash
 python3.12 -m venv .venv
-. .venv/bin/activate
-python -m pip install build twine packaging pyyaml
-python scripts/check_release.py --tag v0.1.0b1
-python -m build --outdir dist
-python -m twine check --strict dist/*
-python scripts/check_release.py --dist dist
+source .venv/bin/activate
+make setup-build
+make release-check
 actionlint .github/workflows-draft/publish-pypi.yaml
 ```
 
-The tag argument checks a string. It creates no Git ref. The default build
-makes the wheel from the sdist. Record both SHA-256 values from the audit.
-Inspect the actual files with `python -m zipfile -l dist/*.whl` and
-`tar -tzf dist/*.tar.gz`. The audit compares package files, notices and
-resources to the checkout and rejects unexpected paths or metadata drift.
+Every `make release-check` builds a new pair under `build/releases/`. It prints
+the verified directory and writes `SHA256SUMS` alongside that directory.
+For an updated candidate, integrate the reviewed source changes on the release
+branch and run the same command again. Keep the commit ID and checksums
+together. Two different builds of the same unpublished beta can have identical
+filenames. Compare digests before using any prior test results.
+
+If you already have the wheel **and** sdist for this checkout, use
+`make release-check DIST=/absolute/path/to/dist` to check them in place.
+This checks the exact file list, contents, versions and strict Twine output.
+Pip selects `agenticcre==0.1.0b1` by name with indexes disabled and the audit
+compares the selected wheel byte for byte. A stale pair, an extra file or
+missing notices must fail. For tag comparison only, run
+`python scripts/check_release.py --tag v0.1.0b1`. This creates no Git ref.
+The local `make publish` target is disabled.
 
 - Expect a single `agenticcre-0.1.0b1-py3-none-any.whl` and
   `agenticcre-0.1.0b1.tar.gz`. Check the beta classifier, Python requirement,
@@ -38,42 +46,28 @@ resources to the checkout and rejects unexpected paths or metadata drift.
 - The base installation includes the pinned Claude Agent SDK, Anthropic below
   1.0, MCP, PyTorch and the data stack. gReLU and Ledidi are optional.
   Use the declared base dependencies for validation. The CPU PyTorch choice
-  below keeps CUDA packages out of the Linux check. Record the resolution
-  with `pip freeze` for each environment.
+  below keeps CUDA packages out of the Linux check. Retain the installed
+  version list from the pip logs for each environment.
 
 ### Verify the two exact files
 
-Use Bash on Linux x86-64 with Python 3.12 and separately on a native Apple
-Silicon Mac with Python 3.11, matching the draft. Start in the checkout.
-Set `DIST` to an absolute directory if checking downloaded files. Keep each
-venv and working directory outside the checkout.
+Use Python 3.12 on Linux x86-64 and Python 3.11 on native Apple Silicon
+macOS, matching the draft. From the checkout, set `DIST` to the absolute path
+printed by the check above or the directory of verified downloaded files.
 
 ```bash
-set -euo pipefail
-repo=$PWD
-dist=${DIST:-"$repo/dist"}
-scratch=$(mktemp -d)
-cd "$scratch"
-unset PYTHONPATH PYTHONHOME
-case "$(uname -s)-$(uname -m)" in
-  Linux-x86_64)
-    interpreter=python3.12
-    "$interpreter" -m pip download --no-deps --index-url https://download.pytorch.org/whl/cpu 'torch==2.6.0+cpu'
-    torch=(torch-*.whl)
-    ;;
-  Darwin-arm64) interpreter=python3.11; torch=('torch==2.6.0') ;;
-  *) exit 1 ;;
-esac
-for file in agenticcre-0.1.0b1-py3-none-any.whl agenticcre-0.1.0b1.tar.gz; do
-  "$interpreter" -m venv "$file-env"
-  py="$PWD/$file-env/bin/python"
-  "$py" -I -m pip install --upgrade pip
-  "$py" -I -m pip install --no-cache-dir "$dist/$file" "${torch[@]}"
-  "$py" -I -m pip check
-  "$py" -I -m pip freeze > "$file-installed.txt"
-  "$py" -I "$repo/tests/integration/test_offline_cli.py" 0.1.0b1 "$dist/$file"
-done
+python -I scripts/smoke_release.py "$DIST" 0.1.0b1
 ```
+
+This is the same driver used by the draft workflow. Each file gets a fresh
+temporary environment. The driver installs dependencies, checks them with
+`pip check`, runs the offline checks and removes the environment. To repeat
+one leg use `--archive wheel` or `--archive sdist`. Save the console output.
+For a local rerun with cached dependencies, add `--wheelhouse /absolute/path`.
+This disables package indexes and needs a complete directory of compatible
+dependency wheels for the current platform and Python, including build tools
+and PyTorch 2.6.0 (the `+cpu` build on Linux). Repeat the online checks for
+the final release to catch changes in dependency resolution.
 
 Expect the installed path in the fresh venv and a matching pip source URL
 and SHA-256 receipt for each file. The five tests cover console and module
@@ -82,6 +76,22 @@ status via a stub and local manifest listing. They exercise no live model,
 scientific computation or account. Record OS, architecture, Python version,
 commit, hashes and results. Cross-platform resolution alone leaves the native
 Mac check open.
+
+### Apple Silicon dependency check
+
+The base install and optional extras have different build requirements.
+For the base install, resolve and install without extras first. For
+`agenticcre[ledidi]` or `agenticcre[grelu]`, gReLU 1.1.0 pulls in pyBigWig.
+The [pyBigWig 0.3.30 files](https://pypi.org/project/pyBigWig/0.3.30/#files)
+include a source archive and Linux wheels. A wheel-only resolution for macOS
+15 arm64 failed on this dependency with Python 3.11 and 3.12. Allowing source
+builds resolved the dependencies on both targets in a Linux simulation.
+
+Before claiming support for those extras, verify the build on a native Mac
+with the [upstream build prerequisites](https://github.com/deeptools/pyBigWig#installation)
+and the constraints in `requirements/validation/grelu-bootstrap.txt`. Record
+the macOS version, architecture, Python version and build outcome separately
+from the base CLI checks.
 
 ## Owner checklist before activation
 

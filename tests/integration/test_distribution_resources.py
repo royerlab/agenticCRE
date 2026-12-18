@@ -259,4 +259,6 @@ def test_release_archive_inventory_and_metadata(distributions):
 
     root, _, _, _ = distributions
     project = check_release.tomllib.loads((REPO / "pyproject.toml").read_text())["project"]
-    check_release.check_archives(root / "dist", project)
+    wheel, _ = check_release.check_archives(root / "dist", project)
+    if importlib.util.find_spec("pip") is not None:
+        check_release.check_pip_selection(wheel, project["version"])

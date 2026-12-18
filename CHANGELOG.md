@@ -21,6 +21,11 @@ and the TestPyPI rehearsal.
 - The package declares its direct plotting and MCP dependencies. Model weights
   and optional runtimes remain separate. The wheel and sdist include recorded
   demo data, skill documents and third-party notices.
+- For maintainers, `make setup-build` installs only the release tools.
+  `make setup-build`, `make build` and `make release-check` use the active Python.
+  `make release-check` builds into a fresh directory and checks that pip selects
+  the beta by name. Use `DIST=/path/to/dist` to verify an existing pair. Local
+  uploads via `make publish` are disabled.
 - The package no longer probes personal HPC paths for atlas data, peaks, motifs
   or retired CODA inputs. Users relying on those paths should set the
   [corresponding overrides](docs/reference/external-data-setup.md#how-resolution-works).

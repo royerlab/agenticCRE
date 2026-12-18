@@ -26,6 +26,7 @@ class OfflineCLI(unittest.TestCase):
         # Avoid credentials, cached data, the real Claude CLI and network calls.
         stub = self.cwd / "auth-stub"
         stub.write_text("""#!/bin/sh
+[ "$1" = "--setting-sources" ] && [ -z "$2" ] && shift 2
 [ "$*" = "auth status --json" ] || exit 2
 echo '{"loggedIn": false}'
 exit 1
@@ -76,8 +77,9 @@ sys.addaudithook(offline)
         self.assertIn("agenticcre auth status", startup)
         self.assertIn("charges may apply", startup)
         help_text = self.run_cli("--help")
-        for command in ("auth", "stream", "design", "fetch-data"):
+        for command in ("auth", "stream", "design", "--help-all"):
             self.assertIn(command, help_text)
+        self.assertIn("fetch-data", self.run_cli("--help-all"))
 
     def test_empty_input(self):
         self.assertIn("No goal entered", self.run_cli("stream", stdin="\n"))

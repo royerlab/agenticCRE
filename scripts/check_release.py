@@ -7,7 +7,10 @@ from email.parser import BytesParser
 import hashlib
 from pathlib import Path
 import re
+import subprocess
+import sys
 import tarfile
+import tempfile
 import zipfile
 
 from packaging.requirements import Requirement
@@ -149,21 +152,65 @@ def check_archives(directory, project):
         config = ConfigParser()
         config.read_string(raw.decode())
         check_equal("console scripts", dict(config["console_scripts"]), project["scripts"])
-    for path, contents in ((wheel, whl), (sdist, src)):
-        print(hashlib.sha256(path.read_bytes()).hexdigest(), path.name, len(contents), "files")
+    print(f"Checked {len(whl)} wheel files and {len(src)} sdist files.")
+    return wheel, sdist
+
+
+def check_pip_selection(wheel, version):
+    """Ask pip to pick the beta by name from this pair, with no index access."""
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run([
+            sys.executable, "-m", "pip", "--isolated", "download", "--no-index",
+            "--no-deps", "--only-binary=:all:", "--find-links", str(wheel.parent.resolve()),
+            "--dest", tmp, f"agenticcre=={version}",
+        ], cwd=tmp, check=True)
+        selected, = Path(tmp).glob("*.whl")
+        check_equal("pip wheel selection", selected.name, wheel.name)
+        if selected.read_bytes() != wheel.read_bytes():
+            raise ValueError("pip selected different wheel bytes")
+
+
+def build_pair(directory, version):
+    """Keep candidates separate even for repeated builds of the same beta."""
+    if directory is None:
+        parent = ROOT / "build/releases"
+        parent.mkdir(parents=True, exist_ok=True)
+        directory = Path(tempfile.mkdtemp(prefix=f"{version}-", dir=parent)) / "dist"
+    directory.mkdir(parents=True, exist_ok=True)
+    if any(directory.iterdir()):
+        raise ValueError(f"Refusing to mix a new build with existing files in {directory}")
+    subprocess.run([sys.executable, "-m", "build", "--outdir", str(directory.resolve())],
+                   cwd=ROOT, check=True)
+    return directory
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tag", help="Required to match v<version> on tag pushes")
-    parser.add_argument("--dist", type=Path, help="Also verify both built distributions")
+    parser.add_argument("--build", action="store_true",
+                        help="Build a fresh sdist and wheel, then verify both")
+    parser.add_argument("--dist", type=Path,
+                        help="Check an existing pair, or set an empty output directory for --build")
     args = parser.parse_args()
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     version = check_version(project, ROOT, args.tag)
-    if args.dist:
-        check_archives(args.dist, project)
+    directory = build_pair(args.dist, version) if args.build else args.dist
+    if directory is not None:
+        wheel, sdist = check_archives(directory, project)
+        subprocess.run([sys.executable, "-m", "twine", "check", "--strict",
+                        str(wheel), str(sdist)], check=True)
+        check_pip_selection(wheel, version)
+        sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n"
+                       for p in (wheel, sdist))
+        if args.build and args.dist is None:
+            (directory.parent / "SHA256SUMS").write_text(sums, encoding="ascii")
+        print(sums, end="")
+        print(f"Verified distributions in {directory.resolve()}")
     print(version)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (ValueError, OSError, subprocess.CalledProcessError) as exc:
+        raise SystemExit(f"Release check failed: {exc}") from exc

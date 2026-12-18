@@ -83,3 +83,47 @@ def test_manual_tag_dispatch_cannot_publish():
     }
     assert rehearsal["steps"][-1]["with"]["repository-url"] == "https://test.pypi.org/legacy/"
     assert "with" not in production["steps"][-1]
+
+
+def test_install_instructions_pin_the_declared_beta(project):
+    for filename in ("README.md", "docs/pypi.md"):
+        text = (ROOT / filename).read_text(encoding="utf-8")
+        assert f"python -m pip install 'agenticcre=={project['version']}'" in text
+        assert f"AgenticCRE v{project['version']}" in text
+
+
+def test_rebuild_preserves_previous_candidate(project, tmp_path, monkeypatch):
+    monkeypatch.setattr(check_release, "ROOT", tmp_path)
+    calls = []
+    monkeypatch.setattr(check_release.subprocess, "run", lambda command, **kw: calls.append(command))
+    first = check_release.build_pair(None, project["version"])
+    marker = first / "old.whl"
+    marker.write_bytes(b"prior build")
+    with pytest.raises(ValueError, match="Refusing to mix"):
+        check_release.build_pair(first, project["version"])
+    second = check_release.build_pair(None, project["version"])
+    assert first != second
+    assert marker.read_bytes() == b"prior build"
+    assert [cmd[-1] for cmd in calls] == [str(first.resolve()), str(second.resolve())]
+
+
+def test_makefile_has_no_local_upload():
+    makefile = (ROOT / "Makefile").read_text()
+    assert "twine upload" not in makefile
+    assert "Local uploads disabled" in makefile
+
+
+def test_smoke_uses_only_local_files_when_wheelhouse_supplied(tmp_path, monkeypatch):
+    from scripts import smoke_release
+
+    calls = []
+    monkeypatch.setattr(smoke_release.venv, "create", lambda *args, **kwargs: None)
+    monkeypatch.setattr(smoke_release.subprocess, "run", lambda command, **kw: calls.append(command))
+    wheel = tmp_path / "example.whl"
+    smoke_release.install_and_test(wheel, "1.2.3", tmp_path)
+    install, check, smoke = calls
+    assert "--no-index" in install and str(tmp_path) in install
+    assert str(wheel) in install
+    assert check[-1] == "check"
+    assert smoke[-2:] == ["1.2.3", str(wheel)]
+    assert install[0] == check[0] == smoke[0]
