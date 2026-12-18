@@ -41,7 +41,7 @@ _JOB_PATH_EXPORTS = (
 )
 
 
-def job_environment(base: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+def job_environment() -> Dict[str, str]:
     """Return the environment for the ``sbatch`` process, with resolved paths.
 
     The coordinator resolves each path key through ``paths.resolve``: environment
@@ -52,8 +52,14 @@ def job_environment(base: Optional[Dict[str, str]] = None) -> Dict[str, str]:
     A variable that the operator already set wins. The function skips a key when
     any variable the runner reads for it is non-empty. It never changes
     ``os.environ``.
+
+    Every SLURM tool call receives both paths, not only a Decima call. The runner
+    prepends ``DECIMA_SRC_DIR`` to ``PYTHONPATH`` when the directory exists, so a
+    machine whose ``paths.yaml`` names a different source changes the path of every
+    job. The runner already did this with its own hard-coded default, so the export
+    moves the choice into ``paths.yaml`` rather than adding one.
     """
-    env = dict(os.environ if base is None else base)
+    env = dict(os.environ)
     for key, names in _JOB_PATH_EXPORTS:
         if any(env.get(name) for name in names):
             continue
