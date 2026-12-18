@@ -19,7 +19,7 @@ import math
 import threading
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 if TYPE_CHECKING:
     from agenticcre.construct.reporter_import import ReporterCassette
@@ -102,6 +102,37 @@ RISK_STYLES = {
 }
 
 
+def tool_result_text(content: Any) -> str:
+    """The text of a tool result, whatever shape the SDK delivered it in.
+
+    The Claude Agent SDK delivers a tool result as a ``str``, as a ``dict``, or
+    as a list of content blocks ``[{"type": "text", "text": "..."}]``. Reading
+    only the ``str`` shape drops the other two without an error, which is how a
+    denial reached the screen as an empty cell (issue #760).
+
+    A block may be a dict or an object with a ``.text`` attribute, so both are
+    read. Anything with no text contributes nothing rather than its repr.
+    """
+    if isinstance(content, str):
+        return content
+    if isinstance(content, dict):
+        text = content.get("text")
+        if isinstance(text, str):
+            return text
+        return json.dumps(content, default=str)
+    if isinstance(content, list):
+        parts = []
+        for block in content:
+            if isinstance(block, str):
+                parts.append(block)
+                continue
+            text = block.get("text") if isinstance(block, dict) else getattr(block, "text", None)
+            if isinstance(text, str) and text:
+                parts.append(text)
+        return "\n".join(parts)
+    return ""
+
+
 class ToolEvent:
     """A tool call event for display."""
 
@@ -117,6 +148,9 @@ class ToolEvent:
         self.start_time = time.time()
         self.end_time: Optional[float] = None
         self.result_summary: Optional[str] = None
+        # The whole text of a failed result. result_summary is cut to fit a
+        # cell; this is what gets printed when the turn ends.
+        self.error_text: str = ""
 
     @property
     def elapsed(self) -> float:
@@ -174,6 +208,8 @@ class StreamingUI:
         self._turn_error: Optional[str] = None
         self._tool_events: List[ToolEvent] = []
         self._pending_tools: Dict[str, ToolEvent] = {}  # tool_use_id -> ToolEvent
+        # (tool name, reason) for every failed tool call of this turn.
+        self._tool_failures: List[Tuple[str, str]] = []
         self._cost_usd: Optional[float] = None
         self._num_turns: int = 0
         # Multi-viewer support: label -> ISMViewer
@@ -348,6 +384,7 @@ class StreamingUI:
                         self.console.print(Text(self._turn_error, style="agcre.bad"))
                     elif self._agent_text:
                         self.console.print(Text(self._agent_text))
+                    self._print_tool_failures()
                     if self._num_turns or self._cost_usd is not None:
                         self.console.print(self._turn_footer())
 
@@ -463,11 +500,16 @@ class StreamingUI:
                             event.status = "failure" if is_error else "success"
 
                             # Try to extract a brief summary
-                            content = getattr(block, "content", "")
-                            if isinstance(content, str) and len(content) > 100:
-                                event.result_summary = content[:97] + "..."
-                            elif isinstance(content, str):
-                                event.result_summary = content
+                            text = tool_result_text(getattr(block, "content", ""))
+                            if len(text) > 100:
+                                event.result_summary = text[:97] + "..."
+                            else:
+                                event.result_summary = text
+                            if is_error and text.strip():
+                                event.error_text = text.strip()
+                                self._tool_failures.append(
+                                    (event.bare_name, event.error_text)
+                                )
 
         elif isinstance(msg, ResultMessage):
             with self._lock:
@@ -1162,6 +1204,30 @@ class StreamingUI:
             table.add_row(icon, tool_text, risk_text, time_text, detail)
 
         return table
+
+    def _print_tool_failures(self) -> None:
+        """Print the reason for each failed tool call of the turn, once.
+
+        A reason that reaches only the live table is cut to 40 characters and
+        is gone at the next frame, so a person sees a tool start and vanish
+        with nothing to read. A plan-gate denial of an ``Agent`` call left no
+        trace at all in a 14.3 MB terminal capture, and an aborted
+        ``ledidi_optimize`` left none either (issue #760).
+
+        Identical reasons are counted rather than repeated. One run printed the
+        same denial 154 times.
+        """
+        if not self._tool_failures:
+            return
+        counts: Dict[Tuple[str, str], int] = {}
+        for pair in self._tool_failures:
+            counts[pair] = counts.get(pair, 0) + 1
+        self.console.print()
+        for (name, reason), count in counts.items():
+            line = f"{name}: {reason}"
+            if count > 1:
+                line = f"{line}  (x{count})"
+            self.console.print(Text(line, style="agcre.warn"))
 
     def _print_final_result(self, result) -> None:
         """Print the final design result."""
