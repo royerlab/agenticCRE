@@ -1,0 +1,42 @@
+AgenticCRE banner art (logo C: helix + wordmark)
+Bases A/T/G/C in the helix are colored per the DNA scheme.
+
+--- HELIX MOTIF (9x9) ---
+   ╭─╮
+ A╱   ╲T
+  │   │
+ G╲   ╱C
+   ╳╳╳
+ C╱   ╲G
+  │   │
+ T╲   ╱A
+   ╰─╯
+
+--- FIGLET WORDMARK 'aCRE' (block font, 7 rows) ---
+ ███   ████ ████  █████
+█   █ █     █   █ █
+█   █ █     █   █ █
+█████ █     ████  ████
+█   █ █     █ █   █
+█   █ █     █  █  █
+█   █  ████ █   █ █████
+
+--- FIGLET WORDMARK 'agenticCRE' (block font, width 60) ---
+ ███   ████ █████ █   █ █████ █████  ████  ████ ████  █████
+█   █ █     █     ██  █   █     █   █     █     █   █ █
+█   █ █     █     █ █ █   █     █   █     █     █   █ █
+█████ █  ██ ████  █  ██   █     █   █     █     ████  ████
+█   █ █   █ █     █   █   █     █   █     █     █ █   █
+█   █ █   █ █     █   █   █     █   █     █     █  █  █
+█   █  ████ █████ █   █   █   █████  ████  ████ █   █ █████
+
+--- COMPOSED DEFAULT BANNER (helix + aCRE, width 37) ---
+   ╭─╮
+ A╱   ╲T      ███   ████ ████  █████
+  │   │      █   █ █     █   █ █
+ G╲   ╱C     █   █ █     █   █ █
+   ╳╳╳       █████ █     ████  ████
+ C╱   ╲G     █   █ █     █ █   █
+  │   │      █   █ █     █  █  █
+ T╲   ╱A     █   █  ████ █   █ █████
+   ╰─╯
