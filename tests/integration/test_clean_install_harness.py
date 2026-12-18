@@ -4,6 +4,7 @@ from pathlib import Path
 import json
 import runpy
 import shutil
+import subprocess
 import sys
 from types import SimpleNamespace
 
@@ -61,6 +62,33 @@ def test_torch_source_commands_are_platform_selectable():
     assert pypi == [python, "-m", "pip", "install", "torch==2.6.0"]
 
 
+@pytest.mark.parametrize("overrides,error", [
+    ({"which": "/other/agenticcre"}, "PATH"),
+    ({"which": None}, "PATH"),
+    ({"cli-version": "AgenticCRE v2.10"}, "version"),
+    ({"cli-help": ""}, "usage"),
+    ({"cli-help": "ready"}, "usage"),
+    ({"cli-welcome": "", "module-welcome": ""}, "welcome"),
+    ({"module-welcome": "different"}, "welcome"),
+])
+def test_broken_startup_fails_even_when_commands_exit_zero(monkeypatch, overrides, error):
+    responses = {
+        "which": "/bin/agenticcre",
+        "cli-version": "AgenticCRE v2.1",
+        "cli-help": "Usage: agenticcre [OPTIONS] COMMAND [ARGS]...",
+        "cli-welcome": "agenticcre --help",
+        "module-welcome": "agenticcre --help",
+        **overrides,
+    }
+    monkeypatch.setattr(shutil, "which", lambda command, path: responses["which"])
+
+    def fake_run(label, command, **kwargs):
+        return responses[label]
+
+    with pytest.raises(RuntimeError, match=error):
+        HARNESS["check_cli_startup"](fake_run, Path("/bin"), "/bin", "2.1")
+
+
 @pytest.mark.parametrize("separate_artifact_dir", [False, True])
 @pytest.mark.parametrize("keep", [False, True])
 def test_main_records_summary_with_relative_work_dir(
@@ -80,17 +108,29 @@ def test_main_records_summary_with_relative_work_dir(
         def create(self, path):
             (path / "bin").mkdir(parents=True)
             (path / "bin" / "python").touch()
-            (path / "bin" / "agenticcre").touch()
+            (path / "bin" / "agenticcre").touch(mode=0o755)
 
     def fake_run(command, **kwargs):
         if command[0] == "file":
             return SimpleNamespace(returncode=0, stdout=b"ELF 64-bit")
         output = kwargs["stdout"]
+        if output == subprocess.PIPE:
+            assert kwargs["cwd"].resolve().parent == Path("/tmp").resolve()
+            assert kwargs["stdin"] == subprocess.DEVNULL
+            bin_dir = Path(kwargs["env"]["PATH"].split(":")[0])
+            cli = str(bin_dir / "agenticcre")
+            responses = {
+                (cli, "--version"): "AgenticCRE v2.1\n",
+                (cli, "--help"): "Usage: agenticcre [OPTIONS] COMMAND [ARGS]...\n",
+                (cli,): "Welcome! Try agenticcre --help\n",
+                (str(bin_dir / "python"), "-m", "agenticcre"): "Welcome! Try agenticcre --help\n",
+            }
+            return SimpleNamespace(returncode=0, stdout=responses[tuple(command)])
         if "list" in command:
-            output.write("[]\n")
+            output.write('[{"name": "AgenticCRE", "version": "2.1"}]\n')
         elif "-c" in command:
             output.write('{"smoke": "passed"}\n')
-        return SimpleNamespace(returncode=0)
+        return SimpleNamespace(returncode=0, stdout=None)
 
     monkeypatch.setattr(HARNESS["venv"], "EnvBuilder", FakeEnvBuilder)
     monkeypatch.setattr(HARNESS["subprocess"], "run", fake_run)
@@ -122,12 +162,15 @@ def test_main_records_summary_with_relative_work_dir(
     assert summary["wheel"] == "agenticcre.whl"
     assert summary["driver_python"] == sys.version.split()[0]
     assert summary["driver_base_prefix"] == sys.base_prefix
-    assert summary["installed_packages"] == []
+    assert summary["installed_packages"] == [{"name": "AgenticCRE", "version": "2.1"}]
     assert summary["smoke"] == {"smoke": "passed"}
     for stage in ("upgrade-pip", "torch", "install-wheel", "pip-check",
-                  "pip-list", "cli-help", "cli-fetch-list", "installed-smoke"):
+                  "pip-list", "cli-help", "cli-version", "cli-welcome", "module-welcome",
+                  "cli-fetch-list", "installed-smoke"):
         log = (artifact_root / f"{stage}.log").read_text()
         assert "COMMAND: " in log and "CWD: " in log
+    for stage in ("cli-welcome", "module-welcome"):
+        assert "Welcome!" in (artifact_root / f"{stage}.log").read_text()
     if keep:
         assert "Scratch:" in output
     else:
