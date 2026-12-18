@@ -500,6 +500,68 @@ class LedidiError(RuntimeError):
     """A Ledidi run did not produce a usable design."""
 
 
+# Measured per-substitution effect, by objective_mode. Source: DanioDecima at
+# pIGLET14a, 24 random single substitutions in a 200 bp cartilage element at
+# 5dpf. The same measurement is quoted in ledidi_edit's docstring under `l`.
+# A mode absent from this table gets the message without the scale sentence,
+# because a number invented for it would read exactly like a measured one.
+MEASURED_SUBSTITUTION_EFFECT = {
+    "simple": 1.6e-05,
+    "log_gap": 1.6e-04,
+}
+
+DEFAULT_EDIT_PENALTY = 0.001
+
+
+def _zero_edit_message(iterations, l, objective_mode):
+    """The error an agent reads when Ledidi returns the input unchanged.
+
+    It has to carry a NUMBER, not a direction. The previous wording said l
+    must be "well below the specificity one base substitution can buy", which
+    states the criterion against a quantity the caller cannot see. An agent
+    read that correctly, identified `l`, and moved it from 10 to 3 -- still
+    about 187,000x the mean effect of one substitution -- then spent another
+    640 s to be told the same thing. Issue #804.
+
+    The anchor is the ratio to the default, because that needs no theory. The
+    per-substitution scale explains WHY the penalty is hopeless and is the
+    wrong thing to aim at: the default of 0.001 is itself 62x that scale and
+    works, since a reachable gain of about 1.1 over 150 edits is 0.0073 per
+    edit, roughly 460x what one random substitution moves.
+
+    max_iter is named as NOT a remedy. The old text offered it, and it cannot
+    help when the unchanged sequence is the objective's true optimum.
+    """
+    parts = [
+        f"Ledidi made no edits in {iterations} iterations: the returned "
+        f"sequence is byte-identical to the input. The edit penalty "
+        f"l={l} is charged per edited base in the units of "
+        f"{objective_mode!r}"
+    ]
+    if l > 0:
+        parts.append(
+            f", and it is {l / DEFAULT_EDIT_PENALTY:,.0f}x the default of "
+            f"{DEFAULT_EDIT_PENALTY}"
+        )
+    parts.append(". ")
+
+    effect = MEASURED_SUBSTITUTION_EFFECT.get(objective_mode)
+    if effect is not None:
+        parts.append(
+            f"For scale, one random substitution moves {objective_mode!r} by "
+            f"about {effect:g} (measured: DanioDecima at pIGLET14a, 24 "
+            f"substitutions in a 200 bp element), so at l={l} no edit can pay "
+            f"for itself and the unchanged sequence is the objective's true "
+            f"optimum. "
+        )
+    parts.append(
+        f"Set l={DEFAULT_EDIT_PENALTY}, or 0.0 for no compactness pressure. "
+        f"Raising max_iter will not help. Pass allow_zero_edits=True only if "
+        f"a no-op is an acceptable answer."
+    )
+    return "".join(parts)
+
+
 class LedidiZeroEditError(LedidiError):
     """Ledidi returned the input sequence byte for byte.
 
@@ -1087,15 +1149,7 @@ def ledidi_edit(
     # harness as success=True / is_error=False, which is how eight zero-edit
     # calls across two runs passed an audit that counted is_error.
     if num_edits == 0 and not allow_zero_edits:
-        raise LedidiZeroEditError(
-            f"Ledidi made no edits in {iterations} iterations: the returned "
-            f"sequence is byte-identical to the input. The edit penalty "
-            f"l={l} is charged per edited base in the same units as the "
-            f"specificity objective ({objective_mode!r}), so no edit pays for "
-            f"itself unless l is well below the specificity one base "
-            f"substitution can buy. Lower l, raise max_iter, or pass "
-            f"allow_zero_edits=True if a no-op is an acceptable answer."
-        )
+        raise LedidiZeroEditError(_zero_edit_message(iterations, l, objective_mode))
 
     # Get final predictions
     with torch.no_grad():
