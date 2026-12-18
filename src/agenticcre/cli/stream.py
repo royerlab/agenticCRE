@@ -40,7 +40,6 @@ _VIEWER_POLL_INTERVAL = 2.0
 
 from rich.console import Console, Group
 from rich.live import Live
-from rich.markdown import Markdown
 from rich.panel import Panel
 from rich.prompt import Prompt
 from rich.rule import Rule
@@ -113,8 +112,8 @@ class StreamingUI:
         # Streaming layout mode: auto|dashboard|adaptive|calm.
         #   auto      -> compact until a wide terminal has work to display
         #   dashboard -> always the mission-control Layout
-        #   adaptive  -> the existing stacked single-column Group view
-        #   calm      -> adaptive for now (see _render TODO)
+        #   adaptive  -> single-column transcript with tool activity
+        #   calm      -> focus on the current reply or activity
         self.layout = layout
 
         self._reset_turn_display("")
@@ -139,6 +138,15 @@ class StreamingUI:
         self._ism_lead_label: Optional[str] = None  # label of seed shown in full render
         self._done = False
         self._goal = prompt
+
+    @staticmethod
+    def _prompt_label(*, follow_up: bool = False) -> Text:
+        label = Text()
+        label.append("❯ " if follow_up else "agenticcre ❯ ", style="agcre.accent")
+        label.append("Enter a follow-up" if follow_up else "Goal", style="agcre.ok")
+        if follow_up:
+            label.append(" (Enter to quit)", style="agcre.dim")
+        return label
 
     async def run_agent(
         self,
@@ -186,9 +194,12 @@ class StreamingUI:
                     "[agcre.warn]Batch mode requires a prompt; exiting.[/agcre.warn]"
                 )
                 return None
-            self.console.print("Live prompts can incur charges. Press Enter or type 'quit' to leave.")
+            self.console.print(
+                "[agcre.warn]Live prompts can incur charges.[/agcre.warn] "
+                "[agcre.dim]Press Enter or type 'quit' to leave.[/agcre.dim]"
+            )
             try:
-                prompt = Prompt.ask("[agcre.accent]Goal[/agcre.accent]", console=self.console).strip()
+                prompt = Prompt.ask(self._prompt_label(), console=self.console).strip()
             except (EOFError, KeyboardInterrupt):
                 prompt = ""
             if not prompt:
@@ -197,7 +208,7 @@ class StreamingUI:
             if prompt.casefold() in {"exit", "quit", ":q"}:
                 return
         else:
-            self.console.print(Text(f"Goal: {prompt}", style="agcre.txt"))
+            self.console.print(self._prompt_label().append(f": {prompt}"))
 
         # Let the user enter or cancel the first prompt before loading the SDK.
         from agenticcre.agent import AgenticCREAgent
@@ -294,10 +305,8 @@ class StreamingUI:
                         self.console.print(Text(self._turn_error, style="agcre.bad"))
                     elif self._agent_text:
                         self.console.print(Text(self._agent_text))
-                    if self._cost_usd is not None:
-                        self.console.print(
-                            Text(f"Turns: {self._num_turns}  Cost: ${self._cost_usd:.4f}", style="agcre.dim")
-                        )
+                    if self._num_turns or self._cost_usd is not None:
+                        self.console.print(self._turn_footer())
 
                     if (not repl or not self.interactive
                             or agent._result.metadata.get("user_declined_plan")
@@ -306,10 +315,7 @@ class StreamingUI:
 
                     self.console.print()
                     try:
-                        next_prompt = Prompt.ask(
-                            "[agcre.accent]Enter a follow-up[/agcre.accent] [agcre.dim](Enter to quit)[/agcre.dim]",
-                            console=self.console,
-                        ).strip()
+                        next_prompt = Prompt.ask(self._prompt_label(follow_up=True), console=self.console).strip()
                     except (EOFError, KeyboardInterrupt):
                         next_prompt = ""
 
@@ -661,18 +667,12 @@ class StreamingUI:
     def _resolve_layout_mode(self) -> str:
         """Resolve the effective layout branch for :meth:`_render`.
 
-        Returns one of ``"dashboard"`` or ``"adaptive"``:
-
-        * ``auto``      -> ``dashboard`` for tools on a wide interactive terminal.
-        * ``dashboard`` -> always ``dashboard``.
-        * ``adaptive`` / ``calm`` -> ``adaptive`` (calm == adaptive for now;
-          # TODO: dedicated calm focal view).
+        Auto expands only for tool activity on a wide interactive terminal.
+        Explicit choices are independent of the current terminal width.
         """
         mode = (self.layout or "auto").lower()
-        if mode == "dashboard":
-            return "dashboard"
-        if mode in ("adaptive", "calm"):
-            return "adaptive"
+        if mode in ("dashboard", "adaptive", "calm"):
+            return mode
         if (self.console.is_interactive and self.console.size.width >= dashboard.NARROW_THRESHOLD
                 and (self._tool_events or self._ism_viewers)):
             return "dashboard"
@@ -769,18 +769,33 @@ class StreamingUI:
 
         return snap
 
+    def _turn_footer(self) -> Text:
+        """Show the active model and only the usage the SDK has reported."""
+        footer = Text()
+        if self._turn_error:
+            footer.append("● failed", style="agcre.bad")
+        elif self._done:
+            # A completed SDK turn need not mean a successful task.
+            footer.append("● usage", style="agcre.accent")
+        else:
+            footer.append("● live", style="agcre.foot.live")
+        if self._num_turns:
+            footer.append("  Turns: ", style="agcre.dim")
+            footer.append(str(self._num_turns))
+        if self._cost_usd is not None:
+            footer.append("  Cost: ", style="agcre.dim")
+            footer.append(f"${self._cost_usd:.4f}")
+        if self._agent is not None:
+            footer.append("  Model: ", style="agcre.dim")
+            footer.append(self._agent.model)
+        return footer
+
     def _render(self):
-        """Render the streaming UI.
-
-        Branches on :meth:`_resolve_layout_mode`:
-
-        * ``"dashboard"`` -> a populated ``dashboard.render_dashboard`` Layout
-          built from a :class:`dashboard.RunState` snapshot.
-        * ``"adaptive"``  -> the existing stacked ``Group`` view (unchanged).
-        """
+        """Render the dashboard, adaptive transcript, or a single calm focus."""
         if self._turn_error:
             return Text("Request failed", style="agcre.bad")
-        if self._resolve_layout_mode() == "dashboard":
+        mode = self._resolve_layout_mode()
+        if mode == "dashboard":
             with self._lock:
                 snapshot = self._dashboard_snapshot()
             layout = dashboard.render_dashboard(
@@ -789,8 +804,8 @@ class StreamingUI:
             layout["reasoning"].visible = bool(snapshot.reasoning.strip())
             return layout
 
-        # --- adaptive branch: the existing Group view (unchanged) ---
-        components = []
+        calm = mode == "calm"
+        components: List[Any] = []
 
         with self._lock:
             # Reasoning panel
@@ -809,13 +824,15 @@ class StreamingUI:
                     )
                 )
 
-            # Tool events stream
+            # Calm shows a single activity instead of stacking the transcript.
             if self._tool_events:
-                components.append(self._render_tool_stream())
+                components.append(self._render_tool_stream(calm=calm))
 
             # ISM viewer(s)
             if self._ism_viewers:
-                components.extend(self._render_ism_viewers())
+                viewers = self._render_ism_viewers()
+                if viewers:
+                    components.append(Group(*viewers))
 
             # Agent text output
             if self._agent_text and not self._done:
@@ -823,25 +840,17 @@ class StreamingUI:
                 text = self._agent_text
                 if len(text) > 300:
                     text = "..." + text[-297:]
-                components.append(
-                    Panel(
-                        Markdown(text),
-                        title="[agcre.title]Agent Output[/agcre.title]",
-                        border_style="agcre.border.ok",
-                        padding=(0, 1),
-                    )
-                )
+                # Match the literal reply printed to scrollback after Live exits.
+                components.append(Text(text))
 
-            # Status footer
-            if not self._done and self._tool_events:
-                running = [e for e in self._tool_events if e.status == "running"]
-                if running:
-                    footer = Text()
-                    footer.append(f"Running: {running[-1].bare_name} ({running[-1].elapsed_str})", style="agcre.info")
-                    components.append(footer)
+            if calm:
+                components = components[-1:]
 
-        if not components and not self._done:
-            components.append(Text("Waiting for agent response...", style="agcre.dim"))
+            if not self._done:
+                if not components:
+                    components.append(Text("Waiting for agent response…", style="agcre.dim"))
+                components.append(Rule(style="agcre.border"))
+                components.append(self._turn_footer())
 
         return Group(*components)
 
@@ -902,19 +911,30 @@ class StreamingUI:
                 components.append(viewer.render_compact())
         return components
 
-    def _render_tool_stream(self) -> Panel:
-        """Render the tool call event stream."""
+    def _render_tool_stream(self, *, calm: bool = False):
+        """Keep name, risk, and duration visible even when details won't fit."""
         from rich.table import Table
 
-        table = Table.grid(padding=(0, 2))
-        table.add_column("status", width=2)
-        table.add_column("tool", width=25)
-        table.add_column("risk", width=8)
+        show_details = not calm and self.console.width >= 60
+        table = Table.grid(padding=(0, 1), expand=True)
+        table.add_column("status", width=1)
+        if show_details:
+            table.add_column("tool", width=25, no_wrap=True, overflow="ellipsis")
+        else:
+            table.add_column("tool", ratio=1, no_wrap=True, overflow="ellipsis")
+        table.add_column("risk", width=6)
         table.add_column("time", width=8, justify="right")
-        table.add_column("detail", ratio=1)
+        if show_details:
+            table.add_column("detail", ratio=1, no_wrap=True, overflow="ellipsis")
 
-        # Show last 8 events
-        for event in self._tool_events[-8:]:
+        limit = 1 if calm else 8
+        recent = self._tool_events[-limit:]
+        # A slow operation can outlive more recent, already finished calls.
+        if not any(event.status == "running" for event in recent):
+            running = next((event for event in reversed(self._tool_events) if event.status == "running"), None)
+            if running is not None:
+                recent = [running, *recent[1:]]
+        for event in recent:
             # Status icon
             if event.status == "running":
                 icon = Text("⣾", style="agcre.info")
@@ -932,6 +952,9 @@ class StreamingUI:
 
             # Elapsed time
             time_text = Text(event.elapsed_str, style="agcre.dim")
+            if not show_details:
+                table.add_row(icon, tool_text, risk_text, time_text)
+                continue
 
             # Detail: brief input summary
             detail = Text()
@@ -948,14 +971,10 @@ class StreamingUI:
             elif event.result_summary:
                 detail.append(event.result_summary[:40], style="agcre.dim")
 
+            detail.plain = " ".join(detail.plain.splitlines())
             table.add_row(icon, tool_text, risk_text, time_text, detail)
 
-        return Panel(
-            table,
-            title="[agcre.title]Tool Calls[/agcre.title]",
-            border_style="agcre.border",
-            padding=(0, 1),
-        )
+        return table
 
     def _print_final_result(self, result) -> None:
         """Print the final design result."""
