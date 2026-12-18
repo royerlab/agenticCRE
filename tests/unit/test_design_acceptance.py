@@ -211,6 +211,35 @@ def test_two_lines_without_a_header_prefix_name_the_prefix(tmp_path):
     assert "records no tool provenance" not in message
 
 
+def test_an_angle_bracket_away_from_position_zero_is_not_a_header(tmp_path):
+    """The header require must read the FIRST character, not the whole line.
+
+    The test above writes a first line with no ``>`` anywhere, so a prefix
+    test and a substring test agree on it and the fixture cannot tell them
+    apart. Measured on e0c27995: mutating ``seq_lines[0].startswith(">")``
+    to ``">" in seq_lines[0]`` left 46 tests passing.
+
+    This line is the shape that separates them. It carries a ``>`` at index
+    1, so the substring form accepts it, and it carries the provenance token
+    as well, so the two requires on either side both pass and the whole block
+    returns clean under the mutation.
+
+    ``DesignResult.to_fasta`` builds this shape whenever a caller supplies a
+    ``header`` without ``>``. No call site in ``src/`` does today.
+    """
+    case = case_file(tmp_path)
+    output, session = synthetic_output(tmp_path, case)
+    (output / "sequence.txt").write_text(f"x>_provenance-tool\n{SEQ}\n")
+
+    with pytest.raises(acceptance.ContractError) as caught:
+        acceptance.check(case, output)
+
+    message = str(caught.value)
+    assert "line 1 is not a FASTA header" in message
+    assert "is not a two-line FASTA record" not in message
+    assert "records no tool provenance" not in message
+
+
 def fake_interpreter(tmp_path, body):
     path = tmp_path / "synthetic_python"
     path.write_text(f"#!{sys.executable}\n" + body)
