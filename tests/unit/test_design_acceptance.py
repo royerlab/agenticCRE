@@ -189,6 +189,28 @@ def test_a_file_that_is_not_a_two_line_record_says_so(tmp_path, body, name):
     assert "records no tool provenance" not in str(caught.value), name
 
 
+def test_two_lines_without_a_header_prefix_name_the_prefix(tmp_path):
+    """The fault one condition further in than the test above reaches.
+
+    Every shape in that test is rejected by the line count, so the ``>``
+    clause was never read. Bundled with the count, a two-line file whose
+    first line lacks ``>`` reported "is not a two-line FASTA record" -- and
+    the file IS two lines. Measured: with that clause mutated to ``True``,
+    45 tests still passed.
+    """
+    case = case_file(tmp_path)
+    output, session = synthetic_output(tmp_path, case)
+    (output / "sequence.txt").write_text(f"{SEQ}\n{SEQ}\n")
+
+    with pytest.raises(acceptance.ContractError) as caught:
+        acceptance.check(case, output)
+
+    message = str(caught.value)
+    assert "line 1 is not a FASTA header" in message
+    assert "is not a two-line FASTA record" not in message
+    assert "records no tool provenance" not in message
+
+
 def fake_interpreter(tmp_path, body):
     path = tmp_path / "synthetic_python"
     path.write_text(f"#!{sys.executable}\n" + body)
