@@ -31,7 +31,8 @@ The design has three main ideas:
 
 If you have an AgenticCRE wheel (a file ending in `.whl`), you can try the CLI and
 recorded demos without cloning the repository. Choose the source install if you want
-to edit the code or run the test suite.
+to edit the code or run the test suite. For the base CLI on Linux or macOS,
+see [Install the beta wheel with pip](#install-the-beta-wheel-with-pip).
 
 ### What you need
 
@@ -808,6 +809,40 @@ change no routing decision. `SLURM_ELIGIBLE_TOOLS` is the list that decides wher
 
 Read [Security](#security-what-a-live-run-grants) before the first live command.
 
+### Install the beta wheel with pip
+
+The PyPI release is in preparation. If you have the wheel, use Python 3.12
+in the directory containing it. These steps install the base CLI and recordings
+without Git, conda or a login. The optional `ledidi` extra is separate. See
+[Install a local wheel](#install-a-local-wheel) for the Mac route with that extra.
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+```
+
+On **CPU-only Linux x86-64**, run this first to avoid installing CUDA libraries.
+Skip it on Apple Silicon.
+
+```bash
+python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch==2.6.0+cpu'
+```
+
+Install the wheel while online. The three checks that follow run offline.
+
+```bash
+python -m pip install ./agenticcre-0.1.0b1-py3-none-any.whl
+python -m pip check
+python -m agenticcre --version
+agenticcre --help
+```
+
+Expect `AgenticCRE v0.1.0b1`. In a new terminal, return to this directory and
+run `source .venv/bin/activate`. **After publication** the install command becomes
+`python -m pip install 'agenticcre==0.1.0b1'`. See the
+[release checklist](docs/reference/pypi-release.md) for the current status.
+
 ### Install the package
 
 **On a Mac, use [Start here](#start-here) instead.** This section is the Linux route for a
@@ -821,10 +856,6 @@ python3.12 -m venv ~/agenticcre-env
 python -m pip install --upgrade pip
 python -m pip install "git+https://github.com/royerlab/agenticCRE.git@main"
 ```
-
-There is no PyPI release yet; a wheel is distributed to beta participants and installs with
-`python -m pip install ./agenticcre-0.1.0b1-py3-none-any.whl`. That command omits the `ledidi`
-extra, which a design run needs. Add it in the second step below, after the PyTorch build.
 
 Check the install, and ask what data your machine already resolves:
 
@@ -856,7 +887,8 @@ python -m pip install "agenticcre[ledidi] @ git+https://github.com/royerlab/agen
 From a source checkout, add `-c requirements/validation/grelu-bootstrap.txt` to the second
 command. The file pins the three versions that the cross-platform inference check used.
 If you installed the beta wheel, replace the second command with
-`python -m pip install 'agenticcre[ledidi]'`.
+`python -m pip install './agenticcre-0.1.0b1-py3-none-any.whl[ledidi]'`
+from the directory containing that file.
 [Runtime and data availability](docs/reference/model-runtime-availability.md)
 
 Next, [set up access to the language model](#set-up-access-to-the-language-model). The sections
