@@ -2,8 +2,7 @@
 AgenticCRE — startup banner (logo C: helix + wordmark).
 
 Renders the chosen identity:
-  • default  -> DNA helix motif + "aCRE" block wordmark, violet, with
-               "agenticCRE" + tagline beneath.
+  • default  -> DNA helix beside a two-tone agenticCRE wordmark.
   • big      -> full "agenticCRE" block wordmark.
   • quiet    -> single-line mark (logo F).
   • no_fancy -> figlet wordmark alone (logo A), no box-drawing glyphs.
@@ -13,27 +12,26 @@ block-font wordmarks and the DNA helix motif are stored as module constants.
 """
 from typing import Optional
 
-from rich.console import Console, Group
+from rich.console import Console
 from rich.text import Text
 from rich.table import Table
-from rich.align import Align
 
 try:
     from .theme import C, THEME
 except ImportError:                      # allow standalone run
     from theme import C, THEME
 
-# ---- DNA helix motif (9 rows x 9 cols, verified monospace alignment) -------
+# ---- DNA helix motif (9 rows x 8 cols, verified monospace alignment) -------
 HELIX = [
-    "   ╭─╮   ",
-    " A╱   ╲T ",
-    "  │   │  ",
-    " G╲   ╱C ",
-    "   ╳╳╳   ",
-    " C╱   ╲G ",
-    "  │   │  ",
-    " T╲   ╱A ",
-    "   ╰─╯   ",
+    "  ╭──╮  ",
+    "A─┤  ├─T",
+    "  ╰╮╭╯  ",
+    "G══╳╳══C",
+    "  ╭╯╰╮  ",
+    "C─┤  ├─G",
+    "  ╰╮╭╯  ",
+    "T══╳╳══A",
+    "  ╭╯╰╮  ",
 ]
 
 # ---- baked block wordmarks (no pyfiglet dependency) ------------------------
@@ -67,38 +65,40 @@ AGENTICCRE_FIGLET = _rectangle(r"""
 def _colorize_helix() -> Text:
     """Color A/T/G/C inside the helix; everything else dim violet."""
     t = Text()
-    for line in HELIX:
+    for i, line in enumerate(HELIX):
+        if i:
+            t.append("\n")
         for ch in line:
-            if ch in "ATGC":
-                t.append(ch, style=f"agcre.{ch}")
-            else:
-                t.append(ch, style="agcre.faint")
-        t.append("\n")
+            t.append(ch, style=f"agcre.{ch}" if ch in "ATGC" else "agcre.dim")
     return t
 
 
+def _wordmark() -> Text:
+    return Text.assemble(("agentic", "bold"), ("CRE", "agcre.accent"))
+
+
 def render_banner(console: Console, big: bool = False) -> None:
-    """Logo C — colorized helix + block wordmark + tagline."""
-    word = AGENTICCRE_FIGLET if big else ACRE_FIGLET
-    word_txt = Text(word, style="agcre.accent")
-
+    """Logo C. Keep the two halves aligned even on a small terminal."""
+    if console.width < 40:
+        render_oneliner(console)
+        return
+    word = _wordmark()
+    if big and console.width >= 74:
+        word = Text()
+        for row in AGENTICCRE_FIGLET.splitlines():
+            word.append(row[:42], style="bold")
+            word.append(row[42:] + "\n", style="agcre.accent")
+        word.append_text(_wordmark())
+        word.append("   ·   ", style="agcre.dim")
+    else:
+        word.append("\n")
+    word.append("SYNTHETIC ENHANCER DESIGN", style="agcre.dim")
     grid = Table.grid(padding=(0, 4))
-    grid.add_column()  # helix
-    grid.add_column()  # wordmark
-    # vertically center the 7-row wordmark against the 9-row helix
-    pad = Text("\n")  # one blank line top
-    grid.add_row(_colorize_helix(), Group(pad, word_txt))
-
-    sub = Text()
-    sub.append("agentic", style="agcre.txt")
-    sub.append("CRE", style="agcre.accent")
-    sub.append("   ·   ", style="agcre.faint")
-    sub.append("synthetic enhancer design", style="agcre.dim")
-
+    grid.add_column(no_wrap=True)
+    grid.add_column(vertical="middle")
+    grid.add_row(_colorize_helix(), word)
     console.print()
-    console.print(grid)
-    console.print(Align.left(sub))
-    console.print()
+    console.print(grid, justify="center")
 
 
 def render_oneliner(console: Console, version: Optional[str] = None) -> None:
@@ -119,10 +119,13 @@ def render_oneliner(console: Console, version: Optional[str] = None) -> None:
     t = Text()
     t.append("╴╴╴ ", style="agcre.faint")
     t.append("⌬", style="agcre.accent")
-    t.append(" agentic", style="agcre.txt")
-    t.append("CRE", style="agcre.accent")
+    t.append(" ")
+    t.append_text(_wordmark())
     t.append(f" v{version} ", style="agcre.dim")
-    t.append("╴╴╴", style="agcre.faint")
+    if console.width >= 40:
+        t.append("· ready ", style="agcre.dim")
+        t.append("● ", style="agcre.ok")
+        t.append("╴╴╴", style="agcre.faint")
     console.print(t)
 
 
@@ -144,7 +147,7 @@ def print_startup_banner(
 
     Precedence: ``quiet`` > ``no_fancy`` > ``render_banner``.
     """
-    if quiet:
+    if quiet or (not console.is_terminal and not big and not no_fancy):
         render_oneliner(console)
         return
     if no_fancy:

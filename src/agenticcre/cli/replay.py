@@ -4,21 +4,9 @@ agent run.
 Takes a completed AgenticCRE session_dir on disk (the canonical M6
 bundle layout: ``observation_log.jsonl``, ``ism_*.csv``,
 ``master_report.md``, ``qc_report.json``, ``metadata.json``) and
-animates it as a split-pane Rich UI:
-
-* **Top banner** — decorative HPC header (job id, node, wall, GPU class,
-  ISM rounds).
-* **Left pane** — chronological event stream from
-  ``observation_log.jsonl``, indented by ``agent_role`` to show the
-  orchestrator → sub-agent delegation hierarchy. Each entry shows the
-  agent's reasoning quote, the tool call, the result snippet, and
-  duration.
-* **Right pane** — ``ISMViewer`` panel. Sleeps when no
-  ``optimize_sequence`` call is active; wakes up and animates the
-  trajectory CSV round-by-round during the long blocking ISM call.
-* **Bottom HUD** — QC verdict + headline metrics, revealed when
-  ``compute_qc_score`` fires in the timeline.
-* **Closing card** — first ~10 lines of ``master_report.md``.
+renders a responsive transcript with the recorded trajectory pinned beneath
+the event stream. QC appears when its event arrives. Redirecting output
+produces a static transcript without delays.
 
 Design notes (PR #134 follow-up, 2026-05-12)
 =============================================
@@ -58,14 +46,15 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from rich.console import Console, Group, RenderableType
-from rich.layout import Layout
 from rich.live import Live
 from rich.panel import Panel
-from rich.style import Style
 from rich.table import Table
 from rich.text import Text
 
-from .ism_viewer import ISMRound, ISMState, ISMViewer
+from . import dashboard
+from .ism_viewer import ISMRound, ISMViewer
+from .playback import recorded_panels
+from .theme import C, THEME, make_console
 
 
 # ---------------------------------------------------------------------------
@@ -74,10 +63,10 @@ from .ism_viewer import ISMRound, ISMState, ISMViewer
 
 
 ROLE_COLOR: Dict[str, str] = {
-    "":                  "white",          # orchestrator
-    "biologist":         "green",
-    "ai-ml-scientist":   "cyan",
-    "comp-biologist":    "magenta",
+    "": C["acc"],
+    "biologist": C["ok"],
+    "ai-ml-scientist": C["info"],
+    "comp-biologist": C["acc2"],
 }
 
 ROLE_INDENT: Dict[str, int] = {
@@ -137,7 +126,8 @@ class ReplayConfig:
     curate: bool = True                # if True, show only key decisions per role
     fps: int = 10                       # Rich Live refresh rate
     pause_intro: float = 3.0            # hold the banner card
-    pause_outro: float = 6.0            # hold the closing card (it's richer now)
+    pause_outro: float = 6.0            # hold the closing card
+    layout: str = "auto"
 
 
 def _parse_iso(ts: str) -> datetime:
@@ -493,10 +483,10 @@ def build_header(config: ReplayConfig, metadata: Dict[str, Any]) -> Panel:
     Pulls from metadata.json keys where available; falls back to the
     session_dir path for job ID.
     """
-    job_id = _job_id_from_path(config.session_dir) or "n/a"
-    parts: List[Tuple[str, str]] = [
-        ("Job", job_id),
-    ]
+    job_id = _job_id_from_path(config.session_dir)
+    parts: List[Tuple[str, str]] = []
+    if job_id:
+        parts.append(("Job", job_id))
     for k_meta, label in [
         ("node", "Node"),
         ("gpu", "GPU"),
@@ -508,13 +498,15 @@ def build_header(config: ReplayConfig, metadata: Dict[str, Any]) -> Panel:
         if v is not None:
             parts.append((label, str(v)))
 
+    if not parts:
+        parts.append(("Session", config.session_dir.name))
     line = Text()
     for i, (k, v) in enumerate(parts):
         if i:
             line.append(" · ", style="dim")
         line.append(f"{k}: ", style="dim")
         line.append(v, style="bold")
-    return Panel(line, border_style="dim", title="[bold]AgenticCRE replay[/bold]", title_align="left")
+    return dashboard.panel(line, "AgenticCRE  ❯  replay  ·  offline", accent=True)
 
 
 def _entry_renderable(e: ReplayEntry, count: int = 1) -> Text:
@@ -522,7 +514,7 @@ def _entry_renderable(e: ReplayEntry, count: int = 1) -> Text:
     role color + indentation. ``count`` is the multiplicity of a
     collapsed consecutive same-tool run; rendered as ``×N``.
     """
-    color = ROLE_COLOR.get(e.role, "white")
+    color = ROLE_COLOR.get(e.role, C["acc"])
     badge = ROLE_BADGE.get(e.role, e.role[:4] if e.role else "?")
     indent = " " * ROLE_INDENT.get(e.role, 0)
 
@@ -536,7 +528,7 @@ def _entry_renderable(e: ReplayEntry, count: int = 1) -> Text:
         if not head.endswith("."):
             head += "."
         head = _truncate(head, 150)
-        block.append(f"{indent}💭 ", style=f"italic {color}")
+        block.append(f"{indent}› ", style=f"italic {color}")
         block.append(f"[{badge}] ", style=f"bold {color}")
         block.append(head, style=f"italic dim {color}")
         block.append("\n")
@@ -550,6 +542,10 @@ def _entry_renderable(e: ReplayEntry, count: int = 1) -> Text:
     block.append(f"{e.tool}", style=f"bold {color}")
     if count > 1:
         block.append(f" ×{count}", style=f"bold {color}")
+    tier = e.risk_tier.lower()
+    if tier in {"low", "med", "medium", "high"}:
+        block.append("  ")
+        block.append_text(dashboard.risk_pill("med" if tier == "medium" else tier))
     if (
         e.args_summary
         and e.args_summary != "{}"
@@ -580,66 +576,17 @@ def _entry_renderable(e: ReplayEntry, count: int = 1) -> Text:
     return block
 
 
-def build_left_pane(visible: List[Tuple[ReplayEntry, int]]) -> Panel:
-    """Left pane: last N visible (entry, count) pairs stacked vertically."""
-    if not visible:
-        body: RenderableType = Text("Waiting for events…", style="dim")
-    else:
-        body = Text("")
-        for e, count in visible:
-            body.append(_entry_renderable(e, count))
-    return Panel(
-        body,
-        title="[bold]Agent stream[/bold]",
-        title_align="left",
-        border_style="dim",
-    )
-
-
-def build_right_pane(
-    viewer: Optional[ISMViewer], ism_active: bool, qc: Optional[Dict[str, Any]],
-) -> Panel:
-    """Right pane: ISMViewer when active, otherwise QC HUD or hint."""
-    if ism_active and viewer is not None:
-        try:
-            body = viewer.render()
-        except Exception:
-            body = Text("ISM viewer error", style="red")
-        return Panel(body, title="[bold cyan]ISM optimization[/bold cyan]", border_style="cyan")
-    if qc is not None:
-        body = _qc_renderable(qc)
-        return Panel(
-            body,
-            title="[bold]QC report[/bold]",
-            border_style=_qc_border_style(qc.get("overall_status")),
-        )
-    return Panel(
-        Text("(idle — ISM viewer activates when optimize_sequence runs)", style="dim"),
-        title="[bold]ISM optimization[/bold]",
-        border_style="dim",
-    )
-
-
-def _qc_border_style(status: Optional[str]) -> str:
-    if status == "FAIL":
-        return "red"
-    if status == "WARN":
-        return "yellow"
-    if status == "PASS":
-        return "green"
-    return "dim"
-
-
 def _qc_renderable(qc: Dict[str, Any]) -> RenderableType:
     status = qc.get("overall_status", "?")
-    composite = qc.get("composite_score", 0.0)
+    composite = qc.get("composite_score")
     m = qc.get("metrics") or {}
 
     tbl = Table.grid(padding=(0, 1))
     tbl.add_column(style="dim", justify="right")
     tbl.add_column(style="bold")
     tbl.add_row("status", str(status))
-    tbl.add_row("composite", f"{composite:.3f}")
+    if composite is not None:
+        tbl.add_row("composite", f"{composite:.3f}")
     if m.get("log_gap") is not None:
         tbl.add_row("log_gap", f"{m['log_gap']:.3f}")
     if m.get("target_mean") is not None:
@@ -659,7 +606,8 @@ def build_footer(
 ) -> Panel:
     """Bottom bar: progress + QC headline."""
     parts = Text()
-    parts.append(f"step {current_step}/{total_steps}", style="dim")
+    parts.append("● replay   ", style="agcre.foot.live")
+    parts.append(f"step {current_step}/{total_steps}")
     if qc is not None:
         parts.append("  ·  ", style="dim")
         parts.append(f"QC ", style="dim")
@@ -676,48 +624,42 @@ def build_footer(
         composite = qc.get("composite_score")
         if composite is not None:
             parts.append(f"  composite={composite:.3f}", style="dim")
-    return Panel(parts, border_style="dim")
+    return Panel(parts, border_style="agcre.border")
 
 
-def _build_layout(
-    header: Panel, left: Panel, right: Panel, footer: Panel,
-) -> Layout:
-    layout = Layout()
-    layout.split_column(
-        Layout(header, size=3, name="header"),
-        Layout(name="body", ratio=1),
-        Layout(footer, size=3, name="footer"),
-    )
-    layout["body"].split_row(
-        Layout(left, ratio=2, name="left"),
-        Layout(right, ratio=1, name="right"),
-    )
-    return layout
-
-
-# ---------------------------------------------------------------------------
-# Replay driver
-# ---------------------------------------------------------------------------
+def _session_frame(
+    console: Console, config: ReplayConfig, header: Panel,
+    visible: List[Tuple[ReplayEntry, int]], total: int,
+    rounds: List[ISMRound], qc: Optional[Dict[str, Any]],
+) -> Group:
+    """Keep the newest event on screen even when the transcript exceeds the viewport."""
+    panels = []
+    if rounds:
+        mode = "calm" if console.height < 22 else config.layout
+        panels.append(recorded_panels(rounds, width=console.width, layout=mode))
+    elif qc and config.layout != "calm" and console.height >= 24:
+        panels.append(dashboard.panel(_qc_renderable(qc), "QC REPORT"))
+    footer = build_footer(qc, len(visible), total)
+    # Measure the fixed regions at the current width, including wrapped metadata.
+    fixed = len(console.render_lines(Group(header, *panels, footer)))
+    room = max(1, console.height - fixed - 2)
+    lines = []
+    for event, count in reversed(visible):
+        block = _entry_renderable(event, count)
+        block.rstrip()
+        lines = list(block.wrap(console, max(1, console.width - 4))) + lines
+        if len(lines) >= room or config.layout == "calm":
+            break
+    transcript = Text("\n").join(lines[-room:])
+    return Group(header, dashboard.panel(transcript, "TOOL CALLS"), *panels, footer)
 
 
 def _make_intro_card(config: ReplayConfig, metadata: Dict[str, Any]) -> Panel:
-    """Pre-run banner: prompt + setup."""
-    job_id = _job_id_from_path(config.session_dir) or "n/a"
-    goal = metadata.get("goal", "(unknown prompt)")
-    organism = metadata.get("organism", "zebrafish")
-
-    body = Text()
-    body.append("USER PROMPT\n", style="bold")
-    body.append(_truncate(goal, 360) + "\n\n", style="white")
-    body.append("RUN CONTEXT\n", style="bold dim")
-    body.append(f"  job {job_id} · organism {organism} · M6 role-based pipeline\n", style="dim")
-
-    return Panel(
-        body,
-        title="[bold]AgenticCRE replay[/bold] — session_dir " + str(config.session_dir.name),
-        border_style="cyan",
-        padding=(1, 2),
-    )
+    body = Text.assemble(("agenticcre ❯ ", "agcre.accent"), ("replay  ", "agcre.ok"),
+                         config.session_dir.name)
+    if metadata.get("goal"):
+        body.append("\n" + _truncate(str(metadata["goal"]), 360))
+    return dashboard.panel(body, "OFFLINE REPLAY", accent=True)
 
 
 def _load_candidate_predictions(session_dir: Path) -> List[Dict[str, Any]]:
@@ -847,34 +789,41 @@ def _make_outro_card(
         ism_record = per_seq[0]   # first (and usually only) sequence is the ISM winner
 
     body: List[RenderableType] = []
-    body.append(Text("Top candidate sequences (sorted by log_gap)", style="bold"))
-    body.append(_build_top5_table(candidate_preds, ism_record))
+    if candidate_preds or ism_record:
+        body.append(Text("Top candidate sequences (sorted by log_gap)", style="bold"))
+        body.append(_build_top5_table(candidate_preds, ism_record))
+    elif master_report:
+        body.append(Text("\n".join(master_report.strip().splitlines()[:10])))
+    elif not qc:
+        body.append(Text("End of recording.", style="agcre.dim"))
 
     # QC + designed sequence preview
     qc_line = Text()
     if qc is not None:
         status = qc.get("overall_status", "?")
-        composite = qc.get("composite_score", 0.0)
+        composite = qc.get("composite_score")
         nat = (qc.get("metrics") or {}).get("naturalness")
         qc_line.append(
             f"\nQC: {status}",
             style="bold "
             + {"PASS": "green", "WARN": "yellow", "FAIL": "red"}.get(status, "white"),
         )
-        qc_line.append(f"  composite={composite:.3f}", style="dim")
+        if composite is not None:
+            qc_line.append(f"  composite={composite:.3f}", style="dim")
         if isinstance(nat, (int, float)):
             qc_line.append(f"  naturalness={nat:.3f}", style="dim")
         for w in (qc.get("warnings") or [])[:1]:
             qc_line.append(f"\n   ⚠ {_truncate(str(w), 100)}", style="yellow dim")
 
-    body.append(qc_line)
+    if qc_line:
+        body.append(qc_line)
 
     # Sequence preview (the actual designed 200bp)
     if ism_record and ism_record.get("sequence"):
         seq = str(ism_record["sequence"])
         seq_block = Text()
         seq_block.append("\n▶ ", style="bold green")
-        seq_block.append("Designed sequence (200 bp): ", style="bold")
+        seq_block.append(f"Designed sequence ({len(seq)} bp): ", style="bold")
         # Wrap the sequence at 60 chars/line so it fits
         for i in range(0, len(seq), 60):
             seq_block.append("\n  ")
@@ -883,8 +832,8 @@ def _make_outro_card(
 
     return Panel(
         Group(*body),
-        title="[bold]Run complete[/bold]",
-        border_style="green",
+        title="[agcre.title]Replay complete[/]",
+        border_style="agcre.border.accent",
         padding=(1, 2),
     )
 
@@ -897,14 +846,14 @@ def run_replay(config: ReplayConfig, console: Optional[Console] = None) -> None:
     Other artifacts (ISM CSV, qc_report, master_report) are optional
     and degraded gracefully.
     """
-    console = console or Console()
+    console = console or make_console()
     raw_entries = load_observation_log(config.session_dir)
     # Strip file-I/O + non-key-decision entries up-front. Everything
     # downstream (timing budget, rendering, step counter) operates on
     # the curated list — that's the honest stream of agent decisions.
     entries = filter_visible(raw_entries, config)
     # Fold runs of consecutive same-tool calls into single rows so the
-    # left pane shows "predict_activity ×16" rather than 16 stacked lines.
+    # transcript shows "predict_activity ×16" rather than 16 stacked lines.
     collapsed = collapse_consecutive_runs(entries)
 
     metadata = load_metadata(config.session_dir)
@@ -918,106 +867,38 @@ def run_replay(config: ReplayConfig, console: Optional[Console] = None) -> None:
     # the budget reflects what's actually being displayed.
     timing = plan_timing([rep for rep, _ in collapsed], config)
 
-    # Intro card (held for pause_intro)
-    console.clear()
-    console.print(_make_intro_card(config, metadata))
-    time.sleep(config.pause_intro)
-    console.clear()
+    rounds = rows_to_ism_rounds(ism_rows)
+    with console.use_theme(THEME):
+        console.print(_make_intro_card(config, metadata))
+        header = build_header(config, metadata)
+        if not console.is_interactive:
+            console.print(header)
+            for entry, count in collapsed:
+                console.print(_entry_renderable(entry, count), end="")
+                if entry.tool == ISM_TRIGGER_TOOL and rounds:
+                    console.print(recorded_panels(rounds, width=console.width, layout=config.layout))
+            console.print(build_footer(qc, len(collapsed), len(collapsed)))
+        else:
+            time.sleep(config.pause_intro)
+            visible = []
+            revealed = None
+            with Live(console=console, auto_refresh=False) as live:
+                for entry, count in collapsed:
+                    visible.append((entry, count))
+                    if entry.tool == "compute_qc_score":
+                        revealed = qc
+                    playing = entry.tool == ISM_TRIGGER_TOOL and bool(rounds)
+                    frames = len(rounds) if playing else 1
+                    hold = (timing.ism_block_seconds if playing
+                            else timing.per_entry.get(entry.step, config.min_event_display))
+                    start = time.monotonic()
+                    for i in range(1, frames + 1):
+                        live.update(_session_frame(
+                            console, config, header, visible, len(collapsed),
+                            rounds[:i] if playing else [], revealed,
+                        ), refresh=True)
+                        time.sleep(max(0.0, start + hold * i / frames - time.monotonic()))
 
-    # Main animation
-    header = build_header(config, metadata)
-    visible: List[Tuple[ReplayEntry, int]] = []
-    qc_revealed: Optional[Dict[str, Any]] = None
-    ism_viewer: Optional[ISMViewer] = None
-    ism_active = False
-
-    with Live(
-        _build_layout(
-            header,
-            build_left_pane(visible),
-            build_right_pane(None, False, None),
-            build_footer(None, 0, len(collapsed)),
-        ),
-        console=console,
-        refresh_per_second=config.fps,
-        screen=True,
-    ) as live:
-        for idx, (entry, count) in enumerate(collapsed, start=1):
-            visible.append((entry, count))
-            # Keep the left pane to a fixed visible window so it
-            # doesn't grow unbounded (terminal would scroll).
-            visible_window = visible[-12:]
-
-            # Reveal QC HUD when compute_qc_score lands.
-            if entry.tool == "compute_qc_score" and qc is not None:
-                qc_revealed = qc
-
-            # Update both panes pre-pause so the new entry shows up
-            # immediately, THEN we hold for the dwell time.
-            live.update(_build_layout(
-                header,
-                build_left_pane(visible_window),
-                build_right_pane(ism_viewer, ism_active, qc_revealed),
-                build_footer(qc_revealed, idx, len(collapsed)),
-            ))
-
-            # If this entry is the ISM trigger, animate the trajectory
-            # in the right pane and absorb the dedicated ISM budget.
-            if entry.tool == ISM_TRIGGER_TOOL and ism_csv is not None and ism_rows:
-                ism_viewer = ISMViewer(
-                    csv_path=str(ism_csv),
-                    poll_interval=999.0,   # disabled; we drive state directly
-                    console=console,
-                    metric="log_gap",
-                    label=(
-                        f"{metadata['celltype']} ISM"
-                        if metadata.get("celltype") else "ISM"
-                    ),
-                    compact=False,
-                )
-                # Inject the first row's seed sequence so the viewer
-                # has an initial reference.
-                if ism_rows and ism_viewer.state.initial_sequence is None:
-                    seed = ism_rows[0].get("Current_Element")
-                    if seed:
-                        ism_viewer.state.initial_sequence = seed
-
-                ism_active = True
-                rounds = rows_to_ism_rounds(ism_rows)
-                n = max(1, len(rounds))
-                per_round = max(0.05, timing.ism_block_seconds / n)
-                for r in rounds:
-                    ism_viewer.state.rounds.append(r)
-                    if r.position not in ism_viewer.state.mutated_positions:
-                        ism_viewer.state.mutated_positions.add(r.position)
-                    live.update(_build_layout(
-                        header,
-                        build_left_pane(visible_window),
-                        build_right_pane(ism_viewer, True, qc_revealed),
-                        build_footer(qc_revealed, idx, len(collapsed)),
-                    ))
-                    time.sleep(per_round)
-                ism_viewer._done = True
-                # Brief beat showing the converged ISM panel
-                live.update(_build_layout(
-                    header,
-                    build_left_pane(visible_window),
-                    build_right_pane(ism_viewer, True, qc_revealed),
-                    build_footer(qc_revealed, idx, len(entries)),
-                ))
-                time.sleep(min(1.5, timing.per_entry.get(entry.step, 0.0) + 0.5))
-                ism_active = False
-            else:
-                hold = timing.per_entry.get(entry.step, config.min_event_display)
-                if hold > 0:
-                    time.sleep(hold)
-
-    # Outro card (held for pause_outro)
-    console.clear()
-    console.print(_make_outro_card(
-        master,
-        qc_revealed if qc_revealed else qc,
-        candidate_preds,
-        interpretation,
-    ))
-    time.sleep(config.pause_outro)
+        console.print(_make_outro_card(master, qc, candidate_preds, interpretation))
+        if console.is_interactive:
+            time.sleep(config.pause_outro)
