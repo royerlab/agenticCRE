@@ -128,7 +128,7 @@ if command -v conda &> /dev/null; then
         conda activate "$CONDA_ENV"
         echo "Activated conda environment: $CONDA_ENV"
     else
-        echo "Warning: Conda environment '$CONDA_ENV' not found, using current environment"
+        echo "WARNING: Conda environment '$CONDA_ENV' not found. This job runs $(command -v python3 || echo 'no python3') from PATH." >&2
     fi
 fi
 

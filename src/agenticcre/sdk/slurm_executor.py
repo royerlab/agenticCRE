@@ -30,6 +30,39 @@ from agenticcre.data import paths
 from agenticcre.sdk.execution import SLURMStatusCallback
 
 
+# Path keys that a job needs and that the coordinator may resolve from a config
+# file. Each entry maps a key of ``agenticcre.data.paths`` to the environment
+# variables the runner script reads for it, highest priority first. The runner
+# reads only these variables, so a path that lives in ``configs/paths.yaml``
+# reaches the job only if the submitter exports it.
+_JOB_PATH_EXPORTS = (
+    ("decima_checkpoint", ("DECIMA_CHECKPOINT_DIR", "AGENTICCRE_DECIMA_CHECKPOINT")),
+    ("decima_src", ("DECIMA_SRC_DIR",)),
+)
+
+
+def job_environment(base: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+    """Return the environment for the ``sbatch`` process, with resolved paths.
+
+    The coordinator resolves each path key through ``paths.resolve``: environment
+    variable, then ``configs/paths.yaml``, then the shared config, then the
+    fetch-data cache. The runner script reads only environment variables. This
+    function exports what the coordinator resolved, so both sides use one path.
+
+    A variable that the operator already set wins. The function skips a key when
+    any variable the runner reads for it is non-empty. It never changes
+    ``os.environ``.
+    """
+    env = dict(os.environ if base is None else base)
+    for key, names in _JOB_PATH_EXPORTS:
+        if any(env.get(name) for name in names):
+            continue
+        value = paths.resolve(key)
+        if value:
+            env[names[0]] = value
+    return env
+
+
 class JobStatus(Enum):
     """SLURM job status."""
     PENDING = "pending"
@@ -301,6 +334,7 @@ class SLURMToolExecutor:
                 stderr=subprocess.PIPE,
                 universal_newlines=True,
                 timeout=60,
+                env=job_environment(),
             )
 
             if result.returncode != 0:
