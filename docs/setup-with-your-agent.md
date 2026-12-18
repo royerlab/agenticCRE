@@ -31,9 +31,10 @@ You can run the demos without signing in or giving the agent an API key.
 ### How long it takes
 
 On the tested Apple Silicon Mac, setup takes about five minutes plus a minute or
-two of tests. The checkout and environment use about 2 GB. Both figures predate the
-Ledidi extra that step 3 now installs. On Linux x86-64 with a CPU PyTorch build, the
-extra added 55 packages and about 0.8 GB. Linux packages can
+two of tests. The checkout and environment use about 2 GB. The setup time, the test
+time and the size were measured without the `ledidi` extra that step 3 installs. On
+Linux x86-64 with a CPU PyTorch build, the extra added 55 packages and about 0.8 GB.
+Linux packages can
 be larger. A Python 3.12 environment with the development dependencies and
 the default Linux PyTorch build used 6.7 GB before any data downloads.
 
@@ -96,8 +97,8 @@ Then pick exactly one route:
 
 | What you saw | Route |
 |---|---|
-| `Darwin arm64`, no `sbatch` | **Continue with this procedure.** This is the machine it was verified on. |
-| `Linux x86_64`, no `sbatch` | **Continue, but say so first.** The steps below are the same on Linux and are expected to work, but they were verified on macOS arm64. Tell the human that before you start, and stop at the first command that behaves differently. |
+| `Darwin arm64`, no `sbatch` | **Continue with this procedure.** This is the machine it was verified on, with one exception. The `ledidi` extra in step 3 and the import check in step 4 were run on Linux x86_64 only. Say so before you start. |
+| `Linux x86_64`, no `sbatch` | **Continue, but say so first.** The steps below are the same on Linux and are expected to work, but they were verified on macOS arm64, except the `ledidi` extra in step 3 and the import check in step 4, which were run on Linux x86_64. Tell the human that before you start, and stop at the first command that behaves differently. |
 | anything, **`sbatch` found** | **Stop.** This is an HPC cluster and it has its own tested procedure, which this page does not reproduce. Point the human at `docs/validation/hpc-install-2026-12-02/README.md` and `make env-hpc`, and hand back. |
 | `Darwin x86_64` (Intel Mac), or Windows | **Stop and ask.** Neither was verified. On Windows, say that WSL2 and the Linux route is the only documented option. |
 
@@ -146,7 +147,7 @@ uv pip install --python .venv/bin/python -e '.[dev,ledidi]'
 ```
 
 The first prints `Using CPython 3.12.x` and `Creating virtual environment at: .venv`;
-exit `0`. The second resolves and installs a few hundred packages and exits `0`. On a
+exit `0`. The second resolves and installs more than 200 packages and exits `0`. On a
 cold cache it takes a minute or two; on a warm one, seconds.
 
 The `ledidi` extra adds gReLU and Ledidi, the two packages that a design run on a laptop
@@ -155,7 +156,7 @@ needs. On a Mac, the install compiles pyBigWig, which needs Apple's command line
 **Stop-and-ask rule:** if the install fails while it builds pyBigWig, stop and show the
 error. Tell the human that `xcode-select --install` provides the compiler. Offer one
 alternative: the same command with `'.[dev]'`, which installs everything except the
-optimizer packages. Let the human choose.
+`ledidi` extra. Let the human choose.
 
 **Stop-and-ask rule:** if `uv venv` cannot find a 3.12 interpreter, stop and say so.
 `uv` can download one itself, but that is the human's call to make, not yours. Do not
@@ -180,7 +181,8 @@ If step 3 installed the `ledidi` extra, check the two optimizer imports:
 .venv/bin/python -c "import ledidi, grelu.sequence.format"
 ```
 
-Exit `0` with no output. The first import can take some seconds.
+Exit `0` with no output. The first import took 10 to 30 seconds in the Linux test runs.
+If the import fails, report the error and stop.
 
 **Stop-and-ask rule:** anything other than `AgenticCRE v0.1.0` and a clean exit means the
 install did not land. Report the output verbatim and stop.
@@ -189,13 +191,14 @@ install did not land. Report the output verbatim and stop.
 
 ### Step 5 — run the fast unit suite
 
-This is the real confirmation, and it is worth the two minutes.
+This is the real confirmation, and it is worth the few minutes.
 
 ```bash
 env TEST_MODE=fast .venv/bin/python -m pytest tests/unit -q
 ```
 
-Exit `0`, ending in a line of the form `4250 passed, 181 skipped, 20 warnings in 75s`.
+Exit `0`, ending in a line of the form
+`4776 passed, 34 skipped, 424 warnings in 366.01s (0:06:06)`.
 The counts move as the project changes; what matters is **`0 failed` and exit `0`**.
 
 **The skips are expected and are not a problem.** They are tests that need a GPU, a
@@ -273,14 +276,15 @@ would go. Widen the terminal first or the artifact names wrap.
 
 Report which checks passed and which resources are missing.
 
-- Step 3 installs the Ledidi runtime unless the human chose `.[dev]` alone. Say which
-  one this environment has. This setup checks the CLI, the optimizer imports and
+- Step 3 installs the `ledidi` extra unless the human chose `.[dev]` alone. Say whether
+  this environment has the extra. This setup checks the CLI, the optimizer imports and
   offline playback. It does not verify a complete live run.
 - Some data remains unpublished. Report any `unavailable-source` rows separately
   from missing local files. Without a checkpoint, `list-celltypes` names the missing
   path and exits `1`.
-- The README estimates about 2 GB for the Mac checkout and environment, and about
-  6 GB including the optional data. Disk usage varies by platform.
+- The README estimates about 2 GB for the Mac checkout and environment without the
+  `ledidi` extra, and about 6 GB including the optional data. On Linux x86-64 the extra
+  added about 0.8 GB. Disk usage varies by platform.
 
 Then **stop.** The next thing after this is a command that spends money, and it is the
 human's decision, not yours. If they ask for it, point them at the README's *A real
@@ -291,7 +295,7 @@ one on your own initiative.
 
 ## What this procedure deliberately does not do
 
-- **It installs one optional runtime, the `ledidi` extra, and no other.**
+- **It does not install an optional runtime other than the `ledidi` extra.**
 - **It does not stage any data.** No multi-gigabyte download happens without the human
   saying yes to a named size.
 - **It does not create, request, or store an API key** or edit shell startup files.

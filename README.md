@@ -39,14 +39,19 @@ to edit the code or run the test suite.
   see [Other machines](#other-machines).
 - **`uv` and internet access** to download Python 3.12 and any missing packages.
   Only the source install needs Git.
-- **About 2 GB of disk space** for the environment and demos, plus space for the
-  download cache. The wheel itself is about 1 MB. A source checkout adds about 250 MB.
+- **Apple's command line tools** (`xcode-select --install`). The install compiles
+  pyBigWig, which has no macOS wheel on PyPI.
+- **About 2 GB of disk space** for the environment and demos without the `ledidi` extra,
+  plus space for the download cache. On Linux x86-64 with a CPU PyTorch build, the extra
+  added about 0.8 GB. Its size on a Mac was not measured. The wheel itself is about 1 MB.
+  A source checkout adds about 250 MB.
 - **A Claude login or an API key** for live conversations and design requests only.
   Installation, startup checks and [recorded demos](#your-first-run) require no credentials.
 
 Both routes install the CLI, bundled recordings and required Python packages,
 including PyTorch. **The default local design workflow requires both gReLU and
-Ledidi.** The base installer omits both packages and does not prompt for them.
+Ledidi.** The install commands below add both packages through the `ledidi` extra.
+An install without that extra omits both packages and does not prompt for them.
 Model checkpoints and reference genomes are separate downloads. A successful
 `uv pip check` verifies the declared dependencies of the installed packages.
 It cannot tell you whether local design is available.
@@ -84,17 +89,16 @@ received if it differs from the one below. If the sender provided a SHA-256
 checksum, compare it with the output of
 `shasum -a 256 agenticcre-0.1.0-py3-none-any.whl` before installing.
 
+The `[ledidi]` suffix in the last command selects the `ledidi` extra, which adds gReLU
+and Ledidi. A design run on a laptop needs both packages. The recorded demos need
+neither. If the pyBigWig compile fails, install the wheel without the suffix. You can
+add the extra later, as [A real design run](#a-real-design-run) describes.
+
 ```bash
 uv venv --python 3.12 .venv
 source .venv/bin/activate
 uv pip install './agenticcre-0.1.0-py3-none-any.whl[ledidi]'
 ```
-
-The `[ledidi]` suffix adds gReLU and Ledidi, the two packages that a design run on a
-laptop needs. The recorded demos do not need them. With the suffix, the install compiles
-pyBigWig, and the compile needs Apple's command line tools (`xcode-select --install`).
-If the compile fails, install the wheel without the suffix. You can add the two packages
-later, as [A real design run](#a-real-design-run) describes.
 
 Continue to [Check the install](#check-the-install).
 
@@ -138,6 +142,13 @@ should print the same welcome screen. At 61 columns or wider, the terminal shows
 the seven-row **AGENTIC CRE** wordmark with violet **CRE**. Use `agenticcre --quiet`
 for the one-line version. Narrow terminals and redirected output use it automatically.
 
+If you installed the `ledidi` extra, also check the two imports that a design run needs.
+The command must print nothing. The first call took 10 to 30 seconds in the Linux test runs.
+
+```bash
+python -c "import ledidi, grelu.sequence.format"
+```
+
 If the welcome screen warns about your environment or a missing recording, run
 `agenticcre version`. It shows the Python executable, package location and recording
 files visible to this installation. These details can include your username, so
@@ -160,8 +171,8 @@ If you installed from source, you can also run the unit tests.
 env TEST_MODE=fast .venv/bin/python -m pytest tests/unit -q
 ```
 
-It takes a minute or two. What you want at the end is a line reporting passes with no
-failures and no errors. A couple of hundred tests report `skipped` along the way: that is
+It takes a few minutes. What you want at the end is a line reporting passes with no
+failures and no errors. Some tests report `skipped` along the way: that is
 the expected result on a laptop with no lab filesystem, not a warning, and
 [Reading the skips](#reading-the-skips) explains each reason. `make doctor` is a second,
 cheaper check: it detects the install route — the `uv` venv created above, or conda — and
@@ -331,10 +342,11 @@ live requests to Claude for the length of the run, billed to whichever credentia
 and costs too — and it takes an older code path, which bills a key or token from your
 environment rather than the stored browser login.
 
-**On a laptop, install the optimizer first.** With no GPU reachable, `--optimizer auto`
+**On a laptop, check the optimizer first.** With no GPU reachable, `--optimizer auto`
 selects Ledidi, a gradient method that runs on CPU. The install commands under
-[Install](#install-macos-apple-silicon) include it. An environment that came from `.[dev]`
-alone, or from the wheel with no `[ledidi]` suffix, does not have it, so add it:
+[Install](#install-macos-apple-silicon) add Ledidi and gReLU through the `ledidi` extra.
+An environment from `.[dev]` alone, or from the wheel with no `[ledidi]` suffix, has
+neither package. Add them:
 
 ```bash
 uv pip install --python .venv/bin/python -e '.[ledidi]'
@@ -829,12 +841,13 @@ python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.
 python -m pip install "agenticcre[ledidi] @ git+https://github.com/royerlab/agenticCRE.git@main"
 ```
 
-The `ledidi` extra installs gReLU and Ledidi. A design run needs both packages on a host with
-no GPU and no SLURM. If you installed the beta wheel, use
-`python -m pip install 'agenticcre[ledidi]'` as the second command.
+From a source checkout, add `-c requirements/validation/grelu-bootstrap.txt` to the
+`agenticcre[ledidi]` command. It pins the three versions that the cross-platform inference
+check used.
 
-From a source checkout, add `-c requirements/validation/grelu-bootstrap.txt` to that second
-command. It pins the three versions that the cross-platform inference check used.
+The `ledidi` extra installs gReLU and Ledidi. A design run needs both packages on a host with
+no CUDA GPU and no SLURM. If you installed the beta wheel, use
+`python -m pip install 'agenticcre[ledidi]'` in place of the `git+https` command.
 [Runtime and data availability](docs/reference/model-runtime-availability.md)
 
 Next, [set up access to the language model](#set-up-access-to-the-language-model). The sections
@@ -1123,7 +1136,9 @@ A PR shows the checks for its last tested revision. To check the code after a me
 
 A skip is how the suite reports that your machine lacks an optional package or a staged dataset.
 It is the expected outcome on a correct install, not a warning. Hundreds of tests skip on a laptop
-with no lab filesystem and no gReLU, and that is fine.
+with no lab filesystem and no gReLU, and that is fine. The `ledidi` extra installs gReLU, so
+fewer tests skip with it: a Linux run on 2026-12-17 had 34 skips with the extra and 156
+without it.
 
 Do not compare your skip total against a number written down here. The total moves with every
 sprint and with whatever you happen to have installed, so it cannot tell you whether anything is
@@ -1138,7 +1153,7 @@ into one of four families:
 
 | The reason reads like | What it means | What to do |
 |---|---|---|
-| `compares the stand-in against the gReLU package, which is not installed here`, `gReLU + pyjaspar not importable`, `could not import 'polygraph'` / `'modiscolite'` / `'ledidi'`, `figure_helpers not installed` | an optional analysis package is absent. `pip install -e '.[dev]'` installs none of them | nothing, unless you need that tool. gReLU has an extra, `pip install -e '.[grelu]'`; the others you install individually. |
+| `compares the stand-in against the gReLU package, which is not installed here`, `gReLU + pyjaspar not importable`, `could not import 'polygraph'` / `'modiscolite'` / `'ledidi'`, `figure_helpers not installed` | an optional analysis package is absent. `.[dev]` alone installs none of them. The `ledidi` extra installs gReLU, ledidi, modiscolite and pyjaspar | nothing, unless you need that tool. `pip install -e '.[ledidi]'` adds the four packages above; the others you install individually. |
 | `not available on this filesystem`, `not mounted on this host`, `not present on this host`, `not staged on this machine`, `absent from this checkout`, `env not activatable on this host` | a reference genome, a checkpoint or a lab dataset does not resolve | `agenticcre fetch-data --list` prints the status of each artifact and downloads nothing. Stage only what your work needs. |
 | `watchdog requires Linux /proc` | the test is Linux-only | nothing on macOS. |
 | `Slow tests skipped in current TEST_MODE` | `TEST_MODE=fast` skips the `slow`, `gpu` and `e2e` markers by design | nothing. Drop `TEST_MODE=fast` to run them. |

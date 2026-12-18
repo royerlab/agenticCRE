@@ -135,7 +135,7 @@ def test_no_route_never_aborts(tmp_path, bare_env):
     assert "install route : none detected" in output, output
     assert "module load anaconda && make env-hpc" in output
     assert "uv venv" in output
-    assert "uv pip install -e '.[dev]'" in output
+    assert "uv pip install -e '.[dev,ledidi]'" in output
     assert "conda         :" not in output
     assert "env 'agenticcre-local'   :" not in output
 

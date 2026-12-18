@@ -58,7 +58,7 @@ DOCTOR_IMPORT_HINT := run 'make install ENV=$(ENV)'
 else ifneq ($(DOCTOR_VENV),)
 DOCTOR_ROUTE  := venv/uv ($(DOCTOR_VENV))
 DOCTOR_PYTHON := "$(DOCTOR_VENV)/bin/python"
-DOCTOR_IMPORT_HINT := activate the venv and run uv pip install -e '.[dev]'
+DOCTOR_IMPORT_HINT := activate the venv and run uv pip install -e '.[dev,ledidi]'
 else
 DOCTOR_ROUTE  := none detected (no active venv, no conda env '$(ENV)')
 DOCTOR_PYTHON := $(shell command -v python >/dev/null 2>&1 && echo python || echo python3)
@@ -90,7 +90,7 @@ ifneq ($(CONDA_RUN),)
 	@printf "  conda         : "; version=$$(conda --version 2>/dev/null) && echo "PASS ($$version)" || echo "FAIL  → on HPC run 'module load anaconda'; on laptop install miniconda"
 	@printf "  env '$(ENV)'   : "; conda env list 2>/dev/null | awk '{print $$1}' | grep -qx '$(ENV)' && echo "PASS" || echo "MISSING → run 'make env-hpc' or 'make env-laptop'"
 else ifeq ($(DOCTOR_VENV),)
-	@echo "  setup         : HPC: module load anaconda && make env-hpc | laptop: uv venv && uv pip install -e '.[dev]' or make env-laptop"
+	@echo "  setup         : HPC: module load anaconda && make env-hpc | laptop: uv venv && uv pip install -e '.[dev,ledidi]' or make env-laptop"
 endif
 	@printf "  GPU           : "; command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi -L >/dev/null 2>&1 && echo "PASS ($$(nvidia-smi -L 2>/dev/null | head -1))" || echo "none (CPU-only; GPU tools must run on HPC/SLURM)"
 	@printf "  SLURM (sbatch): "; command -v sbatch >/dev/null 2>&1 && echo "PASS" || echo "absent (no SLURM offload)"
