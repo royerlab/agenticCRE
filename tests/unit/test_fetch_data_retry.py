@@ -1,7 +1,8 @@
 """Retry, resume and URL fallback in ``agenticcre fetch-data``. Issue #747.
 
-Offline. ``urllib.request.urlopen`` and ``time.sleep`` are patched. No test
-opens a socket or waits. Every expected value is a literal in this file.
+These tests run offline. ``urllib.request.urlopen`` and ``time.sleep`` are
+patched. No test opens a socket or waits. Every expected value is a literal in
+this file.
 
 Reverting ``fetch_data.py`` to the version before #747 fails these tests: the
 old code has no retry constants, no resume and no URL fallback.
@@ -820,7 +821,11 @@ def test_zenodo_falls_back_when_the_record_link_sends_a_partial_body(
     assert fake.urls == [ZENODO_SELF, ZENODO_DIRECT]
     assert dest.read_bytes() == b"hello world"
     out = " ".join(capsys.readouterr().out.split())
-    assert "The record link failed" in out
+    assert "The record link failed (a partial body for a whole-file request)." in out
+    # Nothing on the network failed. Calling this a network error sends the
+    # reader to look at their connection.
+    assert "Network error" not in out
+    assert "PartialBodyError" not in out
 
 
 def test_a_manifest_error_is_not_retried_on_the_direct_url(net, tmp_path, zenodo_rec):
@@ -841,6 +846,38 @@ def test_the_restart_messages_carry_no_markup(net, tmp_path):
     for message in (fd._STALE_FILE, fd._WRONG_RANGE):
         assert "[" not in message
         assert str(render(message)) == message
+
+
+def test_a_bracket_in_a_restart_message_survives_to_the_console(
+        net, tmp_path, capsys, monkeypatch):
+    """Drive the escape() call, not a property of today's two constants.
+
+    The test above holds whether escape() is called or deleted, because
+    neither constant contains a bracket. This one puts a tag-shaped bracket in
+    the message and reads the console.
+
+    The tag has to be one rich recognises. Measured: inside ``[yellow]...[/]``,
+    ``[206]`` prints as ``[206]`` with escape() and without it, because a tag
+    name cannot start with a digit. ``[bold]`` prints as ``[bold]`` with
+    escape() and disappears without it. So ``[206]`` would be a test that
+    cannot fail, and ``[bold]`` is the one that catches the deletion.
+    """
+    monkeypatch.setattr(fd, "_STALE_FILE", "The server sent [bold] for a fresh request.")
+    dest = tmp_path / "model.bin"
+    seed_part(dest, b"AAAA", URL, ETAG_V1)
+    new_body = b"BBBBBBBBBBBBBBBBBB"
+
+    def ignores_if_range(request):
+        if header_of(request, "Range"):
+            return FakeResponse(new_body[4:], status=206, ETag=ETAG_V2,
+                                Content_Range=content_range(4, new_body))
+        return FakeResponse(new_body, status=200, ETag=ETAG_V2)
+
+    net({URL: [ignores_if_range]})
+
+    fd._stream_to(URL, dest)
+
+    assert "[bold]" in " ".join(capsys.readouterr().out.split())
 
 
 def test_zenodo_direct_url_failure_reaches_the_caller(net, tmp_path, zenodo_rec, monkeypatch):

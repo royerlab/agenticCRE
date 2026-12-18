@@ -313,6 +313,12 @@ def _describe_failure(exc: BaseException) -> str:
 
     if isinstance(exc, urllib.error.HTTPError):
         return f"HTTP {exc.code}"
+    if isinstance(exc, PartialBodyError):
+        # Nothing on the network failed. The connection succeeded and the
+        # server answered; the answer was a part of a file that no request
+        # asked a part of. The default branch below would call that a network
+        # error and print the class name inside those words.
+        return "a partial body for a whole-file request"
     return escape(f"Network error ({getattr(exc, 'reason', None) or type(exc).__name__})")
 
 
@@ -339,7 +345,7 @@ def _validator(headers) -> str:
     A weak ETag (``W/"..."``) cannot satisfy ``If-Range``, so it does not count.
     RFC 9110 section 13.1.5 also permits a date in ``If-Range``, and the origin
     compares it exactly. A ``Last-Modified`` date is not a strong validator, so
-    it is the fallback, not the first choice.
+    it is the fallback.
     """
     if headers is None:
         return ""
