@@ -348,8 +348,7 @@ environment rather than the stored browser login.
 **On a laptop, check the optimizer first.** With no GPU reachable, `--optimizer auto`
 selects Ledidi, a gradient method that runs on CPU. The install commands under
 [Install](#install-macos-apple-silicon) add Ledidi and gReLU through the `ledidi` extra.
-An environment from `.[dev]` alone, or from the wheel with no `[ledidi]` suffix, has
-neither package. In that environment, add them:
+A source checkout installed from `.[dev]` alone has neither package. Add them there:
 
 ```bash
 uv pip install --python .venv/bin/python -e '.[ledidi]'
@@ -368,7 +367,8 @@ found` *after* the model spend has happened: the run recorded in
 run now checks both imports before it spends and prints the install command if either is
 missing.
 
-For a wheel install without a source checkout, install the extra with:
+A wheel installed with no `[ledidi]` suffix also has neither package, and the command
+above needs a source checkout. Without one, install the extra by name:
 
 ```bash
 uv pip install --python .venv/bin/python 'agenticcre[ledidi]'
@@ -818,7 +818,9 @@ python -m pip install --upgrade pip
 python -m pip install "git+https://github.com/royerlab/agenticCRE.git@main"
 ```
 
-There is no PyPI release yet; a wheel is distributed to beta participants and installs with `python -m pip install ./agenticcre-0.1.0-py3-none-any.whl`.
+There is no PyPI release yet; a wheel is distributed to beta participants and installs with
+`python -m pip install ./agenticcre-0.1.0-py3-none-any.whl`. That command omits the `ledidi`
+extra, which a design run needs. Add it in the second step below, after the PyTorch build.
 
 Check the install, and ask what data your machine already resolves:
 

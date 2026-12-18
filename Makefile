@@ -54,7 +54,7 @@ DOCTOR_VENV := $(if $(VIRTUAL_ENV),$(VIRTUAL_ENV),$(if $(wildcard .venv/.),$(CUR
 ifneq ($(CONDA_RUN),)
 DOCTOR_ROUTE  := conda (env '$(ENV)')
 DOCTOR_PYTHON := $(CONDA_RUN) python
-DOCTOR_IMPORT_HINT := run 'make install ENV=$(ENV)'
+DOCTOR_IMPORT_HINT := run 'make install ENV=$(ENV)' (add the ledidi extra for a design run)
 else ifneq ($(DOCTOR_VENV),)
 DOCTOR_ROUTE  := venv/uv ($(DOCTOR_VENV))
 DOCTOR_PYTHON := "$(DOCTOR_VENV)/bin/python"
@@ -131,7 +131,7 @@ env-hpc:  ## HPC: verify the shared 'gReLu' env, refresh the editable install, p
 	@echo "Done. Activate with:  source scripts/activate_grelu.sh"
 
 .PHONY: env-laptop
-env-laptop:  ## Laptop: create a CPU conda env (agenticcre-local) and install with dev extras
+env-laptop:  ## Laptop: create a CPU conda env (agenticcre-local) and install with dev extras (no ledidi)
 	@command -v conda >/dev/null 2>&1 || { echo "conda not found — install miniconda first."; exit 1; }
 	conda create -y -n $(LAPTOP_ENV) python=$(PYVER) pip
 	conda run -n $(LAPTOP_ENV) pip install -e .'[dev]'

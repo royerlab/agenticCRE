@@ -30,10 +30,11 @@ You can run the demos without signing in or giving the agent an API key.
 
 ### How long it takes
 
-On the tested Apple Silicon Mac, setup takes about five minutes plus a minute or
-two of tests. The checkout and environment use about 2 GB. The setup time, the test
-time and the size come from a run without the `ledidi` extra that step 3 installs. On
-Linux x86_64 with a CPU PyTorch build, the extra added 55 packages and about 0.8 GB.
+On the tested Apple Silicon Mac, setup took about five minutes plus a minute or
+two of tests, and the checkout and environment used about 2 GB. Those numbers come from a
+run without the `ledidi` extra that step 3 now installs. On Linux x86_64 with a CPU PyTorch
+build, the extra added 55 packages, about 0.8 GB and about two minutes. Nobody measured the
+extra on a Mac, where it compiles pyBigWig and takes longer.
 Linux packages can
 be larger. A Python 3.12 environment with the development dependencies and
 the default Linux PyTorch build used 6.7 GB before any data downloads.
@@ -200,7 +201,8 @@ env TEST_MODE=fast .venv/bin/python -m pytest tests/unit -q
 
 Exit `0`, ending in a line of the form
 `4776 passed, 34 skipped, 424 warnings in 366.01s (0:06:06)`. That line is from a Linux
-x86_64 run with the extra.
+cluster host with the extra, which resolves part of the lab data. A Mac with no lab
+filesystem skips more: a run there on 2026-12-08 without the extra had 200 skips.
 The counts move as the project changes; what matters is **`0 failed` and exit `0`**.
 
 **The skips are expected and are not a problem.** They are tests that need a GPU, a
