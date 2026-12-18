@@ -430,6 +430,13 @@ def _fake_edit_result(final_score, score_guard=None, seq="ACGT"):
         "score_guard": score_guard,
         "floor_fired_reasons": [score_guard] if score_guard else [],
         "scores_are_measurements": score_guard is None,
+        # `ledidi_optimize_sequence` always returns this, and `ledidi_optimize`
+        # now reads it on every path rather than only on the cassette path. A
+        # stub that omits a key the real function always sets is a stub that
+        # models the wrong function. "simple" is the faithful value here:
+        # `resolve_cassette_ledidi_objective` returns None without an imported
+        # reporter, and the loop then passes `objective or "simple"`.
+        "objective_mode": "simple",
     }
 
 

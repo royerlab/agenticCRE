@@ -67,64 +67,18 @@ EBFP_CARGO_SEQ = (
 # ---------------------------------------------------------------------------
 # Stage / cell-type tokens for auto-named trajectory CSVs
 # ---------------------------------------------------------------------------
-# `target_celltype` and `timepoint` both accept a list now, and the auto-named
-# trajectory CSV used to f-string the argument raw. A stage list therefore
-# landed in the path as its Python repr. Measured on 2026-09-17, a
-# four-bin DanioCell request produced a 116-character name carrying brackets,
-# quotes, commas and spaces:
+# `_fs_token` turns a str-or-list argument into a short, deterministic,
+# path-safe token. It was written here for a four-bin DanioCell request that
+# put a Python list repr in a trajectory CSV name, and it now lives in
+# `_fs_names` so the three other optimizers that auto-name a CSV call the same
+# function. That module's docstring carries both measured cases.
 #
-#   optimization_history_decima_midbrain-hindbrain boundary_[' 10-12',
-#   ' 14-21', ' 24-34', ' 36-46']_20260917_170655.csv
-#
-# Legal on Linux, so nothing raised, and it put the padded spelling that
-# `_normalize_stage` strips everywhere else back into a filename. `_fs_token`
-# is the single place that turns either shape into a short, deterministic,
-# path-safe token.
-#
-# A plain string passes through with only its padding removed, so every
-# unpadded single-stage filename is byte-identical to the pre-change one
-# (asserted in tests/unit/test_stage_list_surface.py).
-
-_TOKEN_MAX_LEN = 40
-
-
-def _safe_part(raw: str) -> str:
-    """One list element as a path-safe fragment: spaces to '_', rest dropped."""
-    text = str(raw).strip().replace(" ", "_")
-    return "".join(c for c in text if c.isalnum() or c in "._-")
-
-
-def _fs_token(
-    value: Optional[Union[str, List[str]]],
-    max_len: int = _TOKEN_MAX_LEN,
-    fallback: str = "unset",
-) -> str:
-    """Short, deterministic, path-safe token for a str-or-list argument.
-
-    A string returns itself minus padding. A list is de-duplicated in caller
-    order, each element sanitised, and joined with '+', which stays readable
-    for four bins:
-    [' 10-12', ' 14-21', ' 24-34', ' 36-46'] -> '10-12+14-21+24-34+36-46'.
-    A join longer than `max_len` collapses to a count plus an md5 prefix of
-    that same join, so the token stays short and stays identical for identical
-    input.
-    """
-    if value is None:
-        return fallback
-    if isinstance(value, str):
-        return value.strip() or fallback
-    names: List[str] = []
-    for item in value:
-        part = _safe_part(item)
-        if part and part not in names:
-            names.append(part)
-    if not names:
-        return fallback
-    joined = "+".join(names)
-    if len(joined) <= max_len:
-        return joined
-    digest = hashlib.md5(joined.encode("utf-8")).hexdigest()[:8]
-    return f"{len(names)}x_{digest}"
+# Imported under their original names because this module's callers and
+# `tests/unit/test_stage_list_surface.py` reach them as `decima_tools._fs_token`
+# and `decima_tools._TOKEN_MAX_LEN`.
+from agenticcre.sdk.tools._fs_names import (  # noqa: F401
+    _TOKEN_MAX_LEN, _fs_token, _safe_part,
+)
 
 
 # Reused verbatim in every agent-facing description that takes a stage, because
