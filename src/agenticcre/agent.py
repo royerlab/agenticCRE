@@ -1142,7 +1142,15 @@ class AgenticCREAgent:
     # -----------------------------------------------------------------
 
     def _direct_log(self, record: Dict[str, Any]) -> None:
-        """Write a record directly to tool_calls.jsonl (bypasses hook IPC)."""
+        """Write a record to tool_calls.jsonl (bypasses hook IPC).
+
+        This is the fallback for the runs where hook IPC dies and the hooks
+        write nothing. It writes through ``FileLoggingHooks.append_tool_record``,
+        which keeps one ``tool_start`` and one closing record per tool call
+        however many writers call it. Before that gate existed a healthy run
+        logged every call about four times, because this path and the hooks
+        both appended (issue #745).
+        """
         if not isinstance(self._hooks, FileLoggingHooks):
             return
         jsonl_path = self._hooks.tool_calls_file
@@ -1150,11 +1158,25 @@ class AgenticCREAgent:
             return
         try:
             Path(jsonl_path).parent.mkdir(parents=True, exist_ok=True)
-            with open(jsonl_path, "a") as f:
-                f.write(json.dumps(record, default=str) + "\n")
+            self._hooks.append_tool_record(record)
         except Exception as e:
             import sys
             print(f"[logging] _direct_log failed: {e}", file=sys.stderr)
+
+    def _tool_name_for(self, tool_use_id: Any) -> Optional[str]:
+        """Return the tool a call id names, from the record its start wrote.
+
+        A closing record from this path used to carry no tool name, so a
+        reader that saw that record and not the hook's own had a row it
+        could not label. The agent already holds the name, so the record
+        can carry it.
+        """
+        if tool_use_id is None:
+            return None
+        for call in self._result.tool_calls:
+            if call.get("tool_use_id") == tool_use_id:
+                return call.get("tool_name")
+        return None
 
     def _start_observation(
         self,
@@ -1439,6 +1461,7 @@ class AgenticCREAgent:
                     self._direct_log({
                         "event": "tool_end",
                         "timestamp": datetime.now().isoformat(),
+                        "tool_name": self._tool_name_for(tool_use_id),
                         "tool_use_id": tool_use_id,
                         "is_error": is_error,
                     })
@@ -1453,6 +1476,7 @@ class AgenticCREAgent:
             self._direct_log({
                 "event": "tool_end",
                 "timestamp": datetime.now().isoformat(),
+                "tool_name": self._tool_name_for(tool_use_id),
                 "tool_use_id": tool_use_id,
                 "is_error": is_error,
             })
@@ -1470,6 +1494,7 @@ class AgenticCREAgent:
                     self._direct_log({
                         "event": "tool_end",
                         "timestamp": datetime.now().isoformat(),
+                        "tool_name": self._tool_name_for(tool_use_id),
                         "tool_use_id": tool_use_id,
                         "is_error": is_error,
                     })
@@ -1489,6 +1514,7 @@ class AgenticCREAgent:
                 self._direct_log({
                     "event": "tool_end",
                     "timestamp": datetime.now().isoformat(),
+                    "tool_name": self._tool_name_for(tool_use_id),
                     "tool_use_id": tool_use_id,
                     "is_error": is_error,
                 })
