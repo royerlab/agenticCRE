@@ -97,6 +97,24 @@ def test_invalid_input_stops_before_launch(args, expected):
     batch.assert_not_called()
 
 
+@pytest.mark.parametrize('flags', [[], ['--interactive']])
+def test_unavailable_local_runtime_stops_before_goal_prompt(flags, tmp_path):
+    output = tmp_path / 'unused'
+    warning = 'Local runtime unavailable'
+    with patch('agenticcre.cli.main._optimizer_summary', return_value=('', warning)), \
+            patch('agenticcre.sdk.environment.should_use_slurm', return_value=False), \
+            patch('agenticcre.cli.main.Prompt.ask', return_value='') as prompt, \
+            patch('agenticcre.cli.main._run_with_ui') as live:
+        outcome = CliRunner().invoke(app, ['design', *flags, '--output', str(output)])
+    prompt.assert_not_called()
+    live.assert_not_called()
+    assert outcome.exit_code == 1, outcome.output
+    assert warning in outcome.output
+    assert 'Stopped before sending a model request.' in outcome.output
+    assert 'agenticcre design --demo' in outcome.output
+    assert not output.exists()
+
+
 def test_stream_repl_retains_interactive_exit_semantics():
     with patch('agenticcre.cli.stream.StreamingUI') as ui:
         ui.return_value.run_agent = AsyncMock(return_value=DesignResult(status='failed'))
