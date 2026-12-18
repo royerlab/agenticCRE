@@ -123,9 +123,8 @@ class TestPreflight:
         assert warning is not None
         assert "ledidi optimizer runtime" in warning
         assert "(missing: ledidi, grelu)" in warning
-        assert "optimization step" in warning and "language-model spend" in warning
-        assert "ledidi extra" in warning and "gReLU" in warning
-        assert decision.availability.install_command == warning.splitlines()[-1]
+        assert "Local" in warning
+        assert len(warning.splitlines()) == 1
         assert "--optimizer ism" not in warning
 
     def test_auto_on_a_laptop_with_ledidi_is_quiet(self):

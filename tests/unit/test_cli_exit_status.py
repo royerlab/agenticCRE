@@ -2,6 +2,7 @@
 
 from contextlib import ExitStack
 import json
+import warnings
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -9,6 +10,12 @@ from typer.testing import CliRunner
 
 from agenticcre.cli.main import app
 from agenticcre.sdk.result import DesignResult
+
+
+@pytest.fixture(autouse=True)
+def _ready_for_mocked_results(monkeypatch):
+    """These tests exercise terminal status after a successful local check."""
+    monkeypatch.setattr("agenticcre.cli.main._optimizer_summary", lambda *args: ("Mock runtime", None))
 
 
 @pytest.mark.parametrize('engine,no_ui', [('sdk', True), ('sdk', False), ('legacy', True), ('legacy', False)])
@@ -60,12 +67,34 @@ def test_design_result_controls_process_exit_and_preserves_diagnostics(
         assert 'without a result' in outcome.output
 
 
+@pytest.mark.parametrize('flags', [['--once'], ['--batch'], ['--batch', '--repl']])
 @pytest.mark.parametrize('status,expected', [('failed', 1), ('cancelled', 130), ('pending', 1), ('completed', 0)])
-def test_stream_once_propagates_terminal_status(status, expected):
+def test_stream_single_turn_propagates_terminal_status(status, expected, flags):
     with patch('agenticcre.cli.stream.StreamingUI') as ui:
         ui.return_value.run_agent = AsyncMock(return_value=DesignResult(status=status))
-        outcome = CliRunner().invoke(app, ['stream', 'Analyze this request', '--once'])
+        outcome = CliRunner().invoke(app, ['stream', 'Analyze this request', *flags])
     assert outcome.exit_code == expected, outcome.output
+    assert ui.return_value.run_agent.await_args.kwargs['repl'] is False
+
+
+@pytest.mark.parametrize('args,expected', [
+    (['stream', '--batch'], 'prompt'),
+    (['stream', '--batch', '   '], 'prompt'),
+    (['stream', '   '], 'prompt'),
+    (['design', '--no-ui', '   '], 'goal'),
+    (['design', '   '], 'goal'),
+    (['design', 'hello', '--engine', 'skd'], 'sdk'),
+])
+def test_invalid_input_stops_before_launch(args, expected):
+    with patch('agenticcre.cli.stream.StreamingUI') as ui, \
+            patch('agenticcre.cli.main._run_with_ui') as interactive, \
+            patch('agenticcre.cli.main._run_plain') as batch:
+        outcome = CliRunner().invoke(app, args)
+    assert outcome.exit_code == 2, outcome.output
+    assert expected in outcome.output.lower()
+    ui.assert_not_called()
+    interactive.assert_not_called()
+    batch.assert_not_called()
 
 
 def test_stream_repl_retains_interactive_exit_semantics():
@@ -73,6 +102,75 @@ def test_stream_repl_retains_interactive_exit_semantics():
         ui.return_value.run_agent = AsyncMock(return_value=DesignResult(status='failed'))
         outcome = CliRunner().invoke(app, ['stream', 'Analyze this request', '--repl'])
     assert outcome.exit_code == 0, outcome.output
+
+
+@pytest.mark.parametrize('command', [['stream'], ['stream', '--once'], ['design', '--interactive']])
+@pytest.mark.parametrize('user_input', ['', '\n', 'QUIT\n', ' exit \n', ':q\n'])
+def test_quit_at_first_input_never_starts_a_request(command, user_input):
+    with patch('agenticcre.agent.AgenticCREAgent') as agent, \
+            patch('agenticcre.cli.main._run_with_ui') as live:
+        outcome = CliRunner().invoke(app, command, input=user_input)
+    assert outcome.exit_code == 0, outcome.output
+    assert 'without a result' not in outcome.output
+    agent.assert_not_called()
+    live.assert_not_called()
+
+
+@pytest.mark.parametrize("verbose", [True, False])
+def test_cli_keeps_permission_warnings_and_only_shortens_known_notice(monkeypatch, capsys, verbose):
+    from agenticcre.cli import main
+    sdk = pytest.importorskip("claude_agent_sdk")
+    if not hasattr(sdk, "CanUseToolShadowedWarning"):
+        pytest.skip("SDK predates the permission advisory")
+    notice = "can_use_tool will not be invoked for: Task, Search. An allowed_tools entry auto-approves them."
+    bypass = "can_use_tool will not be invoked: permission_mode 'bypassPermissions'"
+
+    def emit_warnings():
+        warnings.warn(notice, sdk.CanUseToolShadowedWarning)
+        warnings.warn(bypass, sdk.CanUseToolShadowedWarning)
+        warnings.warn("Unrelated warning", UserWarning)
+
+    monkeypatch.setattr(main, "app", emit_warnings)
+    monkeypatch.setattr("sys.argv", ["agenticcre", "design"] + (["--verbose"] if verbose else []))
+    original = warnings.showwarning
+    with warnings.catch_warnings(record=True) as other:
+        warnings.simplefilter("always")
+        main.cli()
+    assert warnings.showwarning is original
+    output = capsys.readouterr().err
+    if verbose:
+        assert notice in [str(item.message) for item in other]
+    else:
+        assert "pre-approved: Task, Search" in output
+        assert "Settings" in output
+    assert [str(item.message) for item in other][-2:] == [bypass, "Unrelated warning"]
+
+
+@pytest.mark.parametrize('options', [
+    ['--demo-data', 'replay'], ['--demo-speed', '1'], ['--demo-plots'], ['--no-demo-plots'],
+    ['--demo', '--demo-speed', '0'], ['--demo', '--demo-speed', 'nan'],
+])
+def test_invalid_playback_options_never_start_a_live_run(options):
+    with patch('agenticcre.cli.main._run_with_ui') as live, \
+            patch('agenticcre.cli.main._run_demo_mode') as replay:
+        outcome = CliRunner().invoke(app, ['design', 'hello', *options])
+    assert outcome.exit_code == 2, outcome.output
+    live.assert_not_called()
+    replay.assert_not_called()
+
+
+@pytest.mark.parametrize('flags,show_plots', [([], False), (['--demo-plots'], True)])
+def test_recording_does_not_run_or_adopt_the_supplied_goal(flags, show_plots):
+    with patch('agenticcre.cli.main._run_demo_mode') as replay, \
+            patch('agenticcre.cli.main._optimizer_summary') as preflight:
+        outcome = CliRunner().invoke(app, ['design', 'my live request', '--demo', *flags])
+    assert outcome.exit_code == 0, outcome.output
+    preflight.assert_not_called()
+    assert 'goal is ignored' in outcome.output
+    assert 'my live request' not in outcome.output
+    assert replay.call_args.kwargs['goal'] != 'my live request'
+    assert replay.call_args.kwargs['demo_speed'] == 10.0
+    assert replay.call_args.kwargs['show_plots'] is show_plots
 
 
 def test_demo_missing_data_exits_with_failure_without_writing_outputs(tmp_path):
@@ -137,6 +235,8 @@ def test_real_streaming_ui_interruption_is_cancelled_before_finalization(tmp_pat
     assert saved['status'] == 'cancelled'
     assert saved['success'] is False
     assert saved['error_message'] == 'Agent stopped by user'
+    assert outcome.output.count('Agent stopped by user') == 1
+    assert 'Waiting for agent response' not in outcome.output
 
 
 @pytest.fixture(autouse=True)

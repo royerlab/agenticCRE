@@ -75,9 +75,12 @@ def test_venv_route_passes(tmp_path, doctor_env):
 def test_local_venv_without_activation(tmp_path, doctor_env):
     venv = tmp_path / ".venv"
     make_venv(venv)
+    doctor_env.pop("ANTHROPIC_API_KEY")
     output = run_doctor(tmp_path, doctor_env)
     assert f"install route : venv/uv ({venv})" in output, output
     assert "agenticcre    : PASS" in output
+    assert "FAIL" not in output
+    assert "agenticcre auth status" in output
 
 
 def test_active_venv_overrides_local_directory(tmp_path, doctor_env):

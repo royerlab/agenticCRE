@@ -84,6 +84,7 @@ from agenticcre.sdk.prompts import (
     apply_celltype_resolution_mode,
 )
 from agenticcre.sdk.result import (
+    sdk_error_message,
     MISSING_TOOL_SEQUENCE_MESSAGE,
     ORPHANED_SCORES_MESSAGE,
     STATUS_UNVERIFIED_SEQUENCE,
@@ -1485,7 +1486,7 @@ class AgenticCREAgent:
             self._result.metadata["sdk_result"] = {
                 "is_error": is_error,
                 "subtype": getattr(msg, "subtype", None),
-                "result": getattr(msg, "result", None),
+                "result": sdk_error_message(msg) if is_error else getattr(msg, "result", None),
             }
             if is_error:
                 self._result.metadata.setdefault("sdk_failures", []).append(

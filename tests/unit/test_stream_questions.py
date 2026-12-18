@@ -2,7 +2,8 @@
 
 import asyncio
 import io
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 import pytest
 
@@ -47,6 +48,84 @@ def _question_payload():
 
 def _ask(ui, payload):
     return asyncio.run(ui._can_use_tool("AskUserQuestion", payload, None))
+
+
+def _question_ui():
+    console = make_console(file=io.StringIO(), force_terminal=False, width=42, height=8)
+    ui = StreamingUI(console=console)
+    ui._agent = SimpleNamespace(_result=SimpleNamespace(metadata={}))
+    return ui
+
+
+def test_question_batch_displays_only_the_current_choices_before_each_answer(monkeypatch):
+    ui = _question_ui()
+    payload = {"questions": [
+        {"header": "Style", "question": "Which format?", "options": [
+            {"label": "Summary", "description": "A short note with a [literal] example."},
+            {"label": "Full report"},
+        ]},
+        {"question": "Which sections?", "multiSelect": True,
+         "options": ["Overview", "Details", "Next steps"]},
+        {"question": "Any comments?"},
+    ]}
+    screens = []
+    replies = iter(["2", "1, next steps", "Keep it short, please."])
+
+    def answer():
+        screens.append(ui.console.file.getvalue())
+        return next(replies)
+
+    monkeypatch.setattr("builtins.input", answer)
+    result = _ask(ui, payload)
+
+    assert isinstance(result, PermissionResultAllow)
+    assert result.updated_input["answers"] == {
+        "Which format?": "Full report",
+        "Which sections?": "Overview, Next steps",
+        "Any comments?": "Keep it short, please.",
+    }
+    first, second, last = screens
+    assert len(first.splitlines()) <= 8
+    assert "1/3" in first and "Style" in first and "Which format?" in first
+    assert "1. Summary" in first and "[literal] example." in " ".join(first.split())
+    assert "2. Full report" in first
+    assert "Which sections?" not in first and "Overview" not in first
+    assert "2/3" in second and "Which sections?" in second
+    assert "3. Next steps" in second and "comma" in second
+    assert "Any comments?" not in second
+    assert "3/3" in last and "Any comments?" in last and last.count("Which format?") == 1
+    assert ui._clarifications == result.updated_input["answers"]
+
+
+@pytest.mark.parametrize("stop", ["", KeyboardInterrupt(), EOFError()])
+def test_question_cancellation_does_not_show_remaining_prompts(monkeypatch, stop):
+    ui = _question_ui()
+    monkeypatch.setattr("builtins.input", Mock(side_effect=["One", stop]))
+    result = _ask(ui, {"questions": [
+        {"question": "First?"}, {"question": "Second?"}, {"question": "Third?"},
+    ]})
+
+    assert isinstance(result, PermissionResultDeny) and result.interrupt
+    assert ui._agent._result.metadata == {"user_cancelled": True}
+    assert ui._user_answers == [{"question": "First?", "answer": "One"}]
+    assert "Third?" not in ui.console.file.getvalue()
+
+
+def test_single_plan_question_reprompts_without_reprinting_choices(monkeypatch):
+    ui = _question_ui()
+    monkeypatch.setattr("builtins.input", Mock(side_effect=["typo", "1"]))
+    result = _ask(ui, {
+        "question": "Apply formatting?",
+        "options": [{"label": "Proceed (Recommended)"}, {"label": "Modify"}, {"label": "Decline"}],
+    })
+
+    output = ui.console.file.getvalue()
+    assert output.count("1. Proceed (Recommended)") == 1
+    assert "Choose Proceed, Modify, or Decline." in output
+    assert isinstance(result, PermissionResultAllow)
+    assert result.updated_input["answers"] == {"Apply formatting?": "Proceed (Recommended)"}
+    assert ui._agent._result.metadata == {"user_approved_plan": True}
+    assert ui._clarifications == {}
 
 
 def test_callback_returns_actual_batched_answers_to_sdk(monkeypatch):

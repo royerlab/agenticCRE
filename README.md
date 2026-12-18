@@ -144,15 +144,15 @@ the expected result on a laptop with no lab filesystem, not a warning, and
 [Reading the skips](#reading-the-skips) explains each reason. `make doctor` is a second,
 cheaper check: it detects the install route — the `uv` venv created above, or conda — and
 probes that route, so on a healthy `uv` setup it reports `venv/uv` and prints no conda rows.
-It still reports `FAIL` for an API key you have not exported; with the browser login below
-that row is not a problem, and `agenticcre auth status` is what answers for a run.
+The API key row only shows whether the variable is set. A browser login works without it.
+Use `agenticcre auth status` to check which credential a live run would use.
 
 ### Let your coding agent do it
 
 If you already use a coding agent that can run commands — Claude Code, Codex, or another
-one — you do not have to type any of this yourself. It can install the project, sign you
-in and run the first demo for you. An agent you start this way runs commands under your
-own account and not under AgenticCRE's restrictions, so read
+one — you do not have to type any of this yourself. It can install the project, check
+your sign-in status and run the first demo for you. An agent you start this way runs
+commands under your own account and not under AgenticCRE's restrictions, so read
 [Security: what a live run grants](#security-what-a-live-run-grants) first.
 
 Then start it inside the `agenticCRE` directory you cloned (`claude`, or `codex`):
@@ -182,7 +182,7 @@ That should print `AgenticCRE v0.1.0`.
 
 ### Sign in
 
-Only design runs need a credential. [Your first run](#your-first-run) does not, so you can
+Live prompts need a credential. [Your first run](#your-first-run) does not, so you can
 skip this section, see the tool work, and come back.
 
 Sign in through the browser. With the environment activated:
@@ -241,12 +241,25 @@ For metered or batch billing, HPC jobs, or a non-Claude provider, see
 
 ### Your first run
 
-This is the free one. It reads no credentials, sends no requests and loads no model. It
-replays a file that lives in the git checkout, so run it from the directory you cloned:
+To try the question screens without a login, run `agenticcre design --demo --interactive`.
+Choose a recording, then a speed. Enter `1` at both prompts for a short replay in
+the terminal. Press Enter on an empty line to cancel. For immediate playback,
+use `agenticcre design --demo`. The recording is fixed and ignores any goal you
+supply. Add `--demo-plots` to open a separate plot window.
+
+### Watch a detailed replay
+
+This free replay reads no credentials, sends no requests and loads no model. Run it
+from a fresh checkout or an empty directory to see the bundled recording.
 
 ```bash
-agenticcre ism-demo --csv data/demo/mhb/trajectory.csv --speed 200
+agenticcre ism-demo --speed 200
 ```
+
+If your working directory already has local runs under `results/`, the command can
+pick one of those first. From the checkout root, use
+`agenticcre ism-demo --csv data/demo/mhb/trajectory.csv --speed 200` to select the
+bundled recording explicitly.
 
 You get the wordmark, a live 200 bp sequence panel with the mutated position marked,
 a metrics panel with a specificity sparkline, a mutation log, and a summary with the
@@ -262,7 +275,7 @@ is playback speed, not how long the original optimization took.
 A second recording, of adaxial cells, ships alongside it. This replays both at once:
 
 ```bash
-agenticcre seeds-demo data/demo --speed 200
+agenticcre seeds-demo --speed 200
 ```
 
 That view is there to show the display, not to rank two designs. The two seeds are
@@ -735,11 +748,12 @@ Read [Security](#security-what-a-live-run-grants) before the first live command.
 ### Install the package
 
 **On a Mac, use [Start here](#start-here) instead.** This section is the Linux route for a
-user who wants to run designs and does not want a source checkout. It needs Python 3.10,
-3.11 or 3.12 on Linux.
+user who wants to run designs without a source checkout. You need Git and Python 3.10,
+3.11 or 3.12 with `venv`. Choose the interpreter explicitly because `python3` can point
+to an older version. Substitute `python3.10` or `python3.11` below if needed.
 
 ```bash
-python3 -m venv ~/agenticcre-env
+python3.12 -m venv ~/agenticcre-env
 . ~/agenticcre-env/bin/activate
 python -m pip install --upgrade pip
 python -m pip install "git+https://github.com/royerlab/agenticCRE.git@main"
@@ -759,10 +773,9 @@ installed, `agenticcre --version` printed, and `agenticcre fetch-data` staged th
 checkpoint, the GRCz11 genome and the GTF from their public sources. The wheel carries the
 construct registry, the data manifest and the skill documents, so those need no checkout.
 
-An installed package gives you the command line, the Python API and the six MCP servers. It does
-not give you the unpublished zebrafish discovery data, it does not install the optional gReLU
-runtime, and and it does not give you the unpublished zebrafish discovery data. It does carry the recorded
-demo trajectories: they ship inside the wheel at `agenticcre/_resources/data/demo/`, and
+The package includes the command line, the Python API and the six MCP servers. It excludes
+the unpublished zebrafish discovery data and the optional gReLU runtime.
+The recorded demos ship inside the wheel at `agenticcre/_resources/data/demo/`, and
 `ism-demo`, `seeds-demo` and `design --demo` each exit 0 from an installed package with no
 checkout present. Install a PyTorch build for your machine before the gReLU extra, because the
 extra pins gReLU and chooses no PyTorch build for you:
@@ -899,6 +912,28 @@ defaults to `claude-opus-4-6` because it sends a raw `temperature`, which `cli/m
 records as rejected by newer models. The SDK-native path sends no raw `temperature`.
 
 ### Command-line interface
+
+Run `agenticcre` or `python -m agenticcre` to see where to start. Use
+`agenticcre design --demo` for offline playback. For live prompts, check
+`agenticcre auth status` first. Each turn can incur charges.
+
+| To do this | Use |
+|---|---|
+| Enter a goal, then ask follow-up questions | `agenticcre stream` |
+| Finish after one task, allowing clarification questions | `agenticcre stream --once "Say hello"` |
+| Run one task without interactive input | `agenticcre stream --batch "Say hello"` |
+
+At the first goal or follow-up prompt, press Enter or type `quit` to leave.
+During a conversation the CLI shows one question at a time. Type a number or
+an answer, or enter comma-separated choices when prompted. A blank answer
+cancels the question and stops the run.
+
+The default local `design` command stops before contacting the model if the
+startup check detects a missing optimizer runtime. The check covers local
+packages only. It cannot confirm that external data or remote workers are ready.
+
+In batch mode, the shell receives exit code `0` for success, `1` for a failed task, `2` for invalid
+arguments, or `130` for cancellation.
 
 ```bash
 # Primary entry: the full role-based design pipeline

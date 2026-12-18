@@ -25,6 +25,12 @@ pytestmark = pytest.mark.unit
 
 runner = CliRunner()
 
+
+@pytest.fixture(autouse=True)
+def _ready_for_mocked_engine(monkeypatch):
+    """Engine dispatch tests run independently of the local optional packages."""
+    monkeypatch.setattr(cli_main, "_optimizer_summary", lambda *args: ("Mock runtime", None))
+
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
 
@@ -421,6 +427,8 @@ def test_dry_run_ignores_engine_and_uses_dry_run_path():
         )
 
         assert result.exit_code == 0, result.output
+        assert "billable" in _plain(result.output)
+        assert "--demo" in _plain(result.output)
         mock_dry.assert_called_once()
         mock_plain.assert_not_called()
         mock_ui.assert_not_called()
