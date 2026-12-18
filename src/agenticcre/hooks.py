@@ -693,11 +693,24 @@ class FileLoggingHooks:
                 #     below. An append landing in that gap is overwritten for
                 #     its first ``shift`` bytes and the shrink-only truncate
                 #     leaves the remainder, so a TORN line stays on disk:
-                #     274 -> 409 bytes, 1 unparseable line. The record is lost
-                #     either way, but the old code left 0 unparseable lines,
-                #     and `scripts/check_design_acceptance.py` raises
-                #     ContractError on a JSONDecodeError -- so a logging race
-                #     that used to pass the acceptance gate can now fail it.
+                #     274 -> 409 bytes, 1 unparseable line, against 0 for the
+                #     code this replaced.
+                #
+                #     That 0 was not an intact file. Measured at three points
+                #     on an outside TRUNCATION, both builds: 0 unparseable
+                #     before the merge is called, 1 right after the outside
+                #     writer cuts 40 bytes mid-record, and then old code 0 at
+                #     413 -> 373 -> 474 bytes against this code 1 at 373. The
+                #     old merge reached 0 by writing its stale pre-truncation
+                #     ``rest`` back OVER the damage and un-truncating the
+                #     file. The torn line is the outside writer's; the old
+                #     code erased the evidence of it, and this code leaves it.
+                #
+                #     Consequence to know either way:
+                #     `scripts/check_design_acceptance.py` raises
+                #     ContractError on a JSONDecodeError, so a logging race
+                #     now fails the acceptance gate where it used to pass it
+                #     -- on a file that genuinely holds a torn record.
                 #   * ``rest``, which is replayed from the read above with no
                 #     check. A writer that changes a LATER record at equal
                 #     size is invisible to a size comparison and its change is
