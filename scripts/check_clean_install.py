@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Opt-in Linux wheel acceptance test with a fresh, dependency-complete venv.
+"""Opt-in Linux and macOS wheel acceptance test with a fresh venv.
 
 Example::
 
@@ -180,6 +180,27 @@ def make_outside_cwd() -> Path:
     return Path(tempfile.mkdtemp(prefix='agenticcre-clean-cwd-', dir='/tmp'))
 
 
+def check_cli_startup(run, bin_dir: Path, path: str, version: str) -> None:
+    """Check the README startup commands in the isolated environment."""
+    cli = str(bin_dir / 'agenticcre')
+    found = shutil.which('agenticcre', path=path)
+    if found != cli:
+        raise RuntimeError(f'Expected {cli} on PATH, found {found!r}')
+
+    def capture(label, command):
+        return run(label, command, timeout=30, capture=True)
+
+    reported = capture('cli-version', [cli, '--version']).strip()
+    if reported != f'AgenticCRE v{version}':
+        raise RuntimeError(f'Expected installed version {version}, got {reported!r}')
+    if 'Usage: agenticcre' not in capture('cli-help', [cli, '--help']):
+        raise RuntimeError('Missing usage hint in cli-help.log')
+    welcome = capture('cli-welcome', [cli])
+    module = capture('module-welcome', [str(bin_dir / 'python'), '-m', 'agenticcre'])
+    if 'agenticcre --help' not in welcome or welcome != module:
+        raise RuntimeError('Missing or different welcome screens in cli-welcome.log and module-welcome.log')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('wheel', type=Path, help='Built agenticcre wheel')
@@ -216,18 +237,23 @@ def main():
     venv_dir = root / 'venv'
     success = False
 
-    def run(label, command, timeout=900):
+    def run(label, command, timeout=900, *, capture=False):
         log = artifact_root / (label + '.log')
         with log.open('w') as output:
             output.write('COMMAND: ' + json.dumps(command) + '\n')
             output.write('CWD: ' + str(outside) + '\n')
             output.flush()
             result = subprocess.run(command, cwd=outside, env=environment,
-                                    stdout=output, stderr=subprocess.STDOUT,
+                                    stdout=subprocess.PIPE if capture else output,
+                                    stderr=output if capture else subprocess.STDOUT,
+                                    text=capture, stdin=subprocess.DEVNULL if capture else None,
                                     timeout=timeout, check=False)
+            if capture:
+                output.write(result.stdout)
         if result.returncode:
             raise RuntimeError(f'{label} failed (exit {result.returncode}); see {log}')
         print(f'{label}: ok', flush=True)
+        return result.stdout
 
     try:
         venv.EnvBuilder(with_pip=True, system_site_packages=False).create(venv_dir)
@@ -238,7 +264,11 @@ def main():
         run('install-wheel', [python, '-m', 'pip', 'install', str(wheel)], timeout=1800)
         run('pip-check', [python, '-m', 'pip', 'check'])
         run('pip-list', [python, '-m', 'pip', 'list', '--format=json'])
-        run('cli-help', [cli, '--help'])
+        packages = read_logged_json(artifact_root / 'pip-list.log')
+        version = next((p['version'] for p in packages if p['name'].lower() == 'agenticcre'), None)
+        if version is None:
+            raise RuntimeError('Missing AgenticCRE distribution in pip-list.log')
+        check_cli_startup(run, venv_dir / 'bin', environment['PATH'], version)
         run('cli-fetch-list', [cli, 'fetch-data', '--list'])
         run('installed-smoke', [python, '-I', '-c', SMOKE], timeout=180)
         smoke = read_logged_json(artifact_root / 'installed-smoke.log')
@@ -254,7 +284,7 @@ def main():
                          'architecture': __import__('platform').architecture()[0]},
             'driver_base_prefix': sys.base_prefix,
             'smoke': smoke,
-            'installed_packages': read_logged_json(artifact_root / 'pip-list.log'),
+            'installed_packages': packages,
         }
         summary_path = artifact_root / 'summary.json'
         summary_path.write_text(json.dumps(summary, indent=2) + '\n')
