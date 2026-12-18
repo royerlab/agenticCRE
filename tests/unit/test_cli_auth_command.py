@@ -55,7 +55,11 @@ def test_status_distinguishes_bare_cli_and_hides_personal_data(monkeypatch):
     assert "this run withdraws that variable from its process." in result.output
     assert "authMethod=api_key from ANTHROPIC_API_KEY" in result.output
     assert run.call_count == 2
-    assert all(call.args[0] == [_BINARY, "auth", "status", "--json"] for call in run.call_args_list)
+    # The first call reports what the run sees. The second reports the bare CLI.
+    assert [call.args[0] for call in run.call_args_list] == [
+        [_BINARY, "--setting-sources", "", "auth", "status", "--json"],
+        [_BINARY, "auth", "status", "--json"],
+    ]
     assert "ANTHROPIC_API_KEY" not in run.call_args_list[0].kwargs["env"]
     assert run.call_args_list[1].kwargs["env"] is None
     for private in (_SENTINEL, "private@example.invalid", "private-org", "private-id", "enterprise"):

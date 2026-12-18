@@ -42,9 +42,39 @@ def test_probe_keeps_only_auth_fields():
         status = auth.probe_cli_auth(_BINARY, env={}, timeout=4)
 
     run.assert_called_once_with(
-        [_BINARY, "auth", "status", "--json"], env={}, timeout=4, capture_output=True, text=True, check=False,
+        [_BINARY, "--setting-sources", "", "auth", "status", "--json"], env={}, timeout=4, capture_output=True, text=True, check=False,
     )
     assert asdict(status) == {"logged_in": True, "auth_method": "claude.ai", "api_key_source": None}
+
+
+def test_probe_argument_list_is_a_literal():
+    """The option goes before `auth`; the `status` subcommand rejects it (issue #738)."""
+    assert auth.RUN_SETTING_SOURCES == ()
+    assert auth.cli_setting_sources_args() == ["--setting-sources", ""]
+
+
+def test_probe_and_run_load_the_same_settings_sources():
+    """Both sides must name no source. The run's value comes from the real options builder."""
+    from claude_agent_sdk._internal.transport.subprocess_cli import SubprocessCLITransport
+
+    from agenticcre.agent import AgenticCREAgent
+
+    options = AgenticCREAgent(verbose=False)._build_options("design")
+    options.cli_path = _BINARY
+    command = SubprocessCLITransport(prompt="design", options=options)._build_command()
+    # SDK 0.1.x writes "--setting-sources" then "" and SDK 0.2.x writes "--setting-sources=".
+    if "--setting-sources" in command:
+        run_value = command[command.index("--setting-sources") + 1]
+    else:
+        run_value = next(a for a in command if a.startswith("--setting-sources="))[len("--setting-sources="):]
+    assert run_value == ""
+
+    completed = subprocess.CompletedProcess([], 0, json.dumps({"loggedIn": False, "authMethod": "none"}))
+    with patch("subprocess.run", return_value=completed) as run:
+        auth.probe_cli_auth(_BINARY)
+    probe_command = run.call_args.args[0]
+    assert probe_command[probe_command.index("--setting-sources") + 1] == run_value
+    assert probe_command.index("--setting-sources") < probe_command.index("auth")
 
 
 def test_probe_parses_exit_one():
