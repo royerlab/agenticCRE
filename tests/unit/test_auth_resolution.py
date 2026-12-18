@@ -3,11 +3,18 @@
 import json
 import os
 import subprocess
+import sys
 from dataclasses import asdict
 from unittest.mock import patch
 
 import pytest
 
+# Import the agent module before any test patches ``sys.platform``.
+# Under that patch the first import that consults ``sysconfig`` fails on
+# Linux with ModuleNotFoundError: _sysconfigdata__darwin_x86_64-linux-gnu,
+# which looks like a regression in the branch under test. ``cli/auth.py``
+# imports ``agenticcre.agent`` lazily, so the patch can cover it.
+import agenticcre.agent  # noqa: F401
 from agenticcre import auth
 
 pytestmark = pytest.mark.unit
@@ -186,7 +193,12 @@ def test_negative_probe_is_cached_too():
     ("login", True, None, False, "gateway", "gateway", False),
 ])
 def test_resolution_and_message(mode, gateway, login, key, credential, source, withdraw):
-    env = {"ANTHROPIC_API_KEY": _SENTINEL if key else "  ", "ANTHROPIC_AUTH_TOKEN": _SENTINEL if gateway else " "}
+    # USER keeps the no-credential case on the ordinary message on every platform.
+    env = {
+        "ANTHROPIC_API_KEY": _SENTINEL if key else "  ",
+        "ANTHROPIC_AUTH_TOKEN": _SENTINEL if gateway else " ",
+        "USER": "someone",
+    }
     with patch("agenticcre.auth.stored_login", return_value=login) as probe:
         result = auth.resolve_auth(mode, gateway_configured=gateway, env=env, binary=_BINARY)
     if gateway or mode == "api-key":
@@ -272,3 +284,120 @@ def test_resolve_mode_precedence_and_validation():
     assert auth.resolve_mode(None, {}) == "auto"
     with pytest.raises(ValueError, match="auto.*login.*api-key"):
         auth.resolve_mode("bogus", env)
+
+
+def _no_credential_env(user):
+    """Build an environment that resolves to no credential."""
+    env = {"ANTHROPIC_API_KEY": " ", "ANTHROPIC_AUTH_TOKEN": " ", "CLAUDE_CODE_OAUTH_TOKEN": " "}
+    if user is not None:
+        env["USER"] = user
+    return env
+
+
+def _resolve_without_credentials(monkeypatch, platform, user):
+    monkeypatch.setattr(sys, "platform", platform)
+    with patch("agenticcre.auth.stored_login", return_value=None):
+        return auth.resolve_auth(
+            "auto", gateway_configured=False, env=_no_credential_env(user), binary=_BINARY,
+        )
+
+
+@pytest.mark.parametrize("user", [None, "  "])
+def test_macos_without_user_names_the_variable(monkeypatch, user):
+    """On macOS the bundled CLI reads the login by USER, so a login cannot help (issue #752)."""
+    result = _resolve_without_credentials(monkeypatch, "darwin", user)
+    assert result.message == (
+        "No credential was found, and USER is unset. "
+        "On macOS the bundled Claude CLI reads the stored login by USER. "
+        "Set USER to your account name. "
+        "Then run the command again."
+    )
+    assert "agenticcre auth login" not in result.message
+    assert result.credential == "none"
+    assert result.source is None
+    assert result.message.splitlines() == [result.message]
+
+
+def _resolve_login_mode(monkeypatch, platform, user):
+    """Resolve with --auth login, which raises when no login is stored."""
+    monkeypatch.setattr(sys, "platform", platform)
+    with patch("agenticcre.auth.stored_login", return_value=None):
+        return auth.resolve_auth(
+            "login", gateway_configured=False, env=_no_credential_env(user), binary=_BINARY,
+        )
+
+
+@pytest.mark.parametrize("user", [None, "  "])
+def test_login_mode_on_macos_without_user_names_the_variable(monkeypatch, user):
+    """`--auth login` is the batch route of the README, so it needs the same message."""
+    with pytest.raises(auth.AuthResolutionError) as caught:
+        _resolve_login_mode(monkeypatch, "darwin", user)
+    assert str(caught.value) == (
+        "No stored login was found, and USER is unset. "
+        "On macOS the bundled Claude CLI reads the stored login by USER. "
+        "Set USER to your account name. "
+        "Then run the command again."
+    )
+    assert "agenticcre auth login" not in str(caught.value)
+
+
+@pytest.mark.parametrize("platform, user", [("darwin", "someone"), ("linux", None), ("linux", "someone")])
+def test_login_mode_elsewhere_keeps_the_sign_in_advice(monkeypatch, platform, user):
+    with pytest.raises(auth.AuthResolutionError) as caught:
+        _resolve_login_mode(monkeypatch, platform, user)
+    assert str(caught.value) == (
+        "No claude.ai or Claude Console login found. Run agenticcre auth login to sign in."
+    )
+
+
+@pytest.mark.parametrize("platform, user", [("darwin", "someone"), ("linux", None), ("linux", "someone")])
+def test_other_platforms_keep_the_login_advice(monkeypatch, platform, user):
+    result = _resolve_without_credentials(monkeypatch, platform, user)
+    assert result.message == "No credential was found. Run agenticcre auth login or set ANTHROPIC_API_KEY."
+    assert result.credential == "none"
+
+
+def test_login_mode_with_a_key_set_does_not_claim_no_credential(monkeypatch):
+    """``--auth login`` is reached with ``ANTHROPIC_API_KEY`` exported.
+
+    ``if mode == "login"`` runs before the ``key_set`` return, so an exported
+    key does not stop it. The README recommends ``--auth login`` for batch
+    work and this repository's SLURM scripts export the key, so the two meet.
+    A key is a credential; saying none was found states something false about
+    the caller's environment.
+    """
+    monkeypatch.setattr(sys, "platform", "darwin")
+    env = {"ANTHROPIC_API_KEY": "sk-ant-exported-by-a-slurm-script"}
+
+    with patch("agenticcre.auth.stored_login", return_value=None):
+        with pytest.raises(auth.AuthResolutionError) as caught:
+            auth.resolve_auth(
+                "login", gateway_configured=False, env=env, binary=_BINARY,
+            )
+
+    message = str(caught.value)
+    assert message.startswith("No stored login was found, and USER is unset.")
+    assert "No credential was found" not in message
+    # The rest of the advice is the same as the no-credential route's.
+    assert "On macOS the bundled Claude CLI reads the stored login by USER." in message
+    assert "Set USER to your account name." in message
+    assert "Then run the command again." in message
+
+
+def test_the_same_environment_one_flag_apart_does_not_contradict_itself(monkeypatch):
+    """``--auth auto`` with that key reports billing. ``--auth login`` must agree."""
+    monkeypatch.setattr(sys, "platform", "darwin")
+    env = {"ANTHROPIC_API_KEY": "sk-ant-exported-by-a-slurm-script"}
+
+    with patch("agenticcre.auth.stored_login", return_value=None):
+        auto = auth.resolve_auth(
+            "auto", gateway_configured=False, env=env, binary=_BINARY,
+        )
+        with pytest.raises(auth.AuthResolutionError) as caught:
+            auth.resolve_auth(
+                "login", gateway_configured=False, env=env, binary=_BINARY,
+            )
+
+    assert auto.credential == "api-key"
+    assert "This run bills ANTHROPIC_API_KEY" in auto.message
+    assert "No credential was found" not in str(caught.value)
