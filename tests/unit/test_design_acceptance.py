@@ -227,8 +227,12 @@ def test_an_angle_bracket_away_from_position_zero_is_not_a_header(tmp_path):
     ``DesignResult.to_fasta`` uses a caller-supplied ``header`` verbatim and
     only appends the provenance suffix, so it builds this shape whenever a
     caller passes a header whose ``>`` is at a non-zero index. A header with
-    no ``>`` at all yields the PREVIOUS test's shape, not this one. No call
-    site in ``src/`` passes either today.
+    no ``>`` at all fails the SAME require as the previous test, one line
+    earlier in the file. The suffix is ``_provenance-`` plus the result's
+    provenance, so the exact tail depends on that field and is not part of
+    what either test is measuring. No call site in ``src/`` passes a header
+    at all today: both callers, ``sdk/compat.py:202`` and
+    ``cli/main.py:1106``, call ``to_fasta()`` bare.
     """
     case = case_file(tmp_path)
     output, session = synthetic_output(tmp_path, case)
@@ -249,7 +253,7 @@ def test_a_fastq_header_is_not_a_fasta_header(tmp_path):
     The two fixtures above pin the first character as ``A`` and as ``x``.
     Neither tells a prefix test on ``">"`` apart from a prefix test on a
     wider set. Measured at c76d8a31: widening the require to
-    ``seq_lines[0].startswith((">", "@"))`` left 47 tests passing, and this
+    ``seq_lines[0].startswith((">", "@"))`` left all 44 tests passing, and this
     line -- a FASTQ header, two lines, carrying the provenance token -- was
     accepted as a FASTA record.
 
