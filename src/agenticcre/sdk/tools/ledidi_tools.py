@@ -62,6 +62,7 @@ from agenticcre.construct.reporter_import import (
     resolve_cassette_ledidi_objective,
 )
 from agenticcre.sdk.tools._opt_cap import clamp_opt_iterations, clamp_opt_inits
+from agenticcre.sdk.tools._fs_names import _fs_token
 
 # Path to local ledidi installation (env / configs/paths.yaml; may be None)
 LEDIDI_PATH = paths.resolve("ledidi_repo")
@@ -1463,7 +1464,14 @@ def ledidi_optimize(
     # Auto-generate output_csv if not provided
     if output_csv is None:
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        output_csv = f"optimization_history_ledidi_{target_celltype}_{timepoint}_{timestamp}.csv"
+        output_csv = (
+            # Both fields may be a list. A raw f-string put the Python
+            # repr -- brackets, quotes, a space -- into the path.
+            "optimization_history_ledidi_"
+            f"{_fs_token(target_celltype, fallback='target')}_"
+            f"{_fs_token(timepoint, fallback='allstages')}_"
+            f"{timestamp}.csv"
+        )
 
     output = {
         "best_sequence": best_result["edited_sequence"],
@@ -1498,6 +1506,18 @@ def ledidi_optimize(
         # a run reporting n_restarts=8 was one basin explored eight times, and
         # nothing in the return said so.
         "restart_starts": restart_starts,
+        # Which of the nine objectives produced `best_score`. Until this line
+        # it was set only on the cassette path, so a bare-element run shipped
+        # `best_score` beside `target_mean` and `background_mean` with nothing
+        # saying how the three relate. A reader checked 3.2559 against the
+        # log-gap formula, got 0.633, and reported the score as unreconcilable;
+        # the run was `simple`, where the score is T - B and reconciles to the
+        # last bit. The modes are not on one scale, so a threshold or an axis
+        # written against `best_score` without this field is written against an
+        # unknown unit.
+        "objective_mode": best_result["objective_mode"],
+        **({"ratio_epsilon": best_result["ratio_epsilon"]}
+           if best_result["objective_mode"] == "log_gap" else {}),
         "all_results": all_results if n_restarts > 1 else None,
         "output_csv": output_csv,
     }
@@ -1506,12 +1526,10 @@ def ledidi_optimize(
         output.update(
             scaffold="imported_reporter", reporter_cassette=cassette.metadata,
             checkpoint_provenance=best_result["checkpoint_provenance"],
-            objective_mode=best_result["objective_mode"], placement=best_result["placement"],
+            placement=best_result["placement"],
             optimized_cassette_sequence=optimized,
             optimized_cassette_sha256=hashlib.sha256(optimized.encode("ascii")).hexdigest(),
         )
-        if best_result["objective_mode"] == "log_gap":
-            output["ratio_epsilon"] = best_result["ratio_epsilon"]
     return output
 
 

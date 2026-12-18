@@ -37,6 +37,7 @@ import numpy as np
 import pandas as pd
 
 from agenticcre.sdk.tools._opt_cap import clamp_opt_iterations, clamp_opt_inits
+from agenticcre.sdk.tools._fs_names import _fs_token
 from agenticcre.sdk.tools._ranking_validation import candidate_score, finite_real
 
 
@@ -313,7 +314,14 @@ def multi_init_optimize(
     # Auto-generate output_csv path if not provided
     if output_csv is None:
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        output_csv = f"optimization_history_multi_init_{target_celltype}_{timepoint}_{timestamp}.csv"
+        output_csv = (
+            # Both fields may be a list. A raw f-string put the Python
+            # repr -- brackets, quotes, a space -- into the path.
+            "optimization_history_multi_init_"
+            f"{_fs_token(target_celltype, fallback='target')}_"
+            f"{_fs_token(timepoint, fallback='allstages')}_"
+            f"{timestamp}.csv"
+        )
 
     # Save summary CSV with all candidates
     try:
