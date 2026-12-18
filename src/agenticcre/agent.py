@@ -853,7 +853,23 @@ class AgenticCREAgent:
             env=env,
             cli_path=self.cli_path or _find_claude_cli(),
             stderr=self._handle_stderr,
+            # Issue #733: the CLI subprocess loads the user's own settings by
+            # default. A design run then inherits the operator's global
+            # CLAUDE.md, their SessionStart hooks, their agent definitions and
+            # every MCP server of their login. Measured on 2026-12-17: one
+            # `agenticcre design` run carried 24 KB of operator instructions
+            # and 44 KB of connector tool schemas into the orchestrator
+            # context, and the hooks ran. None of that is part of this agent,
+            # and it makes two runs on two machines different experiments.
+            # `[]` loads no settings source. `strict-mcp-config` keeps the six
+            # MCP servers this call passes as the only ones. The flag goes through
+            # `extra_args` because `ClaudeAgentOptions` gained the field after
+            # the SDK version some environments still run; the CLI accepts it
+            # from both. `scripts/validation/cassette_agent_dry_run.py` sets
+            # the same pair.
+            setting_sources=[],
         )
+        options.extra_args["strict-mcp-config"] = None
 
         return options
 
