@@ -479,19 +479,8 @@ def design(
     if execution != "auto":
         console.print(f"[dim]Execution mode: {execution}[/dim]")
 
-    # Handle interactive mode
-    if interactive or not goal:
-        if not dry_run:
-            console.print("Live requests can incur charges. For offline playback use agenticcre design --demo.")
-        try:
-            goal = Prompt.ask("Goal (Enter to quit)", console=console).strip()
-        except (KeyboardInterrupt, EOFError):
-            return
-        if not goal or goal.casefold() in {"quit", "exit", ":q"}:
-            return
-
     if engine == "sdk" and not dry_run:
-        # Stop before creating output files, loading the agent or spending on a request.
+        # Report a blocking local failure before asking anyone to type a goal.
         summary, warning = _optimizer_summary(optimizer, reporter_cassette, cassette_ledidi_objective)
         if warning:
             from agenticcre.sdk.environment import should_use_slurm
@@ -504,6 +493,16 @@ def design(
                 raise typer.Exit(1)
             console.print("The remote environment is unverified. Model charges may apply.")
         console.print(summary, style="dim", markup=False)
+
+    if interactive or not goal:
+        if not dry_run:
+            console.print("Live requests can incur charges. For offline playback use agenticcre design --demo.")
+        try:
+            goal = Prompt.ask("Goal (Enter to quit)", console=console).strip()
+        except (KeyboardInterrupt, EOFError):
+            return
+        if not goal or goal.casefold() in {"quit", "exit", ":q"}:
+            return
 
     # Create output directory if specified
     if output:
