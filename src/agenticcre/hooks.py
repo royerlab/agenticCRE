@@ -497,6 +497,14 @@ class FileLoggingHooks:
         self._had_previous_session_dir_env = False
         self._owns_session_dir_env = False
 
+        # What this session has already written to tool_calls.jsonl, and
+        # what it refused. Two writers append to that file: these hooks, and
+        # AgenticCREAgent._direct_log, which exists as a fallback for the
+        # runs where hook IPC dies ("Stream closed"). Nothing told the
+        # fallback to stand down when the hooks work, so a healthy run
+        # wrote every call twice. See issue #745.
+        self._reset_tool_record_state()
+
         # The orchestrator's final SDK assistant text.
         # AgenticCREAgent pushes this via ``set_final_text`` before
         # ``end_session`` so the answer survives as ``final_text.md`` even
@@ -526,6 +534,7 @@ class FileLoggingHooks:
         self.session_dir.mkdir(parents=True, exist_ok=True)
         self.tool_calls_file = self.session_dir / "tool_calls.jsonl"
         self.observation_log_file = self.session_dir / "observation_log.jsonl"
+        self._reset_tool_record_state()
 
         # The `record_step` MCP tool reads this env
         # var to locate where to append the per-role reasoning JSONL.
@@ -548,6 +557,174 @@ class FileLoggingHooks:
         with open(self.session_dir / "metadata.json", "w") as f:
             json.dump(metadata, f, indent=2)
 
+    def _reset_tool_record_state(self) -> None:
+        """Forget which tool_calls.jsonl records this session has written."""
+        # Call ids that already have a ``tool_start`` in the file.
+        self._tool_starts: set = set()
+        # Call id -> True when a closing record in the file reports an error.
+        self._tool_closes: Dict[str, bool] = {}
+        # Call ids that already have a ``tool_failure`` in the file.
+        self._tool_failures: set = set()
+        # Records refused by ``append_tool_record``, by reason. ``end_session``
+        # writes these counts to metadata.json, so a change that starts
+        # refusing real records shows as a number and not as clean data.
+        self.tool_record_drops: Dict[str, int] = {"duplicate": 0, "unidentified": 0}
+        # (event, call id) -> (byte offset, byte length) of that record's
+        # line in the file, so a refused duplicate can add its fields to it.
+        self._tool_record_spans: Dict[tuple, tuple] = {}
+
+    def _is_duplicate_tool_record(self, record: Dict[str, Any]) -> bool:
+        """Return True when the file already holds what this record says.
+
+        A record with no ``tool_use_id`` cannot be paired with another
+        record, so it is never a duplicate. Otherwise a call gets one
+        ``tool_start`` and one closing record, with two exceptions that
+        keep information a reader needs:
+
+        - a ``tool_failure`` goes to the file after a ``tool_end`` closed
+          the call, because it carries the error text;
+        - a ``tool_end`` that reports an error goes to the file after a
+          close that reported none, so an earlier success record never
+          hides a failure.
+        """
+        use_id = record.get("tool_use_id")
+        if use_id is None:
+            return False
+        event = record.get("event")
+        if event == "tool_start":
+            return use_id in self._tool_starts
+        if event == "tool_failure":
+            return use_id in self._tool_failures
+        if event == "tool_end":
+            if use_id not in self._tool_closes:
+                return False
+            reports_new_error = (
+                record.get("is_error") is True and not self._tool_closes[use_id]
+            )
+            return not reports_new_error
+        return False
+
+    def _merge_into_written_record(self, record: Dict[str, Any]) -> bool:
+        """Add the fields a refused duplicate carries to the line already written.
+
+        Return True when the line changed. A field is added only when the
+        written record lacks it or holds None there: the first record keeps
+        every value it wrote.
+
+        The line grows, so the lines after it move. The new line and
+        everything after it go to the file in one write, and the remembered
+        positions of the later records move by the same amount.
+
+        The gate trusts its remembered position only after it reads the
+        bytes there and finds the record it wrote. When something else has
+        changed the file, the merge does nothing. Losing the extra fields
+        is the lesser harm; a merged line written over another record
+        would corrupt the log.
+        """
+        event = record.get("event")
+        use_id = record.get("tool_use_id")
+        span_key = (event, use_id)
+        if event == "tool_end" and span_key not in self._tool_record_spans:
+            # The close on file is the failure record.
+            span_key = ("tool_failure", use_id)
+        span = self._tool_record_spans.get(span_key)
+        if span is None:
+            return False
+        offset, length = span
+
+        try:
+            with open(self.tool_calls_file, "r+b") as f:
+                f.seek(offset)
+                written = json.loads(f.read(length))
+                if (written.get("event"), written.get("tool_use_id")) != span_key:
+                    return False
+                extra = {
+                    k: v for k, v in record.items()
+                    if v is not None and written.get(k) is None
+                }
+                if not extra:
+                    return False
+                written.update(extra)
+                new_line = (json.dumps(written, default=str) + "\n").encode("utf-8")
+                rest = f.read()
+                f.seek(offset)
+                f.write(new_line + rest)
+                f.truncate()
+        except (OSError, ValueError, AttributeError):
+            # Unreadable file, or bytes that are not the record this gate
+            # wrote. Leave the file as it is.
+            return False
+
+        shift = len(new_line) - length
+        self._tool_record_spans[span_key] = (offset, len(new_line))
+        for key, (start, size) in list(self._tool_record_spans.items()):
+            if start > offset:
+                self._tool_record_spans[key] = (start + shift, size)
+        return True
+
+    def append_tool_record(self, record: Dict[str, Any]) -> bool:
+        """Append one record to tool_calls.jsonl. Return True when it was written.
+
+        Every writer that appends to that file during a run goes through
+        this method, so the file holds one ``tool_start`` and one closing
+        record per tool call. ``end_session`` holds one more writer. It
+        creates the file only when no record reached it during the run, so
+        it cannot write a duplicate.
+
+        The hooks and ``AgenticCREAgent._direct_log`` both write, in an
+        order the SDK decides, and the first of the two wins the line.
+        Before this gate the file held about four records per call
+        (issue #745).
+
+        The second record is refused as a line, but the fields only it
+        carries are added to the line already written. The hook record
+        names no role and the agent record does, so refusing the agent
+        record outright removed ``agent_role`` and ``agent_id`` from every
+        sub-agent call.
+
+        A record that names no tool and carries no ``tool_use_id`` tells a
+        reader nothing, so it is refused. The exception is such a record
+        that reports an error. ``scripts/check_design_acceptance.py`` fails
+        a session on any record with ``is_error`` True, with or without an
+        id, so that record is written. ``tool_record_drops`` counts each
+        refusal by reason.
+        """
+        if not self.tool_calls_file:
+            return False
+        if (
+            not record.get("tool_use_id")
+            and not record.get("tool_name")
+            and record.get("is_error") is not True
+        ):
+            self.tool_record_drops["unidentified"] += 1
+            return False
+        if self._is_duplicate_tool_record(record):
+            self.tool_record_drops["duplicate"] += 1
+            self._merge_into_written_record(record)
+            return False
+
+        line = (json.dumps(record, default=str) + "\n").encode("utf-8")
+        with open(self.tool_calls_file, "ab") as f:
+            f.seek(0, 2)
+            offset = f.tell()
+            f.write(line)
+
+        use_id = record.get("tool_use_id")
+        if use_id is not None:
+            event = record.get("event")
+            self._tool_record_spans[(event, use_id)] = (offset, len(line))
+            if event == "tool_start":
+                self._tool_starts.add(use_id)
+            elif event == "tool_failure":
+                self._tool_failures.add(use_id)
+                self._tool_closes[use_id] = True
+            elif event == "tool_end":
+                self._tool_closes[use_id] = (
+                    self._tool_closes.get(use_id, False)
+                    or record.get("is_error") is True
+                )
+        return True
+
     async def pre_tool_use(
         self,
         input_data: Dict[str, Any],
@@ -558,15 +735,12 @@ class FileLoggingHooks:
         result = await self._reasoning.pre_tool_use(input_data, tool_use_id, context)
 
         # Stream tool call start to JSONL
-        if self.tool_calls_file:
-            record = {
-                "event": "tool_start",
-                "timestamp": datetime.now().isoformat(),
-                "tool_name": input_data.get("tool_name", "unknown"),
-                "tool_use_id": tool_use_id,
-            }
-            with open(self.tool_calls_file, "a") as f:
-                f.write(json.dumps(record) + "\n")
+        self.append_tool_record({
+            "event": "tool_start",
+            "timestamp": datetime.now().isoformat(),
+            "tool_name": input_data.get("tool_name", "unknown"),
+            "tool_use_id": tool_use_id,
+        })
 
         return result
 
@@ -580,16 +754,13 @@ class FileLoggingHooks:
         result = await self._reasoning.post_tool_use(input_data, tool_use_id, context)
 
         # Stream tool call result to JSONL
-        if self.tool_calls_file:
-            record = {
-                "event": "tool_end",
-                "timestamp": datetime.now().isoformat(),
-                "tool_name": input_data.get("tool_name", "unknown"),
-                "tool_use_id": input_data.get("tool_use_id", tool_use_id),
-                "is_error": False,
-            }
-            with open(self.tool_calls_file, "a") as f:
-                f.write(json.dumps(record) + "\n")
+        self.append_tool_record({
+            "event": "tool_end",
+            "timestamp": datetime.now().isoformat(),
+            "tool_name": input_data.get("tool_name", "unknown"),
+            "tool_use_id": input_data.get("tool_use_id", tool_use_id),
+            "is_error": False,
+        })
 
         return result
 
@@ -603,17 +774,14 @@ class FileLoggingHooks:
         result = await self._reasoning.post_tool_use_failure(input_data, tool_use_id, context)
 
         # Stream tool call failure to JSONL
-        if self.tool_calls_file:
-            record = {
-                "event": "tool_failure",
-                "timestamp": datetime.now().isoformat(),
-                "tool_name": input_data.get("tool_name", "unknown"),
-                "tool_use_id": input_data.get("tool_use_id", tool_use_id),
-                "is_error": True,
-                "error": input_data.get("error", "unknown"),
-            }
-            with open(self.tool_calls_file, "a") as f:
-                f.write(json.dumps(record) + "\n")
+        self.append_tool_record({
+            "event": "tool_failure",
+            "timestamp": datetime.now().isoformat(),
+            "tool_name": input_data.get("tool_name", "unknown"),
+            "tool_use_id": input_data.get("tool_use_id", tool_use_id),
+            "is_error": True,
+            "error": input_data.get("error", "unknown"),
+        })
 
         return result
 
@@ -687,6 +855,10 @@ class FileLoggingHooks:
             with open(metadata_file) as f:
                 metadata = json.load(f)
             metadata["end_time"] = datetime.now().isoformat()
+            # How many tool_calls.jsonl records the write gate refused, by
+            # reason. A reader of the session sees the count next to the
+            # file, so a gate that starts refusing real records is visible.
+            metadata["tool_record_drops"] = dict(self.tool_record_drops)
             if result:
                 metadata["status"] = result.status
             if result is not None and getattr(result, "metadata", None):

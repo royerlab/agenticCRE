@@ -143,6 +143,9 @@ def parse_tool_calls_jsonl(jsonl_path: Path) -> List[ToolCallInfo]:
     open_calls: Dict[str, int] = {}
     # Every id already opened, so a repeated start cannot open a second call.
     seen_ids: set = set()
+    # Closed calls, keyed the same way, so a later closing record can still
+    # reach the call it belongs to.
+    closed_calls: Dict[str, int] = {}
 
     def _timestamp(data: Dict[str, Any]) -> datetime:
         try:
@@ -171,11 +174,19 @@ def parse_tool_calls_jsonl(jsonl_path: Path) -> List[ToolCallInfo]:
                 # Close the call this record belongs to. A record that matches
                 # no open call describes a call this file never opened, so
                 # there is nothing to report and nothing to invent.
+                failed = data.get('is_error', event == 'tool_failure')
                 idx = open_calls.pop(use_id, None) if use_id is not None else None
                 if idx is None:
+                    # A second closing record for a call that already closed.
+                    # It changes the call only when it reports an error: a
+                    # failure must never hide behind an earlier success record.
+                    idx = closed_calls.get(use_id) if use_id is not None else None
+                    if idx is not None and failed:
+                        tool_calls[idx].success = False
                     continue
+                closed_calls[use_id] = idx
                 call = tool_calls[idx]
-                call.success = not data.get('is_error', event == 'tool_failure')
+                call.success = not failed
                 if data.get('tool_output'):
                     call.tool_output = data['tool_output']
                 if reasoning is not None:
