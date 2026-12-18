@@ -198,6 +198,7 @@ def design(
     model: Optional[str] = typer.Option(
         None,
         "--model", "-m",
+        rich_help_panel="Model",
         help="Claude model (default: claude-opus-4-7 for --engine sdk; "
              "claude-opus-4-6 for --engine legacy / --dry-run, which send a "
              "temperature that newer models reject)",
@@ -205,6 +206,7 @@ def design(
     max_turns: int = typer.Option(
         20,
         "--max-turns",
+        rich_help_panel="Model",
         help="Maximum conversation turns"
     ),
     output: Optional[Path] = typer.Option(
@@ -235,17 +237,20 @@ def design(
     demo: bool = typer.Option(
         False,
         "--demo", "-D",
+        rich_help_panel="Playback",
         help="Replay a fixed recording offline. Ignores the goal. No login or model calls."
     ),
     demo_data: Optional[Path] = typer.Option(
         None,
         "--demo-data",
+        rich_help_panel="Playback",
         help="Directory holding optimization_history.csv or trajectory.csv. "
              "Default: the shipped data/demo/adaxial replay."
     ),
     demo_speed: Optional[float] = typer.Option(
         None,
         "--demo-speed",
+        rich_help_panel="Playback",
         help="Playback speed multiplier for --demo (default 10x)."
     ),
     demo_plots: Optional[bool] = typer.Option(
@@ -257,16 +262,19 @@ def design(
     execution: str = typer.Option(
         "auto",
         "--execution", "-e",
+        rich_help_panel="Session",
         help="Execution mode: 'auto' (detect environment), 'slurm' (offload GPU to SLURM), 'direct' (run locally)"
     ),
     slurm_poll: float = typer.Option(
         30.0,
         "--slurm-poll",
+        rich_help_panel="Session",
         help="SLURM job polling interval in seconds"
     ),
     engine: str = typer.Option(
         "sdk",
         "--engine",
+        rich_help_panel="Session",
         help="Orchestration engine: 'sdk' (SDK-native AgenticCREAgent, default; "
              "role agents + MCP servers + eval-gradable session logs) or 'legacy' "
              "(custom-loop AgenticCREClient; multi-provider LLM backends). "
@@ -275,6 +283,7 @@ def design(
     optimizer: str = typer.Option(
         "auto",
         "--optimizer",
+        rich_help_panel="Session",
         help="Sequence optimizer: 'auto' (pick from detected hardware — ISM "
              "where a GPU is reachable, Ledidi otherwise), 'ism' (greedy "
              "in-silico mutagenesis, needs a GPU), or 'ledidi' (gradient "
@@ -284,38 +293,65 @@ def design(
              f"Run pip install -e '{escape('.[ledidi]')}' to install both.",
     ),
     cassette_file: Optional[Path] = typer.Option(
-        None, "--cassette-file", "--cassette-fasta", exists=True, dir_okay=False, readable=True,
-        help="Single-record FASTA or GenBank file containing a zebrafish fluorescent reporter cassette.",
+        None, "--cassette-file", "--cassette-fasta", metavar="F", exists=True, dir_okay=False, readable=True,
+        rich_help_panel="Input file",
+        help="One FASTA or GenBank record.",
     ),
     editable_interval: Optional[str] = typer.Option(
         None, "--editable-interval", metavar="START-END",
+        rich_help_panel="Record options",
         help="Enhancer bases to edit, in 1-based inclusive coordinates of the input record.",
     ),
     cassette_interval: Optional[str] = typer.Option(
         None, "--cassette-interval", metavar="START-END",
+        rich_help_panel="Record options",
         help="Reporter cassette within a forward-oriented input record (1-based inclusive; default: entire record).",
     ),
     cassette_site: Optional[str] = typer.Option(
-        None, "--cassette-site", help="Registered zebrafish genomic insertion site for the supplied cassette.",
+        None, "--cassette-site", rich_help_panel="Record options", help="Registered zebrafish genomic insertion site for the supplied cassette.",
     ),
     execution_profile: str = typer.Option(
         "tool-only", "--execution-profile",
+        rich_help_panel="Session",
         help="SDK tools: 'tool-only' (default) or 'trusted-shell' (unrestricted shell access).",
     ),
     cassette_ledidi_objective: Optional[str] = typer.Option(
-        None, "--cassette-ledidi-objective", metavar="simple|log_gap",
+        None, "--cassette-ledidi-objective", metavar="NAME",
+        rich_help_panel="Record options",
         help="Training objective for Ledidi on an imported reporter. Defaults to simple. "
              "log_gap uses natural logs and epsilon 0.1.",
     ),
-    auth: Optional[str] = typer.Option(None, "--auth", help=_AUTH_HELP),
-    base_url: Optional[str] = typer.Option(None, "--base-url", help=_BASE_URL_HELP),
-    auth_token: Optional[str] = typer.Option(None, "--auth-token", help="SDK gateway auth token."),
-    small_fast_model: Optional[str] = typer.Option(None, "--small-fast-model", help="Gateway model for small, fast tasks."),
-    role_agent_model: Optional[str] = typer.Option(None, "--role-agent-model", help="Gateway model for role agents."),
-    effort: Optional[str] = typer.Option(None, "--effort", help="Reasoning effort (default: xhigh)."),
-    thinking: Optional[str] = typer.Option(None, "--thinking", help="Set thinking to adaptive or disabled."),
+    auth: Optional[str] = typer.Option(
+        None, "--auth", rich_help_panel="Credentials and gateway",
+        help=_AUTH_HELP,
+    ),
+    base_url: Optional[str] = typer.Option(
+        None, "--base-url", rich_help_panel="Credentials and gateway",
+        help=_BASE_URL_HELP,
+    ),
+    auth_token: Optional[str] = typer.Option(
+        None, "--auth-token", rich_help_panel="Credentials and gateway",
+        help="SDK gateway auth token.",
+    ),
+    small_fast_model: Optional[str] = typer.Option(
+        None, "--small-fast-model", rich_help_panel="Model",
+        help="Gateway model for small, fast tasks.",
+    ),
+    role_agent_model: Optional[str] = typer.Option(
+        None, "--role-agent-model", rich_help_panel="Model",
+        help="Gateway model for role agents.",
+    ),
+    effort: Optional[str] = typer.Option(
+        None, "--effort", rich_help_panel="Model",
+        help="Reasoning effort (default: xhigh).",
+    ),
+    thinking: Optional[str] = typer.Option(
+        None, "--thinking", rich_help_panel="Model",
+        help="Set thinking to adaptive or disabled.",
+    ),
     no_prompt_cache: bool = typer.Option(
         False, "--no-prompt-cache",
+        rich_help_panel="Model",
         help="Disable prompt caching (DISABLE_PROMPT_CACHING=1). Some gateways reject a cached "
              "prefix shorter than their minimum cacheable token count.",
     ),
@@ -323,14 +359,8 @@ def design(
     """
     Design a cis-regulatory element from a natural language goal.
 
-    Examples:
-        agenticcre design "Design an eye-specific enhancer at 24hpf"
-        agenticcre design --interactive
-        agenticcre design "Design muscle enhancer" --organism zebrafish --output results/
-        agenticcre design --dry-run "Design an eye enhancer"  # Live, billable model calls
-        agenticcre design --demo  # Quick offline replay
-        agenticcre design --demo --interactive  # Try the question screens offline
-        agenticcre design --demo --demo-speed 1  # Slower playback
+    For offline playback, use agenticcre design --demo. Add --interactive
+    to choose a recording and speed. Live requests and --dry-run can incur charges.
     """
     if not demo and any(value is not None for value in (demo_data, demo_speed, demo_plots)):
         raise typer.BadParameter(
@@ -421,7 +451,7 @@ def design(
 
     # Handle demo mode first (takes precedence over dry-run)
     if demo:
-        console.print("[bold cyan]Offline replay[/bold cyan] · Recorded results · No model charges")
+        console.print("[agcre.accent]Offline replay[/] · Recorded results · No model charges")
         if goal:
             console.print("Your goal is ignored during playback.")
         if interactive:
@@ -549,6 +579,7 @@ def _run_demo_mode(
             output_dir=output_dir,
             verbose=verbose,
             console=console,
+            layout=_UI_OPTS["layout"],
         )
 
         # Print demo summary
@@ -565,8 +596,8 @@ def _run_demo_mode(
                 f"[bold]Optimization rounds:[/bold] {result.get('total_rounds', 0)}\n"
                 f"[bold]Final specificity:[/bold] {result.get('scores', {}).get('specificity', 0):.4f}\n"
                 f"[dim]{escape(recording)} · {demo_speed:g}x playback[/dim]",
-                title="[bold cyan]DEMO COMPLETE[/bold cyan]",
-                border_style="cyan",
+                title="[agcre.title]DEMO COMPLETE[/]",
+                border_style="agcre.border.accent",
             ))
         else:
             console.print(Panel(
@@ -1804,64 +1835,79 @@ def review(
 
 @app.command()
 def replay(
-    session_dir: Path = typer.Argument(
-        ...,
+    session_dir: Optional[Path] = typer.Argument(
+        None,
         exists=True, file_okay=False, dir_okay=True, readable=True,
-        help="Session directory (the one containing observation_log.jsonl, "
-             "ism_*.csv, master_report.md, qc_report.json).",
+        help="Folder with observation_log.jsonl. Omit to watch the bundled recording.",
     ),
-    length_seconds: float = typer.Option(
-        300.0, "--length-seconds", "-l",
-        help="Target total replay wall time in seconds. "
-             "300 = 5 min (talk demo), 90 = ~90 s (Fig 1 / loop video).",
+    length_seconds: Optional[float] = typer.Option(
+        None, "--length-seconds", "-l",
+        help="Playback duration in seconds (bundled 8, saved session 300).",
     ),
     ism_budget: float = typer.Option(
-        0.65, "--ism-budget",
-        help="Fraction of total time allocated to the ISM viewer block "
-             "(0..1). Default 0.65 — ISM is the long-duration centrepiece.",
+        0.65, "--ism-budget", min=0, max=1,
+        rich_help_panel="Saved sessions",
+        help="Fraction spent on the recorded trajectory.",
     ),
     include_bash: bool = typer.Option(
-        False, "--include-bash",
-        help="Show Bash/Read/Write/Edit calls in the visible stream. "
-             "Off by default — file-I/O plumbing is hidden because it "
-             "carries no narrative weight.",
+        False, "--include-bash", rich_help_panel="Saved sessions",
+        help="Include shell and file events.",
     ),
     curate: bool = typer.Option(
-        True, "--curate/--no-curate",
-        help="Curate to 'key decision' entries only: those with non-empty "
-             "reasoning (the sub-agent's record_step pick), HIGH-risk "
-             "calls, and orchestrator delegation moments. Default on. "
-             "Pass --no-curate to show every tool call.",
+        True, "--curate/--no-curate", rich_help_panel="Saved sessions",
+        help="Limit playback to key decisions.",
     ),
     pause_intro: float = typer.Option(
-        3.0, "--pause-intro",
-        help="Seconds to hold the intro banner card before the animation starts.",
+        3.0, "--pause-intro", min=0, rich_help_panel="Saved sessions",
+        help="Intro duration in seconds.",
     ),
     pause_outro: float = typer.Option(
-        4.0, "--pause-outro",
-        help="Seconds to hold the closing master-report card after the animation.",
+        4.0, "--pause-outro", min=0, rich_help_panel="Saved sessions",
+        help="Closing duration in seconds.",
     ),
 ):
-    """Animated terminal replay of a completed AgenticCRE run.
+    """Replay a bundled recording or a saved session offline.
 
-    Reads a session_dir on disk and renders a split-pane Rich UI:
-    chronological event stream on the left (with nested-indented sub-
-    agents), ISM viewer on the right (wakes during optimize_sequence),
-    QC HUD revealed when compute_qc_score fires, master_report excerpt
-    as the closing card.
-
-    Recommended speeds:
-    \b
-    - ``--length-seconds 300`` (5 min) — long walkthrough
-    - ``--length-seconds 90``  (90 s) — short looping clip
-
-    Screen-record the terminal with asciinema or your tool of choice.
+    Run agenticcre replay for a short preview. Supply a session directory
+    to play its event log, recorded trajectory and reports where available.
+    Session options apply only when a directory is supplied.
     """
     from .replay import ReplayConfig, run_replay
 
+    if length_seconds is not None and (not math.isfinite(length_seconds) or length_seconds <= 0):
+        raise typer.BadParameter("Choose a positive duration.", param_hint="--length-seconds")
+    for flag, value in (("--pause-intro", pause_intro), ("--pause-outro", pause_outro),
+                        ("--ism-budget", ism_budget)):
+        if not math.isfinite(value):
+            raise typer.BadParameter("Choose a finite value.", param_hint=flag)
+    if session_dir is None:
+        from .demo_data import shipped_demo_dir
+        from .playback import play_recording
+        from .replay import load_metadata, parse_ism_csv, rows_to_ism_rounds
+
+        directory = shipped_demo_dir("mhb")
+        recording = directory / "trajectory.csv"
+        print_banner(compact=True)
+        console.print("[agcre.accent]Offline replay[/] · Recorded results · No model charges")
+        if not recording.is_file():
+            console.print(f"This installation is missing its packaged demo data: {recording}", markup=False)
+            raise typer.Exit(1)
+        metadata = load_metadata(directory)
+        label = f"{metadata.get('target_celltype', 'MHB')} @ {metadata.get('timepoint', 'unknown')}"
+        try:
+            play_recording(
+                console, rows_to_ism_rounds(parse_ism_csv(recording)), label,
+                seconds=length_seconds or 8.0, layout=_UI_OPTS["layout"],
+            )
+        except ValueError as exc:
+            console.print(f"Cannot play {recording}: {exc}", markup=False)
+            raise typer.Exit(1)
+        return
+
     cfg = ReplayConfig(
         session_dir=session_dir,
-        length_seconds=length_seconds,
+        length_seconds=length_seconds or 300.0,
+        layout=_UI_OPTS["layout"],
         ism_budget_fraction=ism_budget,
         include_file_io=include_bash,
         curate=curate,
@@ -1882,9 +1928,11 @@ def version():
     console.print("[dim]Agentic toolkit for cis-regulatory element design[/dim]")
 
 
-@app.callback(invoke_without_command=True)
+@app.callback(invoke_without_command=True, add_help_option=False)
 def main(
     ctx: typer.Context,
+    guide: bool = typer.Option(False, "--help", "-h", help="Show the quick guide"),
+    help_all: bool = typer.Option(False, "--help-all", help="List every command"),
     version: bool = typer.Option(
         False,
         "--version", "-V",
@@ -1908,9 +1956,7 @@ def main(
     layout: str = typer.Option(
         "auto",
         "--layout",
-        help="Streaming layout for `stream` / `design --engine sdk`: "
-             "'dashboard' (mission-control grid), 'adaptive' (single-column), "
-             "'calm' (minimal), or 'auto' (dashboard for tool activity on wide terminals)."
+        help="Display mode for streams and playback: auto, adaptive, dashboard or calm."
     ),
 ):
     """
@@ -1940,19 +1986,25 @@ def main(
     # `console` (used by every subcommand) consistent with the flag.
     disable_color = no_color or bool(os.environ.get("NO_COLOR"))
     _UI_OPTS["no_color"] = disable_color
-    if disable_color:
-        console = make_console(no_color=True)
+    if disable_color or console.no_color:
+        console = make_console(no_color=disable_color)
 
     if version:
         console.print(f"[bold]AgenticCRE[/bold] v{__version__}")
         raise typer.Exit()
 
-    if ctx.invoked_subcommand is None:
-        print_banner()
-        console.print("Try the prompts offline with [bold]agenticcre design --demo --interactive[/bold].")
-        console.print("Check credentials with [bold]agenticcre auth status[/bold].")
-        console.print("Start a live conversation with [bold]agenticcre stream[/bold] (charges may apply).")
-        console.print("Use [bold]agenticcre --help[/bold] to see all commands.\n")
+    if help_all:
+        # Let Typer enumerate the registered commands, including nested groups.
+        typer.echo(ctx.get_help(), color=ctx.color)
+        raise typer.Exit()
+
+    if guide or ctx.invoked_subcommand is None:
+        from .startup import print_guide
+
+        if not guide:
+            print_banner()
+        print_guide(console, help_page=guide)
+        raise typer.Exit()
 
 
 # Register `agenticcre fetch-data` (manifest-driven external-data downloader).

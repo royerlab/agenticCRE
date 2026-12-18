@@ -241,6 +241,17 @@ For metered or batch billing, HPC jobs, or a non-Claude provider, see
 
 ### Your first run
 
+Run `agenticcre replay` to watch an eight-second recording from the installed
+package. It works offline and needs no login. The display shows the recorded
+scores and sequence, with a mutation log alongside them at 100 columns or wider.
+Use `agenticcre --layout calm replay` for just the scores. Redirected output
+prints the final frame immediately.
+
+Run `agenticcre` for a welcome screen, `agenticcre --help` for a quick guide,
+or `agenticcre --help-all` for the full command list. A saved session with an
+`observation_log.jsonl` file still plays with `agenticcre replay SESSION_DIR`.
+Replace `SESSION_DIR` with the path to that folder.
+
 To try the question screens without a login, run `agenticcre design --demo --interactive`.
 Choose a recording, then a speed. Enter `1` at both prompts for a short replay in
 the terminal. Press Enter on an empty line to cancel. For immediate playback,

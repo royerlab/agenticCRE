@@ -12,7 +12,6 @@ from typing import Any, Dict, Optional
 
 from rich.console import Console
 from rich.panel import Panel
-from rich.progress import BarColumn, MofNCompleteColumn, Progress, TextColumn
 from rich.text import Text
 
 from .demo_data import (
@@ -38,6 +37,7 @@ class DemoConfig:
     # Animation timing (at 1x speed)
     tool_reveal_delay: float = 0.4  # Delay between each tool in list
     factor_reveal_delay: float = 0.3  # Delay between decision factors
+    layout: str = "auto"
 
     @property
     def actual_interval(self) -> float:
@@ -140,22 +140,18 @@ class DemoRunner:
         self.console.print(Text(f"Replaying {total} recorded rounds for {label}"))
         if recorded_goal:
             self.console.print(Text(f"Recorded goal: {recorded_goal}"))
-        if not self.console.is_terminal:
-            return
+        from .ism_viewer import ISMViewer
+        from .playback import play_recording
+        from .replay import rows_to_ism_rounds
 
-        with Progress(
-            BarColumn(), MofNCompleteColumn(),
-            TextColumn("Specificity {task.fields[score]:.4f}"),
-            console=self.console,
-        ) as progress:
-            task = progress.add_task(
-                "Replay", total=total, completed=1, score=history.iloc[0]["specificity"],
-            )
-            stride = max(1, total // 10)
-            for start in range(1, total, stride):
-                end = min(start + stride, total)
-                time.sleep(self.config.actual_interval)
-                progress.update(task, completed=end, score=history.iloc[end - 1]["specificity"])
+        rows = [ISMViewer._normalize_row(row) for row in history.to_dict("records")]
+        rounds = rows_to_ism_rounds(rows)
+        if len(rounds) != total:
+            raise DemoDataValidationError("Could not read every recorded round.")
+        play_recording(
+            self.console, rounds, label,
+            seconds=10 * self.config.actual_interval, layout=self.config.layout,
+        )
 
     def _animate_planning_phase(self):
         """
@@ -604,6 +600,7 @@ def run_demo_mode(
     output_dir: Optional[Path] = None,
     verbose: bool = False,
     console: Optional[Console] = None,
+    layout: str = "auto",
 ) -> Dict[str, Any]:
     """
     Run AgenticCRE in demo mode.
@@ -645,6 +642,7 @@ def run_demo_mode(
     config = DemoConfig(
         data_dir=demo_data_dir,
         speed_multiplier=demo_speed,
+        layout=layout,
         show_plots=show_plots,
         show_reasoning=show_reasoning,
         output_dir=output_dir,

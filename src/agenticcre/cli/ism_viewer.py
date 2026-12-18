@@ -773,5 +773,9 @@ class ISMViewer:
 
         # Final sequence
         self.console.print("[agcre.title]Final optimized sequence:[/agcre.title]")
-        self.console.print_json(data={"sequence": last.sequence, "length": len(last.sequence)})
+        if self.console.is_terminal:
+            self.console.print(Text(last.sequence, overflow="fold"))
+            self.console.print(Text(f"{len(last.sequence)} bp", style="agcre.dim"))
+        else:
+            self.console.print_json(data={"sequence": last.sequence, "length": len(last.sequence)})
         self.console.print()

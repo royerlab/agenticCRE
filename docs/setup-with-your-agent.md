@@ -161,7 +161,8 @@ fall back to the system Python and do not fall back to conda.
 ```
 
 Both commands should exit `0`. The first prints `AgenticCRE v0.1.0`. The second
-lists twelve commands, including `auth`, `ism-demo` and `seeds-demo`.
+shows offline and live starting points. `agenticcre --help-all` lists every command,
+including `auth`, `ism-demo` and `seeds-demo`.
 
 **Stop-and-ask rule:** anything other than `AgenticCRE v0.1.0` and a clean exit means the
 install did not land. Report the output verbatim and stop.
