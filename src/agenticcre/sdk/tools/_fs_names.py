@@ -23,9 +23,14 @@ found again from the arguments that produced it.
 where it reached one of the four optimizers that auto-name a CSV. It lives here
 now so the other three can call the same function. A plain unpadded string
 passes through unchanged, so every single-stage filename written before this
-module existed is byte-identical to the one written after it; that equality is
-asserted in ``tests/unit/test_fs_names.py`` and in
-``tests/unit/test_stage_list_surface.py``.
+module existed is byte-identical to the one written after it. That equality is
+asserted in
+``tests/unit/test_stage_list_surface.py::test_filename_is_byte_identical_for_a_single_stage_string``
+and in
+``tests/unit/test_result_scoring_context.py::test_a_plain_string_request_keeps_the_pre_change_filename``.
+A space in a cell type is part of that equality and SURVIVES into the
+filename: the string branch below only strips. Only a list argument is
+tokenised.
 """
 
 import hashlib
