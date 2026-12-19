@@ -1001,9 +1001,10 @@ The default local `design` command stops before contacting the model if the
 startup check detects a missing optimizer runtime. The check covers local
 packages only. It cannot confirm that external data or remote workers are ready.
 
-In batch mode, the shell receives exit code `0` for success, `1` for a failed task, `2` for invalid
-arguments, `3` for a design that produced a sequence and failed its own QC gate, or `130` for
-cancellation. Code `3` reports a result to read, not a run to repeat: the sequence exists and
+`agenticcre design` and `agenticcre stream` return exit code `0` for success, `1` for a failed
+task, `2` for invalid arguments, `3` for a design that produced a sequence and failed its own QC
+gate, or `130` for cancellation. Other subcommands do not share this contract: `agenticcre auth
+login` passes the bundled CLI's own exit code through unchanged. Code `3` reports a result to read, not a run to repeat: the sequence exists and
 missed its setpoint.
 
 ```bash

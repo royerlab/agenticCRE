@@ -11,8 +11,8 @@ The fixtures below are the two runs that measured it, 2026-12-18:
     loop 3   no sequence produced at all             exited 1   <- correct
 
 The code is 3, not 2. Click gives every usage error exit code 2, this CLI
-raises ``typer.Exit(2)`` for an invalid ``--layout``, and README.md documents
-2 as "invalid arguments".
+raises ``typer.Exit(2)`` for an invalid ``--layout`` (``main.py:2088``), and
+README.md documents 2 as "invalid arguments".
 
 Every expected code is a literal. Reading one from ``EXIT_QC_FAILED`` would
 make the test agree with whatever that constant becomes.
@@ -146,8 +146,18 @@ def test_cancellation_outranks_a_qc_failure():
 
     A user who cancels a run has not been told their design is non-specific,
     and reporting 3 here would claim a verdict the run never reached.
+
+    ``error_message`` carries the string both production sites set beside
+    ``status = "cancelled"``: ``agent.py:3027`` and ``cli/stream.py:426``.
+    Left at None the fixture is a shape nothing produces, and measured,
+    swapping the cancelled and error_message branches then left all 32
+    tests passing while turning every real Ctrl-C into exit 1.
     """
-    result = Result(status="cancelled", metadata=qc("FAIL"))
+    result = Result(
+        status="cancelled",
+        error_message="Agent stopped by user",
+        metadata=qc("FAIL"),
+    )
     assert main._result_exit_code(result) == 130
 
 

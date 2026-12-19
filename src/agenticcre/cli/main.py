@@ -794,6 +794,12 @@ def _run_dry_run(
 # from ``_optimizer_summary`` lands there too. README.md documents 2 as
 # "invalid arguments". A mistyped flag and a non-specific sequence must not
 # arrive as the same number.
+#
+# 3 is free on the design path. It is NOT free on every subcommand:
+# ``agenticcre auth login`` passes the bundled CLI's own exit code through
+# unchanged (``cli/auth.py:100``, ``raise typer.Exit(completed.returncode)``),
+# so that one can return any integer, 3 included. The README scopes the
+# contract to the commands that design.
 EXIT_QC_FAILED = 3
 
 
