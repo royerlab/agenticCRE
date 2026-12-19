@@ -23,6 +23,8 @@ assertion that cannot hold against a pre-fix install states that explicitly rath
 asserting something weaker.
 """
 
+import importlib.metadata
+import os
 import re
 import subprocess
 import sys
@@ -77,6 +79,39 @@ def declared_version():
         if match:
             return match.group(1)
     return None
+
+
+def unmet_build_requirements(requirements):
+    """Return one sentence for each build requirement this environment does not meet.
+
+    ``requirements`` holds requirement strings as ``[build-system] requires`` writes
+    them, for example ``"setuptools >= 77"``. Each sentence names the distribution, the
+    version that is installed and the requirement, so a reader can act on it without
+    reading a traceback. An empty list means the environment meets every requirement.
+
+    It needs the ``build`` package, and skips where that is absent.
+    """
+    build = pytest.importorskip(
+        "build", reason="`build` is in the dev extra; not a runtime dependency"
+    )
+    from packaging.requirements import Requirement
+
+    sentences = []
+    for text in sorted(requirements):
+        for chain in build.check_dependency(text):
+            # The last link of the chain is the requirement that is not met. It is
+            # the same string as ``text`` unless a dependency of it is the one missing.
+            name = Requirement(chain[-1]).name
+            needs = text if len(chain) == 1 else " -> ".join(chain)
+            try:
+                installed = importlib.metadata.version(name)
+            except importlib.metadata.PackageNotFoundError:
+                sentences.append(f"{name} is not installed and the build needs `{needs}`")
+            else:
+                sentences.append(
+                    f"{name} {installed} is installed and the build needs `{needs}`"
+                )
+    return sentences
 
 
 def cli_output(args):
@@ -204,12 +239,38 @@ class TestBuiltArtifact:
 
     It needs the ``build`` package, which is in the ``dev`` extra but is not a runtime
     dependency, so it skips where that is absent.
+
+    The hook runs with ``isolated=False``, so it uses the build backend of the running
+    environment and not the one ``[build-system] requires`` would install. When that
+    backend is older than the declared floor it cannot read ``pyproject.toml`` at all,
+    and the hook dies with ``BuildBackendException`` and a traceback that never names
+    the cause (issue #755: setuptools 75.8.0 against a floor of 77). So the requirement
+    is checked first. An environment that does not meet it skips with a sentence that
+    names the installed version, the floor and the command that repairs it.
+
+    Under CI the same condition is a failure, not a skip. CI installs the ``dev`` extra,
+    which carries the floor, so an unmet requirement there means the install is wrong.
+    A skip would turn this guard off on the one machine that runs it for every change.
     """
 
     def _built_version(self):
         build_util = pytest.importorskip(
             "build.util", reason="`build` is in the dev extra; not a runtime dependency"
         )
+        import build
+
+        declared = build.ProjectBuilder(str(REPO_ROOT)).build_system_requires
+        unmet = unmet_build_requirements(declared)
+        if unmet:
+            reason = (
+                "this check runs the build hook with the build backend of the running "
+                "environment, and that environment does not meet [build-system] requires "
+                f"in pyproject.toml: {'; '.join(unmet)}. Install the dev extra to run "
+                "this check: pip install -e '.[dev]'"
+            )
+            if os.environ.get("CI"):
+                pytest.fail(reason)
+            pytest.skip(reason)
         metadata = build_util.project_wheel_metadata(str(REPO_ROOT), isolated=False)
         return metadata["Version"]
 
@@ -220,6 +281,122 @@ class TestBuiltArtifact:
     def test_built_metadata_version_matches_the_declaration(self):
         """What the file says and what the build stamps must be the same thing."""
         assert self._built_version() == declared_version()
+
+
+class TestBuildRequirementCheck:
+    """The check that decides whether ``TestBuiltArtifact`` can run (issue #755).
+
+    The expected answers are literals. ``setuptools >= 99999`` cannot be met and
+    ``setuptools >= 1`` cannot be missed by any environment that runs this suite, so
+    neither test depends on which setuptools is installed.
+    """
+
+    def test_a_floor_above_the_installed_version_is_reported(self):
+        sentences = unmet_build_requirements(["setuptools >= 99999"])
+
+        assert len(sentences) == 1
+        assert sentences[0].startswith("setuptools ")
+        assert sentences[0].endswith(
+            " is installed and the build needs `setuptools >= 99999`"
+        )
+
+    def test_the_sentence_names_the_installed_version(self):
+        """Read the version a second way, from the module, not from metadata.
+
+        A fresh interpreter does the import. On Python older than 3.12, importing
+        setuptools in a process that already loaded the standard-library
+        ``distutils`` raises an ``AssertionError`` from ``_distutils_hack``, and by
+        this point in a full run another test has loaded it (issue #673).
+        """
+        from_module = subprocess.run(
+            [sys.executable, "-c", "import setuptools; print(setuptools.__version__)"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+
+        sentences = unmet_build_requirements(["setuptools >= 99999"])
+
+        assert from_module, "the fresh interpreter printed no setuptools version"
+        assert f"setuptools {from_module} is installed" in sentences[0]
+
+    def test_a_floor_the_environment_meets_is_not_reported(self):
+        assert unmet_build_requirements(["setuptools >= 1"]) == []
+
+    def test_a_distribution_that_is_absent_is_reported_as_not_installed(self):
+        name = "agenticcre-no-such-distribution"
+
+        assert unmet_build_requirements([f"{name} >= 1"]) == [
+            f"{name} is not installed and the build needs `{name} >= 1`"
+        ]
+
+    def test_only_the_unmet_requirement_is_reported(self):
+        sentences = unmet_build_requirements(["setuptools >= 1", "setuptools >= 99999"])
+
+        assert len(sentences) == 1
+        assert "99999" in sentences[0]
+
+    def test_the_floor_checked_is_the_one_pyproject_declares(self):
+        """Two readers of one table must agree.
+
+        ``build`` parses ``pyproject.toml`` as TOML. This reads the same table as text.
+        If the check ever read its requirements from somewhere else, the two would part.
+        """
+        build = pytest.importorskip(
+            "build", reason="`build` is in the dev extra; not a runtime dependency"
+        )
+        parsed = build.ProjectBuilder(str(REPO_ROOT)).build_system_requires
+        table = "\n".join(
+            line for line in _section_of(_pyproject_lines(), "[build-system]")
+            if not line.strip().startswith("#")
+        )
+        as_text = set(re.findall(r'"([^"]+)"', table.split("requires", 1)[1]))
+
+        assert as_text, "no requirement strings found in [build-system] requires"
+        assert set(parsed) == as_text
+        assert any(text.startswith("setuptools") for text in parsed)
+
+    SENTENCE = "setuptools 75.8.0 is installed and the build needs `setuptools >= 77`"
+
+    def _outcome_with_an_unmet_floor(self, monkeypatch):
+        """Run the build check against a floor that is not met. Return what it did.
+
+        The outcome comes back as a word, not as an exception. A skip raised inside
+        ``pytest.raises(pytest.fail.Exception)`` is not caught there. It would skip
+        the calling test, and a test that skips cannot report that the wrong thing
+        happened.
+        """
+        pytest.importorskip("build.util")
+        monkeypatch.setattr(
+            sys.modules[__name__], "unmet_build_requirements", lambda _: [self.SENTENCE]
+        )
+        try:
+            TestBuiltArtifact()._built_version()
+        except pytest.skip.Exception as skipped:
+            return "skipped", str(skipped)
+        except pytest.fail.Exception as failed:
+            return "failed", str(failed)
+        return "ran", ""
+
+    def test_an_unmet_floor_skips_and_says_what_to_install(self, monkeypatch):
+        """Outside CI a stale environment is told what is wrong, in one sentence."""
+        monkeypatch.delenv("CI", raising=False)
+
+        outcome, message = self._outcome_with_an_unmet_floor(monkeypatch)
+
+        assert outcome == "skipped"
+        assert self.SENTENCE in message
+        assert "pip install -e '.[dev]'" in message
+
+    def test_an_unmet_floor_fails_under_ci(self, monkeypatch):
+        """CI installs the dev extra, so there the same condition is an error."""
+        monkeypatch.setenv("CI", "true")
+
+        outcome, message = self._outcome_with_an_unmet_floor(monkeypatch)
+
+        assert outcome == "failed"
+        assert self.SENTENCE in message
+        assert "pip install -e '.[dev]'" in message
 
 
 # ── view 2: what the running interpreter resolves ─────────────────────────
