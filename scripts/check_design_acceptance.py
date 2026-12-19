@@ -159,10 +159,18 @@ def check(case_path, output):
     root = output.resolve()
     run = read_json(inside(root, output / "run_metadata.json"))
     require(run.get("case_sha256") == sha256(case_path), "run case hash differs from checked case")
-    require(type(run.get("returncode")) is int and run["returncode"] == 0
-            and run.get("timed_out") is False and not run.get("interrupted")
-            and not run.get("launch_error"),
-            "design process failed or timed out")
+    # Ordered from "never ran" to "ran and returned non-zero". A timed-out
+    # or interrupted child is signalled, so its returncode is negative and a
+    # returncode check placed first would report "exited -15" and hide the
+    # cause. Each message names one cause; one message for five cannot.
+    require(not run.get("launch_error"), "design process failed to launch")
+    require(not run.get("interrupted"), "design process was interrupted")
+    require("timed_out" in run, "run metadata has no timed_out flag")
+    require(run["timed_out"] is False, "design process timed out")
+    require(type(run.get("returncode")) is int,
+            "run metadata has no integer returncode")
+    require(run["returncode"] == 0,
+            f"design process exited {run['returncode']}")
     result = read_json(inside(root, output / "design_result.json"))
     require(result.get("status") == "designed" and result.get("success") is True,
             "design result is not successful/designed")

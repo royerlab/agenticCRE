@@ -1,6 +1,7 @@
 """Synthetic artifacts/processes only; no LLM, model, GPU or network calls."""
 import importlib.util
 import json
+import re
 from pathlib import Path
 import stat
 import sys
@@ -110,7 +111,27 @@ def test_synthetic_contract_links_result_report_and_fasta(tmp_path):
     ("master_report.json", lambda v: v["final_picks"][0].update(seq_id="absent"), "final pick"),
     ("master_report.json", lambda v: v["ranked_candidates"][0].update(sequence="GGGGGGGG"), "FASTA"),
     ("run_metadata.json", lambda v: v.update(returncode=0, timed_out=True), "timed out"),
-    ("run_metadata.json", lambda v: v.update(returncode=7), "failed"),
+    ("run_metadata.json", lambda v: v.update(returncode=7), "exited 7"),
+    # returncode 0 on each of these, so only the named check can fire.
+    # Measured: without them, deleting the interrupted or launch_error
+    # require left all 45 tests passing.
+    ("run_metadata.json",
+     lambda v: v.update(returncode=0, interrupted="KeyboardInterrupt"), "was interrupted"),
+    ("run_metadata.json",
+     lambda v: v.update(returncode=0, launch_error="FileNotFoundError"), "failed to launch"),
+    ("run_metadata.json", lambda v: v.update(returncode="7"), "no integer returncode"),
+    # timed_out is compared with `is False`, not for falsity. Measured:
+    # `is not True` in its place leaves every other row passing while
+    # accepting both of these.
+    ("run_metadata.json", lambda v: v.update(returncode=0, timed_out="yes"), "timed out"),
+    ("run_metadata.json", lambda v: v.pop("timed_out"), "no timed_out flag"),
+    # The sign separates a signalled child from an exit status, which is the
+    # whole argument for the check order. Every other returncode row is
+    # positive, so abs() around the message survived them.
+    ("run_metadata.json", lambda v: v.update(returncode=-15), "exited -15"),
+    # bool subclasses int, so `isinstance(x, int)` would accept True here and
+    # report "exited True". `type(x) is int` rejects it.
+    ("run_metadata.json", lambda v: v.update(returncode=True), "no integer returncode"),
 ])
 def test_rejects_false_success_artifacts(tmp_path, file, mutate, reason):
     case = case_file(tmp_path)
@@ -283,18 +304,26 @@ def fake_interpreter(tmp_path, body):
     return path
 
 
-@pytest.mark.parametrize("body,timeout,timed_out", [
-    ("import sys\nsys.exit(7)\n", 3, False),
-    ("import time\ntime.sleep(10)\n", 0.1, True),
+@pytest.mark.parametrize("body,timeout,timed_out,expected", [
+    ("import sys\nsys.exit(7)\n", 3, False, "design process exited 7"),
+    ("import time\ntime.sleep(10)\n", 0.1, True, "design process timed out"),
 ])
-def test_synthetic_subprocess_failure_and_timeout_are_recorded(tmp_path, monkeypatch, body, timeout, timed_out):
+def test_synthetic_subprocess_failure_and_timeout_are_recorded(
+    tmp_path, monkeypatch, body, timeout, timed_out, expected,
+):
+    """Each cause names itself. One message for four causes cannot.
+
+    ``expected`` is a literal per row, not derived from the script, so an
+    edit to a message in ``check_design_acceptance.py`` fails here instead
+    of silently agreeing with itself.
+    """
     case = case_file(tmp_path, timeout_seconds=timeout)
     interpreter = fake_interpreter(tmp_path, body)
     monkeypatch.setattr(acceptance, "interpreter_provenance", lambda path: {
         "executable": str(path), "version": "synthetic", "package_origin": "synthetic",
     })
     output = tmp_path / "attempt"
-    with pytest.raises(acceptance.ContractError, match="failed or timed out"):
+    with pytest.raises(acceptance.ContractError, match=re.escape(expected)):
         acceptance.run(case, output, interpreter)
     record = json.loads((output / "run_metadata.json").read_text())
     assert record["timed_out"] is timed_out
@@ -352,7 +381,7 @@ def test_synthetic_process_receives_bounded_flags_clean_python_path_and_temp_cwd
     monkeypatch.setenv("PYTHONPATH", "poisoned-path")
     monkeypatch.setenv("PYTHONHOME", "poisoned-home")
     output = tmp_path / "attempt"
-    with pytest.raises(acceptance.ContractError, match="failed or timed out"):
+    with pytest.raises(acceptance.ContractError, match="design process exited 9"):
         acceptance.run(case, output, interpreter)
     observed = json.loads((output / "synthetic_observed.json").read_text())
     assert observed["pythonpath"] is None and observed["pythonhome"] is None
@@ -449,7 +478,7 @@ def test_timeout_kills_child_that_ignores_sigterm(tmp_path, monkeypatch):
         "executable": str(path), "version": "synthetic", "package_origin": "synthetic",
     })
     output = tmp_path / "attempt"
-    with pytest.raises(acceptance.ContractError, match="failed or timed out"):
+    with pytest.raises(acceptance.ContractError, match="design process timed out"):
         acceptance.run(case, output, interpreter)
     child_pid = int((output / "synthetic_child_pid.txt").read_text())
     assert_child_stopped(child_pid, timeout=1)
@@ -506,7 +535,7 @@ def test_venv_interpreter_symlink_is_preserved_in_preflight_and_command(tmp_path
 
     monkeypatch.setattr(acceptance, "interpreter_provenance", preflight)
     output = tmp_path / "attempt"
-    with pytest.raises(acceptance.ContractError, match="failed or timed out"):
+    with pytest.raises(acceptance.ContractError, match="design process exited 3"):
         acceptance.run(case, output, symlink)
     record = json.loads((output / "run_metadata.json").read_text())
     assert seen == [str(symlink)]
