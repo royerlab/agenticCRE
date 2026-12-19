@@ -87,11 +87,17 @@ class SequenceProvenance(str, Enum):
             metadata["final_sequence_evidence"].
         PROSE_SCRAPE: The final text supplied the sequence. Successful
             scoring calls for those bases are recorded separately.
+        RECOVERED: An optimizer returned the sequence and wrote it to
+            ``session_*/designs.jsonl``, but the run died before it
+            produced a result. The CLI read the sequence back from that
+            file. The sequence is tool-derived, and the run that made it
+            did not finish, so no later stage scored or checked it.
     """
     UNKNOWN = "unknown"
     TOOL = "tool"
     DISCOVERY = "discovery"
     PROSE_SCRAPE = "prose_scrape"
+    RECOVERED = "recovered_from_optimizer_checkpoint"
 
 
 # The result keeps a candidate available for inspection without claiming a design.
@@ -579,7 +585,9 @@ class DesignResult:
         designed_sequence: The final optimized DNA sequence
         sequence_provenance: Where ``designed_sequence`` came from. One of
             the ``SequenceProvenance`` values ("unknown", "tool",
-            "discovery", "prose_scrape"). Defaults to "unknown", so a caller must
+            "discovery", "prose_scrape",
+            "recovered_from_optimizer_checkpoint"). Defaults to
+            "unknown", so a caller must
             never read a missing record as "a tool produced it".
             Construction raises ValueError when the result holds a
             sequence, claims a design and records "unknown"; use

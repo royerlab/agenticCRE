@@ -23,7 +23,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from agenticcre.tool_results import tool_call_error, tool_call_outcome
+from agenticcre.tool_results import (
+    parse_tool_output,
+    tool_call_error,
+    tool_call_outcome,
+)
 from agenticcre.sdk.prompts import TOOL_RISK_CLASSIFICATION
 from agenticcre.sdk.result import (
     Confidence,
@@ -466,6 +470,58 @@ class ReasoningCaptureHooks:
         }
 
 
+DESIGNS_FILE = "designs.jsonl"
+
+# Tools whose return carries a designed sequence.
+SEQUENCE_TOOLS = frozenset({
+    "decima_optimize",
+    "decima_optimize_seeds_wait",
+    "similarity_optimize",
+    "multi_init_optimize",
+    "grelu_optimize",
+    "ledidi_edit",
+    "ledidi_optimize",
+    "optimize_sequence",
+})
+
+# The keys a sequence arrives under, in the order they are read. The
+# first key that holds DNA wins.
+SEQUENCE_KEYS = (
+    "edited_sequence",
+    "optimized_sequence",
+    "best_sequence",
+    "sequence",
+)
+
+# Score fields copied beside the sequence when the same return has them.
+SEQUENCE_SCORE_KEYS = (
+    "best_score",
+    "final_score",
+    "start_score",
+    "num_edits",
+    "target_activity",
+    "background_activity",
+    "objective_mode",
+)
+
+_DNA_LETTERS = frozenset("ACGTNacgtn")
+
+
+def find_designed_sequence(payload: Any) -> Optional[tuple]:
+    """Return ``(key, sequence)`` from an optimizer payload, else None.
+
+    Reads the first key of ``SEQUENCE_KEYS`` whose value is a non-empty
+    string of DNA letters. A payload with no such key returns None.
+    """
+    if not isinstance(payload, dict):
+        return None
+    for key in SEQUENCE_KEYS:
+        value = payload.get(key)
+        if isinstance(value, str) and value and set(value) <= _DNA_LETTERS:
+            return key, value
+    return None
+
+
 class FileLoggingHooks:
     """
     File-based logging hooks that wrap ReasoningCaptureHooks.
@@ -495,6 +551,9 @@ class FileLoggingHooks:
         self.session_dir: Optional[Path] = None
         self.tool_calls_file: Optional[Path] = None
         self.observation_log_file: Optional[Path] = None
+        # Why a sequence an optimizer returned did not reach designs.jsonl.
+        # The write is a side channel, so it never raises into the run.
+        self._designs_errors: List[str] = []
         self._previous_session_dir_env: Optional[str] = None
         self._had_previous_session_dir_env = False
         self._owns_session_dir_env = False
@@ -861,6 +920,58 @@ class FileLoggingHooks:
 
         return result
 
+    def record_designed_sequence(
+        self,
+        tool_name: str,
+        tool_use_id: Optional[str],
+        tool_response: Any,
+    ) -> Optional[Path]:
+        """Append a sequence an optimizer just returned to ``designs.jsonl``.
+
+        The record reaches the disk before the tool call returns, so a
+        later failure cannot discard the design. ``_save_results`` reads
+        this file when the finished run carries no sequence of its own.
+
+        Returns the path written, or None when there was nothing to write.
+        A failure here is recorded and swallowed. A side-channel write must
+        never fail an optimizer call.
+        """
+        if self.session_dir is None:
+            return None
+        if _strip_mcp_prefix(tool_name or "") not in SEQUENCE_TOOLS:
+            return None
+        try:
+            payload = parse_tool_output(tool_response)
+            found = find_designed_sequence(payload)
+            if found is None:
+                return None
+            key, sequence = found
+            record = {
+                "timestamp": datetime.now().isoformat(),
+                "tool_name": _strip_mcp_prefix(tool_name or ""),
+                "tool_use_id": tool_use_id,
+                "sequence_key": key,
+                "sequence": sequence,
+                "length": len(sequence),
+                "scores": {
+                    name: payload[name]
+                    for name in SEQUENCE_SCORE_KEYS
+                    if name in payload
+                },
+            }
+            path = self.session_dir / DESIGNS_FILE
+            # Flush and fsync before returning. The failure this guards
+            # against kills the process with SIGTERM, and a writer that
+            # flushes at close loses the record.
+            with open(path, "a") as handle:
+                handle.write(json.dumps(record, default=str) + "\n")
+                handle.flush()
+                os.fsync(handle.fileno())
+            return path
+        except Exception as exc:  # noqa: BLE001 - a side channel never fails a run
+            self._designs_errors.append(f"record_designed_sequence: {exc}")
+            return None
+
     async def post_tool_use(
         self,
         input_data: Dict[str, Any],
@@ -869,6 +980,15 @@ class FileLoggingHooks:
     ) -> Dict[str, Any]:
         """Delegate to reasoning capture, then log."""
         result = await self._reasoning.post_tool_use(input_data, tool_use_id, context)
+
+        # Write a returned sequence to disk before this call returns. The
+        # run's own result is written once, after the whole run ends, so a
+        # later failure used to discard a finished design (issue #812).
+        self.record_designed_sequence(
+            input_data.get("tool_name", ""),
+            input_data.get("tool_use_id", tool_use_id),
+            input_data.get("tool_response"),
+        )
 
         # Stream tool call result to JSONL
         self.append_tool_record({
