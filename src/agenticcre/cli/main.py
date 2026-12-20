@@ -11,10 +11,13 @@ Usage:
     agenticcre list-celltypes --timepoint 24hpf
 """
 
+import contextlib
 import json
 import math
 import os
+import signal
 import sys
+import threading
 import warnings
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
@@ -966,25 +969,26 @@ def _run_with_ui(
             layout=_UI_OPTS.get("layout", "auto"),
         )
         try:
-            result = asyncio.run(ui.run_agent(
-                prompt=goal,
-                organism=organism,
-                model=model,
-                max_turns=max_turns,
-                log_dir=log_dir,
-                repl=False,
-                execution_profile=execution_profile,
-                reporter_cassette=reporter_cassette,
-                cassette_optimizer=_cassette_optimizer_arg(optimizer, reporter_cassette),
-                cassette_ledidi_objective=cassette_ledidi_objective,
-                base_url=base_url,
-                auth_token=auth_token,
-                auth_mode=auth_mode,
-                small_fast_model=small_fast_model,
-                role_agent_model=role_agent_model,
-                disable_prompt_caching=disable_prompt_caching,
-                **_reasoning_overrides(effort, thinking),
-            ))
+            with _save_design_on_signal(output):
+                result = asyncio.run(ui.run_agent(
+                    prompt=goal,
+                    organism=organism,
+                    model=model,
+                    max_turns=max_turns,
+                    log_dir=log_dir,
+                    repl=False,
+                    execution_profile=execution_profile,
+                    reporter_cassette=reporter_cassette,
+                    cassette_optimizer=_cassette_optimizer_arg(optimizer, reporter_cassette),
+                    cassette_ledidi_objective=cassette_ledidi_objective,
+                    base_url=base_url,
+                    auth_token=auth_token,
+                    auth_mode=auth_mode,
+                    small_fast_model=small_fast_model,
+                    role_agent_model=role_agent_model,
+                    disable_prompt_caching=disable_prompt_caching,
+                    **_reasoning_overrides(effort, thinking),
+                ))
         except AuthResolutionError as exc:
             raise typer.BadParameter(str(exc), param_hint="--auth") from exc
         except KeyboardInterrupt:
@@ -1099,27 +1103,28 @@ def _run_plain(
         log_dir = str(output) if output else None
 
         try:
-            result = asyncio.run(AgenticCREAgent.run(
-                goal=goal,
-                organism=organism,
-                model=model,
-                verbose=True,
-                log_dir=log_dir,
-                max_turns=max_turns,
-                confirm_design_plan=False,
-                clarify_at_start=False,
-                execution_profile=execution_profile,
-                reporter_cassette=reporter_cassette,
-                cassette_optimizer=_cassette_optimizer_arg(optimizer, reporter_cassette),
-                cassette_ledidi_objective=cassette_ledidi_objective,
-                base_url=base_url,
-                auth_token=auth_token,
-                auth_mode=auth_mode,
-                small_fast_model=small_fast_model,
-                role_agent_model=role_agent_model,
-                disable_prompt_caching=disable_prompt_caching,
-                **_reasoning_overrides(effort, thinking),
-            ))
+            with _save_design_on_signal(output):
+                result = asyncio.run(AgenticCREAgent.run(
+                    goal=goal,
+                    organism=organism,
+                    model=model,
+                    verbose=True,
+                    log_dir=log_dir,
+                    max_turns=max_turns,
+                    confirm_design_plan=False,
+                    clarify_at_start=False,
+                    execution_profile=execution_profile,
+                    reporter_cassette=reporter_cassette,
+                    cassette_optimizer=_cassette_optimizer_arg(optimizer, reporter_cassette),
+                    cassette_ledidi_objective=cassette_ledidi_objective,
+                    base_url=base_url,
+                    auth_token=auth_token,
+                    auth_mode=auth_mode,
+                    small_fast_model=small_fast_model,
+                    role_agent_model=role_agent_model,
+                    disable_prompt_caching=disable_prompt_caching,
+                    **_reasoning_overrides(effort, thinking),
+                ))
         except AuthResolutionError as exc:
             raise typer.BadParameter(str(exc), param_hint="--auth") from exc
 
@@ -1218,6 +1223,217 @@ def _recovered_fasta(result, record: dict) -> str:
         f"{PROVENANCE_HEADER_TOKEN}{SequenceProvenance.RECOVERED.value}"
     )
     return f"{header}\n{record['sequence']}"
+
+
+#: Where ``record_designed_sequence`` writes a design the moment an
+#: optimizer returns it, relative to the run's output directory. Named in
+#: the interrupted result so a reader can find the source record.
+_DESIGNS_RELATIVE = "session_*/designs.jsonl"
+
+#: Shell convention for a process a signal ended: 128 plus the signal
+#: number. SIGTERM gives 143 and SIGINT gives 130, which is the code the
+#: KeyboardInterrupt branch already returned.
+_SIGNAL_EXIT_BASE = 128
+
+#: The signals that end a run and leave its design on disk. SIGKILL cannot
+#: be caught, so a run that takes one still writes nothing.
+_SAVE_ON_SIGNALS = (signal.SIGINT, signal.SIGTERM)
+
+#: ``status`` for a design read back after a signal ended the run. The run
+#: did not finish, so it is neither "designed" nor "failed".
+STATUS_INTERRUPTED = "interrupted"
+
+
+def _interrupted_fasta(record: dict, signal_name: str) -> str:
+    """FASTA for a sequence read back after a signal ended the run.
+
+    ``_recovered_fasta`` builds its header from a ``DesignResult``. A run
+    killed mid-flight never returned one, so the header names the signal
+    and the tool instead of the target.
+    """
+    from agenticcre.sdk.result import (
+        PROVENANCE_HEADER_TOKEN, SequenceProvenance)
+
+    header = (
+        f">interrupted_{signal_name}_{record.get('tool_name', 'optimizer')}"
+        f"{PROVENANCE_HEADER_TOKEN}{SequenceProvenance.RECOVERED.value}"
+    )
+    return f"{header}\n{record['sequence']}"
+
+
+def _write_interrupted_result(output: Path, signal_name: str) -> bool:
+    """Write the design files for a run a signal ended. True when it wrote.
+
+    ``_save_results`` needs a ``DesignResult``, and a run killed mid-flight
+    never returns one, so every one of its four call sites sits on a path
+    that returns normally. The design itself is already on disk:
+    ``record_designed_sequence`` appends one record per optimizer return
+    inside ``post_tool_use`` and fsyncs it, so a kill cannot discard it.
+    Only the read-back was missing (issue #833).
+
+    Measured on a laptop on 2026-12-20: a 10-hour run took SIGTERM at its
+    wall limit with four complete records in designs.jsonl, and wrote no
+    sequence.txt, no design_result.json and no FASTA.
+
+    Writes nothing when a design_result.json is already there, so a
+    signal that arrives after a finished run saved its own result cannot
+    replace it with this one.
+    """
+    from agenticcre.sdk.result import SequenceProvenance
+
+    result_file = output / "design_result.json"
+    if result_file.exists():
+        return False
+    record = _recovered_design(output)
+    if record is None:
+        return False
+
+    payload = {
+        "designed_sequence": record["sequence"],
+        "sequence_provenance": SequenceProvenance.RECOVERED.value,
+        # A run that never returned a result never resolved these. They
+        # are written as null rather than guessed from the goal text.
+        "target_celltype": None,
+        "timepoint": None,
+        "scores": record.get("scores") or {},
+        "status": STATUS_INTERRUPTED,
+        # The design is real and the run did not finish. These two fields
+        # disagree on purpose: a reader must not count this as a success.
+        "success": False,
+        "error_message": (
+            f"The run was ended by {signal_name} before it finished. This "
+            f"sequence is the last design an optimizer returned, read back "
+            f"from {_DESIGNS_RELATIVE}. The run's own scoring, verification "
+            f"and report did not run."
+        ),
+        "metadata": {"interrupted_by": signal_name},
+        "recovered_design": record,
+    }
+
+    # Write through a temporary name. A signal handler that is itself
+    # interrupted must not leave a half-written JSON file where a reader
+    # expects a result.
+    staged = output / "design_result.json.partial"
+    with open(staged, "w") as handle:
+        json.dump(payload, handle, indent=2, default=str)
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(staged, result_file)
+
+    seq_file = output / "sequence.txt"
+    if not seq_file.exists():
+        with open(seq_file, "w") as handle:
+            handle.write(_interrupted_fasta(record, signal_name) + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+
+    summary_file = output / "summary.txt"
+    if not summary_file.exists():
+        with open(summary_file, "w") as handle:
+            handle.write(
+                f"Status: INTERRUPTED (ended by {signal_name})\n"
+                f"Sequence: recovered from {_DESIGNS_RELATIVE}\n"
+                f"Length: {record.get('length', len(record['sequence']))} bp\n"
+                f"Tool: {record.get('tool_name', 'optimizer')}\n"
+                f"Scores: {record.get('scores') or {}}\n"
+            )
+    return True
+
+
+@contextlib.contextmanager
+def _save_design_on_signal(output: Optional[Path]):
+    """Write the design file if a signal ends the run inside this block.
+
+    Installs handlers for the signals in ``_SAVE_ON_SIGNALS`` and restores
+    the previous ones on the way out, so ``_save_results`` runs after the
+    block with the process's own handling back in place.
+
+    Does nothing without an output directory, and nothing off the main
+    thread, where ``signal.signal`` raises.
+    """
+    if output is None or threading.current_thread() is not threading.main_thread():
+        yield
+        return
+
+    fired = False
+    previous = {}
+
+    def _handler(signum, frame):  # pragma: no cover - exercised in a subprocess
+        nonlocal fired
+        if fired:
+            return
+        fired = True
+        # Restore the default disposition before doing any work. The write
+        # below fsyncs into the run's output directory, which can be an NFS
+        # or Lustre path, and an fsync on a stalled mount blocks inside the
+        # handler. Without this, a second Ctrl-C returns at the `fired`
+        # guard and the process can only be ended with SIGKILL, which is
+        # the case this handler exists to avoid.
+        for sig in _SAVE_ON_SIGNALS:
+            try:
+                signal.signal(sig, signal.SIG_DFL)
+            except (ValueError, OSError):  # pragma: no cover
+                pass
+        # Said before the write, not after, so a slow write looks like a
+        # slow write rather than a hang. The cursor escape goes out here
+        # too: os._exit skips Rich's Live teardown, which is what restores
+        # the cursor Live hid on entry (cli/stream.py:344).
+        try:
+            if sys.stdout.isatty():
+                sys.stdout.write("\x1b[?25h")
+            sys.stdout.write(
+                f"\nRun ended by {signal.Signals(signum).name}. "
+                f"Saving the design to {output} ...\n"
+            )
+            sys.stdout.flush()
+        except Exception:  # noqa: BLE001
+            pass
+        wrote = False
+        try:
+            wrote = _write_interrupted_result(
+                Path(output), signal.Signals(signum).name)
+        except Exception:  # noqa: BLE001 - a kill path never raises
+            pass
+        finally:
+            # The outcome, so a reader of the terminal knows whether a
+            # design survived without opening the directory.
+            try:
+                sys.stdout.write(
+                    "Design saved.\n" if wrote
+                    else "No design was recorded, so none was saved.\n"
+                )
+            except Exception:  # noqa: BLE001
+                pass
+            for stream in (sys.stdout, sys.stderr):
+                try:
+                    stream.flush()
+                except Exception:  # noqa: BLE001
+                    pass
+            # os._exit, not sys.exit. An optimizer call runs on a
+            # ThreadPoolExecutor thread (mcp/slurm_wrapper.py:146-149),
+            # those threads are not daemons, and the interpreter joins
+            # them at shutdown. A normal exit would wait here for a call
+            # the kill was meant to end: one such thread ran 3 h 27 m
+            # past the abort that abandoned it (issue #772). os._exit
+            # skips the join, so the exit code reaches the caller.
+            os._exit(_SIGNAL_EXIT_BASE + signum)
+
+    try:
+        for sig in _SAVE_ON_SIGNALS:
+            previous[sig] = signal.signal(sig, _handler)
+    except (ValueError, OSError):
+        # Not the main thread of the main interpreter, or a platform
+        # without this signal. The run proceeds without the handler.
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
+        yield
+        return
+
+    try:
+        yield
+    finally:
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
 
 
 def _save_results(result, output: Path):

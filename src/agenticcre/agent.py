@@ -279,6 +279,45 @@ def _apply_mcp_idle_ceiling(env: Dict[str, str]) -> None:
         env[key] = str(ceiling)
 
 
+#: The variable every auto-named trajectory CSV is written under.
+#: ``decima_optimize`` and ``ledidi_optimize`` have read it for longer than
+#: ``ledidi_edit``, and all three fall back to the current directory, which
+#: is wherever the MCP server was started.
+TRAJECTORY_OUTPUT_DIR_ENV = "AGENTICCRE_SLURM_OUTPUT_DIR"
+
+
+def _apply_trajectory_output_dir(env: Dict[str, str], log_dir) -> None:
+    """Point auto-named trajectory CSVs at the run's log directory.
+
+    A run with a log directory has a better answer than the current
+    directory, so the variable is set from it. A caller who exported a
+    path keeps that path: the passthrough copied it into ``env`` already,
+    and this function never replaces a value that is there (issue #832).
+
+    Measured on a laptop on 2026-12-20: a 10-hour run wrote its only
+    trajectory into the launch directory. Every collector that reads the
+    session directory missed it.
+
+    Setting this variable also turns on ``mcp_diagnostics.log`` and gives
+    ``optimization_server``'s seed output directory a real path. Both are
+    silent no-ops while it is unset.
+    """
+    if not log_dir:
+        return
+    if env.get(TRAJECTORY_OUTPUT_DIR_ENV):
+        return
+    # Resolved, never taken as given. ``--output`` accepts a relative path,
+    # and this variable addresses files ACROSS processes: ``slurm_executor``
+    # creates a job directory under it and embeds the resulting input.json
+    # and output.json paths in the submitted script, where a relative path
+    # means "relative to whichever cwd that process happens to have". An MCP
+    # server or an sbatch job started elsewhere would then read and write a
+    # different directory of the same name, and the call would time out with
+    # nothing naming the cause. ``session_dir`` is resolved for the same
+    # reason a few lines into ``_build_options``.
+    env[TRAJECTORY_OUTPUT_DIR_ENV] = str(Path(log_dir).resolve())
+
+
 class AgenticCREAgent:
     """
     Main agent client for regulatory element design using Claude Agent SDK.
@@ -678,6 +717,7 @@ class AgenticCREAgent:
             if os.environ.get(key):
                 env[key] = os.environ[key]
         _apply_mcp_idle_ceiling(env)
+        _apply_trajectory_output_dir(env, self.log_dir)
         _cd = paths.resolve("cisbp_pwm_dir")
         cisbp_default = Path(_cd) if _cd else None
         if (
