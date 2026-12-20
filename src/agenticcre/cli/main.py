@@ -72,6 +72,24 @@ _UI_OPTS: Dict[str, object] = {
 }
 
 
+def _cassette_optimizer_arg(optimizer: Optional[str], reporter_cassette) -> Optional[str]:
+    """The optimizer a reporter cassette pins, or ``None`` when there is no cassette.
+
+    ``None`` is not a tidier spelling of "no cassette" here. It is the value the
+    prompt builder reads. ``get_compute_environment_block`` returns on any truthy
+    ``cassette_optimizer`` before it reaches its ``if interactive:`` branch
+    (``sdk/prompts.py``), so a name passed where there is no cassette deletes the
+    question that asks the user which optimizer to spend GPU time on. The run still
+    produces a design, nothing logs a warning, and the loss shows up in no artifact.
+
+    ``agent.py`` rewrites this to ``None`` for a run with no cassette before the
+    builder sees it, so a name here is discarded rather than obeyed. That guard sits
+    two call frames away and is easy to move. Say what is meant at the call site
+    instead of relying on it. See issue #827.
+    """
+    return optimizer if reporter_cassette else None
+
+
 def print_banner(*, compact: bool = False):
     """Choose the wordmark or compact mark using the global UI options."""
     _banner.print_startup_banner(
@@ -957,7 +975,7 @@ def _run_with_ui(
                 repl=False,
                 execution_profile=execution_profile,
                 reporter_cassette=reporter_cassette,
-                cassette_optimizer=optimizer if reporter_cassette else "ism",
+                cassette_optimizer=_cassette_optimizer_arg(optimizer, reporter_cassette),
                 cassette_ledidi_objective=cassette_ledidi_objective,
                 base_url=base_url,
                 auth_token=auth_token,
@@ -1092,7 +1110,7 @@ def _run_plain(
                 clarify_at_start=False,
                 execution_profile=execution_profile,
                 reporter_cassette=reporter_cassette,
-                cassette_optimizer=optimizer if reporter_cassette else "ism",
+                cassette_optimizer=_cassette_optimizer_arg(optimizer, reporter_cassette),
                 cassette_ledidi_objective=cassette_ledidi_objective,
                 base_url=base_url,
                 auth_token=auth_token,
