@@ -1150,34 +1150,110 @@ def _run_plain(
     _exit_for_result(result)
 
 
+def _recovered_design(output: Path) -> Optional[dict]:
+    """The last sequence an optimizer wrote under ``output``, or None.
+
+    ``FileLoggingHooks.record_designed_sequence`` appends one record per
+    optimizer return to ``session_*/designs.jsonl``. A run that dies after
+    an optimizer returned leaves those records and no result, so the
+    finished design is on disk with nothing pointing at it (issue #812).
+
+    Reads every session directory under ``output`` and returns the last
+    record that carries a sequence. A directory with no records, and a
+    file that cannot be read, both return None rather than raising.
+    """
+    from agenticcre.hooks import DESIGNS_FILE
+
+    records = []
+    for path in sorted(output.glob("session_*/" + DESIGNS_FILE)):
+        try:
+            with open(path) as handle:
+                for line in handle:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        record = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(record, dict) and record.get("sequence"):
+                        records.append(record)
+        except OSError:
+            continue
+    return records[-1] if records else None
+
+
+def _recovered_fasta(result, record: dict) -> str:
+    """FASTA for a sequence read back from ``designs.jsonl``.
+
+    The header carries the recovered provenance, so a reader of
+    sequence.txt alone cannot mistake it for a sequence the finished run
+    produced. ``DesignResult.to_fasta`` cannot build this: the result it
+    would read has no sequence.
+    """
+    from agenticcre.sdk.result import (
+        PROVENANCE_HEADER_TOKEN, SequenceProvenance)
+
+    header = (
+        f">{result.target_celltype}_{result.timepoint}_recovered"
+        f"_{record.get('tool_name', 'optimizer')}"
+        f"{PROVENANCE_HEADER_TOKEN}{SequenceProvenance.RECOVERED.value}"
+    )
+    return f"{header}\n{record['sequence']}"
+
+
 def _save_results(result, output: Path):
     """Save design results to output directory."""
+    from agenticcre.sdk.result import SequenceProvenance
+
+    # A run killed after an optimizer returned carries no sequence of its
+    # own, and the design is already on disk in designs.jsonl. Read it
+    # back rather than writing a result that reports nothing (#812).
+    # A result that HAS a sequence never consults the file.
+    recovered = None
+    if not result.designed_sequence:
+        recovered = _recovered_design(output)
+
+    sequence = result.designed_sequence
+    provenance = result.sequence_provenance
+    if recovered is not None:
+        sequence = recovered["sequence"]
+        provenance = SequenceProvenance.RECOVERED
+
     # Save JSON result
     result_file = output / "design_result.json"
+    payload = {
+        "designed_sequence": sequence,
+        # Where the sequence came from. Written next to the sequence
+        # so a reader of this file cannot mistake a string scraped
+        # from the agent's prose for a tool-derived design.
+        "sequence_provenance": provenance,
+        "target_celltype": result.target_celltype,
+        "timepoint": result.timepoint,
+        "scores": result.scores,
+        "status": result.status,
+        "success": result.success,
+        "error_message": getattr(result, "error_message", None),
+        "metadata": result.metadata,
+    }
+    if recovered is not None:
+        # Name the run that produced it and the tool that returned it, so
+        # the sequence can be traced without reading the session logs.
+        payload["recovered_design"] = recovered
     with open(result_file, 'w') as f:
-        json.dump({
-            "designed_sequence": result.designed_sequence,
-            # Where the sequence came from. Written next to the sequence
-            # so a reader of this file cannot mistake a string scraped
-            # from the agent's prose for a tool-derived design.
-            "sequence_provenance": result.sequence_provenance,
-            "target_celltype": result.target_celltype,
-            "timepoint": result.timepoint,
-            "scores": result.scores,
-            "status": result.status,
-            "success": result.success,
-            "error_message": getattr(result, "error_message", None),
-            "metadata": result.metadata,
-        }, f, indent=2, default=str)
+        json.dump(payload, f, indent=2, default=str)
 
     # Save sequence if available. The file carries the same FASTA header as
     # the exported FASTA. A reader who opens this file alone then sees where
     # the sequence came from. A bare sequence here looked the same whether a
     # tool or the agent's prose supplied it.
-    if result.designed_sequence:
+    if sequence:
         seq_file = output / "sequence.txt"
-        with open(seq_file, 'w') as f:
-            f.write(result.to_fasta() + "\n")
+        if not seq_file.exists():
+            text = (_recovered_fasta(result, recovered) if recovered is not None
+                    else result.to_fasta())
+            with open(seq_file, 'w') as f:
+                f.write(text + "\n")
 
     # The SDK sets this field only for an optimization verified against the
     # imported cassette. The FASTA contains the modeled insert, even when
