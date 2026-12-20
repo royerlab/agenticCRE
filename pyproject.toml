@@ -1,4 +1,5 @@
 [build-system]
+build-backend = "setuptools.build_meta"
 requires = [
   # 77 is the first release that reads a PEP 639 license expression and
   # license-files. An older setuptools rejects the [project] table below.
@@ -7,11 +8,11 @@ requires = [
 ]
 
 [project]
-name =  "agenticcre"
+name = "agenticcre"
 description = "Agentic Framework for Data-Driven Regulatory Element Design"
-readme = "README.md"
-# SPDX expression for the original AgenticCRE software (PEP 639). The notices
-# for third-party material ship as files, not as part of this expression.
+readme = "docs/pypi.md"
+# Publication blocked pending distribution-wide license review (#706).
+# Preserve the existing declaration and all notices until that review.
 license = "MIT"
 license-files = [
     "LICENSE.md",
@@ -38,10 +39,10 @@ requires-python = ">=3.10, <4.0"
 
 # The single source of truth for the package version. Keep the fallback in
 # src/agenticcre/__init__.py in step with this value.
-version = "0.1.0"
+version = "0.1.0b1"
 
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Science/Research",
     "Operating System :: POSIX :: Linux",
     "Operating System :: MacOS",
@@ -62,6 +63,10 @@ dependencies = [
     "anndata>=0.9",
     "scanpy>=1.9",
     "scipy>=1.9",
+    # Imported directly by plotting and similarity modules.
+    "matplotlib",
+    "seaborn",
+    "scikit-learn",
     # Upper bound is deliberate and must stay. The anthropic 1.x line removed
     # `temperature` from Messages.create, and 1.x also renames the transport
     # (httpx2). `<2` would not help, because 1.x is the break.
@@ -71,6 +76,10 @@ dependencies = [
     "anthropic>=0.39.0,<1",
     "openai>=1.0",
     "claude-agent-sdk==0.2.165",
+    # Direct imports in mcp/server_factory.py, aligned with the SDK bounds.
+    "anyio>=4",
+    "jsonschema>=4.20",
+    "mcp>=1.23,<3",
     "jupytext>=1.14",
     "h5py>=3.7",
     "tqdm>=4.65",
@@ -109,6 +118,8 @@ dev = [
     "pre-commit~=2.19",
     "pylint~=2.14",
     "pytest~=7.1",
+    "click",  # cli output assertions in tests/unit
+    "tomli>=2; python_version < '3.11'",
     "pytest-asyncio>=0.21",
     # GenBank source-map verification and its mandatory regression test.
     "biopython>=1.80",
@@ -119,7 +130,6 @@ dev = [
 ]
 notebook = [
     "jupyterlab",
-    "matplotlib",
 ]
 build = [
     "twine",

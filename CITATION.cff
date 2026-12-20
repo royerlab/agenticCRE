@@ -7,7 +7,7 @@ abstract: >-
   stage, scores it against sequence-to-expression oracles, and records the
   reasoning behind each design.
 type: software
-version: 0.1.0
+version: 0.1.0b1
 license: MIT
 repository-code: "https://github.com/royerlab/agenticCRE"
 

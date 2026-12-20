@@ -2,9 +2,33 @@
 
 This file follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) layout.
 
-The package version in `pyproject.toml` is 0.1.0. The repository has no version tag and no release yet. The only tag, `designbench-approved-run4b`, marks a review instrument and is not a release. The first tagged release will start the versioned history in this file.
-
 ## [Unreleased]
+
+## [0.1.0b1] — first beta candidate, unpublished
+
+The package and command-line interface target Linux and Apple Silicon macOS.
+Publication to either index is on hold pending the license review in
+[#706](https://github.com/royerlab/agenticCRE/issues/706).
+See the [release checklist](docs/reference/pypi-release.md) for validation scope
+and the TestPyPI rehearsal.
+
+- Run `agenticcre --version` or `python -m agenticcre --version` to check the install.
+  Help, startup guidance, an empty interactive prompt and manifest listing work
+  offline. Live sessions can incur charges.
+- The CLI starts without loading the model runtime for routine startup checks.
+  Streaming shows complete replies and batch failures propagate through the exit
+  status. `make doctor` distinguishes optional credentials from setup failures (#711).
+- The package declares its direct plotting and MCP dependencies. Model weights
+  and optional runtimes remain separate. The wheel and sdist include recorded
+  demo data, skill documents and third-party notices.
+- For maintainers, `make setup-build` installs only the release tools.
+  `make setup-build`, `make build` and `make release-check` use the active Python.
+  `make release-check` builds into a fresh directory and checks that pip selects
+  the beta by name. Use `DIST=/path/to/dist` to verify an existing pair. Local
+  uploads via `make publish` are disabled.
+- The package no longer probes personal HPC paths for atlas data, peaks, motifs
+  or retired CODA inputs. Users relying on those paths should set the
+  [corresponding overrides](docs/reference/external-data-setup.md#how-resolution-works).
 
 ### Added
 

@@ -1,0 +1,6 @@
+# Build and audit a distribution without installing AgenticCRE or PyTorch.
+build>=1
+twine>=6.1
+packaging>=24.2
+PyYAML>=6
+tomli>=2; python_version < "3.11"

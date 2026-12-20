@@ -32,8 +32,22 @@ returns the **first existing path** by precedence:
    `DECIMA_CHECKPOINT_DIR`, `ZEBRAHUB_ATLAS_PATH`. *(HPC sets these → unchanged.)*
 2. **Local cache** — `AGENTICCRE_DATA_DIR/<dest>` (default: the platform cache
    dir, e.g. `~/Library/Caches/agenticcre`). This is where `fetch-data` writes.
-3. **Legacy default** — the original lab/HPC path, so existing HPC runs keep
-   working with zero changes.
+3. **Legacy default** — a shared fallback where the manifest provides one.
+
+Starting with `0.1.0b1`, personal HPC directories are absent from both the
+manifest and the shipped atlas registry. If you used one of those defaults,
+set the matching environment variable to your existing local path.
+
+| Input | Environment variable |
+|---|---|
+| Master and model-specific RNA files | `ZEBRAHUB_ATLAS_PATH`, `AGENTICCRE_ZEBRAHUB_RNA` |
+| ATAC file, peaks and linked-peak cache | `AGENTICCRE_ZEBRAHUB_ATAC`, `AGENTICCRE_ATAC_PEAKS_BED`, `AGENTICCRE_PEAK_CACHE` |
+| Motif directory and consensus table | `AGENTICCRE_CISBP_PWM_DIR`, `AGENTICCRE_CISBP_DANIO_CONSENSUS` |
+| Retired CODA inputs | `CODA_ARTIFACT_PATH`, `BODA_PATH` |
+
+For registry availability reports, copy `data/atlases/atlas_registry.json` locally,
+populate the Zebrahub `local_paths` map for `RNA` and `multiome`, and set
+`ATLAS_REGISTRY_PATH` to that private copy. Keep personal paths out of version control.
 
 ```python
 from agenticcre import paths

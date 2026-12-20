@@ -1,130 +1,153 @@
-# DRAFT. This file is NOT live. GitHub reads only .github/workflows/, so nothing
-# here runs. Issue #706 tracks it.
-#
-# To enable it, a human with owner rights does all of these, in this order:
-#   1. On pypi.org, add a pending trusted publisher (see the list at the end of
-#      this file). Do the same on test.pypi.org.
-#   2. In the GitHub repository settings, create the environments "pypi" and
-#      "testpypi". Put required reviewers on "pypi".
-#   3. Move this file with: git mv .github/workflows-draft/publish-pypi.yaml
-#      .github/workflows/publish-pypi.yaml
-#   4. Run the "testpypi" path first (Actions, "Publish to PyPI", Run workflow).
-#   5. Tag a release with: git tag -a v0.1.0 -m "agenticcre 0.1.0"
-#      then: git push origin v0.1.0
-#
-# A version on PyPI can never be reused, even after a delete. The check in the
-# build job stops the upload when the tag and the version in pyproject.toml
-# differ.
-#
-# No API token is stored. The publish jobs ask GitHub for a short-lived OIDC
-# token, and PyPI exchanges it for a one-use upload token.
-
+# INACTIVE. Keep outside .github/workflows/ until #706 licensing review,
+# native validation and owner approval. See docs/reference/pypi-release.md.
 name: Publish to PyPI
 
 on:
   push:
-    tags:
-      - "v[0-9]+.[0-9]+.[0-9]+*"
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
   workflow_dispatch:
+    inputs:
+      target:
+        description: Verify only, or rehearse on TestPyPI from main
+        type: choice
+        required: true
+        default: verify
+        options: [verify, testpypi]
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   build:
-    name: Build and check the distributions
+    if: github.repository == 'royerlab/agenticCRE' && !github.event.deleted
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.source.outputs.version }}
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-
-      - name: Check that the tag matches the version in pyproject.toml
-        if: startsWith(github.ref, 'refs/tags/v')
+      - run: python -m pip install -r requirements/release.txt
+      - name: Check source versions on every run and require exact tag identity on push
+        id: source
+        shell: bash
         run: |
-          python - <<'EOF'
-          import os, sys, tomllib
-          with open("pyproject.toml", "rb") as handle:
-              declared = tomllib.load(handle)["project"]["version"]
-          tag = os.environ["GITHUB_REF_NAME"].removeprefix("v")
-          if tag != declared:
-              sys.exit(f"Tag {tag!r} differs from pyproject.toml version {declared!r}")
-          # The uninstalled fallback must agree, or `agenticcre --version` lies.
-          import re
-          init = open("src/agenticcre/__init__.py", encoding="utf-8").read()
-          fallback = re.search(r'__version__ = "([^"]+)"', init).group(1)
-          if fallback != declared:
-              sys.exit(f"__init__.py fallback {fallback!r} differs from {declared!r}")
-          cff = re.search(r"^version: *(\S+)", open("CITATION.cff", encoding="utf-8").read(), re.M).group(1)
-          if cff != declared:
-              sys.exit(f"CITATION.cff version {cff!r} differs from {declared!r}")
-          print(f"Version {declared} agrees across tag, pyproject.toml, __init__.py and CITATION.cff")
-          EOF
-
-      - name: Build the sdist and the wheel
+          args=()
+          if [[ "$GITHUB_EVENT_NAME" == push || "$GITHUB_REF_TYPE" == tag ]]; then
+            args+=(--tag "$GITHUB_REF_NAME")
+          fi
+          version=$(python scripts/check_release.py "${args[@]}")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Build once, including the wheel from the sdist
         run: |
-          python -m pip install build twine
-          python -m build --outdir dist
-          python -m twine check --strict dist/*
-
-      - uses: actions/upload-artifact@v7
+          python scripts/check_release.py --build --dist dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
         with:
-          name: distributions
+          name: distributions-${{ github.run_attempt }}
           path: dist/
           if-no-files-found: error
+          retention-days: 7
+
+  smoke:
+    name: Install ${{ matrix.archive }} on ${{ matrix.os }} with Python ${{ matrix.python }}
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+        archive: [wheel, sdist]
+        include:
+          - os: ubuntu-24.04
+            python: "3.12"
+            machine: x86_64
+          - os: macos-15
+            python: "3.11"
+            machine: arm64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/smoke_release.py
+            tests/integration/test_offline_cli.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: ${{ runner.temp }}/dist
+      - name: Install the exact archive in a fresh venv and run offline CLI tests
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          ARCHIVE: ${{ matrix.archive }}
+          MACHINE: ${{ matrix.machine }}
+        run: |
+          set -euo pipefail
+          unset PYTHONPATH PYTHONHOME
+          test "$(uname -m)" = "$MACHINE"
+          python -I "$GITHUB_WORKSPACE/scripts/smoke_release.py" "$PWD/dist" "$VERSION" --archive "$ARCHIVE"
 
   publish-testpypi:
-    name: Upload to TestPyPI
-    # Manual runs only. Rehearse here before the first tag.
-    if: github.event_name == 'workflow_dispatch'
-    needs: build
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' &&
+      inputs.target == 'testpypi'
+    needs: [build, smoke]
     runs-on: ubuntu-24.04
     environment:
       name: testpypi
       url: https://test.pypi.org/p/agenticcre
     permissions:
-      id-token: write   # the OIDC token for trusted publishing
+      id-token: write
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: distributions
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
+          merge-multiple: true
+          digest-mismatch: error
           path: dist/
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           repository-url: https://test.pypi.org/legacy/
 
   publish-pypi:
-    name: Upload to PyPI
-    # Tag pushes only.
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    # Dispatch on a tag must never publish. Require a new, protected tag push.
+    if: >-
+      github.event_name == 'push' &&
+      github.ref_type == 'tag' &&
+      startsWith(github.ref, 'refs/tags/v') &&
+      github.ref_protected &&
+      github.event.created &&
+      !github.event.deleted &&
+      !github.event.forced
+    needs: [build, smoke]
     runs-on: ubuntu-24.04
     environment:
       name: pypi
       url: https://pypi.org/p/agenticcre
     permissions:
-      id-token: write   # the OIDC token for trusted publishing
+      id-token: write
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: distributions
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
+          merge-multiple: true
+          digest-mismatch: error
           path: dist/
-      - uses: pypa/gh-action-pypi-publish@release/v1
-
-# What the owner configures on pypi.org (Account settings, Publishing, "Add a
-# new pending publisher"). The project does not exist yet, so use a pending
-# publisher. The fields must match this file exactly:
-#
-#   PyPI project name : agenticcre
-#   Owner             : royerlab
-#   Repository name   : agenticCRE
-#   Workflow filename : publish-pypi.yaml
-#   Environment name  : pypi
-#
-# Repeat on test.pypi.org with Environment name "testpypi". The two sites keep
-# separate accounts, so the owner needs an account on each, with two-factor
-# authentication turned on.
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
