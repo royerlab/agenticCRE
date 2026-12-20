@@ -1952,6 +1952,37 @@ class AgenticCREAgent:
                 tool=tool_name
             )
 
+    def _optimizer_output_is_usable(self, tool_name: str, sequence: Any) -> bool:
+        """Whether an optimizer branch may apply its output to the result.
+
+        A non-blank string lets the branch record the new design as usual.
+        Without a usable sequence or an existing design, retain #803's
+        failure path: this run designed nothing. Without a usable sequence
+        but with a design already held, only the call failed (#840). Keep
+        the design and its associated fields, and record each failed call
+        in order. Both missing-sequence cases return False. Callers skip
+        the whole branch when keeping an existing design, but still read
+        summary fields for an empty result: the provenance path needs
+        those scores to label them as unrelated to any later prose sequence.
+
+        Args:
+            tool_name: Bare tool name, recorded for a failed call.
+            sequence: The sequence reported by this optimizer call.
+        """
+        if isinstance(sequence, str) and sequence.strip():
+            return True
+        if self._result.designed_sequence:
+            self._result.metadata.setdefault("failed_design_calls", []).append(tool_name)
+        else:
+            self._set_designed_sequence(None, SequenceProvenance.TOOL)
+            # Clear, because a result with no sequence must not keep scores
+            # that describe one. The seeds_wait branch cleared them before
+            # this helper existed, and the optimizer branches used to
+            # overwrite them with the zeros of `output.get(key, 0)`.
+            self._result.scores.clear()
+            self._record_design_outcome(tool_name)
+        return False
+
     def _extract_tool_result(self, tool_name: str, output: Dict[str, Any]) -> None:
         """Extract results from a single tool output into the DesignResult."""
         if tool_name == "decima_optimize_seeds_wait":
@@ -1981,12 +2012,15 @@ class AgenticCREAgent:
                 self._result.success = True
                 self._result.error_message = None
             else:
-                self._set_designed_sequence(None, SequenceProvenance.TOOL)
-                self._result.scores.clear()
-                self._record_design_outcome(tool_name)
+                self._optimizer_output_is_usable(tool_name, None)
+                if not self._result.designed_sequence:
+                    self._result.scores.clear()
 
         elif tool_name in ("optimize_sequence", "grelu_optimize", "mammalian_optimize"):
-            self._set_designed_sequence(output.get("best_sequence"), SequenceProvenance.TOOL)
+            if self._optimizer_output_is_usable(tool_name, output.get("best_sequence")):
+                self._set_designed_sequence(output.get("best_sequence"), SequenceProvenance.TOOL)
+            elif self._result.designed_sequence:
+                return
             self._result.metadata["design_selection_required"] = False
             self._result.metadata["optimization_result"] = output
             self._result.target_celltype = output.get("target_celltype") or output.get("target_celltypes")
@@ -2001,9 +2035,12 @@ class AgenticCREAgent:
             self._record_design_outcome(tool_name)
 
         elif tool_name in ("decima_optimize", "ledidi_optimize"):
-            self._set_designed_sequence(
-                output.get("best_sequence"), SequenceProvenance.TOOL
-            )
+            if self._optimizer_output_is_usable(tool_name, output.get("best_sequence")):
+                self._set_designed_sequence(
+                    output.get("best_sequence"), SequenceProvenance.TOOL
+                )
+            elif self._result.designed_sequence:
+                return
             self._result.target_celltype = output.get("target_celltype")
             self._result.timepoint = output.get("timepoint")
             self._result.scores.update({
@@ -2016,9 +2053,12 @@ class AgenticCREAgent:
             self._record_design_outcome(tool_name)
 
         elif tool_name == "similarity_optimize":
-            self._set_designed_sequence(
-                output.get("best_sequence"), SequenceProvenance.TOOL
-            )
+            if self._optimizer_output_is_usable(tool_name, output.get("best_sequence")):
+                self._set_designed_sequence(
+                    output.get("best_sequence"), SequenceProvenance.TOOL
+                )
+            elif self._result.designed_sequence:
+                return
             self._result.target_celltype = output.get("target_celltype")
             self._result.timepoint = output.get("timepoint")
             self._result.scores.update({
@@ -2031,9 +2071,12 @@ class AgenticCREAgent:
             self._record_design_outcome(tool_name)
 
         elif tool_name == "multi_init_optimize":
-            self._set_designed_sequence(
-                output.get("best_sequence"), SequenceProvenance.TOOL
-            )
+            if self._optimizer_output_is_usable(tool_name, output.get("best_sequence")):
+                self._set_designed_sequence(
+                    output.get("best_sequence"), SequenceProvenance.TOOL
+                )
+            elif self._result.designed_sequence:
+                return
             self._result.target_celltype = output.get("target_celltype")
             self._result.timepoint = output.get("timepoint")
             self._result.scores.update({
@@ -2043,9 +2086,12 @@ class AgenticCREAgent:
             self._record_design_outcome(tool_name)
 
         elif tool_name == "ledidi_edit":
-            self._set_designed_sequence(
-                output.get("edited_sequence"), SequenceProvenance.TOOL
-            )
+            if self._optimizer_output_is_usable(tool_name, output.get("edited_sequence")):
+                self._set_designed_sequence(
+                    output.get("edited_sequence"), SequenceProvenance.TOOL
+                )
+            elif self._result.designed_sequence:
+                return
             self._result.scores.update({
                 "final_score": output.get("final_score", 0),
                 "num_edits": output.get("num_edits", 0),
