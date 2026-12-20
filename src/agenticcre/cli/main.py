@@ -1223,18 +1223,18 @@ def _save_results(result, output: Path):
     # Save JSON result
     result_file = output / "design_result.json"
     payload = {
-            "designed_sequence": sequence,
-            # Where the sequence came from. Written next to the sequence
-            # so a reader of this file cannot mistake a string scraped
-            # from the agent's prose for a tool-derived design.
-            "sequence_provenance": provenance,
-            "target_celltype": result.target_celltype,
-            "timepoint": result.timepoint,
-            "scores": result.scores,
-            "status": result.status,
-            "success": result.success,
-            "error_message": getattr(result, "error_message", None),
-            "metadata": result.metadata,
+        "designed_sequence": sequence,
+        # Where the sequence came from. Written next to the sequence
+        # so a reader of this file cannot mistake a string scraped
+        # from the agent's prose for a tool-derived design.
+        "sequence_provenance": provenance,
+        "target_celltype": result.target_celltype,
+        "timepoint": result.timepoint,
+        "scores": result.scores,
+        "status": result.status,
+        "success": result.success,
+        "error_message": getattr(result, "error_message", None),
+        "metadata": result.metadata,
     }
     if recovered is not None:
         # Name the run that produced it and the tool that returned it, so
