@@ -46,6 +46,12 @@ sys.addaudithook(offline)
             "NO_COLOR": "1", "COLUMNS": "140", "PYTHONUTF8": "1",
             "PYTHONNOUSERSITE": "1", "PYTHONDONTWRITEBYTECODE": "1",
             "PYTHONPATH": str(self.cwd),
+            # resolve_auth reads USER from the mapping it is handed, not from
+            # os.environ, and on macOS an unset USER returns the #752 "set
+            # USER" remedy instead of the no-credential one. Omitting it here
+            # let the platform decide what these tests read, so the suite
+            # passed on Linux and failed on a Mac. Pin it.
+            "USER": "agenticcre-offline-test",
         }
         if __name__ == "__main__":
             self.cli = [str(Path(sys.executable).with_name("agenticcre"))]
@@ -92,6 +98,28 @@ sys.addaudithook(offline)
 
     def test_packaged_manifest(self):
         self.assertIn("daniodecima_checkpoint", self.run_cli("fetch-data", "--list"))
+
+    def test_the_env_is_sufficient_on_macos(self):
+        """The no-credential remedy must not depend on the platform.
+
+        test_no_credentials runs a subprocess, so it can only ever check the
+        platform it runs on, and no CI job here runs pytest on macOS. Force
+        the branch instead, so a Linux runner fails when this env dict stops
+        being enough for a Mac.
+        """
+        from unittest import mock
+
+        from agenticcre import auth
+
+        for platform in ("linux", "darwin"):
+            with self.subTest(platform=platform):
+                with mock.patch.object(auth.sys, "platform", platform), \
+                        mock.patch.object(auth, "stored_login", return_value=None):
+                    resolution = auth.resolve_auth(
+                        "auto", gateway_configured=False,
+                        env=self.env, binary="/nonexistent",
+                    )
+                self.assertIn("agenticcre auth login", resolution.message)
 
 
 def check_install(version, archive):
