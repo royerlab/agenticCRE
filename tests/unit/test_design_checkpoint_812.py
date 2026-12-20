@@ -184,3 +184,64 @@ class TestSaveResultsRecovers:
         (session / DESIGNS_FILE).write_text(
             "not json\n" + json.dumps({"sequence": DESIGN}) + "\n")
         assert _recovered_design(tmp_path)["sequence"] == DESIGN
+
+
+class TestRecoveredDesignCannotPassAcceptance:
+    """A recovered sequence must never read as a selected design.
+
+    Issue #812 says a fix must not promote an intermediate sequence into
+    ``design_result.json`` or ``sequence.txt`` without marking it, because
+    #807 and #809 both came from a caller reading a file that claimed more
+    than it knew. The recovery path does write both files, so the guard
+    that keeps it honest is the acceptance gate rejecting it.
+
+    ``scripts/check_design_acceptance.py`` accepts a run on two string
+    comparisons. Both are stated here as literals, copied from the checker
+    by hand and NOT imported, so that relaxing the checker fails a test
+    instead of silently widening what counts as accepted.
+    """
+
+    # check_design_acceptance.py:177 requires exactly this value.
+    ACCEPTED_PROVENANCE = "tool"
+    # check_design_acceptance.py:208 requires this substring in the header.
+    ACCEPTED_HEADER_TOKEN = "_provenance-tool"
+
+    def _write_checkpoint(self, output):
+        session = output / "session_20261218_155644_abc"
+        session.mkdir(parents=True)
+        with (session / DESIGNS_FILE).open("w") as handle:
+            handle.write(json.dumps({
+                "timestamp": "2026-12-18T16:22:53",
+                "tool_name": "ledidi_edit",
+                "tool_use_id": "tu0",
+                "sequence_key": "edited_sequence",
+                "sequence": DESIGN,
+                "length": len(DESIGN),
+                "scores": {"num_edits": 55},
+            }) + "\n")
+
+    def test_recovered_json_provenance_is_not_the_accepted_value(self, tmp_path):
+        self._write_checkpoint(tmp_path)
+        _save_results(_result(sequence=None), tmp_path)
+
+        payload = json.loads((tmp_path / "design_result.json").read_text())
+        assert payload["sequence_provenance"] != self.ACCEPTED_PROVENANCE
+
+    def test_recovered_fasta_header_lacks_the_accepted_token(self, tmp_path):
+        self._write_checkpoint(tmp_path)
+        _save_results(_result(sequence=None), tmp_path)
+
+        header = (tmp_path / "sequence.txt").read_text().splitlines()[0]
+        assert self.ACCEPTED_HEADER_TOKEN not in header
+
+    def test_a_real_tool_design_still_carries_the_accepted_value(self, tmp_path):
+        """The guard above must not pass by rejecting everything."""
+        _save_results(
+            _result(sequence=DESIGN, provenance=SequenceProvenance.TOOL),
+            tmp_path,
+        )
+
+        payload = json.loads((tmp_path / "design_result.json").read_text())
+        assert payload["sequence_provenance"] == self.ACCEPTED_PROVENANCE
+        header = (tmp_path / "sequence.txt").read_text().splitlines()[0]
+        assert self.ACCEPTED_HEADER_TOKEN in header
