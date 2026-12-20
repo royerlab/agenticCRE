@@ -35,6 +35,7 @@ measurements; it does not prescribe tool sequences.
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import math
 from dataclasses import dataclass, field
 from enum import Enum
@@ -141,6 +142,22 @@ class CREQualityMetrics:
     motifs_missing: List[str] = field(default_factory=list)
 
 
+def canonical_sequence(sequence: Any) -> Optional[str]:
+    """The form a stored QC record keys on: stripped and upper-case.
+
+    ``cli/main.py:_qc_verdict`` matches a report against the shipped
+    sequence in this form. Emitting the record in the same form means the
+    stored sequence IS the key, so a caller that passes lower-case DNA
+    cannot produce a record that fails to match its own sequence.
+
+    Returns None for anything that is not a non-empty string, so a record
+    either carries a usable sequence and its hash or carries neither.
+    """
+    if not isinstance(sequence, str):
+        return None
+    return sequence.strip().upper() or None
+
+
 @dataclass
 class CREQualityReport:
     """Composite QC verdict for a designed sequence."""
@@ -161,6 +178,7 @@ class CREQualityReport:
     unmeasured_components: List[str] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
+        canonical = canonical_sequence(self.sequence)
         return {
             "overall_status": self.overall_status.value,
             "composite_score": self.composite_score,
@@ -173,6 +191,17 @@ class CREQualityReport:
             "component_scores": dict(self.component_scores),
             "unmeasured_components": list(self.unmeasured_components),
             "sequence_length": self.metrics.sequence_length,
+            # The sequence this verdict scored, and its hash. Without them
+            # no stored record can be bound to a sequence, which is how a
+            # run that scored QC twice came to report the wrong verdict
+            # (#808). Both are the canonical form the exit gate keys on,
+            # so two records for one sequence cannot disagree because the
+            # caller passed a different case.
+            "sequence": canonical,
+            "sequence_sha256": (
+                hashlib.sha256(canonical.encode()).hexdigest()
+                if canonical else None
+            ),
         }
 
     def to_markdown(self) -> str:

@@ -12,6 +12,7 @@ Usage:
 """
 
 import contextlib
+import hashlib
 import json
 import math
 import os
@@ -20,7 +21,7 @@ import sys
 import threading
 import warnings
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, NamedTuple, Optional
 
 try:
     import typer
@@ -824,6 +825,52 @@ def _run_dry_run(
 EXIT_QC_FAILED = 3
 
 
+_QC_SEVERITY = {"PASS": 0, "WARN": 1, "FAIL": 2}
+
+
+class QCVerdict(NamedTuple):
+    status: Optional[str]
+    basis: str
+    n_reports: int
+
+
+def _qc_verdict(result) -> QCVerdict:
+    """Bind QC to the shipped sequence, retaining legacy and unbound verdicts."""
+    metadata = getattr(result, "metadata", None)
+    if not isinstance(metadata, dict):
+        return QCVerdict(None, "none", 0)
+    reports = metadata.get("qc_reports")
+    reports = reports if isinstance(reports, list) else []
+    reports = [
+        report for report in reports
+        if isinstance(report, dict)
+        and isinstance(report.get("overall_status"), str)
+        and report["overall_status"] in _QC_SEVERITY
+    ]
+    if not reports:
+        report = metadata.get("qc_report")
+        status = report.get("overall_status") if isinstance(report, dict) else None
+        if isinstance(status, str):
+            return QCVerdict(status, "legacy", 1)
+        return QCVerdict(None, "none", 0)
+
+    shipped = getattr(result, "designed_sequence", None)
+    if isinstance(shipped, str) and shipped.strip():
+        shipped = shipped.strip().upper()
+        shipped_sha256 = hashlib.sha256(shipped.encode()).hexdigest()
+        for report in reversed(reports):
+            sequence = report.get("sequence")
+            if isinstance(sequence, str) and sequence.strip():
+                matches = sequence.strip().upper() == shipped
+            else:
+                matches = report.get("sequence_sha256") == shipped_sha256
+            if matches:
+                return QCVerdict(report["overall_status"], "shipped", len(reports))
+
+    worst = max(reports, key=lambda report: _QC_SEVERITY[report["overall_status"]])
+    return QCVerdict(worst["overall_status"], "unbound", len(reports))
+
+
 def _qc_overall_status(result) -> Optional[str]:
     """``overall_status`` from the run's QC report, or None if there is none.
 
@@ -833,21 +880,11 @@ def _qc_overall_status(result) -> Optional[str]:
     that never scored QC has no key here, and no QC verdict is not a
     failing one.
 
-    The key holds ONE report and the assignment carries no sequence, so a
-    run that scored QC more than once keeps the last call's verdict, not
-    the shipped sequence's. A comp-biologist that scores the shipped
-    candidate and then a rejected alternative reports the alternative here.
-    Binding the verdict to the sequence needs ``CREQualityReport.to_dict``
-    to emit the sequence it scored, which it does not.
+    Prefer the last valid ``qc_reports`` entry bound to the shipped sequence
+    by sequence or hash. If none matches, use the worst recorded status.
+    Without valid history entries, fall back to the legacy ``qc_report``.
     """
-    metadata = getattr(result, "metadata", None)
-    if not isinstance(metadata, dict):
-        return None
-    report = metadata.get("qc_report")
-    if not isinstance(report, dict):
-        return None
-    status = report.get("overall_status")
-    return status if isinstance(status, str) else None
+    return _qc_verdict(result).status
 
 
 def _result_exit_code(result) -> int:
@@ -890,6 +927,12 @@ def _result_exit_code(result) -> int:
 
 def _exit_for_result(result):
     code = _result_exit_code(result)
+    verdict = _qc_verdict(result)
+    if verdict.basis == "unbound":
+        console.print(
+            "QC verdict could not be bound to the shipped sequence: "
+            f"read {verdict.n_reports} reports; reporting {verdict.status}."
+        )
     if code:
         if result is None:
             console.print("[red]Run ended without a result[/red]")
