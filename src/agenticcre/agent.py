@@ -1747,9 +1747,34 @@ class AgenticCREAgent:
         """Compatibility wrapper for the shared SDK/MCP normalization."""
         return parse_tool_output(raw)
 
+    def _reset_qc_report_log(self) -> None:
+        """Drop the per-call QC log so one assembly rebuilds it whole.
+
+        A side channel never fails a run, so a failure here is reported
+        and swallowed.
+        """
+        if not (isinstance(self._hooks, FileLoggingHooks) and self._hooks.session_dir):
+            return
+        path = self._hooks.session_dir / "qc_reports.jsonl"
+        try:
+            if path.exists():
+                path.unlink()
+        except Exception as e:  # noqa: BLE001
+            import sys
+            print(f"[logging] qc_reports reset failed: {e}", file=sys.stderr)
+
     def _extract_results_from_tool_calls(self) -> None:
         """Extract key results from recorded tool calls into DesignResult."""
         errors = []
+        # Rebuild the QC history instead of adding to it, the way
+        # ``tool_errors`` below is rebuilt. This method replays every
+        # recorded call, and ``get_design_result`` can run more than once:
+        # the documented interactive path calls it and then ``__aexit__``
+        # calls it again. Appending gave six records for three QC calls,
+        # so the audit artifact over-reported how often QC ran and the
+        # exit line said "read 6 reports" for three measurements (#844).
+        self._result.metadata.pop("qc_reports", None)
+        self._reset_qc_report_log()
         for call in self._result.tool_calls:
             tool_name = _strip_mcp_prefix(call.get("tool_name", ""))
             error = tool_call_error(call)
