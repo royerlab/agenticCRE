@@ -133,3 +133,162 @@ class TestSummarySurvivesAndThenImproves:
         written = json.loads((tmp_path / "resource_summary.json").read_text())
         assert written["gpu_present"] is False
         assert written["peak_gpu_memory_mb"] is None
+
+
+class TestMacOsMemoryParsers:
+    """The macOS readers cannot run on the Linux cluster, so they are tested
+    against captured output. Issue #813 lost a 7.7x slowdown because no
+    machine-wide memory record existed, so these readers carry weight.
+    """
+
+    VM_STAT = """Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Pages free:                               48123.
+Pages active:                           1204567.
+Pages inactive:                          987654.
+Pages speculative:                        30211.
+Pages throttled:                              0.
+Pages wired down:                        456789.
+Pages purgeable:                          12345.
+"Translation faults":                 987654321.
+Pages copy-on-write:                   12345678.
+Pages zero filled:                    234567890.
+Pages reactivated:                      3456789.
+Pages purged:                            456789.
+File-backed pages:                       567890.
+Anonymous pages:                        1678901.
+Pages stored in compressor:             2345678.
+Pages occupied by compressor:            789012.
+Decompressions:                         1234567.
+Compressions:                           2345678.
+Pageins:                                 345678.
+Pageouts:                                  4567.
+Swapins:                                  89012.
+Swapouts:                                123456.
+"""
+
+    SWAPUSAGE = "total = 9216.00M  used = 3456.75M  free = 5759.25M  (encrypted)\n"
+
+    def test_page_size_comes_from_the_header_not_a_guess(self, rl):
+        """Apple silicon pages are 16384 bytes. A 4096 default is 4x wrong."""
+        parsed = rl._parse_vm_stat(self.VM_STAT)
+        assert parsed["page_size_bytes"] == 16384
+
+    def test_counters_parse_to_the_printed_integers(self, rl):
+        parsed = rl._parse_vm_stat(self.VM_STAT)
+        assert parsed["pages_free"] == 48123
+        assert parsed["pages_wired"] == 456789
+        assert parsed["pages_compressed"] == 789012
+        assert parsed["pageins_total"] == 345678
+        assert parsed["pageouts_total"] == 4567
+        assert parsed["swapins_total"] == 89012
+        assert parsed["swapouts_total"] == 123456
+
+    def test_byte_conversion_uses_the_header_page_size(self, rl):
+        parsed = rl._parse_vm_stat(self.VM_STAT)
+        assert parsed["free_bytes"] == 48123 * 16384
+        assert parsed["wired_bytes"] == 456789 * 16384
+        assert parsed["compressed_bytes"] == 789012 * 16384
+
+    def test_a_header_without_a_page_size_falls_back_to_4096(self, rl):
+        parsed = rl._parse_vm_stat("Mach Virtual Memory Statistics:\nPages free: 10.\n")
+        assert parsed["page_size_bytes"] == 4096
+        assert parsed["free_bytes"] == 40960
+
+    def test_swapusage_parses_all_three_fields(self, rl):
+        assert rl._parse_swapusage(self.SWAPUSAGE) == {
+            "swap_total_mb": 9216.00,
+            "swap_used_mb": 3456.75,
+            "swap_free_mb": 5759.25,
+        }
+
+    def test_empty_input_yields_no_keys_rather_than_zeros(self, rl):
+        """Zero swap used and no reading are different facts."""
+        assert rl._parse_swapusage("") == {}
+
+
+class TestLinuxMemoryParsers:
+    MEMINFO = """MemTotal:       1056658720 kB
+MemFree:         900000000 kB
+MemAvailable:    945388124 kB
+SwapTotal:        33554428 kB
+SwapFree:         32948940 kB
+"""
+
+    VMSTAT = """pgpgin 162080
+pgpgout 49525029
+pswpin 6160
+pswpout 157199
+pgmajfault 4191991
+nr_free_pages 123456
+"""
+
+    def test_meminfo_kilobytes_become_bytes(self, rl):
+        parsed = rl._parse_proc_meminfo(self.MEMINFO)
+        assert parsed["mem_total_bytes"] == 1056658720 * 1024
+        assert parsed["mem_available_bytes"] == 945388124 * 1024
+
+    def test_swap_used_is_total_minus_free(self, rl):
+        parsed = rl._parse_proc_meminfo(self.MEMINFO)
+        assert parsed["swap_used_bytes"] == (33554428 - 32948940) * 1024
+
+    def test_vmstat_reads_the_paging_counters(self, rl):
+        assert rl._parse_proc_vmstat(self.VMSTAT) == {
+            "pageins_total": 162080,
+            "pageouts_total": 49525029,
+            "swapins_total": 6160,
+            "swapouts_total": 157199,
+            "major_faults_total": 4191991,
+        }
+
+
+class TestPagingDelta:
+    """Counters run from boot, so the run's figure is a difference."""
+
+    def test_delta_is_end_minus_start(self, rl, tmp_path):
+        recorder = rl.Recorder(tmp_path, 1.0, ["sleep", "1"])
+        recorder.record({"n_processes": 1, "rss_bytes": 0, "cpu_seconds": 0.0,
+                         "system": {"swapins_total": 100, "major_faults_total": 1000}})
+        recorder.record({"n_processes": 1, "rss_bytes": 0, "cpu_seconds": 0.0,
+                         "system": {"swapins_total": 142, "major_faults_total": 1007}})
+        assert recorder._paging_delta() == {"swapins": 42, "major_faults": 7}
+
+    def test_a_counter_the_platform_does_not_report_is_left_out(self, rl, tmp_path):
+        recorder = rl.Recorder(tmp_path, 1.0, ["sleep", "1"])
+        recorder.record({"n_processes": 1, "rss_bytes": 0, "cpu_seconds": 0.0,
+                         "system": {"swapins_total": 5}})
+        recorder.record({"n_processes": 1, "rss_bytes": 0, "cpu_seconds": 0.0,
+                         "system": {"swapins_total": 9}})
+        assert recorder._paging_delta() == {"swapins": 4}
+
+    def test_no_system_reading_at_all_reports_none_not_an_empty_dict(self, rl, tmp_path):
+        recorder = rl.Recorder(tmp_path, 1.0, ["sleep", "1"])
+        recorder.record({"n_processes": 1, "rss_bytes": 0, "cpu_seconds": 0.0})
+        assert recorder._paging_delta() is None
+
+
+class TestAllProcessSampler:
+    """Issue #813 asks for every process, not only the worker's tree."""
+
+    PS_OUTPUT = """  101   524288 python3.10
+  102  1048576 ledidi-worker
+  103     2048 bash
+bad line
+"""
+
+    def test_sums_rss_over_every_process(self, rl, monkeypatch):
+        class Done:
+            stdout = TestAllProcessSampler.PS_OUTPUT
+            returncode = 0
+        monkeypatch.setattr(rl.subprocess, "run", lambda *a, **k: Done())
+        got = rl._sample_all_processes(top_n=2)
+        assert got["n_processes_machine"] == 3
+        assert got["rss_bytes_machine"] == (524288 + 1048576 + 2048) * 1024
+
+    def test_top_rss_is_the_heaviest_first_and_honours_top_n(self, rl, monkeypatch):
+        class Done:
+            stdout = TestAllProcessSampler.PS_OUTPUT
+            returncode = 0
+        monkeypatch.setattr(rl.subprocess, "run", lambda *a, **k: Done())
+        got = rl._sample_all_processes(top_n=2)
+        assert [row["comm"] for row in got["top_rss"]] == ["ledidi-worker", "python3.10"]
+        assert got["top_rss"][0]["pid"] == 102

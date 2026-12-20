@@ -169,6 +169,173 @@ def _sample_gpu() -> Optional[List[Dict[str, Any]]]:
     return gpus or None
 
 
+def _parse_vm_stat(text: str) -> Dict[str, Any]:
+    """Parse macOS ``vm_stat`` output into bytes and raw counters.
+
+    Issue #813 asks for machine-wide memory pressure during a long optimizer
+    call, because a process that is starved and a process doing more work look
+    identical without it. The page counters are cumulative since boot, so a
+    reader takes the difference between two samples.
+    """
+    page_size = 4096
+    first = text.splitlines()[0] if text else ""
+    if "page size of" in first:
+        try:
+            page_size = int(first.split("page size of")[1].split("bytes")[0].strip())
+        except (IndexError, ValueError):
+            page_size = 4096
+    wanted = {
+        "Pages free": "pages_free",
+        "Pages active": "pages_active",
+        "Pages inactive": "pages_inactive",
+        "Pages speculative": "pages_speculative",
+        "Pages wired down": "pages_wired",
+        "Pages occupied by compressor": "pages_compressed",
+        "Pageins": "pageins_total",
+        "Pageouts": "pageouts_total",
+        "Swapins": "swapins_total",
+        "Swapouts": "swapouts_total",
+    }
+    out: Dict[str, Any] = {"page_size_bytes": page_size}
+    for line in text.splitlines()[1:]:
+        if ":" not in line:
+            continue
+        label, _, value = line.partition(":")
+        key = wanted.get(label.strip())
+        if key is None:
+            continue
+        try:
+            out[key] = int(value.strip().rstrip("."))
+        except ValueError:
+            continue
+    for pages_key, bytes_key in (("pages_free", "free_bytes"),
+                                 ("pages_wired", "wired_bytes"),
+                                 ("pages_compressed", "compressed_bytes")):
+        if pages_key in out:
+            out[bytes_key] = out[pages_key] * page_size
+    return out
+
+
+def _parse_swapusage(text: str) -> Dict[str, Any]:
+    """Parse ``sysctl -n vm.swapusage``: total, used and free in megabytes."""
+    out: Dict[str, Any] = {}
+    for field in ("total", "used", "free"):
+        marker = field + " = "
+        if marker not in text:
+            continue
+        piece = text.split(marker, 1)[1].split()[0]
+        try:
+            out["swap_" + field + "_mb"] = float(piece.rstrip("M"))
+        except ValueError:
+            continue
+    return out
+
+
+def _parse_proc_meminfo(text: str) -> Dict[str, Any]:
+    """Parse /proc/meminfo. Values are kilobytes."""
+    wanted = {"MemTotal": "mem_total_bytes", "MemAvailable": "mem_available_bytes",
+              "SwapTotal": "swap_total_bytes", "SwapFree": "swap_free_bytes"}
+    out: Dict[str, Any] = {}
+    for line in text.splitlines():
+        label, _, value = line.partition(":")
+        key = wanted.get(label.strip())
+        if key is None:
+            continue
+        try:
+            out[key] = int(value.split()[0]) * 1024
+        except (ValueError, IndexError):
+            continue
+    if "swap_total_bytes" in out and "swap_free_bytes" in out:
+        out["swap_used_bytes"] = out["swap_total_bytes"] - out["swap_free_bytes"]
+    return out
+
+
+def _parse_proc_vmstat(text: str) -> Dict[str, Any]:
+    """Parse the paging counters of /proc/vmstat. Cumulative since boot."""
+    wanted = {"pswpin": "swapins_total", "pswpout": "swapouts_total",
+              "pgmajfault": "major_faults_total", "pgpgin": "pageins_total",
+              "pgpgout": "pageouts_total"}
+    out: Dict[str, Any] = {}
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) != 2:
+            continue
+        key = wanted.get(parts[0])
+        if key is None:
+            continue
+        try:
+            out[key] = int(parts[1])
+        except ValueError:
+            continue
+    return out
+
+
+def _sample_system() -> Dict[str, Any]:
+    """Machine-wide memory and paging, so starvation is separable from work.
+
+    A process that is paging and a process doing more work look the same in
+    the process tree alone. Issue #813 lost a 7.7x slowdown for want of this.
+    """
+    if sys.platform == "darwin":
+        out: Dict[str, Any] = {}
+        try:
+            text = subprocess.run(["vm_stat"], capture_output=True, text=True,
+                                  timeout=20, check=False).stdout
+            out.update(_parse_vm_stat(text))
+        except (OSError, subprocess.SubprocessError):
+            pass
+        try:
+            swap = subprocess.run(["sysctl", "-n", "vm.swapusage"], capture_output=True,
+                                  text=True, timeout=20, check=False).stdout
+            out.update(_parse_swapusage(swap))
+        except (OSError, subprocess.SubprocessError):
+            pass
+        return out
+    out = {}
+    for path, parser in (("/proc/meminfo", _parse_proc_meminfo),
+                         ("/proc/vmstat", _parse_proc_vmstat)):
+        try:
+            with open(path) as handle:
+                out.update(parser(handle.read()))
+        except OSError:
+            continue
+    return out
+
+
+def _sample_all_processes(top_n: int = 5) -> Dict[str, Any]:
+    """Machine-wide process count, summed RSS, and the heaviest few.
+
+    Issue #813 asks for every process, not only the worker's tree, because the
+    thing that starves a run is usually not in its own tree. An aborted MCP
+    call keeps running (#772), so the orphan it leaves is outside the tree of
+    whatever the agent starts next.
+    """
+    try:
+        out = subprocess.run(["ps", "-eo", "pid=,rss=,comm="], capture_output=True,
+                             text=True, timeout=25, check=False).stdout
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    rows = []
+    total_kb = 0
+    for line in out.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) < 3:
+            continue
+        try:
+            rss_kb = int(parts[1])
+        except ValueError:
+            continue
+        total_kb += rss_kb
+        rows.append((rss_kb, parts[0], parts[2].strip()))
+    rows.sort(reverse=True)
+    return {
+        "n_processes_machine": len(rows),
+        "rss_bytes_machine": total_kb * 1024,
+        "top_rss": [{"pid": int(pid), "rss_bytes": kb * 1024, "comm": comm}
+                    for kb, pid, comm in rows[:top_n]],
+    }
+
+
 def _machine() -> Dict[str, Any]:
     info: Dict[str, Any] = {
         "platform": sys.platform,
@@ -204,11 +371,28 @@ class Recorder:
         self.gpu_seen = False
         self.n_samples = 0
         self.ended_by_signal: Optional[str] = None
+        self.peak_rss_bytes_machine = 0
+        self.peak_swap_used_bytes = 0
+        self.first_system: Dict[str, Any] = {}
+        self.last_system: Dict[str, Any] = {}
 
     def record(self, sample: Dict[str, Any]) -> None:
         self.n_samples += 1
         self.peak_rss_bytes = max(self.peak_rss_bytes, sample["rss_bytes"])
         self.peak_processes = max(self.peak_processes, sample["n_processes"])
+        system = sample.get("system") or {}
+        if system:
+            if not self.first_system:
+                self.first_system = dict(system)
+            self.last_system = dict(system)
+            swap_used = system.get("swap_used_bytes")
+            if swap_used is None and system.get("swap_used_mb") is not None:
+                swap_used = int(system["swap_used_mb"] * 1024 * 1024)
+            if swap_used is not None:
+                self.peak_swap_used_bytes = max(self.peak_swap_used_bytes, swap_used)
+        machine = sample.get("machine_processes") or {}
+        self.peak_rss_bytes_machine = max(
+            self.peak_rss_bytes_machine, machine.get("rss_bytes_machine", 0))
         for gpu in sample.get("gpu") or []:
             self.gpu_seen = True
             self.peak_gpu_memory_mb = max(self.peak_gpu_memory_mb, gpu["memory_used_mb"])
@@ -218,6 +402,19 @@ class Recorder:
             handle.write(json.dumps(sample) + "\n")
             handle.flush()
             os.fsync(handle.fileno())
+
+    def _paging_delta(self) -> Optional[Dict[str, int]]:
+        """What paged over the run. The counters run from boot, so take the
+        difference. A missing key is left out rather than reported as zero."""
+        if not self.first_system or not self.last_system:
+            return None
+        delta = {}
+        for key in ("pageins_total", "pageouts_total", "swapins_total",
+                    "swapouts_total", "major_faults_total"):
+            start, end = self.first_system.get(key), self.last_system.get(key)
+            if start is not None and end is not None:
+                delta[key.replace("_total", "")] = end - start
+        return delta or None
 
     def write_summary(self, *, exit_code: Optional[int], ended_by: str,
                       last_cpu_seconds: float) -> None:
@@ -248,6 +445,9 @@ class Recorder:
             "rusage_children_user_seconds": round(rusage.ru_utime, 2),
             "rusage_children_system_seconds": round(rusage.ru_stime, 2),
             "rusage_children_maxrss_bytes": rusage.ru_maxrss * _MAXRSS_TO_BYTES,
+            "peak_rss_bytes_machine": self.peak_rss_bytes_machine or None,
+            "peak_swap_used_bytes": self.peak_swap_used_bytes or None,
+            "paging_over_the_run": self._paging_delta(),
             "gpu_present": self.gpu_seen,
             "peak_gpu_memory_mb": self.peak_gpu_memory_mb if self.gpu_seen else None,
             "peak_gpu_utilization_pct": (
@@ -258,7 +458,9 @@ class Recorder:
                 "tree on a fixed interval, so a spike shorter than the interval is "
                 "missed. rusage_children_* come from getrusage and cover every child "
                 "that was reaped. gpu figures are whole-device, not per-process: "
-                "another job on the same GPU raises them."
+                "another job on the same GPU raises them. paging_over_the_run is the "
+                "difference between the first and last sample of counters that run from "
+                "boot, so it covers this run and anything else on the machine."
             ),
         }
         with open(self.summary_path, "w") as handle:
@@ -326,6 +528,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                 "elapsed_seconds": round(time.monotonic() - recorder.start_monotonic, 2),
                 **tree,
                 "gpu": _sample_gpu(),
+                "system": _sample_system(),
+                "machine_processes": _sample_all_processes(),
             }
             recorder.record(sample)
             try:
