@@ -411,6 +411,84 @@ def _build_position_lock(
     return weights
 
 
+#: The variable every auto-named trajectory CSV is written under. Unset,
+#: the name is relative and lands wherever the MCP server was started.
+TRAJECTORY_OUTPUT_DIR_ENV = "AGENTICCRE_SLURM_OUTPUT_DIR"
+
+
+class _NoTrajectoryDestination(Exception):
+    """No caller path and no configured output directory.
+
+    Raised inside the history guard so the trajectory is skipped without
+    failing the optimization, and without writing into an arbitrary
+    working directory.
+    """
+
+
+def _auto_history_csv(
+    stage: str, target_celltype, timepoint, only_when_configured: bool = False,
+):
+    """A trajectory path for a caller that named none.
+
+    Both fields may be a list, so each goes through ``_fs_token``: a raw
+    f-string put the Python repr, brackets and quotes and spaces, into the
+    path. The token is a pure function of its argument, so the same request
+    always yields the same stage and target part of the name.
+
+    Creates the output directory when the environment names one.
+
+    With ``only_when_configured``, returns None rather than a bare relative
+    name when no output directory is set. A relative name is written into
+    whichever directory the process happens to be in, which is what #832
+    set out to stop.
+    """
+    out_dir = os.environ.get(TRAJECTORY_OUTPUT_DIR_ENV)
+    if not out_dir and only_when_configured:
+        return None
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    filename = (
+        f"optimization_history_{stage}_"
+        f"{_fs_token(target_celltype, fallback='target')}_"
+        f"{_fs_token(timepoint, fallback='allstages')}_{timestamp}.csv"
+    )
+    if not out_dir:
+        return filename
+    os.makedirs(out_dir, exist_ok=True)
+    return os.path.join(out_dir, filename)
+
+
+#: The series a Ledidi trajectory carries, beside the iteration index.
+HISTORY_SERIES = ("input_loss", "output_loss", "total_loss")
+
+
+def _history_frame(history):
+    """``(DataFrame, incomplete)`` for a Ledidi history dict.
+
+    Every series is measured against the length of ``total_loss`` rather
+    than handed to pandas as it comes. A real run returns all three of the
+    same length. A history that is missing one, or carries one of another
+    length, used to reach pandas only when a caller named an output file;
+    once the trajectory is written on every call it reaches pandas every
+    time, and "All arrays must be of the same length" would fail an
+    optimization whose design was already computed.
+
+    ``incomplete`` names each series that did not match and was padded or
+    cut, so a reader can tell a padded column from a measured one.
+    """
+    import pandas as pd
+
+    length = len(history.get("total_loss") or [])
+    incomplete = []
+    columns = {"iteration": list(range(length))}
+    for name in HISTORY_SERIES:
+        series = list(history.get(name) or [])
+        if len(series) != length:
+            incomplete.append(name)
+            series = (series + [None] * length)[:length]
+        columns[name] = series
+    return pd.DataFrame(columns), incomplete
+
+
 def _score(
     target_mean: float,
     background_mean: float,
@@ -1182,22 +1260,67 @@ def ledidi_edit(
                   f"during optimization: {', '.join(forward_guard_reasons)}. "
                   f"Those gradients were zero for the floored term.")
 
-    # Save history if requested. The history is always collected now; only
-    # writing it out is conditional.
+    # A trajectory with no name was computed and then thrown away. The
+    # history is always collected and only the write was conditional, so a
+    # caller who did not know this parameter existed lost the record of how
+    # the design was reached (issue #832). A 10-hour laptop run on
+    # 2026-12-20 produced three designs through this function and one
+    # trajectory, because the agent named a file on one call out of three.
+    #
+    # The auto-named path never enters ``output_csv``. That field means
+    # "the file the caller asked for", and three readers depend on that
+    # meaning: ``cli/stream.py:576`` opens an ISM viewer for it, the
+    # returned ``history`` used to appear only when a caller asked for a
+    # file, and ``ledidi_optimize`` derives its per-restart names from it.
+    # Auto-naming into it would claim the single ISM viewer slot with an
+    # already-finished file and put 50 rows of losses into every tool
+    # response the model reads. The written path is reported separately.
     history_records = None
-    if output_csv and history:
-        import pandas as pd
-        # History is a dict with lists
-        history_df = pd.DataFrame({
-            'iteration': range(len(history.get('total_loss', []))),
-            'input_loss': history.get('input_loss', []),
-            'output_loss': history.get('output_loss', []),
-            'total_loss': history.get('total_loss', []),
-        })
-        history_df.to_csv(output_csv, index=False)
-        history_records = history_df.to_dict('records')
-        if verbose:
-            print(f"Saved optimization history to: {output_csv}")
+    history_incomplete = []
+    history_error = None
+    trajectory_csv = None
+    if history:
+        try:
+            # Inside the guard, because it creates a directory: a read-only
+            # or full destination must not fail an optimization whose design
+            # is already computed.
+            # Auto-named only when an output directory is configured.
+            # A bare relative name here would drop a trajectory into
+            # whatever directory the MCP server happens to be started in,
+            # which is the pollution #832 names: the point is to file the
+            # record WITH the run, not to scatter files. AgenticCREAgent
+            # sets the variable for every run that has a log directory, so
+            # a real design run always takes the first branch.
+            target_csv = output_csv or _auto_history_csv(
+                "ledidi_edit", target_celltype, timepoint,
+                only_when_configured=True)
+            if not target_csv:
+                raise _NoTrajectoryDestination()
+            history_df, history_incomplete = _history_frame(history)
+            history_df.to_csv(target_csv, index=False)
+            trajectory_csv = target_csv
+            if output_csv:
+                # Inline rows only for a caller that asked for the file.
+                # This is what the function returned before the default.
+                history_records = history_df.to_dict('records')
+            if verbose:
+                print(f"Saved optimization history to: {target_csv}")
+                if history_incomplete:
+                    print(f"WARNING: these history series did not match the "
+                          f"iteration count and were padded: "
+                          f"{', '.join(history_incomplete)}")
+        except _NoTrajectoryDestination:
+            # Not an error: nothing asked for a file and nothing said
+            # where files go. The pre-#832 behaviour exactly.
+            pass
+        except Exception as exc:  # noqa: BLE001 - a side channel never fails a run
+            # The design is computed by this point. Losing the trajectory
+            # costs a record; raising here would cost the design.
+            history_error = f"{type(exc).__name__}: {exc}"
+            trajectory_csv = None
+            if verbose:
+                print(f"WARNING: could not write the optimization history: "
+                      f"{history_error}")
 
     # Report the construct that was actually optimized, so a caller can check it
     # against the construct IT scores instead of taking the placement on trust.
@@ -1261,7 +1384,16 @@ def ledidi_edit(
         "objective_mode": objective_mode,
         **({"ratio_epsilon": ratio_epsilon} if objective_mode == "log_gap" else {}),
         "history": history_records,
+        # What the caller asked for. None when the caller asked for nothing,
+        # which is what every existing reader of this field expects.
         "output_csv": output_csv,
+        # Where the trajectory was actually written, named or auto-named.
+        # None means no trajectory reached disk, and history_error says why.
+        "trajectory_csv": trajectory_csv,
+        # Empty list and None on a healthy run. A non-empty list means a
+        # column in the trajectory is padded, not measured.
+        "history_incomplete": history_incomplete,
+        "history_error": history_error,
     }
 
 
@@ -1515,17 +1647,26 @@ def ledidi_optimize(
         1 for r in all_results if r.get("floor_fired_reasons")
     )
 
-    # Auto-generate output_csv if not provided
+    # Auto-generate output_csv if not provided, AFTER the loop, which is
+    # where this function has always generated it. Generating it earlier
+    # would make restart_csv truthy for every restart and send a bare
+    # relative name to each ledidi_edit call, scattering trajectories into
+    # the working directory. The stage token stays "ledidi", so the name is
+    # the one test_result_scoring_context.py and test_stage_list_surface.py
+    # pin against the list-repr defect _fs_token fixed.
+    #
+    # This value is a PREFIX, not a file: the loop writes
+    # <base>_restart<N>.csv and nothing writes <base> itself, whether the
+    # caller named it or not. That predates #832. restart_csvs below names
+    # the files that do exist.
     if output_csv is None:
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        output_csv = (
-            # Both fields may be a list. A raw f-string put the Python
-            # repr -- brackets, quotes, a space -- into the path.
-            "optimization_history_ledidi_"
-            f"{_fs_token(target_celltype, fallback='target')}_"
-            f"{_fs_token(timepoint, fallback='allstages')}_"
-            f"{timestamp}.csv"
-        )
+        output_csv = _auto_history_csv("ledidi", target_celltype, timepoint)
+
+    # Every trajectory this call actually wrote, one per restart, read back
+    # from the ledidi_edit results that produced them.
+    restart_csvs = [
+        r.get("trajectory_csv") for r in all_results if r.get("trajectory_csv")
+    ]
 
     output = {
         "best_sequence": best_result["edited_sequence"],
@@ -1573,7 +1714,11 @@ def ledidi_optimize(
         **({"ratio_epsilon": best_result["ratio_epsilon"]}
            if best_result["objective_mode"] == "log_gap" else {}),
         "all_results": all_results if n_restarts > 1 else None,
+        # What the caller asked for, unchanged. None means the caller asked
+        # for nothing, not that no trajectory exists: see restart_csvs.
         "output_csv": output_csv,
+        # Every trajectory this call actually wrote, one per restart.
+        "restart_csvs": restart_csvs,
     }
     if cassette is not None:
         optimized = cassette.with_element(output["best_sequence"])
