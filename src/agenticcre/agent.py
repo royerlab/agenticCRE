@@ -2048,6 +2048,7 @@ class AgenticCREAgent:
         elif tool_name == "compute_qc_score":
             # M3: persist the QC report to disk so synthesis_server can read it
             self._result.metadata["qc_report"] = output
+            self._result.metadata.setdefault("qc_reports", []).append(output)
             if isinstance(self._hooks, FileLoggingHooks) and self._hooks.session_dir:
                 qc_path = self._hooks.session_dir / "qc_report.json"
                 try:
@@ -2055,6 +2056,12 @@ class AgenticCREAgent:
                 except Exception as e:
                     import sys
                     print(f"[logging] qc_report write failed: {e}", file=sys.stderr)
+                try:
+                    with (self._hooks.session_dir / "qc_reports.jsonl").open("a") as f:
+                        f.write(json.dumps(output, default=str) + "\n")
+                except Exception as e:
+                    import sys
+                    print(f"[logging] qc_reports write failed: {e}", file=sys.stderr)
 
     def _run_attempted_design(self) -> bool:
         """Report whether this run tried to produce a sequence.
