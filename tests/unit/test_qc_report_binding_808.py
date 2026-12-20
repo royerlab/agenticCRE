@@ -179,7 +179,13 @@ def test_hash_cannot_override_a_usable_different_sequence():
     assert main._result_exit_code(result) == 3
 
 
-def test_last_matching_report_wins_over_earlier_failure():
+def test_the_worst_matching_report_wins_not_the_last():
+    """Two scorings of the shipped sequence: the harsher one decides.
+
+    This test asserted "WARN, exit 0" when it was written, which made
+    #808's own defect the expectation one sequence further in. See
+    ``test_qc_verdict_worst_match_844.py`` for the full case.
+    """
     result = _result({"qc_reports": [
         {"sequence": "TTTTGGGGCC", "overall_status": "FAIL"},
         {"sequence": "TTTTGGGGCC", "overall_status": "WARN"},
@@ -187,9 +193,9 @@ def test_last_matching_report_wins_over_earlier_failure():
     ]})
     verdict = main._qc_verdict(result)
     assert verdict.n_reports == 3
-    assert verdict.status == "WARN"
+    assert verdict.status == "FAIL"
     assert verdict.basis == "shipped"
-    assert main._result_exit_code(result) == 0
+    assert main._result_exit_code(result) == 3
 
 
 def test_malformed_history_entries_are_not_counted_or_selected():

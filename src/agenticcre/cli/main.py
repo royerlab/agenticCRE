@@ -858,14 +858,30 @@ def _qc_verdict(result) -> QCVerdict:
     if isinstance(shipped, str) and shipped.strip():
         shipped = shipped.strip().upper()
         shipped_sha256 = hashlib.sha256(shipped.encode()).hexdigest()
-        for report in reversed(reports):
+        matched = []
+        for report in reports:
             sequence = report.get("sequence")
             if isinstance(sequence, str) and sequence.strip():
                 matches = sequence.strip().upper() == shipped
             else:
                 matches = report.get("sequence_sha256") == shipped_sha256
             if matches:
-                return QCVerdict(report["overall_status"], "shipped", len(reports))
+                matched.append(report)
+        if matched:
+            # The WORST verdict among the calls that scored this sequence,
+            # not the last of them (#844). One sequence scores differently
+            # only when the calls were given different arguments, and the
+            # call that can raise a blocking issue is the one that was
+            # given the per-celltype profile. So the gentler verdict is the
+            # less informed one, and it says so itself: a report scored
+            # without that profile carries "the off-target hard-fail check
+            # did not run". Taking the last match let that verdict clear a
+            # measured FAIL and exit 0, which is #808's defect narrowed to
+            # a single sequence. max() returns the better-informed call
+            # whenever the two differ, so this is safe in both directions,
+            # and it makes this branch agree with the unbound one below.
+            worst = max(matched, key=lambda r: _QC_SEVERITY[r["overall_status"]])
+            return QCVerdict(worst["overall_status"], "shipped", len(reports))
 
     worst = max(reports, key=lambda report: _QC_SEVERITY[report["overall_status"]])
     return QCVerdict(worst["overall_status"], "unbound", len(reports))
@@ -880,9 +896,10 @@ def _qc_overall_status(result) -> Optional[str]:
     that never scored QC has no key here, and no QC verdict is not a
     failing one.
 
-    Prefer the last valid ``qc_reports`` entry bound to the shipped sequence
-    by sequence or hash. If none matches, use the worst recorded status.
-    Without valid history entries, fall back to the legacy ``qc_report``.
+    Of the ``qc_reports`` entries bound to the shipped sequence by
+    sequence or hash, take the worst status. If none matches, take the
+    worst of all of them. Without valid history entries, fall back to the
+    legacy ``qc_report``.
     """
     return _qc_verdict(result).status
 
@@ -928,7 +945,12 @@ def _result_exit_code(result) -> int:
 def _exit_for_result(result):
     code = _result_exit_code(result)
     verdict = _qc_verdict(result)
-    if verdict.basis == "unbound":
+    # Only where the QC verdict decided the code. A cancelled run (130) and
+    # a run that failed for its own reason (1) return before
+    # ``_result_exit_code`` consults QC at all, so announcing a verdict
+    # there named a status the gate never used, for a design that was
+    # never produced (#844).
+    if code in (0, EXIT_QC_FAILED) and verdict.basis == "unbound":
         console.print(
             "QC verdict could not be bound to the shipped sequence: "
             f"read {verdict.n_reports} reports; reporting {verdict.status}."
