@@ -1769,8 +1769,10 @@ class AgenticCREAgent:
         # Rebuild the QC history instead of adding to it, the way
         # ``tool_errors`` below is rebuilt. This method replays every
         # recorded call, and ``get_design_result`` can run more than once:
-        # the documented interactive path calls it and then ``__aexit__``
-        # calls it again. Appending gave six records for three QC calls,
+        # ``__aexit__`` calls it again after a caller already has. Nothing
+        # in this repository enters the agent as a context manager, so
+        # that path is reached only by a user following the class
+        # docstring. Appending gave six records for three QC calls,
         # so the audit artifact over-reported how often QC ran and the
         # exit line said "read 6 reports" for three measurements (#844).
         self._result.metadata.pop("qc_reports", None)
