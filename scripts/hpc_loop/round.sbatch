@@ -23,7 +23,13 @@ set -uo pipefail
 ROUND_DIR=${1:?usage: round.sbatch <round_dir> <git_sha> <goal_file>}
 SHA=${2:?usage: round.sbatch <round_dir> <git_sha> <goal_file>}
 GOAL_FILE=${3:?usage: round.sbatch <round_dir> <git_sha> <goal_file>}
-REPO=${AGENTICCRE_LOOP_REPO:?set AGENTICCRE_LOOP_REPO to the source checkout}
+# Defaulted rather than required: round 5 died at line 26 because the
+# submitting shell had not exported it. Use launch.sh, which pins it.
+REPO=${AGENTICCRE_LOOP_REPO:-/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE}
+if [ ! -d "$REPO/.git" ]; then
+    echo "FATAL: not a git checkout: $REPO" >&2
+    exit 2
+fi
 
 # The Zebrahub Decima checkpoint, V2 task schema, 304 heads. Named here so
 # the loop does not depend on the submitting shell. This is NOT the DanioCell
