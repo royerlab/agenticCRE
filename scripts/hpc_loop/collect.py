@@ -14,6 +14,18 @@ left for a reader to discover.
 """
 
 import argparse
+import sys
+
+if sys.version_info < (3, 7):
+    # The system python on this cluster is 3.6.8 and has no
+    # datetime.fromisoformat, so a hand-run of this script dies deep in the
+    # time join with an AttributeError that reads like a code defect. The
+    # round driver always calls it with the round's own venv python.
+    sys.exit(
+        "collect.py needs python 3.7 or newer; this is "
+        f"{sys.version_info.major}.{sys.version_info.minor}. "
+        "Use the round's own venv python at <round_dir>/env/run/bin/python."
+    )
 import csv
 import datetime as dt
 import json
@@ -165,8 +177,22 @@ def main(argv=None):
     samples = read_jsonl(root / "resource" / "resource_samples.jsonl")
     resources = read_json(root / "resource" / "resource_summary.json")
     metadata = read_json(session / "metadata.json") if session else None
-    cost = read_json(session / "cost_breakdown.json") if session else None
     design = read_json(root / "run" / "design_result.json")
+
+    # Two channels carry the cost, and which one answers is itself a finding.
+    # Before #784 only ``run_once`` wrote ``cost_breakdown.json``, so every
+    # run through the design CLI recorded no cost file at all while the same
+    # figures sat in design_result.json's metadata. Read the file first, fall
+    # back to the metadata, and name the channel that answered, so a round on
+    # an older commit reports a cost instead of a null and nobody reads that
+    # null as a cost of zero.
+    cost = read_json(session / "cost_breakdown.json") if session else None
+    cost_source = "cost_breakdown.json" if cost else None
+    if not cost:
+        embedded = ((design or {}).get("metadata") or {}).get("cost_breakdown")
+        if isinstance(embedded, dict):
+            cost = embedded
+            cost_source = "design_result.json:metadata.cost_breakdown"
 
     steps = build_steps(root, observations, samples)
     failures = [s for s in steps if s["success"] is False]
@@ -204,6 +230,7 @@ def main(argv=None):
         },
         "cost": {
             "cost_breakdown_present": cost is not None,
+            "cost_source": cost_source,
             "total_cost_usd": (cost or {}).get("total_cost_usd"),
             "usage": (metadata or {}).get("usage"),
             "per_role_is_an_estimate": True,
@@ -231,6 +258,8 @@ def main(argv=None):
             "volume share with output weighted 5x. It is not billing data.",
             "GPU figures are whole-device. Another job on the same GPU raises them.",
             "A tool call still running when the job ended leaves no observation row.",
+        "cost_source names where the cost came from. A null total_cost_usd "
+        "means no channel carried one, never a cost of zero.",
             "A step shorter than the sampling interval contains no sample, so its "
             "resource columns are empty. Read samples_in_window before reading "
             "a peak: 0 there means not measured, not zero use.",
