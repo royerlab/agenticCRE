@@ -3193,12 +3193,48 @@ class AgenticCREAgent:
         #     emission was incomplete (e.g. log_dir set after some tool calls,
         #     or a previous SDK quirk dropped events).
         if isinstance(self._hooks, FileLoggingHooks) and self._hooks.observation_log_file:
-            if not self._hooks.observation_log_file.exists() or \
-               self._hooks.observation_log_file.stat().st_size == 0:
-                self._hooks.rebuild_observation_log_from_tool_calls(
-                    self._result.tool_calls
-                )
+            self._repair_observation_log()
         return self._hooks.get_trace()
+
+    def _repair_observation_log(self) -> None:
+        """Rebuild observation_log.jsonl when it is INCOMPLETE, not only empty.
+
+        #866. The earlier guard fired only on a missing or empty file, so a log
+        that lost some records kept the gap for good: a partial log is
+        non-empty, and it looks exactly like a complete one. Measured on a
+        gateway run of 2026-12-21, the live path wrote 69 records for 128
+        completed calls, and the fallback never ran.
+
+        The expected count is the length of ``DesignResult.tool_calls``, which
+        is the same list the rebuild writes from, so the comparison asks the
+        one question that matters: would a rebuild produce more than the file
+        holds? Both counts go into metadata, so a reader can tell a complete
+        log from a repaired one.
+        """
+        log_file = self._hooks.observation_log_file
+        expected = len(self._result.tool_calls)
+        try:
+            if log_file.exists():
+                with open(log_file) as handle:
+                    present = sum(1 for line in handle if line.strip())
+            else:
+                present = 0
+        except OSError:
+            # Unreadable is not the same as absent. Rebuilding would be a
+            # guess, so record what happened and leave the file alone.
+            self._result.metadata["observation_log"] = {
+                "status": "unreadable", "expected": expected,
+            }
+            return
+
+        record = {"present": present, "expected": expected, "rebuilt": False}
+        if present < expected:
+            self._hooks.rebuild_observation_log_from_tool_calls(
+                self._result.tool_calls
+            )
+            record["rebuilt"] = True
+        record["status"] = "repaired" if record["rebuilt"] else "complete"
+        self._result.metadata["observation_log"] = record
 
     def _finalize_task_outcome(self, user_goal: str) -> None:
         """A requested design without verified DNA cannot finish as analysis."""
