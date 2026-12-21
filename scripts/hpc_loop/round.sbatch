@@ -25,6 +25,24 @@ SHA=${2:?usage: round.sbatch <round_dir> <git_sha> <goal_file>}
 GOAL_FILE=${3:?usage: round.sbatch <round_dir> <git_sha> <goal_file>}
 REPO=${AGENTICCRE_LOOP_REPO:?set AGENTICCRE_LOOP_REPO to the source checkout}
 
+# --- trap 6 -----------------------------------------------------------------
+# Stage 1 does `cd "$SRC"`, into an export of the commit under test. The goal
+# file lives in THIS loop's checkout, which that export does not contain, so a
+# relative path read after the cd returns nothing. The script does not run
+# under `set -e`, so `agenticcre design ""` was reached and refused in 2.7 s
+# with a blank-goal error that reads like a CLI defect. Resolve the path now,
+# read the text now, and refuse to start without it.
+GOAL_FILE=$(cd "$(dirname "$GOAL_FILE")" && pwd)/$(basename "$GOAL_FILE")
+if [ ! -s "$GOAL_FILE" ]; then
+    echo "FATAL: goal file is missing or empty: $GOAL_FILE" >&2
+    exit 2
+fi
+GOAL_TEXT=$(cat "$GOAL_FILE")
+if [ -z "$GOAL_TEXT" ]; then
+    echo "FATAL: goal file read as empty: $GOAL_FILE" >&2
+    exit 2
+fi
+
 if [ -e "$ROUND_DIR" ]; then
     echo "FATAL: $ROUND_DIR exists. This loop never overwrites a round." >&2
     exit 2
@@ -38,6 +56,7 @@ date -Is | tee -a "$LOG"
 echo "sha       $SHA" | tee -a "$LOG"
 echo "node      $(hostname)" | tee -a "$LOG"
 echo "round_dir $ROUND_DIR" | tee -a "$LOG"
+echo "goal_file $GOAL_FILE (${#GOAL_TEXT} chars)" | tee -a "$LOG"
 
 # --- trap 2 -----------------------------------------------------------------
 # A bundled Claude CLI below 2.1.335 exits 0 reporting $0.00 after about
@@ -144,6 +163,8 @@ uv pip check --python "$VENV/bin/python" > "$ROUND_DIR/logs/pip-check.txt" 2>&1 
 echo "=== stage 3 install gate" | tee -a "$LOG"
 date -Is | tee -a "$LOG"
 GATE_RC=0
+# The gate requires --work-dir to exist already; it does not create it.
+mkdir -p "$ROUND_DIR/env/gate" "$ROUND_DIR/logs/gate-artifacts"
 "$VENV/bin/python" "$SRC/scripts/check_clean_install.py" "$WHEEL" \
     --work-dir "$ROUND_DIR/env/gate" \
     --artifact-dir "$ROUND_DIR/logs/gate-artifacts" \
@@ -166,7 +187,7 @@ fi
 RUN_RC=0
 "$VENV/bin/python" "$HERE/scripts/run_with_resource_log.py" \
     --out "$ROUND_DIR/resource" --interval 2 --label "hpcloop $SHA" -- \
-    "$VENV/bin/agenticcre" design "$(cat "$GOAL_FILE")" \
+    "$VENV/bin/agenticcre" design "$GOAL_TEXT" \
     --no-ui \
     -O "$ROUND_DIR/run" \
     --model "${AGENTICCRE_LOOP_MODEL:-claude-opus-4-7}" \
