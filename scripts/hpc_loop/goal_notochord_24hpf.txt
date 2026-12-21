@@ -1,0 +1,1 @@
+Design a 200-bp synthetic enhancer for zebrafish notochord at 24hpf. Constraint: the sequence must be 200 bp. Report the designed sequence, its target score, its background score, and the strongest off-target head by name.

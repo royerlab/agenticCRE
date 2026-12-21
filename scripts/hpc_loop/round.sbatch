@@ -1,0 +1,189 @@
+#!/bin/bash
+# One round of the self-driving HPC test loop (issue #856).
+#
+#   sbatch scripts/hpc_loop/round.sbatch <round_dir> <git_sha> <goal_file>
+#
+# Installs agenticCRE into a fresh venv from the named SHA, gates the install,
+# runs one design task under the resource sampler, and collects everything.
+# It never deletes anything: <round_dir> must not already exist.
+#
+# Required in the environment: AGENTICCRE_LOOP_REPO, DECIMA_CHECKPOINT_DIR,
+# ANTHROPIC_API_KEY. Optional: AGENTICCRE_LOOP_MODEL, AGENTICCRE_LOOP_MAX_TURNS.
+#SBATCH --job-name=hpcloop
+#SBATCH --partition=gpu
+#SBATCH --gres=gpu:1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=64G
+#SBATCH --time=03:00:00
+#SBATCH --exclude=gpu-i-1
+#SBATCH --output=%x_%j.out
+
+set -uo pipefail
+
+ROUND_DIR=${1:?usage: round.sbatch <round_dir> <git_sha> <goal_file>}
+SHA=${2:?usage: round.sbatch <round_dir> <git_sha> <goal_file>}
+GOAL_FILE=${3:?usage: round.sbatch <round_dir> <git_sha> <goal_file>}
+REPO=${AGENTICCRE_LOOP_REPO:?set AGENTICCRE_LOOP_REPO to the source checkout}
+
+if [ -e "$ROUND_DIR" ]; then
+    echo "FATAL: $ROUND_DIR exists. This loop never overwrites a round." >&2
+    exit 2
+fi
+mkdir -p "$ROUND_DIR/env" "$ROUND_DIR/wheel" "$ROUND_DIR/run"
+mkdir -p "$ROUND_DIR/resource" "$ROUND_DIR/logs"
+LOG="$ROUND_DIR/logs/round.log"
+
+echo "=== round starting" | tee -a "$LOG"
+date -Is | tee -a "$LOG"
+echo "sha       $SHA" | tee -a "$LOG"
+echo "node      $(hostname)" | tee -a "$LOG"
+echo "round_dir $ROUND_DIR" | tee -a "$LOG"
+
+# --- trap 2 -----------------------------------------------------------------
+# A bundled Claude CLI below 2.1.335 exits 0 reporting $0.00 after about
+# 13 seconds. The round would record a clean, cheap, empty run.
+CLAUDE_BIN=$(command -v claude || true)
+if [ -z "$CLAUDE_BIN" ]; then
+    echo "FATAL: no claude on PATH; the SDK-bundled CLI fakes a clean exit" | tee -a "$LOG" >&2
+    exit 3
+fi
+CLAUDE_VER=$("$CLAUDE_BIN" --version 2>/dev/null | cut -d' ' -f1)
+echo "claude    $CLAUDE_VER at $CLAUDE_BIN" | tee -a "$LOG"
+if ! python3 "$REPO/scripts/hpc_loop/check_cli_floor.py" "$CLAUDE_VER"; then
+    echo "FATAL: claude $CLAUDE_VER is below the 2.1.335 floor" | tee -a "$LOG" >&2
+    exit 3
+fi
+export AGENTICCRE_CLAUDE_BIN="$CLAUDE_BIN"
+
+# --- credentials pass by NAME, never echoed, never written into the round ---
+if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
+    echo "FATAL: ANTHROPIC_API_KEY is not set in the job environment" | tee -a "$LOG" >&2
+    exit 4
+fi
+echo "ANTHROPIC_API_KEY present (${#ANTHROPIC_API_KEY} chars, value not logged)" | tee -a "$LOG"
+
+# --- trap 6 -----------------------------------------------------------------
+# The manifest's legacy_default path does not exist, so a genuinely fresh
+# install cannot resolve the weights. They are bound in: the room is clean of
+# software, not of data. Every report must say so.
+if [ -z "${DECIMA_CHECKPOINT_DIR:-}" ]; then
+    echo "FATAL: DECIMA_CHECKPOINT_DIR is not set" | tee -a "$LOG" >&2
+    exit 5
+fi
+if [ ! -d "$DECIMA_CHECKPOINT_DIR" ]; then
+    echo "FATAL: checkpoint dir missing: $DECIMA_CHECKPOINT_DIR" | tee -a "$LOG" >&2
+    exit 5
+fi
+echo "checkpoint $DECIMA_CHECKPOINT_DIR (bound read-only; data is not fresh)" | tee -a "$LOG"
+
+# --- Lustre has no POSIX locking. Every cache stays node-local and per job. --
+export XDG_CACHE_HOME="/tmp/hpcloop-$USER-$SLURM_JOB_ID"
+export HF_HOME="$XDG_CACHE_HOME/hf"
+mkdir -p "$HF_HOME"
+
+module load anaconda 2>/dev/null || true
+
+# The system python3 on this cluster is 3.6.8 and agenticcre needs >=3.10, so
+# `python3 -m venv` would build an environment the package cannot install into.
+# Use uv with an explicit interpreter, as the 2026-12-02 receipt did.
+if ! command -v uv > /dev/null; then
+    echo "FATAL: uv is not on PATH" | tee -a "$LOG" >&2
+    exit 8
+fi
+PYVER=${AGENTICCRE_LOOP_PYTHON:-3.11.3}
+echo "uv        $(uv --version)  python $PYVER" | tee -a "$LOG"
+
+# --- stage 1: build a wheel from the SHA under test -------------------------
+echo "=== stage 1 build" | tee -a "$LOG"
+date -Is | tee -a "$LOG"
+SRC="$ROUND_DIR/src"
+git clone -q --no-checkout --shared "$REPO" "$SRC"
+git -C "$SRC" checkout -q "$SHA"
+echo "source at $(git -C "$SRC" rev-parse HEAD)" | tee -a "$LOG"
+
+cd "$SRC"
+umask 0022   # the receipt's condition for byte-identical wheels
+uv build --wheel --out-dir "$ROUND_DIR/wheel" \
+    > "$ROUND_DIR/logs/build.log" 2>&1
+WHEEL=$(ls "$ROUND_DIR"/wheel/*.whl 2>/dev/null | head -1)
+if [ -z "$WHEEL" ]; then
+    echo "FATAL: no wheel built; see logs/build.log" | tee -a "$LOG" >&2
+    tail -25 "$ROUND_DIR/logs/build.log" | tee -a "$LOG"
+    exit 7
+fi
+echo "wheel     $(basename "$WHEEL")" | tee -a "$LOG"
+sha256sum "$WHEEL" > "$ROUND_DIR/logs/wheel-sha256.txt"
+
+# --- stage 2: fresh install -------------------------------------------------
+# trap 7: torch has no upper pin. The 2026-12-02 receipt's command names
+# torch 2.6.0 and the two runtimes explicitly, so the resolver cannot take
+# torch 2.15.0 and leave the round testing something nobody runs.
+echo "=== stage 2 install" | tee -a "$LOG"
+date -Is | tee -a "$LOG"
+VENV="$ROUND_DIR/env/run"
+INSTALL_RC=0
+uv venv --python "$PYVER" "$VENV" >> "$ROUND_DIR/logs/install.log" 2>&1 || INSTALL_RC=$?
+if [ "$INSTALL_RC" -eq 0 ]; then
+    uv pip install --python "$VENV/bin/python" --torch-backend=cu124 \
+        'torch==2.6.0' "$WHEEL" 'grelu==1.1.0' 'ledidi==2.2.0' \
+        >> "$ROUND_DIR/logs/install.log" 2>&1 || INSTALL_RC=$?
+fi
+echo "install rc $INSTALL_RC" | tee -a "$LOG"
+uv pip freeze --python "$VENV/bin/python" > "$ROUND_DIR/logs/pip-freeze.txt" 2>&1 || true
+uv pip check --python "$VENV/bin/python" > "$ROUND_DIR/logs/pip-check.txt" 2>&1 || true
+
+# --- stage 3: install gate --------------------------------------------------
+# trap 1: check_clean_install.py asserts per-server tool counts as a literal,
+# which is correct. A merge that adds a tool makes it fail; collect.py labels
+# that as drift so triage can tell it from a defect.
+# The wheel is a POSITIONAL argument here, not --wheel.
+echo "=== stage 3 install gate" | tee -a "$LOG"
+date -Is | tee -a "$LOG"
+GATE_RC=0
+"$VENV/bin/python" "$SRC/scripts/check_clean_install.py" "$WHEEL" \
+    --work-dir "$ROUND_DIR/env/gate" \
+    --artifact-dir "$ROUND_DIR/logs/gate-artifacts" \
+    --torch-source pytorch-cpu \
+    > "$ROUND_DIR/logs/clean-install.log" 2>&1 || GATE_RC=$?
+echo "gate rc   $GATE_RC" | tee -a "$LOG"
+
+# --- stage 4: the design run ------------------------------------------------
+echo "=== stage 4 design" | tee -a "$LOG"
+date -Is | tee -a "$LOG"
+export AGENTICCRE_EXECUTION_MODE=direct
+export AGENTICCRE_SLURM_OUTPUT_DIR="$ROUND_DIR/run"
+nvidia-smi --query-gpu=name,memory.total --format=csv,noheader \
+    > "$ROUND_DIR/logs/gpu.txt" 2>&1
+# nvidia-smi exits 0 on a node with no device; require a parsed row.
+if ! grep -q "," "$ROUND_DIR/logs/gpu.txt"; then
+    echo "WARNING: nvidia-smi printed no row; the GPU may be absent" | tee -a "$LOG"
+fi
+
+RUN_RC=0
+"$VENV/bin/python" "$SRC/scripts/run_with_resource_log.py" \
+    --out "$ROUND_DIR/resource" --interval 2 --label "hpcloop $SHA" -- \
+    "$VENV/bin/agenticcre" design "$(cat "$GOAL_FILE")" \
+    --no-ui \
+    -O "$ROUND_DIR/run" \
+    --model "${AGENTICCRE_LOOP_MODEL:-claude-opus-4-7}" \
+    --max-turns "${AGENTICCRE_LOOP_MAX_TURNS:-60}" \
+    > "$ROUND_DIR/logs/design.log" 2>&1 || RUN_RC=$?
+echo "design rc $RUN_RC" | tee -a "$LOG"
+
+# --- stage 5: collect -------------------------------------------------------
+echo "=== stage 5 collect" | tee -a "$LOG"
+date -Is | tee -a "$LOG"
+sleep 5
+sacct -j "$SLURM_JOB_ID" --format=JobID,State,Elapsed,MaxRSS,MaxVMSize,TotalCPU \
+    > "$ROUND_DIR/logs/sacct.txt" 2>&1 || true
+seff "$SLURM_JOB_ID" > "$ROUND_DIR/logs/seff.txt" 2>&1 || true
+
+"$VENV/bin/python" "$SRC/scripts/hpc_loop/collect.py" \
+    --round-dir "$ROUND_DIR" --sha "$SHA" --job-id "$SLURM_JOB_ID" \
+    --install-rc "$INSTALL_RC" --gate-rc "$GATE_RC" --design-rc "$RUN_RC" \
+    --claude-version "$CLAUDE_VER" \
+    > "$ROUND_DIR/logs/collect.log" 2>&1 \
+    || echo "WARNING: collect failed; see logs/collect.log" | tee -a "$LOG"
+
+echo "=== round done install=$INSTALL_RC gate=$GATE_RC design=$RUN_RC" | tee -a "$LOG"
+date -Is | tee -a "$LOG"
