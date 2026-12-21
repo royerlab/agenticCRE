@@ -14,9 +14,16 @@
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=64G
-#SBATCH --time=03:00:00
+# 3 h was not enough: rounds 6 and 7 both reached the wall mid-design. The
+# agent picks its own iteration budget and cannot see the wall clock (#862),
+# so the round must be long enough for a budget it may choose badly.
+#SBATCH --time=06:00:00
 #SBATCH --exclude=gpu-i-1
 #SBATCH --output=%x_%j.out
+# Warn the BATCH shell (B:) 300 s before the wall limit, so stage 5 can run.
+# Rounds 6 and 7 were killed mid-design and wrote no round.json at all: the
+# collect stage never ran, so two rounds of real work produced no report.
+#SBATCH --signal=B:USR1@300
 
 set -uo pipefail
 
@@ -217,6 +224,45 @@ mkdir -p "$ROUND_DIR/env/gate" "$ROUND_DIR/logs/gate-artifacts"
     > "$ROUND_DIR/logs/clean-install.log" 2>&1 || GATE_RC=$?
 echo "gate rc   $GATE_RC" | tee -a "$LOG"
 
+# --- stage 5, defined before stage 4 so a kill can still reach it ------------
+# Rounds 6 and 7 each ran a real design for three hours and wrote no
+# round.json, because collect lived after the design call and the wall limit
+# killed the job before it. A report that only exists when the run finishes
+# cleanly is missing exactly when it is most needed.
+COLLECTING=0
+collect_round() {
+    local rc=$1 why=$2
+    # Re-entrant, not idempotent. The warning path writes a PARTIAL report so a
+    # killed round still has one; the normal path then overwrites it with the
+    # final one. Making this idempotent would keep the partial report for a run
+    # that finished inside the last 300 s, which is the wrong way round. The
+    # flag only stops the trap from running collect on top of itself.
+    if [ "$COLLECTING" -eq 1 ]; then return 0; fi
+    COLLECTING=1
+    echo "=== stage 5 collect ($why)" | tee -a "$LOG"
+    date -Is | tee -a "$LOG"
+    sacct -j "$SLURM_JOB_ID" --format=JobID,State,Elapsed,MaxRSS,MaxVMSize,TotalCPU \
+        > "$ROUND_DIR/logs/sacct.txt" 2>&1 || true
+    seff "$SLURM_JOB_ID" > "$ROUND_DIR/logs/seff.txt" 2>&1 || true
+    echo "$why" > "$ROUND_DIR/logs/collect_trigger.txt"
+    "$VENV/bin/python" "$HERE/scripts/hpc_loop/collect.py" \
+        --round-dir "$ROUND_DIR" --sha "$SHA" --job-id "$SLURM_JOB_ID" \
+        --install-rc "$INSTALL_RC" --gate-rc "$GATE_RC" --design-rc "$rc" \
+        --claude-version "$CLAUDE_VER" \
+        > "$ROUND_DIR/logs/collect.log" 2>&1 \
+        || echo "WARNING: collect failed; see logs/collect.log" | tee -a "$LOG"
+    COLLECTING=0
+}
+
+# SLURM sends USR1 to this shell 300 s before the wall limit. Collect what the
+# run has produced so far, then let the design keep working with the time that
+# is left: a partial report is the point, not an early stop.
+on_time_warning() {
+    echo "=== wall limit in ~300 s; collecting now" | tee -a "$LOG"
+    collect_round 124 "wall-limit-warning"
+}
+trap on_time_warning USR1
+
 # --- stage 4: the design run ------------------------------------------------
 echo "=== stage 4 design" | tee -a "$LOG"
 date -Is | tee -a "$LOG"
@@ -230,6 +276,9 @@ if ! grep -q "," "$ROUND_DIR/logs/gpu.txt"; then
 fi
 
 RUN_RC=0
+# Backgrounded so the USR1 trap can run while the design is still going. A
+# foreground child defers the trap until it returns, which is exactly when the
+# wall limit has already killed the job.
 "$VENV/bin/python" "$HERE/scripts/run_with_resource_log.py" \
     --out "$ROUND_DIR/resource" --interval 2 --label "hpcloop $SHA" -- \
     "$VENV/bin/agenticcre" design "$GOAL_TEXT" \
@@ -237,23 +286,17 @@ RUN_RC=0
     -O "$ROUND_DIR/run" \
     --model "${AGENTICCRE_LOOP_MODEL:-claude-opus-4-7}" \
     --max-turns "${AGENTICCRE_LOOP_MAX_TURNS:-60}" \
-    > "$ROUND_DIR/logs/design.log" 2>&1 || RUN_RC=$?
+    > "$ROUND_DIR/logs/design.log" 2>&1 &
+DESIGN_PID=$!
+# `wait` returns 128+n when a trapped signal interrupts it, so retry until the
+# child is genuinely reaped. Without the loop, one USR1 looks like the design
+# exiting.
+while kill -0 "$DESIGN_PID" 2>/dev/null; do
+    wait "$DESIGN_PID"
+    RUN_RC=$?
+done
 echo "design rc $RUN_RC" | tee -a "$LOG"
-
-# --- stage 5: collect -------------------------------------------------------
-echo "=== stage 5 collect" | tee -a "$LOG"
-date -Is | tee -a "$LOG"
-sleep 5
-sacct -j "$SLURM_JOB_ID" --format=JobID,State,Elapsed,MaxRSS,MaxVMSize,TotalCPU \
-    > "$ROUND_DIR/logs/sacct.txt" 2>&1 || true
-seff "$SLURM_JOB_ID" > "$ROUND_DIR/logs/seff.txt" 2>&1 || true
-
-"$VENV/bin/python" "$HERE/scripts/hpc_loop/collect.py" \
-    --round-dir "$ROUND_DIR" --sha "$SHA" --job-id "$SLURM_JOB_ID" \
-    --install-rc "$INSTALL_RC" --gate-rc "$GATE_RC" --design-rc "$RUN_RC" \
-    --claude-version "$CLAUDE_VER" \
-    > "$ROUND_DIR/logs/collect.log" 2>&1 \
-    || echo "WARNING: collect failed; see logs/collect.log" | tee -a "$LOG"
+collect_round "$RUN_RC" "normal"
 
 echo "=== round done install=$INSTALL_RC gate=$GATE_RC design=$RUN_RC" | tee -a "$LOG"
 date -Is | tee -a "$LOG"

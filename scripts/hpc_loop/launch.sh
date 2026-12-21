@@ -33,11 +33,17 @@ fi
 # invocation directory, and --chdir does not set it.
 cd "$HERE" || exit 1
 
+# Cap the optimizer budget by default. Round 7 showed the cap works: its ISM
+# seeds finished inside it. Override by exporting either name before calling.
+export AGENTICCRE_MAX_OPT_ITERS=${AGENTICCRE_MAX_OPT_ITERS:-20}
+export AGENTICCRE_MAX_OPT_INITS=${AGENTICCRE_MAX_OPT_INITS:-1}
+
 echo "round     $ROUND"
+echo "caps      iters=$AGENTICCRE_MAX_OPT_ITERS inits=$AGENTICCRE_MAX_OPT_INITS"
 echo "sha       $SHA"
 echo "round_dir $ROUND_DIR"
 exec sbatch \
-    --export=ALL,AGENTICCRE_LOOP_REPO=/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE \
+    --export=ALL,AGENTICCRE_MAX_OPT_ITERS=$AGENTICCRE_MAX_OPT_ITERS,AGENTICCRE_MAX_OPT_INITS=$AGENTICCRE_MAX_OPT_INITS,AGENTICCRE_LOOP_REPO=/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE \
     scripts/hpc_loop/round.sbatch \
     "$ROUND_DIR" \
     "$SHA" \
