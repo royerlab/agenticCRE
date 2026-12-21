@@ -3018,6 +3018,25 @@ class AgenticCREAgent:
         if self.reporter_cassette is None:
             union = self._build_candidate_union(ml, interp, sequence_sources)
             reconcile_candidate_sources(union, self._result.tool_calls, user_goal)
+            # #864: name the objective the tools ran, not the one the agent
+            # wrote. reconcile_candidate_sources corrects the source label only.
+            # Without this a report can name log_gap for a design the optimizer
+            # produced under simple, which is what #863 and #768 together do.
+            executed, refused = self._objective_modes_from_tool_calls()
+            if refused:
+                self._result.metadata["refused_objective_modes"] = refused
+            if executed:
+                objectives = ", ".join(executed)
+                self._result.metadata["executed_objective_modes"] = executed
+                if ml is not None:
+                    reported = getattr(ml, "objective_function", None)
+                    if reported and reported != objectives:
+                        # Keep the disagreement visible instead of silently
+                        # overwriting it.
+                        self._result.metadata["reported_objective_function"] = reported
+                    ml.objective_function = objectives
+                summary_md = (f"Executed objective modes: {objectives}.\n\n"
+                              + summary_md)
         else:
             # The imported seed and protected context are authoritative. A role
             # report can describe the result with other labels or include the
@@ -3254,6 +3273,48 @@ class AgenticCREAgent:
                     master.audit_json["task_outcome"] = outcome()
         if result.reasoning is not None:
             result.reasoning.metadata["task_outcome"] = outcome()
+
+    #: Every tool that can produce a design. #864 reads the objective each one
+    #: executed from its own result, so the report cannot name a different one.
+    _OPTIMIZER_TOOLS = frozenset({
+        "ledidi_optimize", "ledidi_edit", "decima_optimize",
+        "decima_optimize_seeds_wait", "optimize_sequence", "grelu_optimize",
+        "mammalian_optimize", "similarity_optimize", "multi_init_optimize",
+    })
+
+    def _objective_modes_from_tool_calls(self):
+        """Return the objective modes the tools ran, and the ones they refused.
+
+        Both are sorted and deduplicated. A refused mode is read from the call's
+        arguments, because a refusal carries no result to read it from.
+        """
+        executed: set = set()
+        refused: set = set()
+        for call in self._result.tool_calls:
+            tool = _strip_mcp_prefix(call.get("tool_name", ""))
+            if tool not in self._OPTIMIZER_TOOLS:
+                continue
+            if tool_call_outcome(call) != "success":
+                tool_input = call.get("tool_input")
+                requested = (tool_input or {}).get("objective_mode") \
+                    if isinstance(tool_input, dict) else None
+                if isinstance(requested, str) and requested:
+                    refused.add(requested)
+                continue
+            output = parse_tool_output(call.get("tool_output"))
+            if not isinstance(output, dict):
+                continue
+            entries = (output.get("seeds", [])
+                       if tool == "decima_optimize_seeds_wait" else [output])
+            if not isinstance(entries, list):
+                continue
+            for entry in entries:
+                if not isinstance(entry, dict):
+                    continue
+                mode = entry.get("objective_mode")
+                if isinstance(mode, str) and mode:
+                    executed.add(mode)
+        return sorted(executed), sorted(refused)
 
     def _verified_cassette_designs(self):
         """Yield completed runs of the selected optimizer with exact fixed sequence."""

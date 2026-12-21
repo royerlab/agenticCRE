@@ -46,8 +46,14 @@ def _restore_agenticcre_modules():
         sys.modules.update(saved)
 
 
-def _fresh(monkeypatch, optimizer):
-    """Rebuild the prompts with a given optimizer pinned."""
+def _fresh(monkeypatch, optimizer, clarify_at_start=True, confirm_design_plan=True):
+    """Rebuild the prompts with a given optimizer pinned.
+
+    ``agenticcre design`` passes ``clarify_at_start=False`` AND
+    ``confirm_design_plan=False`` (cli/main.py). In that configuration the
+    documented-defaults block is the ONLY objective guidance the orchestrator
+    receives, so it is the live path for every command-line run.
+    """
     if optimizer is None:
         monkeypatch.delenv("AGENTICCRE_DEFAULT_OPTIMIZER", raising=False)
     else:
@@ -56,7 +62,11 @@ def _fresh(monkeypatch, optimizer):
         del sys.modules[name]
     sdk_agents = importlib.import_module("agenticcre.sdk_agents")
     return (
-        sdk_agents.get_orchestrator_prompt_for_sdk("zebrafish"),
+        sdk_agents.get_orchestrator_prompt_for_sdk(
+            "zebrafish",
+            confirm_design_plan=confirm_design_plan,
+            clarify_at_start=clarify_at_start,
+        ),
         sdk_agents.get_ai_ml_scientist_agent("zebrafish").prompt,
     )
 
@@ -125,3 +135,57 @@ def test_ml_prompt_substitution_fails_loud_when_its_span_is_missing(monkeypatch)
     prompts = importlib.import_module("agenticcre.sdk.prompts")
     with pytest.raises(RuntimeError, match="Step 2..Step 3|does not contain"):
         prompts.apply_optimizer_to_ml_prompt("a prompt with no step markers")
+
+
+# --- #863: the objective a no-cassette session is told to use -----------------
+#
+# Every expectation below is a literal. None is read from sdk_agents.
+
+ISM_TABLE_DEFAULT = (
+    "- objective = log_gap for zebrafish Decima; difference for mammalian "
+    "gReLU (per the table in REGULATORY_DESIGN_KNOWLEDGE)"
+)
+LEDIDI_TABLE_SCOPE = (
+    "The ISM experiment-to-objective table applies only to ISM designs."
+)
+
+# What ``agenticcre design`` passes (cli/main.py). Both gates are off, so the
+# documented-defaults block is the only objective guidance that reaches a run.
+_AS_THE_CLI_RUNS_IT = {"clarify_at_start": False, "confirm_design_plan": False}
+
+
+def test_an_ism_session_is_still_told_to_use_the_table_default(monkeypatch):
+    """The control. Nothing about the ISM route changes.
+
+    If this and the Ledidi test below both passed before the fix, the fix would
+    be testing nothing.
+    """
+    orch, _ = _fresh(monkeypatch, None, **_AS_THE_CLI_RUNS_IT)
+    assert ISM_TABLE_DEFAULT in orch
+    assert LEDIDI_TABLE_SCOPE not in orch
+
+
+def test_a_ledidi_session_is_not_told_to_use_the_ism_table_objective(monkeypatch):
+    """A no-cassette Ledidi session must not be told to use log_gap (#863).
+
+    ``resolve_cassette_ledidi_objective`` refuses every non-None objective_mode
+    on ``ledidi_optimize`` when no reporter is imported, so a prompt that
+    prescribes log_gap instructs the agent into a call that cannot succeed.
+    The refused call then retries without the argument and the optimizer runs
+    ``simple`` instead (#768).
+    """
+    orch, _ = _fresh(monkeypatch, "ledidi", **_AS_THE_CLI_RUNS_IT)
+    assert ISM_TABLE_DEFAULT not in orch, (
+        "the orchestrator still prescribes the ISM table objective to a Ledidi "
+        "session; the runtime refuses it"
+    )
+    assert LEDIDI_TABLE_SCOPE in orch, (
+        "the sentence that scopes the ISM table to ISM designs never reaches a "
+        "session without an imported reporter"
+    )
+
+
+def test_a_ledidi_session_is_told_which_objective_ledidi_runs(monkeypatch):
+    """Naming no objective would leave the agent to guess. Name Ledidi's own."""
+    orch, _ = _fresh(monkeypatch, "ledidi", **_AS_THE_CLI_RUNS_IT)
+    assert "- objective = simple" in orch
