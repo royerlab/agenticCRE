@@ -1,0 +1,125 @@
+{
+  "date_utc": "2026-12-21",
+  "source_revision": "b2fe9c2b8666c3d8d12534025ef1a624822a72ef",
+  "issue": 855,
+  "purpose": "Reproduce the 2026-12-03 one-tool gateway check on current main, against a gateway built from an OpenAI API key, and record which environment the check actually measures.",
+  "relation_to_prior_record": {
+    "prior": "docs/validation/provider-smoke-2026-12-03.json",
+    "prior_revision": "ba7e5abc2ddd3c338dc79fd0f161bca4700336c6",
+    "shape": "unchanged",
+    "script_edited": false,
+    "script_sha256": "e3560035be0006d5da0dcaa99b6f478afce6b34bc382bee0fa8f960a50416446",
+    "script_sha256_matches_prior_record": true
+  },
+  "environment": {
+    "python": "3.10.16",
+    "claude_agent_sdk": "0.2.165",
+    "bundled_claude_code": "2.1.294",
+    "mcp": "1.26.0",
+    "architecture": "x86_64",
+    "host": "RHEL8 HPC login node",
+    "interpreter": "a private venv created for this check, with the worktree installed editable and no write to any shared environment"
+  },
+  "gateway": {
+    "software": "LiteLLM 1.114.2 proxy",
+    "endpoint": "Anthropic Messages (/v1/messages) on the loopback interface only",
+    "upstream": "OpenAI",
+    "bound_to": "127.0.0.1",
+    "credential_handling": "The upstream key was read from the OPENAI_API_KEY environment variable at request time. It was never written to the proxy config, a log, or this record. The proxy's own master key was generated locally for this run and is likewise not recorded.",
+    "url_recorded": false,
+    "url_recorded_reason": "Follows the 2026-12-03 record's practice."
+  },
+  "protocol": {
+    "entrypoint": "AgenticCREAgent.run_once, via scripts/validation/check_llm_provider.py",
+    "tool": "mcp__analysis__pareto_rank",
+    "transport": "MCP stdio",
+    "expected_final_json": {
+      "max_activity": "ivory",
+      "max_log_gap": "umber",
+      "max_simple_gap": "umber",
+      "n_above_floor": 2
+    },
+    "runtime_options": "as fixed by the script: use_harness false, execution_profile tool-only, max_turns 3, thinking disabled, 0 builtins, 0 specialists, 1 MCP tool"
+  },
+  "preflight": {
+    "description": "A direct Anthropic Messages request to the proxy, with one tool and no agent involved, to separate gateway translation from agent behaviour.",
+    "http_status": 200,
+    "stop_reason": "tool_use",
+    "content_block_types": ["tool_use"],
+    "tool_name_returned": "pareto_rank",
+    "tool_input_returned": {"target_floor": 0.5},
+    "verdict": "The proxy translates Anthropic tool_use to and from OpenAI function calling."
+  },
+  "runs": [
+    {
+      "run": "first",
+      "requested_alias": "openai/gpt-5.4-mini",
+      "upstream_snapshot": "gpt-5.4-mini-2026-03-17",
+      "prompt_caching": "default",
+      "turns": 2,
+      "tool_calls": 1,
+      "handler_matches": true,
+      "answer_matches": true,
+      "status": "pass"
+    },
+    {
+      "run": "repeat",
+      "requested_alias": "openai/gpt-5.4-mini",
+      "upstream_snapshot": "gpt-5.4-mini-2026-03-17",
+      "prompt_caching": "default",
+      "turns": 2,
+      "tool_calls": 1,
+      "handler_matches": true,
+      "answer_matches": true,
+      "elapsed_seconds": 8,
+      "status": "pass"
+    },
+    {
+      "run": "first",
+      "requested_alias": "openai/gpt-5.4",
+      "upstream_snapshot": "gpt-5.4-2026-03-05",
+      "prompt_caching": "default",
+      "turns": 2,
+      "tool_calls": 1,
+      "handler_matches": true,
+      "answer_matches": true,
+      "elapsed_seconds": 9,
+      "status": "pass"
+    },
+    {
+      "run": "repeat",
+      "requested_alias": "openai/gpt-5.4",
+      "upstream_snapshot": "gpt-5.4-2026-03-05",
+      "prompt_caching": "default",
+      "turns": 2,
+      "tool_calls": 1,
+      "handler_matches": true,
+      "answer_matches": true,
+      "elapsed_seconds": 10,
+      "status": "pass"
+    }
+  ],
+  "alias_note": "Each requested alias was mapped in the proxy config to a dated upstream snapshot, so the responding model is pinned. The 2026-12-03 record could not pin its Gemini alias; this one does not have that gap.",
+  "recorded_failure": {
+    "description": "The first attempt ran the check from the shared gReLu conda environment and failed before reaching the gateway.",
+    "error": "TypeError: AgenticCREAgent.__init__() got an unexpected keyword argument 'base_url'",
+    "cause": "scripts/validation/check_llm_provider.py re-executes itself with `python -I` and a scrubbed environment. `-I` implies `-E`, so PYTHONPATH is ignored and the child imports the installed agenticcre, not the worktree. The editable install in the shared gReLu environment resolves to /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-eval-run, whose AgenticCREAgent.__init__ takes 9 parameters and has no base_url. The gateway seam does not exist in that tree.",
+    "not_the_cause": "The claude-agent-sdk version. The shared gReLu environment also carries claude-agent-sdk 0.1.45 against the pyproject pin of 0.2.165, but the failure happened at construction, before any SDK call.",
+    "consequence": "The check measures the installed package, by design. It is a release check. To test a branch, install that branch into the environment the check will run in.",
+    "resolution": "A private venv with the worktree installed editable and claude-agent-sdk 0.2.165. No shared environment was modified."
+  },
+  "mcp_tool_ceiling_resolved": {
+    "CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT": 14400000,
+    "MCP_TOOL_TIMEOUT": 100000000,
+    "units": "milliseconds",
+    "effective_ceiling_hours": 4.0,
+    "note": "Resolved by calling agenticcre.agent._apply_mcp_idle_ceiling on an empty environment. mammalian_optimize is recorded at about 216 minutes, which is 90% of the effective ceiling."
+  },
+  "scope_not_covered": [
+    "Role-agent delegation through the SDK Task tool on a non-Anthropic model.",
+    "More than one MCP tool in the kit.",
+    "Any tool call long enough to approach the 4-hour idle ceiling.",
+    "Any model other than the two OpenAI snapshots above.",
+    "Prompt caching behaviour on this gateway; all four runs used the default and none was rejected."
+  ]
+}

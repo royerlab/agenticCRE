@@ -21,6 +21,20 @@ conflicts with `--auth api-key`.
 ## Run the one-tool check
 
 From a source checkout, activate the Python environment where you installed AgenticCRE.
+
+The check measures the **installed** package, not the checkout you run it from. It
+re-executes itself with `python -I`, which ignores `PYTHONPATH`, so a worktree shadow
+does not apply to the part that builds the agent. To test a branch, install that branch
+into the environment the check will run in. If the installed package is an older tree,
+the check fails at construction with a `TypeError` about an unexpected keyword argument,
+which looks like a provider problem and is not one.
+
+Confirm which tree the check will use before you read its result:
+
+```bash
+python -I -c "import agenticcre; print(agenticcre.__file__)"
+```
+
 The following diagnostic runs on Linux or macOS and makes live model requests.
 Each invocation offers one tool, `pareto_rank`, and three fixed numeric records. It
 exits successfully only when the agent calls the handler once and reports its four
@@ -87,6 +101,26 @@ like the diagnostic script's flag of the same name.
 | `gemini/gemini-2.5-flash` | Same result in two runs and a replay with prompt caching disabled. With caching enabled the gateway rejected the 252-token cached prefix because the reported minimum was 1,024 tokens. |
 | `ollama/qwen2.5-coder:32b` | Answered in one turn without invoking the tool. One of four reported fields matched the expected result. |
 | `ollama/gpt-oss:20b` | Answered across two turns without invoking the tool or returning the expected answer. |
+
+## Results on December 21, 2026
+
+Repeated on revision `b2fe9c2b` against a LiteLLM 1.114.2 proxy bound to the loopback
+interface, serving the Anthropic Messages API in front of OpenAI. The check script was
+not edited; its SHA-256 matches the one in the December 3 record. Each requested alias
+was mapped to a dated upstream snapshot, so the responding model is pinned.
+
+| Requested gateway alias | Upstream snapshot | Observed behavior |
+|---|---|---|
+| `openai/gpt-5.4-mini` | `gpt-5.4-mini-2026-03-17` | Called the tool once and returned all four expected values in two turns. Same on a repeat. |
+| `openai/gpt-5.4` | `gpt-5.4-2026-03-05` | Same result in two runs. |
+
+A direct Anthropic Messages request to the proxy, with one tool and no agent, returned
+HTTP 200 with `stop_reason: tool_use` and the correct tool name and input. That separates
+gateway translation from agent behavior.
+
+Prompt caching was left at the default for all four runs and none was rejected. The
+December 3 record's Gemini caching failure is a property of that gateway, not of the
+route. [Validation record](../validation/provider-smoke-2026-12-21.json)
 
 The test used the agent's `run_once` loop, Claude Agent SDK 0.2.165 and its bundled
 Claude Code 2.1.294, with a diagnostic prompt and specialist delegation disabled.
