@@ -78,6 +78,23 @@ echo "claude    $CLAUDE_VER at $CLAUDE_BIN" | tee -a "$LOG"
 # floor check lives beside this file in the directory the job was submitted
 # from, which may be a branch that main does not carry yet.
 HERE=${SLURM_SUBMIT_DIR:-$PWD}
+# SLURM_SUBMIT_DIR is where sbatch was INVOKED, not what --chdir names. A
+# round submitted from another directory resolved $HERE to a tree without
+# these files, python3 could not open the check, and the next line reported
+# that as "the CLI is below the floor" -- a false statement about the CLI,
+# from a check that never ran. Separate the two before reading either.
+for f in check_cli_floor.py collect.py; do
+    if [ ! -f "$HERE/scripts/hpc_loop/$f" ]; then
+        echo "FATAL: the loop's own $f is not under $HERE" | tee -a "$LOG" >&2
+        echo "       run sbatch FROM the loop checkout; --chdir does not" \
+             "set SLURM_SUBMIT_DIR" | tee -a "$LOG" >&2
+        exit 3
+    fi
+done
+if [ ! -f "$HERE/scripts/run_with_resource_log.py" ]; then
+    echo "FATAL: run_with_resource_log.py is not under $HERE" | tee -a "$LOG" >&2
+    exit 3
+fi
 if ! python3 "$HERE/scripts/hpc_loop/check_cli_floor.py" "$CLAUDE_VER"; then
     echo "FATAL: claude $CLAUDE_VER is below the 2.1.335 floor" | tee -a "$LOG" >&2
     exit 3
