@@ -29,7 +29,7 @@ REPO=${AGENTICCRE_LOOP_REPO:?set AGENTICCRE_LOOP_REPO to the source checkout}
 # the loop does not depend on the submitting shell. This is NOT the DanioCell
 # checkpoint; the two are not interchangeable and their numbers do not
 # transfer.
-LOOP_DEFAULT_CHECKPOINT="/hpc/scratch/group.data.science/yang-joon.kim/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
+LOOP_DEFAULT_CHECKPOINT="/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
 
 # --- trap 6 -----------------------------------------------------------------
 # Stage 1 does `cd "$SRC"`, into an export of the commit under test. The goal
@@ -109,6 +109,16 @@ if [ ! -d "$DECIMA_CHECKPOINT_DIR" ]; then
     echo "FATAL: checkpoint dir missing: $DECIMA_CHECKPOINT_DIR" | tee -a "$LOG" >&2
     exit 5
 fi
+# Round 3 ran 11 minutes against a directory that existed, held the h5ad and
+# the attribution files, and had an EMPTY checkpoints/ subdirectory. Every
+# model call failed with "No epoch checkpoint files found" and the agent
+# carried on scoring nothing. A directory test is not a weights test.
+if ! ls "$DECIMA_CHECKPOINT_DIR"/checkpoints/*.ckpt >/dev/null 2>&1; then
+    echo "FATAL: no .ckpt under $DECIMA_CHECKPOINT_DIR/checkpoints" | tee -a "$LOG" >&2
+    echo "       the directory exists but carries no weights" | tee -a "$LOG" >&2
+    exit 5
+fi
+echo "weights   $(ls "$DECIMA_CHECKPOINT_DIR"/checkpoints/*.ckpt | wc -l) ckpt file(s)" | tee -a "$LOG"
 echo "checkpoint $DECIMA_CHECKPOINT_DIR (bound read-only; data is not fresh)" | tee -a "$LOG"
 
 # --- Lustre has no POSIX locking. Every cache stays node-local and per job. --
