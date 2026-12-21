@@ -21,6 +21,20 @@ conflicts with `--auth api-key`.
 ## Run the one-tool check
 
 From a source checkout, activate the Python environment where you installed AgenticCRE.
+
+The check measures the **installed** package, not the checkout you run it from. It
+re-executes itself with `python -I`, which ignores `PYTHONPATH`, so a worktree shadow
+does not apply to the part that builds the agent. To test a branch, install that branch
+into the environment the check will run in. If the installed package is an older tree,
+the check fails at construction with a `TypeError` about an unexpected keyword argument,
+which looks like a provider problem and is not one.
+
+Confirm which tree the check will use before you read its result:
+
+```bash
+python -I -c "import agenticcre; print(agenticcre.__file__)"
+```
+
 The following diagnostic runs on Linux or macOS and makes live model requests.
 Each invocation offers one tool, `pareto_rank`, and three fixed numeric records. It
 exits successfully only when the agent calls the handler once and reports its four
@@ -87,6 +101,90 @@ like the diagnostic script's flag of the same name.
 | `gemini/gemini-2.5-flash` | Same result in two runs and a replay with prompt caching disabled. With caching enabled the gateway rejected the 252-token cached prefix because the reported minimum was 1,024 tokens. |
 | `ollama/qwen2.5-coder:32b` | Answered in one turn without invoking the tool. One of four reported fields matched the expected result. |
 | `ollama/gpt-oss:20b` | Answered across two turns without invoking the tool or returning the expected answer. |
+
+## Results on December 21, 2026
+
+Repeated on revision `b2fe9c2b` against a LiteLLM 1.114.2 proxy bound to the loopback
+interface, serving the Anthropic Messages API in front of OpenAI. The check script was
+not edited; its SHA-256 matches the one in the December 3 record. Each requested alias
+was mapped to a dated upstream snapshot, so the responding model is pinned.
+
+| Requested gateway alias | Upstream snapshot | Observed behavior |
+|---|---|---|
+| `openai/gpt-5.4-mini` | `gpt-5.4-mini-2026-03-17` | Called the tool once and returned all four expected values in two turns. Same on a repeat. |
+| `openai/gpt-5.4` | `gpt-5.4-2026-03-05` | Same result in two runs. |
+
+A direct Anthropic Messages request to the proxy, with one tool and no agent, returned
+HTTP 200 with `stop_reason: tool_use` and the correct tool name and input. That separates
+gateway translation from agent behavior.
+
+Prompt caching was left at the default for all four runs and none was rejected. The
+December 3 record's Gemini caching failure is a property of that gateway, not of the
+route. [Validation record](../validation/provider-smoke-2026-12-21.json)
+
+### Check that a role agent, not the orchestrator, calls the tool
+
+`scripts/validation/check_llm_provider_delegation.py` extends the one-tool check to
+delegation. It runs twice on every invocation: once with a role agent bound, and once
+with none, so the second run is a control. A pass needs the MCP call attributed to the
+spawned sub-agent in both `agent_role` and `agent_id`. If the two runs produce the same
+attribution, the check reports that it is not measuring delegation rather than passing.
+
+```bash
+python scripts/validation/check_llm_provider_delegation.py --model openai/gpt-5.4-mini
+```
+
+On December 21, `openai/gpt-5.4-mini` and `openai/gpt-5.4` each passed twice, with the
+control distinguishable every time. The sub-agent called the tool and its result reached
+the final answer.
+
+**`tools` is the base set; `allowed_tools` only filters it.** `ClaudeAgentOptions.tools`
+becomes `--tools` on the CLI, and an empty list sends `--tools ""`. `allowed_tools`
+becomes `--allowedTools`, which narrows that base set and never adds to it. An
+orchestrator given `tools=[]` has no `Task` tool and cannot delegate, which looks exactly
+like a model that declined to. Put `Task` in the base set before concluding anything
+about a provider's delegation behaviour.
+
+A tool goes missing from an agent's kit in three ways, and all three are silent: the name
+matches no registered tool, the name is narrowed away by `allowed_tools`, or the name was
+never in the base set. Before reporting that a model did not call a tool, rule out all
+three. The delegation check records `base_tool_set_requested`, which separates the third
+from a model that declined; no field distinguishes the first two.
+
+### Check that the tool ceiling fires
+
+`scripts/validation/check_mcp_tool_ceiling.py` runs one MCP tool that sleeps 25 seconds,
+twice. The abort run sets both ceiling keys below the sleep and must be cut off; it runs
+first, because a ceiling that never fires and a ceiling set correctly look identical from
+outside. The survive run sets both above the sleep and must complete.
+
+```bash
+python scripts/validation/check_mcp_tool_ceiling.py --model openai/gpt-5.4-mini
+```
+
+Set **both** keys every time. The effective ceiling is the minimum of
+`CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT` and `MCP_TOOL_TIMEOUT`, so moving one while the other
+keeps its default measures the minimum rather than the key you moved.
+
+**Both keys are milliseconds.** `6000` is 6 seconds. The shipped defaults are
+`14400000 ms = 4.00 h` on the idle key and `100000000 ms = 27.78 h` on the hard key, so
+4.00 h effective.
+
+### The bundled CLI must accept the effort level
+
+`pyproject.toml` pins `claude-agent-sdk==0.2.165`, which bundles Claude Code 2.1.294.
+On `claude-agent-sdk` 0.1.45, which bundles Claude Code 2.1.63, the check fails before any
+model request with:
+
+```
+error: option '--effort <level>' argument 'xhigh' is invalid. It must be one of: low, medium, high, max
+```
+
+`AgenticCREAgent` defaults `effort` to `xhigh`, and 2.1.63 does not accept that level. This
+is not a provider or gateway fault: it fails the same way against the first-party endpoint,
+and both bundled CLIs reply through a gateway in a direct one-turn run. Setting `effort` to
+`high` makes the same check pass on 0.1.45. Keep the SDK on the pinned version, or point
+`AGENTICCRE_CLAUDE_BIN` at a newer CLI.
 
 The test used the agent's `run_once` loop, Claude Agent SDK 0.2.165 and its bundled
 Claude Code 2.1.294, with a diagnostic prompt and specialist delegation disabled.

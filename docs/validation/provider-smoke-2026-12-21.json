@@ -1,0 +1,227 @@
+{
+  "date_utc": "2026-12-21",
+  "source_revision": "b2fe9c2b8666c3d8d12534025ef1a624822a72ef",
+  "issue": 855,
+  "purpose": "Reproduce the 2026-12-03 one-tool gateway check on current main, against a gateway built from an OpenAI API key, and record which environment the check actually measures.",
+  "relation_to_prior_record": {
+    "prior": "docs/validation/provider-smoke-2026-12-03.json",
+    "prior_revision": "ba7e5abc2ddd3c338dc79fd0f161bca4700336c6",
+    "shape": "unchanged",
+    "script_edited": false,
+    "script_sha256": "e3560035be0006d5da0dcaa99b6f478afce6b34bc382bee0fa8f960a50416446",
+    "script_sha256_matches_prior_record": true
+  },
+  "environment": {
+    "python": "3.10.16",
+    "claude_agent_sdk": "0.2.165",
+    "bundled_claude_code": "2.1.294",
+    "mcp": "1.26.0",
+    "architecture": "x86_64",
+    "host": "RHEL8 HPC login node",
+    "interpreter": "a private venv created for this check, with the worktree installed editable and no write to any shared environment"
+  },
+  "gateway": {
+    "software": "LiteLLM 1.114.2 proxy",
+    "endpoint": "Anthropic Messages (/v1/messages) on the loopback interface only",
+    "upstream": "OpenAI",
+    "bound_to": "127.0.0.1",
+    "credential_handling": "The upstream key was read from the OPENAI_API_KEY environment variable at request time. It was never written to the proxy config, a log, or this record. The proxy's own master key was generated locally for this run and is likewise not recorded.",
+    "url_recorded": false,
+    "url_recorded_reason": "Follows the 2026-12-03 record's practice."
+  },
+  "protocol": {
+    "entrypoint": "AgenticCREAgent.run_once, via scripts/validation/check_llm_provider.py",
+    "tool": "mcp__analysis__pareto_rank",
+    "transport": "MCP stdio",
+    "expected_final_json": {
+      "max_activity": "ivory",
+      "max_log_gap": "umber",
+      "max_simple_gap": "umber",
+      "n_above_floor": 2
+    },
+    "runtime_options": "as fixed by the script: use_harness false, execution_profile tool-only, max_turns 3, thinking disabled, 0 builtins, 0 specialists, 1 MCP tool"
+  },
+  "preflight": {
+    "description": "A direct Anthropic Messages request to the proxy, with one tool and no agent involved, to separate gateway translation from agent behaviour.",
+    "http_status": 200,
+    "stop_reason": "tool_use",
+    "content_block_types": ["tool_use"],
+    "tool_name_returned": "pareto_rank",
+    "tool_input_returned": {"target_floor": 0.5},
+    "verdict": "The proxy translates Anthropic tool_use to and from OpenAI function calling."
+  },
+  "runs": [
+    {
+      "run": "first",
+      "requested_alias": "openai/gpt-5.4-mini",
+      "upstream_snapshot": "gpt-5.4-mini-2026-03-17",
+      "prompt_caching": "default",
+      "turns": 2,
+      "tool_calls": 1,
+      "handler_matches": true,
+      "answer_matches": true,
+      "status": "pass"
+    },
+    {
+      "run": "repeat",
+      "requested_alias": "openai/gpt-5.4-mini",
+      "upstream_snapshot": "gpt-5.4-mini-2026-03-17",
+      "prompt_caching": "default",
+      "turns": 2,
+      "tool_calls": 1,
+      "handler_matches": true,
+      "answer_matches": true,
+      "elapsed_seconds": 8,
+      "status": "pass"
+    },
+    {
+      "run": "first",
+      "requested_alias": "openai/gpt-5.4",
+      "upstream_snapshot": "gpt-5.4-2026-03-05",
+      "prompt_caching": "default",
+      "turns": 2,
+      "tool_calls": 1,
+      "handler_matches": true,
+      "answer_matches": true,
+      "elapsed_seconds": 9,
+      "status": "pass"
+    },
+    {
+      "run": "repeat",
+      "requested_alias": "openai/gpt-5.4",
+      "upstream_snapshot": "gpt-5.4-2026-03-05",
+      "prompt_caching": "default",
+      "turns": 2,
+      "tool_calls": 1,
+      "handler_matches": true,
+      "answer_matches": true,
+      "elapsed_seconds": 10,
+      "status": "pass"
+    }
+  ],
+  "alias_note": "Each requested alias was mapped in the proxy config to a dated upstream snapshot, so the responding model is pinned. The 2026-12-03 record could not pin its Gemini alias; this one does not have that gap.",
+  "recorded_failure": {
+    "description": "The first attempt ran the check from the shared gReLu conda environment and failed before reaching the gateway.",
+    "error": "TypeError: AgenticCREAgent.__init__() got an unexpected keyword argument 'base_url'",
+    "cause": "scripts/validation/check_llm_provider.py re-executes itself with `python -I` and a scrubbed environment. `-I` implies `-E`, so PYTHONPATH is ignored and the child imports the installed agenticcre, not the worktree. The editable install in the shared gReLu environment resolves to /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-eval-run, whose AgenticCREAgent.__init__ takes 9 parameters and has no base_url. The gateway seam does not exist in that tree.",
+    "not_the_cause": "The claude-agent-sdk version. The shared gReLu environment also carries claude-agent-sdk 0.1.45 against the pyproject pin of 0.2.165, but the failure happened at construction, before any SDK call.",
+    "consequence": "The check measures the installed package, by design. It is a release check. To test a branch, install that branch into the environment the check will run in.",
+    "resolution": "A private venv with the worktree installed editable and claude-agent-sdk 0.2.165. No shared environment was modified."
+  },
+  "sdk_version_experiment": {
+    "question": "Does claude-agent-sdk 0.1.45 pass this check where 0.2.165 passes?",
+    "method": "A second private venv with the same worktree installed editable and claude-agent-sdk 0.1.45. The SDK version is the only variable. The check script was not edited.",
+    "result_unedited_check": "fail",
+    "failure_point": "The Claude CLI subprocess exits 1 during the SDK's initialize control request, before any model request.",
+    "cli_stderr": "error: option '--effort <level>' argument 'xhigh' is invalid. It must be one of: low, medium, high, max",
+    "cause": "claude-agent-sdk 0.1.45 bundles Claude Code 2.1.63, which does not accept the effort level 'xhigh'. AgenticCREAgent.__init__ defaults effort to 'xhigh' and the check does not override it. claude-agent-sdk 0.2.165 bundles Claude Code 2.1.294, which accepts it.",
+    "not_the_cause": [
+      "The gateway. Both bundled CLIs, 2.1.63 and 2.1.294, returned READY through this proxy in a direct one-turn run.",
+      "The SDK Python layer. A minimal ClaudeSDKClient round trip on 0.1.45 through this proxy succeeded.",
+      "MCP. The same minimal round trip with the diagnostic's stdio MCP server and its tool also succeeded on 0.1.45.",
+      "The provider. The CLI rejects the flag before any model request, so this fails identically against first-party Anthropic."
+    ],
+    "counterfactual": "Holding everything else fixed and setting effort to 'high' on 0.1.45, the unedited check passes: one call to mcp__analysis__pareto_rank, handler and answer both matching, two turns. That isolates the effort level as the cause rather than correlating with it.",
+    "counterfactual_method_note": "The effort value was overridden from a wrapper that imports the check as a module. scripts/validation/check_llm_provider.py itself was not modified, and it still fails on 0.1.45 as shipped.",
+    "conclusion": "The gateway route works on claude-agent-sdk 0.1.45. What does not work on 0.1.45 is this repository's default effort level against the CLI that version bundles. pyproject.toml pins claude-agent-sdk==0.2.165; the shared gReLu environment carries 0.1.45, which is the drift recorded in issue 858."
+  },
+  "mcp_tool_ceiling_resolved": {
+    "CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT": 14400000,
+    "MCP_TOOL_TIMEOUT": 100000000,
+    "units": "milliseconds",
+    "effective_ceiling_hours": 4.0,
+    "note": "Resolved by calling agenticcre.agent._apply_mcp_idle_ceiling on an empty environment. mammalian_optimize is recorded at about 216 minutes, which is 90% of the effective ceiling."
+  },
+  "tier2_delegation": {
+    "question": "Does a ROLE AGENT, rather than the orchestrator, call an MCP tool on a non-Anthropic model through the gateway?",
+    "script": "scripts/validation/check_llm_provider_delegation.py",
+    "attribution_channel": "DesignResult.tool_calls entries carry agent_role and agent_id. agent.py sets agent_id from the AssistantMessage's parent_tool_use_id and agent_role from the subagent_type of the spawning Task call, both from the live message stream. An orchestrator call has both fields empty. No hooks are required and the check runs with hooks disabled.",
+    "expected_values": "The role name 'pareto-ranker' and the tool name 'mcp__analysis__pareto_rank' are literals in the check. Neither is read from the options object under test.",
+    "control": "Every invocation runs a second 'direct' pass with no role agent bound. If the delegated and direct runs produce the same attribution, the check reports that it is not measuring delegation instead of passing.",
+    "runs": [
+      {"model": "openai/gpt-5.4-mini", "run": "first", "delegated_pass": true, "control_pass": true},
+      {"model": "openai/gpt-5.4-mini", "run": "repeat", "delegated_pass": true, "control_pass": true, "elapsed_seconds": 16},
+      {"model": "openai/gpt-5.4", "run": "first", "delegated_pass": true, "control_pass": true, "elapsed_seconds": 19},
+      {"model": "openai/gpt-5.4", "run": "repeat", "delegated_pass": true, "control_pass": true, "elapsed_seconds": 22}
+    ],
+    "observed_delegated": {
+      "orchestrator_calls": ["Agent"],
+      "task_subagent_type": "pareto-ranker",
+      "mcp_call_agent_role": "pareto-ranker",
+      "mcp_call_agent_id": "the id of the spawning Agent call",
+      "handler_matches": true,
+      "answer_matches": true
+    },
+    "observed_direct_control": {
+      "orchestrator_calls": ["mcp__analysis__pareto_rank"],
+      "task_calls": [],
+      "mcp_call_agent_role": "",
+      "mcp_call_agent_id": ""
+    },
+    "first_attempt_was_a_null_result_not_a_finding": {
+      "observed": "The delegated run emitted no Task call and the MCP call carried empty attribution, identical to the control.",
+      "wrong_reading": "The model declines to delegate.",
+      "actual_cause": "ClaudeAgentOptions.tools is the BASE tool set and becomes --tools on the CLI; allowed_tools filters that set and does not add to it. The check inherited tools=[] from check_llm_provider.py, which sends --tools \"\" and leaves the orchestrator with no Task tool. The model could not delegate.",
+      "evidence": "subprocess_cli.py lines 591-608: an empty tools list emits --tools \"\", and --allowedTools is computed separately as a filter.",
+      "fix": "Put Task in the base tool set for the delegated run. The check now records base_tool_set_requested in its output so an empty task_calls list can be read correctly.",
+      "note": "The control is what exposed this. Without it the delegated run would have been reported as a provider limit."
+    },
+    "conclusion": "Role-agent delegation works on both OpenAI models through the gateway. The sub-agent, not the orchestrator, called the MCP tool, and its result reached the final answer."
+  },
+  "tier3_tool_ceiling": {
+    "question": "Does the MCP tool ceiling actually cut off a long call, and does raising it let the call finish?",
+    "script": "scripts/validation/check_mcp_tool_ceiling.py",
+    "method": "One MCP tool that sleeps 25 seconds. Two short runs, not one long one. The abort run is the control and goes first, because a ceiling that never fires and a ceiling set correctly look identical from the outside.",
+    "both_keys_set_every_run": "The effective ceiling is the minimum of CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT and MCP_TOOL_TIMEOUT. Moving one key while the other keeps its default measures the minimum rather than the key that moved, so both are set to the same value on each run.",
+    "units": "Both keys are milliseconds.",
+    "abort_run": {
+      "CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT": "6000 ms = 6.0 s",
+      "MCP_TOOL_TIMEOUT": "6000 ms = 6.0 s",
+      "ceiling_vs_sleep": "below",
+      "tool_call_recorded": true,
+      "agent_recorded_success": false,
+      "handler_reached_its_own_end": false,
+      "reading": "The ceiling cut the call off."
+    },
+    "survive_run": {
+      "CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT": "180000 ms = 180.0 s",
+      "MCP_TOOL_TIMEOUT": "180000 ms = 180.0 s",
+      "ceiling_vs_sleep": "above",
+      "tool_call_recorded": true,
+      "agent_recorded_success": true,
+      "handler_reached_its_own_end": true,
+      "reading": "The call ran to completion."
+    },
+    "two_independent_views": "Each run records whether the agent marked the call a success and whether the tool handler reached its own end. They answer different questions: a handler can run to completion in its own process after the CLI has given up on it. Both views agreed in every run here.",
+    "runs": [
+      {"model": "openai/gpt-5.4-mini", "run": "first", "abort_control_fired": true, "survive_pass": true},
+      {"model": "openai/gpt-5.4-mini", "run": "repeat", "abort_control_fired": true, "survive_pass": true, "elapsed_seconds": 45},
+      {"model": "openai/gpt-5.4", "run": "first", "abort_control_fired": true, "survive_pass": true, "elapsed_seconds": 46}
+    ],
+    "a_harness_defect_this_probe_caught_in_itself": {
+      "observed": "The first run reported tool_call_recorded false in both modes, including a run whose handler had demonstrably finished its 25-second sleep.",
+      "cause": "The probe read the tool list off an attribute of the agent through a getattr default instead of the value run_once returns. The default produced an empty list whether or not a tool had been called.",
+      "why_it_matters": "The field could not report a tool call under any circumstances, so it was not evidence. It printed a confident negative. The handler trace, a second and independent view, is what exposed it.",
+      "fix": "Read the value run_once returns."
+    },
+    "default_ceiling_for_reference": "The shipped default is 14400000 ms = 4.00 h on the idle key and 100000000 ms = 27.78 h on the hard key, so 4.00 h effective. mammalian_optimize is recorded at about 216 minutes, which is 90% of that.",
+    "conclusion": "The ceiling fires, the units are milliseconds, and raising both keys above a call's duration lets it finish."
+  },
+  "three_ways_a_tool_goes_missing_without_an_error": {
+    "note": "All three produce an agent that quietly lacks a tool and logs nothing. Any check that concludes 'the model did not call the tool' must rule out all three first.",
+    "shapes": [
+      "The name matches no registered tool. get_tools_for_agent keeps a tool only when its name is in the agent's list, and never visits a requested name that matches nothing.",
+      "The name is narrowed away. allowed_tools becomes --allowedTools, which filters the base set; it is not a deny gate and not an allow gate.",
+      "The name was never in the base set. ClaudeAgentOptions.tools becomes --tools, and an empty list sends --tools \"\"."
+    ],
+    "which_one_the_checks_distinguish": "check_llm_provider_delegation.py records base_tool_set_requested, which separates the third shape from a model that declined to delegate. The first two are not distinguished by any field these checks emit."
+  },
+  "scope_not_covered": [
+    "More than one MCP tool in the kit, and more than one role agent.",
+    "A purpose-built one-tool AgentDefinition is not the biologist. One role agent, one tool, six turns is not a design run delegating to agents that carry large prompts and dozens of tools.",
+    "A sleeping fixture tool is not an optimizer. Tier 3 shows the ceiling fires and that raising it lets a 25-second call finish; it does not show that a 216-minute mammalian_optimize completes.",
+    "Any tool call long enough to approach the 4-hour idle ceiling.",
+    "Any model other than the two OpenAI snapshots above.",
+    "Prompt caching behaviour on this gateway; all four runs used the default and none was rejected."
+  ]
+}
