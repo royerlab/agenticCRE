@@ -122,6 +122,22 @@ Prompt caching was left at the default for all four runs and none was rejected. 
 December 3 record's Gemini caching failure is a property of that gateway, not of the
 route. [Validation record](../validation/provider-smoke-2026-12-21.json)
 
+### The bundled CLI must accept the effort level
+
+`pyproject.toml` pins `claude-agent-sdk==0.2.165`, which bundles Claude Code 2.1.294.
+On `claude-agent-sdk` 0.1.45, which bundles Claude Code 2.1.63, the check fails before any
+model request with:
+
+```
+error: option '--effort <level>' argument 'xhigh' is invalid. It must be one of: low, medium, high, max
+```
+
+`AgenticCREAgent` defaults `effort` to `xhigh`, and 2.1.63 does not accept that level. This
+is not a provider or gateway fault: it fails the same way against the first-party endpoint,
+and both bundled CLIs reply through a gateway in a direct one-turn run. Setting `effort` to
+`high` makes the same check pass on 0.1.45. Keep the SDK on the pinned version, or point
+`AGENTICCRE_CLAUDE_BIN` at a newer CLI.
+
 The test used the agent's `run_once` loop, Claude Agent SDK 0.2.165 and its bundled
 Claude Code 2.1.294, with a diagnostic prompt and specialist delegation disabled.
 Full scientific workflows and specialist delegation require separate validation.

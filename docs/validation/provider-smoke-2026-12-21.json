@@ -108,6 +108,23 @@
     "consequence": "The check measures the installed package, by design. It is a release check. To test a branch, install that branch into the environment the check will run in.",
     "resolution": "A private venv with the worktree installed editable and claude-agent-sdk 0.2.165. No shared environment was modified."
   },
+  "sdk_version_experiment": {
+    "question": "Does claude-agent-sdk 0.1.45 pass this check where 0.2.165 passes?",
+    "method": "A second private venv with the same worktree installed editable and claude-agent-sdk 0.1.45. The SDK version is the only variable. The check script was not edited.",
+    "result_unedited_check": "fail",
+    "failure_point": "The Claude CLI subprocess exits 1 during the SDK's initialize control request, before any model request.",
+    "cli_stderr": "error: option '--effort <level>' argument 'xhigh' is invalid. It must be one of: low, medium, high, max",
+    "cause": "claude-agent-sdk 0.1.45 bundles Claude Code 2.1.63, which does not accept the effort level 'xhigh'. AgenticCREAgent.__init__ defaults effort to 'xhigh' and the check does not override it. claude-agent-sdk 0.2.165 bundles Claude Code 2.1.294, which accepts it.",
+    "not_the_cause": [
+      "The gateway. Both bundled CLIs, 2.1.63 and 2.1.294, returned READY through this proxy in a direct one-turn run.",
+      "The SDK Python layer. A minimal ClaudeSDKClient round trip on 0.1.45 through this proxy succeeded.",
+      "MCP. The same minimal round trip with the diagnostic's stdio MCP server and its tool also succeeded on 0.1.45.",
+      "The provider. The CLI rejects the flag before any model request, so this fails identically against first-party Anthropic."
+    ],
+    "counterfactual": "Holding everything else fixed and setting effort to 'high' on 0.1.45, the unedited check passes: one call to mcp__analysis__pareto_rank, handler and answer both matching, two turns. That isolates the effort level as the cause rather than correlating with it.",
+    "counterfactual_method_note": "The effort value was overridden from a wrapper that imports the check as a module. scripts/validation/check_llm_provider.py itself was not modified, and it still fails on 0.1.45 as shipped.",
+    "conclusion": "The gateway route works on claude-agent-sdk 0.1.45. What does not work on 0.1.45 is this repository's default effort level against the CLI that version bundles. pyproject.toml pins claude-agent-sdk==0.2.165; the shared gReLu environment carries 0.1.45, which is the drift recorded in issue 858."
+  },
   "mcp_tool_ceiling_resolved": {
     "CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT": 14400000,
     "MCP_TOOL_TIMEOUT": 100000000,
