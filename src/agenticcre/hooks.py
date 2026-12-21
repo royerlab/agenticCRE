@@ -1505,7 +1505,14 @@ class FileLoggingHooks:
                         "reasoning": call.get("reasoning", "") or "",
                         "risk_tier": TOOL_RISK_CLASSIFICATION.get(bare_name, "MEDIUM"),
                         "success": {"success": True, "failure": False, "pending": None}[tool_call_outcome(call)],
-                        "duration_s": None,
+                        # #866: the recorded duration, not a hardcoded None.
+                        # agent.py sets call["duration_ms"]; discarding it left
+                        # every rebuilt record without a duration.
+                        "duration_s": (
+                            round(call["duration_ms"] / 1000.0, 3)
+                            if isinstance(call.get("duration_ms"), (int, float))
+                            else None
+                        ),
                         "result_summary": _summarize_result(call.get("tool_output")),
                         "artifacts": [],
                     }
