@@ -40,6 +40,7 @@ from agenticcre.sdk.prompts import (
     apply_optimizer_to_ml_prompt,
     get_compute_environment_block,
     get_default_optimizer_directive,
+    resolve_default_optimizer,
     get_reasoning_patterns,
     OUTPUT_QUALITY_REQUIREMENTS,
     DEVIATION_GUARDRAILS,
@@ -1660,11 +1661,29 @@ def get_orchestrator_prompt_for_sdk(
     objective_mode = resolve_cassette_ledidi_objective(
         cassette_ledidi_objective, enabled=cassette_optimizer == "ledidi",
     )
-    default_objective = (
-        f"{objective_mode} ({CASSETTE_LEDIDI_SCORES[objective_mode]}) for imported-reporter Ledidi scoring"
-        if objective_mode is not None else
-        "log_gap for zebrafish Decima; difference for mammalian gReLU (per the table in REGULATORY_DESIGN_KNOWLEDGE)"
-    )
+    # #863: the objective follows the optimizer that will run, not whether a
+    # reporter was imported. Without an imported reporter the runtime refuses
+    # every objective_mode on ledidi_optimize (construct/reporter_import.py),
+    # so a Ledidi session told to use the ISM table's log_gap is told to make a
+    # call that cannot succeed. The refused call retries without the argument
+    # and the optimizer runs simple instead (#768).
+    if objective_mode is not None:
+        default_objective = (
+            f"{objective_mode} ({CASSETTE_LEDIDI_SCORES[objective_mode]}) "
+            "for imported-reporter Ledidi scoring"
+        )
+    elif resolve_default_optimizer(cassette_optimizer) == "ledidi":
+        default_objective = (
+            f"simple ({CASSETTE_LEDIDI_SCORES['simple']}), which is what Ledidi "
+            "runs without an imported reporter. Do not pass objective_mode to "
+            "ledidi_optimize; the runtime refuses it. The ISM "
+            "experiment-to-objective table applies only to ISM designs."
+        )
+    else:
+        default_objective = (
+            "log_gap for zebrafish Decima; difference for mammalian gReLU "
+            "(per the table in REGULATORY_DESIGN_KNOWLEDGE)"
+        )
     clarify_section = CLARIFICATION_AT_START if clarify_at_start else (
         "## Clarification gate (DISABLED for this run)\n\n"
         "The 4-question clarification gate is **disabled** for this run "
