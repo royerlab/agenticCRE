@@ -7,8 +7,8 @@
 # runs one design task under the resource sampler, and collects everything.
 # It never deletes anything: <round_dir> must not already exist.
 #
-# Required in the environment: AGENTICCRE_LOOP_REPO, DECIMA_CHECKPOINT_DIR,
-# ANTHROPIC_API_KEY. Optional: AGENTICCRE_LOOP_MODEL, AGENTICCRE_LOOP_MAX_TURNS.
+# Required in the environment: AGENTICCRE_LOOP_REPO, ANTHROPIC_API_KEY.
+# Optional: DECIMA_CHECKPOINT_DIR, AGENTICCRE_LOOP_MODEL, AGENTICCRE_LOOP_MAX_TURNS.
 #SBATCH --job-name=hpcloop
 #SBATCH --partition=gpu
 #SBATCH --gres=gpu:1
@@ -24,6 +24,12 @@ ROUND_DIR=${1:?usage: round.sbatch <round_dir> <git_sha> <goal_file>}
 SHA=${2:?usage: round.sbatch <round_dir> <git_sha> <goal_file>}
 GOAL_FILE=${3:?usage: round.sbatch <round_dir> <git_sha> <goal_file>}
 REPO=${AGENTICCRE_LOOP_REPO:?set AGENTICCRE_LOOP_REPO to the source checkout}
+
+# The Zebrahub Decima checkpoint, V2 task schema, 304 heads. Named here so
+# the loop does not depend on the submitting shell. This is NOT the DanioCell
+# checkpoint; the two are not interchangeable and their numbers do not
+# transfer.
+LOOP_DEFAULT_CHECKPOINT="/hpc/scratch/group.data.science/yang-joon.kim/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
 
 # --- trap 6 -----------------------------------------------------------------
 # Stage 1 does `cd "$SRC"`, into an export of the commit under test. The goal
@@ -89,6 +95,12 @@ echo "ANTHROPIC_API_KEY present (${#ANTHROPIC_API_KEY} chars, value not logged)"
 # The manifest's legacy_default path does not exist, so a genuinely fresh
 # install cannot resolve the weights. They are bound in: the room is clean of
 # software, not of data. Every report must say so.
+# The loop runs unattended, so it carries its own default rather than
+# depending on whichever shell submitted it. Round 2 died in 3 s because the
+# submitting shell had lost the variable between calls. An explicit
+# DECIMA_CHECKPOINT_DIR in the environment still wins.
+DECIMA_CHECKPOINT_DIR=${DECIMA_CHECKPOINT_DIR:-$LOOP_DEFAULT_CHECKPOINT}
+export DECIMA_CHECKPOINT_DIR
 if [ -z "${DECIMA_CHECKPOINT_DIR:-}" ]; then
     echo "FATAL: DECIMA_CHECKPOINT_DIR is not set" | tee -a "$LOG" >&2
     exit 5
