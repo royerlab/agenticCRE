@@ -66,3 +66,32 @@ clean of **data**. `round.json` repeats this in its `caveats` field so a reader 
 
 Two further limits recorded there: the per-role cost split is an estimate, not billing data, and
 GPU figures are whole-device, so another job on the same GPU raises them.
+
+## Two loops, one main
+
+A second loop runs the same task on a macOS laptop. The two find different defects because they
+exercise different optimizers — Ledidi on the laptop, ISM here — and they must land their fixes on
+one `main` without colliding.
+
+**One base.** Both loops branch from `origin/main` and nothing else. Neither branches from the
+other's work, and neither merges the other's branch into its own. A fix that needs the other
+loop's fix waits for it to land and then rebases.
+
+**One merger.** The laptop loop opens pull requests; this side merges them. Two mergers racing on
+one `main` is how a stack of pull requests eats itself.
+
+**The issue is the shared register.** Neither loop can see the other's working tree, so issues are
+the only place they meet. File the issue before the branch and put its number in the branch name
+as `<type>/<slug>-<issue>`. That number is the only join key between `gh issue list` and
+`git branch -a`.
+
+**Search by symptom before fixing.** Identifiers find code; prose finds issues. Run
+`gh issue list --state all --search "<the symptom in plain words>"` before writing anything, and
+again right before starting. A defect the other loop already filed takes new evidence on the
+existing issue, not a second issue — two issues for one defect become two branches and a conflict.
+
+**Record the commit each round ran.** `round.json` carries `sha`. When the two loops' results are
+compared later, the first question is which fixes each round carried.
+
+**Rebase and re-run before opening the pull request, not after.** A suite is evidence only for the
+tree as it stood when the run started.
