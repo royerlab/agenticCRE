@@ -195,6 +195,29 @@ def main(argv=None):
             cost_source = "design_result.json:metadata.cost_breakdown"
 
     steps = build_steps(root, observations, samples)
+    # #866: a partial observation log is non-empty and looks exactly like a
+    # complete one. Measured on a gateway run of 2026-12-21: 69 records for 128
+    # completed calls. Report the comparison so a round's own numbers carry
+    # whether they describe the whole run.
+    starts = sum(1 for row in tool_calls if row.get("event") == "tool_start")
+    ends = sum(1 for row in tool_calls if row.get("event") == "tool_end")
+    complete = (ends == len(observations)) if tool_calls else None
+    if not tool_calls:
+        completeness_note = (
+            "no tool_calls.jsonl, so completeness could not be checked"
+        )
+    elif complete:
+        completeness_note = (
+            f"{len(observations)} observations for {ends} completed calls"
+        )
+    else:
+        completeness_note = (
+            f"INCOMPLETE: {len(observations)} observations for {ends} completed "
+            f"calls. Counts below describe only the observations. See #866."
+        )
+    # Present from 3b771bcb onward; absent on older runs, which is not a fault.
+    obs_log_meta = ((design or {}).get("metadata") or {}).get("observation_log")
+
     failures = [s for s in steps if s["success"] is False]
     by_time = sorted(
         (s for s in steps if isinstance(s["duration_s"], (int, float))),
@@ -238,7 +261,13 @@ def main(argv=None):
         },
         "tool_calls": {
             "observation_rows": len(observations),
-            "tool_call_rows": len(tool_calls),
+            # tool_calls.jsonl writes one row per EVENT, so a raw line count is
+            # about twice the number of calls. Count the events by name.
+            "tool_starts": starts,
+            "tool_ends": ends,
+            "log_complete": complete,
+            "log_completeness_note": completeness_note,
+            "observation_log_metadata": obs_log_meta,
             "failures": len(failures),
             "by_role": roles,
             "slowest": [
@@ -285,6 +314,7 @@ def main(argv=None):
     print(f"wrote {root / 'round.json'}")
     print(f"steps {len(steps)}  failures {len(failures)}  "
           f"cost {report['cost']['total_cost_usd']}")
+    print(f"observation log: {completeness_note}")
     return 0
 
 
