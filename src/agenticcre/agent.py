@@ -1116,11 +1116,11 @@ class AgenticCREAgent:
         self._ran_headless = True
         options = self._build_options(goal)
         await self._run_once_bidirectional(goal, options)
-        self._result.metadata["cost_breakdown"] = self._compute_cost_breakdown()
-        self._result.metadata["run_config"] = self._build_run_config()
+        # get_design_result sets cost_breakdown and run_config for every
+        # caller (#784), so this path no longer computes them itself.
+        result = self.get_design_result(user_goal=goal)
         if self.verbose:
             print(self._format_cost_breakdown(self._result.metadata["cost_breakdown"]))
-        result = self.get_design_result(user_goal=goal)
         if isinstance(self._hooks, FileLoggingHooks):
             self._hooks.end_session(result)
         return result
@@ -3373,6 +3373,18 @@ class AgenticCREAgent:
         # rather than in each ``end_session`` caller.
         if isinstance(self._hooks, FileLoggingHooks):
             self._hooks.set_final_text(self._final_text)
+
+        # #784: the cost record belongs on this same single assembly path.
+        # ``end_session`` writes cost_breakdown.json only when
+        # ``result.metadata["cost_breakdown"]`` is set (hooks.py), and that
+        # key used to be written by ``run_once`` alone. The ``design`` and
+        # ``stream`` CLIs and ``__aexit__`` reach ``end_session`` without
+        # going through ``run_once``, so every interactive run recorded no
+        # cost at all. Computing it here is idempotent: it reads
+        # ``total_cost_usd`` and the per-role accumulator, and assembly may
+        # run more than once.
+        self._result.metadata["cost_breakdown"] = self._compute_cost_breakdown()
+        self._result.metadata["run_config"] = self._build_run_config()
 
         # PR-F (D-4, D-5): assemble master report from on-disk per-role
         # reports. Returns None when the session didn't produce any
