@@ -132,9 +132,45 @@
     "effective_ceiling_hours": 4.0,
     "note": "Resolved by calling agenticcre.agent._apply_mcp_idle_ceiling on an empty environment. mammalian_optimize is recorded at about 216 minutes, which is 90% of the effective ceiling."
   },
+  "tier2_delegation": {
+    "question": "Does a ROLE AGENT, rather than the orchestrator, call an MCP tool on a non-Anthropic model through the gateway?",
+    "script": "scripts/validation/check_llm_provider_delegation.py",
+    "attribution_channel": "DesignResult.tool_calls entries carry agent_role and agent_id. agent.py sets agent_id from the AssistantMessage's parent_tool_use_id and agent_role from the subagent_type of the spawning Task call, both from the live message stream. An orchestrator call has both fields empty. No hooks are required and the check runs with hooks disabled.",
+    "expected_values": "The role name 'pareto-ranker' and the tool name 'mcp__analysis__pareto_rank' are literals in the check. Neither is read from the options object under test.",
+    "control": "Every invocation runs a second 'direct' pass with no role agent bound. If the delegated and direct runs produce the same attribution, the check reports that it is not measuring delegation instead of passing.",
+    "runs": [
+      {"model": "openai/gpt-5.4-mini", "run": "first", "delegated_pass": true, "control_pass": true},
+      {"model": "openai/gpt-5.4-mini", "run": "repeat", "delegated_pass": true, "control_pass": true, "elapsed_seconds": 16},
+      {"model": "openai/gpt-5.4", "run": "first", "delegated_pass": true, "control_pass": true, "elapsed_seconds": 19},
+      {"model": "openai/gpt-5.4", "run": "repeat", "delegated_pass": true, "control_pass": true, "elapsed_seconds": 22}
+    ],
+    "observed_delegated": {
+      "orchestrator_calls": ["Agent"],
+      "task_subagent_type": "pareto-ranker",
+      "mcp_call_agent_role": "pareto-ranker",
+      "mcp_call_agent_id": "the id of the spawning Agent call",
+      "handler_matches": true,
+      "answer_matches": true
+    },
+    "observed_direct_control": {
+      "orchestrator_calls": ["mcp__analysis__pareto_rank"],
+      "task_calls": [],
+      "mcp_call_agent_role": "",
+      "mcp_call_agent_id": ""
+    },
+    "first_attempt_was_a_null_result_not_a_finding": {
+      "observed": "The delegated run emitted no Task call and the MCP call carried empty attribution, identical to the control.",
+      "wrong_reading": "The model declines to delegate.",
+      "actual_cause": "ClaudeAgentOptions.tools is the BASE tool set and becomes --tools on the CLI; allowed_tools filters that set and does not add to it. The check inherited tools=[] from check_llm_provider.py, which sends --tools \"\" and leaves the orchestrator with no Task tool. The model could not delegate.",
+      "evidence": "subprocess_cli.py lines 591-608: an empty tools list emits --tools \"\", and --allowedTools is computed separately as a filter.",
+      "fix": "Put Task in the base tool set for the delegated run. The check now records base_tool_set_requested in its output so an empty task_calls list can be read correctly.",
+      "note": "The control is what exposed this. Without it the delegated run would have been reported as a provider limit."
+    },
+    "conclusion": "Role-agent delegation works on both OpenAI models through the gateway. The sub-agent, not the orchestrator, called the MCP tool, and its result reached the final answer."
+  },
   "scope_not_covered": [
-    "Role-agent delegation through the SDK Task tool on a non-Anthropic model.",
-    "More than one MCP tool in the kit.",
+    "More than one MCP tool in the kit, and more than one role agent.",
+    "A real AgenticCRE role agent. Tier 2 binds a purpose-built one-tool AgentDefinition, not the biologist or comp-biologist prompt and kit.",
     "Any tool call long enough to approach the 4-hour idle ceiling.",
     "Any model other than the two OpenAI snapshots above.",
     "Prompt caching behaviour on this gateway; all four runs used the default and none was rejected."

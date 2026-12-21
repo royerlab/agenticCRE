@@ -122,6 +122,29 @@ Prompt caching was left at the default for all four runs and none was rejected. 
 December 3 record's Gemini caching failure is a property of that gateway, not of the
 route. [Validation record](../validation/provider-smoke-2026-12-21.json)
 
+### Check that a role agent, not the orchestrator, calls the tool
+
+`scripts/validation/check_llm_provider_delegation.py` extends the one-tool check to
+delegation. It runs twice on every invocation: once with a role agent bound, and once
+with none, so the second run is a control. A pass needs the MCP call attributed to the
+spawned sub-agent in both `agent_role` and `agent_id`. If the two runs produce the same
+attribution, the check reports that it is not measuring delegation rather than passing.
+
+```bash
+python scripts/validation/check_llm_provider_delegation.py --model openai/gpt-5.4-mini
+```
+
+On December 21, `openai/gpt-5.4-mini` and `openai/gpt-5.4` each passed twice, with the
+control distinguishable every time. The sub-agent called the tool and its result reached
+the final answer.
+
+**`tools` is the base set; `allowed_tools` only filters it.** `ClaudeAgentOptions.tools`
+becomes `--tools` on the CLI, and an empty list sends `--tools ""`. `allowed_tools`
+becomes `--allowedTools`, which narrows that base set and never adds to it. An
+orchestrator given `tools=[]` has no `Task` tool and cannot delegate, which looks exactly
+like a model that declined to. Put `Task` in the base set before concluding anything
+about a provider's delegation behaviour.
+
 ### The bundled CLI must accept the effort level
 
 `pyproject.toml` pins `claude-agent-sdk==0.2.165`, which bundles Claude Code 2.1.294.
