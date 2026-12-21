@@ -1776,6 +1776,8 @@ class AgenticCREAgent:
         # so the audit artifact over-reported how often QC ran and the
         # exit line said "read 6 reports" for three measurements (#844).
         self._result.metadata.pop("qc_reports", None)
+        self._result.metadata.pop("scores_not_for_designed_sequence", None)
+        self._result.metadata.pop("failed_design_calls", None)
         self._reset_qc_report_log()
         for call in self._result.tool_calls:
             tool_name = _strip_mcp_prefix(call.get("tool_name", ""))
@@ -1954,6 +1956,26 @@ class AgenticCREAgent:
                 tool=tool_name
             )
 
+    def _assign_design_scores(self, scores: Dict[str, Any]) -> None:
+        """Replace the design's scores, keeping the one key no optimizer owns.
+
+        An optimizer branch reports only its own metrics, so assigning its
+        dict is what keeps an earlier call's numbers off this sequence
+        (#845). ``naturalness`` is not an optimizer metric. The Polygraph
+        branch writes it, and the reconciliation at the end of assembly
+        either binds it to the delivered design or moves it to
+        ``scores_not_for_designed_sequence``. That reconciliation reads the
+        value out of ``scores``, so dropping it here loses the orphan
+        before anything can quarantine it.
+
+        Args:
+            scores: The metrics this optimizer call reported.
+        """
+        naturalness = self._result.scores.get("naturalness")
+        self._result.scores = dict(scores)
+        if naturalness is not None:
+            self._result.scores["naturalness"] = naturalness
+
     def _optimizer_output_is_usable(self, tool_name: str, sequence: Any) -> bool:
         """Whether an optimizer branch may apply its output to the result.
 
@@ -1961,11 +1983,10 @@ class AgenticCREAgent:
         Without a usable sequence or an existing design, retain #803's
         failure path: this run designed nothing. Without a usable sequence
         but with a design already held, only the call failed (#840). Keep
-        the design and its associated fields, and record each failed call
-        in order. Both missing-sequence cases return False. Callers skip
-        the whole branch when keeping an existing design, but still read
-        summary fields for an empty result: the provenance path needs
-        those scores to label them as unrelated to any later prose sequence.
+        the design and its associated fields. Record every failed call
+        in order, whether or not a design is held. Both missing-sequence
+        cases return False: callers quarantine the reported numbers in
+        ``scores_not_for_designed_sequence`` and skip the remaining fields.
 
         Args:
             tool_name: Bare tool name, recorded for a failed call.
@@ -1976,6 +1997,7 @@ class AgenticCREAgent:
         if self._result.designed_sequence:
             self._result.metadata.setdefault("failed_design_calls", []).append(tool_name)
         else:
+            self._result.metadata.setdefault("failed_design_calls", []).append(tool_name)
             self._set_designed_sequence(None, SequenceProvenance.TOOL)
             # Clear, because a result with no sequence must not keep scores
             # that describe one. The seeds_wait branch cleared them before
@@ -2019,85 +2041,107 @@ class AgenticCREAgent:
                     self._result.scores.clear()
 
         elif tool_name in ("optimize_sequence", "grelu_optimize", "mammalian_optimize"):
+            # Do not fabricate missing metrics or label gReLU's *_final
+            # measurements as scores of its (possibly earlier) best_sequence.
+            scores = {
+                key: output[key] for key in (
+                    "best_score", "start_score", "improvement", "target_mean", "background_mean"
+                ) if output.get(key) is not None
+            }
             if self._optimizer_output_is_usable(tool_name, output.get("best_sequence")):
                 self._set_designed_sequence(output.get("best_sequence"), SequenceProvenance.TOOL)
-            elif self._result.designed_sequence:
+            else:
+                # No sequence means these numbers describe no delivered design,
+                # even on the first call. Keep them only in the quarantine.
+                self._result.metadata.setdefault("scores_not_for_designed_sequence", {}).update(scores)
                 return
             self._result.metadata["design_selection_required"] = False
             self._result.metadata["optimization_result"] = output
             self._result.target_celltype = output.get("target_celltype") or output.get("target_celltypes")
             self._result.timepoint = output.get("timepoint")
-            # Do not fabricate missing metrics or label gReLU's *_final
-            # measurements as scores of its (possibly earlier) best_sequence.
-            self._result.scores = {
-                key: output[key] for key in (
-                    "best_score", "start_score", "improvement", "target_mean", "background_mean"
-                ) if output.get(key) is not None
-            }
+            self._assign_design_scores(scores)
             self._record_design_outcome(tool_name)
 
         elif tool_name in ("decima_optimize", "ledidi_optimize"):
+            scores = {
+                score_key: output[output_key] for score_key, output_key in (
+                    ("specificity", "best_score"), ("start_score", "start_score"),
+                    ("improvement", "improvement"), ("target_mean", "target_mean"),
+                    ("background_mean", "background_mean"),
+                ) if output.get(output_key) is not None
+            }
             if self._optimizer_output_is_usable(tool_name, output.get("best_sequence")):
                 self._set_designed_sequence(
                     output.get("best_sequence"), SequenceProvenance.TOOL
                 )
-            elif self._result.designed_sequence:
+            else:
+                # No sequence means these numbers describe no delivered design,
+                # even on the first call. Keep them only in the quarantine.
+                self._result.metadata.setdefault("scores_not_for_designed_sequence", {}).update(scores)
                 return
             self._result.target_celltype = output.get("target_celltype")
             self._result.timepoint = output.get("timepoint")
-            self._result.scores.update({
-                "specificity": output.get("best_score", 0),
-                "start_score": output.get("start_score", 0),
-                "improvement": output.get("improvement", 0),
-                "target_mean": output.get("target_mean", 0),
-                "background_mean": output.get("background_mean", 0),
-            })
+            self._assign_design_scores(scores)
             self._record_design_outcome(tool_name)
 
         elif tool_name == "similarity_optimize":
+            scores = {
+                score_key: output[output_key] for score_key, output_key in (
+                    ("specificity", "best_score"), ("start_score", "start_score"),
+                    ("improvement", "improvement"), ("sequence_similarity", "similarity"),
+                ) if output.get(output_key) is not None
+            }
             if self._optimizer_output_is_usable(tool_name, output.get("best_sequence")):
                 self._set_designed_sequence(
                     output.get("best_sequence"), SequenceProvenance.TOOL
                 )
-            elif self._result.designed_sequence:
+            else:
+                # No sequence means these numbers describe no delivered design,
+                # even on the first call. Keep them only in the quarantine.
+                self._result.metadata.setdefault("scores_not_for_designed_sequence", {}).update(scores)
                 return
             self._result.target_celltype = output.get("target_celltype")
             self._result.timepoint = output.get("timepoint")
-            self._result.scores.update({
-                "specificity": output.get("best_score", 0),
-                "start_score": output.get("start_score", 0),
-                "improvement": output.get("improvement", 0),
-                "sequence_similarity": output.get("similarity", 0),
-            })
+            self._assign_design_scores(scores)
             self._result.metadata["optimization_method"] = "similarity_weighted"
             self._record_design_outcome(tool_name)
 
         elif tool_name == "multi_init_optimize":
+            scores = {
+                score_key: output[output_key] for score_key, output_key in (
+                    ("specificity", "best_score"),
+                ) if output.get(output_key) is not None
+            }
             if self._optimizer_output_is_usable(tool_name, output.get("best_sequence")):
                 self._set_designed_sequence(
                     output.get("best_sequence"), SequenceProvenance.TOOL
                 )
-            elif self._result.designed_sequence:
+            else:
+                # No sequence means these numbers describe no delivered design,
+                # even on the first call. Keep them only in the quarantine.
+                self._result.metadata.setdefault("scores_not_for_designed_sequence", {}).update(scores)
                 return
             self._result.target_celltype = output.get("target_celltype")
             self._result.timepoint = output.get("timepoint")
-            self._result.scores.update({
-                "specificity": output.get("best_score", 0),
-            })
+            self._assign_design_scores(scores)
             self._result.metadata["optimization_method"] = "multi_init"
             self._record_design_outcome(tool_name)
 
         elif tool_name == "ledidi_edit":
+            scores = {
+                key: output[key] for key in ("final_score", "num_edits")
+                if output.get(key) is not None
+            }
             if self._optimizer_output_is_usable(tool_name, output.get("edited_sequence")):
                 self._set_designed_sequence(
                     output.get("edited_sequence"), SequenceProvenance.TOOL
                 )
-            elif self._result.designed_sequence:
+            else:
+                # No sequence means these numbers describe no delivered design,
+                # even on the first call. Keep them only in the quarantine.
+                self._result.metadata.setdefault("scores_not_for_designed_sequence", {}).update(scores)
                 return
-            self._result.scores.update({
-                "final_score": output.get("final_score", 0),
-                "num_edits": output.get("num_edits", 0),
-            })
+            self._assign_design_scores(scores)
             self._record_design_outcome(tool_name)
 
         elif tool_name == "decima_predict":
@@ -2218,11 +2262,14 @@ class AgenticCREAgent:
         candidate_scores = {} if evidence.naturalness is None else {"naturalness": evidence.naturalness}
         # The collector initially copies optimizer summaries and the first
         # Polygraph row. Only an indexed score for this candidate belongs here.
-        unrelated = dict(result.scores)
+        unrelated = {
+            **result.metadata.get("scores_not_for_designed_sequence", {}),
+            **dict(result.scores),
+        }
         if evidence.first_polygraph_row_matches:
             unrelated.pop("naturalness", None)
         if unrelated:
-            result.metadata["scores_not_for_designed_sequence"] = unrelated
+            result.metadata.setdefault("scores_not_for_designed_sequence", {}).update(unrelated)
 
         if not attempted_design and not self._requested_design(""):
             result.metadata["endogenous_candidate"] = {
