@@ -193,3 +193,142 @@ def test_end_session_persists_cost_breakdown(tmp_path):
     assert "cost_breakdown" in metadata
     assert metadata["cost_breakdown"]["per_role"]["biologist"]["est_cost_usd"] == 3.0
     assert metadata["usage"]["output_tokens"] == 10
+
+
+# ---------------------------------------------------------------------------
+# #784: every run path records its cost, not only the headless one.
+#
+# test_end_session_persists_cost_breakdown above hands end_session a
+# DesignResult that ALREADY carries metadata["cost_breakdown"], so it proves
+# end_session writes what it is given. It cannot fail when nothing sets that
+# key, and nothing did on the `design` / `stream` path. The tests below run
+# assembly and assert the key appears without a test having put it there.
+# ---------------------------------------------------------------------------
+
+TOTAL_COST_USD = 4.25
+OUTPUT_TOKENS = 50
+INPUT_TOKENS = 100
+
+
+def _result_message() -> ResultMessage:
+    return ResultMessage(
+        subtype="success",
+        duration_ms=1000,
+        duration_api_ms=900,
+        is_error=False,
+        num_turns=3,
+        session_id="sess784",
+        total_cost_usd=TOTAL_COST_USD,
+        usage={
+            "input_tokens": INPUT_TOKENS,
+            "output_tokens": OUTPUT_TOKENS,
+            "cache_read_input_tokens": 900,
+            "cache_creation_input_tokens": 10,
+        },
+        result=None,
+    )
+
+
+def test_assembly_records_cost_without_run_once():
+    """``get_design_result`` is the single assembly path, so it owns the cost record.
+
+    ``run_once`` used to set ``cost_breakdown`` itself. The ``design`` and
+    ``stream`` CLIs and ``__aexit__`` reach ``end_session`` without calling
+    ``run_once``, so an interactive run recorded no cost at all (#784). Nothing
+    in this test writes the key.
+    """
+    agent = _bare_agent()
+    agent._process_message(_result_message())
+
+    result = agent.get_design_result(user_goal="design a notochord enhancer")
+
+    assert "cost_breakdown" in result.metadata
+    assert "run_config" in result.metadata
+    assert result.metadata["cost_breakdown"]["total_cost_usd"] == TOTAL_COST_USD
+
+
+def test_assembly_records_cost_even_with_no_result_message():
+    """A run that never received a ResultMessage still records the attempt.
+
+    The dollar figure is unknown, so it is None. An absent file and a file
+    saying None are different claims, and only the second one is true.
+    """
+    agent = _bare_agent()
+
+    result = agent.get_design_result(user_goal="g")
+
+    assert "cost_breakdown" in result.metadata
+    assert result.metadata["cost_breakdown"]["total_cost_usd"] is None
+
+
+def test_cost_record_is_idempotent_across_two_assemblies():
+    """Assembly runs again on ``__aexit__``. The cost must not drift or double."""
+    agent = _bare_agent()
+    agent._process_message(_result_message())
+
+    first = agent.get_design_result(user_goal="g").metadata["cost_breakdown"]
+    second = agent.get_design_result(user_goal="g").metadata["cost_breakdown"]
+
+    assert first == second
+    assert second["total_cost_usd"] == TOTAL_COST_USD
+
+
+def test_cost_breakdown_reaches_disk_on_the_stream_path(tmp_path):
+    """The #784 scenario end to end: assemble, then end_session, with no run_once.
+
+    ``cli/stream.py`` calls ``end_session(result)`` directly. Before the fix
+    this left no cost_breakdown.json and no ``usage`` key in metadata.json,
+    silently, on an exit-0 run.
+    """
+    import json as _json
+
+    from agenticcre.hooks import FileLoggingHooks
+
+    agent = _bare_agent()
+    agent._hooks = FileLoggingHooks(log_dir=str(tmp_path), session_id="s784", goal="g")
+    agent._hooks.start_session(session_id="s784", goal="g", model="claude-opus-5")
+    agent._process_message(_result_message())
+
+    result = agent.get_design_result(user_goal="g")
+    agent._hooks.end_session(result)
+
+    cb_path = agent._hooks.session_dir / "cost_breakdown.json"
+    assert cb_path.exists(), "the stream path wrote no cost record"
+    with open(cb_path) as f:
+        assert _json.load(f)["total_cost_usd"] == TOTAL_COST_USD
+
+    with open(agent._hooks.session_dir / "metadata.json") as f:
+        metadata = _json.load(f)
+    assert metadata["cost_breakdown"]["total_cost_usd"] == TOTAL_COST_USD
+    assert metadata["usage"]["output_tokens"] == OUTPUT_TOKENS
+
+
+def test_verbose_run_once_survives_an_assembly_that_left_no_cost_record():
+    """A verbose print must not be what fails the run.
+
+    ``run_once`` reads the cost record after assembly. A caller that replaces
+    ``get_design_result`` — which the CLI tests do — reaches that line with the
+    key absent, and a bracket read raised ``KeyError('cost_breakdown')`` and
+    turned an exit 0 into an exit 1. The three tests that caught this in CI
+    cannot run on every host, so the shape is pinned here too.
+    """
+    import asyncio
+
+    agent = _bare_agent()
+    agent.verbose = True
+
+    async def _no_sdk_call(goal, options):
+        return None
+
+    def _assembly_that_sets_nothing(user_goal=""):
+        agent._result.metadata.pop("cost_breakdown", None)
+        return agent._result
+
+    agent._run_once_bidirectional = _no_sdk_call
+    agent._build_options = lambda goal: None
+    agent.get_design_result = _assembly_that_sets_nothing
+
+    result = asyncio.run(agent.run_once("design a notochord enhancer"))
+
+    assert result is agent._result
+    assert "cost_breakdown" not in result.metadata
