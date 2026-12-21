@@ -1,0 +1,11 @@
+design,panel,n_heads,target_mean,background_mean,top_offtarget_label,top_offtarget_score,ratio_max
+loop4_d1,14hpf,25,1.0191,1.1049,primary neuron,2.5682,2.5200
+loop4_d1,24hpf,32,4.4275,2.1284,trigeminal ganglion,4.7612,1.0754
+loop6_design1_edits117,14hpf,25,0.6381,0.5811,segmental plate,3.2206,5.0469
+loop6_design1_edits117,24hpf,32,7.9836,3.5676,cardiac muscle cell,11.2112,1.4043
+loop6_design2_edits131,14hpf,25,0.9089,0.7606,segmental plate,1.6696,1.8368
+loop6_design2_edits131,24hpf,32,7.0331,3.6123,muscle pioneer,6.7288,0.9567
+loop6_design3_edits90,14hpf,25,0.8120,0.6879,segmental plate,2.7039,3.3297
+loop6_design3_edits90,24hpf,32,8.3086,3.8355,cardiac muscle cell,9.8164,1.1815
+loop7_d1,14hpf,25,4.2478,2.6421,paraxial mesoderm,3.5846,0.8439
+loop7_d1,24hpf,32,3.8960,2.9697,blood vasculature,4.4337,1.1380

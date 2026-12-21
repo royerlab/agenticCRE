@@ -1,0 +1,11 @@
+design,start,edits,panel,start_target,design_target,target_lift_x,design_top_offtarget,its_rank_in_the_start,start_top_offtarget
+loop4_d1,start_tbxta_ef9160ad6e9e,55,14hpf,0.4205,1.0191,2.42,primary neuron,12,primordial germ cell
+loop4_d1,start_tbxta_ef9160ad6e9e,55,24hpf,0.3217,4.4275,13.76,trigeminal ganglion,9,blood island
+loop6_design1_edits117,start_col2a1a_aabedada9ad1,117,14hpf,0.4923,0.6381,1.30,segmental plate,4,endoderm
+loop6_design1_edits117,start_col2a1a_aabedada9ad1,117,24hpf,1.8047,7.9836,4.42,cardiac muscle cell,9,blood island
+loop6_design2_edits131,start_col9a2_b10de970c46e,131,14hpf,0.4936,0.9089,1.84,segmental plate,4,primordial germ cell
+loop6_design2_edits131,start_col9a2_b10de970c46e,131,24hpf,1.1537,7.0331,6.10,muscle pioneer,9,blood island
+loop6_design3_edits90,start_matn4_16af90e3c8a6,90,14hpf,0.8927,0.8120,0.91,segmental plate,3,endoderm
+loop6_design3_edits90,start_matn4_16af90e3c8a6,90,24hpf,2.2786,8.3086,3.65,cardiac muscle cell,4,blood island
+loop7_d1,start_noto_6c8b068cabb4,72,14hpf,0.7935,4.2478,5.35,paraxial mesoderm,3,endoderm
+loop7_d1,start_noto_6c8b068cabb4,72,24hpf,1.3876,3.8960,2.81,blood vasculature,3,blood island
