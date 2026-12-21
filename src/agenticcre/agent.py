@@ -1119,8 +1119,12 @@ class AgenticCREAgent:
         # get_design_result sets cost_breakdown and run_config for every
         # caller (#784), so this path no longer computes them itself.
         result = self.get_design_result(user_goal=goal)
-        if self.verbose:
-            print(self._format_cost_breakdown(self._result.metadata["cost_breakdown"]))
+        # Read with .get: a caller that replaces get_design_result, as the CLI
+        # tests do, reaches this line with no cost record, and a verbose print
+        # must not be what fails the run.
+        breakdown = self._result.metadata.get("cost_breakdown")
+        if self.verbose and breakdown is not None:
+            print(self._format_cost_breakdown(breakdown))
         if isinstance(self._hooks, FileLoggingHooks):
             self._hooks.end_session(result)
         return result

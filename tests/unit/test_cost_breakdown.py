@@ -301,3 +301,34 @@ def test_cost_breakdown_reaches_disk_on_the_stream_path(tmp_path):
         metadata = _json.load(f)
     assert metadata["cost_breakdown"]["total_cost_usd"] == TOTAL_COST_USD
     assert metadata["usage"]["output_tokens"] == OUTPUT_TOKENS
+
+
+def test_verbose_run_once_survives_an_assembly_that_left_no_cost_record():
+    """A verbose print must not be what fails the run.
+
+    ``run_once`` reads the cost record after assembly. A caller that replaces
+    ``get_design_result`` — which the CLI tests do — reaches that line with the
+    key absent, and a bracket read raised ``KeyError('cost_breakdown')`` and
+    turned an exit 0 into an exit 1. The three tests that caught this in CI
+    cannot run on every host, so the shape is pinned here too.
+    """
+    import asyncio
+
+    agent = _bare_agent()
+    agent.verbose = True
+
+    async def _no_sdk_call(goal, options):
+        return None
+
+    def _assembly_that_sets_nothing(user_goal=""):
+        agent._result.metadata.pop("cost_breakdown", None)
+        return agent._result
+
+    agent._run_once_bidirectional = _no_sdk_call
+    agent._build_options = lambda goal: None
+    agent.get_design_result = _assembly_that_sets_nothing
+
+    result = asyncio.run(agent.run_once("design a notochord enhancer"))
+
+    assert result is agent._result
+    assert "cost_breakdown" not in result.metadata
