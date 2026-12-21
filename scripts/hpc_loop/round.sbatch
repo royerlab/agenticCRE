@@ -49,7 +49,11 @@ if [ -z "$CLAUDE_BIN" ]; then
 fi
 CLAUDE_VER=$("$CLAUDE_BIN" --version 2>/dev/null | cut -d' ' -f1)
 echo "claude    $CLAUDE_VER at $CLAUDE_BIN" | tee -a "$LOG"
-if ! python3 "$REPO/scripts/hpc_loop/check_cli_floor.py" "$CLAUDE_VER"; then
+# SLURM copies this script to /var/spool, so BASH_SOURCE is wrong here. The
+# floor check lives beside this file in the directory the job was submitted
+# from, which may be a branch that main does not carry yet.
+HERE=${SLURM_SUBMIT_DIR:-$PWD}
+if ! python3 "$HERE/scripts/hpc_loop/check_cli_floor.py" "$CLAUDE_VER"; then
     echo "FATAL: claude $CLAUDE_VER is below the 2.1.335 floor" | tee -a "$LOG" >&2
     exit 3
 fi
@@ -160,7 +164,7 @@ if ! grep -q "," "$ROUND_DIR/logs/gpu.txt"; then
 fi
 
 RUN_RC=0
-"$VENV/bin/python" "$SRC/scripts/run_with_resource_log.py" \
+"$VENV/bin/python" "$HERE/scripts/run_with_resource_log.py" \
     --out "$ROUND_DIR/resource" --interval 2 --label "hpcloop $SHA" -- \
     "$VENV/bin/agenticcre" design "$(cat "$GOAL_FILE")" \
     --no-ui \
@@ -178,7 +182,7 @@ sacct -j "$SLURM_JOB_ID" --format=JobID,State,Elapsed,MaxRSS,MaxVMSize,TotalCPU 
     > "$ROUND_DIR/logs/sacct.txt" 2>&1 || true
 seff "$SLURM_JOB_ID" > "$ROUND_DIR/logs/seff.txt" 2>&1 || true
 
-"$VENV/bin/python" "$SRC/scripts/hpc_loop/collect.py" \
+"$VENV/bin/python" "$HERE/scripts/hpc_loop/collect.py" \
     --round-dir "$ROUND_DIR" --sha "$SHA" --job-id "$SLURM_JOB_ID" \
     --install-rc "$INSTALL_RC" --gate-rc "$GATE_RC" --design-rc "$RUN_RC" \
     --claude-version "$CLAUDE_VER" \
