@@ -6,6 +6,7 @@ independent of the outcome helper and its error-message constant.
 """
 
 import json
+from unittest.mock import Mock
 
 import pytest
 
@@ -185,14 +186,27 @@ def test_first_missing_sequence_keeps_summary_for_provenance(agent, optimizer):
     assert agent._result.status == "failed"
     assert agent._result.success is False
     assert agent._result.error_message == MISSING_MESSAGES[tool_name]
-    assert agent._result.scores == EXPECTED_SCORES[tool_name]
-    if tool_name == "ledidi_edit":
-        assert agent._result.target_celltype is None
-        assert agent._result.timepoint is None
-    else:
-        assert agent._result.target_celltype == "notochord"
-        assert agent._result.timepoint == "24hpf"
-    assert "failed_design_calls" not in agent._result.metadata
+    assert agent._result.scores == {}
+    assert agent._result.metadata["scores_not_for_designed_sequence"] == {
+        "optimize_sequence": {"best_score": 2.5, "start_score": 0.5, "improvement": 2.0,
+                              "target_mean": 3.0, "background_mean": 0.5},
+        "grelu_optimize": {"best_score": 2.5, "start_score": 0.5, "improvement": 2.0,
+                           "target_mean": 3.0, "background_mean": 0.5},
+        "mammalian_optimize": {"best_score": 2.5, "start_score": 0.5, "improvement": 2.0,
+                               "target_mean": 3.0, "background_mean": 0.5},
+        "decima_optimize": {"specificity": 2.5, "start_score": 0.5, "improvement": 2.0,
+                            "target_mean": 3.0, "background_mean": 0.5},
+        "ledidi_optimize": {"specificity": 2.5, "start_score": 0.5, "improvement": 2.0,
+                            "target_mean": 3.0, "background_mean": 0.5},
+        "similarity_optimize": {"specificity": 2.5, "start_score": 0.5,
+                                "improvement": 2.0, "sequence_similarity": 0.75},
+        "multi_init_optimize": {"specificity": 2.5},
+        "ledidi_edit": {"final_score": 2.5, "num_edits": 7},
+    }[tool_name]
+    # No delivered design means its target and timepoint remain unset (#845).
+    assert agent._result.target_celltype is None
+    assert agent._result.timepoint is None
+    assert agent._result.metadata["failed_design_calls"] == [tool_name]
 
 
 @pytest.mark.parametrize("sequence", [None, "", "   ", "\n", 123, {"bases": "ACGT"}])
@@ -343,25 +357,19 @@ def test_seed_selection_still_deliberately_clears_existing_design(edited_agent):
     assert "failed_design_calls" not in result.metadata
 
 
-# What ``scores`` holds after a failed call on a run that has no design.
-# Measured, not asserted from the code: three branches write nothing, and
-# five write the zeros of ``output.get(key, 0)`` for keys the output never
-# carried. Those zeros are a second defect, filed separately: they read as
-# measurements of a sequence that does not exist (#845). This test pins only what
-# #840 is responsible for, which is that no score recorded BEFORE the
-# failed call survives it.
+# All nine design branches contribute nothing to ``scores`` without a sequence
+# (#845). A no-sequence call's numbers go to
+# metadata["scores_not_for_designed_sequence"].
 SCORES_AFTER_A_FAILED_CALL = {
     "optimize_sequence": {},
     "grelu_optimize": {},
     "mammalian_optimize": {},
-    "decima_optimize": {"specificity": 0, "start_score": 0, "improvement": 0,
-                        "target_mean": 0, "background_mean": 0},
-    "ledidi_optimize": {"specificity": 0, "start_score": 0, "improvement": 0,
-                        "target_mean": 0, "background_mean": 0},
-    "similarity_optimize": {"specificity": 0, "start_score": 0, "improvement": 0,
-                            "sequence_similarity": 0},
-    "multi_init_optimize": {"specificity": 0},
-    "ledidi_edit": {"final_score": 0, "num_edits": 0},
+    "decima_optimize": {},
+    "ledidi_optimize": {},
+    "similarity_optimize": {},
+    "multi_init_optimize": {},
+    "ledidi_edit": {},
+    "decima_optimize_seeds_wait": {},
 }
 
 STALE_SCORES = {"specificity": 1.25, "target_mean": 3.0}
@@ -401,3 +409,303 @@ def test_a_failed_seed_wait_drops_the_scores_it_held(agent):
     assert agent._result.designed_sequence is None
     assert agent._result.status == "failed"
     assert agent._result.scores == {}
+
+
+def test_successful_edit_replaces_optimizer_scores(agent):
+    _call(agent, "ledidi_optimize", {
+        "best_sequence": "AAAAAAAAAAAAAAAAAAAA", "best_score": 0.9,
+        "start_score": 0.2, "improvement": 0.7,
+        "target_mean": 2.0, "background_mean": 0.4,
+    })
+    _call(agent, "ledidi_edit", {
+        "edited_sequence": "CCCCCCCCCCCCCCCCCCCC", "final_score": 0.55, "num_edits": 12,
+    })
+    agent._extract_results_from_tool_calls()
+
+    assert agent._result.designed_sequence == "CCCCCCCCCCCCCCCCCCCC"
+    assert agent._result.scores == {"final_score": 0.55, "num_edits": 12}
+    assert "specificity" not in agent._result.scores
+    assert "start_score" not in agent._result.scores
+    assert "improvement" not in agent._result.scores
+    assert "target_mean" not in agent._result.scores
+    assert "background_mean" not in agent._result.scores
+
+
+def test_successful_optimizer_replaces_edit_scores(agent):
+    _call(agent, "ledidi_edit", {
+        "edited_sequence": "CCCCCCCCCCCCCCCCCCCC", "final_score": 0.55, "num_edits": 12,
+    })
+    _call(agent, "ledidi_optimize", {
+        "best_sequence": "AAAAAAAAAAAAAAAAAAAA", "best_score": 0.9,
+        "start_score": 0.2, "improvement": 0.7,
+        "target_mean": 2.0, "background_mean": 0.4,
+    })
+    agent._extract_results_from_tool_calls()
+
+    assert agent._result.designed_sequence == "AAAAAAAAAAAAAAAAAAAA"
+    assert agent._result.scores == {
+        "specificity": 0.9, "start_score": 0.2, "improvement": 0.7,
+        "target_mean": 2.0, "background_mean": 0.4,
+    }
+    assert "final_score" not in agent._result.scores
+    assert "num_edits" not in agent._result.scores
+
+
+def test_missing_optimizer_and_successful_edit_agree_in_both_orders():
+    calls = [
+        ("ledidi_optimize", {
+            "best_score": 0.9, "start_score": 0.2, "improvement": 0.7,
+            "target_mean": 2.0, "background_mean": 0.4,
+            "target_celltype": "notochord", "timepoint": "24hpf",
+        }),
+        ("ledidi_edit", {
+            "edited_sequence": "CCCCCCCCCCCCCCCCCCCC", "final_score": 0.55, "num_edits": 12,
+        }),
+    ]
+    results = []
+    for ordered_calls in (calls, list(reversed(calls))):
+        agent = AgenticCREAgent(verbose=False)
+        for tool_name, output in ordered_calls:
+            _call(agent, tool_name, output)
+        agent._extract_results_from_tool_calls()
+        result = agent._result
+        assert result.designed_sequence == "CCCCCCCCCCCCCCCCCCCC"
+        assert result.scores == {"final_score": 0.55, "num_edits": 12}
+        assert result.metadata["failed_design_calls"] == ["ledidi_optimize"]
+        assert result.metadata["scores_not_for_designed_sequence"] == {
+            "specificity": 0.9, "start_score": 0.2, "improvement": 0.7,
+            "target_mean": 2.0, "background_mean": 0.4,
+        }
+        assert result.target_celltype is None
+        assert result.timepoint is None
+        assert result.status == "designed"
+        assert result.success is True
+        assert result.error_message is None
+        results.append(result)
+
+    assert results[0].designed_sequence == results[1].designed_sequence
+    assert results[0].scores == results[1].scores
+    assert results[0].metadata["failed_design_calls"] == results[1].metadata["failed_design_calls"]
+    assert (results[0].metadata["scores_not_for_designed_sequence"]
+            == results[1].metadata["scores_not_for_designed_sequence"])
+
+
+def test_successful_decima_does_not_fabricate_missing_metrics(agent):
+    _call(agent, "decima_optimize", {
+        "best_sequence": "AAAAAAAAAAAAAAAAAAAA", "best_score": 0.9,
+    })
+    agent._extract_results_from_tool_calls()
+
+    assert agent._result.scores == {"specificity": 0.9}
+    assert "start_score" not in agent._result.scores
+    assert "improvement" not in agent._result.scores
+    assert "target_mean" not in agent._result.scores
+    assert "background_mean" not in agent._result.scores
+
+
+@pytest.mark.parametrize("tool_name", [
+    "optimize_sequence", "grelu_optimize", "mammalian_optimize",
+    "decima_optimize", "ledidi_optimize", "similarity_optimize",
+    "multi_init_optimize", "ledidi_edit", "decima_optimize_seeds_wait",
+])
+def test_missing_sequence_records_outcome_once(agent, monkeypatch, tool_name):
+    record_outcome = Mock(wraps=agent._record_design_outcome)
+    monkeypatch.setattr(agent, "_record_design_outcome", record_outcome)
+    _call(agent, tool_name, {"status": "ok"})
+    agent._extract_results_from_tool_calls()
+
+    record_outcome.assert_called_once_with(tool_name)
+    assert agent._result.status == "failed"
+    assert agent._result.success is False
+    assert agent._result.metadata["failed_design_calls"] == [tool_name]
+
+
+def test_failed_optimizer_keeps_existing_design_scores_and_metadata_840(agent):
+    _call(agent, "similarity_optimize", {
+        "best_sequence": "AAAAAAAAAAAAAAAAAAAA", "best_score": 0.9,
+        "start_score": 0.2, "improvement": 0.7, "similarity": 0.75,
+        "target_celltype": "notochord", "timepoint": "24hpf",
+    })
+    agent._extract_results_from_tool_calls()
+    _call(agent, "multi_init_optimize", {
+        "best_score": 99, "target_celltype": "myotome", "timepoint": "48hpf",
+    })
+    agent._extract_results_from_tool_calls()
+
+    result = agent._result
+    assert result.designed_sequence == "AAAAAAAAAAAAAAAAAAAA"
+    assert result.sequence_provenance == "tool"
+    assert result.status == "designed"
+    assert result.success is True
+    assert result.error_message is None
+    assert result.scores == {
+        "specificity": 0.9, "start_score": 0.2, "improvement": 0.7,
+        "sequence_similarity": 0.75,
+    }
+    assert result.target_celltype == "notochord"
+    assert result.timepoint == "24hpf"
+    assert result.metadata["optimization_method"] == "similarity_weighted"
+    assert result.metadata["design_selection_required"] is False
+    assert result.metadata["failed_design_calls"] == ["multi_init_optimize"]
+    assert result.metadata["scores_not_for_designed_sequence"] == {"specificity": 99}
+
+
+def test_repeated_assembly_rebuilds_scores_failures_and_quarantine(agent):
+    _call(agent, "ledidi_optimize", {
+        "best_score": 0.9, "start_score": 0.2, "improvement": 0.7,
+        "target_mean": 2.0, "background_mean": 0.4,
+    })
+    _call(agent, "ledidi_edit", {
+        "edited_sequence": "CCCCCCCCCCCCCCCCCCCC", "final_score": 0.55, "num_edits": 12,
+    })
+    _call(agent, "similarity_optimize", {"similarity": 0.75})
+
+    assemblies = []
+    for _ in range(3):
+        agent._extract_results_from_tool_calls()
+        result = agent._result
+        assert result.scores == {"final_score": 0.55, "num_edits": 12}
+        assert result.metadata["failed_design_calls"] == ["ledidi_optimize", "similarity_optimize"]
+        assert result.metadata["scores_not_for_designed_sequence"] == {
+            "specificity": 0.9, "start_score": 0.2, "improvement": 0.7,
+            "target_mean": 2.0, "background_mean": 0.4, "sequence_similarity": 0.75,
+        }
+        assemblies.append((
+            dict(result.scores), list(result.metadata["failed_design_calls"]),
+            dict(result.metadata["scores_not_for_designed_sequence"]),
+        ))
+        assert assemblies[-1] == assemblies[0]
+
+
+def test_optimize_sequence_without_sequence_quarantines_only_reported_metrics(agent):
+    _call(agent, "optimize_sequence", {
+        "best_score": 0.9, "start_score": 0.2, "improvement": 0.7,
+        "target_mean": 2.0, "background_mean": 0.4,
+        "target_mean_final": 3.0, "background_mean_final": 0.1,
+        "target_celltype": "notochord", "timepoint": "24hpf",
+    })
+    agent._extract_results_from_tool_calls()
+
+    result = agent._result
+    assert result.designed_sequence is None
+    assert result.scores == {}
+    assert result.metadata["scores_not_for_designed_sequence"] == {
+        "best_score": 0.9, "start_score": 0.2, "improvement": 0.7,
+        "target_mean": 2.0, "background_mean": 0.4,
+    }
+    assert result.metadata["failed_design_calls"] == ["optimize_sequence"]
+    assert "design_selection_required" not in result.metadata
+    assert "optimization_result" not in result.metadata
+    assert result.target_celltype is None
+    assert result.timepoint is None
+    assert result.status == "failed"
+    assert result.success is False
+
+
+def test_three_assemblies_do_not_duplicate_failures_without_a_design(agent):
+    _call(agent, "optimize_sequence", {"best_score": 0.9})
+    _call(agent, "ledidi_edit", {"final_score": 0.55, "num_edits": 12})
+
+    histories = []
+    for _ in range(3):
+        agent._extract_results_from_tool_calls()
+        result = agent._result
+        assert result.metadata["failed_design_calls"] == ["optimize_sequence", "ledidi_edit"]
+        assert result.scores == {}
+        assert result.metadata["scores_not_for_designed_sequence"] == {
+            "best_score": 0.9, "final_score": 0.55, "num_edits": 12,
+        }
+        histories.append(list(result.metadata["failed_design_calls"]))
+        assert histories[-1] == histories[0]
+
+
+# Polygraph's naturalness is the one entry in ``scores`` that no optimizer
+# branch reports. The Polygraph branch writes it, and the reconciliation at
+# the end of assembly decides where it belongs: bound to the design when
+# Polygraph scored that sequence, quarantined when it scored another one.
+# Assigning an optimizer's dict must not drop it before that reconciliation
+# runs, or the orphan reaches neither place and is lost (#845).
+NATURALNESS = 0.42
+DESIGNED = "A" * 200
+OTHER = "G" * 200
+
+
+def _polygraph(agent, sequence, naturalness):
+    agent._result.tool_calls.append({
+        "tool_name": "mcp__analysis__polygraph_score",
+        "tool_input": {"sequences": [sequence]},
+        "tool_output": json.dumps({"scores": [{"naturalness": naturalness}]}),
+    })
+
+
+def _design_output(sequence_key):
+    return {
+        sequence_key: DESIGNED,
+        "best_score": 2.5, "start_score": 0.5, "improvement": 2.0,
+        "target_mean": 3.0, "background_mean": 0.5, "similarity": 0.75,
+        "final_score": 2.5, "num_edits": 7,
+    }
+
+
+@pytest.mark.parametrize("optimizer", OPTIMIZERS, ids=lambda o: o[0])
+def test_naturalness_of_the_design_survives_the_score_assignment(agent, optimizer):
+    """Polygraph scored this sequence, so its naturalness stays in scores."""
+    tool_name, sequence_key = optimizer
+    _polygraph(agent, DESIGNED, NATURALNESS)
+    _call(agent, tool_name, _design_output(sequence_key))
+    agent._extract_results_from_tool_calls()
+
+    assert agent._result.designed_sequence == DESIGNED
+    assert agent._result.scores == {**EXPECTED_SCORES[tool_name], "naturalness": 0.42}
+    assert "scores_not_for_designed_sequence" not in agent._result.metadata
+
+
+@pytest.mark.parametrize("optimizer", OPTIMIZERS, ids=lambda o: o[0])
+def test_naturalness_of_another_sequence_is_quarantined_not_lost(agent, optimizer):
+    """Polygraph scored a different sequence, so its naturalness is quarantined.
+
+    Without the carry-forward the optimizer's assignment deletes the value
+    during the replay, the reconciliation finds nothing to move, and the
+    number reaches neither ``scores`` nor the quarantine.
+    """
+    tool_name, sequence_key = optimizer
+    _polygraph(agent, OTHER, NATURALNESS)
+    _call(agent, tool_name, _design_output(sequence_key))
+    agent._extract_results_from_tool_calls()
+
+    assert agent._result.designed_sequence == DESIGNED
+    assert agent._result.scores == EXPECTED_SCORES[tool_name]
+    assert "naturalness" not in agent._result.scores
+    assert agent._result.metadata["scores_not_for_designed_sequence"] == {
+        "naturalness": 0.42,
+    }
+
+
+@pytest.mark.parametrize("optimizer", OPTIMIZERS, ids=lambda o: o[0])
+def test_naturalness_survives_a_second_optimizer_branch(agent, optimizer):
+    """A later branch replaces the earlier branch's metrics, not naturalness."""
+    tool_name, sequence_key = optimizer
+    _polygraph(agent, DESIGNED, NATURALNESS)
+    _call(agent, "multi_init_optimize", {"best_sequence": OTHER, "best_score": 9.9})
+    _call(agent, tool_name, _design_output(sequence_key))
+    agent._extract_results_from_tool_calls()
+
+    assert agent._result.designed_sequence == DESIGNED
+    assert agent._result.scores == {**EXPECTED_SCORES[tool_name], "naturalness": 0.42}
+    if tool_name != "multi_init_optimize":
+        assert agent._result.scores.get("specificity") != 9.9
+
+
+def test_a_failed_call_quarantines_its_own_metrics_and_keeps_naturalness(agent):
+    """The quarantine takes the failed call's numbers; naturalness stays bound."""
+    _polygraph(agent, DESIGNED, NATURALNESS)
+    _call(agent, "ledidi_optimize", {"best_sequence": DESIGNED, "best_score": 2.5})
+    _call(agent, "decima_optimize", {"best_score": 7.7, "target_mean": 8.8})
+    agent._extract_results_from_tool_calls()
+
+    assert agent._result.designed_sequence == DESIGNED
+    assert agent._result.scores == {"specificity": 2.5, "naturalness": 0.42}
+    assert agent._result.metadata["scores_not_for_designed_sequence"] == {
+        "specificity": 7.7, "target_mean": 8.8,
+    }
+    assert agent._result.metadata["failed_design_calls"] == ["decima_optimize"]
