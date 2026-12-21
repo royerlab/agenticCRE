@@ -145,6 +145,31 @@ orchestrator given `tools=[]` has no `Task` tool and cannot delegate, which look
 like a model that declined to. Put `Task` in the base set before concluding anything
 about a provider's delegation behaviour.
 
+A tool goes missing from an agent's kit in three ways, and all three are silent: the name
+matches no registered tool, the name is narrowed away by `allowed_tools`, or the name was
+never in the base set. Before reporting that a model did not call a tool, rule out all
+three. The delegation check records `base_tool_set_requested`, which separates the third
+from a model that declined; no field distinguishes the first two.
+
+### Check that the tool ceiling fires
+
+`scripts/validation/check_mcp_tool_ceiling.py` runs one MCP tool that sleeps 25 seconds,
+twice. The abort run sets both ceiling keys below the sleep and must be cut off; it runs
+first, because a ceiling that never fires and a ceiling set correctly look identical from
+outside. The survive run sets both above the sleep and must complete.
+
+```bash
+python scripts/validation/check_mcp_tool_ceiling.py --model openai/gpt-5.4-mini
+```
+
+Set **both** keys every time. The effective ceiling is the minimum of
+`CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT` and `MCP_TOOL_TIMEOUT`, so moving one while the other
+keeps its default measures the minimum rather than the key you moved.
+
+**Both keys are milliseconds.** `6000` is 6 seconds. The shipped defaults are
+`14400000 ms = 4.00 h` on the idle key and `100000000 ms = 27.78 h` on the hard key, so
+4.00 h effective.
+
 ### The bundled CLI must accept the effort level
 
 `pyproject.toml` pins `claude-agent-sdk==0.2.165`, which bundles Claude Code 2.1.294.

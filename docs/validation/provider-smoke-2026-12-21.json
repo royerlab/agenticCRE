@@ -168,9 +168,58 @@
     },
     "conclusion": "Role-agent delegation works on both OpenAI models through the gateway. The sub-agent, not the orchestrator, called the MCP tool, and its result reached the final answer."
   },
+  "tier3_tool_ceiling": {
+    "question": "Does the MCP tool ceiling actually cut off a long call, and does raising it let the call finish?",
+    "script": "scripts/validation/check_mcp_tool_ceiling.py",
+    "method": "One MCP tool that sleeps 25 seconds. Two short runs, not one long one. The abort run is the control and goes first, because a ceiling that never fires and a ceiling set correctly look identical from the outside.",
+    "both_keys_set_every_run": "The effective ceiling is the minimum of CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT and MCP_TOOL_TIMEOUT. Moving one key while the other keeps its default measures the minimum rather than the key that moved, so both are set to the same value on each run.",
+    "units": "Both keys are milliseconds.",
+    "abort_run": {
+      "CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT": "6000 ms = 6.0 s",
+      "MCP_TOOL_TIMEOUT": "6000 ms = 6.0 s",
+      "ceiling_vs_sleep": "below",
+      "tool_call_recorded": true,
+      "agent_recorded_success": false,
+      "handler_reached_its_own_end": false,
+      "reading": "The ceiling cut the call off."
+    },
+    "survive_run": {
+      "CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT": "180000 ms = 180.0 s",
+      "MCP_TOOL_TIMEOUT": "180000 ms = 180.0 s",
+      "ceiling_vs_sleep": "above",
+      "tool_call_recorded": true,
+      "agent_recorded_success": true,
+      "handler_reached_its_own_end": true,
+      "reading": "The call ran to completion."
+    },
+    "two_independent_views": "Each run records whether the agent marked the call a success and whether the tool handler reached its own end. They answer different questions: a handler can run to completion in its own process after the CLI has given up on it. Both views agreed in every run here.",
+    "runs": [
+      {"model": "openai/gpt-5.4-mini", "run": "first", "abort_control_fired": true, "survive_pass": true},
+      {"model": "openai/gpt-5.4-mini", "run": "repeat", "abort_control_fired": true, "survive_pass": true, "elapsed_seconds": 45},
+      {"model": "openai/gpt-5.4", "run": "first", "abort_control_fired": true, "survive_pass": true, "elapsed_seconds": 46}
+    ],
+    "a_harness_defect_this_probe_caught_in_itself": {
+      "observed": "The first run reported tool_call_recorded false in both modes, including a run whose handler had demonstrably finished its 25-second sleep.",
+      "cause": "The probe read the tool list off an attribute of the agent through a getattr default instead of the value run_once returns. The default produced an empty list whether or not a tool had been called.",
+      "why_it_matters": "The field could not report a tool call under any circumstances, so it was not evidence. It printed a confident negative. The handler trace, a second and independent view, is what exposed it.",
+      "fix": "Read the value run_once returns."
+    },
+    "default_ceiling_for_reference": "The shipped default is 14400000 ms = 4.00 h on the idle key and 100000000 ms = 27.78 h on the hard key, so 4.00 h effective. mammalian_optimize is recorded at about 216 minutes, which is 90% of that.",
+    "conclusion": "The ceiling fires, the units are milliseconds, and raising both keys above a call's duration lets it finish."
+  },
+  "three_ways_a_tool_goes_missing_without_an_error": {
+    "note": "All three produce an agent that quietly lacks a tool and logs nothing. Any check that concludes 'the model did not call the tool' must rule out all three first.",
+    "shapes": [
+      "The name matches no registered tool. get_tools_for_agent keeps a tool only when its name is in the agent's list, and never visits a requested name that matches nothing.",
+      "The name is narrowed away. allowed_tools becomes --allowedTools, which filters the base set; it is not a deny gate and not an allow gate.",
+      "The name was never in the base set. ClaudeAgentOptions.tools becomes --tools, and an empty list sends --tools \"\"."
+    ],
+    "which_one_the_checks_distinguish": "check_llm_provider_delegation.py records base_tool_set_requested, which separates the third shape from a model that declined to delegate. The first two are not distinguished by any field these checks emit."
+  },
   "scope_not_covered": [
     "More than one MCP tool in the kit, and more than one role agent.",
-    "A real AgenticCRE role agent. Tier 2 binds a purpose-built one-tool AgentDefinition, not the biologist or comp-biologist prompt and kit.",
+    "A purpose-built one-tool AgentDefinition is not the biologist. One role agent, one tool, six turns is not a design run delegating to agents that carry large prompts and dozens of tools.",
+    "A sleeping fixture tool is not an optimizer. Tier 3 shows the ceiling fires and that raising it lets a 25-second call finish; it does not show that a 216-minute mammalian_optimize completes.",
     "Any tool call long enough to approach the 4-hour idle ceiling.",
     "Any model other than the two OpenAI snapshots above.",
     "Prompt caching behaviour on this gateway; all four runs used the default and none was rejected."
