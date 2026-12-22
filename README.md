@@ -876,8 +876,8 @@ The recorded demos ship inside the wheel at `agenticcre/_resources/data/demo/`, 
 checkout present.
 
 The `ledidi` extra installs gReLU and Ledidi. A design run needs both packages on a host with
-no CUDA GPU and no SLURM. Install a PyTorch build for your machine before the extra, because
-the extra pins gReLU and chooses no PyTorch build for you:
+no CUDA GPU and no SLURM. Install a PyTorch build for your machine before the extra. The
+extra pins gReLU and bounds PyTorch to the validated 2.6 line. It chooses no build for you:
 
 ```bash
 python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0   # CPU host

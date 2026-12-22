@@ -3,6 +3,8 @@
 from pathlib import Path
 import re
 
+from packaging.requirements import Requirement
+from packaging.specifiers import SpecifierSet
 import pytest
 import yaml
 
@@ -127,3 +129,63 @@ def test_smoke_uses_only_local_files_when_wheelhouse_supplied(tmp_path, monkeypa
     assert check[-1] == "check"
     assert smoke[-2:] == ["1.2.3", str(wheel)]
     assert install[0] == check[0] == smoke[0]
+
+
+# #870: a wheel cannot apply a constraints file, so the bound that holds an
+# install to the validated torch has to be in the package metadata. The two
+# version sets below are literals. Reading either from the declaration under
+# test would make these tests pass for any bound at all, including none.
+VALIDATED_TORCH = "2.6.0"
+TORCH_VERSIONS_AN_UNBOUNDED_RESOLVE_PICKED = ("2.7.0", "2.11.0", "2.14.1", "2.15.0", "2.16.0")
+
+
+def _torch_bound(project, extra=None):
+    """Every torch specifier that `pip install agenticcre[extra]` applies.
+
+    The base dependencies always apply, and an extra can name the package
+    itself, as `ledidi` names `agenticcre[grelu]`, so follow those too.
+    """
+    bound = SpecifierSet()
+    pending = [None] if extra is None else [None, extra]
+    seen = set()
+    while pending:
+        name = pending.pop()
+        if name in seen:
+            continue
+        seen.add(name)
+        group = project["dependencies"] if name is None else project["optional-dependencies"][name]
+        for raw in group:
+            requirement = Requirement(raw)
+            if requirement.name == "agenticcre":
+                pending.extend(requirement.extras)
+            elif requirement.name == "torch":
+                bound &= requirement.specifier
+    return bound
+
+
+@pytest.mark.parametrize("extra", ["grelu", "ledidi"])
+def test_the_scientific_extras_hold_an_install_to_the_validated_torch(project, extra):
+    bound = _torch_bound(project, extra)
+    assert VALIDATED_TORCH in bound, f"{extra} bound {bound} excludes the validated torch"
+    for version in TORCH_VERSIONS_AN_UNBOUNDED_RESOLVE_PICKED:
+        assert version not in bound, f"{extra} bound {bound} admits torch {version}"
+
+
+def test_the_declared_bound_and_the_constraints_file_name_one_version(project):
+    pins = {}
+    for line in (ROOT / "requirements/validation/grelu-bootstrap.txt").read_text().splitlines():
+        line = line.split("#")[0].strip()
+        if line:
+            requirement = Requirement(line)
+            pins[requirement.name] = [specifier.version for specifier in requirement.specifier]
+    assert pins["torch"] == [VALIDATED_TORCH]
+    assert VALIDATED_TORCH in _torch_bound(project, "ledidi")
+
+
+def test_the_base_install_carries_no_scientific_torch_bound(project):
+    # The bound is scoped to the extras on purpose. A base install runs no
+    # optimizer, and the acceptance runs measured gReLU, not the base package.
+    bound = _torch_bound(project)
+    assert VALIDATED_TORCH in bound
+    for version in TORCH_VERSIONS_AN_UNBOUNDED_RESOLVE_PICKED:
+        assert version in bound, f"base bound {bound} excludes torch {version}"

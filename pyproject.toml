@@ -102,12 +102,23 @@ dependencies = [
 [project.optional-dependencies]
 # Public model-zoo implementation; weight downloads remain opt-in at model load.
 # This pins the top-level runtime, not its entire transitive environment.
-grelu = ["grelu==1.1.0"]
+#
+# #870: the torch bound is declared here as well as in
+# requirements/validation/grelu-bootstrap.txt, because a wheel cannot apply a
+# constraints file. Without it, `pip install agenticcre[grelu]` resolved torch
+# 2.16.0 in a fresh macOS venv and on Linux, and the only validated version is
+# 2.6.0. A declared bound is part of the wheel metadata, so the documented
+# command resolves to the version the acceptance runs measured. The ledidi
+# extra inherits the bound through agenticcre[grelu]. The base install keeps
+# `torch>=2.0`, because the bound covers the gReLU and Ledidi paths only.
+# Raise it only after installation-validation.yaml passes on the new version
+# on each runner in its matrix.
+grelu = ["grelu==1.1.0", "torch>=2.6,<2.7"]
 # recommend_optimizer pins Ledidi on any host with no CUDA GPU and no SLURM.
 # A laptop run therefore needs both imports, ledidi and grelu.sequence.format.
 # gReLU 1.1.0 already depends on ledidi, but we name ledidi here because we
-# import it directly. Install with -c requirements/validation/grelu-bootstrap.txt
-# or the resolver picks torch 2.15.0 instead of the validated 2.6.0.
+# import it directly. Use -c requirements/validation/grelu-bootstrap.txt to
+# reproduce the whole audited environment, which also pins enformer-pytorch.
 # Keep gReLU optional so its size doesn't weigh down the default install.
 ledidi = ["agenticcre[grelu]", "ledidi"]
 # note that dev dependencies are only pinned to major versions

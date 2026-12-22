@@ -206,6 +206,60 @@ jobs:
           print(json.dumps(report, indent=2))
           PY
 
+      # #870: the install above proves the audited environment can be built. It
+      # cannot prove that a user with no checkout lands on the validated torch,
+      # because a wheel cannot apply a constraints file. This step resolves the
+      # ledidi extra from the wheel alone, on this runner's own platform and
+      # interpreter. The expected version comes from the constraints file, not
+      # from pyproject.toml, so a bound that admits the wrong version fails
+      # here instead of agreeing with itself.
+      - name: Resolve the scientific extra from the wheel alone
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          set -euo pipefail
+          REPORT="$RUNNER_TEMP/installation-artifacts/extra-resolve-report.json"
+          WHEEL_URI="$(python - "$RUNNER_TEMP/dist" <<'PY'
+          from pathlib import Path
+          import sys
+
+          wheels = list(Path(sys.argv[1]).glob("agenticcre-*.whl"))
+          if len(wheels) != 1:
+              raise SystemExit(f"Expected exactly one AgenticCRE wheel, found {len(wheels)}")
+          print(wheels[0].resolve().as_uri())
+          PY
+          )"
+          unset PIP_EXTRA_INDEX_URL PIP_INDEX_URL PIP_FIND_LINKS PIP_TRUSTED_HOST PIP_NO_INDEX
+          export PIP_CONFIG_FILE=/dev/null
+          "$RUNTIME_PYTHON" -m pip install --dry-run --ignore-installed \
+            --index-url https://pypi.org/simple \
+            --report "$REPORT" \
+            "agenticcre[ledidi] @ ${WHEEL_URI}" \
+            2>&1 | tee "$RUNNER_TEMP/installation-artifacts/extra-resolve.log"
+          python - "$REPORT" requirements/validation/grelu-bootstrap.txt <<'PY'
+          import json
+          import re
+          import sys
+
+          report_path, constraints_path = sys.argv[1], sys.argv[2]
+          with open(constraints_path) as stream:
+              expected = re.findall(r"^torch==(\S+)$", stream.read(), re.MULTILINE)
+          if len(expected) != 1:
+              raise SystemExit(f"Expected one torch pin in {constraints_path}, found {expected}")
+          with open(report_path) as stream:
+              resolved = {
+                  item["metadata"]["name"].lower(): item["metadata"]["version"]
+                  for item in json.load(stream)["install"]
+              }
+          print(json.dumps(dict(sorted(resolved.items())), indent=2))
+          if resolved.get("torch") != expected[0]:
+              raise SystemExit(
+                  f"agenticcre[ledidi] resolved torch {resolved.get('torch')} from the wheel "
+                  f"alone. {constraints_path} validates {expected[0]}. See #870."
+              )
+          print(f"The wheel alone resolves torch {expected[0]}")
+          PY
+
       - name: Check and record optional-runtime environment
         if: always() && env.RUNTIME_PYTHON != ''
         shell: bash
