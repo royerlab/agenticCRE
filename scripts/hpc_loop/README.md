@@ -27,10 +27,10 @@ Optional: `AGENTICCRE_LOOP_MODEL` (default `claude-opus-4-7`), `AGENTICCRE_LOOP_
 
 | path | holds |
 |---|---|
-| `round.json` | the whole round: stage return codes, cost, per-role tool counts, the slowest ten steps, every failure, the resource summary, and the caveats |
+| `round.json` | the whole round: stage return codes, cost, per-role tool counts, the slowest ten steps, every failure, resource figures with their source (the wrapper's summary or derived from samples), and the caveats |
 | `steps.csv` | one row per finished tool call, joined to the resource samples taken during it |
 | `run/session_*/` | the agent's own session directory |
-| `resource/` | `resource_samples.jsonl` and `resource_summary.json` |
+| `resource/` | `resource_samples.jsonl`; the wrapper writes `resource_summary.json` only when the run ends, and a killed round's figures are derived from the samples |
 | `logs/` | build, install, pip freeze, pip check, the install gate, the design run, `seff`, `sacct` |
 | `src/` | the checkout the wheel was built from |
 | `env/` | the build, run and gate environments |
