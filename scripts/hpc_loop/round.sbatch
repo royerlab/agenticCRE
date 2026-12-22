@@ -241,9 +241,13 @@ collect_round() {
     COLLECTING=1
     echo "=== stage 5 collect ($why)" | tee -a "$LOG"
     date -Is | tee -a "$LOG"
+    # sacct and seff cannot report figures while the job is still running,
+    # as it is for every collect inside the job; sstat on the batch step can.
     sacct -j "$SLURM_JOB_ID" --format=JobID,State,Elapsed,MaxRSS,MaxVMSize,TotalCPU \
         > "$ROUND_DIR/logs/sacct.txt" 2>&1 || true
     seff "$SLURM_JOB_ID" > "$ROUND_DIR/logs/seff.txt" 2>&1 || true
+    sstat -j "$SLURM_JOB_ID.batch" --format=JobID,MaxRSS,AveCPU,AveRSS,MaxVMSize \
+        > "$ROUND_DIR/logs/sstat.txt" 2>&1 || true
     echo "$why" > "$ROUND_DIR/logs/collect_trigger.txt"
     "$VENV/bin/python" "$HERE/scripts/hpc_loop/collect.py" \
         --round-dir "$ROUND_DIR" --sha "$SHA" --job-id "$SLURM_JOB_ID" \

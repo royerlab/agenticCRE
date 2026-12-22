@@ -28,9 +28,11 @@ if sys.version_info < (3, 7):
     )
 import csv
 import datetime as dt
+from decimal import Decimal
 import json
 import pathlib
 import re
+import statistics
 import sys
 
 # check_clean_install.py pins these as a literal, which is right: a count read
@@ -62,6 +64,108 @@ def read_jsonl(path):
     except OSError:
         return []
     return rows
+
+
+def summarize_samples(rows):
+    """Recover the figures a killed wrapper left in its flushed samples."""
+    if not rows:
+        return None
+
+    def peak(values):
+        return max((value for value in values if value is not None), default=None)
+
+    # The sampler writes decimal seconds. Subtract those decimals without
+    # introducing binary floating-point noise into the reported median.
+    gaps = [
+        Decimal(str(right["elapsed_seconds"])) - Decimal(str(left["elapsed_seconds"]))
+        for left, right in zip(rows, rows[1:])
+        if left.get("elapsed_seconds") is not None
+        and right.get("elapsed_seconds") is not None
+    ]
+    peak_rss = peak(row.get("rss_bytes") for row in rows)
+    systems = [row["system"] for row in rows if row.get("system")]
+    swap_used = []
+    for system in systems:
+        value = system.get("swap_used_bytes")
+        if value is None and system.get("swap_used_mb") is not None:
+            value = int(system["swap_used_mb"] * 1024 * 1024)
+        swap_used.append(value)
+    paging = {}
+    if systems:
+        for key in ("pageins_total", "pageouts_total", "swapins_total",
+                    "swapouts_total", "major_faults_total"):
+            start, end = systems[0].get(key), systems[-1].get(key)
+            if start is not None and end is not None:
+                paging[key.replace("_total", "")] = end - start
+    gpus = [gpu for row in rows for gpu in (row.get("gpu") or [])]
+    return {
+        "derived_from": "resource_samples.jsonl",
+        "n_samples": len(rows),
+        "started_at": rows[0].get("t"),
+        "ended_at": rows[-1].get("t"),
+        "wall_seconds": rows[-1].get("elapsed_seconds"),
+        "median_sample_gap_seconds": float(statistics.median(gaps)) if gaps else None,
+        "peak_rss_bytes": peak_rss,
+        "peak_rss_gib": round(peak_rss / 1024 ** 3, 3) if peak_rss is not None else None,
+        "peak_processes": peak(row.get("n_processes") for row in rows),
+        "sampled_cpu_seconds": rows[-1].get("cpu_seconds"),
+        "peak_rss_bytes_machine": peak(
+            (row.get("machine_processes") or {}).get("rss_bytes_machine") for row in rows
+        ),
+        "peak_swap_used_bytes": peak(swap_used),
+        "paging_over_the_run": paging or None,
+        "gpu_present": bool(gpus),
+        "peak_gpu_memory_mb": peak(gpu.get("memory_used_mb") for gpu in gpus),
+        "peak_gpu_utilization_pct": peak(gpu.get("utilization_pct") for gpu in gpus),
+        "note": (
+            "These figures are derived from the samples because the wrapper never "
+            "wrote its summary. peak_rss_bytes and sampled_cpu_seconds come from ps "
+            "over the design command's process tree, so a spike shorter than the "
+            "sampling gap is missed and a process that exited before the last sample "
+            "is not in the CPU figure. The GPU figures are whole-device and another "
+            "job on the same GPU raises them. The scheduler's MaxRSS covers the whole "
+            "job including the install and gate stages and is therefore a different "
+            "quantity. The keys only the wrapper can write (command, exit_code, "
+            "ended_by, rusage_children_*, machine, sample_interval_seconds) are absent "
+            "here. paging_over_the_run covers all activity on the machine between "
+            "the first and last system samples."
+        ),
+    }
+
+
+def scheduler_status(round_dir, job_id):
+    """Say whether the scheduler files can carry final resource figures."""
+    logs = round_dir / "logs"
+    try:
+        seff = (logs / "seff.txt").read_text(errors="replace")
+    except OSError:
+        seff = ""
+    hit = re.search(r"^[ \t]*State:[ \t]*(\w+)", seff, re.M)
+    state = hit.group(1) if hit else None
+    final = state not in (None, "RUNNING", "PENDING")
+
+    def present(name):
+        try:
+            return (logs / name).stat().st_size > 0
+        except OSError:
+            return False
+
+    if final:
+        note = "The file was collected after the job reached a terminal state."
+    else:
+        note = (
+            "The file was collected from inside the job while it was still running; "
+            "its zeros for CPU and memory are not a measurement. logs/sstat.txt is "
+            "the channel that does measure a live job. "
+            f"Run `seff {job_id}` after the job ends to get the final figures. See #873."
+        )
+    return {
+        "seff_state": state,
+        "figures_are_final": final,
+        "sacct_present": present("sacct.txt"),
+        "sstat_present": present("sstat.txt"),
+        "note": note,
+    }
 
 
 def to_utc(stamp):
@@ -194,6 +298,25 @@ def main(argv=None):
             cost = embedded
             cost_source = "design_result.json:metadata.cost_breakdown"
 
+    resource_source = "resource_summary.json" if resources is not None else None
+    if resources is None:
+        resources = summarize_samples(samples)
+        if resources is not None:
+            resource_source = "resource_samples.jsonl"
+    if resource_source == "resource_summary.json":
+        resource_note = (
+            "Figures come from resource_summary.json, written when the run ended."
+        )
+    elif resource_source == "resource_samples.jsonl":
+        resource_note = (
+            f"DERIVED from {len(samples)} samples because the run was killed before "
+            "the wrapper could write its summary (see #873)."
+        )
+    else:
+        resource_note = (
+            "Nothing measured the run; the null is not a use of zero."
+        )
+
     steps = build_steps(root, observations, samples)
     # #866: a partial observation log is non-empty and looks exactly like a
     # complete one. Measured on a gateway run of 2026-12-21: 69 records for 128
@@ -280,6 +403,9 @@ def main(argv=None):
             ],
         },
         "resources": resources,
+        "resource_source": resource_source,
+        "resource_note": resource_note,
+        "scheduler": scheduler_status(root, args.job_id),
         "caveats": [
             "The Decima checkpoint is bound in read-only. The room is clean of "
             "installed software, not of data.",
@@ -287,8 +413,10 @@ def main(argv=None):
             "volume share with output weighted 5x. It is not billing data.",
             "GPU figures are whole-device. Another job on the same GPU raises them.",
             "A tool call still running when the job ended leaves no observation row.",
-        "cost_source names where the cost came from. A null total_cost_usd "
-        "means no channel carried one, never a cost of zero.",
+            "cost_source names where the cost came from. A null total_cost_usd "
+            "means no channel carried one, never a cost of zero.",
+            "resource_source names where the resource figures came from. A null "
+            "under resources means no channel carried figures, never a use of zero.",
             "A step shorter than the sampling interval contains no sample, so its "
             "resource columns are empty. Read samples_in_window before reading "
             "a peak: 0 there means not measured, not zero use.",
@@ -314,7 +442,9 @@ def main(argv=None):
     print(f"wrote {root / 'round.json'}")
     print(f"steps {len(steps)}  failures {len(failures)}  "
           f"cost {report['cost']['total_cost_usd']}")
-    print(f"observation log: {completeness_note}")
+    print(f"observation log: {completeness_note}  "
+          f"resource source: {resource_source}  "
+          f"scheduler state: {report['scheduler']['seff_state']}")
     return 0
 
 
