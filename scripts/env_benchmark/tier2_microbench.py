@@ -322,6 +322,13 @@ def _run_load_phase(
     t0 = time.perf_counter()
     try:
         tools = get_tools_instance(insertion_site=insertion_site, device=device)
+        # ZebrafishDecimaTools loads the checkpoint and genome lazily on first
+        # prediction; trigger both eagerly here so load.wall_seconds measures
+        # actual checkpoint + genome load rather than wrapper construction.
+        if hasattr(tools, "_load_model"):
+            tools._load_model()
+        if hasattr(tools, "_get_full_sequence"):
+            tools._get_full_sequence()
         _cuda_sync(torch_mod, device)
         wall = round(time.perf_counter() - t0, 4)
         ckpt = getattr(tools, "checkpoint_path", None)
@@ -346,6 +353,29 @@ def _run_load_phase(
         }
 
 
+def _warmup_forward(
+    torch_mod: Any,
+    start_seq: str,
+    target_celltype: str,
+    timepoint: str,
+    insertion_site: str,
+    device: str,
+) -> float:
+    """Run one untimed forward pass to warm cuDNN autotuning and lazy buffers."""
+    from agenticcre.sdk.tools.decima_tools import decima_predict
+
+    _cuda_sync(torch_mod, device)
+    t0 = time.perf_counter()
+    decima_predict(
+        sequence=start_seq,
+        target_celltype=target_celltype,
+        timepoint=timepoint,
+        insertion_site=insertion_site,
+    )
+    _cuda_sync(torch_mod, device)
+    return round(time.perf_counter() - t0, 4)
+
+
 def _run_predict_phase(
     torch_mod: Any,
     start_seq: str,
@@ -360,6 +390,11 @@ def _run_predict_phase(
     times = []
     last_res: Dict[str, Any] = {}
     try:
+        warmup_seconds = _warmup_forward(
+            torch_mod, start_seq, target_celltype, timepoint, insertion_site, device
+        )
+        if device == "cuda" and torch_mod.cuda.is_available():
+            torch_mod.cuda.reset_peak_memory_stats()
         for _ in range(predict_repeats):
             _cuda_sync(torch_mod, device)
             t0 = time.perf_counter()
@@ -375,6 +410,7 @@ def _run_predict_phase(
         vram = _cuda_peak_vram_gib(torch_mod, device)
         return {
             "status": "ok",
+            "warmup_seconds": warmup_seconds,
             "repeats": predict_repeats,
             "all_seconds": times,
             "median_seconds": round(statistics.median(times), 4),
@@ -412,6 +448,13 @@ def _run_ledidi_phase(
 ) -> Dict[str, Any]:
     from agenticcre.sdk.tools.ledidi_tools import ledidi_optimize
 
+    try:
+        warmup_seconds = _warmup_forward(
+            torch_mod, start_seq, target_celltype, timepoint, insertion_site, device
+        )
+    except Exception:
+        warmup_seconds = None
+
     if device == "cuda" and torch_mod.cuda.is_available():
         torch_mod.cuda.reset_peak_memory_stats()
     _cuda_sync(torch_mod, device)
@@ -434,6 +477,7 @@ def _run_ledidi_phase(
         _cuda_sync(torch_mod, device)
         wall = time.perf_counter() - t0
         metrics = compute_ledidi_metrics(wall, ledidi_iters, res)
+        metrics["warmup_seconds"] = warmup_seconds
         vram = _cuda_peak_vram_gib(torch_mod, device)
         metrics["rss_max_gib"] = process_maxrss_gib()
         metrics["peak_gpu_vram_gib"] = vram
@@ -461,6 +505,13 @@ def _run_ism_phase(
 ) -> Dict[str, Any]:
     from agenticcre.sdk.tools.decima_tools import decima_optimize
 
+    try:
+        warmup_seconds = _warmup_forward(
+            torch_mod, start_seq, target_celltype, timepoint, insertion_site, device
+        )
+    except Exception:
+        warmup_seconds = None
+
     if device == "cuda" and torch_mod.cuda.is_available():
         torch_mod.cuda.reset_peak_memory_stats()
     _cuda_sync(torch_mod, device)
@@ -487,6 +538,7 @@ def _run_ism_phase(
                 "error": str(res["error"]),
             }
         metrics = compute_ism_metrics(wall, ism_iters, res)
+        metrics["warmup_seconds"] = warmup_seconds
         vram = _cuda_peak_vram_gib(torch_mod, device)
         metrics["rss_max_gib"] = process_maxrss_gib()
         metrics["peak_gpu_vram_gib"] = vram

@@ -387,3 +387,35 @@ def test_missing_markers_leave_existing_files_untouched(tmp_path):
     assert "markers" in result.stderr
     assert doc.read_text(encoding="utf-8") == block
     assert readme.read_text(encoding="utf-8") == "# No markers here\n"
+
+
+def test_oom_killed_ledidi_renders_clearly_in_table_and_verdict(schema, tmp_path):
+    rec = receipt(
+        label="HPC Linux CPU (8 cores, 32 GiB)",
+        environment="hpc_cpu_8c",
+        cpus=8,
+        ram=32.0,
+    )
+    rec["tiers_requested"] = [1, 2]
+    rec["tiers_completed"] = [1]
+    rec["tier2_microbench"] = {
+        "status": "killed",
+        "checkpoint_load_seconds": 30.0,
+        "predict": {"status": "ok", "median_seconds": 15.6},
+        "ledidi": {
+            "status": "killed",
+            "exit_code": -9,
+            "peak_rss_gib": 31.89,
+            "error": "ledidi did not complete: child killed by signal 9 (SIGKILL; likely OOM)",
+        },
+        "ism": {"status": "skipped_cpu", "extrapolated": True, "seconds_per_round": 9360.0},
+    }
+    rec.pop("tier3_demo", None)
+    verdict = schema.verdict_for_receipt(rec)
+    assert "Insufficient RAM for Ledidi" in verdict
+    assert "31.9 GiB" in verdict
+    write_json(tmp_path / "env_benchmark_receipt.json", rec)
+    result = run_builder(tmp_path, "--strict")
+    assert result.returncode == 0, result.stderr
+    assert "OOM/killed" in result.stdout
+    assert "Insufficient RAM for Ledidi" in result.stdout

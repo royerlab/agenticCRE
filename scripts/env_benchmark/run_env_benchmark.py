@@ -778,6 +778,13 @@ def extract_resource_fields(summary: Optional[Mapping[str, Any]]) -> Dict[str, A
         rss_bytes = _nonneg_num(summary.get("peak_rss_bytes"))
         if rss_bytes is not None:
             rss_gib = round(rss_bytes / (1024 ** 3), 3)
+    # getrusage ru_maxrss catches short memory spikes (and OOM peaks) between
+    # ps polling intervals; keep the larger of the two as peak_rss_gib.
+    rusage_maxrss_bytes = _nonneg_num(summary.get("rusage_children_maxrss_bytes"))
+    if rusage_maxrss_bytes is not None:
+        rusage_gib = round(rusage_maxrss_bytes / (1024 ** 3), 3)
+        out["rusage_maxrss_gib"] = rusage_gib
+        rss_gib = rusage_gib if rss_gib is None else max(rss_gib, rusage_gib)
     if rss_gib is not None:
         out["peak_rss_gib"] = rss_gib
 
@@ -1601,6 +1608,24 @@ def _attach_phase_resources(phase_dict: Dict[str, Any], resource_dir: Path) -> D
     return merged
 
 
+def _synthesize_killed_phase(phase_name: str, resource_dir: Path) -> Optional[Dict[str, Any]]:
+    """Recover a killed/OOM phase from resource_summary.json or samples when no phase JSON exists."""
+    summary, _ = load_resource_summary(resource_dir)
+    if summary is None:
+        return None
+    exit_code = summary.get("exit_code")
+    ended_by = summary.get("ended_by")
+    reason = ended_by or (f"exit code {exit_code}" if exit_code is not None else "terminated before writing output")
+    if exit_code == -9:
+        reason = f"{reason} (SIGKILL; likely OOM)"
+    return {
+        "status": "killed",
+        "exit_code": exit_code,
+        "ended_by": ended_by,
+        "error": f"{phase_name} did not complete: {reason}",
+    }
+
+
 def _collect_tier2(out_dir: Path, requested: bool = True) -> Dict[str, Any]:
     if not requested:
         return {"status": "skipped"}
@@ -1620,6 +1645,13 @@ def _collect_tier2(out_dir: Path, requested: bool = True) -> Dict[str, Any]:
     ism_res = (ism_p or {}).get("ism") or (combined or {}).get("ism")
     runtime = (lp or led or ism_p or combined or {}).get("runtime")
 
+    if predict_res is None:
+        predict_res = _synthesize_killed_phase("load_predict", tier2_dir / "resource_load_predict")
+    if ledidi_res is None:
+        ledidi_res = _synthesize_killed_phase("ledidi", tier2_dir / "resource_ledidi")
+    if ism_res is None:
+        ism_res = _synthesize_killed_phase("ism", tier2_dir / "resource_ism")
+
     if predict_res is not None:
         predict_res = _attach_phase_resources(predict_res, tier2_dir / "resource_load_predict")
     if ledidi_res is not None:
@@ -1636,8 +1668,8 @@ def _collect_tier2(out_dir: Path, requested: bool = True) -> Dict[str, Any]:
         if isinstance(d, dict)
     ]
     ism_status = ism_res.get("status") if isinstance(ism_res, dict) else None
-    if any(s == "fail" for s in statuses) or ism_status == "fail":
-        overall = "fail"
+    if any(s in ("fail", "killed") for s in statuses) or ism_status in ("fail", "killed"):
+        overall = "killed" if ("killed" in statuses or ism_status == "killed") else "fail"
     elif (
         isinstance(load_res, dict)
         and load_res.get("status") == "ok"

@@ -274,6 +274,14 @@ def verdict_for_receipt(receipt: dict) -> str:
             if ledidi_minutes <= 45:
                 return f"Practical local Ledidi design ({time}); use GPU for ISM"
             return f"Light Ledidi exploration ({time}) + discovery; use GPU for sweeps"
+        if tier_state(ledidi) == "failed" and (
+            ledidi.get("exit_code") == -9
+            or str(ledidi.get("status", "")).strip().lower() == "killed"
+        ):
+            peak_rss = resource_peak(resource_sources(ledidi), "peak_rss_gib")
+            if peak_rss is not None:
+                return f"Insufficient RAM for Ledidi (killed at {peak_rss:.3g} GiB); predict & discovery only"
+            return "Insufficient RAM for Ledidi (killed); predict & discovery only"
         if pressure:
             if demo_wall is not None:
                 return f"Capped demo completed in {demo_wall / 60:.3g} min; swapping observed"

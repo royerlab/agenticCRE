@@ -280,10 +280,17 @@ def _headline(receipt, row, *, compact=False):
         if device_name == "CPU"
         else (" / ".join(gpu_values) if any(value != _NA for value in gpu_values) else _NA)
     )
+    ledidi_obj = schema.mapping(micro.get("ledidi"))
+    ledidi_cell = _num(row["ledidi_s_per_iter"], " s/iter")
+    if ledidi_cell == _NA and (
+        ledidi_obj.get("exit_code") == -9
+        or str(ledidi_obj.get("status", "")).strip().lower() == "killed"
+    ):
+        ledidi_cell = "OOM/killed"
     rate = _append_status(
         (
             _num(row["predict_median_seconds"], " s"),
-            _num(row["ledidi_s_per_iter"], " s/iter"),
+            ledidi_cell,
             _num(row["ism_s_per_round"], " s/round"),
         ),
         micro_status,
@@ -317,13 +324,20 @@ def _throughput(receipt, row):
     tier = schema.mapping(receipt.get("tier2_microbench"))
     status = _status(tier, completed=2 in receipt["tiers_completed"])
     ism = schema.mapping(tier.get("ism"))
+    ledidi = schema.mapping(tier.get("ledidi"))
     tag = " (extrap.)" if is_cpu or ism.get("extrapolated") is True else ""
+    ledidi_rate = _num(row["ledidi_s_per_iter"], " s")
+    if ledidi_rate == _NA and (
+        ledidi.get("exit_code") == -9
+        or str(ledidi.get("status", "")).strip().lower() == "killed"
+    ):
+        ledidi_rate = "OOM/killed"
     return (
         row["label"],
         status,
         _num(row["checkpoint_load_seconds"], " s"),
         _num(row["predict_median_seconds"], " s"),
-        _num(row["ledidi_s_per_iter"], " s"),
+        ledidi_rate,
         _num(row["ledidi_projected_50_iter_minutes"], " min"),
         _num(row["ism_s_per_round"], " s" + tag),
         _num(row["ism_projected_20_round_minutes"], " min" + tag),

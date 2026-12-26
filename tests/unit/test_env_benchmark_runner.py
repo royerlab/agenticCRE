@@ -795,3 +795,38 @@ class TestHpcSubmitScripts:
         assert "hpc-cpu-16c" not in proc.stdout
         assert "hpc-mid-gpu" not in proc.stdout
         assert "Dry run complete: 2 row(s) printed." in proc.stdout
+
+
+class TestKilledTier2PhaseSynthesis:
+    """When a Tier 2 subprocess is OOM-killed (-9), no phase JSON is written."""
+
+    def test_collect_tier2_recovers_oom_killed_ledidi_from_resource_summary(
+        self, tmp_path: Path
+    ):
+        tier2 = tmp_path / "tier2"
+        (tier2 / "resource_ledidi").mkdir(parents=True)
+        (tier2 / "phase_load_predict.json").write_text(
+            json.dumps({
+                "status": "ok",
+                "load": {"status": "ok", "wall_seconds": 28.5},
+                "predict": {"status": "ok", "median_seconds": 15.6},
+            })
+        )
+        (tier2 / "resource_ledidi" / "resource_summary.json").write_text(
+            json.dumps({
+                "exit_code": -9,
+                "ended_by": "child killed by signal 9",
+                "wall_seconds": 89.14,
+                "elapsed_wall_seconds": 89.14,
+                "peak_rss_gib": 30.493,
+                "rusage_children_maxrss_bytes": 34241155072,
+            })
+        )
+        got = runner._collect_tier2(tmp_path, requested=True)
+        assert got["status"] == "killed"
+        assert got["ledidi"]["status"] == "killed"
+        assert got["ledidi"]["exit_code"] == -9
+        assert "SIGKILL" in got["ledidi"]["error"]
+        # rusage_children_maxrss_bytes (31.89 GiB) outranks sampled peak_rss_gib (30.493)
+        assert got["ledidi"]["peak_rss_gib"] == 31.89
+        assert got["ledidi"]["rusage_maxrss_gib"] == 31.89
