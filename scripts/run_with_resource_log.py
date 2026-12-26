@@ -16,15 +16,18 @@ Usage::
 
     python3 scripts/run_with_resource_log.py --out run_logs -- agenticcre design ...
 
-Dependencies: the standard library and ``ps``. The first-example path is a
-clean ``pip install`` on a laptop, so this file must not import psutil.
+Dependencies: the standard library and ``ps``. Machine readings use Linux
+``/proc``, macOS ``sysctl`` / ``vm_stat`` and ``nvidia-smi`` when available.
+The first-example path is a clean laptop install, so no Python extras are needed.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
+import platform
 import resource
 import shutil
 import signal
@@ -43,6 +46,17 @@ _MAXRSS_TO_BYTES = 1 if sys.platform == "darwin" else 1024
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def _sample_datetime(stamp: Any) -> Optional[datetime]:
+    if not isinstance(stamp, str):
+        return None
+    try:
+        # Python 3.10's fromisoformat does not yet recognize the UTC suffix Z.
+        dt = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
 
 
 def _process_tree(root_pid: int) -> List[int]:
@@ -132,29 +146,43 @@ def _sample_tree(pids: List[int]) -> Dict[str, Any]:
     return {"n_processes": n, "rss_bytes": rss_kb * 1024, "cpu_seconds": round(cpu, 2)}
 
 
-def _sample_gpu() -> Optional[List[Dict[str, Any]]]:
-    """Per-GPU use, or None when no GPU reading was obtained.
+def _gpu_rows(fields: str) -> List[List[str]]:
+    """Query GPU fields. Callers must validate each row before counting a GPU.
 
     The return code is not the test. On a login node with no attached device,
     nvidia-smi prints "NVIDIA-SMI has failed because it couldn't communicate
-    with the NVIDIA driver" on stdout and still exits 0. A parsed row is the
-    only evidence that a GPU answered, so this returns None unless at least
-    one row parses.
+    with the NVIDIA driver" on stdout and still exits 0.
     """
     if shutil.which("nvidia-smi") is None:
-        return None
+        return []
     try:
         out = subprocess.run(
-            ["nvidia-smi",
-             "--query-gpu=index,utilization.gpu,memory.used,memory.total",
-             "--format=csv,noheader,nounits"],
+            ["nvidia-smi", f"--query-gpu={fields}", "--format=csv,noheader,nounits"],
             capture_output=True, text=True, timeout=20, check=False,
         )
     except (OSError, subprocess.SubprocessError):
-        return None
+        return []
+    return [[p.strip() for p in line.split(",")] for line in out.stdout.splitlines()]
+
+
+def _detect_gpu_models() -> Optional[List[Dict[str, Any]]]:
+    models = []
+    for parts in _gpu_rows("name,memory.total"):
+        if len(parts) != 2 or not parts[0]:
+            continue
+        try:
+            memory = float(parts[1])
+        except ValueError:
+            continue
+        if math.isfinite(memory) and memory > 0:
+            models.append({"name": parts[0], "memory_total_mb": memory})
+    return models or None
+
+
+def _sample_gpu() -> Optional[List[Dict[str, Any]]]:
+    """Per-GPU use, or None when no GPU reading was obtained."""
     gpus = []
-    for line in out.stdout.strip().splitlines():
-        parts = [p.strip() for p in line.split(",")]
+    for parts in _gpu_rows("index,utilization.gpu,memory.used,memory.total"):
         if len(parts) != 4:
             continue
         try:
@@ -336,10 +364,86 @@ def _sample_all_processes(top_n: int = 5) -> Dict[str, Any]:
     }
 
 
+def _parse_proc_cpuinfo(text: str) -> Optional[str]:
+    """The first nonempty Linux CPU model name, if this architecture reports it."""
+    for line in text.splitlines():
+        key, _, value = line.partition(":")
+        if key.strip() == "model name" and value.strip():
+            return value.strip()
+    return None
+
+
+def _parse_proc_cpuinfo_physical_cores(text: str) -> Optional[int]:
+    """Count each socket/core pair once, even when several threads share it."""
+    cores = set()
+    socket_id = core_id = None
+    for line in text.splitlines():
+        key, _, value = line.partition(":")
+        key, value = key.strip(), value.strip()
+        if not key or key == "processor":
+            socket_id = core_id = None
+        elif key == "physical id" and value.isdecimal():
+            socket_id = int(value)
+        elif key == "core id" and value.isdecimal():
+            core_id = int(value)
+        if socket_id is not None and core_id is not None:
+            cores.add((socket_id, core_id))
+            socket_id = core_id = None
+    return len(cores) or None
+
+
+def _proc_cpuinfo() -> str:
+    try:
+        return Path("/proc/cpuinfo").read_text(errors="replace")
+    except OSError:
+        return ""
+
+
+def _sysctl(key: str) -> Optional[str]:
+    try:
+        result = subprocess.run(["sysctl", "-n", key], capture_output=True, text=True,
+                                timeout=20, check=True)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return result.stdout.strip() or None
+
+
+def _positive_int(value: Optional[str]) -> Optional[int]:
+    try:
+        number = int(value or "")
+    except ValueError:
+        return None
+    return number if number > 0 else None
+
+
+def _detect_cpu_brand() -> Optional[str]:
+    if sys.platform == "darwin":
+        return _sysctl("machdep.cpu.brand_string")
+    if sys.platform == "linux":
+        return _parse_proc_cpuinfo(_proc_cpuinfo())
+    return None
+
+
+def _detect_physical_cpus() -> Optional[int]:
+    if sys.platform == "darwin":
+        return _positive_int(_sysctl("hw.physicalcpu"))
+    if sys.platform == "linux":
+        return _parse_proc_cpuinfo_physical_cores(_proc_cpuinfo())
+    return None
+
+
 def _machine() -> Dict[str, Any]:
     info: Dict[str, Any] = {
         "platform": sys.platform,
+        "os_system": platform.system(),
+        "os_platform": platform.platform(),
+        "architecture": platform.machine(),
+        "python_version": platform.python_version(),
         "cpu_count": os.cpu_count(),
+        "cpu_brand": _detect_cpu_brand(),
+        "physical_cpu_count": _detect_physical_cpus(),
+        "gpu_models": _detect_gpu_models(),
+        "slurm_partition": os.environ.get("SLURM_JOB_PARTITION"),
         "hostname": os.uname().nodename,
     }
     for name, key in (("SC_PAGE_SIZE", "SC_PAGE_SIZE"), ("SC_PHYS_PAGES", "SC_PHYS_PAGES")):
@@ -349,6 +453,10 @@ def _machine() -> Dict[str, Any]:
             info[name.lower()] = None
     page, pages = info.get("sc_page_size"), info.get("sc_phys_pages")
     info["total_memory_bytes"] = page * pages if page and pages else None
+    info["allocated_cpus"] = _positive_int(os.getenv("SLURM_CPUS_PER_TASK")) or info["cpu_count"]
+    memory_mb = _positive_int(os.getenv("SLURM_MEM_PER_NODE"))
+    info["allocated_memory_bytes"] = (
+        memory_mb * 1024 * 1024 if memory_mb else info["total_memory_bytes"])
     for var in ("SLURM_JOB_ID", "SLURM_JOB_GPUS", "CUDA_VISIBLE_DEVICES"):
         if os.environ.get(var):
             info[var.lower()] = os.environ[var]
@@ -362,8 +470,12 @@ class Recorder:
         self.command = command
         self.samples_path = out_dir / "resource_samples.jsonl"
         self.summary_path = out_dir / "resource_summary.json"
+        # Keep hardware probes out of the command's duration and the signal handler.
+        self.machine = _machine()
         self.start_wall = time.time()
         self.start_monotonic = time.monotonic()
+        self._prev_sample_dt: Optional[datetime] = None
+        self.max_sample_gap_seconds: Optional[float] = None
         self.peak_rss_bytes = 0
         self.peak_processes = 0
         self.peak_gpu_memory_mb = 0.0
@@ -378,6 +490,12 @@ class Recorder:
 
     def record(self, sample: Dict[str, Any]) -> None:
         self.n_samples += 1
+        sample_dt = _sample_datetime(sample.get("t"))
+        if sample_dt is not None and self._prev_sample_dt is not None:
+            gap = (sample_dt - self._prev_sample_dt).total_seconds()
+            self.max_sample_gap_seconds = round(max(self.max_sample_gap_seconds or 0.0, gap), 2)
+        # A malformed or missing timestamp breaks the consecutive pair.
+        self._prev_sample_dt = sample_dt
         self.peak_rss_bytes = max(self.peak_rss_bytes, sample["rss_bytes"])
         self.peak_processes = max(self.peak_processes, sample["n_processes"])
         system = sample.get("system") or {}
@@ -426,14 +544,25 @@ class Recorder:
         must overwrite the handler's copy. ``ended_by_signal`` carries the
         cause across both calls.
         """
+        end_wall = time.time()
+        end_monotonic = time.monotonic()
+        elapsed_wall_seconds = round(max(0.0, end_wall - self.start_wall), 2)
+        monotonic_seconds = round(max(0.0, end_monotonic - self.start_monotonic), 2)
+        slept_seconds = round(max(0.0, elapsed_wall_seconds - monotonic_seconds), 2)
+        sleep_detected = slept_seconds > max(5.0, 2.0 * self.interval)
         if self.ended_by_signal:
             ended_by = self.ended_by_signal
         rusage = resource.getrusage(resource.RUSAGE_CHILDREN)
         summary = {
             "command": self.command,
             "started_at": datetime.fromtimestamp(self.start_wall, timezone.utc).isoformat(),
-            "ended_at": _now_iso(),
-            "wall_seconds": round(time.monotonic() - self.start_monotonic, 2),
+            "ended_at": datetime.fromtimestamp(end_wall, timezone.utc).isoformat(),
+            "wall_seconds": elapsed_wall_seconds,
+            "elapsed_wall_seconds": elapsed_wall_seconds,
+            "monotonic_seconds": monotonic_seconds,
+            "slept_seconds": slept_seconds,
+            "max_sample_gap_seconds": self.max_sample_gap_seconds,
+            "sleep_detected": sleep_detected,
             "exit_code": exit_code,
             "ended_by": ended_by,
             "n_samples": self.n_samples,
@@ -452,8 +581,12 @@ class Recorder:
             "peak_gpu_memory_mb": self.peak_gpu_memory_mb if self.gpu_seen else None,
             "peak_gpu_utilization_pct": (
                 self.peak_gpu_utilization_pct if self.gpu_seen else None),
-            "machine": _machine(),
+            "machine": self.machine,
             "note": (
+                "wall_seconds and elapsed_wall_seconds measure UTC wall-clock time, "
+                "including sleep. monotonic_seconds measures elapsed time on a clock "
+                "that can freeze during sleep. slept_seconds estimates sleep from the "
+                "positive difference; wall-clock adjustments can also cause a difference. "
                 "peak_rss_bytes and sampled_cpu_seconds come from ps over the process "
                 "tree on a fixed interval, so a spike shorter than the interval is "
                 "missed. rusage_children_* come from getrusage and cover every child "
@@ -463,6 +596,11 @@ class Recorder:
                 "boot, so it covers this run and anything else on the machine."
             ),
         }
+        if sleep_detected:
+            summary["note"] += f" Warning: detected {slept_seconds:.2f} seconds of likely sleep."
+        gap = self.max_sample_gap_seconds
+        if gap is not None and gap > max(15.0, 5.0 * self.interval):
+            summary["note"] += f" Warning: largest UTC sample gap was {gap:.2f} seconds."
         with open(self.summary_path, "w") as handle:
             json.dump(summary, handle, indent=2)
             handle.flush()

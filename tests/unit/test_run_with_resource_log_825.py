@@ -79,6 +79,192 @@ class TestGpuReaderDoesNotTrustTheExitCode:
     def test_no_nvidia_smi_on_the_machine_reads_as_no_gpu(self, rl, monkeypatch):
         monkeypatch.setattr(rl.shutil, "which", lambda name: None)
         assert rl._sample_gpu() is None
+        assert rl._detect_gpu_models() is None
+
+    def test_driver_failure_with_exit_zero_is_not_a_gpu_model(self, rl, monkeypatch):
+        monkeypatch.setattr(rl.shutil, "which", lambda name: "/usr/bin/nvidia-smi")
+        monkeypatch.setattr(rl.subprocess, "run", self._fake_run(self.DRIVER_FAILURE, 0))
+        assert rl._detect_gpu_models() is None
+
+    def test_models_require_both_a_name_and_numeric_memory(self, rl, monkeypatch):
+        def run(cmd, **kwargs):
+            assert cmd == ["nvidia-smi", "--query-gpu=name,memory.total",
+                           "--format=csv,noheader,nounits"]
+            return self._fake_run(
+                "NVIDIA A100, 81920\n, 4096\nbad row\nGPU, N/A\nNVIDIA T4, 15360.5\n", 0
+            )()
+
+        monkeypatch.setattr(rl.shutil, "which", lambda name: "/usr/bin/nvidia-smi")
+        monkeypatch.setattr(rl.subprocess, "run", run)
+        assert rl._detect_gpu_models() == [
+            {"name": "NVIDIA A100", "memory_total_mb": 81920.0},
+            {"name": "NVIDIA T4", "memory_total_mb": 15360.5},
+        ]
+
+
+class TestCpuFingerprint:
+    CPUINFO = """processor : 0
+model name\t: Intel(R) Xeon(R) Gold 6338 CPU @ 2.00GHz
+physical id : 0
+core id : 0
+
+processor : 1
+model name : another processor
+physical id : 0
+core id : 0
+
+processor : 2
+physical id : 1
+core id : 0
+
+processor : 3
+core id : 1
+physical id : 1
+"""
+
+    def test_first_model_name(self, rl):
+        assert rl._parse_proc_cpuinfo(self.CPUINFO) == "Intel(R) Xeon(R) Gold 6338 CPU @ 2.00GHz"
+
+    def test_threads_share_a_core_but_socket_ids_disambiguate_cores(self, rl):
+        assert rl._parse_proc_cpuinfo_physical_cores(self.CPUINFO) == 3
+
+    @pytest.mark.parametrize("text", [
+        "",
+        "processor : 0\nmodel name : \n",
+        "physical id : 0\n\ncore id : 1\n",
+        "physical id : unknown\ncore id : 1\n",
+    ])
+    def test_no_usable_brand_or_core_pairs(self, rl, text):
+        assert rl._parse_proc_cpuinfo(text) is None
+        assert rl._parse_proc_cpuinfo_physical_cores(text) is None
+
+    def test_macos_uses_sysctl_for_brand_and_physical_cores(self, rl, monkeypatch):
+        def run(cmd, **kwargs):
+            assert cmd[:2] == ["sysctl", "-n"]
+            output = {"machdep.cpu.brand_string": "Apple M5 Max\n", "hw.physicalcpu": "18\n"}
+            return rl.subprocess.CompletedProcess(cmd, 0, stdout=output[cmd[2]])
+
+        monkeypatch.setattr(rl.sys, "platform", "darwin")
+        monkeypatch.setattr(rl.subprocess, "run", run)
+        assert rl._detect_cpu_brand() == "Apple M5 Max"
+        assert rl._detect_physical_cpus() == 18
+
+    def test_missing_sysctl_is_not_fatal(self, rl, monkeypatch):
+        def unavailable(*args, **kwargs):
+            raise FileNotFoundError
+
+        monkeypatch.setattr(rl.sys, "platform", "darwin")
+        monkeypatch.setattr(rl.subprocess, "run", unavailable)
+        assert rl._detect_cpu_brand() is None
+        assert rl._detect_physical_cpus() is None
+
+
+class TestMachineAllocation:
+    @pytest.fixture(autouse=True)
+    def host(self, rl, monkeypatch):
+        monkeypatch.setattr(rl.os, "cpu_count", lambda: 64)
+        monkeypatch.setattr(rl.os, "sysconf", {"SC_PAGE_SIZE": 4096,
+                                               "SC_PHYS_PAGES": 8388608}.__getitem__)
+        monkeypatch.setattr(rl, "_detect_gpu_models", lambda: None)
+        for key in ("SLURM_CPUS_PER_TASK", "SLURM_MEM_PER_NODE", "SLURM_JOB_PARTITION"):
+            monkeypatch.delenv(key, raising=False)
+
+    def test_slurm_allocation_is_distinct_from_host_totals(self, rl, monkeypatch):
+        monkeypatch.setenv("SLURM_CPUS_PER_TASK", "6")
+        monkeypatch.setenv("SLURM_MEM_PER_NODE", "12288")
+        monkeypatch.setenv("SLURM_JOB_PARTITION", "gpu")
+        monkeypatch.setenv("SLURM_JOB_ID", "123")
+        info = rl._machine()
+        assert info["cpu_count"] == 64
+        assert info["total_memory_bytes"] == 34359738368
+        assert info["allocated_cpus"] == 6
+        assert info["allocated_memory_bytes"] == 12884901888
+        assert info["slurm_partition"] == "gpu"
+        assert info["slurm_job_id"] == "123"
+
+    @pytest.mark.parametrize("invalid", [None, "0", "-2", "not an integer"])
+    def test_absent_or_invalid_allocation_uses_host_totals(self, rl, monkeypatch, invalid):
+        if invalid is not None:
+            monkeypatch.setenv("SLURM_CPUS_PER_TASK", invalid)
+            monkeypatch.setenv("SLURM_MEM_PER_NODE", invalid)
+        info = rl._machine()
+        assert info["allocated_cpus"] == 64
+        assert info["allocated_memory_bytes"] == 34359738368
+        assert info["slurm_partition"] is None
+
+
+class TestSleepAwareSummary:
+    """Issue #834: UTC continues advancing during a laptop sleep."""
+
+    def _summary(self, rl, tmp_path, monkeypatch, wall, monotonic, stamps, interval=5.0):
+        # Freeze both clocks independently, including the instant used for ended_at.
+        with monkeypatch.context() as clock:
+            clock.setattr(rl, "_machine", lambda: {})
+            clock.setattr(rl.time, "time", lambda: 1767225600.0)
+            clock.setattr(rl.time, "monotonic", lambda: 100.0)
+            recorder = rl.Recorder(tmp_path, interval, ["sleep", "1"])
+            for stamp in stamps:
+                recorder.record({"t": stamp, "n_processes": 1, "rss_bytes": 0})
+            clock.setattr(rl.time, "time", lambda: 1767225600.0 + wall)
+            clock.setattr(rl.time, "monotonic", lambda: 100.0 + monotonic)
+            recorder.write_summary(exit_code=0, ended_by="command returned",
+                                   last_cpu_seconds=0.0)
+        return json.loads((tmp_path / "resource_summary.json").read_text())
+
+    def test_mac_sleep_is_in_wall_time_and_the_largest_utc_gap(self, rl, tmp_path, monkeypatch):
+        written = self._summary(rl, tmp_path, monkeypatch, 36011.67, 33571.17, [
+            "2026-01-01T00:00:01.200000+00:00",
+            "2026-01-01T00:41:05Z",
+            "2026-01-01T00:41:10+00:00",
+        ])
+        assert written["started_at"] == "2026-01-01T00:00:00+00:00"
+        assert written["ended_at"] == "2026-01-01T10:00:11.670000+00:00"
+        assert written["wall_seconds"] == written["elapsed_wall_seconds"] == 36011.67
+        assert written["monotonic_seconds"] == 33571.17
+        assert written["slept_seconds"] == 2440.5
+        assert written["sleep_detected"] is True
+        assert written["max_sample_gap_seconds"] == 2463.8
+        assert "warning" in written["note"].lower()
+        assert "2440.5" in written["note"]
+        assert "2463.8" in written["note"]
+
+    def test_a_sampling_gap_alone_is_not_sleep(self, rl, tmp_path, monkeypatch):
+        written = self._summary(rl, tmp_path, monkeypatch, 40.0, 40.0, [
+            "2026-01-01T00:00:00+00:00", "2026-01-01T00:00:32.126+00:00",
+        ])
+        assert written["sleep_detected"] is False
+        assert written["slept_seconds"] == 0.0
+        assert written["max_sample_gap_seconds"] == 32.13
+        assert "warning" in written["note"].lower()
+        assert "32.13" in written["note"]
+
+    @pytest.mark.parametrize("interval,wall,monotonic,stamp,gap", [
+        (1.0, 15.0, 10.0, "2026-01-01T00:00:15Z", 15.0),
+        (5.0, 25.0, 15.0, "2026-01-01T00:00:25Z", 25.0),
+    ])
+    def test_thresholds_are_strict(self, rl, tmp_path, monkeypatch,
+                                   interval, wall, monotonic, stamp, gap):
+        written = self._summary(rl, tmp_path, monkeypatch, wall, monotonic,
+                                ["2026-01-01T00:00:00Z", stamp], interval)
+        assert written["sleep_detected"] is False
+        assert written["max_sample_gap_seconds"] == gap
+        assert "warning" not in written["note"].lower()
+
+    def test_no_gap_across_bad_samples_or_negative_durations(self, rl, tmp_path, monkeypatch):
+        written = self._summary(rl, tmp_path, monkeypatch, -1.0, -2.0, [
+            "2026-01-01T00:00:00Z", "bad timestamp", None, "2026-01-01T00:30:00Z",
+        ])
+        assert written["wall_seconds"] == 0.0
+        assert written["monotonic_seconds"] == 0.0
+        assert written["slept_seconds"] == 0.0
+        assert written["max_sample_gap_seconds"] is None
+
+    def test_sleep_warning_does_not_need_two_samples(self, rl, tmp_path, monkeypatch):
+        written = self._summary(rl, tmp_path, monkeypatch, 50.0, 10.0, [])
+        assert written["sleep_detected"] is True
+        assert written["max_sample_gap_seconds"] is None
+        assert "warning" in written["note"].lower()
+        assert "40.0" in written["note"]
 
 
 class TestSummarySurvivesAndThenImproves:

@@ -805,6 +805,20 @@ pin nothing. `should_use_slurm_for_tool` returns False for every tool outside
 `SLURM_ELIGIBLE_TOOLS`, and the two sets do not overlap, so emptying `LOCAL_ONLY_TOOLS` would
 change no routing decision. `SLURM_ELIGIBLE_TOOLS` is the list that decides where a tool runs.
 
+### Hardware benchmarks
+
+For measured install times, memory/swap usage, GPU VRAM, optimizer throughput, and capped
+end-to-end demo runtimes across Apple Silicon Macs, Linux CPU hosts, and HPC GPUs — plus the
+one-command script to benchmark your own machine — see
+[docs/reference/hardware-benchmarks.md](docs/reference/hardware-benchmarks.md).
+
+<!-- BEGIN GENERATED HARDWARE SUMMARY -->
+
+Pending measurements. Run `scripts/env_benchmark/run_env_benchmark.py` on target hardware and
+regenerate with `scripts/env_benchmark/build_hardware_table.py --update-readme README.md`.
+
+<!-- END GENERATED HARDWARE SUMMARY -->
+
 ## Quick Start
 
 Read [Security](#security-what-a-live-run-grants) before the first live command.
